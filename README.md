@@ -83,6 +83,16 @@ Unter **Konten** gibt es Girokonto und Sparkonto. Bestehende Tagesgeldkonten wer
 
 Unter **Prognose** kannst du das Gesamtvermögen oder ein einzelnes Konto für 30, 60 oder 90 Tage prüfen. Piepen zeigt den niedrigsten erwarteten Stand und meldet, wann der Saldo unter null fällt. Künftige interne Umbuchungen sind nicht eingeplant.
 
+### Verfügbare Einnahmen
+
+In der Übersicht bestimmt die Auswahl neben **Verfügbare Einnahmen**, wie lange der aktuelle Gesamtsaldo reichen soll. Standard ist **Bis zur Gehaltszahlung**. Alternativ rechnet **Bis zum 1. des Monats** mit den Ausgaben bis zum Ende des laufenden Monats. Am Monatsersten beginnt der neue Zeitraum. Die Einstellung wird mit den Finanzdaten synchronisiert.
+
+### Verträge
+
+Unter **Verträge → Vertrag hinzufügen** lassen sich Ausgaben und Einnahmen auch ohne bisherige Buchung planen. Wähle Konto, Zahlungspartner, Betrag, ersten Termin und Intervall. Für eine Gehaltszahlung wähle **Einnahme** und die Vertragskategorie **Gehalt**. Die Planung beginnt frühestens morgen. Sie erzeugt keine Umsätze und verändert den aktuellen Saldo nicht.
+
+Piepen gruppiert nach normalisiertem Partnernamen, Konto und Zahlungsrichtung. Verwende den Partnernamen aus der Bankbuchung und bei Bedarf einen separaten Anzeigenamen. Pro Kombination gibt es eine Serie. Bereits bis zu vier Tage früher gebuchte Zahlungen überspringen den anstehenden manuellen Termin. Ein Vertrag lässt sich durch Antippen bearbeiten. Bei erkannten Serien bleiben Zahlungspartner, Richtung und Konto an die Buchungen gebunden. Der Anzeigename, die Vertragskategorie, das Intervall, der Tag und der Planbetrag lassen sich anpassen. Manuell angelegte Verträge können auch wieder gelöscht werden.
+
 ### Tagesprognose
 
 Die Übersicht zeigt neben dem Verlauf den gesamten gewählten Zukunftszeitraum. Unter **Prognose** kannst du mit dem Finger oder der Maus über das Diagramm fahren. Mit der Tastatur funktionieren Pfeiltasten, Pos1 und Ende. Der Zahlungskalender zeigt wochenweise den Tagesendsaldo. Öffne einen Tag für die Einzelposten. Rot und Grün markieren regelmäßige Ausgaben und Einnahmen, der violette Ring den niedrigsten Tagesstand. Zahlungen am selben Tag werden im Diagramm saldiert.
@@ -105,7 +115,7 @@ Unter **Prognose → Prognosevergleich → Rückrechnung** zeigt Piepen Ausgaben
 - Interne Umbuchungen benötigen unterschiedlich zugeordnete Konten, entgegengesetzte identische Beträge, höchstens vier Tage Abstand und einen Hinweis wie Gegen-IBAN, Buchungstext oder gleichen Namen am selben Tag. Fehlt ein eindeutiger Hinweis, erscheint unter **Buchungen** ein Vorschlag zur Prüfung. Die App paart jede Seite höchstens einmal. Unter Buchungen kann die Zuordnung ausgeschlossen oder die Kategorie Umbuchung gewählt werden.
 - Pro Partner, Konto und Richtung erkennt die App Serien im Abstand von 1, 2, 3, 6 oder 12 Monaten mit vier Tagen Toleranz. Betragsabweichungen über 15 Prozent benötigen drei regelmäßige Termine oder eine manuelle Zuordnung. Erhöhungen sind Hinweise auf höhere Abbuchungen und können auch durch variable Kosten entstehen.
 - Unter **Verträge** lassen sich Serien bestätigen, ablehnen und bearbeiten. Unregelmäßige Vorschläge werden erst nach Bestätigung eingeplant. Die Prognose verwendet den letzten Betrag oder den eingetragenen Planbetrag. Ein optionaler Fälligkeitstag ändert nur die Planung. Erhöhungen ab einem Cent beziehen sich weiterhin auf die tatsächlichen Abbuchungen. Sonstige Ausgaben beziehen sich auf höchstens 90 Tage. Ab vier vollständigen Wochen werden außergewöhnliche Wochen auf das Doppelte des mittleren Wochenwerts begrenzt. Ist dieser null, werden dafür mindestens drei Wochen mit Ausgaben benötigt. Kurze Datenreihen können die Schätzung verzerren.
-- „Frei bis zum Gehalt“ rechnet mit dem Gesamtsaldo einschließlich Tagesgeld und Kreditkartenschulden. Abgezogen werden erwartete Ausgaben ab morgen bis einschließlich des Vortags der nächsten regelmäßigen Gehaltsbuchung. Weitere Einnahmen bleiben dabei außen vor. Es handelt sich um eine Schätzung über alle Konten. Die Deckung eines einzelnen Girokontos kann abweichen.
+- „Verfügbare Einnahmen“ rechnet mit dem Gesamtsaldo einschließlich Tagesgeld und Kreditkartenschulden. Abgezogen werden erwartete Ausgaben ab morgen bis einschließlich des Vortags des gewählten Stichtags. Weitere Einnahmen bleiben dabei außen vor. Es handelt sich um eine Schätzung über alle Konten. Die Deckung eines einzelnen Girokontos kann abweichen.
 
 ## Lizenz
 

@@ -176,3 +176,58 @@ test('Gehaltseingänge beeinflussen das Ausgabenprofil der folgenden Woche',()=>
  const predicted=forecast(state,today,20,'fixed')
  assert.equal(predicted.points[2].variable,0)
 })
+
+import {setContract,available,cycleKey} from './engine.mjs'
+const planState=()=>prepare({accounts:[{id:'one',balance:100000},{id:'two',balance:2000}],rows:[],tags:{},cycles:{}})
+const manualBill={name:'Dienst',account:'one',amount:-1000,interval:1,start:'2026-03-31',title:'Mein Abo',cat:'Freizeit'}
+test('Verfügbare Einnahmen bis Monatsanfang oder Gehalt, ohne die Zahlung am Stichtag',()=>{
+ const state=planState()
+ setContract(state,null,manualBill)
+ assert.equal(available(state,today),null)
+ state.availableUntil='month'
+ setContract(state,null,{...manualBill,name:'Miete',start:'2026-04-01'})
+ assert.equal(available(state,today).free,101000)
+ assert.equal(available(state,'2026-03-31').free,102000)
+ assert.equal(available(state,'2026-12-31').date,'2027-01-01')
+ setContract(state,null,{...manualBill,name:'Firma',amount:250000,cat:'Gehalt',start:'2026-03-15'})
+ state.availableUntil='salary'
+ assert.equal(available(state,today).date,'2026-03-15')
+ assert.equal(available(state,today).free,102000)
+ assert.equal(available(state,'2026-03-15').date,'2026-04-15')
+})
+test('Manuelle Verträge bleiben reine Planung, laufen über Monatsenden und sind editierbar',()=>{
+ const state=planState()
+ const id=setContract(state,null,manualBill)
+ assert.equal(contracts(state,'2026-04-01')[0].next,'2026-04-30')
+ assert.equal(contracts(state,'2026-04-30')[0].next,'2026-05-31')
+ assert.equal(forecast(projected(state,'two'),today,60).points.at(-1).balance,2000)
+ assert.throws(()=>setContract(state,null,manualBill))
+ assert.throws(()=>setContract(state,id,{...manualBill,start:'2026-02-31'}))
+ setContract(state,id,{...manualBill,account:'two',amount:-1300,interval:3})
+ assert.equal(contracts(state,today).length,1)
+ assert.equal(forecast(projected(state,'two'),today,60).points.at(-1).balance,700)
+ assert.equal(state.rows.length,0)
+ assert.equal(state.balance,102000)
+})
+test('Echte Abbuchung und manuelle Planung mit gleichem Partner werden zusammengeführt',()=>{
+ const state=planState()
+ setContract(state,null,manualBill)
+ state.rows.push({name:'DIENST',account:'one',date:'2026-03-30',amount:-1050})
+ const f=forecast(state,'2026-03-30',31)
+ assert.equal(f.points[0].events.length,0)
+ assert.equal(f.points.at(-1).events[0].name,'Mein Abo')
+ assert.equal(f.points.at(-1).balance,101000)
+ assert.equal(state.rows[0].amount,-1050)
+})
+test('Anzeigename und Vertragskategorie verändern die ursprünglichen Buchungen nicht',()=>{
+ const state=planState()
+ state.rows=['2026-01-10','2026-02-10'].map(date=>({date,name:'Firma',amount:200000,account:'one'}))
+ const id=cycleKey(state.rows[0])
+ state.plans[id]={title:'Lohn',cat:'Gehalt',dom:12,amount:220000}
+ const [c]=contracts(state,today)
+ assert.equal(c.name,'Lohn')
+ assert.equal(c.amount,220000)
+ assert.equal(available(state,today).date,'2026-03-12')
+ assert.equal(state.rows[0].name,'Firma')
+ assert.equal(state.rows[0].amount,200000)
+})

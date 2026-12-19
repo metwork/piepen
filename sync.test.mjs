@@ -8,7 +8,7 @@ import {join} from 'node:path'
 import {encodeCBOR} from '@levischuck/tiny-cbor'
 import {openStore,changes} from './store.mjs'
 import {access,pushService} from './access.mjs'
-import {prepare} from './engine.mjs'
+import {prepare,setContract,contracts,available} from './engine.mjs'
 
 const secret=randomBytes(32).toString('hex')
 function fixture(t){
@@ -121,4 +121,17 @@ test('Tägliches Prognosearchiv bleibt bei wiederholtem Aufruf und Client-Update
  db.capture('2099-12-31')
  assert.equal(db.read('finance').archive.length,1)
  assert.equal(db.read('finance').archive[0].date,'2099-12-31')
+})
+
+test('Zeitraum und manuelle Verträge bleiben ohne Buchung in SQLite erhalten',t=>{
+ const {db}=fixture(t)
+ const value=state()
+ value.availableUntil='month'
+ setContract(value,null,{name:'Demo',account:'main',amount:-345,interval:1,start:'2026-03-20'})
+ assert.equal(db.commit(value,0),true)
+ const loaded=prepare(db.read('finance'))
+ assert.equal(loaded.rows.length,0)
+ assert.equal(loaded.balance,11000)
+ assert.equal(contracts(loaded,'2026-03-03')[0].name,'Demo')
+ assert.equal(available(loaded,'2026-03-03').free,10655)
 })

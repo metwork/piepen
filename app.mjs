@@ -1,4 +1,4 @@
-import {accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
+import {setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
 const $=q=>document.querySelector(q),dialog=$('dialog')
 function localDay(){
  const now=new Date()
@@ -181,7 +181,7 @@ function rows(list,up=false){
  return list.map(r=>{
  const c=active.find(c=>c.rows.includes(r))
  const sub=(up?periods[r.interval]:'<i class="catdot" style="background:'+paint(category(r,s))+'"></i>'+esc(labelText(category(r,s))))+(page==='Buchungen'?' · '+esc(account(r.account).name):'')+(up&&r.increase&&page==='Verträge'?' · Erhöhung um '+fmt(r.increase):'')
- return btn('edit-'+s.rows.indexOf(up?r.rows[0]:r),logo(r.name)+'<span>'+esc(r.name)+(c?icon('repeat'):'')+'<small>'+sub+'</small></span><time>'+(!up&&r.date===today?'Heute':date(up?r.next:r.date))+'</time><b class="'+(r.amount>0?'green':'')+'">'+(hidden?fmt(0):signed(r.amount))+'</b>','row'+(up?' upcoming':''))
+ return btn(up?'plan-'+active.findIndex(item=>item.id===r.id):'edit-'+s.rows.indexOf(r),logo(r.name)+'<span>'+esc(r.name)+(c?icon('repeat'):'')+'<small>'+sub+'</small></span><time>'+(!up&&r.date===today?'Heute':date(up?r.next:r.date))+'</time><b class="'+(r.amount>0?'green':'')+'">'+(hidden?fmt(0):signed(r.amount))+'</b>','row'+(up?' upcoming':''))
  }).join('')||'<p>Keine passenden Buchungen.</p>'
 }
 const panel=(title,tab,content)=>'<section><div class="flex"><h2>'+title+'</h2>'+btn('goto-'+tab,'Alle anzeigen '+icon('right'),'link')+'</div>'+content+'</section>'
@@ -214,6 +214,7 @@ function labelForm(old=''){
  f=>{changeLabel(s,old,f.labelName.trim(),{parent:f.parent||'',color:f.color,symbol:f.symbol.trim()});filter='';save('Kategorie gespeichert')})
  if(old&&!builtin)$('[data-act="delLabel"]').onclick=()=>modal('Kategorie löschen?','<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>',()=>{
   for(const r of s.rows)if(r.cat===old)delete r.cat
+  for(const plan of Object.values(s.plans))if(plan.cat===old)delete plan.cat
   for(const k of Object.keys(s.tags))if(s.tags[k]===old)delete s.tags[k]
   for(const item of Object.values(s.labels))if(item.parent===old)item.parent=''
   delete s.labels[old];filter='';save('Kategorie gelöscht')
@@ -238,22 +239,62 @@ function contractPanel(){
  const changes=active.filter(c=>c.increase)
  return (changes.length?'<section><h2>Höhere Abbuchungen</h2>'+changes.map(c=>'<p>'+esc(c.name)+' · '+fmt(-c.rows[1].amount)+' → '+fmt(-c.rows[0].amount)+' (+'+fmt(c.increase)+')'+(c.foreign?' · Fremdwährung im Buchungstext':'')+'</p>').join('')+'</section>':'')+
  [['Bestätigt',active.filter(c=>c.manual)],['Automatisch erkannt',active.filter(c=>!c.manual)],['Mögliche Verträge',suggestions]].map(([title,list],i)=>list.length?'<section><h2>'+title+'</h2><p>'+['Wähle einen Vertrag, um die Planung anzupassen.','Diese Zahlungen sind bereits eingeplant. Du kannst sie bestätigen oder ablehnen.','Unregelmäßige Abstände. Erst nach Bestätigung als fester Termin eingeplant.'][i]+'</p>'+list.map(c=>
- btn('plan-'+[...active,...suggestions].indexOf(c),logo(c.name)+'<span>'+esc(c.name)+'<small>'+esc(account(c.account).name)+' · '+(c.uncertain?'Unregelmäßig':periods[c.interval])+(c.variable?' · variabel':'')+'</small></span><time>'+(c.next?date(c.next):'')+'</time><b>'+fmt(c.amount)+'</b>','row')).join('')+'</section>':'').join('')||'<section><h2>Keine Verträge erkannt</h2><p>Über die Buchungen kannst du ein Intervall festlegen.</p></section>'
+ btn('plan-'+[...active,...suggestions].indexOf(c),logo(c.name)+'<span>'+esc(c.name)+'<small>'+esc(account(c.account).name)+' · '+(c.uncertain?'Unregelmäßig':periods[c.interval])+(s.plans[c.id]?.source?' · manuell':'')+(c.variable?' · variabel':'')+'</small></span><time>'+(c.next?date(c.next):'')+'</time><b>'+fmt(c.amount)+'</b>','row')).join('')+'</section>':'').join('')||'<section><h2>Keine Verträge erkannt</h2><p>Lege einen Vertrag an oder wähle bei einer Buchung ein Intervall.</p></section>'
+}
+function contractCategory(cat){
+ const items=categoryOptions()
+ delete items.Umbuchung
+ return '<label>Vertragskategorie'+pick('planCat',{'':'Automatisch',...items},cat||'')+'</label>'
+}
+function manualForm(c){
+ if(!s.accounts.length)return accountForm()
+ const plan=c?s.plans[c.id]:{},source=plan.source
+ modal(c?'Vertrag bearbeiten':'Vertrag hinzufügen',
+ field('Zahlungspartner','partner',source?.name||'','required maxlength="120"')+
+ field('Anzeigename (optional)','title',plan.title||'','maxlength="120"')+
+ '<label>Konto'+pick('account',options(s.accounts),source?.account)+'</label>'+
+ '<label>Zahlungsrichtung'+pick('direction',{'out':'Ausgabe','in':'Einnahme'},source?.amount>0?'in':'out')+'</label>'+
+ field('Betrag in €','planned',source?(plan.amount/100).toFixed(2).replace('.',','):'','required inputmode="decimal"')+
+ field('Erster Zahlungstermin','start',plan.start||day(today,1),'required type="date" min="1900-01-01" max="9998-12-31"')+
+ '<label>Intervall'+pick('interval',periods,c?.interval||1)+'</label>'+contractCategory(plan.cat)+
+ '<p>Piepen plant ab morgen. Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu dieser Serie. Der Kontostand bleibt unverändert.</p>'+
+ (c?btn('removePlan','Vertrag löschen','danger'):''),
+ f=>{
+  const amount=cents(f.planned)
+  if(amount<=0)throw Error('Bitte einen positiven Betrag angeben.')
+  const record={name:f.partner,account:f.account,amount:f.direction==='in'?amount:-amount,start:f.start,interval:+f.interval,cat:f.planCat,title:f.title.trim()}
+  const existing=active.find(item=>item.id===cycleKey(record)&&item.id!==c?.id)
+  if(existing)throw Error('Für diesen Partner gibt es bereits einen Vertrag. Öffne ihn unter Verträge.')
+  setContract(s,c?.id,record)
+  save('Vertrag gespeichert')
+ })
+ if(c)$('[data-act="removePlan"]').onclick=()=>modal('Vertrag löschen?','<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>',()=>{
+  delete s.plans[c.id]
+  if(c.rows.length)s.cycles[c.id]=0
+  else delete s.cycles[c.id]
+  save('Vertrag gelöscht')
+ },'Löschen')
 }
 function planForm(c){
  const plan=s.plans[c.id]||{}
- modal('Vertrag prüfen','<b>'+esc(c.name)+'</b><p>'+esc(account(c.account).name)+' · '+c.rows.length+' Buchungen</p>'+
- c.rows.slice(0,4).map(r=>'<div class="flex">'+date(r.date,{dateStyle:'medium'})+'<b>'+signed(r.amount)+'</b></div>').join('')+
+ if(plan.source)return manualForm(c)
+ modal(c.uncertain?'Vertrag prüfen':'Vertrag bearbeiten',
+ '<p>'+esc(c.rows[0].name)+' · '+esc(account(c.account).name)+' · '+c.rows.length+' Buchungen</p>'+
+ c.rows.slice(0,4).map(r=>'<div class="flex">'+date(r.date,{dateStyle:'medium'})+'<b>'+fmt(r.amount)+'</b></div>').join('')+
+ field('Anzeigename','title',c.name,'required maxlength="200"')+contractCategory(plan.cat)+
  '<label>Intervall'+pick('interval',periods,c.interval)+'</label>'+
  field('Tag im Monat (leer = automatisch)','dom',plan.dom||'','type="number" min="1" max="31"')+
- field('Planbetrag in € (leer = letzter Betrag)','planned',plan.amount?(plan.amount/100).toFixed(2):'','inputmode="decimal"')+
+ field('Planbetrag in € (leer = letzter Betrag)','planned',plan.amount?(plan.amount/100).toFixed(2).replace('.',','):'','inputmode="decimal"')+
+ '<p>Änderungen gelten für die Planung. Gebuchte Umsätze bleiben unverändert.</p>'+
  btn('rejectPlan','Kein Vertrag','danger')+btn('showRow','Letzte Buchung bearbeiten'),
  f=>{
   const amount=f.planned?Math.abs(cents(f.planned)):0
-  s.plans[c.id]={amount,dom:+f.dom}
+  if(f.planned&&!amount)throw Error('Bitte einen Betrag größer als null angeben oder das Feld leeren.')
+  if(!f.title.trim())throw Error('Bitte einen Anzeigenamen angeben.')
+  s.plans[c.id]={amount,dom:+f.dom,title:f.title.trim(),cat:f.planCat}
   s.cycles[c.id]=+f.interval
   save('Vertrag gespeichert')
- },c.manual?'Speichern':'Bestätigen')
+ },c.manual?'Speichern':'Speichern und bestätigen')
  $('[data-act="rejectPlan"]').onclick=()=>{s.cycles[c.id]=0;delete s.plans[c.id];save('Vertrag ausgeschlossen')}
  $('[data-act="showRow"]').onclick=()=>edit(s.rows.indexOf(c.rows[0]))
 }
@@ -305,7 +346,7 @@ function render(){
  body=contractPanel()
  }else if(page===pages[4])body=accountsPage()+devicePanel()
  else body=projection()
- $('main').innerHTML='<div class="head flex"><div><h1>'+page+'</h1><div class="muted">'+date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div></div><div class="actions">'+btn('import',icon('upload')+'CSV importieren')+btn('add',icon('plus')+'Buchung','primary')+'</div></div>'+body
+ $('main').innerHTML='<div class="head flex"><div><h1>'+page+'</h1><div class="muted">'+date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div></div><div class="actions">'+(page==='Verträge'?btn('newPlan',icon('plus')+'Vertrag hinzufügen','primary'):btn('import',icon('upload')+'CSV importieren')+btn('add',icon('plus')+'Buchung','primary'))+'</div></div>'+body
  const g=$('.graph')
  if(g)bindChart(g)
 }
@@ -345,8 +386,9 @@ function reviewPanel(){
 }
 function summary(){
  const v=available(s,today)
- return '<section class="free"><div><h2>Frei bis zum Gehalt'+(v?' am '+date(v.date):'')+'</h2>'+
- (v?'<p>Gesamtsaldo abzüglich '+fmt(v.fixed)+' für feste Zahlungen und ca. '+fmt(v.variable)+' für Alltag · '+v.days+' Tage Datenbasis</p></div><strong>'+fmt(v.free)+'</strong>':'<p>Markiere eine regelmäßige Einnahme als Gehalt und wähle bei Bedarf das Vertragsintervall.</p></div>')+'</section>'
+ const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
+ return '<section class="free"><div><div class="freeHeading"><h2>Verfügbare Einnahmen</h2><label aria-label="Zeitraum">'+picker+'</label></div>'+
+ (v?'<p>Bis einschließlich '+date(day(v.date,-1))+' · Gesamtsaldo abzüglich '+fmt(v.fixed)+' für feste Zahlungen und ca. '+fmt(v.variable)+' für Alltag</p></div><strong>'+fmt(v.free)+'</strong>':'<p>Kein Gehalt erkannt. Lege eine regelmäßige Einnahme mit der Kategorie Gehalt an oder wähle den Monatsersten.</p></div>')+'</section>'
 }
 function accountsPage(){
  return '<section><div class="flex search"><h2>Konten</h2>'+btn('fresh',icon('plus')+'Konto hinzufügen')+'</div>'+
@@ -364,7 +406,7 @@ function edit(i){
  modal(old?'Buchung bearbeiten':'Neue Buchung',(demo?'<p>Demo · Änderungen sind temporär. '+btn('fresh','Eigenes Konto starten','link')+'</p>':'')+inputs+
  '<label>Kategorie'+pick('cat',{'':'Automatisch'+(old?' · '+category({...r,cat:''},s):''),...categoryOptions()},r.cat||'')+'</label><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
  '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
- '<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'+(old&&!bank?btn('delete-'+i,'Buchung löschen','danger'):''),
+ (s.plans[k]?.source?btn('plan-'+active.indexOf(c),'Vertrag bearbeiten'):'<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>')+(old&&!bank?btn('delete-'+i,'Buchung löschen','danger'):''),
  f=>{
  const item=bank?{...r}:{account:f.account,name:f.name.trim(),date:f.date,amount:cents(f.amount),note:f.note}
  if(!item.amount||!item.name)throw Error('Bitte Name und Betrag angeben.')
@@ -372,9 +414,11 @@ function edit(i){
  item.noTransfer=f.cat!=='Umbuchung'&&(!!f.noTransfer||!!(r.transfer&&f.cat))
  if(f.remember&&f.cat!==(r.cat||''))learn(s,item,f.cat)
  const id=cycleKey(item)
- if(f.cycle===''||f.cycle==='0')delete s.plans[id]
- if(f.cycle==='')delete s.cycles[id]
- else s.cycles[id]=+f.cycle
+ if(f.cycle!==undefined&&!s.plans[id]?.source){
+  if(f.cycle===''||f.cycle==='0')delete s.plans[id]
+  if(f.cycle==='')delete s.cycles[id]
+  else s.cycles[id]=+f.cycle
+ }
  account(r.account).balance-=r.amount
  account(item.account).balance+=item.amount
  if(old)s.rows[i]=item
@@ -490,6 +534,7 @@ document.onclick=async e=>{
   calendarPage+=a==='nextWeek'?1:-1
   render();return
  }
+ if(a==='newPlan')manualForm()
  if(a==='categories')manage()
  if(a==='newlabel')labelForm()
  if(a.startsWith('label-'))labelForm(categoryList[+a.slice(6)])
@@ -514,6 +559,7 @@ document.onclick=async e=>{
  if(a.startsWith('account-'))accountForm(account(a.slice(8)))
  if(a.startsWith('remove-'))modal('Konto entfernen?','<p>Damit werden alle Buchungen des Kontos entfernt.'+(managed?' Das betrifft alle synchronisierten Geräte.':'')+' Aktive Bankverbindungen laden sie erneut.</p>',()=>{
   const id=a.slice(7)
+  for(const [k,p] of Object.entries(s.plans))if(p.source?.account===id){delete s.plans[k];delete s.cycles[k]}
   s.accounts=s.accounts.filter(x=>x.id!==id);s.rows=s.rows.filter(x=>x.account!==id);accountFilter='';save('Konto entfernt')
  },'Entfernen')
  if(a==='settings')settings()
@@ -541,6 +587,7 @@ document.onclick=async e=>{
  }
 }
 document.onchange=({target:t})=>{
+ if(t.id==='availableUntil'){s.availableUntil=t.value;save('Zeitraum gespeichert');return}
  if(t.id==='scope')scope=t.value
  else if(t.id==='accountFilter')accountFilter=t.value
  else if(t.id==='span')span=+t.value

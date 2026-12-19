@@ -94,6 +94,27 @@ export function prepare(s){
  Object.defineProperty(s,'possible',{configurable:true,value:possible.filter(({r,p})=>!seen.has(r)&&!seen.has(p)).sort((a,b)=>a.gap-b.gap)})
  return s
 }
+const validStart=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&iso(new Date(d))===d
+export function setContract(s,oldId,{name,account,amount,start,interval,cat,title}){
+ name=name.trim()
+ if(!name||!s.accounts.some(a=>a.id===account))throw Error('Bitte Zahlungspartner und Konto angeben.')
+ if(!Number.isSafeInteger(amount)||!amount)throw Error('Bitte einen Betrag größer als null angeben.')
+ if(!validStart(start)||![1,2,3,6,12].includes(interval))throw Error('Bitte Termin und Intervall prüfen.')
+ const source={name,account,amount}
+ const id=cycleKey(source)
+ if(id!==oldId&&(s.plans[id]||s.cycles[id]))throw Error('Für diesen Partner gibt es auf dem Konto bereits einen Vertrag. Bearbeite ihn unter Verträge.')
+ if(oldId&&oldId!==id){delete s.plans[oldId];delete s.cycles[oldId]}
+ s.plans[id]={source,start,cat,title,amount:Math.abs(amount)}
+ s.cycles[id]=interval
+ return id
+}
+function upcoming(start,today,interval){
+ if(start>today)return start
+ const months=(Number(today.slice(0,4))-Number(start.slice(0,4)))*12+Number(today.slice(5,7))-Number(start.slice(5,7))
+ const offset=Math.floor(months/interval)*interval
+ const date=month(start,offset)
+ return date>today?date:month(start,offset+interval)
+}
 export function contracts(s,today){
  const groups=new Map()
  for(const r of s.rows){
@@ -102,10 +123,15 @@ export function contracts(s,today){
   if(!groups.has(k))groups.set(k,[])
   groups.get(k).push(r)
  }
+ for(const [id,plan] of Object.entries(s.plans||{})){
+  if(plan.source&&s.accounts?.some(a=>a.id===plan.source.account)&&!groups.has(id))groups.set(id,[])
+ }
  const list=[]
  for(const [id,rows] of groups){
   rows.sort((a,b)=>b.date.localeCompare(a.date))
-  const [last,prev]=rows
+  const plan=s.plans?.[id]||{}
+  const source=plan.source
+  const [last=source,prev]=rows
   const manual=s.cycles[id]
   if(manual===0)continue
   let interval=[1,2,3,6,12].includes(manual)?manual:0,variable=false
@@ -121,16 +147,19 @@ export function contracts(s,today){
    if(!consistent&&last.amount<0&&['Lebensmittel','Shopping','Essen & Trinken','Mobilität','Lieferdienste'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
   }
   const dates=rows.slice(0,2).map(r=>+r.date.slice(-2))
-  const plan=s.plans?.[id]||{}
-  const dom=(Number.isInteger(plan.dom)&&plan.dom>0&&plan.dom<=31?plan.dom:0)|| (Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates))
-  const shift=plan.dom?0:dateBias(s,id,rows,today,dom)
-  let nominal=month(last.date,interval,dom),next=day(nominal,shift)
+  const scheduled=source&&validStart(plan.start)
+  if(!last||(!scheduled&&!rows.length))continue
+  const dom=scheduled?Number(plan.start.slice(-2)):(Number.isInteger(plan.dom)&&plan.dom>0&&plan.dom<=31?plan.dom:0)|| (Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates))
+  const shift=scheduled||plan.dom?0:dateBias(s,id,rows,today,dom)
+  let nominal=scheduled?upcoming(plan.start,today,interval):month(last.date,interval,dom)
+  if(scheduled&&rows.some(r=>Math.abs(distance(r.date,nominal))<=4))nominal=month(nominal,interval,dom)
+  let next=day(nominal,shift)
   if(!manual&&day(next,5)<today)continue
   while(next<=today){nominal=month(nominal,interval,dom);next=day(nominal,shift)}
   const increase=prev&&last.amount<prev.amount&&last.amount<0?prev.amount-last.amount:0
   const foreign=rows.slice(0,2).some(r=>/\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note||''))
   const planned=Number.isSafeInteger(plan.amount)&&plan.amount>0?Math.sign(last.amount)*plan.amount:last.amount
-  list.push({...last,amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,nominal,shift,interval,dom,manual:!!manual})
+  list.push({...last,name:plan.title||source?.name||last.name,cat:plan.cat||category(last,s),amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,nominal,shift,interval,dom,manual:!!manual})
  }
  return list.sort((a,b)=>a.next.localeCompare(b.next))
 }
@@ -273,11 +302,12 @@ export function accuracy(s,today){
  })
 }
 export function available(s,today){
- const {points,days}=forecast(s,today,370)
- const payday=points.find(p=>p.events.some(c=>c.amount>0&&category(c,s)==='Gehalt'))
+ const monthly=s.availableUntil==='month'
+ const {points,days}=forecast(s,today,monthly?31:370)
+ const payday=points.find(p=>monthly?p.date.endsWith('-01'):p.events.some(c=>c.salary))
  if(!payday)return null
  const before=points.slice(0,points.indexOf(payday))
- const fixed=-sum(before.flatMap(p=>p.events).filter(r=>r.amount<0))
+ const fixed=0-sum(before.flatMap(p=>p.events).filter(r=>r.amount<0))
  const variable=0-before.reduce((v,p)=>v+p.variable,0)
  return {date:payday.date,days,fixed,variable,free:s.balance-fixed-variable}
 }
@@ -388,6 +418,7 @@ export function changeLabel(s,old,name,meta){
  if(old&&old!==name){
   if(Object.hasOwn(rules,old)||Object.hasOwn(families,old))throw Error('Standardnamen bleiben erhalten.')
   for(const r of s.rows)if(r.cat===old)r.cat=name
+  for(const plan of Object.values(s.plans))if(plan.cat===old)plan.cat=name
   for(const k of Object.keys(s.tags))if(s.tags[k]===old)s.tags[k]=name
   for(const item of Object.values(s.labels))if(item.parent===old)item.parent=name
   delete s.labels[old]
