@@ -7,5 +7,5 @@
 !app.webmanifest
 !sw.js
 !icon.png
-!logo.svg
+!piepen-*.png
 *.test.mjs

@@ -1,4 +1,5 @@
 *{box-sizing:border-box}
+header img,.signin img{border-radius:24%;aspect-ratio:1}
 :root{font:15px "Segoe UI",system-ui,sans-serif;color:#151c33;background:#f6f7fb;--blue:#4152eb;--dim:#68728a;--border:#e5e8f0}
 body,h1,h2{margin:0}
 button,input,select{font:inherit;color:inherit}

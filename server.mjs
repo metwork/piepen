@@ -91,7 +91,7 @@ http.createServer(async(req,res)=>{
  }
 
  const file=req.url.split('?')[0].slice(1)||'index.html'
- if(!['passkeys.js','index.html','app.mjs','engine.mjs','style.css','app.webmanifest','logo.svg','icon.png','sw.js'].includes(file))return res.writeHead(404).end()
+ if(!['passkeys.js','index.html','app.mjs','engine.mjs','style.css','app.webmanifest','piepen-48.png','piepen-180.png','piepen-192.png','icon.png','sw.js'].includes(file))return res.writeHead(404).end()
  try{
   const data=await readFile(new URL(file==='passkeys.js'?'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js':file,import.meta.url))
   res.writeHead(200,{'Content-Type':types[file.split('.').pop()],'Cache-Control':'no-cache'}).end(data)

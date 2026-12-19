@@ -1,5 +1,5 @@
-const cache='piepen-v1'
-const files=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./app.webmanifest','./logo.svg','./icon.png']
+const cache='piepen-v2'
+const files=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./app.webmanifest','./piepen-48.png','./piepen-180.png','./piepen-192.png','./icon.png']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files))))
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('piepen-')||k.startsWith('finanzmomo-'))&&k!==cache).map(k=>caches.delete(k))))])))
 self.addEventListener('fetch',e=>{
@@ -10,7 +10,7 @@ self.addEventListener('push',e=>{
  const alerts=e.data?.json()?.alerts||[]
  const body=alerts.includes('test')?'Benachrichtigungen sind aktiv.':
   [alerts.includes('price')?'Ein Vertrag wurde teurer.':'',alerts.includes('expense')?'Ungewöhnliche Ausgabe erkannt.':''].filter(Boolean).join(' ')
- e.waitUntil(self.registration.showNotification('Piepen',{body,icon:'/icon.png',data:{url:alerts.includes('price')?'/#verträge':'/#buchungen'}}))
+ e.waitUntil(self.registration.showNotification('Piepen',{body,icon:'/piepen-192.png',data:{url:alerts.includes('price')?'/#verträge':'/#buchungen'}}))
 })
 self.addEventListener('notificationclick',e=>{
  e.notification.close()

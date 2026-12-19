@@ -289,7 +289,7 @@ function showLogin(){
  query=filter=accountFilter=''
  dialog.close();dialog.innerHTML=''
  $('nav').innerHTML='';$('aside').innerHTML=''
- $('main').innerHTML='<section class="signin"><img width="54" src="logo.svg" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>'+(hasPasskey?btn('signin','Mit Passkey anmelden','primary'):'')+btn('unlock','Mit Zugangscode anmelden',hasPasskey?'':'primary')+'<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach unter Konten hinzufügen.</p></section>'
+ $('main').innerHTML='<section class="signin"><img width="80" src="'+$('header img').src+'" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>'+(hasPasskey?btn('signin','Mit Passkey anmelden','primary'):'')+btn('unlock','Mit Zugangscode anmelden',hasPasskey?'':'primary')+'<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach unter Konten hinzufügen.</p></section>'
 }
 async function signedIn(){
  token=true;locked=false;dialog.close()

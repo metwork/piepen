@@ -17,6 +17,18 @@ test('Zwei getrennte HTTP-Sitzungen mit Versionierung und Abmeldung',{timeout:15
   rmSync(dir,{recursive:true})
  })
  await once(server.stdout,'data')
+ await t.test('App-Icons werden in den angegebenen Größen ausgeliefert',async()=>{
+  const manifest=await (await fetch(origin+'/app.webmanifest')).json()
+  const html=await (await fetch(origin)).text()
+  const links=[...html.matchAll(/<link rel="(?:apple-touch-icon|icon)"[^>]*sizes="([^"]+)" href="([^"]+)"/g)]
+  assert.equal(links.length,2)
+  for(const {src,sizes} of [...manifest.icons,...links.map(([,sizes,src])=>({sizes,src}))]){
+   const res=await fetch(origin+'/'+src)
+   assert.equal(res.headers.get('content-type'),'image/png')
+   const png=Buffer.from(await res.arrayBuffer())
+   assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),sizes)
+  }
+ })
  async function post(name,body={},cookie=''){
   return fetch(origin+'/api/'+name,{method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},body:JSON.stringify(body)})
  }
