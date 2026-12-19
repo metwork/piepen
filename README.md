@@ -1,1 +1,88 @@
-# piepen
+# Piepen
+
+Private Finanzübersicht für mehrere Euro-Konten und Kreditkarten. Die Demo zeigt fiktive Umsätze, eine Preisänderung und eine interne Kartenabrechnung. Über **Konten → Konto hinzufügen** startest du mit eigenen Daten. Schulden einer Kreditkarte als negativen Saldo eintragen. Manuelle Buchungen verändern den Saldo des gewählten Kontos.
+
+## Start am PC
+
+Node.js 24 und npm verwenden. Im Projektordner einmal `npm ci` ausführen. Für eine neue Installation legt `node init.mjs` die Datei .env an. Eine vorhandene .env wird nicht überschrieben. Anschließend `node server.mjs` starten und [Piepen](http://localhost:5173/) öffnen.
+
+1. Bei der ersten Anmeldung ausschließlich den Wert hinter FM_TOKEN aus der lokalen .env eingeben. Den Code wie ein Passwort behandeln. FM_KEY ist der separate Schlüssel zum Entschlüsseln der Daten.
+2. Unter **Konten → Geräte & Sicherheit → Passkey hinzufügen** die Gerätebestätigung durchführen. Passkeys sind an den Host gebunden. Wer später zu einer eigenen Domain wechselt, meldet sich dort zuerst per FM_TOKEN an und registriert einen Passkey für diese Domain.
+3. Über **Konten → Konto hinzufügen** oder CSV-Import die Beispieldaten ersetzen. Die Demo wird nicht synchronisiert.
+4. Zum Abmelden **Einstellungen → Abmelden** wählen. Anmeldesitzungen werden über HTTP-only-Cookies verwaltet und enden spätestens nach zwölf Stunden oder bei einem Serverneustart.
+
+`node --test` prüft die Funktionen mit temporären Daten und simulierten Diensten. `node build.mjs` erstellt die lokale Einzeldatei Piepen.html neu. Die Einzeldatei sowie der Server ohne Konfiguration verwenden unverschlüsselten lokalen Browserspeicher ohne Anmeldung, Synchronisation, Bankabruf oder Push.
+
+## Docker Compose
+
+Die .env im Projektordner vor dem Start anlegen. Ohne lokale Node-Installation kann bei einer neuen Installation aus dem Projektordner `docker run --rm -v "${PWD}:/app" -w /app node:24-bookworm-slim node init.mjs` verwendet werden. Danach folgende Befehle ausführen. Erst den lokalen Node-Server beenden, falls Port 5173 belegt ist.
+
+```sh
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+Der Container verwendet das benannte Volume finanzdaten für /data. Die native Node-Version verwendet ./data. Beim Umzug ein Backup übertragen und den bisherigen FM_KEY behalten. Das Starten eines neuen Containers übernimmt keine vorhandene native Datenbank. Nur einen Server pro Datenbestand betreiben. Der HTTP-Port ist am Host ausschließlich an die Loopback-Adresse gebunden. Für ein Update erneut mit --build starten. Keine privaten Daten in das Image kopieren.
+
+## iPhone und HTTPS
+
+Für die Installation auf einem anderen Gerät braucht Piepen eine vom Gerät erreichbare HTTPS-Adresse. localhost auf dem iPhone zeigt auf das iPhone selbst. Einen eigenen HTTPS-Reverse-Proxy mit unverändertem Host-Header verwenden oder den optionalen Caddy-Dienst starten. Für Caddy eine eigene Domain mit DNS zum Server, erreichbaren Ports 80 und 443 und eine bewusst eingerichtete öffentliche Freigabe verwenden. Bei privater Nutzung kann stattdessen ein eigener HTTPS-Zugang im privaten Netz dienen.
+
+1. In .env FM_ORIGIN auf die vollständige Basisadresse wie `https://finanzen.example.org` setzen, ohne abschließenden Schrägstrich. FM_CONTACT durch eine eigene Kontaktadresse im Format `mailto:ich@example.org` ersetzen.
+2. Bei Verwendung von Caddy mit `docker compose -f compose.yaml -f compose.https.yaml up -d --build` starten. Ein externer Proxy benötigt nur die erste Compose-Datei. Niemals das Projektverzeichnis als statische Website ausliefern oder Callback-Parameter protokollieren.
+3. In Safari über **Teilen → Zum Home-Bildschirm** installieren. Die installierte App öffnen, anmelden und einen Passkey hinzufügen. iOS entscheidet, ob Face ID, Touch ID oder der Gerätecode verwendet wird. Piepen erhält keine biometrischen Daten.
+4. Unter **Konten → Geräte & Sicherheit → Push aktivieren** zustimmen und **Push testen** wählen. [WebKit dokumentiert Web Push für Home-Bildschirm-Web-Apps ab iOS 16.4](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/). Die App benötigt eine Serververbindung für Datenzugriff und Anmeldung. Der Service Worker speichert nur statische App-Dateien.
+
+## Synchronisation und Benachrichtigungen
+
+Ein privater Benutzer mit mehreren Geräten. SQLite speichert den gemeinsamen Finanzstand, die Bankdaten, Passkeys und Push-Abos in getrennten verschlüsselten Datensätzen. Die Serverversion speichert neue Finanzdaten nicht im localStorage. Ältere lokale Kopien bleiben am ursprünglichen Browser und der ursprünglichen Adresse erhalten. Bei einem leeren Server kann die App lokale Daten unter Konten übernehmen, wenn sie im selben Browser unter derselben Adresse verfügbar sind. Der Wechsel zwischen 127.0.0.1 und localhost wechselt den Browserspeicher.
+
+Änderungen werden sofort gespeichert. Aktive Geräte prüfen alle 15 Sekunden und bei Rückkehr zur App auf neue Versionen. Während der Bearbeitung bleibt das Formular unverändert. Bei einem Konflikt gewinnt der zuerst gespeicherte Stand. Die App lädt diesen Stand neu und die abgewiesene Änderung muss erneut eingegeben werden.
+
+Push meldet neue höhere Vertragsabbuchungen sowie auffällige Einzelausgaben der letzten sieben Tage. Ab drei früheren Zahlungen an denselben Partner in 90 Tagen gilt das Dreifache des Medianbetrags mit einer Untergrenze von 50 €. Sonst gilt 300 €. Umbuchungen und Vertragszahlungen sind vom Ausreißertest ausgenommen. Der erste Datenbestand löst keine Hinweise aus. Nachrichten enthalten keine Händlernamen oder Beträge. Push-Abos bleiben nach dem Abmelden erhalten. Vor Geräteweitergabe Push deaktivieren und abmelden.
+
+## Verschlüsselte Backups
+
+SQLite-Datei und Backups liegen unter data bzw. /data. Die Anwendung verschlüsselt die Nutzdaten mit AES-256-GCM. Schlüssel für die Datensätze und das Backup werden getrennt aus FM_KEY abgeleitet. .env, private PEM-Dateien und FM_KEY vertraulich behandeln. **Ohne den ursprünglichen FM_KEY ist keine Wiederherstellung möglich.**
+
+- Der Server prüft beim Start sowie stündlich, ob für den aktuellen UTC-Tag bereits eine Sicherung vorliegt. Ab dem ersten eigenen Datenbestand bleiben 30 automatische Tagessicherungen unter backups erhalten.
+- **Konten → Backup herunterladen** erstellt zusätzlich eine manuelle .fmb-Datei. Manuelle Sicherungen bleiben auch auf dem Server, bis sie separat entfernt werden. Regelmäßig eine Kopie außerhalb des Servers aufbewahren. FM_KEY getrennt davon sichern.
+- Das Backup enthält auch Bankverbindungen, Passkey-Registrierungen und Push-Abos. Die .env, Bank-PEM und laufende Browseranmeldungen sind nicht enthalten. Abgelaufene Bankfreigaben müssen erneuert werden.
+- Native Wiederherstellung mit dem ursprünglichen FM_KEY in .env und `node restore.mjs sicherung.fmb wiederhergestellt`. Nur ein leeres Ziel verwenden. Nach erfolgreicher Prüfung den Server stoppen, FM_DATA in .env auf den neuen Ordner setzen und den Server starten.
+- Für Docker in einem **neuen Compose-Projekt mit leerem Volume** und dem ursprünglichen FM_KEY die Sicherung unter secrets/sicherung.fmb ablegen. Dann `docker compose build`, `docker compose run --rm piepen node restore.mjs /run/secrets/sicherung.fmb /data` und `docker compose up -d` ausführen. Vor dem Wechsel das bisherige Volume aufbewahren.
+
+## Enable Banking einrichten
+
+1. Im [Control Panel](https://enablebanking.com/cp/) eine eigene Anwendung registrieren. Die bestehende Actual-Budget-Konfiguration unverändert lassen. Für Tests Sandbox wählen. Für private Echtdaten die eigenen Konten gemäß den [Nutzungsbedingungen](https://enablebanking.com/terms/) als Linked Accounts freischalten. Für weitere Nutzer jeweils eigene Anwendungen und Schlüssel verwenden.
+2. Als Redirect URL für den lokalen PC `http://localhost:5173/callback` eintragen, sofern vom Anbieter akzeptiert. Alternativ eine eigene HTTPS-Adresse mit dem Pfad /callback konfigurieren. Die Adresse muss vom Gerät aus erreichbar sein und exakt mit der Serverkonfiguration übereinstimmen.
+3. Den privaten RSA-Schlüssel als PEM außerhalb des Projekts ablegen. Im Projektordner `node setup.mjs` ausführen. Application ID, Dateipfad und optional die HTTPS-Basisadresse eingeben. Der Assistent erstellt eine neue .env mit EB_APP_ID, EB_KEY_FILE, FM_ORIGIN, FM_TOKEN und FM_KEY. Bestehende Dateien werden nicht überschrieben. FM_TOKEN ist ein zufälliger Zugangscode für das eigene Gerät. FM_KEY schützt den Serverdatenbestand. Beide getrennt von öffentlichen Dateien und zusammen mit dem privaten Schlüssel sicher aufbewahren. Keinen dieser Werte in Issues oder Chats posten.
+4. Den bisherigen Server beenden und `node server.mjs` erneut starten. In **Konten → Bankdienst entsperren** den FM_TOKEN aus der lokalen .env eingeben. Dann **Bank verbinden**, Land und Bank wählen und den Kontozugriff freigeben. Der Server verwendet nur die [Kontoinformations-API](https://enablebanking.com/docs/api/reference/). PIN und TAN gehören ausschließlich in den Freigabeprozess der Bank.
+5. Die Bank legt verfügbare Konten, Historie, Limits und Gültigkeit fest. Der erste Abruf fragt bis zu 365 Tage ab, Folgeabrufe wiederholen 14 Tage zur Überlappung. Nur gebuchte Euro-Umsätze werden übernommen. Pro Konto hat ein gebuchter Saldo Vorrang. „Ersatzsaldo“ kennzeichnet einen erwarteten oder verfügbaren Saldo, der beispielsweise Kreditrahmen oder Vormerkungen enthalten kann. Vor der Nutzung mit der Bank vergleichen.
+6. Solange der Prozess läuft, prüft er alle 15 Minuten, ob acht Stunden seit dem letzten Abrufversuch vergangen sind. Neustarts holen fällige Abrufe nach. **Jetzt abrufen** startet eine zusätzliche Abfrage. Status und Fehler stehen unter Konten. Nach Ablauf erneut verbinden. **Trennen** beendet die gewählte Sitzung und entfernt die Abrufdaten der Verbindung. Bereits übernommene Buchungen bleiben im gemeinsamen Finanzstand erhalten.
+
+## CSV
+
+CSV pro Konto importieren. Der eingegebene aktuelle Saldo ersetzt den bisherigen Kontostand. Dasselbe Konto nicht zusätzlich manuell und per Bankabruf führen, sonst wird es doppelt gezählt. Der Gesamtexport enthält eine Kontospalte. Vor einem Wiederimport nach Konto trennen.
+
+Nur gebuchte Euro-Umsätze bis heute verwenden. Beispiel für eine CSV-Datei mit Semikolon als Trennzeichen
+
+```csv
+Datum;Name;Betrag;Verwendungszweck
+01.03.2026;Studio Nord;2600,00;Gehalt
+02.03.2026;REWE;-48,91;Kartenzahlung
+```
+
+Auch ISO-Daten, Tabulatoren und komma-getrennte Dateien mit korrekt zitierten Beträgen werden unterstützt. Pro Buchung eine Zeile. Gleiche Kombinationen aus Datum, Name, Betrag und Verwendungszweck werden beim erneuten Import nach Anzahl abgeglichen. Eigene Kategorien und Intervalle sind im CSV-Export nicht enthalten.
+
+## Analyse
+
+- Kategorien basieren auf Name und Verwendungszweck. Beim Bearbeiten einer Kategorie lernt die App standardmäßig den normalisierten Partnernamen über Konten hinweg. Für eine Ausnahme das Häkchen entfernen. Eine explizite Buchungskategorie hat Vorrang.
+- Interne Umbuchungen benötigen unterschiedlich zugeordnete Konten, entgegengesetzte identische Beträge, höchstens vier Tage Abstand und einen Hinweis wie Gegen-IBAN, Buchungstext oder gleichen Namen am selben Tag. Die App paart jede Seite höchstens einmal. Unter Buchungen kann die Zuordnung ausgeschlossen oder die Kategorie Umbuchung gewählt werden.
+- Pro Partner, Konto und Richtung erkennt die App monatliche, vierteljährliche und jährliche Serien mit vier Tagen Toleranz. Betragsabweichungen über 15 Prozent benötigen eine zuvor stabile Serie oder manuelle Zuordnung. Erhöhungen sind Hinweise auf höhere Abbuchungen und können auch durch variable Kosten entstehen.
+- Die Prognose nimmt regelmäßige Zahlungen mit ihrem letzten Betrag an. Sonstige Ausgaben beziehen sich auf höchstens 90 Tage. Ab vier vollständigen Wochen mit positivem Median werden Wochenbeträge auf das Doppelte des mittleren Wochenwerts begrenzt. Kurze Datenreihen können die Schätzung verzerren.
+- „Frei bis zum Gehalt“ rechnet mit dem Gesamtsaldo einschließlich Tagesgeld und Kreditkartenschulden. Abgezogen werden erwartete Ausgaben ab morgen bis einschließlich des Vortags der nächsten regelmäßigen Gehaltsbuchung. Weitere Einnahmen bleiben dabei außen vor. Es handelt sich um eine Schätzung über alle Konten. Die Deckung eines einzelnen Girokontos kann abweichen.
+
+## Lizenz
+
+Für Piepen ist noch keine Open-Source-Lizenz festgelegt.

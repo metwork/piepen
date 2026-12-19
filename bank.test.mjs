@@ -1,0 +1,107 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {randomBytes,generateKeyPairSync,verify} from 'node:crypto'
+import {mkdtemp,readFile,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {client,banking,vault} from './bank.mjs'
+import {prepare,applyBank,available,category,learn,contracts,forecast,day} from './engine.mjs'
+
+const today='2026-03-01'
+const make=(rows=[])=>prepare({balance:100000,rows,tags:{},cycles:{}})
+const row=(date,amount,name,account='main')=>({date,amount,name,account})
+test('Lernen über Filialnummern hinweg und lokale Ausnahme',()=>{
+ const s=make(),r=row(today,-50,'Shop 1234')
+ learn(s,r,'Shopping')
+ assert.equal(category({...r,name:'Shop 5555'},s),'Shopping')
+ assert.equal(category({...r,cat:'Haushalt'},s),'Haushalt')
+})
+test('Umbuchung einmal paaren, normale Zahlung behalten und manuell ausschließen',()=>{
+ const s=make([row(today,-500,'Übertrag'),row(today,500,'Empfang','z'),row(today,-500,'Kino')])
+ assert.deepEqual(s.rows.map(r=>r.transfer),[true,true,false])
+ assert.equal(forecast(s,today,1).daily,-500)
+ s.rows[0].noTransfer=true
+ assert.equal(prepare(s).rows.some(r=>r.transfer),false)
+})
+test('Preisänderung über 15 Prozent nach stabiler Serie',()=>{
+ const s=make(['12','01','02'].map((m,i)=>row((i?'2026':'2025')+'-'+m+'-18',i===2?-1699:-1299,'Streaming')))
+ assert.equal(contracts(s,today)[0].increase,400)
+})
+test('Frei bis zum Gehalt ohne zukünftige sonstige Einnahmen',()=>{
+ const s=make([row('2026-02-05',100000,'Gehalt'),row('2026-02-03',-4000,'Strom'),row(today,-2700,'Einkauf')])
+ s.cycles={'gehalt|1':1,'strom|-1':1}
+ const v=available(s,today)
+ assert.equal(v.date,'2026-03-05')
+ assert.equal(v.free,100000-4000-300)
+ assert.equal(available(make(),today),null)
+})
+test('Typische Wochen mit Ausreißer',()=>{
+ const s=make(Array.from({length:35},(_,i)=>row(day(today,-i),i?-100:-80000,'Shop '+i)))
+ assert.equal(forecast(s,today,1).daily,-120)
+})
+test('Signierte Anfragen mit Testschlüssel',async()=>{
+ const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048})
+ const api=client('app',privateKey,async(url,o)=>{
+  const [header,data,sig]=o.headers.Authorization.slice(7).split('.')
+  assert.equal(url,'https://api.enablebanking.com/aspsps')
+  assert.ok(verify('RSA-SHA256',Buffer.from(header+'.'+data),publicKey,Buffer.from(sig,'base64url')))
+  return Response.json({})
+ })
+ await api('/aspsps')
+})
+test('Verschlüsselter Serverstand und falscher Schlüssel',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'fm-test-'))
+ try{
+  const path=join(dir,'test.enc'),secret=randomBytes(32).toString('hex')
+  const store=await vault(path,secret)
+  store.data.links.push({session:'secret-test-session'})
+  await store.save()
+  assert.equal((await readFile(path)).includes('secret-test-session'),false)
+  assert.deepEqual((await vault(path,secret)).data,store.data)
+  await assert.rejects(vault(path,randomBytes(32).toString('hex')))
+ }finally{await rm(join(dir,'test.enc'),{force:true});await rm(dir,{recursive:true})}
+})
+test('Enable Banking simuliert · Freigabe, Seiten, Karte, Aktualisierung und Widerruf',async()=>{
+ let state,requests=0,broken=false,revoked=false
+ const store={data:{accounts:[],links:[]},save:async()=>{}}
+ const api=async(path,body,method)=>{
+  if(path.startsWith('/aspsps'))return {aspsps:[{name:'Test',country:'DE',maximum_consent_validity:86400}]}
+  if(path==='/auth'){state=body.state;return {url:'https://auth.enablebanking.com/test'}}
+  if(path==='/sessions')return {session_id:'private',accounts:[{uid:'1',currency:'EUR',account_id:{iban:'DE123'}},{uid:'2',currency:'EUR',cash_account_type:'CARD'}]}
+  if(path==='/sessions/private'){revoked=method==='DELETE';return {}}
+  requests++
+  if(path.endsWith('/balances'))return {balances:[{balance_type:'CLBD',balance_amount:{currency:'EUR',amount:'123.45'}}]}
+  const second=path.includes('continuation_key=next')
+  if(second&&broken)throw Error('offline')
+  return {transactions:[{entry_reference:second?'y':'x',booking_date:today,credit_debit_indicator:second?'CRDT':'DBIT',status:'BOOK',transaction_amount:{currency:'EUR',amount:'10.00'},remittance_information:['Shop']}],continuation_key:second?null:'next'}
+ }
+ const service=banking(api,store,'http://127.0.0.1:5173/callback')
+ await service.list('DE')
+ const {nonce}=await service.start('Test','DE')
+ await assert.rejects(service.finish(state,'other','code'))
+ await service.finish(state,nonce,'code')
+ await assert.rejects(service.finish(state,nonce,'code'))
+ await service.sync()
+ await service.sync()
+ assert.equal(requests,6)
+ const {accounts,links}=service.snapshot()
+ assert.equal(accounts[1].kind,'Kreditkarte')
+ assert.equal(accounts[0].rows[0].amount,-1000)
+ assert.equal(accounts[0].rows[1].amount,1000)
+ assert.ok(!JSON.stringify(service.snapshot()).includes('private'))
+ const s=applyBank(make(),accounts)
+ const corrected=s.rows[0]
+ corrected.cat='Shopping'
+ await service.sync(true)
+ applyBank(s,service.snapshot().accounts)
+ assert.equal(s.rows.length,4)
+ assert.equal(s.rows.find(r=>r.bankId===corrected.bankId&&r.account===corrected.account).cat,'Shopping')
+ const snapshot=JSON.stringify(accounts)
+ broken=true
+ await service.sync(true)
+ assert.equal(JSON.stringify(service.snapshot().accounts),snapshot)
+ assert.ok(service.snapshot().links[0].error)
+ await service.disconnect(links[0].id)
+ assert.equal(service.snapshot().accounts.length,0)
+ assert.ok(revoked)
+})

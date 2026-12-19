@@ -1,0 +1,35 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {randomBytes} from 'node:crypto'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+
+test('Zwei getrennte HTTP-Sitzungen mit Versionierung und Abmeldung',{timeout:15000},async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fm-http-'))
+ const origin='http://localhost:55179'
+ const code=randomBytes(32).toString('hex')
+ const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,FM_ORIGIN:origin,FM_PORT:'55179',FM_BIND:'127.0.0.1',FM_DATA:dir,FM_TOKEN:code,FM_KEY:randomBytes(32).toString('hex'),EB_APP_ID:'',EB_KEY_FILE:''},windowsHide:true})
+ t.after(async()=>{
+  if(server.exitCode===null){const done=once(server,'exit');server.kill();await done}
+  rmSync(dir,{recursive:true})
+ })
+ await once(server.stdout,'data')
+ async function post(name,body={},cookie=''){
+  return fetch(origin+'/api/'+name,{method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},body:JSON.stringify(body)})
+ }
+ assert.equal((await post('state')).status,401)
+ const session=async()=> (await post('login',{code})).headers.get('set-cookie').split(';')[0]
+ const one=await session(),two=await session()
+ assert.notEqual(one,two)
+ const state={accounts:[{id:'one',name:'Test',balance:10200}],rows:[],tags:{},cycles:{}}
+ assert.equal((await post('save',{version:0,state},one)).status,200)
+ assert.equal((await (await post('state',{},two)).json()).state.balance,10200)
+ assert.equal((await post('save',{version:0,state},two)).status,409)
+ assert.equal((await post('backup',{},two)).status,200)
+ await post('logout',{},one)
+ assert.equal((await post('state',{},one)).status,401)
+ assert.equal((await post('state',{},two)).status,200)
+})

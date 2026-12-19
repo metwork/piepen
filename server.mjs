@@ -1,0 +1,99 @@
+import {openStore} from './store.mjs'
+import {access,pushService} from './access.mjs'
+import {banking,client,vault} from './bank.mjs'
+import {existsSync} from 'node:fs'
+import http from 'node:http'
+import {readFile} from 'node:fs/promises'
+const types={html:'text/html',mjs:'text/javascript',js:'text/javascript',css:'text/css',svg:'image/svg+xml',png:'image/png',webmanifest:'application/manifest+json'}
+if(existsSync('.env'))process.loadEnvFile('.env')
+const {EB_APP_ID,EB_KEY_FILE,FM_TOKEN,FM_KEY,FM_PORT='5173'}=process.env
+const origin=process.env.FM_ORIGIN||'http://127.0.0.1:'+FM_PORT
+const base=new URL(origin)
+if(base.origin!==origin||(!['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol!=='https:'))throw Error('Ungültiger FM_ORIGIN')
+let bank,db,auth,push
+if(FM_TOKEN||FM_KEY||EB_APP_ID||EB_KEY_FILE){
+ if(!FM_TOKEN||FM_TOKEN.length<32||!FM_KEY||FM_KEY===FM_TOKEN)throw Error('Bitte FM_KEY und FM_TOKEN separat konfigurieren.')
+ db=openStore(process.env.FM_DATA||'data',FM_KEY,alerts=>push.notify(alerts).catch(()=>console.warn('Push fehlgeschlagen.')))
+ auth=access(db,origin,FM_TOKEN)
+ push=pushService(db,process.env.FM_CONTACT||'mailto:admin@example.org')
+ if(EB_APP_ID&&EB_KEY_FILE){
+  const legacy=!db.version('bank')&&existsSync('.finanzmomo.enc')?(await vault('.finanzmomo.enc',FM_KEY)).data:null
+  const store=db.bankStore(legacy)
+  if(legacy)store.save()
+  bank=banking(client(EB_APP_ID,await readFile(EB_KEY_FILE)),store,origin+'/callback')
+  const tick=()=>bank.sync().catch(()=>console.warn('Bankabruf nicht abgeschlossen.'))
+  tick()
+  setInterval(tick,15*60000).unref()
+ }
+ const daily=()=>{try{if(db.version())db.backup(true)}catch{console.error('Automatisches Backup fehlgeschlagen.')}}
+ daily()
+ setInterval(daily,3600000).unref()
+}
+http.createServer(async(req,res)=>{
+ res.setHeader('Referrer-Policy','no-referrer')
+ res.setHeader('X-Content-Type-Options','nosniff')
+ res.setHeader('Cache-Control','no-store')
+ res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+ if(req.headers.host!==base.host||!req.url.startsWith('/'))return res.writeHead(403).end()
+ const [path,query]=req.url.split('?')
+ if(path==='/callback'){
+  const q=new URLSearchParams(query)
+  let result='error'
+  try{
+   const nonce=req.headers.cookie?.match(/(?:^|; *)fm_state=([^;]+)/)?.[1]
+   await bank.finish(q.get('state'),nonce,q.get('code'))
+   result='connected'
+   bank.sync().catch(()=>{})
+  }catch{}
+  return res.writeHead(303,{Location:'/#'+result,'Set-Cookie':'fm_state=; Path=/callback; Max-Age=0; HttpOnly; SameSite=Lax'}).end()
+ }
+ if(path.startsWith('/api/')){
+  const json=(obj,status=200)=>res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(obj))
+  if(req.method!=='POST'||req.headers.origin!==origin)return json({error:'Ungültige Anfrage.'},403)
+  if(!db)return path==='/api/session'?json({managed:false}):json({error:'Server noch nicht eingerichtet.'},503)
+  const action=path.slice(5)
+  const accessRoute=['session','login','logout','register-options','register-finish','authenticate-options','authenticate-finish'].includes(action)
+  if(!accessRoute&&!auth.session(req))return json({error:'Bitte erneut anmelden.'},401)
+  try{
+   let raw=''
+   req.setEncoding('utf8')
+   for await(const part of req){raw+=part;if(raw.length>(action==='save'?25000000:65536))return json({error:'Datenmenge zu groß.'},413)}
+   const args=JSON.parse(raw)
+   if(accessRoute)return json(await auth.route(action,args,req,res))
+   if(action==='save'){
+    if(!db.commit(args.state,args.version))return json({error:'Auf einem anderen Gerät wurden Daten geändert. Bitte Änderung erneut eingeben.'},409)
+    return json({version:db.version()})
+   }
+   if(action==='backup'){
+    const {name,bytes}=db.backup()
+    return json({name,content:bytes.toString('base64')})
+   }
+   if(action==='subscribe'){push.subscribe(args);return json({ok:true})}
+   if(action==='unsubscribe'){push.remove(args.endpoint);return json({ok:true})}
+   if(action==='test-push'){await push.notify(['test'],args.endpoint);return json({ok:true})}
+   if(action==='state'){
+    const {links=[],busy=false}=bank?.snapshot()||{}
+    const version=db.version()
+    return json({version,state:version===args.version?undefined:db.read('finance'),links,busy,bank:!!bank,publicKey:push.publicKey})
+   }
+   if(!bank)return json({error:'Enable Banking ist noch nicht eingerichtet.'},503)
+   if(path==='/api/banks')return json(await bank.list(args.country))
+   if(path==='/api/connect'){
+    const {url,nonce}=await bank.start(args.name,args.country)
+    res.setHeader('Set-Cookie','fm_state='+nonce+'; Path=/callback; HttpOnly; SameSite=Lax; Max-Age=900'+(base.protocol==='https:'?'; Secure':''))
+    return json({url})
+   }
+   if(path==='/api/disconnect')await bank.disconnect(args.id)
+   else if(path==='/api/sync')await bank.sync(true)
+   else if(path!=='/api/status')return json({},404)
+   return json({ok:true})
+  }catch{return accessRoute?json({error:'Anmeldung oder Passkey-Prüfung fehlgeschlagen.'},403):json({error:'Anfrage fehlgeschlagen. Bitte Server und Konfiguration prüfen.'},502)}
+ }
+
+ const file=req.url.split('?')[0].slice(1)||'index.html'
+ if(!['passkeys.js','index.html','app.mjs','engine.mjs','style.css','app.webmanifest','logo.svg','icon.png','sw.js'].includes(file))return res.writeHead(404).end()
+ try{
+  const data=await readFile(new URL(file==='passkeys.js'?'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js':file,import.meta.url))
+  res.writeHead(200,{'Content-Type':types[file.split('.').pop()],'Cache-Control':'no-cache'}).end(data)
+ }catch{res.writeHead(404).end()}
+}).listen(+FM_PORT,process.env.FM_BIND||'127.0.0.1',()=>console.log(origin))

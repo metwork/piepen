@@ -1,0 +1,10 @@
+import {randomBytes} from 'node:crypto'
+import {writeFileSync,mkdirSync} from 'node:fs'
+const origin=process.argv[2]||'http://localhost:5173'
+const url=new URL(origin)
+if(url.origin!==origin||url.protocol!=='https:'&&origin!=='http://localhost:5173')throw Error('HTTPS-Basisadresse ohne Pfad angeben')
+mkdirSync('secrets',{recursive:true,mode:0o700})
+const key=()=>randomBytes(32).toString('hex')
+const config=['FM_ORIGIN='+origin,'FM_TOKEN='+key(),'FM_KEY='+key(),'FM_CONTACT=mailto:admin@example.org','EB_APP_ID=','EB_KEY_FILE='].join('\n')
+writeFileSync('.env',config+'\n',{flag:'wx',mode:0o600})
+console.log('Konfiguration in .env gespeichert. FM_TOKEN für die erste Anmeldung verwenden. FM_KEY separat sichern.')

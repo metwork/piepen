@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!*.mjs
+!index.html
+!style.css
+!app.webmanifest
+!sw.js
+!icon.png
+!logo.svg
+*.test.mjs

@@ -1,0 +1,435 @@
+import {prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
+const $=q=>document.querySelector(q),dialog=$('dialog')
+function localDay(){
+ const now=new Date()
+ return iso(new Date(+now-now.getTimezoneOffset()*60000))
+}
+let today=localDay()
+const date=(d,opts={day:'numeric',month:'short'})=>new Date(d).toLocaleDateString('de-DE',{...opts,timeZone:'UTC'})
+const money=n=>(n/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'})
+const signed=n=>(n>0?'+':'')+money(n)
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const paths={
+ Übersicht:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+ Buchungen:'M3 7h17l-4-4M21 17H4l4 4',
+ Verträge:'M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4',
+ Prognose:'M2 18l7-8 5 4 8-10m-7 0h7v7',
+ plus:'M12 5v14M5 12h14',upload:'M4 15v5h16v-5M12 16V3L7 8M12 3l5 5',
+ settings:'M9 5l1-3h4l1 3 3 1 2-.4 2 3.5-2 2v2l2 2-2 3.5-3-.6-2 1-1 3h-4l-1-3-2-1-3 .6-2-3.5 2-2v-2l-2-2L4 5.6 6 6z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+ down:'M6 9l6 6 6-6',right:'M5 12h14m-6-6 6 6-6 6',in:'M18 6 6 18M6 7v11h11',out:'M6 18 18 6M7 6h11v11',close:'M6 6l12 12M6 18 18 6',eye:'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',repeat:'M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3'}
+const icon=k=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+const btn=(a,t,cl='')=>'<button type="button" class="'+cl+'" data-act="'+a+'">'+t+'</button>'
+const pick=(id,items,val)=>'<span class="pick"><select id="'+id+'" name="'+id+'">'+Object.entries(items).map(([v,t])=>'<option value="'+esc(v)+'" '+(v==val?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'+icon('down')+'</span>'
+const empty=()=>({rows:[],tags:Object.create(null),cycles:{},balance:0})
+function example(){
+ const s=empty()
+ s.balance=482635
+ const add=(name,amt,d)=>s.rows.push({name,amount:amt,date:d})
+ for(const [name,amt,offset] of [['Spotify Premium',-1299,2],['Vodafone',-3999,4],['Netflix',-1399,6],['Stadtwerke',-8900,8],['Allianz',-5420,11],['Gehalt · Studio Nord',325000,15],['Wohnungsmiete',-108000,17],['FitX',-2490,19]]){
+  for(let i=1;i<=5;i++)add(name,amt,month(day(today,offset),-i))
+ }
+ for(const [n,a,i] of [['REWE',-5462,0],['Amazon',-3299,1],['Deutsche Bahn',-4990,2],['Café Central',-860,2],['Lidl',-6820,3],['Kleinanzeigen',24500,4],['Zalando',-12900,5],['Aral',-7230,6],['IKEA',-22460,7],['Rückerstattung',18300,9],['EDEKA',-8845,10],['Restaurant Roma',-6240,11],['dm Drogerie',-2810,13],['Lidl',-4320,16],['Amazon',-15340,17],['Deutsche Bahn',-7900,18],['Kleinanzeigen',36800,20],['REWE',-8144,21],['Apple Store',-35000,23],['Shell',-6520,24],['Hotel Berlin',-42000,29]])add(n,a,day(today,-i))
+ s.accounts=[{id:'main',name:'Girokonto',kind:'Girokonto',balance:s.balance+18423},{id:'card',name:'Visa',kind:'Kreditkarte',balance:-18423}]
+ s.rows.find(r=>r.name==='Amazon').account='card'
+ s.rows.find(r=>r.name==='Netflix').amount=-1699
+ for(const [account,amount] of [['main',-32000],['card',32000]])s.rows.push({name:'Kartenabrechnung',date:day(today,-6),amount,account})
+ return s
+}
+const storage=localStorage.getItem('finanzmomo-v1')!==null?'finanzmomo-v1':'piepen-v1'
+let saved=JSON.parse(localStorage.getItem(storage)||'null'),demo=!saved,s=saved||example(),page,active,span=30,period=0,horizon=30,hidden=false,query='',filter='',timer
+Object.setPrototypeOf(s.tags,null)
+const pages=['Übersicht','Buchungen','Verträge','Prognose','Konten']
+paths.Konten='M2 5h20v14H2zM2 10h20M6 15h4'
+const periods={1:'Monatlich',3:'Vierteljährlich',12:'Jährlich'}
+const colors=['#495bf5','#21bfaa','#ffb453','#a486ee','#f37e97','#bac6dc']
+function notice(t){
+ const el=$('[role=status]')
+ el.textContent=t;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3200)
+}
+async function save(msg){
+ if(managed&&!demo){
+  if(saving||locked)return
+  saving=true
+  document.body.inert=true
+  try{
+   const result=await api('save',{version,state:prepare(s)})
+   version=result.version
+   dialog.close();render();notice(msg+' · Synchronisiert')
+  }catch(e){
+   dialog.close()
+   const message=e.status===409?e.message:'Speichern nicht bestätigt. Bitte Daten erneut prüfen.'
+   if(!locked){
+    try{
+     const fresh=await api('state')
+     version=fresh.version;s=fresh.state||example();demo=!fresh.state;render()
+    }catch{showLogin()}
+   }
+   notice(message)
+  }finally{saving=false;document.body.inert=false}
+  return
+ }
+ prepare(s)
+ if(!demo){
+  try{localStorage.setItem(storage,JSON.stringify(s));saved=s}
+  catch{notice('Speichern fehlgeschlagen. Bitte Daten exportieren.');dialog.close();render();return}
+ }
+ dialog.close();render();notice(msg+(demo?' · Demo':''))
+}
+const fmt=n=>hidden?'•••• €':money(n)
+function chart(n,futureOnly=false){
+ const past=futureOnly?0:Math.round(n*.67),future=n-past
+ const {points,daily}=forecast(s,today,future)
+ const data=[{date:today,balance:s.balance}]
+ const totals=new Map()
+ for(const r of s.rows)totals.set(r.date,(totals.get(r.date)||0)+r.amount)
+ for(let i=0;i<past;i++){
+  const p=data[0]
+  data.unshift({date:day(p.date,-1),balance:p.balance-(totals.get(p.date)||0)})
+ }
+ data.push(...points)
+ const values=data.map(p=>p.balance),min=Math.min(...values),max=Math.max(...values)
+ const step=Math.ceil(Math.max(10000,(max-min)/3)/10000)*10000
+ const top=Math.ceil(max/step)*step
+ const x=i=>i/n*600,y=v=>14+(top-v)/step*44
+ function path(start,end){
+  let d='M'+x(start)+' '+y(values[start])
+  for(let i=start+1;i<=end;i++){
+   const m=(x(i)+x(i-1))/2
+   d+=' C'+m+' '+y(values[i-1])+' '+m+' '+y(values[i])+' '+x(i)+' '+y(values[i])
+  }
+  return d
+ }
+ const ticks=Array.from({length:5},(_,i)=>'<small style="top:'+((14+44*i)/2.05)+'%">'+(hidden?'•••':((top-i*step)/100).toLocaleString('de-DE')+' €')+'</small><i style="top:'+((14+44*i)/2.05)+'%"></i>').join('')
+ const line=(d,attr='')=>'<path d="'+d+'" stroke="#485af6" stroke-width="3" vector-effect="non-scaling-stroke" fill="none" '+attr+'/>'
+ const times=Array.from({length:6},(_,i)=>Math.round(i*n/5)).filter(i=>!past||Math.abs(i-past)>n*.09)
+ if(past)times.push(past)
+ const label=i=>'<em style="left:'+i/n*100+'%" class="'+(i===past?'blue':'')+'">'+(i===past?'Heute':date(data[i].date))+'</em>'
+ window.graph=data
+ return '<div class="graph">'+ticks+'<svg viewBox="0 0 600 205" preserveAspectRatio="none"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#6574ff" stop-opacity=".24"/><stop offset="1" stop-color="#6574ff" stop-opacity=".01"/></linearGradient></defs><path d="'+path(0,n)+' L600 205 H0Z" fill="url(#fade)"/>'+line(path(0,past))+line(path(past,n),'stroke-dasharray="6 6"')+'</svg><div class="today" style="left:'+past/n*100+'%"><b style="top:'+y(s.balance)/2.05+'%"></b></div>'+times.map(label).join('')+'<output hidden></output></div>'
+}
+function stats(n){
+ const rows=s.rows.filter(r=>!r.transfer&&r.date>day(today,-n))
+ const inc=sum(rows.filter(r=>r.amount>0))
+ return '<div class="stats">'+[['in','Einnahmen',inc],['out','Ausgaben',inc-sum(rows)],['Prognose','In '+n+' Tagen',forecast(s,today,n).points.at(-1).balance]].map(([k,t,v])=>'<div><i class="'+k+'">'+icon(k)+'</i><div>'+t+'<strong>'+fmt(v)+'</strong></div></div>').join('')+'</div>'
+}
+function donut(){
+ const n=[30,90,365][period],groups=new Map()
+ for(const r of s.rows.filter(r=>!r.transfer&&r.amount<0&&r.date>day(today,-n))){
+  const k=category(r,s)
+  groups.set(k,(groups.get(k)||0)-r.amount)
+ }
+ const items=[...groups].sort((a,b)=>b[1]-a[1])
+ const total=items.reduce((v,r)=>v+r[1],0)
+ if(items.length>5)items.push(['Weitere',items.splice(4).reduce((a,r)=>a+r[1],0)])
+ let offset=0
+ return '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>'+pick('period',{0:'30 Tage',1:'90 Tage',2:'1 Jahr'},period)+'</div><div class="ring"><svg viewBox="0 0 100 100">'+items.map(([,v],i)=>{
+  let w=v/total*100
+  const part='<circle cx="50" cy="50" r="43" fill="none" stroke="'+colors[i]+'" stroke-width="11" pathLength="100" stroke-dasharray="'+Math.max(.05,w-(items.length>1?.6:0))+' 100" stroke-dashoffset="-'+offset+'"/>'
+  offset+=w;return part
+ }).join('')+'</svg><div>Gesamt<strong>'+fmt(total)+'</strong></div></div>'+items.map(([name,v],i)=>'<div class="legend"><i style="background:'+colors[i]+'"></i>'+esc(name)+'<b>'+fmt(v)+'</b></div>').join('')+'</section>'
+}
+
+function logo(name){ let [bg,fg,t]=
+ ({
+ __proto__:null,REWE:['#da1029','white','REWE'],Amazon:['#202c3c','white','a'], 'Deutsche Bahn':['white','#ec1524','DB'],Netflix:['#141414','red','N'],Vodafone:['#ed0010','white','◕'],'Spotify Premium':['#1ed760','#111','≋'],'Café Central':['#f7e4cc','#9a532a','C'],Lidl:['#1852ab','#ffdf00','L'],Stadtwerke:['#fff1c8','#f29500','ϟ']
+ })[name] || ['#eceefe','#4151d6',name[0].toUpperCase()]
+ return '<span class="logo" style="background:'+bg+';color:'+fg+'"><b class="'+(t==='DB'?'db':t==='a'?'amazon':t==='REWE'?'rewe':'')+'">'+esc(t)+'</b></span>'
+}
+function rows(list,up=false){
+ return list.map(r=>{
+ const c=active.find(c=>c.rows.includes(r))
+ const sub=(up?periods[r.interval]:esc(category(r,s)))+(page==='Buchungen'?' · '+esc(account(r.account).name):'')+(up&&r.increase&&page==='Verträge'?' · Erhöhung um '+fmt(r.increase):'')
+ return btn('edit-'+s.rows.indexOf(up?r.rows[0]:r),logo(r.name)+'<span>'+esc(r.name)+(c?icon('repeat'):'')+'<small>'+sub+'</small></span><time>'+(!up&&r.date===today?'Heute':date(up?r.next:r.date))+'</time><b class="'+(r.amount>0?'green':'')+'">'+(hidden?fmt(0):signed(r.amount))+'</b>','row'+(up?' upcoming':''))
+ }).join('')||'<p>Keine passenden Buchungen.</p>'
+}
+const panel=(title,tab,content)=>'<section><div class="flex"><h2>'+title+'</h2>'+btn('goto-'+tab,'Alle anzeigen '+icon('right'),'link')+'</div>'+content+'</section>'
+function filtered(){
+ return rows(s.rows.filter(r=>(!accountFilter||r.account===accountFilter)&&(!filter||category(r,s)===filter)&&(r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase())))
+}
+function render(){
+ if(locked)return
+ today=localDay()
+ prepare(s)
+ page=pages.find(t=>t.toLowerCase()===decodeURI(location.hash.slice(1)))||pages[0]
+ s.rows.sort((a,b)=>b.date.localeCompare(a.date))
+ active=contracts(s,today)
+ $('nav').innerHTML=pages.map(t=>btn('goto-'+t,icon(t)+t,page===t?'selected':'')).join('')
+ $('aside').innerHTML=(demo?btn('settings','<i></i>Demo','demo'):'')+'<button aria-label="Einstellungen" data-act="settings" class="gear">'+icon('settings')+'</button>'
+ let body=''
+ if(page===pages[0]){
+ body=summary()+'<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo <button aria-label="Beträge ausblenden" data-act="eye">'+icon('eye')+'</button></div><div class="amount">'+fmt(s.balance)+'</div></div>'+pick('span',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},span)+'</div><div class="keys">Verlauf <span></span> Prognose</div>'+chart(span)+stats(span)+'</section>'+donut()+panel('Letzte Buchungen','Buchungen',rows(s.rows.slice(0,5)))+panel('Anstehende Zahlungen','Verträge',rows(active.filter(c=>c.amount<0).slice(0,5),true))+'</div>'
+ }else if(page===pages[1]){
+ body='<section><div class="flex search"><input id="query" placeholder="Buchungen suchen …" value="'+esc(query)+'">'+pick('accountFilter',{'':'Alle Konten',...options(s.accounts)},accountFilter)+pick('filter',{'':'Alle Kategorien',...Object.fromEntries(Object.keys(rules).map(k=>[k,k]))},filter)+'</div><div id="results">'+filtered()+'</div></section>'
+ }else if(page===pages[2]){
+ const changes=active.filter(c=>c.increase)
+ body=(changes.length?'<section><h2>Höhere Abbuchungen</h2>'+changes.map(c=>'<p>'+esc(c.name)+' · '+fmt(-c.rows[1].amount)+' → '+fmt(-c.amount)+' ('+periods[c.interval]+')</p>').join('')+'</section>':'')+'<section><h2>Wiederkehrende Zahlungen</h2><p>Die Liste enthält automatisch erkannte und manuell zugeordnete Zahlungen. Wähle eine Buchung, um das Intervall anzupassen.</p>'+rows(active,true)+'</section>'
+ }else if(page===pages[4])body=accountsPage()+devicePanel()
+ else{
+ const {points,daily}=forecast(s,today,horizon)
+ body=summary()+'<section><div class="flex"><div><div class="muted">Erwartet am '+date(points.at(-1).date)+'</div><div class="amount">'+fmt(points.at(-1).balance)+'</div></div>'+pick('horizon',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},horizon)+'</div>'+chart(horizon,true)+'<p>Ausgehend von '+fmt(s.balance)+' berücksichtigen wir regelmäßige Zahlungen und schätzen weitere Ausgaben auf '+fmt(-daily)+' pro Tag anhand der letzten bis zu 90 Tage. Die tatsächlichen Beträge und Termine können abweichen.</p></section><section><h2>Erwartete Buchungen</h2>'+rows(points.flatMap(p=>p.events.map(e=>({...e,next:p.date}))),true)+'</section>'
+ }
+ $('main').innerHTML='<div class="head flex"><div><h1>'+page+'</h1><div class="muted">'+date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div></div><div class="actions">'+btn('import',icon('upload')+'CSV importieren')+btn('add',icon('plus')+'Buchung','primary')+'</div></div>'+body
+ const g=$('.graph')
+ if(g){
+ g.onpointermove=g.onpointerdown=e=>{
+ const x=Math.min(1,Math.max(0,(e.clientX-g.getBoundingClientRect().left)/g.clientWidth))
+ const p=window.graph[Math.round(x*(window.graph.length-1))]
+ const o=$('output');o.hidden=false;o.style.left=Math.min(80,Math.max(20,x*100))+'%';o.textContent=date(p.date)+' · '+fmt(p.balance)
+ }
+ g.onpointerleave=()=>{$('output').hidden=true}
+ }
+}
+function modal(title,html,submit,label='Speichern'){
+ dialog.innerHTML='<form><div class="flex"><h2>'+title+'</h2>'+btn('close',icon('close'),'link')+'</div>'+html+'<div role="alert"></div>'+(submit?'<button class="primary">'+label+'</button>':'')+'</form>'
+ if(!dialog.open)dialog.showModal()
+ $('form').onsubmit=async e=>{
+ e.preventDefault()
+ try{await submit(Object.fromEntries(new FormData(e.target)))}catch(err){$('[role=alert]').textContent=err.message}
+ }
+}
+const field=(label,name,value='',extra='required')=>'<label>'+label+'<input name="'+name+'" value="'+esc(value)+'" '+extra+'></label>'
+const kinds={Girokonto:'Girokonto',Tagesgeld:'Tagesgeld',Kreditkarte:'Kreditkarte'}
+let accountFilter='',links=[],bankBusy=false
+const account=id=>s.accounts.find(a=>a.id===id)
+const options=list=>Object.fromEntries(list.map(a=>[a.id,a.name]))
+const manualAccounts=()=>s.accounts.filter(a=>!a.bank)
+const balance=a=>field('Aktueller Saldo in € · Schulden negativ','balance',a?(a.balance/100).toFixed(2).replace('.',','):'','required')
+const selectAccount=id=>'<label>Konto'+pick('account',options(manualAccounts()),id)+'</label>'
+function accountForm(a){
+ modal(a?'Konto bearbeiten':'Konto hinzufügen',field('Kontoname','name',a?.name||'')+'<label>Kontoart'+pick('kind',kinds,a?.kind)+'</label>'+(a?.bank?'<p>Saldo und Buchungen kommen von der Bank.</p>':balance(a))+(a?btn('remove-'+a.id,'Konto entfernen','danger'):'')+(demo?'<p>Ein neues Konto ersetzt die Demo.</p>':''),f=>{
+  if(!f.name.trim())throw Error('Bitte Kontoname eintragen.')
+  const values={name:f.name.trim(),kind:f.kind,balance:a?.bank?a.balance:cents(f.balance)}
+  if(a)Object.assign(a,values)
+  else{
+   if(demo){s={...empty(),accounts:[]};demo=false}
+   s.accounts.push({...values,id:crypto.randomUUID()})
+  }
+  save('Konto gespeichert')
+ })
+}
+function summary(){
+ const v=available(s,today)
+ return '<section class="free"><div><h2>Frei bis zum Gehalt'+(v?' am '+date(v.date):'')+'</h2>'+
+ (v?'<p>Gesamtsaldo abzüglich '+fmt(v.fixed)+' für feste Zahlungen und ca. '+fmt(v.variable)+' für Alltag · '+v.days+' Tage Datenbasis</p></div><strong>'+fmt(v.free)+'</strong>':'<p>Markiere eine regelmäßige Einnahme als Gehalt und wähle bei Bedarf das Vertragsintervall.</p></div>')+'</section>'
+}
+function accountsPage(){
+ return '<section><div class="flex search"><h2>Konten & Karten</h2>'+btn('fresh',icon('plus')+'Konto hinzufügen')+'</div>'+
+ s.accounts.map(a=>btn('account-'+a.id,'<span>'+esc(a.name)+'<small>'+esc(a.kind)+' · '+(a.bank?'Bankabruf '+new Date(a.updated).toLocaleString('de-DE')+(['ITBD','CLBD'].includes(a.balanceType)?'':' · Ersatzsaldo'):'Manuell / CSV')+'</small></span><b>'+fmt(a.balance)+'</b>'+icon('right'),'row acct')).join('')+
+ '<div class="flex"><h2>Gesamtsaldo</h2><strong>'+fmt(s.balance)+'</strong></div></section>'+
+ '<section><h2>Enable Banking</h2><p>Automatischer Abruf alle acht Stunden bei laufendem Server. Nur Lesezugriff auf freigegebene Euro-Konten. Die Bank legt fest, welche Kreditkarten verfügbar sind.</p>'+
+ links.map(l=>'<div class="flex search"><p>'+esc(l.name)+' · Freigabe bis '+date(l.until.slice(0,10),{dateStyle:'medium'})+(l.skipped?' · '+l.skipped+' Konten übersprungen':'')+'<br>'+esc(l.error||'')+'</p>'+btn('disconnect-'+l.id,'Trennen','danger')+'</div>').join('')+
+ '<div class="actions bank">'+(bankReady?btn('connect','Bank verbinden','primary')+btn('sync','Jetzt abrufen') :'<p>Bankzugang nicht eingerichtet. Siehe README.md.</p>')+'</div></section>'
+}
+function edit(i){
+ const old=s.rows[i],r=old||{name:'',date:today,amount:0,account:manualAccounts()[0]?.id}
+ if(!r.account){notice('Für manuelle Buchungen zuerst ein lokales Konto anlegen.');return accountForm()}
+ const k=cycleKey(r),c=active.find(c=>c.id===k),bank=account(r.account).bank
+ const inputs=bank?'<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+esc(r.note)+'</p>':selectAccount(r.account)+field('Zahlungspartner','name',r.name)+field('Betrag in € (Ausgaben negativ)','amount',old?(r.amount/100).toFixed(2).replace('.',','):'')+field('Datum','date',r.date,'type="date" required max="'+today+'"')+field('Verwendungszweck','note',r.note||'','')
+ modal(old?'Buchung bearbeiten':'Neue Buchung',(demo?'<p>Demo · Änderungen sind temporär. '+btn('fresh','Eigenes Konto starten','link')+'</p>':'')+inputs+
+ '<label>Kategorie'+pick('cat',{'':'Automatisch'+(old?' · '+category({...r,cat:''},s):''),...Object.fromEntries(Object.keys(rules).map(k=>[k,k]))},r.cat||'')+'</label><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
+ '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
+ '<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'+(old&&!bank?btn('delete-'+i,'Buchung löschen','danger'):''),
+ f=>{
+ const item=bank?{...r}:{account:f.account,name:f.name.trim(),date:f.date,amount:cents(f.amount),note:f.note}
+ if(!item.amount||!item.name)throw Error('Bitte Name und Betrag angeben.')
+ item.cat=f.cat
+ item.noTransfer=f.cat!=='Umbuchung'&&(!!f.noTransfer||!!(r.transfer&&f.cat))
+ if(f.remember&&f.cat!==(r.cat||''))learn(s,item,f.cat)
+ const id=cycleKey(item)
+ if(f.cycle==='')delete s.cycles[id]
+ else s.cycles[id]=+f.cycle
+ account(r.account).balance-=r.amount
+ account(item.account).balance+=item.amount
+ if(old)s.rows[i]=item
+ else s.rows.push(item)
+ save('Buchung gespeichert')
+ })
+}
+function settings(){
+ modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p>'+btn('goto-konten','Konten & Geräte','primary')+(managed?btn('lock','Abmelden'):'')+btn('fresh','Konto hinzufügen')+btn('import','CSV importieren')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
+}
+let hasPasskey=false,managed=false,token=false,version=-1,pushKey='',bankReady=false,saving=false,locked=false
+function devicePanel(){
+ if(!managed)return '<section><h2>Geräte verbinden</h2><p>Lokaler Modus · Für Passkeys, Synchronisation und Benachrichtigungen den Server mit node init.mjs einrichten.</p></section>'
+ return '<section><h2>Geräte & Sicherheit</h2><p class="syncLine">SQLite · Synchronisiert · Version '+version+'</p>'+
+ '<div class="actions bank">'+btn('register','Passkey hinzufügen')+btn('backup','Backup herunterladen')+btn('lock','Abmelden')+'</div>'+
+ '<p>Benachrichtigungen bei höheren Vertragsabbuchungen und ungewöhnlichen Ausgaben. Auf dem iPhone die App zuerst über Safari zum Home-Bildschirm hinzufügen.</p>'+
+ '<div class="actions bank">'+btn('push','Push aktivieren','primary')+btn('testpush','Push testen')+btn('unpush','Deaktivieren')+'</div>'+
+ (saved&&version===0?'<p>Auf diesem Gerät sind ältere lokale Daten vorhanden.</p>'+btn('migrate','Lokale Daten übernehmen'):'')+'</section>'
+}
+async function api(path,body={}){
+ const res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ if(!res.headers.get('content-type')?.includes('application/json'))throw Error('Server nicht erreichbar.')
+ const data=await res.json()
+ if(res.status===401)showLogin()
+ if(data.error)throw Object.assign(Error(data.error),{status:res.status})
+ return data
+}
+async function loadBank(path='state',args={},quiet=false){
+ if(bankBusy||saving||!token)return
+ bankBusy=true
+ try{
+  if(path!=='state')await api(path,args)
+  const prior=version,result=await api('state',{version})
+  if(!token||saving||prior!==version||quiet&&dialog.open)return
+  const changed=version!==result.version||JSON.stringify(links)!==JSON.stringify(result.links)
+  links=result.links
+  bankReady=result.bank
+  pushKey=result.publicKey
+  if(changed){
+   if(result.state){s=prepare(result.state);demo=false}
+   version=result.version
+  }
+  if(changed||!quiet)render()
+  if(result.busy)setTimeout(()=>refreshBank(),3500)
+ }finally{bankBusy=false}
+}
+function showLogin(){
+ locked=true;token=false;version=-1;links=[];s=example();demo=true;active=[];window.graph=[]
+ query=filter=accountFilter=''
+ dialog.close();dialog.innerHTML=''
+ $('nav').innerHTML='';$('aside').innerHTML=''
+ $('main').innerHTML='<section class="signin"><img width="54" src="logo.svg" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>'+(hasPasskey?btn('signin','Mit Passkey anmelden','primary'):'')+btn('unlock','Mit Zugangscode anmelden',hasPasskey?'':'primary')+'<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach unter Konten hinzufügen.</p></section>'
+}
+async function signedIn(){
+ token=true;locked=false;dialog.close()
+ try{await loadBank()}catch(e){showLogin();throw e}
+}
+function unlock(){
+ modal('Anmelden',field('Server-Zugangscode','code','','type="password" required autocomplete="current-password"'),async f=>{
+  await api('login',{code:f.code})
+  await signedIn()
+ },'Anmelden')
+}
+async function passkey(register){
+ if(!window.PublicKeyCredential||!window.SimpleWebAuthnBrowser)throw Error('Passkeys benötigen HTTPS oder localhost und ein kompatibles Gerät.')
+ const type=register?'register':'authenticate'
+ const {id,options}=await api(type+'-options')
+ const method=register?'startRegistration':'startAuthentication'
+ const response=await window.SimpleWebAuthnBrowser[method]({optionsJSON:options})
+ await api(type+'-finish',{id,response})
+ if(register){hasPasskey=true;notice('Passkey gespeichert')}
+ else await signedIn()
+}
+async function pushAction(action){
+ if(!('PushManager' in window)||!('Notification' in window)||!navigator.serviceWorker)throw Error('Web Push nicht verfügbar. Auf dem iPhone bitte über den Home-Bildschirm starten.')
+ if(action==='push'&&await Notification.requestPermission()!=='granted')throw Error('Benachrichtigungen wurden nicht erlaubt.')
+ const reg=await navigator.serviceWorker.ready
+ let sub=await reg.pushManager.getSubscription()
+ if(action==='push'){
+  const key=Uint8Array.from(atob(pushKey.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+  sub??=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+  await api('subscribe',sub.toJSON())
+  notice('Benachrichtigungen aktiviert')
+ }else if(!sub)throw Error('Bitte zuerst Push aktivieren.')
+ else if(action==='unpush'){
+  await api('unsubscribe',{endpoint:sub.endpoint});await sub.unsubscribe();notice('Push deaktiviert')
+ }else{await api('test-push',{endpoint:sub.endpoint});notice('Test gesendet')}
+}
+async function backup(){
+ const {name,content}=await api('backup')
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(content),c=>c.charCodeAt(0))]))
+ link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ notice('Backup erstellt · FM_KEY separat aufbewahren')
+}
+
+function connect(){
+ modal('Bank verbinden',field('Ländercode','country','DE','required pattern="[A-Za-z]{2}"'),async f=>{
+  const country=f.country.toUpperCase(),names=await api('banks',{country})
+  if(!names.length)throw Error('Keine Banken gefunden.')
+  modal('Bank auswählen','<label>Bank'+pick('institution',Object.fromEntries(names.map(n=>[n,n])))+'</label><p>Du wirst zu Enable Banking weitergeleitet. Wähle dort die Konten aus und bestätige den Lesezugriff. Zugangsdaten nur bei deiner Bank eingeben.</p>',async g=>{
+   const {url}=await api('connect',{country,name:g.institution})
+   location.assign(url)
+  },'Weiter zu Enable Banking')
+ },'Banken laden')
+}
+
+document.onclick=async e=>{
+ const a=e.target.closest('button')?.dataset.act
+ if(!a)return
+ if(a.startsWith('goto-')){dialog.close();accountFilter=query=filter='';location.hash=a.slice(5).toLowerCase();render();window.scrollTo(0,0)}
+ if(a==='unlock')unlock()
+ if(a==='connect')connect()
+ try{
+  if(a==='lock'){try{await api('logout')}finally{showLogin()}}
+  if(a==='register'||a==='signin')await passkey(a==='register')
+  if(['push','testpush','unpush'].includes(a))await pushAction(a)
+  if(a==='backup')await backup()
+  if(a==='migrate'&&version===0&&saved)modal('Lokale Daten übernehmen?','<p>Konten, Umsätze und Regeln werden auf diesem Server gespeichert. Die bisherige lokale Kopie bleibt bestehen.</p>',async()=>{
+   s=prepare(structuredClone(saved));demo=false;await save('Übernommen')
+  },'Übernehmen')
+ }catch(e){notice(e.message)}
+ if(a==='sync'){notice('Bankabruf läuft …');try{await loadBank('sync');notice('Abruf abgeschlossen · Status unter Konten')}catch(e){notice(e.message)}}
+ if(a.startsWith('disconnect-'))modal('Verbindung trennen?','<p>Die Sitzung wird bei Enable Banking beendet und die serverseitige Kopie gelöscht. Die bereits synchronisierten Buchungen bleiben erhalten.</p>',async()=>{await loadBank('disconnect',{id:a.slice(11)});dialog.close()},'Verbindung trennen')
+ if(a.startsWith('account-'))accountForm(account(a.slice(8)))
+ if(a.startsWith('remove-'))modal('Konto entfernen?','<p>Damit werden alle Buchungen des Kontos entfernt.'+(managed?' Das betrifft alle synchronisierten Geräte.':'')+' Aktive Bankverbindungen laden sie erneut.</p>',()=>{
+  const id=a.slice(7)
+  s.accounts=s.accounts.filter(x=>x.id!==id);s.rows=s.rows.filter(x=>x.account!==id);accountFilter='';save('Konto entfernt')
+ },'Entfernen')
+ if(a==='settings')settings()
+ if(a==='eye'){hidden=!hidden;render()}
+ if(a==='close')dialog.close()
+ if(a==='fresh')accountForm()
+ if(a==='reset')modal('Alle eigenen Daten löschen?','<p>Damit gehen alle lokalen Buchungen und Regeln verloren.</p>',()=>{localStorage.removeItem(storage);sessionStorage.removeItem('fm-access');token='';links=[];demo=true;s=example();dialog.close();render()},'Endgültig löschen')
+ if(a==='add')edit(-1)
+ if(a.startsWith('edit-'))edit(+a.slice(5))
+ if(a.startsWith('delete-'))modal('Buchung löschen?','<p>Der Kontostand wird entsprechend angepasst.</p>',()=>{const [removed]=s.rows.splice(+a.slice(7),1);account(removed.account).balance-=removed.amount;save('Buchung gelöscht')},'Löschen')
+ if(a==='import'&&!demo&&!manualAccounts().length){notice('Für CSV zuerst ein lokales Konto anlegen.');return accountForm()}
+ if(a==='import')modal('CSV importieren','<p>Spalten z. B. Datum, Name, Betrag und optional Verwendungszweck. Ausgaben mit Minuszeichen angeben. '+(demo?'Ersetzt die Beispieldaten.':'Ergänzt deine Buchungen und überspringt identische Einträge.')+'</p>'+field('CSV-Datei','file','','required type="file" accept=".csv,text/csv"')+(demo?field('Kontoname','name','Girokonto')+pick('kind',kinds):selectAccount())+balance()+'<p>Gib den Saldo nach allen enthaltenen Buchungen an. Die Datei wird nur lokal gelesen.</p>',async f=>{
+ const b=cents(f.balance),bytes=await f.file.arrayBuffer()
+ let raw=new TextDecoder().decode(bytes)
+ if(raw.includes('�'))raw=new TextDecoder('windows-1252').decode(bytes)
+ const base=demo?{...empty(),accounts:[{id:'main',name:f.name,kind:f.kind}]}:s
+ const target=base.accounts.find(x=>x.id===(f.account||'main'))
+ const data=parseCSV(raw,today).map(r=>({...r,account:target.id}))
+ const all=merge(base.rows,data),count=all.length-base.rows.length
+ target.balance=b;s={...base,rows:all};demo=false;save(count+' Buchungen importiert')
+ },'Importieren')
+ if(a==='export'){
+ const csv=['Datum;Name;Betrag;Verwendungszweck;Konto',...s.rows.map(r=>[r.date,r.name,(r.amount/100).toFixed(2).replace('.',','),r.note||'',account(r.account).name].map((v,i)=>i!==2&&/^[=+@-]/.test(v)?"'"+v:v).map(v=>'"'+v.replaceAll('"','""')+'"').join(';'))].join('\r\n')
+ const link=document.createElement('a');link.download='Piepen.csv';link.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }
+}
+document.onchange=({target:t})=>{
+ if(t.id==='accountFilter')accountFilter=t.value
+ else if(t.id==='span')span=+t.value
+ else if(t.id==='period')period=+t.value
+ else if(t.id==='horizon')horizon=+t.value
+ else if(t.id==='filter')filter=t.value
+ else return
+ render()
+}
+document.oninput=({target:t})=>{if(t.id==='query'){query=t.value;$('#results').innerHTML=filtered()}}
+if(['#connected','#error'].includes(location.hash)){
+ notice(location.hash==='#connected'?'Freigabe erhalten · Bankdaten werden geladen':'Freigabe fehlgeschlagen oder abgebrochen')
+ history.replaceState(null,'','#konten')
+}
+window.onhashchange=render
+window.addEventListener('pageshow',e=>{if(e.persisted&&managed)location.reload()})
+const refreshBank=()=>{
+ if(!dialog.open&&today!==localDay())render()
+ if(token&&!dialog.open&&!document.hidden)loadBank('state',{},true).catch(e=>notice(e.message))
+}
+setInterval(refreshBank,15000)
+document.addEventListener('visibilitychange',refreshBank)
+async function startup(){
+ if(location.protocol==='file:'){render();return}
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
+ try{
+  const result=await api('session')
+  hasPasskey=result.passkeys>0
+  managed=result.managed
+  if(!managed){render();return}
+  sessionStorage.removeItem('fm-access')
+  demo=true;s=example()
+  const script=document.createElement('script')
+  script.src='/passkeys.js';document.head.append(script)
+  if(result.authenticated)await signedIn()
+  else showLogin()
+ }catch(e){
+  locked=true
+  $('main').innerHTML='<section class="signin"><h2>Server nicht erreichbar</h2><p>Für deine synchronisierten Daten ist eine Verbindung erforderlich.</p><a href="/">Erneut versuchen</a></section>'
+ }
+}
+startup()

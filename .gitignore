@@ -1,0 +1,13 @@
+*.csv
+*.ofx
+*.qif
+.env*
+node_modules/
+*.pem
+*.key
+*.p12
+.finanzmomo.enc*
+data/
+secrets/
+*.fmb
+*.sqlite*

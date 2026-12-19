@@ -1,0 +1,19 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      FM_ORIGIN: "${FM_ORIGIN:?HTTPS-Adresse fehlt}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxyconfig:/config
+    depends_on:
+      piepen:
+        condition: service_healthy
+volumes:
+  certificates:
+  proxyconfig:

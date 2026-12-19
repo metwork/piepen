@@ -1,0 +1,104 @@
+import {DatabaseSync} from 'node:sqlite'
+import {randomBytes,createCipheriv,createDecipheriv,hkdfSync} from 'node:crypto'
+import {mkdirSync,writeFileSync,readFileSync,readdirSync,renameSync,unlinkSync,existsSync} from 'node:fs'
+import {join} from 'node:path'
+import {prepare,contracts,applyBank,day,iso} from './engine.mjs'
+
+export function changes(previous,next,today){
+ if(!previous)return []
+ const existing=new Set(previous.rows.map(identity))
+ const fresh=next.rows.filter(r=>!existing.has(identity(r))&&!r.transfer&&r.amount<0&&r.date>=day(today,-7))
+ const current=contracts(next,today)
+ const fixed=new Set(current.flatMap(c=>c.rows))
+ const prices=current.filter(c=>c.increase&&fresh.includes(c.rows[0]))
+ const expenses=previous.rows.filter(r=>!r.transfer&&r.amount<0&&r.date>=day(today,-90))
+ const unusual=fresh.filter(r=>{
+  if(fixed.has(r))return false
+  const amounts=expenses.filter(x=>x.name===r.name).map(x=>-x.amount).sort((a,b)=>a-b)
+  return -r.amount>=(amounts.length>=3?Math.max(5000,3*amounts[Math.floor(amounts.length/2)]):30000)
+ })
+ return [...(prices.length?['price']:[]),...(unusual.length?['expense']:[])]
+}
+function identity(r){return JSON.stringify([r.account,r.bankId||[r.date,r.name,r.amount,r.note]])}
+
+export function openStore(dir,secret,notify=()=>{}){
+ if(!/^[a-f0-9]{64}$/i.test(secret))throw Error('FM_KEY muss 64 Hexzeichen enthalten.')
+ const folder=join(dir,'backups')
+ mkdirSync(folder,{recursive:true,mode:0o700})
+ const legacy=join(dir,'finanzmomo.sqlite')
+ const db=new DatabaseSync(existsSync(legacy)?legacy:join(dir,'piepen.sqlite'))
+ db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
+ CREATE TABLE IF NOT EXISTS records(name TEXT PRIMARY KEY, version INTEGER NOT NULL, payload BLOB NOT NULL)`)
+ const select=db.prepare('SELECT * FROM records WHERE name=?')
+ const upsert=db.prepare('INSERT INTO records VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET version=excluded.version,payload=excluded.payload')
+ // Keep the original format identifier for existing encrypted databases and backups.
+ function key(name){return hkdfSync('sha256',Buffer.from(secret,'hex'),'FinanzMomo-v1',name,32)}
+ function seal(name,value){
+  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key(name),iv)
+  const bytes=Buffer.concat([cipher.update(JSON.stringify(value)),cipher.final()])
+  return Buffer.concat([iv,cipher.getAuthTag(),bytes])
+ }
+ function unseal(name,bytes){
+  const dec=createDecipheriv('aes-256-gcm',key(name),bytes.subarray(0,12))
+  dec.setAuthTag(bytes.subarray(12,28))
+  return JSON.parse(Buffer.concat([dec.update(bytes.subarray(28)),dec.final()]))
+ }
+ function read(name,fallback=null){
+  const r=select.get(name)
+  return r?unseal(name,r.payload):fallback
+ }
+ function version(name='finance'){return select.get(name)?.version||0}
+ function put(name,value){upsert.run(name,version(name)+1,seal(name,value))}
+ try{if(!read('check'))put('check',true)}catch(e){db.close();throw e}
+ function commit(value,expected){
+  if(version()!==expected)return false
+  if(!Array.isArray(value.rows)||!Array.isArray(value.accounts)||!value.tags||!value.cycles)throw Error('Datenformat')
+  if(value.accounts.some(a=>!Number.isSafeInteger(a.balance)||!/^[-a-zA-Z0-9]+$/.test(a.id)))throw Error('Konto')
+  const ids=new Set(value.accounts.map(a=>a.id))
+  if(value.rows.some(r=>!ids.has(r.account)||!Number.isSafeInteger(r.amount)||typeof r.name!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.date)))throw Error('Buchung')
+  const state=prepare(value)
+  const alerts=changes(read('finance'),state,iso(new Date()))
+  put('finance',state)
+  if(alerts.length)queueMicrotask(()=>notify(alerts))
+  return true
+ }
+ function bankStore(initial){
+  const data=read('bank',initial||{accounts:[],links:[]})
+  return {data,save(){
+   db.exec('BEGIN IMMEDIATE')
+   try{
+    put('bank',data)
+    const old=read('finance')||{accounts:[],rows:[],tags:{},cycles:{}}
+    const changed=data.accounts.filter(a=>!old.accounts.some(o=>o.id===a.id&&o.updated===a.updated))
+    if(changed.length)commit(applyBank(old,changed),version())
+    db.exec('COMMIT')
+   }catch(e){db.exec('ROLLBACK');throw e}
+  }}
+ }
+ function backup(auto=false){
+  const date=new Date().toISOString().replaceAll(':','-')
+  const name='piepen-'+(auto?date.slice(0,10):date)+'.fmb'
+  const path=join(folder,name)
+  if(auto&&existsSync(path))return
+  const records=db.prepare('SELECT name,version,payload FROM records').all().map(r=>[r.name,r.version,unseal(r.name,r.payload)])
+  const bytes=seal('backup-v1',{format:1,records})
+  writeFileSync(path+'.tmp',bytes,{mode:0o600})
+  renameSync(path+'.tmp',path)
+  if(auto){
+   const files=readdirSync(folder).filter(n=>/^(?:fm|piepen)-\d{4}-\d\d-\d\d\.fmb$/.test(n)).sort()
+   for(const n of files.slice(0,-30))unlinkSync(join(folder,n))
+  }
+  return {name,bytes}
+ }
+ function restore(path){
+  const {format,records}=unseal('backup-v1',readFileSync(path))
+  if(format!==1||!records.some(([name])=>name==='check'))throw Error('Backup ungültig')
+  if(db.prepare('SELECT count(*) AS n FROM records').get().n>1)throw Error('Nur in ein leeres Verzeichnis wiederherstellen.')
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   for(const [name,v,value] of records)upsert.run(name,v,seal(name,value))
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }
+ return {read,put,version,commit,bankStore,backup,restore,close:()=>db.close()}
+}

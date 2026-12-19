@@ -1,0 +1,24 @@
+{
+  "name": "Piepen",
+  "short_name": "Piepen",
+  "lang": "de",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "./",
+  "scope": "./",
+  "description": "Konten, Verträge und Prognosen für deine privaten Finanzen"
+}
