@@ -77,6 +77,8 @@ Auch ISO-Daten, Tabulatoren und komma-getrennte Dateien mit korrekt zitierten Be
 
 ## Analyse
 
+Unter **Prognose → Rückblick** zeigt Piepen Ausgaben ohne konkrete Kategorie und vergleicht den heutigen Gesamtsaldo mit einer rückgerechneten 30-Tage-Prognose. Dafür werden nur frühere Umsätze mit den heutigen Regeln ausgewertet. Der Startsaldo wird aus dem aktuellen Gesamtsaldo und den Buchungen rekonstruiert. Die Trefferzahl prüft Zahlungspartner, Konto, Richtung und Termin mit vier Tagen Toleranz. Betragsabweichungen wirken sich auf den Saldo aus. Zwei ähnliche Einkäufe im Abstand eines Monats reichen bei Lebensmitteln, Shopping, Gastronomie und Mobilität ohne Abo-Hinweis nicht mehr zur automatischen Vertragserkennung.
+
 - Kategorien basieren auf Name und Verwendungszweck. Beim Bearbeiten einer Kategorie lernt die App standardmäßig den normalisierten Partnernamen über Konten hinweg. Für eine Ausnahme das Häkchen entfernen. Eine explizite Buchungskategorie hat Vorrang.
 - Interne Umbuchungen benötigen unterschiedlich zugeordnete Konten, entgegengesetzte identische Beträge, höchstens vier Tage Abstand und einen Hinweis wie Gegen-IBAN, Buchungstext oder gleichen Namen am selben Tag. Die App paart jede Seite höchstens einmal. Unter Buchungen kann die Zuordnung ausgeschlossen oder die Kategorie Umbuchung gewählt werden.
 - Pro Partner, Konto und Richtung erkennt die App monatliche, vierteljährliche und jährliche Serien mit vier Tagen Toleranz. Betragsabweichungen über 15 Prozent benötigen eine zuvor stabile Serie oder manuelle Zuordnung. Erhöhungen sind Hinweise auf höhere Abbuchungen und können auch durch variable Kosten entstehen.

@@ -10,12 +10,13 @@ export function month(date,n,dom=Number(date.slice(-2))){
  return iso(t)
 }
 export const rules={
- Wohnen:/miet|immobil|hausverwaltung|wohnungs/i,
- Lebensmittel:/rewe|aldi|lidl|edeka|kauf[lb]|netto|penny|supermarkt|bäcker/i,
- Mobilität:/bahn|tank|aral|shell|uber|bvg|mvv|mobilität|esso/i,
- Freizeit:/spotify|netflix|disney|kino|fitness|gym|audible|prime video/i,
- Shopping:/amazon|zalando|ikea|h&m|apple store|media markt|otto.de/i,
- 'Essen & Trinken':/café|cafe|restaurant|pizza|sushi|lieferando|burger|coffee/i,
+ Wohnen:/\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
+ Lebensmittel:/\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|bäcker/i,
+ Mobilität:/bahn|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
+ Freizeit:/spotify|netflix|disney|kino|fitness|fitx|mcfit|gym|audible|prime video/i,
+ 'Essen & Trinken':/café|cafe|restaurant|pizza|sushi|lieferando|burger|coffee|uber eats|mcdonald|wolt/i,
+ Reisen:/hotel|airbnb|booking\.com|ferienwohnung/i,
+ Shopping:/amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
  Haushalt:/stadtwerke|strom|energie|rossmann|dm drogerie|vattenfall/i,
  Kommunikation:/vodafone|telekom|o2 |telefonica|1&1/i,
  Versicherungen:/versicherung|allianz|huk|axa /i,
@@ -24,7 +25,15 @@ export const rules={
  Umbuchung:/$^/,Einnahmen:/$^/,Sonstiges:/$^/
 }
 export const key=r=>r.name.trim().toLowerCase().replace(/\s+/g,' ')
-export const category=(r,s)=>r.transfer?'Umbuchung':r.cat||s.tags[merchant(r)]||s.tags[key(r)]||Object.keys(rules).find(c=>rules[c].test(r.name+' '+(r.note||'')))||(r.amount>0?'Einnahmen':'Sonstiges')
+export function category(r,s){
+ if(r.transfer)return 'Umbuchung'
+ const chosen=r.cat||s.tags[merchant(r)]||s.tags[key(r)]
+ if(chosen)return chosen
+ const text=r.name+' '+(r.note||'')
+ if(r.amount>0&&rules.Gehalt.test(text))return 'Gehalt'
+ if(/uber\s*\*?\s*eats/i.test(text))return 'Essen & Trinken'
+ return Object.keys(rules).find(c=>c!=='Gehalt'&&rules[c].test(text))||(r.amount>0?'Einnahmen':'Sonstiges')
+}
 export const sum=rows=>rows.reduce((n,r)=>n+r.amount,0)
 export const merchant=r=>key(r).replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i,'').trim()||key(r)
 export const cycleKey=r=>(r.account&&r.account!=='main'?r.account+':':'')+merchant(r)+'|'+Math.sign(r.amount)
@@ -67,7 +76,7 @@ export function prepare(s){
 export function contracts(s,today){
  const groups=new Map()
  for(const r of s.rows){
-  if(r.transfer)continue
+ if(r.transfer||r.date>today)continue
   const k=cycleKey(r)
   if(!groups.has(k))groups.set(k,[])
   groups.get(k).push(r)
@@ -86,8 +95,10 @@ export function contracts(s,today){
    const older=rows[2]
    const stable=older&&Math.abs(Date.parse(month(older.date,interval))-Date.parse(prev.date))<=4*86400000&&Math.abs(older.amount-prev.amount)<=Math.abs(prev.amount)*.15
    if(!stable&&Math.abs(last.amount-prev.amount)>Math.abs(prev.amount)*.15)continue
+   if(!stable&&last.amount<0&&['Lebensmittel','Shopping','Essen & Trinken','Mobilität'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
   }
-  const dom=Math.max(...rows.slice(0,2).map(r=>+r.date.slice(-2)))
+  const dates=rows.slice(0,2).map(r=>+r.date.slice(-2))
+  const dom=Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates)
   let next=month(last.date,interval,dom)
   if(!manual&&day(next,5)<today)continue
   while(next<=today)next=month(next,interval,dom)
@@ -128,6 +139,27 @@ export function available(s,today){
  const fixed=-sum(before.flatMap(p=>p.events).filter(r=>r.amount<0))
  const variable=-daily*before.length
  return {date:payday.date,days,fixed,variable,free:s.balance-fixed-variable}
+}
+export function review(s,today){
+ const cutoff=day(today,-30)
+ const recent=s.rows.filter(r=>r.date>cutoff&&r.date<=today)
+ const spending=recent.filter(r=>!r.transfer&&r.amount<0)
+ const open=spending.filter(r=>category(r,s)==='Sonstiges')
+ const result={count:spending.length,open,comparison:null}
+ const history=s.rows.filter(r=>r.date<=cutoff).map(r=>({...r}))
+ if(!history.some(r=>r.date<=day(cutoff,-29)))return result
+ const past=prepare({...s,rows:history})
+ past.balance=s.balance-sum(recent)
+ const {points,days}=forecast(past,cutoff,30)
+ if(days<30)return result
+ const due=points.slice(0,-4).flatMap(p=>p.events.map(c=>({...c,date:p.date})))
+ const matched=new Set()
+ for(const event of due){
+  const hit=recent.find(r=>!matched.has(r)&&!r.transfer&&cycleKey(r)===event.id&&Math.abs(Date.parse(event.date)-Date.parse(r.date))<=4*86400000)
+  if(hit)matched.add(hit)
+ }
+ result.comparison={estimate:points.at(-1).balance,due:due.length,hits:matched.size,days}
+ return result
 }
 export function applyBank(s,accounts){
  for(const a of accounts){

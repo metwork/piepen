@@ -1,4 +1,4 @@
-import {prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
+import {review,prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
 const $=q=>document.querySelector(q),dialog=$('dialog')
 function localDay(){
  const now=new Date()
@@ -41,7 +41,7 @@ Object.setPrototypeOf(s.tags,null)
 const pages=['Übersicht','Buchungen','Verträge','Prognose','Konten']
 paths.Konten='M2 5h20v14H2zM2 10h20M6 15h4'
 const periods={1:'Monatlich',3:'Vierteljährlich',12:'Jährlich'}
-const colors=['#495bf5','#21bfaa','#ffb453','#a486ee','#f37e97','#bac6dc']
+const colors=['#126354','#eab039','#9c5838','#80aa93','#cc8264','#c6b992']
 function notice(t){
  const el=$('[role=status]')
  el.textContent=t;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3200)
@@ -100,12 +100,12 @@ function chart(n,futureOnly=false){
   return d
  }
  const ticks=Array.from({length:5},(_,i)=>'<small style="top:'+((14+44*i)/2.05)+'%">'+(hidden?'•••':((top-i*step)/100).toLocaleString('de-DE')+' €')+'</small><i style="top:'+((14+44*i)/2.05)+'%"></i>').join('')
- const line=(d,attr='')=>'<path d="'+d+'" stroke="#485af6" stroke-width="3" vector-effect="non-scaling-stroke" fill="none" '+attr+'/>'
+ const line=(d,attr='')=>'<path d="'+d+'" stroke="'+(attr?'#bd7812':'#107666')+'" stroke-width="3" vector-effect="non-scaling-stroke" fill="none" '+attr+'/>'
  const times=Array.from({length:6},(_,i)=>Math.round(i*n/5)).filter(i=>!past||Math.abs(i-past)>n*.09)
  if(past)times.push(past)
  const label=i=>'<em style="left:'+i/n*100+'%" class="'+(i===past?'blue':'')+'">'+(i===past?'Heute':date(data[i].date))+'</em>'
  window.graph=data
- return '<div class="graph">'+ticks+'<svg viewBox="0 0 600 205" preserveAspectRatio="none"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#6574ff" stop-opacity=".24"/><stop offset="1" stop-color="#6574ff" stop-opacity=".01"/></linearGradient></defs><path d="'+path(0,n)+' L600 205 H0Z" fill="url(#fade)"/>'+line(path(0,past))+line(path(past,n),'stroke-dasharray="6 6"')+'</svg><div class="today" style="left:'+past/n*100+'%"><b style="top:'+y(s.balance)/2.05+'%"></b></div>'+times.map(label).join('')+'<output hidden></output></div>'
+ return '<div class="graph">'+ticks+'<svg viewBox="0 0 600 205" preserveAspectRatio="none"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#209579" stop-opacity=".24"/><stop offset="1" stop-color="#209579" stop-opacity=".01"/></linearGradient></defs><path d="'+path(0,n)+' L600 205 H0Z" fill="url(#fade)"/>'+line(path(0,past))+line(path(past,n),'stroke-dasharray="6 6"')+'</svg><div class="today" style="left:'+past/n*100+'%"><b style="top:'+y(s.balance)/2.05+'%"></b></div>'+times.map(label).join('')+'<output hidden></output></div>'
 }
 function stats(n){
  const rows=s.rows.filter(r=>!r.transfer&&r.date>day(today,-n))
@@ -132,7 +132,7 @@ function donut(){
 function logo(name){ let [bg,fg,t]=
  ({
  __proto__:null,REWE:['#da1029','white','REWE'],Amazon:['#202c3c','white','a'], 'Deutsche Bahn':['white','#ec1524','DB'],Netflix:['#141414','red','N'],Vodafone:['#ed0010','white','◕'],'Spotify Premium':['#1ed760','#111','≋'],'Café Central':['#f7e4cc','#9a532a','C'],Lidl:['#1852ab','#ffdf00','L'],Stadtwerke:['#fff1c8','#f29500','ϟ']
- })[name] || ['#eceefe','#4151d6',name[0].toUpperCase()]
+ })[name] || ['#f6ebd6','#854d30',name[0].toUpperCase()]
  return '<span class="logo" style="background:'+bg+';color:'+fg+'"><b class="'+(t==='DB'?'db':t==='a'?'amazon':t==='REWE'?'rewe':'')+'">'+esc(t)+'</b></span>'
 }
 function rows(list,up=false){
@@ -157,7 +157,7 @@ function render(){
  $('aside').innerHTML=(demo?btn('settings','<i></i>Demo','demo'):'')+'<button aria-label="Einstellungen" data-act="settings" class="gear">'+icon('settings')+'</button>'
  let body=''
  if(page===pages[0]){
- body=summary()+'<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo <button aria-label="Beträge ausblenden" data-act="eye">'+icon('eye')+'</button></div><div class="amount">'+fmt(s.balance)+'</div></div>'+pick('span',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},span)+'</div><div class="keys">Verlauf <span></span> Prognose</div>'+chart(span)+stats(span)+'</section>'+donut()+panel('Letzte Buchungen','Buchungen',rows(s.rows.slice(0,5)))+panel('Anstehende Zahlungen','Verträge',rows(active.filter(c=>c.amount<0).slice(0,5),true))+'</div>'
+ body=summary()+'<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo <button aria-label="Beträge ausblenden" data-act="eye">'+icon('eye')+'</button></div><div class="amount">'+fmt(s.balance)+'</div></div>'+pick('span',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},span)+'</div><div class="keys">Verlauf <span></span> Prognose</div>'+chart(span)+stats(span)+'</section>'+donut()+panel('Letzte Buchungen','Buchungen',rows(s.rows.slice(0,5)))+panel('Anstehende Zahlungen','Verträge',rows(active.filter(c=>c.amount<0).slice(0,5),true))+'</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>'+btn('review','30 Tage prüfen '+icon('right'),'link')+'</div></section>'
  }else if(page===pages[1]){
  body='<section><div class="flex search"><input id="query" placeholder="Buchungen suchen …" value="'+esc(query)+'">'+pick('accountFilter',{'':'Alle Konten',...options(s.accounts)},accountFilter)+pick('filter',{'':'Alle Kategorien',...Object.fromEntries(Object.keys(rules).map(k=>[k,k]))},filter)+'</div><div id="results">'+filtered()+'</div></section>'
  }else if(page===pages[2]){
@@ -166,7 +166,7 @@ function render(){
  }else if(page===pages[4])body=accountsPage()+devicePanel()
  else{
  const {points,daily}=forecast(s,today,horizon)
- body=summary()+'<section><div class="flex"><div><div class="muted">Erwartet am '+date(points.at(-1).date)+'</div><div class="amount">'+fmt(points.at(-1).balance)+'</div></div>'+pick('horizon',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},horizon)+'</div>'+chart(horizon,true)+'<p>Ausgehend von '+fmt(s.balance)+' berücksichtigen wir regelmäßige Zahlungen und schätzen weitere Ausgaben auf '+fmt(-daily)+' pro Tag anhand der letzten bis zu 90 Tage. Die tatsächlichen Beträge und Termine können abweichen.</p></section><section><h2>Erwartete Buchungen</h2>'+rows(points.flatMap(p=>p.events.map(e=>({...e,next:p.date}))),true)+'</section>'
+ body=summary()+'<section><div class="flex"><div><div class="muted">Erwartet am '+date(points.at(-1).date)+'</div><div class="amount">'+fmt(points.at(-1).balance)+'</div></div>'+pick('horizon',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},horizon)+'</div>'+chart(horizon,true)+'<p>Ausgehend von '+fmt(s.balance)+' berücksichtigen wir regelmäßige Zahlungen und schätzen weitere Ausgaben auf '+fmt(-daily)+' pro Tag anhand der letzten bis zu 90 Tage. Die tatsächlichen Beträge und Termine können abweichen.</p></section><section><h2>Erwartete Buchungen</h2>'+rows(points.flatMap(p=>p.events.map(e=>({...e,next:p.date}))),true)+'</section>'+reviewPanel()
  }
  $('main').innerHTML='<div class="head flex"><div><h1>'+page+'</h1><div class="muted">'+date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div></div><div class="actions">'+btn('import',icon('upload')+'CSV importieren')+btn('add',icon('plus')+'Buchung','primary')+'</div></div>'+body
  const g=$('.graph')
@@ -206,6 +206,12 @@ function accountForm(a){
   }
   save('Konto gespeichert')
  })
+}
+function reviewPanel(){
+ const {count,open,comparison:c}=review(s,today)
+ const unknown=open.sort((a,b)=>a.amount-b.amount)
+ const audit=c?'<h3>Kontostand heute</h3><p>Vor 30 Tagen hätte Piepen mit '+fmt(c.estimate)+' gerechnet. Tatsächlich sind es '+fmt(s.balance)+'. Abweichung: '+fmt(Math.abs(s.balance-c.estimate))+' '+(s.balance===c.estimate?'':s.balance>c.estimate?'mehr':'weniger')+'.</p><p>'+(c.due?c.hits+' von '+c.due+' erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht.':'Keine abschließend prüfbaren regelmäßigen Zahlungen.')+'</p><p>Rückrechnung mit heutigen Regeln, '+c.days+' Tagen Vorgeschichte und dem aus den Umsätzen rekonstruierten Startsaldo. Die letzten vier Tage bleiben beim Terminvergleich offen. Fehlende Umsätze können das Ergebnis verzerren.</p>':'<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>'
+ return '<section class="review"><div class="flex"><h2>Rückblick · 30 Tage</h2>'+btn('goto-Verträge','Verträge prüfen '+icon('right'),'link')+'</div><p>'+(count?(count-open.length)+' von '+count+' Ausgaben haben eine konkrete Kategorie.':'Keine Ausgaben in diesem Zeitraum.')+'</p>'+(unknown.length?'<h3>Sonstiges · '+fmt(-sum(open))+'</h3><p>Wähle eine Buchung aus, um die Kategorie zu ändern. Die höchsten Beträge stehen oben.</p>'+rows(unknown):'')+audit+'</section>'
 }
 function summary(){
  const v=available(s,today)
@@ -272,7 +278,7 @@ async function loadBank(path='state',args={},quiet=false){
   if(path!=='state')await api(path,args)
   const prior=version,result=await api('state',{version})
   if(!token||saving||prior!==version||quiet&&dialog.open)return
-  const changed=version!==result.version||JSON.stringify(links)!==JSON.stringify(result.links)
+  const changed=bankReady!==result.bank||version!==result.version||JSON.stringify(links)!==JSON.stringify(result.links)
   links=result.links
   bankReady=result.bank
   pushKey=result.publicKey
@@ -348,6 +354,7 @@ function connect(){
 document.onclick=async e=>{
  const a=e.target.closest('button')?.dataset.act
  if(!a)return
+ if(a==='review'){location.hash='prognose';setTimeout(()=>$('.review')?.scrollIntoView(),0)}
  if(a.startsWith('goto-')){dialog.close();accountFilter=query=filter='';location.hash=a.slice(5).toLowerCase();render();window.scrollTo(0,0)}
  if(a==='unlock')unlock()
  if(a==='connect')connect()

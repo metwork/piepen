@@ -32,3 +32,26 @@ test('Quartals- und Jahreszahlungen',()=>{
  assert.equal(contracts({...s,rows:pair},today)[0].interval,interval)
  }
 })
+import {review} from './engine.mjs'
+test('Kartenumsatz, Gehalt und Lieferdienst unterscheiden',()=>{
+ for(const [name,note,amount,expected] of [['Uber *Eats','',-900,'Essen & Trinken'],['Lidl','Gehalt',200000,'Gehalt'],['Mietwagen','',-5000,'Mobilität']]){
+  assert.equal(category({name,note,amount},s),expected)
+ }
+})
+test('Zwei Supermarkteinkäufe sind kein Vertrag',()=>{
+ const rows=['2026-01-03','2026-02-03'].map(date=>({date,name:'REWE',amount:-6000}))
+ assert.equal(contracts({...s,rows},today).length,0)
+ assert.equal(contracts({...s,rows,cycles:{'rewe|-1':1}},today).length,1)
+})
+test('Rückblick trennt historische Prognose und tatsächliche Zahlungen',()=>{
+ const rows=['2026-01-12','2026-02-12','2026-03-14'].map(date=>({date,name:'Spotify',amount:-1200,account:'main'}))
+ const data={...s,rows,accounts:[{id:'main',balance:s.balance}]}
+ const base=review(data,'2026-03-31')
+ assert.equal(base.comparison.hits,1)
+ assert.equal(base.comparison.estimate,s.balance)
+ const extra={date:'2026-03-28',name:'Beispiel',amount:-900,account:'main'}
+ const result=review({...data,rows:[...rows,extra],balance:s.balance-900},'2026-03-31')
+ assert.equal(result.comparison.estimate,base.comparison.estimate)
+ assert.deepEqual(result.open,[extra])
+ assert.equal(review({...data,rows:[extra]},'2026-03-31').comparison,null)
+})
