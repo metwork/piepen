@@ -405,6 +405,23 @@ export const families={
  'Finanzen':['Umbuchung','Bankgebühren','Erstattungen','Versicherungen'],
  'Einkommen':['Gehalt','Einnahmen']
 }
+export function expenseGroups(s,today,n){
+ const start=day(today,-n),groups=new Map()
+ for(const r of s.rows){
+  if(r.transfer||r.amount>=0||r.date<=start||r.date>today)continue
+  const cat=category(r,s),name=parentOf(s,cat)||cat
+  if(!groups.has(name))groups.set(name,{name,amount:0,rows:[]})
+  const group=groups.get(name)
+  group.rows.push(r)
+  group.amount-=r.amount
+ }
+ const list=[...groups.values()].sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name,'de'))
+ if(list.length>5){
+  const rest=list.splice(4)
+  list.push({name:'Weitere',amount:sum(rest),rows:rest.flatMap(g=>g.rows)})
+ }
+ return list
+}
 export function parentOf(s,name){
  const item=s.labels?.[name]
  return item?.parent??Object.keys(families).find(k=>families[k].includes(name))??''

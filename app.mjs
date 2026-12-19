@@ -1,4 +1,4 @@
-import {historyRanges,setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
+import {expenseGroups,historyRanges,setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,iso,day,month,category,rules,sum,contracts,forecast,cents} from './engine.mjs'
 const $=q=>document.querySelector(q),dialog=$('dialog')
 function localDay(){
  const now=new Date()
@@ -14,7 +14,7 @@ const paths={
  Buchungen:'M3 7h17l-4-4M21 17H4l4 4',
  Verträge:'M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4',
  Prognose:'M2 18l7-8 5 4 8-10m-7 0h7v7',
- plus:'M12 5v14M5 12h14',upload:'M4 15v5h16v-5M12 16V3L7 8M12 3l5 5',
+ plus:'M12 5v14M5 12h14',sync:'M20 5v5h-5M4 19v-5h5M20 10a8.2 8.2 0 0 0-15-2M4 14a8.2 8.2 0 0 0 15 2',
  settings:'M9 5l1-3h4l1 3 3 1 2-.4 2 3.5-2 2v2l2 2-2 3.5-3-.6-2 1-1 3h-4l-1-3-2-1-3 .6-2-3.5 2-2v-2l-2-2L4 5.6 6 6z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
  down:'M6 9l6 6 6-6',right:'M5 12h14m-6-6 6 6-6 6',in:'M18 6 6 18M6 7v11h11',out:'M6 18 18 6M7 6h11v11',close:'M6 6l12 12M6 18 18 6',eye:'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',repeat:'M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3'}
 const icon=k=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
@@ -154,23 +154,36 @@ function stats(n){
  const inc=sum(rows.filter(r=>r.amount>0))
  return '<div class="stats">'+[['in','Einnahmen',inc],['out','Ausgaben',inc-sum(rows)],['Prognose','In '+n+' Tagen',forecast(s,today,n).points.at(-1).balance]].map(([k,t,v])=>'<div><i class="'+k+'">'+icon(k)+'</i><div>'+t+'<strong>'+fmt(v)+'</strong></div></div>').join('')+'</div>'
 }
+const periodsShown={0:'30 Tage',1:'90 Tage',2:'1 Jahr'}
+let expenseSelection='',expenseList=[]
 function donut(){
- const n=[30,90,365][period],groups=new Map()
- for(const r of s.rows.filter(r=>!r.transfer&&r.amount<0&&r.date>day(today,-n))){
-  const k=parentOf(s,category(r,s))||category(r,s)
-  groups.set(k,(groups.get(k)||0)-r.amount)
- }
- const items=[...groups].sort((a,b)=>b[1]-a[1])
- const total=items.reduce((v,r)=>v+r[1],0)
- if(items.length>5)items.push(['Weitere',items.splice(4).reduce((a,r)=>a+r[1],0)])
+ expenseList=expenseGroups(s,today,[30,90,365][period])
+ const total=sum(expenseList)
  let offset=0
- return '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>'+pick('period',{0:'30 Tage',1:'90 Tage',2:'1 Jahr'},period)+'</div><div class="ring"><svg viewBox="0 0 100 100">'+items.map(([name,v],i)=>{
-  let w=v/total*100
-  const part='<circle cx="50" cy="50" r="43" fill="none" stroke="'+paint(name,colors[i])+'" stroke-width="11" pathLength="100" stroke-dasharray="'+Math.max(.05,w-(items.length>1?.6:0))+' 100" stroke-dashoffset="-'+offset+'"/>'
-  offset+=w;return part
- }).join('')+'</svg><div>Gesamt<strong>'+fmt(total)+'</strong></div></div>'+items.map(([name,v],i)=>'<div class="legend"><i style="background:'+paint(name,colors[i])+'"></i>'+esc(labelText(name))+'<b>'+fmt(v)+'</b></div>').join('')+'</section>'
+ const point=t=>[50+43*Math.cos(t*2*Math.PI),50+43*Math.sin(t*2*Math.PI)].join(' ')
+ const segments=expenseList.map(({name,amount},i)=>{
+  const fraction=amount/total
+  const length=fraction-Math.min(.006,fraction*.12)
+  const d='M'+point(offset)+' A43 43 0 '+(length>.5?1:0)+' 1 '+point(offset+length)
+  offset+=fraction
+  const shape=expenseList.length===1?'circle cx="50" cy="50" r="43"':'path d="'+d+'"'
+  return '<'+shape+' data-act="expense-'+i+'" stroke="'+paint(name,colors[i])+'" pathLength="100" />'
+ }).join('')
+ const legend=expenseList.map(({name,amount},i)=>btn('expense-'+i,'<i style="background:'+paint(name,colors[i])+'"></i><span>'+esc(labelText(name))+'</span><b>'+fmt(amount)+'</b>'+icon('right'),'legend')).join('')
+ return '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>'+pick('period',periodsShown,period)+'</div><div class="ring"><svg viewBox="0 0 100 100" fill="none" stroke-width="11" aria-hidden="true">'+segments+'</svg><div>Gesamt<strong>'+fmt(total)+'</strong></div></div><div class="legendList">'+(legend||'<p>Keine Ausgaben im Zeitraum.</p>')+'</div></section>'
 }
-
+function clearFilters(){
+ accountFilter=query=filter=expenseSelection=''
+}
+function openExpenses(index){
+ const group=expenseList[index]
+ if(!group)return
+ clearFilters()
+ expenseSelection=group.name
+ filter=group.name
+ location.hash='buchungen'
+ window.scrollTo(0,0)
+}
 function logo(name){ let [bg,fg,t]=
  ({
  __proto__:null,REWE:['#da1029','white','REWE'],Amazon:['#202c3c','white','a'], 'Deutsche Bahn':['white','#ec1524','DB'],Netflix:['#141414','red','N'],Vodafone:['#ed0010','white','◕'],'Spotify Premium':['#1ed760','#111','≋'],'Café Central':['#f7e4cc','#9a532a','C'],Lidl:['#1852ab','#ffdf00','L'],Stadtwerke:['#fff1c8','#f29500','ϟ']
@@ -211,13 +224,13 @@ function labelForm(old=''){
  (children?'<p>Hauptkategorie mit Unterkategorien</p>':'<label>Gehört zu'+pick('parent',{'':'Eigene Hauptkategorie',...Object.fromEntries(parents.map(k=>[k,k]))},parentOf(s,old))+'</label>')+
  field('Farbe','color',paint(old),'type="color"')+field('Symbol oder Emoji','symbol',s.labels[old]?.symbol||'','maxlength="8"')+
  (old&&!builtin?btn('delLabel','Kategorie löschen','danger'):''),
- f=>{changeLabel(s,old,f.labelName.trim(),{parent:f.parent||'',color:f.color,symbol:f.symbol.trim()});filter='';save('Kategorie gespeichert')})
+ f=>{changeLabel(s,old,f.labelName.trim(),{parent:f.parent||'',color:f.color,symbol:f.symbol.trim()});filter=expenseSelection='';save('Kategorie gespeichert')})
  if(old&&!builtin)$('[data-act="delLabel"]').onclick=()=>modal('Kategorie löschen?','<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>',()=>{
   for(const r of s.rows)if(r.cat===old)delete r.cat
   for(const plan of Object.values(s.plans))if(plan.cat===old)delete plan.cat
   for(const k of Object.keys(s.tags))if(s.tags[k]===old)delete s.tags[k]
   for(const item of Object.values(s.labels))if(item.parent===old)item.parent=''
-  delete s.labels[old];filter='';save('Kategorie gelöscht')
+  delete s.labels[old];filter=expenseSelection='';save('Kategorie gelöscht')
  },'Löschen')
 }
 function transferPanel(){
@@ -247,7 +260,7 @@ function contractCategory(cat){
  return '<label>Vertragskategorie'+pick('planCat',{'':'Automatisch',...items},cat||'')+'</label>'
 }
 function manualForm(c){
- if(!s.accounts.length)return accountForm()
+ if(!s.accounts.length)return notice('Bitte zuerst unter Konten eine Bank verbinden.')
  const plan=c?s.plans[c.id]:{},source=plan.source
  modal(c?'Vertrag bearbeiten':'Vertrag hinzufügen',
  field('Zahlungspartner','partner',source?.name||'','required maxlength="120"')+
@@ -326,7 +339,33 @@ function savedAccuracy(){
  return '<h3>Gespeicherte Prognosen · Realistisch</h3><p>Aktueller Saldo '+fmt(s.balance)+' · Differenz gegenüber der damaligen Schätzung</p>'+comparisons.map(a=>'<div class="dayitem"><span>Vor '+a.n+(a.n===1?' Tag':' Tagen')+' · '+fmt(a.estimate)+'</span><b>'+(hidden?fmt(0):signed(a.error))+'</b></div>').join('')
 }
 function filtered(){
- return rows(s.rows.filter(r=>(!accountFilter||r.account===accountFilter)&&(!filter||category(r,s)===filter||parentOf(s,category(r,s))===filter)&&(r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase())))
+ const selected=expenseSelection?new Set(expenseGroups(s,today,[30,90,365][period]).find(g=>g.name===expenseSelection)?.rows):null
+ const matches=s.rows.filter(r=>(!accountFilter||r.account===accountFilter)&&
+  (selected?selected.has(r):!filter||category(r,s)===filter||parentOf(s,category(r,s))===filter)&&
+  (r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase()))
+ const summary=selected?'<div class="expenseFilter"><span>'+esc(expenseSelection)+' · '+periodsShown[period]+' · '+fmt(Math.abs(sum(matches)))+'</span>'+btn('clearFilters','Filter zurücksetzen','link')+'</div>':''
+ return summary+rows(matches)
+}
+let syncing=false
+function syncAction(){
+ if(!bankReady)return ''
+ if(!links.length)return page==='Konten'?'':btn('connect','Bank verbinden','primary')
+ return '<button type="button" class="primary" data-act="sync" '+(syncing?'disabled':'')+'>'+icon('sync')+(syncing?'Synchronisiere …':'Synchronisieren')+'</button>'
+}
+async function synchronize(){
+ if(syncing||bankBusy||saving)return notice('Bitte warte, bis der laufende Vorgang beendet ist.')
+ syncing=true
+ const button=$('[data-act="sync"]')
+ if(button){button.disabled=true;button.innerHTML=icon('sync')+'Synchronisiere …'}
+ try{
+  const result=await loadBank('sync')
+  if(result)notice(links.some(l=>l.error)?'Bankabruf unvollständig · Details unter Konten':'Konten synchronisiert')
+ }catch(e){notice(e.message)}
+ finally{
+  syncing=false
+  const current=$('[data-act="sync"]')
+  if(current){current.disabled=false;current.innerHTML=icon('sync')+'Synchronisieren'}
+ }
 }
 function render(motion=""){
  if(locked)return
@@ -337,6 +376,7 @@ function render(motion=""){
  s.rows.sort((a,b)=>b.date.localeCompare(a.date))
  active=contracts(s,today)
  if(previous!==page)motion='page'
+ if(page!=='Buchungen'&&expenseSelection)clearFilters()
  $('main').dataset.motion=motion
  $('nav').classList.toggle('arriving',motion==='page')
  $('nav').innerHTML=pages.map(t=>btn('goto-'+t,icon(t)+t,page===t?'selected':'')).join('')
@@ -345,12 +385,12 @@ function render(motion=""){
  if(page===pages[0]){
  body=summary()+'<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo <button aria-label="Beträge ausblenden" data-act="eye">'+icon('eye')+'</button></div><div class="amount">'+fmt(s.balance)+'</div></div>'+pick('span',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},span)+'</div><div class="keys">Verlauf <span></span> Prognose</div>'+chart(span)+stats(span)+'</section>'+donut()+panel('Letzte Buchungen','Buchungen',rows(s.rows.slice(0,5)))+panel('Anstehende Zahlungen','Verträge',rows(active.filter(c=>c.amount<0).slice(0,5),true))+'</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>'+btn('review','30 Tage prüfen '+icon('right'),'link')+'</div></section>'
  }else if(page===pages[1]){
- body=transferPanel()+'<section><div class="flex search">'+btn('categories','Kategorien verwalten')+'<input id="query" placeholder="Buchungen suchen …" value="'+esc(query)+'">'+pick('accountFilter',{'':'Alle Konten',...options(s.accounts)},accountFilter)+pick('filter',{'':'Alle Kategorien',...categoryOptions()},filter)+'</div><div id="results">'+filtered()+'</div></section>'
+ body=(expenseSelection?'':transferPanel())+'<section><div class="flex search">'+btn('categories','Kategorien verwalten')+'<input id="query" placeholder="Buchungen suchen …" value="'+esc(query)+'">'+pick('accountFilter',{'':'Alle Konten',...options(s.accounts)},accountFilter)+pick('filter',{'':'Alle Kategorien',...categoryOptions(),...(expenseSelection==='Weitere'?{Weitere:'Weitere'}:{})},filter)+'</div><div id="results">'+filtered()+'</div></section>'
  }else if(page===pages[2]){
  body=contractPanel()
  }else if(page===pages[4])body=accountsPage()+devicePanel()
  else body=projection()
- $('main').innerHTML='<div class="head flex"><div><h1>'+page+'</h1><div class="muted">'+date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div></div><div class="actions">'+(page==='Verträge'?btn('newPlan',icon('plus')+'Vertrag hinzufügen','primary'):btn('import',icon('upload')+'CSV importieren')+btn('add',icon('plus')+'Buchung','primary'))+'</div></div>'+body
+ $('main').innerHTML='<div class="head flex"><div><h1>'+page+'</h1><div class="muted">'+date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div></div><div class="actions">'+(page==='Verträge'?btn('newPlan',icon('plus')+'Vertrag hinzufügen','primary'):syncAction())+'</div></div>'+body
  const g=$('.graph')
  if(g)bindChart(g)
 }
@@ -367,18 +407,12 @@ const kinds={Girokonto:'Girokonto',Sparkonto:'Sparkonto'}
 let accountFilter='',links=[],bankBusy=false
 const account=id=>s.accounts.find(a=>a.id===id)
 const options=list=>Object.fromEntries(list.map(a=>[a.id,a.name]))
-const manualAccounts=()=>s.accounts.filter(a=>!a.bank)
-const balance=a=>field('Aktueller Saldo in € · Schulden negativ','balance',a?(a.balance/100).toFixed(2).replace('.',','):'','required')
-const selectAccount=id=>'<label>Konto'+pick('account',options(manualAccounts()),id)+'</label>'
 function accountForm(a){
- modal(a?'Konto bearbeiten':'Konto hinzufügen',field('Kontoname','name',a?.name||'')+'<label>Kontoart'+pick('kind',kinds,a?.kind)+'</label>'+(a?.bank?'<p>Saldo und Buchungen kommen von der Bank.</p>':balance(a))+(a?btn('remove-'+a.id,'Konto entfernen','danger'):'')+(demo?'<p>Ein neues Konto ersetzt die Demo.</p>':''),f=>{
+ if(!a)return
+ modal('Konto bearbeiten',field('Kontoname','name',a.name)+'<label>Kontoart'+pick('kind',kinds,a.kind)+'</label>'+btn('remove-'+a.id,'Konto entfernen','danger'),f=>{
   if(!f.name.trim())throw Error('Bitte Kontoname eintragen.')
-  const values={name:f.name.trim(),kind:f.kind,balance:a?.bank?a.balance:cents(f.balance)}
-  if(a)Object.assign(a,values)
-  else{
-   if(demo){s={...empty(),accounts:[]};demo=false}
-   s.accounts.push({...values,id:crypto.randomUUID()})
-  }
+  a.name=f.name.trim()
+  a.kind=f.kind
   save('Konto gespeichert')
  })
 }
@@ -394,25 +428,23 @@ function summary(){
  (v?'<p>Bis einschließlich '+date(day(v.date,-1))+' · Gesamtsaldo abzüglich '+fmt(v.fixed)+' für feste Zahlungen und ca. '+fmt(v.variable)+' für Alltag</p></div><strong>'+fmt(v.free)+'</strong>':'<p>Kein Gehalt erkannt. Lege eine regelmäßige Einnahme mit der Kategorie Gehalt an oder wähle in den Einstellungen den Monatsersten.</p></div>')+'</section>'
 }
 function accountsPage(){
- return '<section><div class="flex search"><h2>Konten</h2>'+btn('fresh',icon('plus')+'Konto hinzufügen')+'</div>'+
- s.accounts.map(a=>btn('account-'+a.id,'<span>'+esc(a.name)+'<small>'+esc(a.kind)+' · '+(a.bank?'Bankabruf '+new Date(a.updated).toLocaleString('de-DE')+(['ITBD','CLBD'].includes(a.balanceType)?'':' · Ersatzsaldo'):'Manuell / CSV')+'</small></span><b>'+fmt(a.balance)+'</b>'+icon('right'),'row acct')).join('')+
+ return '<section><h2>Konten</h2>'+
+ s.accounts.map(a=>btn('account-'+a.id,'<span>'+esc(a.name)+'<small>'+esc(a.kind)+' · '+(a.bank?'Bankabruf '+new Date(a.updated).toLocaleString('de-DE')+(['ITBD','CLBD'].includes(a.balanceType)?'':' · Ersatzsaldo'):demo?'Demo':'Lokaler Bestand')+'</small></span><b>'+fmt(a.balance)+'</b>'+icon('right'),'row acct')).join('')+
  '<div class="flex"><h2>Gesamtsaldo</h2><strong>'+fmt(s.balance)+'</strong></div></section>'+
  '<section><h2>Enable Banking</h2><p>Automatischer Abruf alle acht Stunden bei laufendem Server. Nur Lesezugriff auf freigegebene Euro-Konten. </p>'+
  links.map(l=>'<div class="flex search"><p>'+esc(l.name)+' · Freigabe bis '+date(l.until.slice(0,10),{dateStyle:'medium'})+(l.skipped?' · '+l.skipped+' Konten übersprungen':'')+'<br>'+esc(l.error||'')+'</p>'+btn('disconnect-'+l.id,'Trennen','danger')+'</div>').join('')+
- '<div class="actions bank">'+(bankReady?btn('connect','Bank verbinden','primary')+btn('sync','Jetzt abrufen') :'<p>Bankzugang nicht eingerichtet. Siehe README.md.</p>')+'</div></section>'
+ '<div class="actions bank">'+(bankReady?btn('connect','Bank verbinden','primary') :'<p>Bankzugang nicht eingerichtet. Siehe README.md.</p>')+'</div></section>'
 }
 function edit(i){
- const old=s.rows[i],r=old||{name:'',date:today,amount:0,account:manualAccounts()[0]?.id}
- if(!r.account){notice('Für manuelle Buchungen zuerst ein lokales Konto anlegen.');return accountForm()}
- const k=cycleKey(r),c=active.find(c=>c.id===k),bank=account(r.account).bank
- const inputs=bank?'<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+esc(r.note)+'</p>':selectAccount(r.account)+field('Zahlungspartner','name',r.name)+field('Betrag in € (Ausgaben negativ)','amount',old?(r.amount/100).toFixed(2).replace('.',','):'')+field('Datum','date',r.date,'type="date" required max="'+today+'"')+field('Verwendungszweck','note',r.note||'','')
- modal(old?'Buchung bearbeiten':'Neue Buchung',(demo?'<p>Demo · Änderungen sind temporär. '+btn('fresh','Eigenes Konto starten','link')+'</p>':'')+inputs+
- '<label>Kategorie'+pick('cat',{'':'Automatisch'+(old?' · '+category({...r,cat:''},s):''),...categoryOptions()},r.cat||'')+'</label><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
+ const r=s.rows[i]
+ if(!r)return
+ const k=cycleKey(r),c=active.find(c=>c.id===k)
+ modal('Buchung bearbeiten','<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+date(r.date,{dateStyle:'medium'})+' · '+esc(account(r.account).name)+'<br>'+esc(r.note||'')+'</p>'+
+ '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
  '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
- (s.plans[k]?.source?btn('plan-'+active.indexOf(c),'Vertrag bearbeiten'):'<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>')+(old&&!bank?btn('delete-'+i,'Buchung löschen','danger'):''),
+ (s.plans[k]?.source?btn('plan-'+active.indexOf(c),'Vertrag bearbeiten'):'<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'),
  f=>{
- const item=bank?{...r}:{account:f.account,name:f.name.trim(),date:f.date,amount:cents(f.amount),note:f.note}
- if(!item.amount||!item.name)throw Error('Bitte Name und Betrag angeben.')
+ const item={...r}
  item.cat=f.cat
  item.noTransfer=f.cat!=='Umbuchung'&&(!!f.noTransfer||!!(r.transfer&&f.cat))
  if(f.remember&&f.cat!==(r.cat||''))learn(s,item,f.cat)
@@ -422,10 +454,7 @@ function edit(i){
   if(f.cycle==='')delete s.cycles[id]
   else s.cycles[id]=+f.cycle
  }
- account(r.account).balance-=r.amount
- account(item.account).balance+=item.amount
- if(old)s.rows[i]=item
- else s.rows.push(item)
+ s.rows[i]=item
  save('Buchung gespeichert')
  })
 }
@@ -480,7 +509,7 @@ function bankSettings(){
 }
 function settings(){
  const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
- modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p><label>Verfügbare Einnahmen'+picker+'</label>'+btn('bankSettings','Bankanbindung')+btn('goto-konten','Konten & Geräte','primary')+btn('categories','Kategorien verwalten')+(managed?btn('lock','Abmelden'):'')+btn('fresh','Konto hinzufügen')+btn('import','CSV importieren')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
+ modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p><label>Verfügbare Einnahmen'+picker+'</label>'+btn('bankSettings','Bankanbindung')+btn('goto-konten','Konten & Geräte','primary')+btn('categories','Kategorien verwalten')+(managed?btn('lock','Abmelden'):'')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
 }
 let hasPasskey=false,managed=false,token=false,version=-1,pushKey='',bankReady=false,saving=false,locked=false
 function devicePanel(){
@@ -523,7 +552,7 @@ async function loadBank(path='state',args={},quiet=false){
 function showLogin(){
  page=undefined
  locked=true;token=false;historyRange='1y';version=-1;links=[];s=example();demo=true;active=[];window.graph=[]
- query=filter=accountFilter=scope=''
+ clearFilters();expenseList=[];scope=''
  dialog.close();dialog.innerHTML=''
  $('nav').innerHTML='';$('aside').innerHTML=''
  $('main').innerHTML='<section class="signin"><img width="80" src="'+$('header img').src+'" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>'+(hasPasskey?btn('signin','Mit Passkey anmelden','primary'):'')+btn('unlock','Mit Zugangscode anmelden',hasPasskey?'':'primary')+'<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach unter Konten hinzufügen.</p></section>'
@@ -583,8 +612,10 @@ function connect(){
 }
 
 document.onclick=async e=>{
- const a=e.target.closest('button')?.dataset.act
+ const a=e.target.closest('[data-act]')?.dataset.act
  if(!a)return
+ if(a.startsWith('expense-'))return openExpenses(+a.slice(8))
+ if(a==='clearFilters'){clearFilters();render();return}
  if(a.startsWith('mode-')){mode=a.slice(5);render('plot');return}
  if(a==='prevWeek'||a==='nextWeek'){
   calendarPage+=a==='nextWeek'?1:-1
@@ -598,7 +629,7 @@ document.onclick=async e=>{
  if(a.startsWith('pair-'))inspectPair(+a.slice(5))
  if(a==='review'){scope='';mode='real';location.hash='prognose';setTimeout(()=>$('.review')?.scrollIntoView(),0)}
  if(a==='goto-Prognose'){scope='';mode='real';calendarPage=0}
- if(a.startsWith('goto-')){dialog.close();accountFilter=query=filter='';const before=location.hash;location.hash=a.slice(5).toLowerCase();if(before===location.hash)render();window.scrollTo(0,0)}
+ if(a.startsWith('goto-')){dialog.close();clearFilters();const before=location.hash;location.hash=a.slice(5).toLowerCase();if(before===location.hash)render();window.scrollTo(0,0)}
  if(a==='unlock')unlock()
  if(a==='connect')connect()
  try{
@@ -610,7 +641,7 @@ document.onclick=async e=>{
    s=prepare(structuredClone(saved));demo=false;await save('Übernommen')
   },'Übernehmen')
  }catch(e){notice(e.message)}
- if(a==='sync'){notice('Bankabruf läuft …');try{await loadBank('sync');notice('Abruf abgeschlossen · Status unter Konten')}catch(e){notice(e.message)}}
+ if(a==='sync')await synchronize()
  if(a.startsWith('disconnect-'))modal('Verbindung trennen?','<p>Die Sitzung wird bei Enable Banking beendet und die serverseitige Kopie gelöscht. Die bereits synchronisierten Buchungen bleiben erhalten.</p>',async()=>{await loadBank('disconnect',{id:a.slice(11)});dialog.close()},'Verbindung trennen')
  if(a.startsWith('account-'))accountForm(account(a.slice(8)))
  if(a.startsWith('remove-'))modal('Konto entfernen?','<p>Damit werden alle Buchungen des Kontos entfernt.'+(managed?' Das betrifft alle synchronisierten Geräte.':'')+' Aktive Bankverbindungen laden sie erneut.</p>',()=>{
@@ -622,22 +653,10 @@ document.onclick=async e=>{
  if(a==='bankSettings')bankSettings()
  if(a==='eye'){hidden=!hidden;render()}
  if(a==='close')dialog.close()
- if(a==='fresh')accountForm()
+
  if(a==='reset')modal('Alle eigenen Daten löschen?','<p>Damit gehen alle lokalen Buchungen und Regeln verloren.</p>',()=>{localStorage.removeItem(storage);sessionStorage.removeItem('fm-access');token='';links=[];demo=true;s=example();dialog.close();render()},'Endgültig löschen')
- if(a==='add')edit(-1)
+
  if(a.startsWith('edit-'))edit(+a.slice(5))
- if(a.startsWith('delete-'))modal('Buchung löschen?','<p>Der Kontostand wird entsprechend angepasst.</p>',()=>{const [removed]=s.rows.splice(+a.slice(7),1);account(removed.account).balance-=removed.amount;save('Buchung gelöscht')},'Löschen')
- if(a==='import'&&!demo&&!manualAccounts().length){notice('Für CSV zuerst ein lokales Konto anlegen.');return accountForm()}
- if(a==='import')modal('CSV importieren','<p>Spalten z. B. Datum, Name, Betrag und optional Verwendungszweck. Ausgaben mit Minuszeichen angeben. '+(demo?'Ersetzt die Beispieldaten.':'Ergänzt deine Buchungen und überspringt identische Einträge.')+'</p>'+field('CSV-Datei','file','','required type="file" accept=".csv,text/csv"')+(demo?field('Kontoname','name','Girokonto')+pick('kind',kinds):selectAccount())+balance()+'<p>Gib den Saldo nach allen enthaltenen Buchungen an. Die Datei wird nur lokal gelesen.</p>',async f=>{
- const b=cents(f.balance),bytes=await f.file.arrayBuffer()
- let raw=new TextDecoder().decode(bytes)
- if(raw.includes('�'))raw=new TextDecoder('windows-1252').decode(bytes)
- const base=demo?{...empty(),accounts:[{id:'main',name:f.name,kind:f.kind}]}:s
- const target=base.accounts.find(x=>x.id===(f.account||'main'))
- const data=parseCSV(raw,today).map(r=>({...r,account:target.id}))
- const all=merge(base.rows,data),count=all.length-base.rows.length
- target.balance=b;s={...base,rows:all};demo=false;save(count+' Buchungen importiert')
- },'Importieren')
  if(a==='export'){
  const csv=['Datum;Name;Betrag;Verwendungszweck;Konto',...s.rows.map(r=>[r.date,r.name,(r.amount/100).toFixed(2).replace('.',','),r.note||'',account(r.account).name].map((v,i)=>i!==2&&/^[=+@-]/.test(v)?"'"+v:v).map(v=>'"'+v.replaceAll('"','""')+'"').join(';'))].join('\r\n')
  const link=document.createElement('a');link.download='Piepen.csv';link.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
@@ -650,7 +669,7 @@ document.onchange=({target:t})=>{
  else if(t.id==='span')span=+t.value
  else if(t.id==='period')period=+t.value
  else if(t.id==='horizon'){horizon=+t.value;calendarPage=0}
- else if(t.id==='filter')filter=t.value
+ else if(t.id==='filter'){filter=t.value;expenseSelection=''}
  else return
  render(t.id==='period'?'ring':['span','scope','horizon'].includes(t.id)?'plot':'')
 }

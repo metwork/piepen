@@ -1,6 +1,6 @@
 # Piepen
 
-Private Finanzübersicht für mehrere Euro-Konten und Kreditkarten. Die Demo zeigt fiktive Umsätze, eine Preisänderung und eine interne Kartenabrechnung. Über **Konten → Konto hinzufügen** startest du mit eigenen Daten. Schulden einer Kreditkarte als negativen Saldo eintragen. Manuelle Buchungen verändern den Saldo des gewählten Kontos.
+Private Finanzübersicht für mehrere Euro-Konten und Kreditkarten. Die Demo zeigt fiktive Umsätze, eine Preisänderung und eine interne Kartenabrechnung. Neue Umsätze kommen über die Banksynchronisation. Öffne unter **Übersicht → Ausgaben** ein Ringsegment oder eine Kategorie, um die zugehörigen Buchungen im gewählten Zeitraum zu sehen. **Filter zurücksetzen** öffnet die vollständige Liste.
 
 ## Start am PC
 
@@ -8,7 +8,7 @@ Node.js 24 und npm verwenden. Im Projektordner einmal `npm ci` ausführen. Für 
 
 1. Bei der ersten Anmeldung ausschließlich den Wert hinter FM_TOKEN aus der lokalen .env eingeben. Den Code wie ein Passwort behandeln. FM_KEY ist der separate Schlüssel zum Entschlüsseln der Daten.
 2. Unter **Konten → Geräte & Sicherheit → Passkey hinzufügen** die Gerätebestätigung durchführen. Passkeys sind an den Host gebunden. Wer später zu einer eigenen Domain wechselt, meldet sich dort zuerst per FM_TOKEN an und registriert einen Passkey für diese Domain.
-3. Über **Konten → Konto hinzufügen** oder CSV-Import die Beispieldaten ersetzen. Die Demo wird nicht synchronisiert.
+3. Über **Konten → Bank verbinden** die erste Bank synchronisieren. Die Demo wird nicht synchronisiert.
 4. Zum Abmelden **Einstellungen → Abmelden** wählen. Anmeldesitzungen werden über HTTP-only-Cookies verwaltet und enden spätestens nach zwölf Stunden oder bei einem Serverneustart.
 
 `node --test` prüft die Funktionen mit temporären Daten und simulierten Diensten. `node build.mjs` erstellt die lokale Einzeldatei Piepen.html neu. Die Einzeldatei sowie der Server ohne Konfiguration verwenden unverschlüsselten lokalen Browserspeicher ohne Anmeldung, Synchronisation, Bankabruf oder Push.
@@ -59,21 +59,11 @@ SQLite-Datei und Backups liegen unter data bzw. /data. Die Anwendung verschlüss
 3. Den privaten RSA-Schlüssel als PEM außerhalb des Projekts ablegen. Im Projektordner `node setup.mjs` ausführen. Application ID, Dateipfad und optional die HTTPS-Basisadresse eingeben. Der Assistent erstellt eine neue .env mit EB_APP_ID, EB_KEY_FILE, FM_ORIGIN, FM_TOKEN und FM_KEY. Bestehende Dateien werden nicht überschrieben. FM_TOKEN ist ein zufälliger Zugangscode für das eigene Gerät. FM_KEY schützt den Serverdatenbestand. Beide getrennt von öffentlichen Dateien und zusammen mit dem privaten Schlüssel sicher aufbewahren. Keinen dieser Werte in Issues oder Chats posten.
 4. Den bisherigen Server beenden und `node server.mjs` erneut starten. In **Konten → Bankdienst entsperren** den FM_TOKEN aus der lokalen .env eingeben. Dann **Bank verbinden**, Land und Bank wählen und den Kontozugriff freigeben. Der Server verwendet nur die [Kontoinformations-API](https://enablebanking.com/docs/api/reference/). PIN und TAN gehören ausschließlich in den Freigabeprozess der Bank.
 5. Die Bank legt verfügbare Konten, Historie, Limits und Gültigkeit fest. Der erste Abruf fragt standardmäßig ein Jahr ab. Folgeabrufe beginnen mit 14 Tagen Überlappung. Nur gebuchte Euro-Umsätze werden übernommen. Pro Konto hat ein gebuchter Saldo Vorrang. „Ersatzsaldo“ kennzeichnet einen erwarteten oder verfügbaren Saldo, der beispielsweise Kreditrahmen oder Vormerkungen enthalten kann. Vor der Nutzung mit der Bank vergleichen.
-6. Solange der Prozess läuft, prüft er alle 15 Minuten, ob acht Stunden seit dem letzten Abrufversuch vergangen sind. Neustarts holen fällige Abrufe nach. **Jetzt abrufen** startet eine zusätzliche Abfrage. Status und Fehler stehen unter Konten. Nach Ablauf erneut verbinden. **Trennen** beendet die gewählte Sitzung und entfernt die Abrufdaten der Verbindung. Bereits übernommene Buchungen bleiben im gemeinsamen Finanzstand erhalten.
+6. Solange der Prozess läuft, prüft er alle 15 Minuten, ob acht Stunden seit dem letzten Abrufversuch vergangen sind. Neustarts holen fällige Abrufe nach. **Synchronisieren** startet eine zusätzliche Abfrage. Status und Fehler stehen unter Konten. Nach Ablauf erneut verbinden. **Trennen** beendet die gewählte Sitzung und entfernt die Abrufdaten der Verbindung. Bereits übernommene Buchungen bleiben im gemeinsamen Finanzstand erhalten.
 
-## CSV
+## CSV-Export
 
-CSV pro Konto importieren. Der eingegebene aktuelle Saldo ersetzt den bisherigen Kontostand. Dasselbe Konto nicht zusätzlich manuell und per Bankabruf führen, sonst wird es doppelt gezählt. Der Gesamtexport enthält eine Kontospalte. Vor einem Wiederimport nach Konto trennen.
-
-Nur gebuchte Euro-Umsätze bis heute verwenden. Beispiel für eine CSV-Datei mit Semikolon als Trennzeichen
-
-```csv
-Datum;Name;Betrag;Verwendungszweck
-01.03.2026;Studio Nord;2600,00;Gehalt
-02.03.2026;REWE;-48,91;Kartenzahlung
-```
-
-Auch ISO-Daten, Tabulatoren und komma-getrennte Dateien mit korrekt zitierten Beträgen werden unterstützt. Pro Buchung eine Zeile. Gleiche Kombinationen aus Datum, Name, Betrag und Verwendungszweck werden beim erneuten Import nach Anzahl abgeglichen. Eigene Kategorien und Intervalle sind im CSV-Export nicht enthalten.
+Unter **Einstellungen** lassen sich bestehende Umsätze als CSV mit Kontospalte exportieren. Frühere lokale Konten und Buchungen bleiben erhalten. Kategorien und Vertragszuordnungen lassen sich weiterhin bearbeiten.
 
 ## Bankhistorie
 

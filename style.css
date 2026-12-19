@@ -108,7 +108,8 @@ nav button{flex-direction:column;gap:4px;height:52px;font-size:12px;padding:0 6p
 main{padding-bottom:110px}
 .expenses{display:grid;grid-template-columns:1fr 1fr;column-gap:15px}
 .expenses .flex{grid-column:span 2}
-.ring{grid-row:2/7}
+.expenses{align-items:center}
+.expenses .legendList{min-width:0}
 .stats i{display:grid}
 }
 @media(max-width:620px){
@@ -130,7 +131,7 @@ strong{font-size:14px}
 .graph small,.graph em{font-size:10px}
 .graph small{right:calc(100% + 7px)}
 
-.expenses{display:flex}
+.expenses{display:flex;align-items:stretch}
 .row{gap:8px;font-size:14px}
 .row>b{min-width:0}
 .logo{width:34px;height:34px}
@@ -246,7 +247,7 @@ dialog b{overflow-wrap:anywhere}
   from{clip-path:inset(-5px 100% -5px -5px)}
   to{clip-path:inset(-5px)}
  }
- @keyframes piepen-ring{from{stroke-dasharray:0 100}}
+ @keyframes piepen-ring{from{stroke-dasharray:0 100}to{stroke-dasharray:100 100}}
  @keyframes piepen-notice{
   from{opacity:0;transform:translate(-50%,8px)}
   to{opacity:1;transform:translate(-50%,0)}
@@ -275,7 +276,7 @@ dialog b{overflow-wrap:anywhere}
  main:is([data-motion=page],[data-motion=plot]) .graph .mark{
   animation:piepen-fade .16s .32s backwards
  }
- main:is([data-motion=page],[data-motion=ring]) .ring circle{
+ main:is([data-motion=page],[data-motion=ring]) .ring [data-act]{
   animation:piepen-ring .52s cubic-bezier(.25,.65,.3,1) backwards
  }
  main[data-motion=week] .dayrow,main[data-motion=plot] .amount,
@@ -291,3 +292,20 @@ dialog hr{border:0;border-top:1px solid var(--border);width:100%;margin:0}
 #historyResult,#rangeInfo{color:var(--accent)}
 dialog button[data-act=backfill]{white-space:normal;height:auto;min-height:44px;padding:8px}
 dialog :disabled{opacity:.6;cursor:wait}
+
+.ring>div{pointer-events:none}
+.ring [data-act]{cursor:pointer;pointer-events:stroke}
+.ring [data-act]:hover{stroke-width:13}
+button.legend{width:100%;height:auto;min-height:44px;padding:8px 6px;border:0;text-align:left;background:transparent;gap:8px;font-weight:400}
+.legend span{min-width:0;white-space:normal}
+.legend i,.legend svg,.legend b{flex:none}
+.legend svg{color:var(--dim);width:15px}
+button.legend:is(:hover,:focus-visible){background:#edf4ec;color:var(--accent)}
+.expenseFilter{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;border-radius:12px;padding:8px 14px;background:#edf4ec;color:var(--accent);font-weight:600;overflow-wrap:anywhere}
+.expenseFilter .link{padding:0;height:32px}
+.head .actions:empty{display:none}
+button[data-act=sync]:disabled{opacity:.72;cursor:wait}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes piepen-sync{to{transform:rotate(360deg)}}
+ button[data-act=sync]:disabled svg{animation:piepen-sync 1s linear infinite}
+}

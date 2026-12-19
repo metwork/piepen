@@ -231,3 +231,28 @@ test('Anzeigename und Vertragskategorie verändern die ursprünglichen Buchungen
  assert.equal(state.rows[0].name,'Firma')
  assert.equal(state.rows[0].amount,200000)
 })
+
+import {expenseGroups} from './engine.mjs'
+test('Ausgaben im Ring und zugehörige Buchungen verwenden dieselben Gruppen und Zeitgrenzen',()=>{
+ const state=planState()
+ const row=(cat,amount,age)=>({name:'Test',cat,amount,date:day(today,-age),account:'one'})
+ const a=row('Hosting & Server',-100,29),b=row('KI & Software',-200,0)
+ state.rows=[a,b,row('KI & Software',150,0),row('KI & Software',-300,30),row('KI & Software',-300,-1),row('Umbuchung',-50,1)]
+ prepare(state)
+ const [group]=expenseGroups(state,today,30)
+ assert.equal(group.name,'Technik & Internet')
+ assert.deepEqual(group.rows,[a,b])
+ assert.equal(group.amount,300)
+ assert.equal(expenseGroups(state,today,90)[0].amount,600)
+ assert.equal(expenseGroups(state,today,30).length,1)
+})
+test('Weitere umfasst alle übrigen Kategorien genau einmal',()=>{
+ const state=planState()
+ state.rows=Array.from({length:8},(_,i)=>({date:today,name:'Shop',cat:'Test '+i,amount:-100-i}))
+ const groups=expenseGroups(state,today,30)
+ assert.equal(groups.length,5)
+ assert.equal(groups[4].name,'Weitere')
+ assert.equal(groups[4].amount,406)
+ assert.equal(new Set(groups.flatMap(g=>g.rows)).size,8)
+ assert.equal(sum(groups),-sum(state.rows))
+})
