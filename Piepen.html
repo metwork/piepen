@@ -237,6 +237,61 @@ dialog b{overflow-wrap:anywhere}
  .graph em:first-of-type,.graph em.blue,.graph em.end,.graph em.blue:first-of-type~em:nth-of-type(3){display:block}
  .plotkey{gap:7px 12px}
 }
+
+/* Only animate navigation and intentional changes, never background refreshes. */
+@media (prefers-reduced-motion: no-preference){
+ @keyframes piepen-enter{
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:translateY(0)}
+ }
+ @keyframes piepen-dialog{
+  from{opacity:0;transform:translateY(9px) scale(.98)}
+  to{opacity:1;transform:none}
+ }
+ @keyframes piepen-fade{from{opacity:0}to{opacity:1}}
+ @keyframes piepen-plot{
+  from{clip-path:inset(-5px 100% -5px -5px)}
+  to{clip-path:inset(-5px)}
+ }
+ @keyframes piepen-ring{from{stroke-dasharray:0 100}}
+ @keyframes piepen-notice{
+  from{opacity:0;transform:translate(-50%,8px)}
+  to{opacity:1;transform:translate(-50%,0)}
+ }
+ @keyframes piepen-icon{
+  0%{transform:translateY(2px) scale(.9)}
+  60%{transform:translateY(-2px) scale(1.07)}
+  100%{transform:none}
+ }
+ button{transition:background-color .16s,color .16s,box-shadow .16s,transform .12s}
+ button:active:not(:disabled,.row){transform:scale(.97)}
+ .row .logo,.gear svg{transition:transform .18s ease-out}
+ .row:active .logo{transform:scale(.92)}
+ .gear:active svg{transform:rotate(25deg)}
+ nav.arriving .selected svg{animation:piepen-icon .29s ease-out}
+ main[data-motion=page]>.head,main[data-motion=page]>section,
+ main[data-motion=page]>.grid>section,.signin{
+  animation:piepen-enter .24s cubic-bezier(.2,.7,.25,1) backwards
+ }
+ main[data-motion=page]>.grid>section{animation-delay:40ms}
+ main[data-motion=page]>.grid>section:nth-child(even){animation-delay:75ms}
+ main[data-motion=page]>section:nth-child(n+3){animation-delay:55ms}
+ main:is([data-motion=page],[data-motion=plot]) .graph svg{
+  animation:piepen-plot .48s cubic-bezier(.25,.55,.3,1) backwards
+ }
+ main:is([data-motion=page],[data-motion=plot]) .graph .mark{
+  animation:piepen-fade .16s .32s backwards
+ }
+ main:is([data-motion=page],[data-motion=ring]) .ring circle{
+  animation:piepen-ring .52s cubic-bezier(.25,.65,.3,1) backwards
+ }
+ main[data-motion=week] .dayrow,main[data-motion=plot] .amount,
+ .dayrow[open]>.dayitem,.readout:not([hidden]){animation:piepen-enter .17s ease-out}
+ dialog[open]{animation:piepen-dialog .19s ease-out}
+ dialog[open]::backdrop{animation:piepen-fade .17s ease-out}
+ dialog[open] form{animation:piepen-fade .15s ease-out}
+ [role=status]:not([hidden]){animation:piepen-notice .18s ease-out}
+}
 </style>
 
 
@@ -1034,13 +1089,17 @@ function savedAccuracy(){
 function filtered(){
  return rows(s.rows.filter(r=>(!accountFilter||r.account===accountFilter)&&(!filter||category(r,s)===filter||parentOf(s,category(r,s))===filter)&&(r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase())))
 }
-function render(){
+function render(motion=""){
  if(locked)return
+ const previous=page
  today=localDay()
  prepare(s)
  page=pages.find(t=>t.toLowerCase()===decodeURI(location.hash.slice(1)))||pages[0]
  s.rows.sort((a,b)=>b.date.localeCompare(a.date))
  active=contracts(s,today)
+ if(previous!==page)motion='page'
+ $('main').dataset.motion=motion
+ $('nav').classList.toggle('arriving',motion==='page')
  $('nav').innerHTML=pages.map(t=>btn('goto-'+t,icon(t)+t,page===t?'selected':'')).join('')
  $('aside').innerHTML=(demo?btn('settings','<i></i>Demo','demo'):'')+'<button aria-label="Einstellungen" data-act="settings" class="gear">'+icon('settings')+'</button>'
  let body=''
@@ -1172,6 +1231,7 @@ async function loadBank(path='state',args={},quiet=false){
  }finally{bankBusy=false}
 }
 function showLogin(){
+ page=undefined
  locked=true;token=false;version=-1;links=[];s=example();demo=true;active=[];window.graph=[]
  query=filter=accountFilter=scope=''
  dialog.close();dialog.innerHTML=''
@@ -1235,10 +1295,10 @@ function connect(){
 document.onclick=async e=>{
  const a=e.target.closest('button')?.dataset.act
  if(!a)return
- if(a.startsWith('mode-')){mode=a.slice(5);render();return}
+ if(a.startsWith('mode-')){mode=a.slice(5);render('plot');return}
  if(a==='prevWeek'||a==='nextWeek'){
   calendarPage+=a==='nextWeek'?1:-1
-  render();return
+  render('week');return
  }
  if(a==='newPlan')manualForm()
  if(a==='categories')manage()
@@ -1248,7 +1308,7 @@ document.onclick=async e=>{
  if(a.startsWith('pair-'))inspectPair(+a.slice(5))
  if(a==='review'){scope='';mode='real';location.hash='prognose';setTimeout(()=>$('.review')?.scrollIntoView(),0)}
  if(a==='goto-Prognose'){scope='';mode='real';calendarPage=0}
- if(a.startsWith('goto-')){dialog.close();accountFilter=query=filter='';location.hash=a.slice(5).toLowerCase();render();window.scrollTo(0,0)}
+ if(a.startsWith('goto-')){dialog.close();accountFilter=query=filter='';const before=location.hash;location.hash=a.slice(5).toLowerCase();if(before===location.hash)render();window.scrollTo(0,0)}
  if(a==='unlock')unlock()
  if(a==='connect')connect()
  try{
@@ -1301,14 +1361,14 @@ document.onchange=({target:t})=>{
  else if(t.id==='horizon'){horizon=+t.value;calendarPage=0}
  else if(t.id==='filter')filter=t.value
  else return
- render()
+ render(t.id==='period'?'ring':['span','scope','horizon'].includes(t.id)?'plot':'')
 }
 document.oninput=({target:t})=>{if(t.id==='query'){query=t.value;$('#results').innerHTML=filtered()}}
 if(['#connected','#error'].includes(location.hash)){
  notice(location.hash==='#connected'?'Freigabe erhalten · Bankdaten werden geladen':'Freigabe fehlgeschlagen oder abgebrochen')
  history.replaceState(null,'','#konten')
 }
-window.onhashchange=render
+window.onhashchange=()=>render()
 window.addEventListener('pageshow',e=>{if(e.persisted&&managed)location.reload()})
 const refreshBank=()=>{
  if(!dialog.open&&today!==localDay())render()

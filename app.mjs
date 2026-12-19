@@ -328,13 +328,17 @@ function savedAccuracy(){
 function filtered(){
  return rows(s.rows.filter(r=>(!accountFilter||r.account===accountFilter)&&(!filter||category(r,s)===filter||parentOf(s,category(r,s))===filter)&&(r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase())))
 }
-function render(){
+function render(motion=""){
  if(locked)return
+ const previous=page
  today=localDay()
  prepare(s)
  page=pages.find(t=>t.toLowerCase()===decodeURI(location.hash.slice(1)))||pages[0]
  s.rows.sort((a,b)=>b.date.localeCompare(a.date))
  active=contracts(s,today)
+ if(previous!==page)motion='page'
+ $('main').dataset.motion=motion
+ $('nav').classList.toggle('arriving',motion==='page')
  $('nav').innerHTML=pages.map(t=>btn('goto-'+t,icon(t)+t,page===t?'selected':'')).join('')
  $('aside').innerHTML=(demo?btn('settings','<i></i>Demo','demo'):'')+'<button aria-label="Einstellungen" data-act="settings" class="gear">'+icon('settings')+'</button>'
  let body=''
@@ -466,6 +470,7 @@ async function loadBank(path='state',args={},quiet=false){
  }finally{bankBusy=false}
 }
 function showLogin(){
+ page=undefined
  locked=true;token=false;version=-1;links=[];s=example();demo=true;active=[];window.graph=[]
  query=filter=accountFilter=scope=''
  dialog.close();dialog.innerHTML=''
@@ -529,10 +534,10 @@ function connect(){
 document.onclick=async e=>{
  const a=e.target.closest('button')?.dataset.act
  if(!a)return
- if(a.startsWith('mode-')){mode=a.slice(5);render();return}
+ if(a.startsWith('mode-')){mode=a.slice(5);render('plot');return}
  if(a==='prevWeek'||a==='nextWeek'){
   calendarPage+=a==='nextWeek'?1:-1
-  render();return
+  render('week');return
  }
  if(a==='newPlan')manualForm()
  if(a==='categories')manage()
@@ -542,7 +547,7 @@ document.onclick=async e=>{
  if(a.startsWith('pair-'))inspectPair(+a.slice(5))
  if(a==='review'){scope='';mode='real';location.hash='prognose';setTimeout(()=>$('.review')?.scrollIntoView(),0)}
  if(a==='goto-Prognose'){scope='';mode='real';calendarPage=0}
- if(a.startsWith('goto-')){dialog.close();accountFilter=query=filter='';location.hash=a.slice(5).toLowerCase();render();window.scrollTo(0,0)}
+ if(a.startsWith('goto-')){dialog.close();accountFilter=query=filter='';const before=location.hash;location.hash=a.slice(5).toLowerCase();if(before===location.hash)render();window.scrollTo(0,0)}
  if(a==='unlock')unlock()
  if(a==='connect')connect()
  try{
@@ -595,14 +600,14 @@ document.onchange=({target:t})=>{
  else if(t.id==='horizon'){horizon=+t.value;calendarPage=0}
  else if(t.id==='filter')filter=t.value
  else return
- render()
+ render(t.id==='period'?'ring':['span','scope','horizon'].includes(t.id)?'plot':'')
 }
 document.oninput=({target:t})=>{if(t.id==='query'){query=t.value;$('#results').innerHTML=filtered()}}
 if(['#connected','#error'].includes(location.hash)){
  notice(location.hash==='#connected'?'Freigabe erhalten · Bankdaten werden geladen':'Freigabe fehlgeschlagen oder abgebrochen')
  history.replaceState(null,'','#konten')
 }
-window.onhashchange=render
+window.onhashchange=()=>render()
 window.addEventListener('pageshow',e=>{if(e.persisted&&managed)location.reload()})
 const refreshBank=()=>{
  if(!dialog.open&&today!==localDay())render()
