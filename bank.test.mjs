@@ -85,7 +85,7 @@ test('Enable Banking simuliert · Freigabe, Seiten, Karte, Aktualisierung und Wi
  await service.sync()
  assert.equal(requests,6)
  const {accounts,links}=service.snapshot()
- assert.equal(accounts[1].kind,'Kreditkarte')
+ assert.equal(accounts[1].kind,'Girokonto')
  assert.equal(accounts[0].rows[0].amount,-1000)
  assert.equal(accounts[0].rows[1].amount,1000)
  assert.ok(!JSON.stringify(service.snapshot()).includes('private'))

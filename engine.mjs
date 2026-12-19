@@ -10,6 +10,20 @@ export function month(date,n,dom=Number(date.slice(-2))){
  return iso(t)
 }
 export const rules={
+ 'KI & Software':/anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai|github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
+ 'Hosting & Server':/hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com/i,
+ Domains:/namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
+ 'Digitale Dienste':/alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|icloud|google one|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
+ 'Musik & Streaming':/tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
+ Gaming:/driffle|steamgames|steampowered|steam purchase|nintendo|xbox|playstation|epic games|gog\.com|humble bundle|battle\.net|twitch/i,
+ 'Baumarkt & Einrichtung':/hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|jysk|mömax/i,
+ Lieferdienste:/lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora/i,
+ Veranstaltungen:/eventim|ticketmaster|reservix|ticket\.io/i,
+ 'Bankgebühren':/kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
+ Erstattungen:/erstattung|refund|rückzahlung|retoure/i,
+ Geschenke:/geschenk|geburtstag/i,
+ Bildung:/udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
+ Haustiere:/fressnapf|zooplus|futterhaus|tierarzt/i,
  Wohnen:/\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
  Lebensmittel:/\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|bäcker/i,
  Mobilität:/bahn|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
@@ -31,8 +45,8 @@ export function category(r,s){
  if(chosen)return chosen
  const text=r.name+' '+(r.note||'')
  if(r.amount>0&&rules.Gehalt.test(text))return 'Gehalt'
- if(/uber\s*\*?\s*eats/i.test(text))return 'Essen & Trinken'
- return Object.keys(rules).find(c=>c!=='Gehalt'&&rules[c].test(text))||(r.amount>0?'Einnahmen':'Sonstiges')
+ if(r.amount>0&&rules.Erstattungen.test(text))return 'Erstattungen'
+ return Object.keys(rules).find(c=>c!=='Gehalt'&&c!=='Erstattungen'&&rules[c].test(text))||(r.amount>0?'Einnahmen':'Sonstiges')
 }
 export const sum=rows=>rows.reduce((n,r)=>n+r.amount,0)
 export const merchant=r=>key(r).replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i,'').trim()||key(r)
@@ -45,6 +59,10 @@ export function prepare(s){
  s.accounts??=[{id:'main',name:'Girokonto',kind:'Girokonto',balance:s.balance}]
  s.balance=s.accounts.reduce((v,a)=>v+a.balance,0)
  Object.setPrototypeOf(s.tags,null)
+ for(const a of s.accounts)a.kind=['Tagesgeld','Sparkonto'].includes(a.kind)?'Sparkonto':'Girokonto'
+ s.labels??={}
+ Object.setPrototypeOf(s.labels,null)
+ s.plans??={}
  const pos=new Map()
  for(const r of s.rows){
   r.account??='main'
@@ -54,16 +72,17 @@ export function prepare(s){
    pos.get(r.amount).push(r)
   }
  }
- const pairs=[],seen=new Set()
+ const possible=[],pairs=[],seen=new Set()
  for(const r of s.rows){
   if(r.amount>=0||r.noTransfer)continue
   for(const p of pos.get(-r.amount)||[]){
    if(p.account===r.account)continue
    const gap=Math.abs(Date.parse(p.date)-Date.parse(r.date))/86400000
    if(gap>4)continue
+   if(!r.transfer&&!p.transfer)possible.push({r,p,gap})
    const linked=(r.peer&&r.peer===p.own)||(p.peer&&p.peer===r.own)
    const hint=/umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test([r.name,r.note,p.name,p.note].join(' '))
-   if(linked||hint||r.transfer||p.transfer||key(r)===key(p)&&gap===0)pairs.push({r,p,score:(linked?20:hint?10:5)-gap})
+   if(linked||hint||r.transfer||p.transfer||key(r)===key(p)&&gap===0)pairs.push({r,p,score:(r.transfer&&p.transfer?40:linked?20:hint?10:5)-gap})
   }
  }
  for(const {r,p} of pairs.sort((a,b)=>b.score-a.score)){
@@ -71,6 +90,8 @@ export function prepare(s){
   p.transfer=r.transfer=true
   seen.add(p);seen.add(r)
  }
+ // Derived references stay out of JSON and backups.
+ Object.defineProperty(s,'possible',{configurable:true,value:possible.filter(({r,p})=>!seen.has(r)&&!seen.has(p)).sort((a,b)=>a.gap-b.gap)})
  return s
 }
 export function contracts(s,today){
@@ -87,23 +108,28 @@ export function contracts(s,today){
   const [last,prev]=rows
   const manual=s.cycles[id]
   if(manual===0)continue
-  let interval=manual
+  let interval=manual,variable=false
   if(!interval){
    if(!prev)continue
-   interval=[1,3,12].find(n=>Math.abs(Date.parse(month(prev.date,n))-Date.parse(last.date))<=4*86400000)
+   interval=[1,2,3,6,12].find(n=>Math.abs(Date.parse(month(prev.date,n))-Date.parse(last.date))<=4*86400000)
    if(!interval)continue
    const older=rows[2]
-   const stable=older&&Math.abs(Date.parse(month(older.date,interval))-Date.parse(prev.date))<=4*86400000&&Math.abs(older.amount-prev.amount)<=Math.abs(prev.amount)*.15
-   if(!stable&&Math.abs(last.amount-prev.amount)>Math.abs(prev.amount)*.15)continue
-   if(!stable&&last.amount<0&&['Lebensmittel','Shopping','Essen & Trinken','Mobilität'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
+   const stable=older&&Math.abs(Date.parse(month(older.date,interval))-Date.parse(prev.date))<=6*86400000
+   variable=Math.abs(last.amount-prev.amount)>Math.abs(prev.amount)*.15
+   if(!stable&&variable)continue
+   const consistent=stable&&Math.abs(older.amount-prev.amount)<=Math.abs(prev.amount)*.15
+   if(!consistent&&last.amount<0&&['Lebensmittel','Shopping','Essen & Trinken','Mobilität','Lieferdienste'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
   }
   const dates=rows.slice(0,2).map(r=>+r.date.slice(-2))
-  const dom=Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates)
+  const plan=s.plans?.[id]||{}
+  const dom=plan.dom|| (Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates))
   let next=month(last.date,interval,dom)
   if(!manual&&day(next,5)<today)continue
   while(next<=today)next=month(next,interval,dom)
   const increase=prev&&last.amount<prev.amount&&last.amount<0?prev.amount-last.amount:0
-  list.push({...last,increase,id,rows,next,interval,dom,manual:!!manual})
+  const foreign=rows.slice(0,2).some(r=>/\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note||''))
+  const planned=plan.amount?Math.sign(last.amount)*plan.amount:last.amount
+  list.push({...last,amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,interval,dom,manual:!!manual})
  }
  return list.sort((a,b)=>a.next.localeCompare(b.next))
 }
@@ -223,4 +249,65 @@ export function merge(old,rows){
   counts.set(id(r),counts.get(id(r))-1)
   return false
  }))
+}
+
+export const families={
+ 'Technik & Internet':['KI & Software','Hosting & Server','Domains','Digitale Dienste','Kommunikation'],
+ 'Freizeit & Kultur':['Freizeit','Musik & Streaming','Gaming','Veranstaltungen','Reisen','Bildung'],
+ 'Alltag':['Lebensmittel','Shopping','Essen & Trinken','Lieferdienste','Mobilität','Haustiere'],
+ 'Haus & Wohnung':['Wohnen','Haushalt','Baumarkt & Einrichtung'],
+ 'Finanzen':['Umbuchung','Bankgebühren','Erstattungen','Versicherungen'],
+ 'Einkommen':['Gehalt','Einnahmen']
+}
+export function parentOf(s,name){
+ const item=s.labels?.[name]
+ return item?.parent??Object.keys(families).find(k=>families[k].includes(name))??''
+}
+export function labelNames(s){
+ return [...new Set([...Object.keys(families),...Object.keys(rules),...Object.keys(s.labels||{})])]
+}
+export function changeLabel(s,old,name,meta){
+ const names=labelNames(s)
+ if(!name||name==='Weitere'||name!==old&&names.includes(name))throw Error('Bitte einen eindeutigen Namen wählen.')
+ if(meta.parent&&(!names.includes(meta.parent)||meta.parent===old||parentOf(s,meta.parent)||names.some(n=>old&&parentOf(s,n)===old)))throw Error('Es sind zwei Ebenen möglich.')
+ if(old&&old!==name){
+  if(Object.hasOwn(rules,old)||Object.hasOwn(families,old))throw Error('Standardnamen bleiben erhalten.')
+  for(const r of s.rows)if(r.cat===old)r.cat=name
+  for(const k of Object.keys(s.tags))if(s.tags[k]===old)s.tags[k]=name
+  for(const item of Object.values(s.labels))if(item.parent===old)item.parent=name
+  delete s.labels[old]
+ }
+ s.labels[name]=meta
+}
+export function projected(s,id=''){
+ if(!id)return s
+ const account=s.accounts.find(a=>a.id===id)
+ if(!account)return s
+ return {...s,accounts:[account],balance:account.balance,rows:s.rows.filter(r=>r.account===id)}
+}
+export function coverage(balance,points){
+ const low=points.reduce((min,p)=>p.balance<min.balance?p:min,{balance})
+ return {low,first:balance<0?{balance}:points.find(p=>p.balance<0)}
+}
+export function irregular(s,today,active){
+ const groups=new Map(active.map(c=>[c.id,null]))
+ for(const r of s.rows){
+  const k=cycleKey(r)
+  if(r.transfer||s.cycles[k]===0||groups.get(k)===null||r.date>today)continue
+  if(!groups.has(k))groups.set(k,[])
+  groups.get(k).push(r)
+ }
+ const possible=[]
+ for(const [id,rows] of groups){
+  if(!rows||rows.length<3)continue
+  rows.sort((a,b)=>b.date.localeCompare(a.date))
+  const last=rows[0]
+  if(last.date<day(today,-100)||['Alltag','Einkommen'].includes(parentOf(s,category(last,s))))continue
+  const gap=(a,b)=>(Date.parse(a.date)-Date.parse(b.date))/86400000
+  const gaps=[gap(last,rows[1]),gap(rows[1],rows[2])]
+  if(gaps.some(n=>n<18||n>105))continue
+  const interval=[1,2,3].sort((a,b)=>Math.abs(a*30-gap(last,rows[1]))-Math.abs(b*30-gap(last,rows[1])))[0]
+  possible.push({...last,id,rows,interval,uncertain:true})
+ }
+ return possible
 }

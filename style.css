@@ -179,3 +179,14 @@ header img{outline:1px solid #ffffff38}
 :focus-visible{outline:3px solid #c78617;outline-offset:3px}
 @media(max-width:920px){nav{border-color:#19483d}}
 @media(max-width:620px){.review .row time{display:none}.free strong{font-size:24px}}
+
+.labelbtn{width:100%;height:auto;min-height:42px;text-align:left;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;margin:3px 0}
+.labelbtn i,.catdot{display:inline-block;width:10px;height:10px;flex-shrink:0;border-radius:50%;margin-right:5px}
+.cover{background:#edf4ec;padding:16px;border-radius:12px}
+.cover p{margin:5px 0 0}
+.search{margin-bottom:16px}
+input[type=color]{height:46px;padding:4px}
+.row small,.legend{overflow:hidden;text-overflow:ellipsis}
+.legend{overflow-wrap:anywhere}
+dialog b{overflow-wrap:anywhere}
+@media(max-width:620px){.search button{width:100%}}

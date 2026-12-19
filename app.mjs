@@ -1,4 +1,4 @@
-import {review,prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
+import {coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
 const $=q=>document.querySelector(q),dialog=$('dialog')
 function localDay(){
  const now=new Date()
@@ -29,7 +29,7 @@ function example(){
   for(let i=1;i<=5;i++)add(name,amt,month(day(today,offset),-i))
  }
  for(const [n,a,i] of [['REWE',-5462,0],['Amazon',-3299,1],['Deutsche Bahn',-4990,2],['Café Central',-860,2],['Lidl',-6820,3],['Kleinanzeigen',24500,4],['Zalando',-12900,5],['Aral',-7230,6],['IKEA',-22460,7],['Rückerstattung',18300,9],['EDEKA',-8845,10],['Restaurant Roma',-6240,11],['dm Drogerie',-2810,13],['Lidl',-4320,16],['Amazon',-15340,17],['Deutsche Bahn',-7900,18],['Kleinanzeigen',36800,20],['REWE',-8144,21],['Apple Store',-35000,23],['Shell',-6520,24],['Hotel Berlin',-42000,29]])add(n,a,day(today,-i))
- s.accounts=[{id:'main',name:'Girokonto',kind:'Girokonto',balance:s.balance+18423},{id:'card',name:'Visa',kind:'Kreditkarte',balance:-18423}]
+ s.accounts=[{id:'main',name:'Girokonto',kind:'Girokonto',balance:s.balance+18423},{id:'card',name:'Visa',kind:'Girokonto',balance:-18423}]
  s.rows.find(r=>r.name==='Amazon').account='card'
  s.rows.find(r=>r.name==='Netflix').amount=-1699
  for(const [account,amount] of [['main',-32000],['card',32000]])s.rows.push({name:'Kartenabrechnung',date:day(today,-6),amount,account})
@@ -40,7 +40,7 @@ let saved=JSON.parse(localStorage.getItem(storage)||'null'),demo=!saved,s=saved|
 Object.setPrototypeOf(s.tags,null)
 const pages=['Übersicht','Buchungen','Verträge','Prognose','Konten']
 paths.Konten='M2 5h20v14H2zM2 10h20M6 15h4'
-const periods={1:'Monatlich',3:'Vierteljährlich',12:'Jährlich'}
+const periods={1:'Monatlich',2:'Alle zwei Monate',3:'Vierteljährlich',6:'Halbjährlich',12:'Jährlich'}
 const colors=['#126354','#eab039','#9c5838','#80aa93','#cc8264','#c6b992']
 function notice(t){
  const el=$('[role=status]')
@@ -76,12 +76,12 @@ async function save(msg){
  dialog.close();render();notice(msg+(demo?' · Demo':''))
 }
 const fmt=n=>hidden?'•••• €':money(n)
-function chart(n,futureOnly=false){
+function chart(n,futureOnly=false,dataSet=s){
  const past=futureOnly?0:Math.round(n*.67),future=n-past
- const {points,daily}=forecast(s,today,future)
- const data=[{date:today,balance:s.balance}]
+ const {points,daily}=forecast(dataSet,today,future)
+ const data=[{date:today,balance:dataSet.balance}]
  const totals=new Map()
- for(const r of s.rows)totals.set(r.date,(totals.get(r.date)||0)+r.amount)
+ for(const r of dataSet.rows)totals.set(r.date,(totals.get(r.date)||0)+r.amount)
  for(let i=0;i<past;i++){
   const p=data[0]
   data.unshift({date:day(p.date,-1),balance:p.balance-(totals.get(p.date)||0)})
@@ -105,7 +105,7 @@ function chart(n,futureOnly=false){
  if(past)times.push(past)
  const label=i=>'<em style="left:'+i/n*100+'%" class="'+(i===past?'blue':'')+'">'+(i===past?'Heute':date(data[i].date))+'</em>'
  window.graph=data
- return '<div class="graph">'+ticks+'<svg viewBox="0 0 600 205" preserveAspectRatio="none"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#209579" stop-opacity=".24"/><stop offset="1" stop-color="#209579" stop-opacity=".01"/></linearGradient></defs><path d="'+path(0,n)+' L600 205 H0Z" fill="url(#fade)"/>'+line(path(0,past))+line(path(past,n),'stroke-dasharray="6 6"')+'</svg><div class="today" style="left:'+past/n*100+'%"><b style="top:'+y(s.balance)/2.05+'%"></b></div>'+times.map(label).join('')+'<output hidden></output></div>'
+ return '<div class="graph">'+ticks+'<svg viewBox="0 0 600 205" preserveAspectRatio="none"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#209579" stop-opacity=".24"/><stop offset="1" stop-color="#209579" stop-opacity=".01"/></linearGradient></defs><path d="'+path(0,n)+' L600 205 H0Z" fill="url(#fade)"/>'+line(path(0,past))+line(path(past,n),'stroke-dasharray="6 6"')+'</svg><div class="today" style="left:'+past/n*100+'%"><b style="top:'+y(dataSet.balance)/2.05+'%"></b></div>'+times.map(label).join('')+'<output hidden></output></div>'
 }
 function stats(n){
  const rows=s.rows.filter(r=>!r.transfer&&r.date>day(today,-n))
@@ -115,18 +115,18 @@ function stats(n){
 function donut(){
  const n=[30,90,365][period],groups=new Map()
  for(const r of s.rows.filter(r=>!r.transfer&&r.amount<0&&r.date>day(today,-n))){
-  const k=category(r,s)
+  const k=parentOf(s,category(r,s))||category(r,s)
   groups.set(k,(groups.get(k)||0)-r.amount)
  }
  const items=[...groups].sort((a,b)=>b[1]-a[1])
  const total=items.reduce((v,r)=>v+r[1],0)
  if(items.length>5)items.push(['Weitere',items.splice(4).reduce((a,r)=>a+r[1],0)])
  let offset=0
- return '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>'+pick('period',{0:'30 Tage',1:'90 Tage',2:'1 Jahr'},period)+'</div><div class="ring"><svg viewBox="0 0 100 100">'+items.map(([,v],i)=>{
+ return '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>'+pick('period',{0:'30 Tage',1:'90 Tage',2:'1 Jahr'},period)+'</div><div class="ring"><svg viewBox="0 0 100 100">'+items.map(([name,v],i)=>{
   let w=v/total*100
-  const part='<circle cx="50" cy="50" r="43" fill="none" stroke="'+colors[i]+'" stroke-width="11" pathLength="100" stroke-dasharray="'+Math.max(.05,w-(items.length>1?.6:0))+' 100" stroke-dashoffset="-'+offset+'"/>'
+  const part='<circle cx="50" cy="50" r="43" fill="none" stroke="'+paint(name,colors[i])+'" stroke-width="11" pathLength="100" stroke-dasharray="'+Math.max(.05,w-(items.length>1?.6:0))+' 100" stroke-dashoffset="-'+offset+'"/>'
   offset+=w;return part
- }).join('')+'</svg><div>Gesamt<strong>'+fmt(total)+'</strong></div></div>'+items.map(([name,v],i)=>'<div class="legend"><i style="background:'+colors[i]+'"></i>'+esc(name)+'<b>'+fmt(v)+'</b></div>').join('')+'</section>'
+ }).join('')+'</svg><div>Gesamt<strong>'+fmt(total)+'</strong></div></div>'+items.map(([name,v],i)=>'<div class="legend"><i style="background:'+paint(name,colors[i])+'"></i>'+esc(labelText(name))+'<b>'+fmt(v)+'</b></div>').join('')+'</section>'
 }
 
 function logo(name){ let [bg,fg,t]=
@@ -138,13 +138,96 @@ function logo(name){ let [bg,fg,t]=
 function rows(list,up=false){
  return list.map(r=>{
  const c=active.find(c=>c.rows.includes(r))
- const sub=(up?periods[r.interval]:esc(category(r,s)))+(page==='Buchungen'?' · '+esc(account(r.account).name):'')+(up&&r.increase&&page==='Verträge'?' · Erhöhung um '+fmt(r.increase):'')
+ const sub=(up?periods[r.interval]:'<i class="catdot" style="background:'+paint(category(r,s))+'"></i>'+esc(labelText(category(r,s))))+(page==='Buchungen'?' · '+esc(account(r.account).name):'')+(up&&r.increase&&page==='Verträge'?' · Erhöhung um '+fmt(r.increase):'')
  return btn('edit-'+s.rows.indexOf(up?r.rows[0]:r),logo(r.name)+'<span>'+esc(r.name)+(c?icon('repeat'):'')+'<small>'+sub+'</small></span><time>'+(!up&&r.date===today?'Heute':date(up?r.next:r.date))+'</time><b class="'+(r.amount>0?'green':'')+'">'+(hidden?fmt(0):signed(r.amount))+'</b>','row'+(up?' upcoming':''))
  }).join('')||'<p>Keine passenden Buchungen.</p>'
 }
 const panel=(title,tab,content)=>'<section><div class="flex"><h2>'+title+'</h2>'+btn('goto-'+tab,'Alle anzeigen '+icon('right'),'link')+'</div>'+content+'</section>'
+let scope='',suggestions=[],categoryList=[]
+function paint(name,fallback='#126354'){
+ const color=s.labels[name]?.color
+ return /^#[a-f0-9]{6}$/i.test(color)?color:fallback
+}
+function labelText(name){
+ const symbol=s.labels[name]?.symbol
+ return (symbol?symbol+' ':'')+name
+}
+function categoryOptions(){
+ return Object.fromEntries(labelNames(s).map(k=>[k,(parentOf(s,k)?labelText(parentOf(s,k))+' › ':'')+labelText(k)]).sort((a,b)=>a[1].localeCompare(b[1],'de')))
+}
+function manage(){
+ categoryList=Object.keys(categoryOptions())
+ modal('Kategorien',btn('newlabel',icon('plus')+'Kategorie erstellen','primary')+
+ '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p>'+
+ categoryList.map((k,i)=>btn('label-'+i,'<i style="background:'+paint(k)+'"></i>'+esc(categoryOptions()[k]),'labelbtn')).join(''))
+}
+function labelForm(old=''){
+ const builtin=Object.hasOwn(rules,old)||Object.hasOwn(families,old)
+ const parents=labelNames(s).filter(k=>!parentOf(s,k)&&k!==old)
+ const children=old&&labelNames(s).some(k=>parentOf(s,k)===old)
+ modal(old?'Kategorie bearbeiten':'Neue Kategorie',field('Name','labelName',old,'maxlength="40" required '+(builtin?'readonly':''))+
+ (children?'<p>Hauptkategorie mit Unterkategorien</p>':'<label>Gehört zu'+pick('parent',{'':'Eigene Hauptkategorie',...Object.fromEntries(parents.map(k=>[k,k]))},parentOf(s,old))+'</label>')+
+ field('Farbe','color',paint(old),'type="color"')+field('Symbol oder Emoji','symbol',s.labels[old]?.symbol||'','maxlength="8"')+
+ (old&&!builtin?btn('delLabel','Kategorie löschen','danger'):''),
+ f=>{changeLabel(s,old,f.labelName.trim(),{parent:f.parent||'',color:f.color,symbol:f.symbol.trim()});filter='';save('Kategorie gespeichert')})
+ if(old&&!builtin)$('[data-act="delLabel"]').onclick=()=>modal('Kategorie löschen?','<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>',()=>{
+  for(const r of s.rows)if(r.cat===old)delete r.cat
+  for(const k of Object.keys(s.tags))if(s.tags[k]===old)delete s.tags[k]
+  for(const item of Object.values(s.labels))if(item.parent===old)item.parent=''
+  delete s.labels[old];filter='';save('Kategorie gelöscht')
+ },'Löschen')
+}
+function transferPanel(){
+ if(!s.possible.length)return ''
+ return '<section><details><summary>Mögliche Umbuchungen ('+s.possible.length+')</summary><p>Gleicher Betrag auf zwei Konten innerhalb von vier Tagen. Erst nach Bestätigung aus Einnahmen und Ausgaben ausgenommen.</p>'+
+ s.possible.map(({r,p},i)=>btn('pair-'+i,esc(account(r.account).name)+' → '+esc(account(p.account).name)+' · '+date(r.date)+' · '+fmt(p.amount),'labelbtn')).join('')+'</details></section>'
+}
+function inspectPair(i){
+ const {r,p}=s.possible[i]
+ modal('Umbuchung prüfen',[r,p].map(t=>'<p>'+esc(account(t.account).name)+' · '+date(t.date)+'<br>'+esc(t.name)+' · '+signed(t.amount)+'</p>').join('')+
+ '<p>Bestätigen setzt beide Kategorien auf Umbuchung. Ablehnen schließt diese Abbuchung von der automatischen Erkennung aus.</p>'+btn('rejectPair','Ablehnen','danger'),()=>{
+  for(const t of [r,p]){t.cat='Umbuchung';t.noTransfer=false}
+  save('Umbuchung bestätigt')
+ },'Bestätigen')
+ $('[data-act="rejectPair"]').onclick=()=>{r.noTransfer=true;save('Vorschlag abgelehnt')}
+}
+function contractPanel(){
+ suggestions=irregular(s,today,active)
+ const changes=active.filter(c=>c.increase)
+ return (changes.length?'<section><h2>Höhere Abbuchungen</h2>'+changes.map(c=>'<p>'+esc(c.name)+' · '+fmt(-c.rows[1].amount)+' → '+fmt(-c.rows[0].amount)+' (+'+fmt(c.increase)+')'+(c.foreign?' · Fremdwährung im Buchungstext':'')+'</p>').join('')+'</section>':'')+
+ [['Bestätigt',active.filter(c=>c.manual)],['Automatisch erkannt',active.filter(c=>!c.manual)],['Mögliche Verträge',suggestions]].map(([title,list],i)=>list.length?'<section><h2>'+title+'</h2><p>'+['Wähle einen Vertrag, um die Planung anzupassen.','Diese Zahlungen sind bereits eingeplant. Du kannst sie bestätigen oder ablehnen.','Unregelmäßige Abstände. Erst nach Bestätigung als fester Termin eingeplant.'][i]+'</p>'+list.map(c=>
+ btn('plan-'+[...active,...suggestions].indexOf(c),logo(c.name)+'<span>'+esc(c.name)+'<small>'+esc(account(c.account).name)+' · '+(c.uncertain?'Unregelmäßig':periods[c.interval])+(c.variable?' · variabel':'')+'</small></span><time>'+(c.next?date(c.next):'')+'</time><b>'+fmt(c.amount)+'</b>','row')).join('')+'</section>':'').join('')||'<section><h2>Keine Verträge erkannt</h2><p>Über die Buchungen kannst du ein Intervall festlegen.</p></section>'
+}
+function planForm(c){
+ const plan=s.plans[c.id]||{}
+ modal('Vertrag prüfen','<b>'+esc(c.name)+'</b><p>'+esc(account(c.account).name)+' · '+c.rows.length+' Buchungen</p>'+
+ c.rows.slice(0,4).map(r=>'<div class="flex">'+date(r.date,{dateStyle:'medium'})+'<b>'+signed(r.amount)+'</b></div>').join('')+
+ '<label>Intervall'+pick('interval',periods,c.interval)+'</label>'+
+ field('Tag im Monat (leer = automatisch)','dom',plan.dom||'','type="number" min="1" max="31"')+
+ field('Planbetrag in € (leer = letzter Betrag)','planned',plan.amount?(plan.amount/100).toFixed(2):'','inputmode="decimal"')+
+ btn('rejectPlan','Kein Vertrag','danger')+btn('showRow','Letzte Buchung bearbeiten'),
+ f=>{
+  const amount=f.planned?Math.abs(cents(f.planned)):0
+  s.plans[c.id]={amount,dom:+f.dom}
+  s.cycles[c.id]=+f.interval
+  save('Vertrag gespeichert')
+ },c.manual?'Speichern':'Bestätigen')
+ $('[data-act="rejectPlan"]').onclick=()=>{s.cycles[c.id]=0;delete s.plans[c.id];save('Vertrag ausgeschlossen')}
+ $('[data-act="showRow"]').onclick=()=>edit(s.rows.indexOf(c.rows[0]))
+}
+function projection(){
+ const data=projected(s,scope)
+ if(data===s)scope=''
+ const {points,daily}=forecast(data,today,horizon)
+ const {low,first}=coverage(data.balance,points)
+ const label=first?(first.date?'Unter null ab '+date(first.date):'Heute unter null'):'Durchgehend gedeckt'
+ return '<section><div class="flex search">'+pick('scope',{'':'Gesamtvermögen',...options(s.accounts)},scope)+pick('horizon',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},horizon)+'</div><div class="muted">Erwartet am '+date(points.at(-1).date)+'</div><div class="amount">'+fmt(points.at(-1).balance)+'</div>'+chart(horizon,true,data)+
+ '<div class="cover"><b>'+label+'</b><p>Tiefster Stand '+fmt(low.balance)+' · '+(low.date?date(low.date):'heute')+'</p></div>'+
+ '<p>Startsaldo '+fmt(data.balance)+' · Alltag ca. '+fmt(-daily)+' pro Tag. Interne Umbuchungen sind nicht eingeplant. Beträge und Termine sind Schätzungen.</p></section><section><h2>Erwartete Buchungen</h2>'+rows(points.flatMap(p=>p.events),true)+'</section>'+(!scope?reviewPanel():'')
+}
+
 function filtered(){
- return rows(s.rows.filter(r=>(!accountFilter||r.account===accountFilter)&&(!filter||category(r,s)===filter)&&(r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase())))
+ return rows(s.rows.filter(r=>(!accountFilter||r.account===accountFilter)&&(!filter||category(r,s)===filter||parentOf(s,category(r,s))===filter)&&(r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase())))
 }
 function render(){
  if(locked)return
@@ -159,15 +242,11 @@ function render(){
  if(page===pages[0]){
  body=summary()+'<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo <button aria-label="Beträge ausblenden" data-act="eye">'+icon('eye')+'</button></div><div class="amount">'+fmt(s.balance)+'</div></div>'+pick('span',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},span)+'</div><div class="keys">Verlauf <span></span> Prognose</div>'+chart(span)+stats(span)+'</section>'+donut()+panel('Letzte Buchungen','Buchungen',rows(s.rows.slice(0,5)))+panel('Anstehende Zahlungen','Verträge',rows(active.filter(c=>c.amount<0).slice(0,5),true))+'</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>'+btn('review','30 Tage prüfen '+icon('right'),'link')+'</div></section>'
  }else if(page===pages[1]){
- body='<section><div class="flex search"><input id="query" placeholder="Buchungen suchen …" value="'+esc(query)+'">'+pick('accountFilter',{'':'Alle Konten',...options(s.accounts)},accountFilter)+pick('filter',{'':'Alle Kategorien',...Object.fromEntries(Object.keys(rules).map(k=>[k,k]))},filter)+'</div><div id="results">'+filtered()+'</div></section>'
+ body=transferPanel()+'<section><div class="flex search">'+btn('categories','Kategorien verwalten')+'<input id="query" placeholder="Buchungen suchen …" value="'+esc(query)+'">'+pick('accountFilter',{'':'Alle Konten',...options(s.accounts)},accountFilter)+pick('filter',{'':'Alle Kategorien',...categoryOptions()},filter)+'</div><div id="results">'+filtered()+'</div></section>'
  }else if(page===pages[2]){
- const changes=active.filter(c=>c.increase)
- body=(changes.length?'<section><h2>Höhere Abbuchungen</h2>'+changes.map(c=>'<p>'+esc(c.name)+' · '+fmt(-c.rows[1].amount)+' → '+fmt(-c.amount)+' ('+periods[c.interval]+')</p>').join('')+'</section>':'')+'<section><h2>Wiederkehrende Zahlungen</h2><p>Die Liste enthält automatisch erkannte und manuell zugeordnete Zahlungen. Wähle eine Buchung, um das Intervall anzupassen.</p>'+rows(active,true)+'</section>'
+ body=contractPanel()
  }else if(page===pages[4])body=accountsPage()+devicePanel()
- else{
- const {points,daily}=forecast(s,today,horizon)
- body=summary()+'<section><div class="flex"><div><div class="muted">Erwartet am '+date(points.at(-1).date)+'</div><div class="amount">'+fmt(points.at(-1).balance)+'</div></div>'+pick('horizon',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},horizon)+'</div>'+chart(horizon,true)+'<p>Ausgehend von '+fmt(s.balance)+' berücksichtigen wir regelmäßige Zahlungen und schätzen weitere Ausgaben auf '+fmt(-daily)+' pro Tag anhand der letzten bis zu 90 Tage. Die tatsächlichen Beträge und Termine können abweichen.</p></section><section><h2>Erwartete Buchungen</h2>'+rows(points.flatMap(p=>p.events.map(e=>({...e,next:p.date}))),true)+'</section>'+reviewPanel()
- }
+ else body=projection()
  $('main').innerHTML='<div class="head flex"><div><h1>'+page+'</h1><div class="muted">'+date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div></div><div class="actions">'+btn('import',icon('upload')+'CSV importieren')+btn('add',icon('plus')+'Buchung','primary')+'</div></div>'+body
  const g=$('.graph')
  if(g){
@@ -188,7 +267,7 @@ function modal(title,html,submit,label='Speichern'){
  }
 }
 const field=(label,name,value='',extra='required')=>'<label>'+label+'<input name="'+name+'" value="'+esc(value)+'" '+extra+'></label>'
-const kinds={Girokonto:'Girokonto',Tagesgeld:'Tagesgeld',Kreditkarte:'Kreditkarte'}
+const kinds={Girokonto:'Girokonto',Sparkonto:'Sparkonto'}
 let accountFilter='',links=[],bankBusy=false
 const account=id=>s.accounts.find(a=>a.id===id)
 const options=list=>Object.fromEntries(list.map(a=>[a.id,a.name]))
@@ -219,10 +298,10 @@ function summary(){
  (v?'<p>Gesamtsaldo abzüglich '+fmt(v.fixed)+' für feste Zahlungen und ca. '+fmt(v.variable)+' für Alltag · '+v.days+' Tage Datenbasis</p></div><strong>'+fmt(v.free)+'</strong>':'<p>Markiere eine regelmäßige Einnahme als Gehalt und wähle bei Bedarf das Vertragsintervall.</p></div>')+'</section>'
 }
 function accountsPage(){
- return '<section><div class="flex search"><h2>Konten & Karten</h2>'+btn('fresh',icon('plus')+'Konto hinzufügen')+'</div>'+
+ return '<section><div class="flex search"><h2>Konten</h2>'+btn('fresh',icon('plus')+'Konto hinzufügen')+'</div>'+
  s.accounts.map(a=>btn('account-'+a.id,'<span>'+esc(a.name)+'<small>'+esc(a.kind)+' · '+(a.bank?'Bankabruf '+new Date(a.updated).toLocaleString('de-DE')+(['ITBD','CLBD'].includes(a.balanceType)?'':' · Ersatzsaldo'):'Manuell / CSV')+'</small></span><b>'+fmt(a.balance)+'</b>'+icon('right'),'row acct')).join('')+
  '<div class="flex"><h2>Gesamtsaldo</h2><strong>'+fmt(s.balance)+'</strong></div></section>'+
- '<section><h2>Enable Banking</h2><p>Automatischer Abruf alle acht Stunden bei laufendem Server. Nur Lesezugriff auf freigegebene Euro-Konten. Die Bank legt fest, welche Kreditkarten verfügbar sind.</p>'+
+ '<section><h2>Enable Banking</h2><p>Automatischer Abruf alle acht Stunden bei laufendem Server. Nur Lesezugriff auf freigegebene Euro-Konten. </p>'+
  links.map(l=>'<div class="flex search"><p>'+esc(l.name)+' · Freigabe bis '+date(l.until.slice(0,10),{dateStyle:'medium'})+(l.skipped?' · '+l.skipped+' Konten übersprungen':'')+'<br>'+esc(l.error||'')+'</p>'+btn('disconnect-'+l.id,'Trennen','danger')+'</div>').join('')+
  '<div class="actions bank">'+(bankReady?btn('connect','Bank verbinden','primary')+btn('sync','Jetzt abrufen') :'<p>Bankzugang nicht eingerichtet. Siehe README.md.</p>')+'</div></section>'
 }
@@ -232,7 +311,7 @@ function edit(i){
  const k=cycleKey(r),c=active.find(c=>c.id===k),bank=account(r.account).bank
  const inputs=bank?'<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+esc(r.note)+'</p>':selectAccount(r.account)+field('Zahlungspartner','name',r.name)+field('Betrag in € (Ausgaben negativ)','amount',old?(r.amount/100).toFixed(2).replace('.',','):'')+field('Datum','date',r.date,'type="date" required max="'+today+'"')+field('Verwendungszweck','note',r.note||'','')
  modal(old?'Buchung bearbeiten':'Neue Buchung',(demo?'<p>Demo · Änderungen sind temporär. '+btn('fresh','Eigenes Konto starten','link')+'</p>':'')+inputs+
- '<label>Kategorie'+pick('cat',{'':'Automatisch'+(old?' · '+category({...r,cat:''},s):''),...Object.fromEntries(Object.keys(rules).map(k=>[k,k]))},r.cat||'')+'</label><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
+ '<label>Kategorie'+pick('cat',{'':'Automatisch'+(old?' · '+category({...r,cat:''},s):''),...categoryOptions()},r.cat||'')+'</label><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
  '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
  '<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'+(old&&!bank?btn('delete-'+i,'Buchung löschen','danger'):''),
  f=>{
@@ -242,6 +321,7 @@ function edit(i){
  item.noTransfer=f.cat!=='Umbuchung'&&(!!f.noTransfer||!!(r.transfer&&f.cat))
  if(f.remember&&f.cat!==(r.cat||''))learn(s,item,f.cat)
  const id=cycleKey(item)
+ if(f.cycle===''||f.cycle==='0')delete s.plans[id]
  if(f.cycle==='')delete s.cycles[id]
  else s.cycles[id]=+f.cycle
  account(r.account).balance-=r.amount
@@ -252,7 +332,7 @@ function edit(i){
  })
 }
 function settings(){
- modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p>'+btn('goto-konten','Konten & Geräte','primary')+(managed?btn('lock','Abmelden'):'')+btn('fresh','Konto hinzufügen')+btn('import','CSV importieren')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
+ modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p>'+btn('goto-konten','Konten & Geräte','primary')+btn('categories','Kategorien verwalten')+(managed?btn('lock','Abmelden'):'')+btn('fresh','Konto hinzufügen')+btn('import','CSV importieren')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
 }
 let hasPasskey=false,managed=false,token=false,version=-1,pushKey='',bankReady=false,saving=false,locked=false
 function devicePanel(){
@@ -292,7 +372,7 @@ async function loadBank(path='state',args={},quiet=false){
 }
 function showLogin(){
  locked=true;token=false;version=-1;links=[];s=example();demo=true;active=[];window.graph=[]
- query=filter=accountFilter=''
+ query=filter=accountFilter=scope=''
  dialog.close();dialog.innerHTML=''
  $('nav').innerHTML='';$('aside').innerHTML=''
  $('main').innerHTML='<section class="signin"><img width="80" src="'+$('header img').src+'" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>'+(hasPasskey?btn('signin','Mit Passkey anmelden','primary'):'')+btn('unlock','Mit Zugangscode anmelden',hasPasskey?'':'primary')+'<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach unter Konten hinzufügen.</p></section>'
@@ -354,7 +434,13 @@ function connect(){
 document.onclick=async e=>{
  const a=e.target.closest('button')?.dataset.act
  if(!a)return
- if(a==='review'){location.hash='prognose';setTimeout(()=>$('.review')?.scrollIntoView(),0)}
+ if(a==='categories')manage()
+ if(a==='newlabel')labelForm()
+ if(a.startsWith('label-'))labelForm(categoryList[+a.slice(6)])
+ if(a.startsWith('plan-'))planForm([...active,...suggestions][+a.slice(5)])
+ if(a.startsWith('pair-'))inspectPair(+a.slice(5))
+ if(a==='review'){scope='';location.hash='prognose';setTimeout(()=>$('.review')?.scrollIntoView(),0)}
+ if(a==='goto-Prognose')scope=''
  if(a.startsWith('goto-')){dialog.close();accountFilter=query=filter='';location.hash=a.slice(5).toLowerCase();render();window.scrollTo(0,0)}
  if(a==='unlock')unlock()
  if(a==='connect')connect()
@@ -399,7 +485,8 @@ document.onclick=async e=>{
  }
 }
 document.onchange=({target:t})=>{
- if(t.id==='accountFilter')accountFilter=t.value
+ if(t.id==='scope')scope=t.value
+ else if(t.id==='accountFilter')accountFilter=t.value
  else if(t.id==='span')span=+t.value
  else if(t.id==='period')period=+t.value
  else if(t.id==='horizon')horizon=+t.value

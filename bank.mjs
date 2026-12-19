@@ -131,7 +131,7 @@ export function banking(api,store,redirect){
    const accounts=res.accounts.filter(a=>a.uid&&(!a.currency||a.currency==='EUR')).map(a=>{
     const own=iban(a.account_id?.iban)
     const id=digest([p.country,p.name,a.identification_hash||own||a.uid,a.currency].join('|'))
-    const kind=/CARD|credit card|kreditkarte|visa|mastercard/i.test([a.cash_account_type,a.product,a.name].join(' '))?'Kreditkarte':a.cash_account_type==='SVGS'?'Tagesgeld':'Girokonto'
+    const kind=a.cash_account_type==='SVGS'?'Sparkonto':'Girokonto'
     return {id,uid:a.uid,own,name:(a.name||a.product||p.name)+' · '+(a.account_id?.iban?.slice(-4)||id.slice(0,4)),kind}
    })
    for(const link of data.links)link.accounts=link.accounts.filter(a=>!accounts.some(x=>x.id===a.id))

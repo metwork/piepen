@@ -34,7 +34,7 @@ test('Quartals- und Jahreszahlungen',()=>{
 })
 import {review} from './engine.mjs'
 test('Kartenumsatz, Gehalt und Lieferdienst unterscheiden',()=>{
- for(const [name,note,amount,expected] of [['Uber *Eats','',-900,'Essen & Trinken'],['Lidl','Gehalt',200000,'Gehalt'],['Mietwagen','',-5000,'Mobilität']]){
+ for(const [name,note,amount,expected] of [['Uber *Eats','',-900,'Lieferdienste'],['Lidl','Gehalt',200000,'Gehalt'],['Mietwagen','',-5000,'Mobilität']]){
   assert.equal(category({name,note,amount},s),expected)
  }
 })
@@ -54,4 +54,46 @@ test('Rückblick trennt historische Prognose und tatsächliche Zahlungen',()=>{
  assert.equal(result.comparison.estimate,base.comparison.estimate)
  assert.deepEqual(result.open,[extra])
  assert.equal(review({...data,rows:[extra]},'2026-03-31').comparison,null)
+})
+
+import {prepare,changeLabel,learn,parentOf,projected,coverage,irregular} from './engine.mjs'
+test('Händlerregeln gelten rückwirkend und behalten manuelle Ausnahmen',()=>{
+ const state=prepare({...s,tags:{},rows:[{name:'Hetzner',amount:-100},{name:'Hetzner',amount:-200,cat:'Haushalt'}]})
+ const [r,other]=state.rows
+ assert.equal(category(r,state),'Hosting & Server')
+ changeLabel(state,'','Hobby',{parent:''})
+ changeLabel(state,'','Server',{parent:'Hobby'})
+ learn(state,r,'Server')
+ changeLabel(state,'Server','Cloud',{parent:'Hobby'})
+ assert.equal(parentOf(state,category(r,state)),'Hobby')
+ assert.equal(category(r,state),'Cloud')
+ assert.equal(category(other,state),'Haushalt')
+})
+test('Variable Serie und Cent-Erhöhung bleiben vom Planbetrag unabhängig',()=>{
+ const state=prepare({...s,rows:[-300,-800,-801].map((amount,i)=>({name:'Testdienst',date:month('2025-12-10',i),amount}))})
+ const [c]=contracts(state,today)
+ assert.ok(c.variable)
+ state.plans[c.id]={amount:1200,dom:15}
+ const [plan]=contracts(state,today)
+ assert.equal(plan.increase,1)
+ assert.equal(plan.rows[0].amount,-801)
+ assert.equal(plan.next,'2026-03-15')
+ assert.equal(forecast(state,today,15).points.at(-1).balance,98800)
+ state.rows[2].date='2026-02-20'
+ assert.equal(contracts(state,today).length,0)
+ assert.equal(irregular(state,today,[]).length,1)
+})
+test('Kontodeckung und mögliche Umbuchungen sind getrennt auswertbar',()=>{
+ const accounts=[{id:'a',balance:10,kind:'Tagesgeld'},{id:'b',balance:500,kind:'Kreditkarte'}]
+ const state=prepare({...s,accounts,rows:[{account:'a',amount:-20,date:today,name:'X'},{account:'b',amount:20,date:today,name:'Y'}]})
+ assert.deepEqual(accounts.map(a=>a.kind),['Sparkonto','Girokonto'])
+ assert.equal(state.possible.length,1)
+ assert.equal(JSON.parse(JSON.stringify(state)).possible,undefined)
+ const a=projected(state,'a')
+ assert.equal(coverage(a.balance,forecast(a,today,1).points).first.balance,-10)
+ assert.equal(coverage(state.balance,forecast(state,today,1).points).first,undefined)
+ for(const r of state.rows)r.cat='Umbuchung'
+ prepare(state)
+ assert.equal(state.possible.length,0)
+ assert.equal(forecast(state,today,1).points[0].balance,state.balance)
 })
