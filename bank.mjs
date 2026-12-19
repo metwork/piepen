@@ -1,6 +1,6 @@
 import {sign,createHash,randomUUID,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto'
 import {readFile,writeFile,rename} from 'node:fs/promises'
-import {day,iso,cents} from './engine.mjs'
+import {historyRanges,month,day,iso,cents} from './engine.mjs'
 
 const digest=v=>createHash('sha256').update(v).digest('hex')
 const pack=v=>Buffer.from(JSON.stringify(v)).toString('base64url')
@@ -40,13 +40,21 @@ function euro(v){
  if(v?.currency!=='EUR')throw Error('Keine EUR-Daten')
  return cents(v.amount)
 }
-export async function download(api,a,old,today){
+export function historyStart(today,range){
+ if(typeof range!=='string'||!Object.hasOwn(historyRanges,range))throw Error('Ungültiger Zeitraum')
+ const n=parseInt(range,10)
+ return range.endsWith('y')?month(today,-12*n):day(today,-n)
+}
+export async function download(api,a,old,today,range='1y',historical=false){
+ const from=old?.updated&&!historical?day((old.syncThrough||old.updated).slice(0,10),-14):historyStart(today,range)
  const url='/accounts/'+encodeURIComponent(a.uid)
  const {balances}=await api(url+'/balances')
  const bal=['ITBD','CLBD','XPCD','ITAV','CLAV'].map(k=>balances.find(b=>b.balance_type===k)).find(Boolean)
  if(!bal)throw Error('Kein gebuchter Saldo')
  const balance=euro(bal.balance_amount)
- const from=old?day(old.updated.slice(0,10),-14):day(today,-365)
+ // A short manual request must not create a gap after a long offline period.
+ const prior=(old?.syncThrough||old?.updated)?.slice(0,10)
+ const syncThrough=historical&&prior&&prior<from?prior:today
  const rows=new Map((old?.rows||[]).map(r=>[r.bankId,r]))
  const occurrences=new Map(),seen=new Set()
  let cursor
@@ -74,18 +82,21 @@ export async function download(api,a,old,today){
   if(cursor&&seen.has(cursor))throw Error('Wiederholte Seite')
   seen.add(cursor)
  }while(cursor)
- return {id:a.id,name:a.name,kind:a.kind,bank:true,balance,balanceType:bal.balance_type,rows:[...rows.values()],updated:new Date().toISOString()}
+ return {id:a.id,name:a.name,kind:a.kind,bank:true,syncThrough,balance,balanceType:bal.balance_type,rows:[...rows.values()],updated:new Date().toISOString()}
 }
-export function banking(api,store,redirect){
+export function banking(api,store,redirect,getRange=()=>'1y'){
  const {data}=store
  let busy=false,banks=[]
  const pending=new Map()
+ // After reconnecting, the bank cache can be empty while older imports still exist in SQLite.
+ const previous=(a,i)=>data.accounts[i]||{rows:store.previousRows?.(a.id)||[]}
  async function exclusive(fn){
   if(busy)throw Error('Beschäftigt')
   busy=true
   try{return await fn()}finally{busy=false}
  }
  async function refresh(force){
+  const range=getRange()
   for(const link of data.links){
    if(!force&&Date.now()-link.attempt<8*3600000)continue
    link.attempt=Date.now()
@@ -94,7 +105,7 @@ export function banking(api,store,redirect){
    else for(const a of link.accounts){
     const i=data.accounts.findIndex(x=>x.id===a.id)
     try{
-     const fresh=await download(api,a,data.accounts[i],iso(new Date()))
+     const fresh=await download(api,a,previous(a,i),iso(new Date()),range)
      if(i<0)data.accounts.push(fresh)
      else data.accounts[i]=fresh
     }catch(e){
@@ -106,7 +117,27 @@ export function banking(api,store,redirect){
  }
  return {
   sync:(force=false)=>exclusive(()=>refresh(force)),
-  snapshot:()=>({accounts:data.accounts,links:data.links.map(({id,name,until,error,skipped})=>({id,name,until,error,skipped})),busy}),
+  backfill:(id,range)=>exclusive(async()=>{
+   if(typeof range!=='string'||!Object.hasOwn(historyRanges,range))throw Error('Ungültiger Zeitraum')
+   const link=data.links.find(l=>l.accounts.some(a=>a.id===id))
+   if(!link)throw Error('Konto nicht verbunden')
+   if(!(Date.parse(link.until)>Date.now()))throw Error('Zustimmung abgelaufen')
+   const a=link.accounts.find(a=>a.id===id)
+   const i=data.accounts.findIndex(x=>x.id===id)
+   const old=data.accounts[i]
+   const baseline=previous(a,i)
+   const fresh=await download(api,a,baseline,iso(new Date()),range,true)
+   if(old)data.accounts[i]=fresh
+   else data.accounts.push(fresh)
+   try{await store.save()}catch(e){
+    if(old)data.accounts[i]=old
+    else data.accounts.pop()
+    throw e
+   }
+   const earliest=fresh.rows.reduce((d,r)=>!d||r.date<d?r.date:d,null)
+   return {added:fresh.rows.length-baseline.rows.length,earliest}
+  }),
+  snapshot:()=>({accounts:data.accounts,links:data.links.map(({id,name,until,error,skipped,accounts})=>({id,name,until,error,skipped,accounts:accounts.map(({id,name})=>({id,name}))})),busy}),
   async list(country){
    if(!/^[A-Z]{2}$/.test(country))throw Error()
    banks=(await api('/aspsps?country='+country+'&service=AIS&psu_type=personal')).aspsps

@@ -1,3 +1,4 @@
+import {historyRanges} from './engine.mjs'
 import {openStore} from './store.mjs'
 import {access,pushService} from './access.mjs'
 import {banking,client,vault} from './bank.mjs'
@@ -11,6 +12,7 @@ const origin=process.env.FM_ORIGIN||'http://127.0.0.1:'+FM_PORT
 const base=new URL(origin)
 if(base.origin!==origin||(!['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol!=='https:'))throw Error('Ungültiger FM_ORIGIN')
 let bank,db,auth,push
+const historyRange=()=>db.read('historyRange','1y')
 if(FM_TOKEN||FM_KEY||EB_APP_ID||EB_KEY_FILE){
  if(!FM_TOKEN||FM_TOKEN.length<32||!FM_KEY||FM_KEY===FM_TOKEN)throw Error('Bitte FM_KEY und FM_TOKEN separat konfigurieren.')
  db=openStore(process.env.FM_DATA||'data',FM_KEY,alerts=>push.notify(alerts).catch(()=>console.warn('Push fehlgeschlagen.')))
@@ -20,7 +22,7 @@ if(FM_TOKEN||FM_KEY||EB_APP_ID||EB_KEY_FILE){
   const legacy=!db.version('bank')&&existsSync('.finanzmomo.enc')?(await vault('.finanzmomo.enc',FM_KEY)).data:null
   const store=db.bankStore(legacy)
   if(legacy)store.save()
-  bank=banking(client(EB_APP_ID,await readFile(EB_KEY_FILE)),store,origin+'/callback')
+  bank=banking(client(EB_APP_ID,await readFile(EB_KEY_FILE)),store,origin+'/callback',historyRange)
   const tick=()=>bank.sync().catch(()=>console.warn('Bankabruf nicht abgeschlossen.'))
   tick()
   setInterval(tick,15*60000).unref()
@@ -77,7 +79,20 @@ http.createServer(async(req,res)=>{
    if(action==='state'){
     const {links=[],busy=false}=bank?.snapshot()||{}
     const version=db.version()
-    return json({version,state:version===args.version?undefined:db.read('finance'),links,busy,bank:!!bank,publicKey:push.publicKey})
+    return json({version,historyRange:historyRange(),state:version===args.version?undefined:db.read('finance'),links,busy,bank:!!bank,publicKey:push.publicKey})
+   }
+   if(action==='history-range'||action==='backfill'){
+    if(typeof args.range!=='string'||!Object.hasOwn(historyRanges,args.range))return json({error:'Ungültiger Abrufzeitraum.'},400)
+    if(action==='history-range'){
+     db.put('historyRange',args.range)
+     return json({ok:true})
+    }
+    if(!bank)return json({error:'Enable Banking ist noch nicht eingerichtet.'},503)
+    try{return json(await bank.backfill(args.id,args.range))}
+    catch(e){
+     const errors={'Beschäftigt':'Ein Bankabruf läuft bereits. Bitte später erneut versuchen.','Konto nicht verbunden':'Dieses Konto ist nicht mehr verbunden.','Zustimmung abgelaufen':'Die Freigabe ist abgelaufen. Bitte die Bank erneut verbinden.','Enable Banking HTTP 429':'Das Abruflimit ist erreicht. Bitte später erneut versuchen.'}
+     return json({error:Object.hasOwn(errors,e.message)?errors[e.message]:'Nachladen fehlgeschlagen. Prüfe die Bankfreigabe oder wähle einen kürzeren Zeitraum.'},502)
+    }
    }
    if(!bank)return json({error:'Enable Banking ist noch nicht eingerichtet.'},503)
    if(path==='/api/banks')return json(await bank.list(args.country))

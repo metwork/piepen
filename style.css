@@ -285,3 +285,9 @@ dialog b{overflow-wrap:anywhere}
  dialog[open] form{animation:piepen-fade .15s ease-out}
  [role=status]:not([hidden]){animation:piepen-notice .18s ease-out}
 }
+
+dialog hr{border:0;border-top:1px solid var(--border);width:100%;margin:0}
+#historyResult:empty{display:none}
+#historyResult,#rangeInfo{color:var(--accent)}
+dialog button[data-act=backfill]{white-space:normal;height:auto;min-height:44px;padding:8px}
+dialog :disabled{opacity:.6;cursor:wait}

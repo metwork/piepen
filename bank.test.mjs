@@ -4,7 +4,7 @@ import {randomBytes,generateKeyPairSync,verify} from 'node:crypto'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {client,banking,vault} from './bank.mjs'
+import {client,banking,vault,historyStart} from './bank.mjs'
 import {prepare,applyBank,available,category,learn,contracts,forecast,day} from './engine.mjs'
 
 const today='2026-03-01'
@@ -104,4 +104,59 @@ test('Enable Banking simuliert · Freigabe, Seiten, Karte, Aktualisierung und Wi
  await service.disconnect(links[0].id)
  assert.equal(service.snapshot().accounts.length,0)
  assert.ok(revoked)
+})
+
+test('Alle Abrufzeiträume einschließlich Schaltjahr',()=>{
+ const expected={'90d':'2023-12-01','180d':'2023-09-02','1y':'2023-02-28','2y':'2022-02-28','3y':'2021-02-28','5y':'2019-02-28'}
+ for(const [range,start] of Object.entries(expected))assert.equal(historyStart('2024-02-29',range),start)
+ assert.throws(()=>historyStart(today,'4y'))
+})
+test('Historie pro Konto zusammenführen, Fehler und doppelte Abrufe ohne Datenverlust',async()=>{
+ const accounts=[{id:'one',uid:'private1',name:'A'},{id:'two',uid:'private2',name:'B'}]
+ const link={accounts,until:'2099-01-01'}
+ let saves=0,broken=false,failSave=false
+ const store={data:{accounts:[],links:[link]},previousRows:id=>id==='one'?[{bankId:'old',date:'2018-01-01',amount:100,name:'Alt'}]:[],save:()=>{
+  if(failSave)throw Error('Speicherfehler')
+  saves++
+ }}
+ const requests=[]
+ const api=async path=>{
+  if(path.endsWith('/balances'))return {balances:[{balance_type:'CLBD',balance_amount:{currency:'EUR',amount:'7.50'}}]}
+  const url=new URL(path,'https://example.invalid')
+  requests.push(url)
+  const q=url.searchParams
+  const next=q.get('continuation_key')
+  if(next&&broken)throw Error('offline')
+  const history=q.get('date_from')===historyStart(q.get('date_to'),'5y')
+  return {transactions:[{entry_reference:next?'prior':'same',booking_date:next?'2023-01-01':'2026-03-01',credit_debit_indicator:'DBIT',transaction_amount:{currency:'EUR',amount:'1.00'}}],continuation_key:history&&!next?'page2':null}
+ }
+ const service=banking(api,store,'',()=>'180d')
+ await service.sync()
+ assert.equal(requests.length,2)
+ const now=requests[0].searchParams.get('date_to')
+ assert.equal(requests[0].searchParams.get('date_from'),day(now,-180))
+ assert.equal(store.data.accounts[0].rows.length,2)
+ assert.ok(!JSON.stringify(service.snapshot().links).includes('private'))
+ const other=store.data.accounts[1]
+ const prior=structuredClone(store.data.accounts[0])
+ broken=true
+ await assert.rejects(service.backfill('one','5y'),/offline/)
+ assert.deepEqual(store.data.accounts[0],prior)
+ broken=false
+ failSave=true
+ await assert.rejects(service.backfill('one','5y'),/Speicherfehler/)
+ assert.deepEqual(store.data.accounts[0],prior)
+ failSave=false
+ assert.deepEqual(await service.backfill('one','5y'),{added:1,earliest:'2018-01-01'})
+ assert.equal((await service.backfill('one','5y')).added,0)
+ assert.equal((await service.backfill('one','90d')).added,0)
+ assert.equal(store.data.accounts[0].rows.length,3)
+ assert.equal(store.data.accounts[1],other)
+ assert.ok(requests.slice(2).every(u=>u.pathname.includes('private1')))
+ assert.equal(saves,4)
+ await service.sync(true)
+ assert.equal(requests.at(-2).searchParams.get('date_from'),day(now,-14))
+ await assert.rejects(service.backfill('unknown','1y'),/nicht verbunden/)
+ link.until='2000-01-01'
+ await assert.rejects(service.backfill('one','1y'),/abgelaufen/)
 })

@@ -1,3 +1,4 @@
+export const historyRanges={'90d':'90 Tage','180d':'180 Tage','1y':'1 Jahr','2y':'2 Jahre','3y':'3 Jahre','5y':'5 Jahre'}
 export const iso=d=>d.toISOString().slice(0,10)
 export const day=(date,n)=>iso(new Date(Date.parse(date)+86400000*n))
 export function month(date,n,dom=Number(date.slice(-2))){

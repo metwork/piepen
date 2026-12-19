@@ -74,7 +74,12 @@ export function openStore(dir,secret,notify=()=>{}){
  }
  function bankStore(initial){
   const data=read('bank',initial||{accounts:[],links:[]})
-  return {data,save(){
+  function previousRows(id){
+   const state=read('finance')
+   return (state?.rows||[]).filter(r=>r.account===id&&r.bankId)
+    .map(({bankId,date,amount,name,note,peer,own})=>({bankId,date,amount,name,note,peer,own}))
+  }
+  return {data,previousRows,save(){
    db.exec('BEGIN IMMEDIATE')
    try{
     put('bank',data)

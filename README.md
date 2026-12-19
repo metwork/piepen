@@ -58,7 +58,7 @@ SQLite-Datei und Backups liegen unter data bzw. /data. Die Anwendung verschlüss
 2. Als Redirect URL für den lokalen PC `http://localhost:5173/callback` eintragen, sofern vom Anbieter akzeptiert. Alternativ eine eigene HTTPS-Adresse mit dem Pfad /callback konfigurieren. Die Adresse muss vom Gerät aus erreichbar sein und exakt mit der Serverkonfiguration übereinstimmen.
 3. Den privaten RSA-Schlüssel als PEM außerhalb des Projekts ablegen. Im Projektordner `node setup.mjs` ausführen. Application ID, Dateipfad und optional die HTTPS-Basisadresse eingeben. Der Assistent erstellt eine neue .env mit EB_APP_ID, EB_KEY_FILE, FM_ORIGIN, FM_TOKEN und FM_KEY. Bestehende Dateien werden nicht überschrieben. FM_TOKEN ist ein zufälliger Zugangscode für das eigene Gerät. FM_KEY schützt den Serverdatenbestand. Beide getrennt von öffentlichen Dateien und zusammen mit dem privaten Schlüssel sicher aufbewahren. Keinen dieser Werte in Issues oder Chats posten.
 4. Den bisherigen Server beenden und `node server.mjs` erneut starten. In **Konten → Bankdienst entsperren** den FM_TOKEN aus der lokalen .env eingeben. Dann **Bank verbinden**, Land und Bank wählen und den Kontozugriff freigeben. Der Server verwendet nur die [Kontoinformations-API](https://enablebanking.com/docs/api/reference/). PIN und TAN gehören ausschließlich in den Freigabeprozess der Bank.
-5. Die Bank legt verfügbare Konten, Historie, Limits und Gültigkeit fest. Der erste Abruf fragt bis zu 365 Tage ab, Folgeabrufe wiederholen 14 Tage zur Überlappung. Nur gebuchte Euro-Umsätze werden übernommen. Pro Konto hat ein gebuchter Saldo Vorrang. „Ersatzsaldo“ kennzeichnet einen erwarteten oder verfügbaren Saldo, der beispielsweise Kreditrahmen oder Vormerkungen enthalten kann. Vor der Nutzung mit der Bank vergleichen.
+5. Die Bank legt verfügbare Konten, Historie, Limits und Gültigkeit fest. Der erste Abruf fragt standardmäßig ein Jahr ab. Folgeabrufe beginnen mit 14 Tagen Überlappung. Nur gebuchte Euro-Umsätze werden übernommen. Pro Konto hat ein gebuchter Saldo Vorrang. „Ersatzsaldo“ kennzeichnet einen erwarteten oder verfügbaren Saldo, der beispielsweise Kreditrahmen oder Vormerkungen enthalten kann. Vor der Nutzung mit der Bank vergleichen.
 6. Solange der Prozess läuft, prüft er alle 15 Minuten, ob acht Stunden seit dem letzten Abrufversuch vergangen sind. Neustarts holen fällige Abrufe nach. **Jetzt abrufen** startet eine zusätzliche Abfrage. Status und Fehler stehen unter Konten. Nach Ablauf erneut verbinden. **Trennen** beendet die gewählte Sitzung und entfernt die Abrufdaten der Verbindung. Bereits übernommene Buchungen bleiben im gemeinsamen Finanzstand erhalten.
 
 ## CSV
@@ -74,6 +74,12 @@ Datum;Name;Betrag;Verwendungszweck
 ```
 
 Auch ISO-Daten, Tabulatoren und komma-getrennte Dateien mit korrekt zitierten Beträgen werden unterstützt. Pro Buchung eine Zeile. Gleiche Kombinationen aus Datum, Name, Betrag und Verwendungszweck werden beim erneuten Import nach Anzahl abgeglichen. Eigene Kategorien und Intervalle sind im CSV-Export nicht enthalten.
+
+## Bankhistorie
+
+Unter **Einstellungen → Bankanbindung** stehen 90 Tage, 180 Tage sowie 1, 2, 3 und 5 Kalenderjahre zur Auswahl. **Als Standard speichern** legt den Erstabruf neuer Konten für die gesamte Installation fest. Die Einstellung ist auch vor der ersten Bankverbindung verfügbar und wird verschlüsselt in SQLite gesichert.
+
+Für ein bestehendes Konto den Zeitraum und das Konto wählen und **Historische Buchungen nachladen** drücken. Die einmalige Abfrage läuft vom gewählten Startdatum bis heute, ohne den Standard zu ändern. Piepen führt die gelieferten Seiten nach Buchungskennung zusammen und zeigt die Anzahl neuer Buchungen sowie das älteste gespeicherte Buchungsdatum. Bei einem kürzeren Zeitraum bleiben ältere Daten erhalten. Banken können die verfügbare Historie und die Anzahl der Abrufe begrenzen. Auch ein erfolgreicher Abruf garantiert keine vollständige Historie.
 
 ## Analyse
 

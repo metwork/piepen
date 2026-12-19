@@ -36,6 +36,18 @@ test('Zwei getrennte HTTP-Sitzungen mit Versionierung und Abmeldung',{timeout:15
  const session=async()=> (await post('login',{code})).headers.get('set-cookie').split(';')[0]
  const one=await session(),two=await session()
  assert.notEqual(one,two)
+ await t.test('Abrufzeitraum ist geschützt, validiert und geräteübergreifend gespeichert',async()=>{
+  assert.equal((await post('backfill',{range:'1y'})).status,401)
+  assert.equal((await post('history-range',{range:'2y'})).status,401)
+  assert.equal((await (await post('state',{},one)).json()).historyRange,'1y')
+  for(const range of ['10y',null,['1y'],'constructor']){
+   assert.equal((await post('history-range',{range},one)).status,400)
+   assert.equal((await post('backfill',{range},one)).status,400)
+  }
+  assert.equal((await post('history-range',{range:'5y'},one)).status,200)
+  assert.equal((await (await post('state',{},two)).json()).historyRange,'5y')
+  assert.equal((await post('backfill',{range:'5y'},one)).status,503)
+ })
  const state={accounts:[{id:'one',name:'Test',balance:10200}],rows:[],tags:{},cycles:{}}
  assert.equal((await post('save',{version:0,state},one)).status,200)
  assert.equal((await (await post('state',{},two)).json()).state.balance,10200)

@@ -1,4 +1,4 @@
-import {setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
+import {historyRanges,setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,applyBank,iso,day,month,category,key,rules,sum,contracts,forecast,cents,parseCSV,merge} from './engine.mjs'
 const $=q=>document.querySelector(q),dialog=$('dialog')
 function localDay(){
  const now=new Date()
@@ -429,9 +429,58 @@ function edit(i){
  save('Buchung gespeichert')
  })
 }
+let historyRange='1y'
+function bankSettings(){
+ const linked=links.flatMap(link=>link.accounts||[])
+ const names=Object.fromEntries(linked.map(a=>[a.id,(!demo&&account(a.id)?.name)||a.name]))
+ const select=pick('historyRange',historyRanges,historyRange)
+ const info='Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.'
+ const reload=linked.length?'<label>Konto zum Nachladen'+pick('historyAccount',names,linked[0].id)+'</label>'+
+  '<p id="oldest"></p><p>Einmaliger Abruf für dieses Konto mit dem oben gewählten Zeitraum. Der gespeicherte Standard bleibt dabei unverändert.</p>'+
+  btn('backfill','Historische Buchungen nachladen')+'<p id="historyResult" aria-live="polite"></p>':
+  '<p>'+(bankReady?'Verbinde zuerst eine Bank unter Konten.':'Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.')+'</p>'
+ modal('Bankanbindung','<label>Abrufzeitraum'+select+'</label><p>'+info+'</p>'+
+  (managed?btn('saveRange','Als Standard speichern','primary')+'<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · '+historyRanges[historyRange]+'</p>':'<p>Speichern ist nur im Serverbetrieb verfügbar.</p>')+
+  '<hr>'+reload+btn('goto-konten','Zu den Konten','link'))
+ const form=$('dialog form')
+ const range=form.elements.historyRange
+ const accountSelect=form.elements.historyAccount
+ const hint=form.querySelector('#historyResult')
+ const error=form.querySelector('[role=alert]')
+ async function run(work){
+  if(bankBusy||saving){error.textContent='Ein Abruf läuft bereits. Bitte erneut versuchen.';return}
+  error.textContent=''
+  const controls=form.querySelectorAll('button:not([data-act=close]),select')
+  controls.forEach(el=>el.disabled=true)
+  try{await work()}catch(e){if(hint)hint.textContent='';error.textContent=e.message}
+  finally{controls.forEach(el=>el.disabled=false)}
+ }
+ if(managed)form.querySelector('[data-act=saveRange]').onclick=()=>run(async()=>{
+  await api('history-range',{range:range.value})
+  if(!token)return
+  historyRange=range.value
+  form.querySelector('#rangeInfo').textContent='Gespeichert · Erstabruf neuer Konten · '+historyRanges[historyRange]
+ })
+ if(!accountSelect)return
+ function showEarliest(){
+  const oldest=demo?null:s.rows.findLast(r=>r.account===accountSelect.value)
+  form.querySelector('#oldest').textContent=oldest?'Älteste gespeicherte Buchung · '+date(oldest.date,{dateStyle:'medium'}):'Noch keine Buchungen gespeichert.'
+  hint.textContent=''
+ }
+ showEarliest()
+ accountSelect.onchange=showEarliest
+ range.onchange=()=>{hint.textContent=''}
+ form.querySelector('[data-act=backfill]').onclick=()=>run(async()=>{
+  hint.textContent='Historische Buchungen werden abgerufen …'
+  const result=await loadBank('backfill',{id:accountSelect.value,range:range.value})
+  if(!result||!token)return
+  showEarliest()
+  hint.textContent=result.added===0?'Keine neuen Buchungen geliefert.':result.added===1?'Eine neue Buchung übernommen.':result.added+' neue Buchungen übernommen.'
+ })
+}
 function settings(){
  const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
- modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p><label>Verfügbare Einnahmen'+picker+'</label>'+btn('goto-konten','Konten & Geräte','primary')+btn('categories','Kategorien verwalten')+(managed?btn('lock','Abmelden'):'')+btn('fresh','Konto hinzufügen')+btn('import','CSV importieren')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
+ modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p><label>Verfügbare Einnahmen'+picker+'</label>'+btn('bankSettings','Bankanbindung')+btn('goto-konten','Konten & Geräte','primary')+btn('categories','Kategorien verwalten')+(managed?btn('lock','Abmelden'):'')+btn('fresh','Konto hinzufügen')+btn('import','CSV importieren')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
 }
 let hasPasskey=false,managed=false,token=false,version=-1,pushKey='',bankReady=false,saving=false,locked=false
 function devicePanel(){
@@ -454,10 +503,11 @@ async function loadBank(path='state',args={},quiet=false){
  if(bankBusy||saving||!token)return
  bankBusy=true
  try{
-  if(path!=='state')await api(path,args)
+  const response=path==='state'?null:await api(path,args)
   const prior=version,result=await api('state',{version})
   if(!token||saving||prior!==version||quiet&&dialog.open)return
   const changed=bankReady!==result.bank||version!==result.version||JSON.stringify(links)!==JSON.stringify(result.links)
+  historyRange=result.historyRange||'1y'
   links=result.links
   bankReady=result.bank
   pushKey=result.publicKey
@@ -467,11 +517,12 @@ async function loadBank(path='state',args={},quiet=false){
   }
   if(changed||!quiet)render()
   if(result.busy)setTimeout(()=>refreshBank(),3500)
+  return response
  }finally{bankBusy=false}
 }
 function showLogin(){
  page=undefined
- locked=true;token=false;version=-1;links=[];s=example();demo=true;active=[];window.graph=[]
+ locked=true;token=false;historyRange='1y';version=-1;links=[];s=example();demo=true;active=[];window.graph=[]
  query=filter=accountFilter=scope=''
  dialog.close();dialog.innerHTML=''
  $('nav').innerHTML='';$('aside').innerHTML=''
@@ -568,6 +619,7 @@ document.onclick=async e=>{
   s.accounts=s.accounts.filter(x=>x.id!==id);s.rows=s.rows.filter(x=>x.account!==id);accountFilter='';save('Konto entfernt')
  },'Entfernen')
  if(a==='settings')settings()
+ if(a==='bankSettings')bankSettings()
  if(a==='eye'){hidden=!hidden;render()}
  if(a==='close')dialog.close()
  if(a==='fresh')accountForm()
