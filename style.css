@@ -230,9 +230,3 @@ dialog b{overflow-wrap:anywhere}
  .graph em:first-of-type,.graph em.blue,.graph em.end,.graph em.blue:first-of-type~em:nth-of-type(3){display:block}
  .plotkey{gap:7px 12px}
 }
-
-.freeHeading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.freeHeading select{height:36px;font-size:13px;background:#ffffff16;color:white;border:1px solid #ffffff50}
-.freeHeading option{background:white;color:#123b35}
-.freeHeading svg{color:white}
-@media(max-width:620px){.freeHeading{gap:8px;margin-bottom:8px}.freeHeading label{width:100%}.freeHeading select{width:100%}}

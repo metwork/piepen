@@ -85,7 +85,7 @@ Unter **Prognose** kannst du das Gesamtvermögen oder ein einzelnes Konto für 3
 
 ### Verfügbare Einnahmen
 
-In der Übersicht bestimmt die Auswahl neben **Verfügbare Einnahmen**, wie lange der aktuelle Gesamtsaldo reichen soll. Standard ist **Bis zur Gehaltszahlung**. Alternativ rechnet **Bis zum 1. des Monats** mit den Ausgaben bis zum Ende des laufenden Monats. Am Monatsersten beginnt der neue Zeitraum. Die Einstellung wird mit den Finanzdaten synchronisiert.
+Unter **Einstellungen → Verfügbare Einnahmen** wählst du, wie lange der aktuelle Gesamtsaldo reichen soll. Die Übersicht zeigt den Betrag und den letzten berücksichtigten Tag. Standard ist **Bis zur Gehaltszahlung**. Alternativ rechnet **Bis zum 1. des Monats** mit den Ausgaben bis zum Ende des laufenden Monats. Am Monatsersten beginnt der neue Zeitraum. Die Einstellung wird mit den Finanzdaten synchronisiert.
 
 ### Verträge
 

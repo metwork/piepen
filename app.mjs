@@ -386,9 +386,8 @@ function reviewPanel(){
 }
 function summary(){
  const v=available(s,today)
- const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
- return '<section class="free"><div><div class="freeHeading"><h2>Verfügbare Einnahmen</h2><label aria-label="Zeitraum">'+picker+'</label></div>'+
- (v?'<p>Bis einschließlich '+date(day(v.date,-1))+' · Gesamtsaldo abzüglich '+fmt(v.fixed)+' für feste Zahlungen und ca. '+fmt(v.variable)+' für Alltag</p></div><strong>'+fmt(v.free)+'</strong>':'<p>Kein Gehalt erkannt. Lege eine regelmäßige Einnahme mit der Kategorie Gehalt an oder wähle den Monatsersten.</p></div>')+'</section>'
+ return '<section class="free"><div><h2>Verfügbare Einnahmen</h2>'+
+ (v?'<p>Bis einschließlich '+date(day(v.date,-1))+' · Gesamtsaldo abzüglich '+fmt(v.fixed)+' für feste Zahlungen und ca. '+fmt(v.variable)+' für Alltag</p></div><strong>'+fmt(v.free)+'</strong>':'<p>Kein Gehalt erkannt. Lege eine regelmäßige Einnahme mit der Kategorie Gehalt an oder wähle in den Einstellungen den Monatsersten.</p></div>')+'</section>'
 }
 function accountsPage(){
  return '<section><div class="flex search"><h2>Konten</h2>'+btn('fresh',icon('plus')+'Konto hinzufügen')+'</div>'+
@@ -427,7 +426,8 @@ function edit(i){
  })
 }
 function settings(){
- modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p>'+btn('goto-konten','Konten & Geräte','primary')+btn('categories','Kategorien verwalten')+(managed?btn('lock','Abmelden'):'')+btn('fresh','Konto hinzufügen')+btn('import','CSV importieren')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
+ const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
+ modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p><label>Verfügbare Einnahmen'+picker+'</label>'+btn('goto-konten','Konten & Geräte','primary')+btn('categories','Kategorien verwalten')+(managed?btn('lock','Abmelden'):'')+btn('fresh','Konto hinzufügen')+btn('import','CSV importieren')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
 }
 let hasPasskey=false,managed=false,token=false,version=-1,pushKey='',bankReady=false,saving=false,locked=false
 function devicePanel(){
