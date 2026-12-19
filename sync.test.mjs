@@ -106,3 +106,19 @@ test('Compose · lokaler Dienst, persistenter Datenpfad und optionales HTTPS',()
  assert.equal(proxy.depends_on.piepen.condition,'service_healthy')
  assert.ok(proxy.ports.includes('443:443'))
 })
+
+test('Tägliches Prognosearchiv bleibt bei wiederholtem Aufruf und Client-Updates erhalten',t=>{
+ const {db}=fixture(t)
+ db.commit(state(),0)
+ const snapshot=db.read('finance').archive[0]
+ assert.equal(snapshot.balances[30],11000)
+ db.capture(snapshot.date)
+ assert.equal(db.version(),1)
+ const value=state()
+ value.archive=[{date:'untrusted'}]
+ db.commit(value,1)
+ assert.deepEqual(db.read('finance').archive,[snapshot])
+ db.capture('2099-12-31')
+ assert.equal(db.read('finance').archive.length,1)
+ assert.equal(db.read('finance').archive[0].date,'2099-12-31')
+})

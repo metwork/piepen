@@ -25,7 +25,10 @@ if(FM_TOKEN||FM_KEY||EB_APP_ID||EB_KEY_FILE){
   tick()
   setInterval(tick,15*60000).unref()
  }
- const daily=()=>{try{if(db.version())db.backup(true)}catch{console.error('Automatisches Backup fehlgeschlagen.')}}
+ const daily=()=>{
+  try{db.capture()}catch{console.error('Prognose konnte nicht gespeichert werden.')}
+  try{if(db.version())db.backup(true)}catch{console.error('Automatisches Backup fehlgeschlagen.')}
+ }
  daily()
  setInterval(daily,3600000).unref()
 }

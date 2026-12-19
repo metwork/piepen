@@ -136,7 +136,7 @@ strong{font-size:14px}
 .graph{height:160px;margin:21px 18px 46px 52px}
 .graph small,.graph em{font-size:10px}
 .graph small{right:calc(100% + 7px)}
-.graph em:nth-of-type(even):not(.blue){display:none}
+
 .expenses{display:flex}
 .row{gap:8px;font-size:14px}
 .row>b{min-width:0}
@@ -197,6 +197,46 @@ input[type=color]{height:46px;padding:4px}
 .legend{overflow-wrap:anywhere}
 dialog b{overflow-wrap:anywhere}
 @media(max-width:620px){.search button{width:100%}}
+
+/* Tagesprognose */
+.scenarios{display:flex;gap:4px;padding:4px;border-radius:13px;background:#eff3ef;margin:0 0 20px;max-width:510px}
+.scenarios button{flex:1;background:transparent;border:0;color:var(--dim);padding:0 10px}
+.scenarios button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 1px 5px #18393322}
+.graph{cursor:crosshair;margin-left:80px;user-select:none;-webkit-user-select:none}
+.graph:focus-visible{outline:2px solid var(--accent)}
+.graph .pointer{position:absolute;height:100%;border-left:1px solid #26413e;pointer-events:none}
+.plotkey{display:flex;gap:8px 18px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:14px 0 24px}
+.mark,.plotkey span:before{display:inline-block;width:10px;height:10px;background:#c45441;border:1px solid white;border-radius:50%}
+.plotkey span:before{content:"";margin-right:5px}
+.mark{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.mark.credit,.plotkey span:nth-child(2):before{background:#08775a}
+.mark.payday,.plotkey span:nth-child(4):before{background:#08775a;box-shadow:0 0 0 2px #08775a55;border-radius:2px}
+.mark.bottom,.plotkey span:nth-child(3):before{background:transparent;border:2px solid #67469c}
+.mark.bottom{width:16px;height:16px}
+.mark.debit:has(+.credit),.mark.debit:has(+.payday){margin-top:9px}
+.readout{background:#f0f5f2;padding:12px 16px;border-radius:12px;margin:0 0 16px;font-variant-numeric:tabular-nums}
+.readout strong{margin:0 0 6px;font-size:15px}
+.calendarNav{margin:15px 0}
+.calendarNav button{font-size:22px}
+.calendarNav button:disabled{opacity:.35;cursor:default}
+.dayrow{border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+.dayrow summary{padding:15px 0;cursor:pointer;font-weight:600}
+.dayrow summary b{float:right}
+.dayitem{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;padding:6px 0}
+.dayitem span{min-width:0;overflow-wrap:anywhere}
+.dayitem b{white-space:nowrap;font-weight:550}
+.dayitem small{color:var(--dim);margin-left:5px}
+.dayrow .dayitem:last-child{padding-bottom:16px}
+@media(max-width:620px){
+ .graph{margin-left:60px;margin-right:16px}
+ .scenarios button{font-size:12px;padding:0 4px}
+ .dayrow summary,.dayitem{font-size:13px}
+ .dayitem small{display:block;margin-left:0}
+ .mark{width:8px;height:8px}
+ .graph em{display:none}
+ .graph em:first-of-type,.graph em.blue,.graph em.end,.graph em.blue:first-of-type~em:nth-of-type(3){display:block}
+ .plotkey{gap:7px 12px}
+}
 </style>
 
 
@@ -314,7 +354,7 @@ function contracts(s,today){
   const [last,prev]=rows
   const manual=s.cycles[id]
   if(manual===0)continue
-  let interval=manual,variable=false
+  let interval=[1,2,3,6,12].includes(manual)?manual:0,variable=false
   if(!interval){
    if(!prev)continue
    interval=[1,2,3,6,12].find(n=>Math.abs(Date.parse(month(prev.date,n))-Date.parse(last.date))<=4*86400000)
@@ -328,48 +368,163 @@ function contracts(s,today){
   }
   const dates=rows.slice(0,2).map(r=>+r.date.slice(-2))
   const plan=s.plans?.[id]||{}
-  const dom=plan.dom|| (Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates))
-  let next=month(last.date,interval,dom)
+  const dom=(Number.isInteger(plan.dom)&&plan.dom>0&&plan.dom<=31?plan.dom:0)|| (Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates))
+  const shift=plan.dom?0:dateBias(s,id,rows,today,dom)
+  let nominal=month(last.date,interval,dom),next=day(nominal,shift)
   if(!manual&&day(next,5)<today)continue
-  while(next<=today)next=month(next,interval,dom)
+  while(next<=today){nominal=month(nominal,interval,dom);next=day(nominal,shift)}
   const increase=prev&&last.amount<prev.amount&&last.amount<0?prev.amount-last.amount:0
   const foreign=rows.slice(0,2).some(r=>/\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note||''))
-  const planned=plan.amount?Math.sign(last.amount)*plan.amount:last.amount
-  list.push({...last,amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,interval,dom,manual:!!manual})
+  const planned=Number.isSafeInteger(plan.amount)&&plan.amount>0?Math.sign(last.amount)*plan.amount:last.amount
+  list.push({...last,amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,nominal,shift,interval,dom,manual:!!manual})
  }
  return list.sort((a,b)=>a.next.localeCompare(b.next))
 }
-function forecast(s,today,n){
+// Use completed one-day forecasts only. A changed set of accounts starts a new series.
+function archiveFor(s,today){
+ if(!s.archive?.length)return []
+ const ids=JSON.stringify((s.accounts||[]).map(a=>a.id).sort())
+ return (s.archive||[]).filter(a=>a.ids===ids&&a.date<today&&a.date>=day(today,-90))
+}
+const distance=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000)
+function dateBias(s,id,rows,today,dom){
+ const errors=[]
+ for(const a of archiveFor(s,today)){
+  if(!a.due.includes(id)||distance(today,a.date)<6)continue
+  const hits=rows.map(r=>distance(r.date,a.date)-1).filter(d=>Math.abs(d)<=4)
+  if(hits.length===1){
+   // The inferred day may already have moved since that forecast.
+   const expected=day(a.date,1)
+   const residual=hits[0]-distance(month(expected,0,dom),expected)
+   if(Math.abs(residual)<=4)errors.push(residual)
+  }
+ }
+ if(errors.length<2)return 0
+ errors.sort((a,b)=>a-b)
+ const median=errors[Math.floor(errors.length/2)]
+ return errors.filter(d=>d===median).length>errors.length/2?median:0
+}
+function dailyProfile(s,today,recent,fixed,days,active){
+ const groups=new Map(),weeks=Array(Math.ceil(days/7)).fill(0)
+ const spend=recent.filter(r=>r.amount<0&&!fixed.has(r))
+ for(const r of spend)weeks[Math.floor(distance(today,r.date)/7)]-=r.amount
+ const sorted=weeks.slice(0,Math.floor(days/7)).sort((a,b)=>a-b)
+ const median=sorted[Math.floor(sorted.length/2)]
+ const nonzero=sorted.filter(v=>v>0)
+ const typical=median||(nonzero.length>=3?nonzero[Math.floor(nonzero.length/2)]:0)
+ const cap=sorted.length>=4&&typical>0?typical*2:Infinity
+ const weight=i=>days<42?1:Math.pow(.5,i/45)
+ const history=Array.from({length:days},(_,i)=>day(today,-i))
+ const salary=active.filter(c=>c.amount>0&&category(c,s)==='Gehalt')
+ const paydays=salary.flatMap(c=>c.rows.map(r=>r.date).filter(d=>distance(today,d)<97))
+ const limit=day(today,374)
+ for(const c of salary)for(let d=c.nominal;d<=limit;d=month(d,c.interval,c.dom))paydays.push(day(d,c.shift))
+ const afterPay=d=>paydays.some(p=>d>=p&&distance(d,p)<7)
+ const phase=salary.some(c=>c.rows.length>=3)&&days>=56
+ const weekday=d=>new Date(d).getUTCDay()
+ let total=0,paid=0
+ const exposure=Array(7).fill(0)
+ for(const [i,d] of history.entries()){
+  total+=weight(i);exposure[weekday(d)]+=weight(i)
+  if(phase&&afterPay(d))paid+=weight(i)
+ }
+ const archive=archiveFor(s,today).filter(a=>distance(today,a.date)>1).slice(-35)
+ const observed=new Set(archive.map(a=>day(a.date,1)))
+ for(const r of spend){
+  const name=category(r,s)
+  if(!groups.has(name))groups.set(name,{name,dates:new Set(),week:Array(7).fill(0),paid:0,actual:0,total:0})
+  const g=groups.get(name),age=distance(today,r.date)
+  const amount=-r.amount*Math.min(1,cap/weeks[Math.floor(age/7)])
+  const w=amount*weight(age)
+  g.dates.add(r.date);g.total+=w;g.week[weekday(r.date)]+=w
+  if(phase&&afterPay(r.date))g.paid+=w
+  if(observed.has(r.date))g.actual+=amount
+ }
+ for(const g of groups.values()){
+  const dates=[...g.dates].sort().reverse()
+  const expected=archive.reduce((v,a)=>v+(Object.hasOwn(a.costs,g.name)?a.costs[g.name]:0),0)
+  const factor=observed.size>=21&&expected&&dates.length>=4?Math.max(.8,Math.min(1.2,1+.35*(g.actual/expected-1))):1
+  g.base=g.total/total*factor
+  g.period=dates.length>=4&&[7,14].find(n=>dates.slice(0,3).every((d,i)=>Math.abs(distance(d,dates[i+1])-n)<=1))
+  g.last=dates[0]
+  if(g.period&&distance(today,g.last)>g.period+2)g.period=0
+  g.pattern=days>=28&&dates.length>=4&&dates.length<days*.8
+  // Smooth sparse weekday samples toward the average, then normalize across the week.
+  const rates=g.week.map((v,i)=>(v+2*g.total/total)/(exposure[i]+2))
+  g.rates=rates.map(v=>v*7/rates.reduce((a,b)=>a+b,0))
+ }
+ const mean=sorted.reduce((a,b)=>a+Math.min(b,cap),0)/(sorted.length||1)
+ const deviation=Math.sqrt(sorted.reduce((v,w)=>v+(Math.min(w,cap)-mean)**2,0)/(sorted.length||1))
+ const spread=sorted.length<4||!mean?0.45:Math.min(.6,Math.max(.15,deviation/mean))
+ function costs(date){
+  const items=[]
+  for(const g of groups.values()){
+   let value=g.base
+   if(g.period)value*=distance(date,g.last)%g.period===0?g.period:0
+   else if(g.pattern){
+    value*=g.rates[weekday(date)]
+    if(paid&&paid<total){
+     const share=paid/total
+     const bias=Math.max(-.15,Math.min(.15,.4*(g.paid/g.total-share)))
+     value*=afterPay(date)?1+bias/share:1-bias/(1-share)
+    }
+   }
+   if(value>0)items.push({name:g.name,value})
+  }
+  return items
+ }
+ return {costs,spread}
+}
+function forecast(s,today,n,mode='real'){
  const active=contracts(s,today),fixed=new Set(active.flatMap(c=>c.rows))
  const start=day(today,-89)
  const recent=s.rows.filter(r=>!r.transfer&&r.date>=start&&r.date<=today)
  const first=recent.reduce((a,r)=>r.date<a?r.date:a,today)
- const days=Math.max(1,1+(Date.parse(today)-Date.parse(first))/86400000)
- const weeks=Array(Math.ceil(days/7)).fill(0)
- for(const r of recent)if(r.amount<0&&!fixed.has(r)){
-  weeks[Math.floor((Date.parse(today)-Date.parse(r.date))/604800000)]-=r.amount
- }
- const sorted=weeks.slice(0,Math.floor(days/7)).sort((a,b)=>a-b)
- const median=sorted[Math.floor(sorted.length/2)]
- const cap=sorted.length>=4&&median>0?median*2:Infinity
- const daily=-Math.round(weeks.reduce((v,w)=>v+Math.min(w,cap),0)/days)
- let balance=s.balance
+ const days=Math.max(1,1+distance(today,first))
+ const {costs,spread}=mode==='fixed'?{spread:0}:dailyProfile(s,today,recent,fixed,days,active)
+ let balance=s.balance,low=balance,high=balance,total=0
  const points=[]
  for(let i=1;i<=n;i++){
-  const date=day(today,i),due=active.filter(c=>c.next===date),events=due.map(c=>({...c}))
-  balance+=daily+sum(events)
-  points.push({date,balance,events})
-  for(const c of due)c.next=month(date,c.interval,c.dom)
+  const date=day(today,i),due=active.filter(c=>c.next===date)
+  const events=due.map(c=>({...c,date,salary:c.amount>0&&category(c,s)==='Gehalt'}))
+  const items=mode==='fixed'?[]:costs(date)
+  const estimates=items.map(({name,value})=>({name,amount:-Math.round(value*(mode==='safe'?1+spread:1))})).filter(r=>r.amount)
+  const variable=sum(estimates),known=sum(events)
+  total+=variable
+  balance+=known+variable
+  low+=known-items.reduce((v,r)=>v+Math.round(r.value*(1+spread)),0)
+  high+=known-items.reduce((v,r)=>v+Math.round(r.value*(1-spread)),0)
+  points.push({date,balance,events,estimates,variable,low,high})
+  for(const c of due){
+   c.nominal=month(c.nominal,c.interval,c.dom)
+   c.next=day(c.nominal,c.shift)
+  }
  }
- return {points,daily,days}
+ return {points,daily:Math.round(total/n),days,spread}
+}
+function captureForecast(s,today){
+ const archive=archiveFor(s,today)
+ const {points}=forecast(s,today,90)
+ const costs=Object.fromEntries(points[0].estimates.map(r=>[r.name,-r.amount]))
+ const ids=JSON.stringify(s.accounts.map(a=>a.id).sort())
+ const due=contracts(s,today).filter(c=>c.nominal===points[0].date).map(c=>c.id)
+ const balances=Object.fromEntries([1,7,30,60,90].map(n=>[n,points[n-1].balance]))
+ s.archive=[...archive,{date:today,ids,costs,due,balances}]
+}
+function accuracy(s,today){
+ const archive=archiveFor(s,today)
+ return [1,7,30,60,90].flatMap(n=>{
+  const a=archive.find(a=>a.date===day(today,-n))
+  return a?[{n,estimate:a.balances[n],error:s.balance-a.balances[n]}]:[]
+ })
 }
 function available(s,today){
- const {points,daily,days}=forecast(s,today,370)
+ const {points,days}=forecast(s,today,370)
  const payday=points.find(p=>p.events.some(c=>c.amount>0&&category(c,s)==='Gehalt'))
  if(!payday)return null
  const before=points.slice(0,points.indexOf(payday))
  const fixed=-sum(before.flatMap(p=>p.events).filter(r=>r.amount<0))
- const variable=-daily*before.length
+ const variable=0-before.reduce((v,p)=>v+p.variable,0)
  return {date:payday.date,days,fixed,variable,free:s.balance-fixed-variable}
 }
 function review(s,today){
@@ -590,15 +745,15 @@ async function save(msg){
  }
  prepare(s)
  if(!demo){
-  try{localStorage.setItem(storage,JSON.stringify(s));saved=s}
+  try{captureForecast(s,localDay());localStorage.setItem(storage,JSON.stringify(s));saved=s}
   catch{notice('Speichern fehlgeschlagen. Bitte Daten exportieren.');dialog.close();render();return}
  }
  dialog.close();render();notice(msg+(demo?' · Demo':''))
 }
 const fmt=n=>hidden?'•••• €':money(n)
-function chart(n,futureOnly=false,dataSet=s){
- const past=futureOnly?0:Math.round(n*.67),future=n-past
- const {points,daily}=forecast(dataSet,today,future)
+function chart(n,futureOnly=false,dataSet=s,projectionData=null){
+ const past=futureOnly?0:Math.round(n/2)
+ const {points}=projectionData||forecast(dataSet,today,n)
  const data=[{date:today,balance:dataSet.balance}]
  const totals=new Map()
  for(const r of dataSet.rows)totals.set(r.date,(totals.get(r.date)||0)+r.amount)
@@ -607,25 +762,67 @@ function chart(n,futureOnly=false,dataSet=s){
   data.unshift({date:day(p.date,-1),balance:p.balance-(totals.get(p.date)||0)})
  }
  data.push(...points)
- const values=data.map(p=>p.balance),min=Math.min(...values),max=Math.max(...values)
- const step=Math.ceil(Math.max(10000,(max-min)/3)/10000)*10000
- const top=Math.ceil(max/step)*step
- const x=i=>i/n*600,y=v=>14+(top-v)/step*44
- function path(start,end){
-  let d='M'+x(start)+' '+y(values[start])
-  for(let i=start+1;i<=end;i++){
-   const m=(x(i)+x(i-1))/2
-   d+=' C'+m+' '+y(values[i-1])+' '+m+' '+y(values[i])+' '+x(i)+' '+y(values[i])
+ const end=data.length-1
+ const bounds=data.flatMap(p=>[p.low??p.balance,p.high??p.balance,p.events?p.low-sum(p.events):p.balance])
+ const min=Math.min(...bounds),max=Math.max(...bounds)
+ const unit=10**Math.floor(Math.log10(Math.max(1,(max-min)/4)))
+ const step=[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12.5,15,20].map(v=>Math.ceil(v*unit)).find(v=>Math.ceil(max/v)-Math.floor(min/v)<=4)
+ const top=Math.ceil(max/step)*step+(max===min?2*step:0)
+ const x=i=>i/end*600,y=v=>14+(top-v)/step*44
+ function path(start,finish,k='balance'){
+  const value=i=>data[i][k]??data[i].balance
+  let d='M'+x(start)+' '+y(value(start))
+  for(let i=start+1;i<=finish;i++){
+   const event=sum(data[i].events||[])
+   d+=' L'+x(i)+' '+y(value(i)-event)
+   if(event)d+=' V'+y(value(i))
   }
   return d
  }
- const ticks=Array.from({length:5},(_,i)=>'<small style="top:'+((14+44*i)/2.05)+'%">'+(hidden?'•••':((top-i*step)/100).toLocaleString('de-DE')+' €')+'</small><i style="top:'+((14+44*i)/2.05)+'%"></i>').join('')
- const line=(d,attr='')=>'<path d="'+d+'" stroke="'+(attr?'#bd7812':'#107666')+'" stroke-width="3" vector-effect="non-scaling-stroke" fill="none" '+attr+'/>'
- const times=Array.from({length:6},(_,i)=>Math.round(i*n/5)).filter(i=>!past||Math.abs(i-past)>n*.09)
+ const ticks=Array.from({length:5},(_,i)=>'<small style="top:'+((14+44*i)/2.05)+'%">'+(hidden?'•••':((top-i*step)/100).toLocaleString('de-DE',{maximumFractionDigits:2})+' €')+'</small><i style="top:'+((14+44*i)/2.05)+'%"></i>').join('')
+ const line=(d,attr='')=>'<path d="'+d+'" stroke="'+(attr?'#bd7812':'#107666')+'" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" '+attr+'/>'
+ const times=Array.from({length:6},(_,i)=>Math.round(i*end/5)).filter(i=>!past||Math.abs(i-past)>end*.09)
  if(past)times.push(past)
- const label=i=>'<em style="left:'+i/n*100+'%" class="'+(i===past?'blue':'')+'">'+(i===past?'Heute':date(data[i].date))+'</em>'
+ times.sort((a,b)=>a-b)
+ const label=i=>'<em style="left:'+i/end*100+'%" class="'+(i===past?'blue':i===end?'end':'')+'">'+(i===past?'Heute':date(data[i].date))+'</em>'
+ const band=path(past,end,'high')+points.slice().reverse().map((p,j)=>' L'+x(end-j)+' '+y(p.low)+' V'+y(p.low-sum(p.events))).join('')+' Z'
+ const payday=points.find(p=>p.events.some(e=>e.salary))
+ const lowest=coverage(dataSet.balance,points).low
+ const markers=data.map((p,i)=>{
+  if(!p.events&&i!==past)return ''
+  const pos=' style="left:'+i/end*100+'%;top:'+y(p.balance)/2.05+'%"'
+  const dot=(kind,title)=>'<span class="mark '+kind+'" title="'+title+'"'+pos+'></span>'
+  return (p.events?.some(e=>e.amount<0)?dot('debit','Ausgabe'):'')+
+   (p.events?.some(e=>e.amount>0)?dot(p===payday?'payday':'credit',p===payday?'Nächstes Gehalt':'Einnahme'):'')+
+   (lowest===p||!lowest.date&&i===past?dot('bottom','Tiefster Stand'):'')
+ }).join('')
  window.graph=data
- return '<div class="graph">'+ticks+'<svg viewBox="0 0 600 205" preserveAspectRatio="none"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#209579" stop-opacity=".24"/><stop offset="1" stop-color="#209579" stop-opacity=".01"/></linearGradient></defs><path d="'+path(0,n)+' L600 205 H0Z" fill="url(#fade)"/>'+line(path(0,past))+line(path(past,n),'stroke-dasharray="6 6"')+'</svg><div class="today" style="left:'+past/n*100+'%"><b style="top:'+y(dataSet.balance)/2.05+'%"></b></div>'+times.map(label).join('')+'<output hidden></output></div>'
+ return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="'+end+'" aria-valuenow="'+past+'">'+ticks+'<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="'+band+'" fill="#d69c31" opacity=".17"/>'+line(path(0,past))+line(path(past,end),'stroke-dasharray="6 5"')+'</svg><div class="today" style="left:'+past/end*100+'%"><b style="top:'+y(dataSet.balance)/2.05+'%"></b></div>'+markers+times.map(label).join('')+'<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>'
+}
+function dayItems(p){
+ return [...p.events,...p.estimates].map((r,i)=>'<div class="dayitem"><span>'+esc(r.name)+' <small>'+(i>=p.events.length?'geschätzt':r.salary?'Gehalt':'regelmäßig')+'</small></span><b class="'+(r.amount>0?'green':'')+'">'+(hidden?fmt(0):signed(r.amount))+'</b></div>').join('')||'<p>Keine Zahlungen erwartet.</p>'
+}
+function bindChart(g){
+ const data=window.graph,last=data.length-1,readout=$('.readout'),pointer=$('.pointer')
+ function show(index){
+  const i=Math.min(last,Math.max(0,index)),p=data[i]
+  g.setAttribute('aria-valuenow',i)
+  const title=(p.date===today?'Heute':date(p.date,{weekday:'short',day:'numeric',month:'short'}))+' · '+fmt(p.balance)
+  g.setAttribute('aria-valuetext',title)
+  pointer.hidden=false;pointer.style.left=i/last*100+'%'
+  readout.hidden=false
+  readout.innerHTML='<strong>'+title+'</strong>'+(p.events?dayItems(p):'')
+ }
+ g.onpointermove=g.onpointerdown=e=>{
+  if(e.type==='pointerdown')g.setPointerCapture(e.pointerId)
+  show(Math.round((e.clientX-g.getBoundingClientRect().left)/g.clientWidth*last))
+ }
+ g.onkeydown=e=>{
+  if(e.key==='Escape'){pointer.hidden=readout.hidden=true;return}
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
+  e.preventDefault()
+  show(e.key==='Home'?0:e.key==='End'?last:+g.getAttribute('aria-valuenow')+(e.key==='ArrowRight'?1:-1))
+ }
 }
 function stats(n){
  const rows=s.rows.filter(r=>!r.transfer&&r.date>day(today,-n))
@@ -735,17 +932,33 @@ function planForm(c){
  $('[data-act="rejectPlan"]').onclick=()=>{s.cycles[c.id]=0;delete s.plans[c.id];save('Vertrag ausgeschlossen')}
  $('[data-act="showRow"]').onclick=()=>edit(s.rows.indexOf(c.rows[0]))
 }
+let mode='real',calendarPage=0
 function projection(){
  const data=projected(s,scope)
  if(data===s)scope=''
- const {points,daily}=forecast(data,today,horizon)
+ const result=forecast(data,today,horizon,mode)
+ const {points,days,spread}=result
  const {low,first}=coverage(data.balance,points)
  const label=first?(first.date?'Unter null ab '+date(first.date):'Heute unter null'):'Durchgehend gedeckt'
- return '<section><div class="flex search">'+pick('scope',{'':'Gesamtvermögen',...options(s.accounts)},scope)+pick('horizon',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},horizon)+'</div><div class="muted">Erwartet am '+date(points.at(-1).date)+'</div><div class="amount">'+fmt(points.at(-1).balance)+'</div>'+chart(horizon,true,data)+
+ const salary=points.find(p=>p.events.some(e=>e.salary))
+ const scenarios=Object.entries({fixed:'Fixkosten',real:'Realistisch',safe:'Vorsichtig'}).map(([v,name])=>'<button type="button" aria-pressed="'+(v===mode)+'" data-act="mode-'+v+'">'+name+'</button>').join('')
+ const explanation=mode==='fixed'?'Nur regelmäßige Einnahmen und Ausgaben.':(mode==='safe'?'Geschätzte Ausgaben um '+Math.round(spread*100)+' % erhöht. ':'')+
+ 'Die Schattierung zeigt die Spanne bei ±'+Math.round(spread*100)+' % Alltagskosten. Sie ist eine Orientierung, kein Konfidenzintervall. '+days+' Tage Datenbasis.'
+ const start=calendarPage*7,week=points.slice(start,start+7)
+ const calendar=week.map(p=>'<details class="dayrow" '+(p.events.length?'open':'')+'><summary><span>'+date(p.date,{weekday:'short',day:'numeric',month:'short'})+(p.events.some(e=>e.salary)?' · Gehalt':'')+'</span><b>'+fmt(p.balance)+'</b></summary>'+dayItems(p)+'</details>').join('')
+ const controls='<div class="flex calendarNav"><button data-act="prevWeek" aria-label="Vorherige Woche" '+(!start?'disabled':'')+'>‹</button><b>'+date(week[0].date)+' – '+date(week.at(-1).date)+'</b><button data-act="nextWeek" aria-label="Nächste Woche" '+(start+7>=horizon?'disabled':'')+'>›</button></div>'
+ return '<section><div class="flex search">'+pick('scope',{'':'Gesamtvermögen',...options(s.accounts)},scope)+pick('horizon',{30:'30 Tage',60:'60 Tage',90:'90 Tage'},horizon)+'</div><div class="scenarios">'+scenarios+'</div><div class="muted">Erwartet am '+date(points.at(-1).date)+'</div><div class="amount">'+fmt(points.at(-1).balance)+'</div>'+
+ '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>'+(salary?'<span>Gehalt am '+date(salary.date)+'</span>':'')+'</div>'+chart(horizon,true,data,result)+
  '<div class="cover"><b>'+label+'</b><p>Tiefster Stand '+fmt(low.balance)+' · '+(low.date?date(low.date):'heute')+'</p></div>'+
- '<p>Startsaldo '+fmt(data.balance)+' · Alltag ca. '+fmt(-daily)+' pro Tag. Interne Umbuchungen sind nicht eingeplant. Beträge und Termine sind Schätzungen.</p></section><section><h2>Erwartete Buchungen</h2>'+rows(points.flatMap(p=>p.events),true)+'</section>'+(!scope?reviewPanel():'')
+ '<p>Startsaldo '+fmt(data.balance)+' · Alltag insgesamt '+fmt(Math.abs(points.reduce((v,p)=>v+p.variable,0)))+'. '+explanation+' Interne Umbuchungen sind nicht eingeplant.</p></section>'+
+ '<section><h2>Zahlungskalender</h2><p>Tippe auf einen Tag für die Einzelposten. Rechts steht der erwartete Tagesendsaldo.</p>'+controls+calendar+'</section>'+
+ '<section><h2>Regelmäßige Buchungen</h2>'+rows(points.flatMap(p=>p.events),true)+'</section>'+(!scope?reviewPanel():'')
 }
-
+function savedAccuracy(){
+ const comparisons=accuracy(s,today)
+ if(!comparisons.length)return '<p>Sobald eine gespeicherte Prognose für heute vorliegt, siehst du hier den Vergleich.</p>'
+ return '<h3>Gespeicherte Prognosen · Realistisch</h3><p>Aktueller Saldo '+fmt(s.balance)+' · Differenz gegenüber der damaligen Schätzung</p>'+comparisons.map(a=>'<div class="dayitem"><span>Vor '+a.n+(a.n===1?' Tag':' Tagen')+' · '+fmt(a.estimate)+'</span><b>'+(hidden?fmt(0):signed(a.error))+'</b></div>').join('')
+}
 function filtered(){
  return rows(s.rows.filter(r=>(!accountFilter||r.account===accountFilter)&&(!filter||category(r,s)===filter||parentOf(s,category(r,s))===filter)&&(r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase())))
 }
@@ -769,14 +982,7 @@ function render(){
  else body=projection()
  $('main').innerHTML='<div class="head flex"><div><h1>'+page+'</h1><div class="muted">'+date(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div></div><div class="actions">'+btn('import',icon('upload')+'CSV importieren')+btn('add',icon('plus')+'Buchung','primary')+'</div></div>'+body
  const g=$('.graph')
- if(g){
- g.onpointermove=g.onpointerdown=e=>{
- const x=Math.min(1,Math.max(0,(e.clientX-g.getBoundingClientRect().left)/g.clientWidth))
- const p=window.graph[Math.round(x*(window.graph.length-1))]
- const o=$('output');o.hidden=false;o.style.left=Math.min(80,Math.max(20,x*100))+'%';o.textContent=date(p.date)+' · '+fmt(p.balance)
- }
- g.onpointerleave=()=>{$('output').hidden=true}
- }
+ if(g)bindChart(g)
 }
 function modal(title,html,submit,label='Speichern'){
  dialog.innerHTML='<form><div class="flex"><h2>'+title+'</h2>'+btn('close',icon('close'),'link')+'</div>'+html+'<div role="alert"></div>'+(submit?'<button class="primary">'+label+'</button>':'')+'</form>'
@@ -809,8 +1015,8 @@ function accountForm(a){
 function reviewPanel(){
  const {count,open,comparison:c}=review(s,today)
  const unknown=open.sort((a,b)=>a.amount-b.amount)
- const audit=c?'<h3>Kontostand heute</h3><p>Vor 30 Tagen hätte Piepen mit '+fmt(c.estimate)+' gerechnet. Tatsächlich sind es '+fmt(s.balance)+'. Abweichung: '+fmt(Math.abs(s.balance-c.estimate))+' '+(s.balance===c.estimate?'':s.balance>c.estimate?'mehr':'weniger')+'.</p><p>'+(c.due?c.hits+' von '+c.due+' erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht.':'Keine abschließend prüfbaren regelmäßigen Zahlungen.')+'</p><p>Rückrechnung mit heutigen Regeln, '+c.days+' Tagen Vorgeschichte und dem aus den Umsätzen rekonstruierten Startsaldo. Die letzten vier Tage bleiben beim Terminvergleich offen. Fehlende Umsätze können das Ergebnis verzerren.</p>':'<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>'
- return '<section class="review"><div class="flex"><h2>Rückblick · 30 Tage</h2>'+btn('goto-Verträge','Verträge prüfen '+icon('right'),'link')+'</div><p>'+(count?(count-open.length)+' von '+count+' Ausgaben haben eine konkrete Kategorie.':'Keine Ausgaben in diesem Zeitraum.')+'</p>'+(unknown.length?'<h3>Sonstiges · '+fmt(-sum(open))+'</h3><p>Wähle eine Buchung aus, um die Kategorie zu ändern. Die höchsten Beträge stehen oben.</p>'+rows(unknown):'')+audit+'</section>'
+ const audit=c?'<h3>Rückrechnung · 30 Tage</h3><p>Vor 30 Tagen hätte Piepen mit '+fmt(c.estimate)+' gerechnet. Tatsächlich sind es '+fmt(s.balance)+'. Abweichung: '+fmt(Math.abs(s.balance-c.estimate))+' '+(s.balance===c.estimate?'':s.balance>c.estimate?'mehr':'weniger')+'.</p><p>'+(c.due?c.hits+' von '+c.due+' erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht.':'Keine abschließend prüfbaren regelmäßigen Zahlungen.')+'</p><p>Rückrechnung mit heutigen Regeln, '+c.days+' Tagen Vorgeschichte und dem aus den Umsätzen rekonstruierten Startsaldo. Die letzten vier Tage bleiben beim Terminvergleich offen. Fehlende Umsätze können das Ergebnis verzerren.</p>':'<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>'
+ return '<section class="review"><div class="flex"><h2>Prognosevergleich</h2>'+btn('goto-Verträge','Verträge prüfen '+icon('right'),'link')+'</div><p>'+(count?(count-open.length)+' von '+count+' Ausgaben der letzten 30 Tage haben eine konkrete Kategorie.':'Keine Ausgaben in diesem Zeitraum.')+'</p>'+(unknown.length?'<h3>Sonstiges · '+fmt(-sum(open))+'</h3><p>Wähle eine Buchung aus, um die Kategorie zu ändern. Die höchsten Beträge stehen oben.</p>'+rows(unknown):'')+savedAccuracy()+audit+'</section>'
 }
 function summary(){
  const v=available(s,today)
@@ -954,13 +1160,18 @@ function connect(){
 document.onclick=async e=>{
  const a=e.target.closest('button')?.dataset.act
  if(!a)return
+ if(a.startsWith('mode-')){mode=a.slice(5);render();return}
+ if(a==='prevWeek'||a==='nextWeek'){
+  calendarPage+=a==='nextWeek'?1:-1
+  render();return
+ }
  if(a==='categories')manage()
  if(a==='newlabel')labelForm()
  if(a.startsWith('label-'))labelForm(categoryList[+a.slice(6)])
  if(a.startsWith('plan-'))planForm([...active,...suggestions][+a.slice(5)])
  if(a.startsWith('pair-'))inspectPair(+a.slice(5))
- if(a==='review'){scope='';location.hash='prognose';setTimeout(()=>$('.review')?.scrollIntoView(),0)}
- if(a==='goto-Prognose')scope=''
+ if(a==='review'){scope='';mode='real';location.hash='prognose';setTimeout(()=>$('.review')?.scrollIntoView(),0)}
+ if(a==='goto-Prognose'){scope='';mode='real';calendarPage=0}
  if(a.startsWith('goto-')){dialog.close();accountFilter=query=filter='';location.hash=a.slice(5).toLowerCase();render();window.scrollTo(0,0)}
  if(a==='unlock')unlock()
  if(a==='connect')connect()
@@ -1009,7 +1220,7 @@ document.onchange=({target:t})=>{
  else if(t.id==='accountFilter')accountFilter=t.value
  else if(t.id==='span')span=+t.value
  else if(t.id==='period')period=+t.value
- else if(t.id==='horizon')horizon=+t.value
+ else if(t.id==='horizon'){horizon=+t.value;calendarPage=0}
  else if(t.id==='filter')filter=t.value
  else return
  render()

@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomBytes,createCipheriv,createDecipheriv,hkdfSync} from 'node:crypto'
 import {mkdirSync,writeFileSync,readFileSync,readdirSync,renameSync,unlinkSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
-import {prepare,contracts,applyBank,day,iso} from './engine.mjs'
+import {captureForecast,prepare,contracts,applyBank,day,iso} from './engine.mjs'
 
 export function changes(previous,next,today){
  if(!previous)return []
@@ -50,6 +50,13 @@ export function openStore(dir,secret,notify=()=>{}){
  function version(name='finance'){return select.get(name)?.version||0}
  function put(name,value){upsert.run(name,version(name)+1,seal(name,value))}
  try{if(!read('check'))put('check',true)}catch(e){db.close();throw e}
+ const berlinDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date())
+ function capture(today=berlinDay()){
+  const state=read('finance')
+  if(!state?.accounts.length||state.archive?.at(-1)?.date===today)return
+  captureForecast(prepare(state),today)
+  put('finance',state)
+ }
  function commit(value,expected){
   if(version()!==expected)return false
   if(!Array.isArray(value.rows)||!Array.isArray(value.accounts)||!value.tags||!value.cycles)throw Error('Datenformat')
@@ -57,7 +64,10 @@ export function openStore(dir,secret,notify=()=>{}){
   const ids=new Set(value.accounts.map(a=>a.id))
   if(value.rows.some(r=>!ids.has(r.account)||!Number.isSafeInteger(r.amount)||typeof r.name!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.date)))throw Error('Buchung')
   const state=prepare(value)
-  const alerts=changes(read('finance'),state,iso(new Date()))
+  const previous=read('finance')
+  state.archive=previous?.archive||[]
+  const alerts=changes(previous,state,iso(new Date()))
+  captureForecast(state,berlinDay())
   put('finance',state)
   if(alerts.length)queueMicrotask(()=>notify(alerts))
   return true
@@ -100,5 +110,5 @@ export function openStore(dir,secret,notify=()=>{}){
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
  }
- return {read,put,version,commit,bankStore,backup,restore,close:()=>db.close()}
+ return {read,put,version,capture,commit,bankStore,backup,restore,close:()=>db.close()}
 }

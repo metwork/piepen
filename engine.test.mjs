@@ -97,3 +97,82 @@ test('Kontodeckung und mögliche Umbuchungen sind getrennt auswertbar',()=>{
  assert.equal(state.possible.length,0)
  assert.equal(forecast(state,today,1).points[0].balance,state.balance)
 })
+
+import {captureForecast,accuracy,day,sum} from './engine.mjs'
+test('Fixkosten springen am Termin, auch bei Monatsende und Gegenbuchungen',()=>{
+ const state=prepare({...s,cycles:{'miete|-1':1,'gehalt|1':1},rows:[
+  {date:'2026-01-31',name:'Miete',amount:-60000},
+  {date:'2026-02-28',name:'Miete',amount:-60000},
+  {date:'2026-02-28',name:'Gehalt',amount:90000},
+  {date:today,name:'REWE',amount:-700}
+ ]})
+ const {points}=forecast(state,today,60,'fixed')
+ assert.equal(points[25].balance,s.balance)
+ assert.equal(points[26].events[0].salary,true)
+ assert.equal(points[28].balance,s.balance+90000)
+ assert.equal(points[29].balance,s.balance+30000)
+ assert.equal(points[29].events[0].date,'2026-03-31')
+ assert.equal(points[59].events[0].date,'2026-04-30')
+ assert.equal(points[59].balance,s.balance+60000)
+ assert.ok(points.every(p=>!p.estimates.length&&p.high===p.low))
+})
+test('Einkaufsrhythmus, Szenarien und Tagesendsalden stimmen überein',()=>{
+ for(const period of [7,14]){
+  const state=prepare({...s,rows:Array.from({length:6},(_,i)=>({date:day(today,-i*period),amount:-700,name:'REWE'}))})
+  const base=forecast(state,today,30),safe=forecast(state,today,30,'safe')
+  assert.deepEqual(base.points.filter(p=>p.variable).map(p=>p.date),Array.from({length:Math.floor(30/period)},(_,i)=>day(today,(i+1)*period)))
+  let balance=s.balance
+  for(const [i,p] of base.points.entries()){
+   balance+=sum(p.events)+sum(p.estimates)
+   assert.equal(p.balance,balance)
+   assert.equal(p.low,safe.points[i].balance)
+   assert.ok(p.low<=p.balance&&p.balance<=p.high)
+  }
+ }
+})
+test('Wochentage und neues Verhalten beeinflussen die Schätzung',()=>{
+ const model=reverse=>prepare({...s,rows:[0,7,21,28,42,49,63,70,84].map((age,i)=>({
+  name:'REWE',date:day(today,-age),amount:(i<4)!==reverse?-2000:-200
+ }))})
+ const f=forecast(model(false),today,7)
+ assert.ok(f.points[6].variable<f.points[0].variable)
+ assert.ok(f.daily<forecast(model(true),today,7).daily)
+})
+test('Archiv vergleicht echte alte Schätzungen und verwirft geänderte Kontengruppen',()=>{
+ const state=prepare({...s,rows:[]})
+ captureForecast(state,today)
+ captureForecast(state,today)
+ assert.equal(state.archive.length,1)
+ state.balance+=700
+ assert.deepEqual(accuracy(state,day(today,30)),[{n:30,estimate:s.balance,error:700}])
+ state.accounts.push({id:'extra',balance:700})
+ assert.deepEqual(accuracy(state,day(today,30)),[])
+})
+test('Wiederholte Abweichungen korrigieren Kategorien und Termine, manuelle Vorgaben bleiben',()=>{
+ const state=prepare({...s,rows:Array.from({length:60},(_,i)=>({date:day(today,-i),name:'REWE',amount:-100})).concat(
+ ['2026-01-12','2026-02-12'].map(date=>({date,name:'Abo',amount:-200})))})
+ const base=forecast(state,today,1).daily
+ state.archive=Array.from({length:60},(_,i)=>{
+  const date=day(today,i-60)
+  return {date,ids:'["main"]',costs:{Lebensmittel:60},due:date.endsWith('-09')?['abo|-1']:[]}
+ })
+ assert.ok(forecast(state,today,1).daily<base)
+ assert.equal(contracts(state,today)[0].next,'2026-03-12')
+state.rows.push({name:'Abo',amount:-200,date:'2026-03-14',account:'main'})
+ assert.equal(contracts(state,'2026-03-15')[0].next,'2026-04-12')
+ state.plans['abo|-1']={dom:11}
+ assert.equal(contracts(state,'2026-03-15')[0].next,'2026-04-11')
+})
+
+test('Gehaltseingänge beeinflussen das Ausgabenprofil der folgenden Woche',()=>{
+ const rows=['2025-12-03','2026-01-03','2026-02-03'].flatMap(date=>[
+  {name:'Gehalt',amount:250000,date},
+  ...[1,2,4,6].map(i=>({name:'Markt '+date+i,cat:'Lebensmittel',amount:-2000,date:day(date,i)}))
+ ])
+ const state=prepare({...s,rows})
+ const f=forecast(state,today,20)
+ assert.equal(f.points[1].events[0].salary,true)
+ assert.ok(f.points[2].variable<f.points[9].variable)
+ const predicted=forecast(state,today,20,'fixed')
+ assert.equal(predicted.points[2].variable,0)
+})

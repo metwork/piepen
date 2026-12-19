@@ -108,7 +108,7 @@ export function contracts(s,today){
   const [last,prev]=rows
   const manual=s.cycles[id]
   if(manual===0)continue
-  let interval=manual,variable=false
+  let interval=[1,2,3,6,12].includes(manual)?manual:0,variable=false
   if(!interval){
    if(!prev)continue
    interval=[1,2,3,6,12].find(n=>Math.abs(Date.parse(month(prev.date,n))-Date.parse(last.date))<=4*86400000)
@@ -122,48 +122,163 @@ export function contracts(s,today){
   }
   const dates=rows.slice(0,2).map(r=>+r.date.slice(-2))
   const plan=s.plans?.[id]||{}
-  const dom=plan.dom|| (Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates))
-  let next=month(last.date,interval,dom)
+  const dom=(Number.isInteger(plan.dom)&&plan.dom>0&&plan.dom<=31?plan.dom:0)|| (Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates))
+  const shift=plan.dom?0:dateBias(s,id,rows,today,dom)
+  let nominal=month(last.date,interval,dom),next=day(nominal,shift)
   if(!manual&&day(next,5)<today)continue
-  while(next<=today)next=month(next,interval,dom)
+  while(next<=today){nominal=month(nominal,interval,dom);next=day(nominal,shift)}
   const increase=prev&&last.amount<prev.amount&&last.amount<0?prev.amount-last.amount:0
   const foreign=rows.slice(0,2).some(r=>/\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note||''))
-  const planned=plan.amount?Math.sign(last.amount)*plan.amount:last.amount
-  list.push({...last,amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,interval,dom,manual:!!manual})
+  const planned=Number.isSafeInteger(plan.amount)&&plan.amount>0?Math.sign(last.amount)*plan.amount:last.amount
+  list.push({...last,amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,nominal,shift,interval,dom,manual:!!manual})
  }
  return list.sort((a,b)=>a.next.localeCompare(b.next))
 }
-export function forecast(s,today,n){
+// Use completed one-day forecasts only. A changed set of accounts starts a new series.
+function archiveFor(s,today){
+ if(!s.archive?.length)return []
+ const ids=JSON.stringify((s.accounts||[]).map(a=>a.id).sort())
+ return (s.archive||[]).filter(a=>a.ids===ids&&a.date<today&&a.date>=day(today,-90))
+}
+const distance=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000)
+function dateBias(s,id,rows,today,dom){
+ const errors=[]
+ for(const a of archiveFor(s,today)){
+  if(!a.due.includes(id)||distance(today,a.date)<6)continue
+  const hits=rows.map(r=>distance(r.date,a.date)-1).filter(d=>Math.abs(d)<=4)
+  if(hits.length===1){
+   // The inferred day may already have moved since that forecast.
+   const expected=day(a.date,1)
+   const residual=hits[0]-distance(month(expected,0,dom),expected)
+   if(Math.abs(residual)<=4)errors.push(residual)
+  }
+ }
+ if(errors.length<2)return 0
+ errors.sort((a,b)=>a-b)
+ const median=errors[Math.floor(errors.length/2)]
+ return errors.filter(d=>d===median).length>errors.length/2?median:0
+}
+function dailyProfile(s,today,recent,fixed,days,active){
+ const groups=new Map(),weeks=Array(Math.ceil(days/7)).fill(0)
+ const spend=recent.filter(r=>r.amount<0&&!fixed.has(r))
+ for(const r of spend)weeks[Math.floor(distance(today,r.date)/7)]-=r.amount
+ const sorted=weeks.slice(0,Math.floor(days/7)).sort((a,b)=>a-b)
+ const median=sorted[Math.floor(sorted.length/2)]
+ const nonzero=sorted.filter(v=>v>0)
+ const typical=median||(nonzero.length>=3?nonzero[Math.floor(nonzero.length/2)]:0)
+ const cap=sorted.length>=4&&typical>0?typical*2:Infinity
+ const weight=i=>days<42?1:Math.pow(.5,i/45)
+ const history=Array.from({length:days},(_,i)=>day(today,-i))
+ const salary=active.filter(c=>c.amount>0&&category(c,s)==='Gehalt')
+ const paydays=salary.flatMap(c=>c.rows.map(r=>r.date).filter(d=>distance(today,d)<97))
+ const limit=day(today,374)
+ for(const c of salary)for(let d=c.nominal;d<=limit;d=month(d,c.interval,c.dom))paydays.push(day(d,c.shift))
+ const afterPay=d=>paydays.some(p=>d>=p&&distance(d,p)<7)
+ const phase=salary.some(c=>c.rows.length>=3)&&days>=56
+ const weekday=d=>new Date(d).getUTCDay()
+ let total=0,paid=0
+ const exposure=Array(7).fill(0)
+ for(const [i,d] of history.entries()){
+  total+=weight(i);exposure[weekday(d)]+=weight(i)
+  if(phase&&afterPay(d))paid+=weight(i)
+ }
+ const archive=archiveFor(s,today).filter(a=>distance(today,a.date)>1).slice(-35)
+ const observed=new Set(archive.map(a=>day(a.date,1)))
+ for(const r of spend){
+  const name=category(r,s)
+  if(!groups.has(name))groups.set(name,{name,dates:new Set(),week:Array(7).fill(0),paid:0,actual:0,total:0})
+  const g=groups.get(name),age=distance(today,r.date)
+  const amount=-r.amount*Math.min(1,cap/weeks[Math.floor(age/7)])
+  const w=amount*weight(age)
+  g.dates.add(r.date);g.total+=w;g.week[weekday(r.date)]+=w
+  if(phase&&afterPay(r.date))g.paid+=w
+  if(observed.has(r.date))g.actual+=amount
+ }
+ for(const g of groups.values()){
+  const dates=[...g.dates].sort().reverse()
+  const expected=archive.reduce((v,a)=>v+(Object.hasOwn(a.costs,g.name)?a.costs[g.name]:0),0)
+  const factor=observed.size>=21&&expected&&dates.length>=4?Math.max(.8,Math.min(1.2,1+.35*(g.actual/expected-1))):1
+  g.base=g.total/total*factor
+  g.period=dates.length>=4&&[7,14].find(n=>dates.slice(0,3).every((d,i)=>Math.abs(distance(d,dates[i+1])-n)<=1))
+  g.last=dates[0]
+  if(g.period&&distance(today,g.last)>g.period+2)g.period=0
+  g.pattern=days>=28&&dates.length>=4&&dates.length<days*.8
+  // Smooth sparse weekday samples toward the average, then normalize across the week.
+  const rates=g.week.map((v,i)=>(v+2*g.total/total)/(exposure[i]+2))
+  g.rates=rates.map(v=>v*7/rates.reduce((a,b)=>a+b,0))
+ }
+ const mean=sorted.reduce((a,b)=>a+Math.min(b,cap),0)/(sorted.length||1)
+ const deviation=Math.sqrt(sorted.reduce((v,w)=>v+(Math.min(w,cap)-mean)**2,0)/(sorted.length||1))
+ const spread=sorted.length<4||!mean?0.45:Math.min(.6,Math.max(.15,deviation/mean))
+ function costs(date){
+  const items=[]
+  for(const g of groups.values()){
+   let value=g.base
+   if(g.period)value*=distance(date,g.last)%g.period===0?g.period:0
+   else if(g.pattern){
+    value*=g.rates[weekday(date)]
+    if(paid&&paid<total){
+     const share=paid/total
+     const bias=Math.max(-.15,Math.min(.15,.4*(g.paid/g.total-share)))
+     value*=afterPay(date)?1+bias/share:1-bias/(1-share)
+    }
+   }
+   if(value>0)items.push({name:g.name,value})
+  }
+  return items
+ }
+ return {costs,spread}
+}
+export function forecast(s,today,n,mode='real'){
  const active=contracts(s,today),fixed=new Set(active.flatMap(c=>c.rows))
  const start=day(today,-89)
  const recent=s.rows.filter(r=>!r.transfer&&r.date>=start&&r.date<=today)
  const first=recent.reduce((a,r)=>r.date<a?r.date:a,today)
- const days=Math.max(1,1+(Date.parse(today)-Date.parse(first))/86400000)
- const weeks=Array(Math.ceil(days/7)).fill(0)
- for(const r of recent)if(r.amount<0&&!fixed.has(r)){
-  weeks[Math.floor((Date.parse(today)-Date.parse(r.date))/604800000)]-=r.amount
- }
- const sorted=weeks.slice(0,Math.floor(days/7)).sort((a,b)=>a-b)
- const median=sorted[Math.floor(sorted.length/2)]
- const cap=sorted.length>=4&&median>0?median*2:Infinity
- const daily=-Math.round(weeks.reduce((v,w)=>v+Math.min(w,cap),0)/days)
- let balance=s.balance
+ const days=Math.max(1,1+distance(today,first))
+ const {costs,spread}=mode==='fixed'?{spread:0}:dailyProfile(s,today,recent,fixed,days,active)
+ let balance=s.balance,low=balance,high=balance,total=0
  const points=[]
  for(let i=1;i<=n;i++){
-  const date=day(today,i),due=active.filter(c=>c.next===date),events=due.map(c=>({...c}))
-  balance+=daily+sum(events)
-  points.push({date,balance,events})
-  for(const c of due)c.next=month(date,c.interval,c.dom)
+  const date=day(today,i),due=active.filter(c=>c.next===date)
+  const events=due.map(c=>({...c,date,salary:c.amount>0&&category(c,s)==='Gehalt'}))
+  const items=mode==='fixed'?[]:costs(date)
+  const estimates=items.map(({name,value})=>({name,amount:-Math.round(value*(mode==='safe'?1+spread:1))})).filter(r=>r.amount)
+  const variable=sum(estimates),known=sum(events)
+  total+=variable
+  balance+=known+variable
+  low+=known-items.reduce((v,r)=>v+Math.round(r.value*(1+spread)),0)
+  high+=known-items.reduce((v,r)=>v+Math.round(r.value*(1-spread)),0)
+  points.push({date,balance,events,estimates,variable,low,high})
+  for(const c of due){
+   c.nominal=month(c.nominal,c.interval,c.dom)
+   c.next=day(c.nominal,c.shift)
+  }
  }
- return {points,daily,days}
+ return {points,daily:Math.round(total/n),days,spread}
+}
+export function captureForecast(s,today){
+ const archive=archiveFor(s,today)
+ const {points}=forecast(s,today,90)
+ const costs=Object.fromEntries(points[0].estimates.map(r=>[r.name,-r.amount]))
+ const ids=JSON.stringify(s.accounts.map(a=>a.id).sort())
+ const due=contracts(s,today).filter(c=>c.nominal===points[0].date).map(c=>c.id)
+ const balances=Object.fromEntries([1,7,30,60,90].map(n=>[n,points[n-1].balance]))
+ s.archive=[...archive,{date:today,ids,costs,due,balances}]
+}
+export function accuracy(s,today){
+ const archive=archiveFor(s,today)
+ return [1,7,30,60,90].flatMap(n=>{
+  const a=archive.find(a=>a.date===day(today,-n))
+  return a?[{n,estimate:a.balances[n],error:s.balance-a.balances[n]}]:[]
+ })
 }
 export function available(s,today){
- const {points,daily,days}=forecast(s,today,370)
+ const {points,days}=forecast(s,today,370)
  const payday=points.find(p=>p.events.some(c=>c.amount>0&&category(c,s)==='Gehalt'))
  if(!payday)return null
  const before=points.slice(0,points.indexOf(payday))
  const fixed=-sum(before.flatMap(p=>p.events).filter(r=>r.amount<0))
- const variable=-daily*before.length
+ const variable=0-before.reduce((v,p)=>v+p.variable,0)
  return {date:payday.date,days,fixed,variable,free:s.balance-fixed-variable}
 }
 export function review(s,today){
