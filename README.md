@@ -28,7 +28,7 @@ Keep `FM_KEY` in a safe place. **Backups cannot be restored without it.** Never 
 
 To use Docker instead, run `docker compose up -d --build` after creating `.env`. See [setup and operation](docs/setup.md) for HTTPS, iPhone installation, updates and recovery.
 
-**Sign-in:** You sign in with your password and, if set up, a six-digit code from an authenticator app (TOTP). The password is stored as a salted scrypt hash. Own devices stay signed in for 90 days; untick the box on a shared computer and the sign-in ends after 12 hours. Sign-ins survive server restarts. After five wrong attempts with the password, app code or access code, each further attempt waits twice as long, up to 15 minutes. `FM_TOKEN` stays an emergency access and can be switched off under **Anmeldung & Geräte** once a password exists. Passkeys remain available there as an option.
+**Sign-in:** You sign in with your password (at least 16 characters with letters, digits and special characters) and, if set up, a six-digit code from an authenticator app (TOTP). The password is stored as a salted scrypt hash. Own devices stay signed in for 90 days; untick the box on a shared computer and the sign-in ends after 12 hours. Sign-ins survive server restarts. After five wrong attempts with the password, app code or access code, each further attempt waits twice as long, up to 15 minutes. `FM_TOKEN` stays an emergency access and can be switched off under **Anmeldung & Geräte** once a password exists. Passkeys remain available there as an option.
 
 **Lost device:** Sign it out in the device list under **Anmeldung & Geräte**. If you forgot the password with the access code switched off, replace `FM_TOKEN` in `.env` and restart the server; a new `FM_TOKEN` switches code sign-in back on.
 

@@ -167,13 +167,17 @@ test('Password sign-in with an app code, remembered devices and the device list'
   const first = client()
   await call(auth, 'login', { code }, first)
   await assert.rejects(call(auth, 'password-login', { password: 'x' }), (e) => e.status === 400)
-  await assert.rejects(call(auth, 'set-password', { password: 'kurz' }, first), /mindestens 10/)
-  await call(auth, 'set-password', { password: 'ein langes Passwort' }, first)
+  await assert.rejects(call(auth, 'set-password', { password: 'kurz' }, first), /mindestens 16/)
+  await assert.rejects(
+    call(auth, 'set-password', { password: 'nur Buchstaben und Leerzeichen' }, first),
+    /braucht Zahlen und Sonderzeichen/,
+  )
+  await call(auth, 'set-password', { password: 'ein 1anges Passwort!' }, first)
   assert.equal((await call(auth, 'session')).password, true)
 
   // A second device signs in with the password and is remembered for 90 days.
   const phone = client()
-  await call(auth, 'password-login', { password: 'ein langes Passwort', remember: true }, phone)
+  await call(auth, 'password-login', { password: 'ein 1anges Passwort!', remember: true }, phone)
   const { devices } = await call(auth, 'devices', {}, phone)
   assert.equal(devices.length, 2)
   assert.equal(devices[0].current, true)
@@ -190,17 +194,17 @@ test('Password sign-in with an app code, remembered devices and the device list'
   await call(auth, 'totp-enable', { code: now() }, phone)
   assert.equal((await call(auth, 'session')).totp, true)
   await assert.rejects(
-    call(auth, 'password-login', { password: 'ein langes Passwort' }),
+    call(auth, 'password-login', { password: 'ein 1anges Passwort!' }),
     /Code aus der App ist falsch/,
   )
   // The code used for the setup cannot be used again.
   await assert.rejects(
-    call(auth, 'password-login', { password: 'ein langes Passwort', totp: now() }),
+    call(auth, 'password-login', { password: 'ein 1anges Passwort!', totp: now() }),
     (e) => e.status === 403,
   )
   time += 30000
   const laptop = client()
-  await call(auth, 'password-login', { password: 'ein langes Passwort', totp: now() }, laptop)
+  await call(auth, 'password-login', { password: 'ein 1anges Passwort!', totp: now() }, laptop)
   assert.equal(auth.session(laptop.req()) !== undefined, true)
 
   // Removing a device signs it out.
@@ -211,15 +215,15 @@ test('Password sign-in with an app code, remembered devices and the device list'
 
   // Changing the password needs the old one and signs out every other device.
   time += 30000
-  await call(auth, 'password-login', { password: 'ein langes Passwort', totp: now() }, laptop)
+  await call(auth, 'password-login', { password: 'ein 1anges Passwort!', totp: now() }, laptop)
   await assert.rejects(
-    call(auth, 'set-password', { current: 'falsch', password: 'noch ein langes Passwort' }, phone),
+    call(auth, 'set-password', { current: 'falsch', password: 'noch 1 langes Passwort!' }, phone),
     /bisherige Passwort/,
   )
   await call(
     auth,
     'set-password',
-    { current: 'ein langes Passwort', password: 'noch ein langes Passwort' },
+    { current: 'ein 1anges Passwort!', password: 'noch 1 langes Passwort!' },
     phone,
   )
   assert.equal(auth.session(laptop.req()), undefined)
@@ -229,7 +233,7 @@ test('Password sign-in with an app code, remembered devices and the device list'
   await call(auth, 'code-login', { allowed: false }, phone)
   await assert.rejects(call(auth, 'login', { code }), /mit deinem Passwort/)
   await assert.rejects(call(auth, 'totp-disable', { password: 'falsch' }, phone), /falsch/)
-  await call(auth, 'totp-disable', { password: 'noch ein langes Passwort' }, phone)
+  await call(auth, 'totp-disable', { password: 'noch 1 langes Passwort!' }, phone)
   assert.equal((await call(auth, 'session')).totp, false)
 })
 
@@ -239,12 +243,12 @@ test('Wrong passwords and app codes share the brake with the access code', async
   const auth = access(db, origin, code, () => time)
   const device = client()
   await call(auth, 'login', { code }, device)
-  await call(auth, 'set-password', { password: 'ein langes Passwort' }, device)
+  await call(auth, 'set-password', { password: 'ein 1anges Passwort!' }, device)
   for (let i = 0; i < 3; i++)
     await assert.rejects(call(auth, 'password-login', { password: 'falsch' }), /falsch/)
   for (let i = 0; i < 2; i++) await assert.rejects(call(auth, 'login', { code: 'x' }), /falsch/)
   await assert.rejects(
-    call(auth, 'password-login', { password: 'ein langes Passwort' }),
+    call(auth, 'password-login', { password: 'ein 1anges Passwort!' }),
     (e) => e.status === 429,
   )
 })
@@ -257,4 +261,20 @@ test('The app setup comes with a QR code of the link', async () => {
     svg,
     /<rect width="100%" height="100%" fill="#fff"\/><path fill="#000" d="(M\d+ \d+h1v1h-1z)+"\/><\/svg>$/,
   )
+})
+
+test('Passwords need 16 characters with letters, digits and special characters', async () => {
+  const { passwordProblem } = await import('../shared/password-rule.mjs')
+  assert.equal(passwordProblem('Kaffee mit 2 Milch!'), '')
+  assert.equal(passwordProblem('Ä1!' + 'ü'.repeat(13)), '')
+  assert.equal(
+    passwordProblem('kurz'),
+    'Das Passwort braucht mindestens 16 Zeichen, Zahlen und Sonderzeichen.',
+  )
+  assert.equal(passwordProblem('1234567890123456!'), 'Das Passwort braucht Buchstaben.')
+  assert.equal(passwordProblem('Passwort mit Leerzeichen 1'), 'Das Passwort braucht Sonderzeichen.')
+  assert.equal(passwordProblem('Kaffee mit Milch!!'), 'Das Passwort braucht Zahlen.')
+  // "€" counts as one character, so this has 15 and is too short.
+  assert.match(passwordProblem('a1' + '€'.repeat(13)), /mindestens 16/)
+  assert.match(passwordProblem('a1!' + 'x'.repeat(300)), /höchstens 200/)
 })

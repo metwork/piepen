@@ -6,15 +6,8 @@ import qrcode from 'qrcode-generator'
 const derive = promisify(scrypt)
 // About 100 ms per attempt. The parameters are stored, so they can grow later.
 const cost = { N: 2 ** 15, r: 8, p: 1 }
-export const passwordLength = { min: 10, max: 200 }
-
-export function validPassword(password) {
-  return (
-    typeof password === 'string' &&
-    password.length >= passwordLength.min &&
-    password.length <= passwordLength.max
-  )
-}
+import { passwordLength } from '../shared/password-rule.mjs'
+export { passwordLength, passwordProblem } from '../shared/password-rule.mjs'
 export async function hashPassword(password) {
   const salt = randomBytes(16)
   const hash = await derive(password.normalize('NFC'), salt, 32, { ...cost, maxmem: 128 << 20 })

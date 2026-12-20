@@ -22,6 +22,7 @@ import {
 import { render } from './render.mjs'
 import { app, storage } from './state.mjs'
 import { api, loadBank, passkey, showLogin } from './sync.mjs'
+import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 
 export function modelSettings(message = '') {
   const enabled = app.data.mlEnabled !== false
@@ -410,7 +411,7 @@ export async function manageAccess() {
           'Neues Passwort',
           'password',
           '',
-          'type="password" required minlength="10" maxlength="200" autocomplete="new-password"',
+          'type="password" required minlength="16" maxlength="400" autocomplete="new-password"',
         ) +
         field(
           'Neues Passwort wiederholen',
@@ -418,8 +419,12 @@ export async function manageAccess() {
           '',
           'type="password" required autocomplete="new-password"',
         ) +
-        '<p>Mindestens 10 Zeichen. Ein Satz aus mehreren Wörtern ist leicht zu merken und schwer zu erraten.</p>',
+        '<p>' +
+        passwordHint +
+        ' Ein Satz aus mehreren Wörtern mit einer Zahl und einem Satzzeichen ist leicht zu merken und schwer zu erraten.</p>',
       async (f) => {
+        const problem = passwordProblem(f.password)
+        if (problem) throw Error(problem)
         if (f.password !== f.repeat) throw Error('Die beiden Passwörter sind verschieden.')
         await api('set-password', { current: f.current, password: f.password })
         await manageAccess()

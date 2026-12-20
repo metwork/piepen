@@ -7122,6 +7122,24 @@ function toggleAmounts() {
 systemDark.addEventListener("change", applyTheme);
 applyTheme();
 
+// shared/password-rule.mjs
+var passwordLength = { min: 16, max: 200 };
+var passwordHint = "Mindestens " + passwordLength.min + " Zeichen mit Buchstaben, Zahlen und Sonderzeichen.";
+function passwordProblem(password) {
+  if (typeof password !== "string") return "Bitte ein Passwort eingeben.";
+  const length = [...password].length;
+  if (length > passwordLength.max)
+    return "Das Passwort darf höchstens " + passwordLength.max + " Zeichen lang sein.";
+  const missing = [];
+  if (length < passwordLength.min) missing.push("mindestens " + passwordLength.min + " Zeichen");
+  if (!/\p{L}/u.test(password)) missing.push("Buchstaben");
+  if (!/\p{N}/u.test(password)) missing.push("Zahlen");
+  if (!/[^\p{L}\p{N}\s]/u.test(password)) missing.push("Sonderzeichen");
+  if (!missing.length) return "";
+  const list = missing.length === 1 ? missing[0] : missing.slice(0, -1).join(", ") + " und " + missing.at(-1);
+  return "Das Passwort braucht " + list + ".";
+}
+
 // web/ui/settings.mjs
 function modelSettings(message = "") {
   const enabled = app.data.mlEnabled !== false;
@@ -7305,14 +7323,16 @@ async function manageAccess() {
       "Neues Passwort",
       "password",
       "",
-      'type="password" required minlength="10" maxlength="200" autocomplete="new-password"'
+      'type="password" required minlength="16" maxlength="400" autocomplete="new-password"'
     ) + field(
       "Neues Passwort wiederholen",
       "repeat",
       "",
       'type="password" required autocomplete="new-password"'
-    ) + "<p>Mindestens 10 Zeichen. Ein Satz aus mehreren Wörtern ist leicht zu merken und schwer zu erraten.</p>",
+    ) + "<p>" + passwordHint + " Ein Satz aus mehreren Wörtern mit einer Zahl und einem Satzzeichen ist leicht zu merken und schwer zu erraten.</p>",
     async (f) => {
+      const problem = passwordProblem(f.password);
+      if (problem) throw Error(problem);
       if (f.password !== f.repeat) throw Error("Die beiden Passwörter sind verschieden.");
       await api("set-password", { current: f.current, password: f.password });
       await manageAccess();

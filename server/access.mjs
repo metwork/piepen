@@ -13,8 +13,7 @@ import {
   newTotpSecret,
   otpauthUri,
   qrSvg,
-  passwordLength,
-  validPassword,
+  passwordProblem,
   verifyPassword,
 } from './credentials.mjs'
 const random = () => randomBytes(32).toString('base64url')
@@ -252,11 +251,8 @@ export function access(db, origin, code, now = Date.now) {
         return { ok: true }
       }
       if (action === 'set-password') {
-        if (!validPassword(args.password))
-          throw new AccessError(
-            'Das Passwort braucht mindestens ' + passwordLength.min + ' Zeichen.',
-            400,
-          )
+        const problem = passwordProblem(args.password)
+        if (problem) throw new AccessError(problem, 400)
         if (password()) {
           guard()
           if (!(await verifyPassword(args.current, password())))
