@@ -256,3 +256,11 @@ test('Weitere umfasst alle übrigen Kategorien genau einmal',()=>{
  assert.equal(new Set(groups.flatMap(g=>g.rows)).size,8)
  assert.equal(sum(groups),-sum(state.rows))
 })
+
+import {monthlyGroups} from './engine.mjs'
+test('Monatsdetails trennen Vertragsausgaben, Einnahmen und Umbuchungen',()=>{
+ const rows=[100,-40,-20,-10,10].map((amount,i)=>({date:'2026-03-01',amount,transfer:i>=3}))
+ const groups=monthlyGroups([...rows,{date:'2026-02-28',amount:-80}],[{rows:[rows[1]]}],'2026-03-01','2026-03-31')
+ assert.deepEqual(groups.map(sum),[100,-40,-20,0])
+ assert.equal(groups[3].length,2)
+})

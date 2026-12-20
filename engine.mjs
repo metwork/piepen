@@ -475,3 +475,13 @@ export function irregular(s,today,active){
  }
  return possible
 }
+
+export function monthlyGroups(rows,active,start,end){
+ const fixed=new Set(active.flatMap(c=>c.rows))
+ const groups=[[],[],[],[]]
+ for(const r of rows){
+  if(r.date<start||r.date>end)continue
+  groups[r.transfer?3:r.amount>0?0:fixed.has(r)?1:2].push(r)
+ }
+ return groups
+}
