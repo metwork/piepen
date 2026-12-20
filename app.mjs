@@ -720,10 +720,14 @@ function edit(i){
  if(!r)return
  const k=cycleKey(r),c=active.find(c=>c.id===k)
  const info=categoryInfo(r,s)
+ const options=categoryOptions()
+ const assigned=options[info.cat]||labelText(info.cat)
+ const automatic=r.cat?category({...r,cat:''},s):info.cat
  const proposal=info.suggestion||info.cat
  const confirm=!r.cat&&!r.transfer&&s.mlEnabled!==false&&!['Sonstiges','Einnahmen','Gehalt','Erstattungen'].includes(proposal)
  modal('Buchung bearbeiten',(shopTitle(r)!==r.name?'<strong>'+esc(shopTitle(r))+'</strong>':'')+'<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+date(r.date,{dateStyle:'medium'})+' · '+esc(account(r.account).name)+'<br>'+esc(r.note||'')+'</p>'+
- '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><small>'+categoryHint(r)+'</small>'+
+ '<div class="assignedCategory"><small>Zugeordnete Kategorie</small><strong>'+esc(assigned)+'</strong><small>'+categoryHint(r)+'</small></div>'+
+ '<label>Kategorie ändern'+pick('cat',{'':labelText(automatic)+' (automatisch)',...options},r.cat||'')+'</label>'+
  (confirm?btn('acceptCategory','„'+esc(proposal)+'“ übernehmen','acceptCategory'):'')+
  '<label class="check"><input type="checkbox" name="remember" '+(r.noTraining?'':'checked')+'>Aus Kategorieänderung für diesen Partner lernen</label>'+
  '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
