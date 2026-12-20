@@ -4648,10 +4648,12 @@ function contractPanel() {
     app.contractOrder
   ) + pick("contractFilter", contractFilters, app.contractFilter) + "</div>" + (groups + archive || "<section>Keine passenden Verträge.</section>");
 }
-function contractCategory(cat) {
+function contractCategory(cat, payment) {
   const items = categoryOptions();
+  const detected = payment && category(payment, app.data);
+  const automatic = "Automatisch" + (detected ? " · " + labelText(detected) : "");
   delete items.Umbuchung;
-  return "<label>Vertragskategorie" + pick("planCat", { "": "Automatisch", ...items }, cat || "") + "</label>";
+  return "<label>Vertragskategorie" + pick("planCat", { "": automatic, ...items }, cat || "") + "</label>";
 }
 function endField(plan) {
   return field(
@@ -4676,7 +4678,7 @@ function manualForm(c) {
       "start",
       plan.start || day(app.today, 1),
       'required type="date" min="1900-01-01" max="9998-12-31"'
-    ) + "<label>Intervall" + pick("interval", periods, c?.interval || 1) + "</label>" + contractCategory(plan.cat) + endField(plan) + "<p>Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu dieser Serie. Der Kontostand bleibt unverändert.</p>" + (c ? btn("removePlan", "Vertrag löschen", "danger") : ""),
+    ) + "<label>Intervall" + pick("interval", periods, c?.interval || 1) + "</label>" + contractCategory(plan.cat, c?.rows[0] || source) + endField(plan) + "<p>Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu dieser Serie. Der Kontostand bleibt unverändert.</p>" + (c ? btn("removePlan", "Vertrag löschen", "danger") : ""),
     (f) => {
       const amount = cents(f.planned);
       if (amount <= 0) throw Error("Bitte einen positiven Betrag angeben.");
@@ -4717,7 +4719,7 @@ function planForm(c) {
     c.uncertain ? "Vertrag prüfen" : "Vertrag bearbeiten",
     "<p>" + esc(c.rows[0].name) + " · " + esc(account(c.account).name) + " · " + c.rows.length + " Buchungen</p>" + c.rows.slice(0, 4).map(
       (r) => '<div class="flex">' + date(r.date, { dateStyle: "medium" }) + "<b>" + fmt(r.amount) + "</b></div>"
-    ).join("") + field("Anzeigename", "title", c.name, 'required maxlength="200"') + contractCategory(plan.cat) + "<label>Intervall" + pick("interval", periods, c.interval) + "</label>" + field(
+    ).join("") + field("Anzeigename", "title", c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0]) + "<label>Intervall" + pick("interval", periods, c.interval) + "</label>" + field(
       "Tag im Monat (leer = automatisch)",
       "dom",
       plan.dom || "",

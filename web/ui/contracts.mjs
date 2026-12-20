@@ -9,7 +9,7 @@ import {
   sum,
 } from '../../shared/engine.mjs'
 import { account } from './accounts.mjs'
-import { categoryOptions, shopLine } from './categories.mjs'
+import { categoryOptions, labelText, shopLine } from './categories.mjs'
 import { $, btn, date, esc, field, fmt, icon, modal, notice, options, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
@@ -191,12 +191,15 @@ export function contractPanel() {
   )
 }
 
-function contractCategory(cat) {
+// Names the category that applies without a manual choice.
+function contractCategory(cat, payment) {
   const items = categoryOptions()
+  const detected = payment && category(payment, app.data)
+  const automatic = 'Automatisch' + (detected ? ' · ' + labelText(detected) : '')
   delete items.Umbuchung
   return (
     '<label>Vertragskategorie' +
-    pick('planCat', { '': 'Automatisch', ...items }, cat || '') +
+    pick('planCat', { '': automatic, ...items }, cat || '') +
     '</label>'
   )
 }
@@ -243,7 +246,7 @@ export function manualForm(c) {
       '<label>Intervall' +
       pick('interval', periods, c?.interval || 1) +
       '</label>' +
-      contractCategory(plan.cat) +
+      contractCategory(plan.cat, c?.rows[0] || source) +
       endField(plan) +
       '<p>Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu dieser Serie. Der Kontostand bleibt unverändert.</p>' +
       (c ? btn('removePlan', 'Vertrag löschen', 'danger') : ''),
@@ -306,7 +309,7 @@ export function planForm(c) {
         )
         .join('') +
       field('Anzeigename', 'title', c.name, 'required maxlength="200"') +
-      contractCategory(plan.cat) +
+      contractCategory(plan.cat, c.rows[0]) +
       '<label>Intervall' +
       pick('interval', periods, c.interval) +
       '</label>' +
