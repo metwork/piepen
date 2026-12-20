@@ -1,10 +1,19 @@
-import { category, cents, cycleKey, day, forecast, irregular, setContract, sum } from './engine.mjs'
-import { account } from './ui-accounts.mjs'
-import { categoryOptions, shopLine } from './ui-categories.mjs'
-import { $, btn, date, esc, field, fmt, icon, modal, notice, options, pick } from './ui-dom.mjs'
-import { app } from './ui-state.mjs'
-import { save } from './ui-sync.mjs'
-import { edit, rows } from './ui-transactions.mjs'
+import {
+  category,
+  cents,
+  cycleKey,
+  day,
+  forecast,
+  irregular,
+  setContract,
+  sum,
+} from '../../shared/engine.mjs'
+import { account } from './accounts.mjs'
+import { categoryOptions, shopLine } from './categories.mjs'
+import { $, btn, date, esc, field, fmt, icon, modal, notice, options, pick } from './dom.mjs'
+import { app } from './state.mjs'
+import { save } from './sync.mjs'
+import { edit, rows } from './transactions.mjs'
 
 export const periods = {
   1: 'Monatlich',

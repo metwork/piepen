@@ -24,3 +24,18 @@ jobs:
         run: |
           npm run build
           git diff --exit-code -- Piepen.html
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start the container with a temporary configuration
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:24-bookworm-slim node scripts/init.mjs
+          docker compose up -d --build --wait --wait-timeout 120
+          curl --fail --silent --show-error http://localhost:5173/shared/engine.mjs > /dev/null
+      - name: Show logs
+        if: failure()
+        run: docker compose logs

@@ -1,0 +1,89 @@
+# Using Piepen
+
+| Tab | What you can do |
+| --- | --- |
+| Overview | Check available income, open statistics and view transactions for a single account or an entire group. |
+| Transactions | Search and filter transactions, correct categories and review possible transfers. |
+| Contracts | Review recurring income and expenses by frequency or check the next 90 days in the calendar. |
+| Analysis | Explore balances, spending categories and forecasts. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
+
+The profile icon opens settings. Choose the income period and search categories under analysis settings. Manage accounts and history under banking. Open devices and security for passkeys, notifications and backups. You can also export existing transactions to CSV with an account column.
+
+## Categories and internal transfers
+
+Piepen checks the counterparty and payment reference locally. Open a transaction to see the matching text or the source of the assignment. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to personal care. Create categories and subcategories with colors and symbols. Filtering a parent includes its children.
+
+For otherwise unclassified debits, Piepen compares business types across German spelling variants, split words and common compounds. Longer terms allow one missing, extra, replaced or transposed letter. For example, “Getraenkemark” matches “Getränkemarkt” and “Backerei” matches “Bäckerei”. Ambiguous typo matches within a field are discarded. The fallback runs on existing transactions without another bank sync.
+
+When correcting a category, Piepen learns the normalized counterparty name across accounts by default. Clear the learning checkbox for a one-off correction. Learned rules also apply to older automatically classified transactions. An explicit transaction category takes priority.
+
+An internal transfer requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Ambiguous pairs appear for review. Each entry can belong to at most one pair. Exclude an incorrect match or set the transfer category manually.
+
+## Merchant directory
+
+Open **Einstellungen → Auswertung → Händler verwalten** to search the local directory, show merchants from your own transactions, edit display names and categories, or enter additional statement aliases separated by commas. Reset an edited built-in to its default or remove a custom entry. Changes are stored with your financial data. They apply to earlier debits as well. Transaction details retain the original bank name and reference. Contract identifiers and transaction IDs stay unchanged.
+
+The directory matches whole words and phrases in the payee and then the reference. This can identify a merchant behind PayPal, Klarna, Stripe or SumUp when the statement contains a recognizable name. A processor name alone cannot identify the merchant. Manual assignments take priority. For unknown merchants Piepen also accepts optional four-digit merchant category codes from bank data where supplied. It never interprets a bank transaction code as an MCC. See the [Visa merchant category reference](https://www.visa.com/vcom-assets/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf).
+
+Groceries and bakeries use **Lebensmittel**. Cafés, restaurants and food delivery use **Restaurants**. Music and video services share **Streaming**. AI services use **KI-Abos**. Existing assignments to the former combined AI and software category migrate to **KI-Abos** for recognized AI merchants and **Software** otherwise.
+
+The local SVG paths and brand colors in `web/logos.mjs` come from [Simple Icons v13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0) ([CC0](https://github.com/simple-icons/simple-icons/blob/13.21.0/LICENSE.md)). Brand marks belong to their respective owners. See the [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/13.21.0/DISCLAIMER.md). Other entries use initials. Displaying logos makes no third-party requests.
+
+## Local category learning
+
+Open **Einstellungen → Intelligente Kategorisierung** to enable or disable the model, check training status, start a run or review unresolved transactions. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections and unconfirmed predictions are excluded. Existing merchant rules also supply labels.
+
+The server trains in a Node.js worker after bank imports (including historical data), after five new corrections and when the previous run is at least 24 hours old (checked on startup and hourly). Removing examples can trigger an earlier refresh. The standalone version trains locally while open. No external ML service, GPU or separate container is required. Each run rebuilds the model from up to 4,000 recent examples, capped at eight per merchant. Scores and statistics are saved alongside the transactions. Model weights are discarded after scoring.
+
+Multinomial logistic regression uses binary TF-IDF features from merchant names and payment notes (words and character sequences), amount ranges, direction and recurrence. Explicit assignments, learned merchant rules and exact text matches take precedence. With sufficient text overlap and matching direction, a score of at least 85% applies the prediction ahead of approximate spelling matches. Scores from 50% up to that threshold can be reviewed as suggestions.
+
+The displayed accuracy measures a separate test fit that excludes every fifth merchant in sorted order. It counts correct top predictions across held-out transactions, including abstentions as misses, before fitting on all selected examples. Small test sets can fluctuate substantially. A prediction score is not a measured success rate.
+
+## Available income
+
+Choose the period in settings.
+
+- **Calendar month** starts on the first day of the current month and ends on the last.
+- **Pay cycle** starts on the last booked payday and ends the day before the next expected salary. Without an established series, Piepen estimates the next payday one month after the deposit. If the salary is late, the period only resets when it arrives.
+
+Statistics adds booked and expected income, then subtracts booked expenses, expected debits and estimated everyday spending. Expand expected payments to see the individual amounts and dates. Outstanding payments due today count. Everyday estimates start tomorrow. The next salary belongs to the next pay cycle. Earlier balances and internal transfers are excluded.
+
+The estimate covers all accounts and can be negative. An individual checking account may have less money available. The separate monthly result includes only booked transactions for that calendar month and shows transfers separately.
+
+## Recurring payments
+
+Piepen groups transactions by normalized counterparty, account and direction. It looks for intervals of 1, 2, 3, 6 or 12 months with four days of tolerance. Amount changes over 15% require three regular dates or manual confirmation. Two similar purchases in everyday spending categories generally need a subscription indicator. Review, confirm, edit or reject detected series. Irregular suggestions enter the forecast only after confirmation.
+
+You can also add a contract before the first payment. Choose the account, counterparty, direction, amount, first date and interval. For a salary, choose income and the salary category. Use the bank's counterparty name for matching and a separate display name if needed. Each combination supports one series. A booking up to four days early can satisfy a scheduled manual payment. Planning creates no transactions and leaves the current balance unchanged.
+
+For detected series, the matching account, direction and counterparty come from the original transactions. You can change the display name, category, interval, due day and planned amount. Forecasts use the latest amount unless overridden. Price increases of at least one cent reflect actual debits and may include variable charges. You can delete manually created contracts.
+
+The optional end date is the **last day a payment may be due**. Set a past or future date to stop forecasting later payments. The cancellation filter lists dated contracts. Contracts without future payments remain editable. Clear the cancellation and save to resume planning. This only changes Piepen's projections and preserves transaction history.
+
+## Daily forecast
+
+Forecast all accounts or one account for 30, 60 or 90 days. Piepen identifies the lowest balance and the first day below zero. Future internal transfers are excluded. Explore the chart by touch, mouse, arrow keys, Home or End. Open a day in the weekly calendar for itemized payments. Red and green mark recurring debits and credits. A purple ring marks the lowest daily balance. The chart nets payments on the same day.
+
+- **Fixed** uses recurring payments on their expected dates.
+- **Realistic** also estimates everyday expenses by category. The overview and available income use this model.
+- **Cautious** raises everyday estimates by 15–60% according to weekly variation, with a 45% fallback for limited history. The shaded range illustrates higher and lower spending scenarios. It does not represent a probability.
+
+The model uses up to 90 days of history. After six weeks, recent spending receives greater weight with a 45-day half-life. Four similar purchase dates spaced 7 or 14 days apart can establish a pattern. Otherwise, at least four spending days and four weeks of history allow weekday weighting. Three salary deposits and eight weeks of history allow adjustments for the week after payday.
+
+With little history the model spreads spending evenly. After four full weeks, the model caps unusually expensive weeks at twice the median weekly amount. If the median is zero, it needs at least three weeks with spending to estimate a cap. One-off expenses and short histories can still distort results.
+
+## Forecast accuracy
+
+The server keeps the latest realistic total forecast for 1, 7, 30, 60 and 90 days ahead per Berlin calendar day. It checks hourly and updates today's snapshot on save. The encrypted archive includes today and up to 90 previous days and is part of backups. Changing the account set restarts comparisons. Standalone mode records snapshots only on save. The demo keeps no history.
+
+Compare earlier projections with the current total balance in forecast analysis. Pending transactions can change the difference during the day. After 21 completed daily comparisons, Piepen can correct recurring category errors by up to 20%. At least two unambiguous date comparisons can shift a due date by up to four days. A manually chosen day takes priority.
+
+The 30-day backtest highlights uncategorized spending and reruns the current rules using only earlier transactions. It reconstructs the starting balance from today's total and recent activity. Matches require the same counterparty, account and direction within four days. Amount differences affect the balance comparison.
+
+## Device sync and notifications
+
+SQLite stores financial data, bank connections, passkey registrations and push subscriptions in separate encrypted records. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
+
+Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms stay intact during background refreshes. If a bank sync changes the data while a form is open, saving is rejected and you need to repeat the change. If two devices edit the same version, the first save wins. Piepen reloads the saved version and asks you to repeat the rejected change.
+
+Push notifications cover higher contract debits and unusually large individual expenses from the past seven days. With at least three earlier payments to the same counterparty in 90 days, the threshold is three times the median with a €50 minimum. Otherwise it is €300. Transfers and recurring charges are excluded from the outlier check. The initial import sends no alerts. Messages omit merchant names and amounts. Subscriptions persist after sign-out. Disable push and sign out before handing a device to someone else.

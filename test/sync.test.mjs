@@ -1,4 +1,4 @@
-import { banking } from './bank.mjs'
+import { banking } from '../server/bank.mjs'
 import { parse } from 'yaml'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,9 +7,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { encodeCBOR } from '@levischuck/tiny-cbor'
-import { openStore, changes } from './store.mjs'
-import { access, pushService } from './access.mjs'
-import { prepare, setContract, contracts, available } from './engine.mjs'
+import { openStore, changes } from '../server/store.mjs'
+import { access, pushService } from '../server/access.mjs'
+import { prepare, setContract, contracts, available } from '../shared/engine.mjs'
 
 const secret = randomBytes(32).toString('hex')
 function fixture(t) {

@@ -1,9 +1,9 @@
-import { runAction } from './ui-actions.mjs'
-import { $, notice } from './ui-dom.mjs'
-import { render } from './ui-render.mjs'
-import { app, example } from './ui-state.mjs'
-import { api, refreshBank, save, showLogin, signedIn } from './ui-sync.mjs'
-import { filtered } from './ui-transactions.mjs'
+import { runAction } from './ui/actions.mjs'
+import { $, notice } from './ui/dom.mjs'
+import { render } from './ui/render.mjs'
+import { app, example } from './ui/state.mjs'
+import { api, refreshBank, save, showLogin, signedIn } from './ui/sync.mjs'
+import { filtered } from './ui/transactions.mjs'
 
 document.onclick = (e) => {
   const button = e.target.closest('[data-act]')

@@ -1,7 +1,7 @@
-import { createTrainer } from './training.mjs'
+import { createTrainer } from '../server/training.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { categoryInfo } from './engine.mjs'
+import { categoryInfo } from '../shared/engine.mjs'
 import {
   trainClassifier,
   installClassifier,
@@ -10,7 +10,7 @@ import {
   needsReview,
   needsDailyTraining,
   updateTraining,
-} from './classifier.mjs'
+} from '../shared/classifier.mjs'
 
 const row = (name, cat) => ({ name, cat, date: '2026-03-01', account: 'one', amount: -895 })
 function fixture() {

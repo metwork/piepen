@@ -4,12 +4,12 @@ import {
   needsDailyTraining,
   trainClassifier,
   updateTraining,
-} from './classifier.mjs'
-import { captureForecast, prepare } from './engine.mjs'
-import { $, btn, dialog, field, modal, notice } from './ui-dom.mjs'
-import { render } from './ui-render.mjs'
-import { app, example, localDay, storage } from './ui-state.mjs'
-import { clearFilters } from './ui-transactions.mjs'
+} from '../../shared/classifier.mjs'
+import { captureForecast, prepare } from '../../shared/engine.mjs'
+import { $, btn, dialog, field, modal, notice } from './dom.mjs'
+import { render } from './render.mjs'
+import { app, example, localDay, storage } from './state.mjs'
+import { clearFilters } from './transactions.mjs'
 
 export async function save(msg) {
   if (app.managed && !app.demo) {

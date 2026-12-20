@@ -1,11 +1,8 @@
 **
 !package.json
 !package-lock.json
-!*.mjs
-!index.html
-!style.css
-!app.webmanifest
-!sw.js
-!icon.png
-!piepen-*.png
-*.test.mjs
+!server.mjs
+!server/**
+!shared/**
+!web/**
+!scripts/**

@@ -9,11 +9,11 @@ import {
   projected,
   review,
   sum,
-} from './engine.mjs'
-import { chart, dayItems } from './ui-chart.mjs'
-import { btn, date, esc, fmt, icon, options, panel, pick, signed } from './ui-dom.mjs'
-import { app } from './ui-state.mjs'
-import { byKind, kindKey, rows } from './ui-transactions.mjs'
+} from '../../shared/engine.mjs'
+import { chart, dayItems } from './chart.mjs'
+import { btn, date, esc, fmt, icon, options, panel, pick, signed } from './dom.mjs'
+import { app } from './state.mjs'
+import { byKind, kindKey, rows } from './transactions.mjs'
 
 export function overview() {
   const groups = Object.entries(byKind)

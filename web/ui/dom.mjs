@@ -1,4 +1,4 @@
-import { app } from './ui-state.mjs'
+import { app } from './state.mjs'
 
 export const $ = (q) => document.querySelector(q)
 export const dialog = $('dialog')

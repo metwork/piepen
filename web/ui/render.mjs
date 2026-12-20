@@ -1,13 +1,13 @@
-import { contracts, prepare } from './engine.mjs'
-import { accountsPage, syncAction } from './ui-accounts.mjs'
-import { overview, projection, statistic } from './ui-analysis.mjs'
-import { categoryOptions } from './ui-categories.mjs'
-import { bindChart, chart, donut, stats } from './ui-chart.mjs'
-import { contractPanel } from './ui-contracts.mjs'
-import { $, btn, date, esc, fmt, icon, options, pick, quick } from './ui-dom.mjs'
-import { devicePanel } from './ui-settings.mjs'
-import { app, localDay } from './ui-state.mjs'
-import { byKind, clearFilters, filtered, transferPanel } from './ui-transactions.mjs'
+import { contracts, prepare } from '../../shared/engine.mjs'
+import { accountsPage, syncAction } from './accounts.mjs'
+import { overview, projection, statistic } from './analysis.mjs'
+import { categoryOptions } from './categories.mjs'
+import { bindChart, chart, donut, stats } from './chart.mjs'
+import { contractPanel } from './contracts.mjs'
+import { $, btn, date, esc, fmt, icon, options, pick, quick } from './dom.mjs'
+import { devicePanel } from './settings.mjs'
+import { app, localDay } from './state.mjs'
+import { byKind, clearFilters, filtered, transferPanel } from './transactions.mjs'
 
 const pages = [
   'Übersicht',

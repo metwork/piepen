@@ -1,11 +1,27 @@
-import { createTrainer } from './training.mjs'
-import { historyRanges } from './engine.mjs'
-import { openStore } from './store.mjs'
-import { access, pushService } from './access.mjs'
-import { banking, client, vault } from './bank.mjs'
-import { existsSync } from 'node:fs'
+import { createTrainer } from './server/training.mjs'
+import { historyRanges } from './shared/engine.mjs'
+import { openStore } from './server/store.mjs'
+import { access, pushService } from './server/access.mjs'
+import { banking, client, vault } from './server/bank.mjs'
+import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
+// Only files found here at startup can be requested. Everything in web/ and shared/ is public.
+const assets = new Map([
+  ['/', new URL('./web/index.html', import.meta.url)],
+  [
+    '/passkeys.js',
+    new URL('./node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js', import.meta.url),
+  ],
+])
+for (const [prefix, folder] of [
+  ['/', 'web/'],
+  ['/ui/', 'web/ui/'],
+  ['/shared/', 'shared/'],
+])
+  for (const entry of readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }))
+    if (entry.isFile())
+      assets.set(prefix + entry.name, new URL(folder + entry.name, import.meta.url))
 const types = {
   html: 'text/html',
   mjs: 'text/javascript',
@@ -236,50 +252,13 @@ http
       }
     }
 
-    const file = req.url.split('?')[0].slice(1) || 'index.html'
-    if (
-      ![
-        'passkeys.js',
-        'index.html',
-        'app.mjs',
-        'ui-accounts.mjs',
-        'ui-actions.mjs',
-        'ui-analysis.mjs',
-        'ui-categories.mjs',
-        'ui-chart.mjs',
-        'ui-contracts.mjs',
-        'ui-dom.mjs',
-        'ui-render.mjs',
-        'ui-settings.mjs',
-        'ui-state.mjs',
-        'ui-sync.mjs',
-        'ui-transactions.mjs',
-        'merchants.mjs',
-        'logos.mjs',
-        'classifier.mjs',
-        'engine.mjs',
-        'style.css',
-        'app.webmanifest',
-        'piepen-48.png',
-        'piepen-180.png',
-        'piepen-192.png',
-        'icon.png',
-        'sw.js',
-      ].includes(file)
-    )
-      return res.writeHead(404).end()
+    const file = assets.get(path)
+    if (!file) return res.writeHead(404).end()
     try {
-      const data = await readFile(
-        new URL(
-          file === 'passkeys.js'
-            ? 'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js'
-            : file,
-          import.meta.url,
-        ),
-      )
+      const data = await readFile(file)
       res
         .writeHead(200, {
-          'Content-Type': types[file.split('.').pop()],
+          'Content-Type': types[path.split('.').pop()] || types.html,
           'Cache-Control': 'no-cache',
         })
         .end(data)

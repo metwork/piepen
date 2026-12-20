@@ -1,7 +1,7 @@
-import { coverage, day, expenseGroups, forecast, sum } from './engine.mjs'
-import { labelText, paint } from './ui-categories.mjs'
-import { $, btn, date, esc, fmt, icon, pick, signed } from './ui-dom.mjs'
-import { app } from './ui-state.mjs'
+import { coverage, day, expenseGroups, forecast, sum } from '../../shared/engine.mjs'
+import { labelText, paint } from './categories.mjs'
+import { $, btn, date, esc, fmt, icon, pick, signed } from './dom.mjs'
+import { app } from './state.mjs'
 
 const colors = ['#126354', '#eab039', '#9c5838', '#80aa93', '#cc8264', '#c6b992']
 export function chart(n, futureOnly = false, dataSet = app.data, projectionData = null) {

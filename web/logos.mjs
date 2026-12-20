@@ -1,4 +1,4 @@
-// Local SVG paths and brand colors from Simple Icons v13.21.0 (CC0). See README.md.
+// Local SVG paths and brand colors from Simple Icons v13.21.0 (CC0). See docs/usage.md.
 export const brandLogos={
  "1&1": [
   "003D8F",

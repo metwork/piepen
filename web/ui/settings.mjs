@@ -4,8 +4,8 @@ import {
   needsReview,
   trainClassifier,
   trainingStats,
-} from './classifier.mjs'
-import { categoryInfo, modelThreshold } from './engine.mjs'
+} from '../../shared/classifier.mjs'
+import { categoryInfo, modelThreshold } from '../../shared/engine.mjs'
 import {
   $,
   backToSettings,
@@ -18,10 +18,10 @@ import {
   modal,
   notice,
   pick,
-} from './ui-dom.mjs'
-import { render } from './ui-render.mjs'
-import { app, storage } from './ui-state.mjs'
-import { api, loadBank, passkey } from './ui-sync.mjs'
+} from './dom.mjs'
+import { render } from './render.mjs'
+import { app, storage } from './state.mjs'
+import { api, loadBank, passkey } from './sync.mjs'
 
 export function modelSettings(message = '') {
   const enabled = app.data.mlEnabled !== false
@@ -194,7 +194,7 @@ export function settings() {
 
 export function devicePanel() {
   if (!app.managed)
-    return '<section><h2>Geräte verbinden</h2><p>Lokaler Modus · Für Passkeys, Synchronisation und Benachrichtigungen den Server mit node init.mjs einrichten.</p></section>'
+    return '<section><h2>Geräte verbinden</h2><p>Lokaler Modus · Für Passkeys, Synchronisation und Benachrichtigungen den Server mit node scripts/init.mjs einrichten.</p></section>'
   return (
     '<section><h2>Geräte & Sicherheit</h2><p class="syncLine">SQLite · Synchronisiert · Version ' +
     app.version +

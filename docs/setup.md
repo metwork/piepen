@@ -1,0 +1,94 @@
+# Setup and operation
+
+## Docker Compose
+
+Create `.env` before starting Compose. If Node.js is unavailable on the host, initialize a new installation with Docker from the project directory.
+
+```sh
+docker run --rm -v "${PWD}:/app" -w /app node:24-bookworm-slim node scripts/init.mjs
+```
+
+Stop any local server using port 5173. Start Piepen and check its status.
+
+```sh
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+Compose binds port 5173 to the host's loopback interface and mounts the named volume `finanzdaten` at `/data`. Native Node.js uses `./data`. Moving to Docker requires a backup and the original `FM_KEY`. A new container does not import an existing native database. Run only one server per dataset and keep private files out of the image.
+
+To update an existing checkout, keep your configuration and volume, then rebuild.
+
+```sh
+git pull --ff-only
+docker compose up -d --build
+```
+
+### HTTPS and iPhone installation
+
+Use an HTTPS origin reachable from your phone. On an iPhone, `localhost` points to the phone itself. You can use a private HTTPS endpoint or publish a domain deliberately.
+
+1. In `.env`, set `FM_ORIGIN` to an origin such as `https://finance.example.org` without a trailing slash. Set `FM_CONTACT` to your own contact address, for example `mailto:admin@example.org`.
+2. With an external reverse proxy, use the base Compose file and preserve the original Host header. A proxy on a different host or container needs access to a reachable backend address. The default loopback binding only works from the Docker host. Restrict any private network binding to the proxy. Never serve the project directory or log callback parameters.
+3. Alternatively, point DNS at your server, make ports 80 and 443 reachable and run the bundled Caddy service with `docker compose -f compose.yaml -f compose.https.yaml up -d --build`. Use both files for subsequent updates too.
+4. In Safari, use **Share → Add to Home Screen**. Launch the installed app, sign in and add a passkey. iOS handles device verification with Face ID, Touch ID or the device passcode. Piepen receives no biometric data.
+5. Under devices and security, enable push and send a test notification. See [WebKit's guide to Web Push for Home Screen apps on iOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
+
+The service worker caches static assets only. Sign-in and access to server data require a connection.
+
+## Enable Banking
+
+Piepen uses the [Account Information API](https://enablebanking.com/docs/api/reference/) for read-only access. Enter banking credentials and authorization codes only in the bank's own consent flow.
+
+1. Register a separate application in the [Enable Banking control panel](https://enablebanking.com/cp/). Leave any existing Actual Budget application unchanged. Use the sandbox for testing. For personal production access, link your own accounts in accordance with the [provider's terms](https://enablebanking.com/terms/). Each additional user needs a separate installation, application and keys.
+2. Register the exact redirect URL `FM_ORIGIN` plus `/callback`. For example, use `https://finance.example.org/callback` or, if accepted, `http://localhost:5173/callback`.
+3. Set `EB_APP_ID` in `.env` to the application ID. Set `EB_KEY_FILE` to the path of the private RSA PEM file **as seen by the server**. For Docker, a protected file at `./secrets/bank.pem` is mounted read-only at `/run/secrets/bank.pem`. For native Node.js, use a private location outside the project. Keep the key, token and configuration out of Git, chats and issues.
+4. For a fresh native installation without an existing `.env`, you can use `node scripts/setup.mjs` instead of `node scripts/init.mjs`. It prompts for the application ID, PEM path and optional HTTPS origin, then creates the configuration with a new access token and encryption key.
+5. Restart the server or recreate the Compose container. Sign in, open account management, choose a country and bank, then authorize access.
+
+The bank controls which accounts and cards are accessible, how much history it returns, request limits and consent expiration. Piepen imports booked EUR transactions only. It prefers a booked balance. A fallback balance may include pending transactions or a credit line. Check it against your bank.
+
+### Synchronization and history
+
+The server checks every 15 minutes whether eight hours have elapsed since the last attempt. It also checks at startup. Manual sync runs an additional request and reports successful accounts out of all active accounts. Expired consent counts as a failure. Excluded accounts do not count. Check account management for errors and reconnect after consent expires.
+
+The initial request defaults to one year. Subsequent requests overlap by 14 days. In bank settings, choose 90 days, 180 days or 1, 2, 3 or 5 calendar years. Saving the default affects future connections across the installation, even before you connect the first bank. SQLite stores this setting encrypted.
+
+To fetch earlier transactions for an existing account, select the range and account and request a historical import. This one-time request leaves the default unchanged. Piepen merges pages by the bank's entry reference, or by date, amount, counterparty and reference text if the bank supplies none. It reports the number of additions and the earliest stored date. Shorter ranges retain older data. A successful response does not guarantee complete history.
+
+### Manage accounts
+
+Open account management from the overview or settings. Savings accounts form a separate group. Other accounts, including credit cards, appear with checking accounts. Changing the group preserves names and balances.
+
+- **Reorder accounts.** Choose the sort action. Drag the handle on the right or select a position on the left. Each group has its own order. Save to apply it across devices or close the dialog to discard the changes.
+- **Remove an account.** This removes its transactions from the financial overview and excludes the account from future imports. Bank consent stays active. Reactivate it in the excluded accounts section to fetch available history on the next sync.
+- **Disconnect a bank.** This ends the selected session and removes its cached bank data. Previously imported transactions remain in the shared financial records.
+
+## Encrypted backups and recovery
+
+Piepen encrypts payloads using AES-256-GCM and derives separate record and backup keys from `FM_KEY`. **Recovery requires the original `FM_KEY`.** Store it separately from your backups. Protect `.env` and private PEM files.
+
+- At startup and hourly, the server checks for a backup for the current UTC day. After the first personal dataset exists, it keeps 30 automatic daily backups in the data directory's `backups` folder.
+- Download a manual `.fmb` backup under devices and security. Manual backups also remain on the server until removed separately. Keep an off-server copy.
+- Backups include bank connections, passkey registrations and push subscriptions. They exclude `.env`, the bank PEM and active browser sessions. Renew expired bank consent after recovery.
+
+### Native restore
+
+Use the original key in `.env` and an empty destination directory.
+
+```sh
+node scripts/restore.mjs backup.fmb restored
+```
+
+Verify the restored data, stop the server, set `FM_DATA` to the new directory in `.env` and restart the server.
+
+### Docker restore
+
+Use a **new Compose project with an empty volume** and the original key. Put the backup in `secrets/backup.fmb`. Keep the old volume until recovery is verified.
+
+```sh
+docker compose build
+docker compose run --rm piepen node scripts/restore.mjs /run/secrets/backup.fmb /data
+docker compose up -d
+```

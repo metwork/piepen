@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { paymentTitle, shopIndex, changeShop, findShop, removeShop } from './merchants.mjs'
+import { paymentTitle, shopIndex, changeShop, findShop, removeShop } from '../shared/merchants.mjs'
 import {
   category,
   categoryInfo,
@@ -10,8 +10,8 @@ import {
   changeLabel,
   labelNames,
   cycleKey,
-} from './engine.mjs'
-import { brandLogos } from './logos.mjs'
+} from '../shared/engine.mjs'
+import { brandLogos } from '../web/logos.mjs'
 
 const state = () => prepare({ balance: 0, rows: [], tags: {}, cycles: {} })
 const debit = (name, note = '') => ({

@@ -4,7 +4,7 @@ import { randomBytes, generateKeyPairSync, verify } from 'node:crypto'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { client, banking, vault, historyStart, download } from './bank.mjs'
+import { client, banking, vault, historyStart, download } from '../server/bank.mjs'
 import {
   prepare,
   applyBank,
@@ -14,7 +14,7 @@ import {
   contracts,
   forecast,
   day,
-} from './engine.mjs'
+} from '../shared/engine.mjs'
 
 const today = '2026-03-01'
 const make = (rows = []) => prepare({ balance: 100000, rows, tags: {}, cycles: {} })

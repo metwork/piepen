@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { categoryInfo, contracts, forecast, category, month, cents } from './engine.mjs'
+import { categoryInfo, contracts, forecast, category, month, cents } from '../shared/engine.mjs'
 const today = '2026-03-01'
 const rows = [
   { date: '2026-01-31', name: 'Spotify', note: 'A', amount: -1299 },
@@ -32,7 +32,7 @@ test('Quartals- und Jahreszahlungen', () => {
     assert.equal(contracts({ ...s, rows: pair }, today)[0].interval, interval)
   }
 })
-import { review } from './engine.mjs'
+import { review } from '../shared/engine.mjs'
 test('Kartenumsatz, Gehalt und Lieferdienst unterscheiden', () => {
   for (const [name, note, amount, expected] of [
     ['Uber *Eats', '', -900, 'Restaurants'],
@@ -65,7 +65,15 @@ test('Rückblick trennt historische Prognose und tatsächliche Zahlungen', () =>
   assert.equal(review({ ...data, rows: [extra] }, '2026-03-31').comparison, null)
 })
 
-import { prepare, changeLabel, learn, parentOf, projected, coverage, irregular } from './engine.mjs'
+import {
+  prepare,
+  changeLabel,
+  learn,
+  parentOf,
+  projected,
+  coverage,
+  irregular,
+} from '../shared/engine.mjs'
 test('Händlerregeln gelten rückwirkend und behalten manuelle Ausnahmen', () => {
   const state = prepare({
     ...s,
@@ -134,7 +142,7 @@ test('Kontodeckung und mögliche Umbuchungen sind getrennt auswertbar', () => {
   assert.equal(forecast(state, today, 1).points[0].balance, state.balance)
 })
 
-import { captureForecast, accuracy, day, sum } from './engine.mjs'
+import { captureForecast, accuracy, day, sum } from '../shared/engine.mjs'
 test('Fixkosten springen am Termin, auch bei Monatsende und Gegenbuchungen', () => {
   const state = prepare({
     ...s,
@@ -250,7 +258,7 @@ test('Gehaltseingänge beeinflussen das Ausgabenprofil der folgenden Woche', () 
   assert.equal(predicted.points[2].variable, 0)
 })
 
-import { setContract, available, cycleKey } from './engine.mjs'
+import { setContract, available, cycleKey } from '../shared/engine.mjs'
 const planState = () =>
   prepare({
     accounts: [
@@ -336,7 +344,7 @@ test('Anzeigename und Vertragskategorie verändern die ursprünglichen Buchungen
   assert.equal(state.rows[0].amount, 200000)
 })
 
-import { expenseGroups } from './engine.mjs'
+import { expenseGroups } from '../shared/engine.mjs'
 test('Ausgaben im Ring und zugehörige Buchungen verwenden dieselben Gruppen und Zeitgrenzen', () => {
   const state = planState()
   const row = (cat, amount, age) => ({
@@ -380,7 +388,7 @@ test('Weitere umfasst alle übrigen Kategorien genau einmal', () => {
   assert.equal(sum(groups), -sum(state.rows))
 })
 
-import { monthlyGroups } from './engine.mjs'
+import { monthlyGroups } from '../shared/engine.mjs'
 test('Monatsdetails trennen Vertragsausgaben, Einnahmen und Umbuchungen', () => {
   const rows = [100, -40, -20, -10, 10].map((amount, i) => ({
     date: '2026-03-01',

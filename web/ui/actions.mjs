@@ -1,4 +1,4 @@
-import { prepare } from './engine.mjs'
+import { prepare } from '../../shared/engine.mjs'
 import {
   account,
   accountForm,
@@ -6,11 +6,11 @@ import {
   connect,
   sortAccounts,
   synchronize,
-} from './ui-accounts.mjs'
-import { labelForm, manage, manageShops, shopForm } from './ui-categories.mjs'
-import { contractFilters, manualForm, planForm } from './ui-contracts.mjs'
-import { $, backToSettings, dialog, modal, notice, pick } from './ui-dom.mjs'
-import { render } from './ui-render.mjs'
+} from './accounts.mjs'
+import { labelForm, manage, manageShops, shopForm } from './categories.mjs'
+import { contractFilters, manualForm, planForm } from './contracts.mjs'
+import { $, backToSettings, dialog, modal, notice, pick } from './dom.mjs'
+import { render } from './render.mjs'
 import {
   backup,
   devicePanel,
@@ -19,10 +19,10 @@ import {
   pushAction,
   settings,
   trainNow,
-} from './ui-settings.mjs'
-import { app, example, storage } from './ui-state.mjs'
-import { api, loadBank, passkey, save, showLogin, unlock } from './ui-sync.mjs'
-import { clearFilters, edit, inspectPair, openExpenses } from './ui-transactions.mjs'
+} from './settings.mjs'
+import { app, example, storage } from './state.mjs'
+import { api, loadBank, passkey, save, showLogin, unlock } from './sync.mjs'
+import { clearFilters, edit, inspectPair, openExpenses } from './transactions.mjs'
 
 function changeMonth(step) {
   app.monthOffset = Math.min(0, app.monthOffset + step)

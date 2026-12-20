@@ -1,20 +1,21 @@
-import { needsReview } from './classifier.mjs'
-import { category, categoryInfo, cycleKey, expenseGroups, learn, parentOf, sum } from './engine.mjs'
-import { findShop } from './merchants.mjs'
-import { account } from './ui-accounts.mjs'
+import { needsReview } from '../../shared/classifier.mjs'
 import {
-  categoryOptions,
-  labelText,
-  paint,
-  shopBadge,
-  shopLine,
-  shopTitle,
-} from './ui-categories.mjs'
-import { periodsShown } from './ui-chart.mjs'
-import { periods } from './ui-contracts.mjs'
-import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './ui-dom.mjs'
-import { app } from './ui-state.mjs'
-import { save } from './ui-sync.mjs'
+  category,
+  categoryInfo,
+  cycleKey,
+  expenseGroups,
+  learn,
+  parentOf,
+  sum,
+} from '../../shared/engine.mjs'
+import { findShop } from '../../shared/merchants.mjs'
+import { account } from './accounts.mjs'
+import { categoryOptions, labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
+import { periodsShown } from './chart.mjs'
+import { periods } from './contracts.mjs'
+import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './dom.mjs'
+import { app } from './state.mjs'
+import { save } from './sync.mjs'
 
 export function clearFilters() {
   app.reviewOnly = false

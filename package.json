@@ -12,9 +12,9 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test",
-    "build": "node build.mjs",
-    "format": "prettier --write \"*.{mjs,js,css}\"",
-    "format:check": "prettier --check \"*.{mjs,js,css}\""
+    "build": "node scripts/build.mjs",
+    "format": "prettier --write \"**/*.{mjs,js,css}\"",
+    "format:check": "prettier --check \"**/*.{mjs,js,css}\""
   },
   "devDependencies": {
     "@levischuck/tiny-cbor": "0.2.13",

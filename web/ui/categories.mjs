@@ -1,5 +1,5 @@
-import { changeLabel, families, labelNames, parentOf, rules } from './engine.mjs'
-import { brandLogos } from './logos.mjs'
+import { changeLabel, families, labelNames, parentOf, rules } from '../../shared/engine.mjs'
+import { brandLogos } from '../logos.mjs'
 import {
   changeShop,
   findShop,
@@ -7,10 +7,10 @@ import {
   paymentTitle,
   removeShop,
   shopIndex,
-} from './merchants.mjs'
-import { $, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './ui-dom.mjs'
-import { app } from './ui-state.mjs'
-import { save } from './ui-sync.mjs'
+} from '../../shared/merchants.mjs'
+import { $, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './dom.mjs'
+import { app } from './state.mjs'
+import { save } from './sync.mjs'
 
 export function shopBadge(name, brand) {
   const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand]

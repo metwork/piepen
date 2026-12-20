@@ -1,20 +1,8 @@
-import { historyRanges } from './engine.mjs'
-import {
-  $,
-  backToSettings,
-  btn,
-  date,
-  esc,
-  field,
-  fmt,
-  icon,
-  modal,
-  notice,
-  pick,
-} from './ui-dom.mjs'
-import { app } from './ui-state.mjs'
-import { api, loadBank, save } from './ui-sync.mjs'
-import { byKind, kindKey } from './ui-transactions.mjs'
+import { historyRanges } from '../../shared/engine.mjs'
+import { $, backToSettings, btn, date, esc, field, fmt, icon, modal, notice, pick } from './dom.mjs'
+import { app } from './state.mjs'
+import { api, loadBank, save } from './sync.mjs'
+import { byKind, kindKey } from './transactions.mjs'
 
 let syncing = false
 export function syncAction() {
@@ -288,7 +276,7 @@ export function accountsPage() {
     '<div class="actions bank">' +
     (app.bankReady
       ? btn('connect', 'Bank verbinden', 'primary')
-      : '<p>Bankzugang nicht eingerichtet. Siehe README.md.</p>') +
+      : '<p>Bankzugang nicht eingerichtet. Siehe docs/setup.md.</p>') +
     '</div></section>'
   )
 }

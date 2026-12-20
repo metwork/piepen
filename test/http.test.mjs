@@ -58,19 +58,28 @@ test(
     })
     await t.test('Every frontend module is served and cached by the service worker', async () => {
       const worker = await (await fetch(origin + '/sw.js')).text()
-      const pending = ['app.mjs'],
+      const pending = ['/app.mjs'],
         seen = new Set()
       while (pending.length) {
         const file = pending.pop()
         if (seen.has(file)) continue
         seen.add(file)
-        const res = await fetch(origin + '/' + file)
+        const res = await fetch(origin + file)
         assert.equal(res.status, 200, file)
-        assert.ok(worker.includes("'./" + file + "'"), file)
-        for (const [, name] of (await res.text()).matchAll(/from '\.\/([^']+)'/g))
-          pending.push(name)
+        assert.ok(worker.includes("'." + file + "'"), file)
+        for (const [, name] of (await res.text()).matchAll(/from '(\.[^']+)'/g))
+          pending.push(new URL(name, origin + file).pathname)
       }
-      assert.ok(seen.has('ui-state.mjs'))
+      assert.ok(seen.has('/ui/state.mjs'))
+      for (const path of [
+        '/server.mjs',
+        '/server/bank.mjs',
+        '/.env',
+        '/package.json',
+        '/ui',
+        '/%2e%2e/.env',
+      ])
+        assert.equal((await fetch(origin + path)).status, 404, path)
     })
     async function post(name, body = {}, cookie = '') {
       return fetch(origin + '/api/' + name, {

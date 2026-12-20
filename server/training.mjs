@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads'
-import { installClassifier, needsDailyTraining } from './classifier.mjs'
-import { prepare, captureForecast } from './engine.mjs'
+import { installClassifier, needsDailyTraining } from '../shared/classifier.mjs'
+import { prepare, captureForecast } from '../shared/engine.mjs'
 
 function backgroundFit({ rows, tags, labels, shops }) {
   return new Promise((resolve, reject) => {

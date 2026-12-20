@@ -1,4 +1,4 @@
-import { updateTraining } from './classifier.mjs'
+import { updateTraining } from '../shared/classifier.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createCipheriv, createDecipheriv, hkdfSync } from 'node:crypto'
 import {
@@ -11,7 +11,7 @@ import {
   existsSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { captureForecast, prepare, contracts, applyBank, day, iso } from './engine.mjs'
+import { captureForecast, prepare, contracts, applyBank, day, iso } from '../shared/engine.mjs'
 
 export function changes(previous, next, today) {
   if (!previous) return []
