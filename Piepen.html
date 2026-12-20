@@ -199,7 +199,7 @@ input[type=color]{height:46px;padding:4px}
 dialog b{overflow-wrap:anywhere}
 @media(max-width:620px){.search button{width:100%}}
 
-/* Tagesprognose */
+/* Daily forecast */
 .scenarios{display:flex;gap:4px;padding:4px;border-radius:13px;background:#eff3ef;margin:0 0 20px;max-width:510px}
 .scenarios button{flex:1;background:transparent;border:0;color:var(--dim);padding:0 10px}
 .scenarios button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 1px 5px #18393322}
@@ -378,10 +378,17 @@ aside{gap:4px}
  .row>b{min-width:0}
 }
 
-.orderRow{display:grid;grid-template-columns:1fr 44px 44px;align-items:center;gap:8px;margin:8px 0}
-.orderRow span{overflow-wrap:anywhere}
-.orderRow button{height:44px;font-size:21px;color:var(--accent)}
-.orderRow button:disabled{opacity:.3;cursor:default}
+#accountOrder{min-width:0;max-height:52dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 6px}
+#accountOrder h3{margin:12px 0 6px;font-size:14px;color:var(--accent)}
+.orderRow{display:grid;grid-template-columns:58px minmax(0,1fr) 44px;align-items:center;gap:10px;height:62px;background:white;border-bottom:1px solid var(--border)}
+.orderRow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.orderRow select{width:100%;height:44px;padding:0 6px;appearance:auto;font-size:16px;text-align:center;color:var(--accent);background:#edf4ec;border-color:transparent}
+.orderRow select:disabled{cursor:default}
+.grip{display:grid;place-items:center;touch-action:none;cursor:grab;height:52px;color:var(--dim);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sorting .orderRow:not(.lifted){transition:transform .15s ease}
+.orderRow.lifted{position:relative;z-index:1;box-shadow:0 3px 12px #0d353430;border-radius:12px;outline:2px solid var(--accent)}
+.lifted .grip{cursor:grabbing;color:var(--accent)}
+@media(prefers-reduced-motion:reduce){.sorting .orderRow:not(.lifted){transition:none}}
 
 .periodLine{margin:12px 0;gap:8px}
 .periodLine b{white-space:nowrap}
@@ -1495,29 +1502,81 @@ function summary(expanded=false){
   '<div class="flex net">Verfügbar<strong>'+fmt(v.free)+'</strong></div>':'<p>'+missing+'</p>')+btn('settings','Zeitraum ändern','link')+'</section>'
 }
 function sortAccounts(){
- const groups=Object.entries(byKind).map(([id,title])=>({title,list:s.accounts.filter(a=>kindKey(a)===id)}))
- modal('Reihenfolge','<div id="accountOrder"></div>',()=>{
+ const groups=Object.entries(byKind).map(([id,title])=>({title,list:s.accounts.filter(a=>kindKey(a)===id)})).filter(g=>g.list.length)
+ const content=groups.map(({title,list})=>{
+  const positions=list.map((_,i)=>'<option>'+(i+1)+'</option>').join('')
+  return '<h3>'+title+'</h3><div class="orderGroup">'+list.map(a=>
+   '<div class="orderRow"><select aria-label="Position für '+esc(a.name)+'" '+(list.length===1?'disabled':'')+'>'+positions+'</select>'+
+   '<span>'+esc(a.name)+'</span>'+(list.length===1?'':'<div class="grip" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>')+'</div>'
+  ).join('')+'</div>'
+ }).join('')
+ modal('Konten sortieren','<p>Am Griff ziehen oder links die Position auswählen.</p><div id="accountOrder">'+content+'</div>',()=>{
   s.accounts=groups.flatMap(g=>g.list)
   save('Reihenfolge gespeichert')
  })
  const box=$('#accountOrder')
- function draw(){
-  box.innerHTML=groups.map(({title,list},g)=>!list.length?'':'<h3>'+title+'</h3>'+list.map((a,i)=>{
-   const arrow=(step,label,symbol)=>'<button type="button" aria-label="'+esc(a.name)+' nach '+label+'" data-group="'+g+'" data-index="'+i+'" data-step="'+step+'" '+(!list[i+step]?'disabled':'')+'>'+symbol+'</button>'
-   return '<div class="orderRow"><span>'+esc(a.name)+'</span>'+arrow(-1,'oben','↑')+arrow(1,'unten','↓')+'</div>'
-  }).join('')).join('')
- }
- box.onclick=e=>{
-  const button=e.target.closest('[data-step]')
-  if(!button)return
-  const {group,index,step}=button.dataset,list=groups[group].list
-  const next=+index+Number(step)
-  list.splice(next,0,...list.splice(+index,1))
-  draw()
-  const row=box.querySelectorAll('[data-group="'+group+'"][data-index="'+next+'"]')
-  ;([...row].find(b=>!b.disabled&&b.dataset.step===step)||[...row].find(b=>!b.disabled))?.focus()
- }
- draw()
+ box.querySelectorAll('.orderGroup').forEach((group,g)=>{
+  const list=groups[g].list
+  const renumber=()=>group.querySelectorAll('select').forEach((select,i)=>select.selectedIndex=i)
+  function move(from,to){
+   if(from===to)return
+   const row=group.children[from]
+   group.insertBefore(row,group.children[to+(from<to?1:0)]||null)
+   list.splice(to,0,...list.splice(from,1))
+   renumber()
+  }
+  renumber()
+  group.onchange=e=>{
+   move([...group.children].indexOf(e.target.parentElement),e.target.selectedIndex)
+   e.target.focus({preventScroll:true})
+   e.target.scrollIntoView({block:'nearest'})
+  }
+  group.onpointerdown=e=>{
+   const handle=e.target.closest('.grip')
+   if(!handle||!e.isPrimary||e.button!==0||box.classList.contains('sorting'))return
+   e.preventDefault()
+   const row=handle.parentElement,rows=[...group.children],from=rows.indexOf(row)
+   const height=row.getBoundingClientRect().height,start=e.clientY+box.scrollTop
+   let y=e.clientY,to=from,frame
+   handle.setPointerCapture(e.pointerId)
+   row.classList.add('lifted')
+   box.classList.add('sorting')
+   function preview(){
+    const offset=Math.max(-from*height,Math.min((rows.length-1-from)*height,y+box.scrollTop-start))
+    to=from+Math.round(offset/height)
+    rows.forEach((item,i)=>{
+     const shift=i>from&&i<=to?-height:i<from&&i>=to?height:0
+     item.style.transform='translateY('+(item===row?offset:shift)+'px)'
+    })
+    row.querySelector('select').selectedIndex=to
+   }
+   function scroll(){
+    const rect=box.getBoundingClientRect()
+    const speed=Math.max(-12,Math.min(12,Math.min(0,y-rect.top-40)+Math.max(0,y-rect.bottom+40)))
+    const before=box.scrollTop
+    if(speed)box.scrollTop+=speed
+    if(box.scrollTop!==before){preview();frame=requestAnimationFrame(scroll)}
+   }
+   handle.onpointermove=event=>{
+    if(event.pointerId!==e.pointerId)return
+    y=event.clientY
+    preview()
+    cancelAnimationFrame(frame)
+    frame=requestAnimationFrame(scroll)
+   }
+   function finish(event){
+    if(event.pointerId!==e.pointerId)return
+    cancelAnimationFrame(frame)
+    handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null
+    if(event.type==='pointerup'){y=event.clientY;preview();move(from,to)}
+    box.classList.remove('sorting')
+    row.classList.remove('lifted')
+    rows.forEach(item=>item.style.transform='')
+    renumber()
+   }
+   handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=finish
+  }
+ })
 }
 function excludedAccount(a){return s.excludedBankIds?.includes(a.id)}
 function accountsPage(){

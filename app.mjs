@@ -539,29 +539,81 @@ function summary(expanded=false){
   '<div class="flex net">Verfügbar<strong>'+fmt(v.free)+'</strong></div>':'<p>'+missing+'</p>')+btn('settings','Zeitraum ändern','link')+'</section>'
 }
 function sortAccounts(){
- const groups=Object.entries(byKind).map(([id,title])=>({title,list:s.accounts.filter(a=>kindKey(a)===id)}))
- modal('Reihenfolge','<div id="accountOrder"></div>',()=>{
+ const groups=Object.entries(byKind).map(([id,title])=>({title,list:s.accounts.filter(a=>kindKey(a)===id)})).filter(g=>g.list.length)
+ const content=groups.map(({title,list})=>{
+  const positions=list.map((_,i)=>'<option>'+(i+1)+'</option>').join('')
+  return '<h3>'+title+'</h3><div class="orderGroup">'+list.map(a=>
+   '<div class="orderRow"><select aria-label="Position für '+esc(a.name)+'" '+(list.length===1?'disabled':'')+'>'+positions+'</select>'+
+   '<span>'+esc(a.name)+'</span>'+(list.length===1?'':'<div class="grip" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>')+'</div>'
+  ).join('')+'</div>'
+ }).join('')
+ modal('Konten sortieren','<p>Am Griff ziehen oder links die Position auswählen.</p><div id="accountOrder">'+content+'</div>',()=>{
   s.accounts=groups.flatMap(g=>g.list)
   save('Reihenfolge gespeichert')
  })
  const box=$('#accountOrder')
- function draw(){
-  box.innerHTML=groups.map(({title,list},g)=>!list.length?'':'<h3>'+title+'</h3>'+list.map((a,i)=>{
-   const arrow=(step,label,symbol)=>'<button type="button" aria-label="'+esc(a.name)+' nach '+label+'" data-group="'+g+'" data-index="'+i+'" data-step="'+step+'" '+(!list[i+step]?'disabled':'')+'>'+symbol+'</button>'
-   return '<div class="orderRow"><span>'+esc(a.name)+'</span>'+arrow(-1,'oben','↑')+arrow(1,'unten','↓')+'</div>'
-  }).join('')).join('')
- }
- box.onclick=e=>{
-  const button=e.target.closest('[data-step]')
-  if(!button)return
-  const {group,index,step}=button.dataset,list=groups[group].list
-  const next=+index+Number(step)
-  list.splice(next,0,...list.splice(+index,1))
-  draw()
-  const row=box.querySelectorAll('[data-group="'+group+'"][data-index="'+next+'"]')
-  ;([...row].find(b=>!b.disabled&&b.dataset.step===step)||[...row].find(b=>!b.disabled))?.focus()
- }
- draw()
+ box.querySelectorAll('.orderGroup').forEach((group,g)=>{
+  const list=groups[g].list
+  const renumber=()=>group.querySelectorAll('select').forEach((select,i)=>select.selectedIndex=i)
+  function move(from,to){
+   if(from===to)return
+   const row=group.children[from]
+   group.insertBefore(row,group.children[to+(from<to?1:0)]||null)
+   list.splice(to,0,...list.splice(from,1))
+   renumber()
+  }
+  renumber()
+  group.onchange=e=>{
+   move([...group.children].indexOf(e.target.parentElement),e.target.selectedIndex)
+   e.target.focus({preventScroll:true})
+   e.target.scrollIntoView({block:'nearest'})
+  }
+  group.onpointerdown=e=>{
+   const handle=e.target.closest('.grip')
+   if(!handle||!e.isPrimary||e.button!==0||box.classList.contains('sorting'))return
+   e.preventDefault()
+   const row=handle.parentElement,rows=[...group.children],from=rows.indexOf(row)
+   const height=row.getBoundingClientRect().height,start=e.clientY+box.scrollTop
+   let y=e.clientY,to=from,frame
+   handle.setPointerCapture(e.pointerId)
+   row.classList.add('lifted')
+   box.classList.add('sorting')
+   function preview(){
+    const offset=Math.max(-from*height,Math.min((rows.length-1-from)*height,y+box.scrollTop-start))
+    to=from+Math.round(offset/height)
+    rows.forEach((item,i)=>{
+     const shift=i>from&&i<=to?-height:i<from&&i>=to?height:0
+     item.style.transform='translateY('+(item===row?offset:shift)+'px)'
+    })
+    row.querySelector('select').selectedIndex=to
+   }
+   function scroll(){
+    const rect=box.getBoundingClientRect()
+    const speed=Math.max(-12,Math.min(12,Math.min(0,y-rect.top-40)+Math.max(0,y-rect.bottom+40)))
+    const before=box.scrollTop
+    if(speed)box.scrollTop+=speed
+    if(box.scrollTop!==before){preview();frame=requestAnimationFrame(scroll)}
+   }
+   handle.onpointermove=event=>{
+    if(event.pointerId!==e.pointerId)return
+    y=event.clientY
+    preview()
+    cancelAnimationFrame(frame)
+    frame=requestAnimationFrame(scroll)
+   }
+   function finish(event){
+    if(event.pointerId!==e.pointerId)return
+    cancelAnimationFrame(frame)
+    handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null
+    if(event.type==='pointerup'){y=event.clientY;preview();move(from,to)}
+    box.classList.remove('sorting')
+    row.classList.remove('lifted')
+    rows.forEach(item=>item.style.transform='')
+    renumber()
+   }
+   handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=finish
+  }
+ })
 }
 function excludedAccount(a){return s.excludedBankIds?.includes(a.id)}
 function accountsPage(){

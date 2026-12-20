@@ -192,7 +192,7 @@ input[type=color]{height:46px;padding:4px}
 dialog b{overflow-wrap:anywhere}
 @media(max-width:620px){.search button{width:100%}}
 
-/* Tagesprognose */
+/* Daily forecast */
 .scenarios{display:flex;gap:4px;padding:4px;border-radius:13px;background:#eff3ef;margin:0 0 20px;max-width:510px}
 .scenarios button{flex:1;background:transparent;border:0;color:var(--dim);padding:0 10px}
 .scenarios button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 1px 5px #18393322}
@@ -371,10 +371,17 @@ aside{gap:4px}
  .row>b{min-width:0}
 }
 
-.orderRow{display:grid;grid-template-columns:1fr 44px 44px;align-items:center;gap:8px;margin:8px 0}
-.orderRow span{overflow-wrap:anywhere}
-.orderRow button{height:44px;font-size:21px;color:var(--accent)}
-.orderRow button:disabled{opacity:.3;cursor:default}
+#accountOrder{min-width:0;max-height:52dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 6px}
+#accountOrder h3{margin:12px 0 6px;font-size:14px;color:var(--accent)}
+.orderRow{display:grid;grid-template-columns:58px minmax(0,1fr) 44px;align-items:center;gap:10px;height:62px;background:white;border-bottom:1px solid var(--border)}
+.orderRow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.orderRow select{width:100%;height:44px;padding:0 6px;appearance:auto;font-size:16px;text-align:center;color:var(--accent);background:#edf4ec;border-color:transparent}
+.orderRow select:disabled{cursor:default}
+.grip{display:grid;place-items:center;touch-action:none;cursor:grab;height:52px;color:var(--dim);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sorting .orderRow:not(.lifted){transition:transform .15s ease}
+.orderRow.lifted{position:relative;z-index:1;box-shadow:0 3px 12px #0d353430;border-radius:12px;outline:2px solid var(--accent)}
+.lifted .grip{cursor:grabbing;color:var(--accent)}
+@media(prefers-reduced-motion:reduce){.sorting .orderRow:not(.lifted){transition:none}}
 
 .periodLine{margin:12px 0;gap:8px}
 .periodLine b{white-space:nowrap}

@@ -1,42 +1,37 @@
 # Piepen
 
-Private Finanzübersicht für mehrere Euro-Konten und Kreditkarten. Die Demo zeigt fiktive Umsätze, eine Preisänderung und eine interne Kartenabrechnung. Neue Umsätze kommen über die Banksynchronisation.
+Piepen is a self-hosted personal finance app for one person using multiple devices. It tracks euro accounts and credit cards, categorizes transactions, identifies recurring payments and estimates how much income will remain at the end of the current period. The interface is in German.
 
-## Einstellungen
+The demo uses fictional transactions, including a price increase and a credit card settlement. Demo data stays separate from your synced accounts.
 
-Das Profilsymbol öffnet die Einstellungen. Unter **Auswertung** wählst du den Zeitraum für verfügbare Einnahmen und kannst Kategorien nach Namen suchen. Unter **Konten & Banken** verwaltest du Konten und den Abrufzeitraum. **Daten & Sicherheit** führt zu Passkeys, Push und Backups im Serverbetrieb sowie zum CSV-Export eigener Buchungen.
+## Quick start
 
-## Konten verwalten
+Use Node.js 24 and npm. From the project directory, run the following commands for a new installation.
 
-Unter **Übersicht → Konten verwalten → Sortieren** kannst du Konten innerhalb ihrer Gruppe mit den Pfeilen verschieben. Speichere die Reihenfolge für alle Geräte.
+```sh
+npm ci
+node init.mjs
+node server.mjs
+```
 
-Beim Entfernen eines Bankkontos löscht Piepen dessen Buchungen aus der Finanzübersicht und schließt es von weiteren Abrufen aus. Die Bankfreigabe bleibt bestehen. Unter **Vom Abruf ausgeschlossen** kannst du das Konto wieder aktivieren. Der nächste Abruf lädt die bei der Bank verfügbaren Daten neu.
+Open [Piepen](http://localhost:5173/). The initializer creates `.env` and a `secrets` directory. It will not overwrite an existing configuration. Skip initialization on an existing installation.
 
-Nach **Synchronisieren** zeigt Piepen die Zahl der erfolgreichen Abrufe im Verhältnis zu allen aktiven Konten. Abgelaufene Freigaben zählen als fehlgeschlagen. Ausgeschlossene Konten zählen nicht mit.
+1. Sign in with the value of `FM_TOKEN` from `.env`. Treat it as a password. Keep the separate encryption key `FM_KEY` for recovery.
+2. Open settings using the profile icon. Under devices and security, add a passkey and confirm on your device. If you change domains, use the access token to sign in on the new domain and register a new passkey.
+3. [Configure Enable Banking](#enable-banking), then open account management and connect your bank.
+4. Sign out from settings. Sessions use HTTP-only cookies and expire after at most 12 hours or when the server restarts.
 
-## Navigation
-
-- **Übersicht** zeigt die verfügbaren Einnahmen und gruppiert tägliche Konten und Sparkonten. Tippe auf ein Konto oder auf „Alle Buchungen“ in einer Gruppe. Unter **Konten verwalten** findest du die Bankanbindung und die Geräteverwaltung. Das Profilsymbol öffnet die Einstellungen.
-- **Buchungen** zeigt die Umsätze aller Konten mit Suche und Filtern.
-- **Verträge** gruppiert Ausgaben und Einnahmen nach Turnus. Öffne erkannte Verträge zur Prüfung oder nutze den Kalender für die nächsten 90 Tage.
-- **Analysen** enthält den Saldoverlauf, die Prognose und die Ausgabenkategorien. Die **Statistik** ist auch direkt auf der Übersicht erreichbar. Sie zeigt gebuchte Beträge pro Kalendermonat und weist interne Umbuchungen separat aus.
-
-Öffne unter **Analysen → Ausgaben** ein Ringsegment oder eine Kategorie, um die zugehörigen Buchungen im gewählten Zeitraum zu sehen. **Filter zurücksetzen** öffnet die vollständige Liste.
-
-## Start am PC
-
-Node.js 24 und npm verwenden. Im Projektordner einmal `npm ci` ausführen. Für eine neue Installation legt `node init.mjs` die Datei .env an. Eine vorhandene .env wird nicht überschrieben. Anschließend `node server.mjs` starten und [Piepen](http://localhost:5173/) öffnen.
-
-1. Bei der ersten Anmeldung ausschließlich den Wert hinter FM_TOKEN aus der lokalen .env eingeben. Den Code wie ein Passwort behandeln. FM_KEY ist der separate Schlüssel zum Entschlüsseln der Daten.
-2. Unter **Konten verwalten → Geräte & Sicherheit → Passkey hinzufügen** die Gerätebestätigung durchführen. Passkeys sind an den Host gebunden. Wer später zu einer eigenen Domain wechselt, meldet sich dort zuerst per FM_TOKEN an und registriert einen Passkey für diese Domain.
-3. Über **Konten verwalten → Bank verbinden** die erste Bank synchronisieren. Die Demo wird nicht synchronisiert.
-4. Zum Abmelden **Einstellungen → Abmelden** wählen. Anmeldesitzungen werden über HTTP-only-Cookies verwaltet und enden spätestens nach zwölf Stunden oder bei einem Serverneustart.
-
-`node --test` prüft die Funktionen mit temporären Daten und simulierten Diensten. `node build.mjs` erstellt die lokale Einzeldatei Piepen.html neu. Die Einzeldatei sowie der Server ohne Konfiguration verwenden unverschlüsselten lokalen Browserspeicher ohne Anmeldung, Synchronisation, Bankabruf oder Push.
+**Local demo mode:** The standalone `Piepen.html` file and an unconfigured server use unencrypted browser storage. They provide no authentication, device sync, bank access or push notifications.
 
 ## Docker Compose
 
-Die .env im Projektordner vor dem Start anlegen. Ohne lokale Node-Installation kann bei einer neuen Installation aus dem Projektordner `docker run --rm -v "${PWD}:/app" -w /app node:24-bookworm-slim node init.mjs` verwendet werden. Danach folgende Befehle ausführen. Erst den lokalen Node-Server beenden, falls Port 5173 belegt ist.
+Create `.env` before starting Compose. If Node.js is unavailable on the host, initialize a new installation with Docker from the project directory.
+
+```sh
+docker run --rm -v "${PWD}:/app" -w /app node:24-bookworm-slim node init.mjs
+```
+
+Stop any local server using port 5173. Start Piepen and check its status.
 
 ```sh
 docker compose config --quiet
@@ -44,100 +39,155 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Der Container verwendet das benannte Volume finanzdaten für /data. Die native Node-Version verwendet ./data. Beim Umzug ein Backup übertragen und den bisherigen FM_KEY behalten. Das Starten eines neuen Containers übernimmt keine vorhandene native Datenbank. Nur einen Server pro Datenbestand betreiben. Der HTTP-Port ist am Host ausschließlich an die Loopback-Adresse gebunden. Für ein Update erneut mit --build starten. Keine privaten Daten in das Image kopieren.
+Compose binds port 5173 to the host's loopback interface and mounts the named volume `finanzdaten` at `/data`. Native Node.js uses `./data`. Moving to Docker requires a backup and the original `FM_KEY`. A new container does not import an existing native database. Run only one server per dataset and keep private files out of the image.
 
-## iPhone und HTTPS
+To update an existing checkout, keep your configuration and volume, then rebuild.
 
-Für die Installation auf einem anderen Gerät braucht Piepen eine vom Gerät erreichbare HTTPS-Adresse. localhost auf dem iPhone zeigt auf das iPhone selbst. Einen eigenen HTTPS-Reverse-Proxy mit unverändertem Host-Header verwenden oder den optionalen Caddy-Dienst starten. Für Caddy eine eigene Domain mit DNS zum Server, erreichbaren Ports 80 und 443 und eine bewusst eingerichtete öffentliche Freigabe verwenden. Bei privater Nutzung kann stattdessen ein eigener HTTPS-Zugang im privaten Netz dienen.
+```sh
+git pull --ff-only
+docker compose up -d --build
+```
 
-1. In .env FM_ORIGIN auf die vollständige Basisadresse wie `https://finanzen.example.org` setzen, ohne abschließenden Schrägstrich. FM_CONTACT durch eine eigene Kontaktadresse im Format `mailto:ich@example.org` ersetzen.
-2. Bei Verwendung von Caddy mit `docker compose -f compose.yaml -f compose.https.yaml up -d --build` starten. Ein externer Proxy benötigt nur die erste Compose-Datei. Niemals das Projektverzeichnis als statische Website ausliefern oder Callback-Parameter protokollieren.
-3. In Safari über **Teilen → Zum Home-Bildschirm** installieren. Die installierte App öffnen, anmelden und einen Passkey hinzufügen. iOS entscheidet, ob Face ID, Touch ID oder der Gerätecode verwendet wird. Piepen erhält keine biometrischen Daten.
-4. Unter **Konten verwalten → Geräte & Sicherheit → Push aktivieren** zustimmen und **Push testen** wählen. [WebKit dokumentiert Web Push für Home-Bildschirm-Web-Apps ab iOS 16.4](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/). Die App benötigt eine Serververbindung für Datenzugriff und Anmeldung. Der Service Worker speichert nur statische App-Dateien.
+### HTTPS and iPhone installation
 
-## Synchronisation und Benachrichtigungen
+Use an HTTPS origin reachable from your phone. On an iPhone, `localhost` points to the phone itself. You can use a private HTTPS endpoint or publish a domain deliberately.
 
-Ein privater Benutzer mit mehreren Geräten. SQLite speichert den gemeinsamen Finanzstand, die Bankdaten, Passkeys und Push-Abos in getrennten verschlüsselten Datensätzen. Die Serverversion speichert neue Finanzdaten nicht im localStorage. Ältere lokale Kopien bleiben am ursprünglichen Browser und der ursprünglichen Adresse erhalten. Bei einem leeren Server kann die App lokale Daten unter Konten übernehmen, wenn sie im selben Browser unter derselben Adresse verfügbar sind. Der Wechsel zwischen 127.0.0.1 und localhost wechselt den Browserspeicher.
+1. In `.env`, set `FM_ORIGIN` to an origin such as `https://finance.example.org` without a trailing slash. Set `FM_CONTACT` to your own contact address, for example `mailto:admin@example.org`.
+2. With an external reverse proxy, use the base Compose file and preserve the original Host header. A proxy on a different host or container needs access to a reachable backend address. The default loopback binding only works from the Docker host. Restrict any private network binding to the proxy. Never serve the project directory or log callback parameters.
+3. Alternatively, point DNS at your server, make ports 80 and 443 reachable and run the bundled Caddy service with `docker compose -f compose.yaml -f compose.https.yaml up -d --build`. Use both files for subsequent updates too.
+4. In Safari, use **Share → Add to Home Screen**. Launch the installed app, sign in and add a passkey. iOS handles device verification with Face ID, Touch ID or the device passcode. Piepen receives no biometric data.
+5. Under devices and security, enable push and send a test notification. See [WebKit's guide to Web Push for Home Screen apps on iOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
-Änderungen werden sofort gespeichert. Aktive Geräte prüfen alle 15 Sekunden und bei Rückkehr zur App auf neue Versionen. Während der Bearbeitung bleibt das Formular unverändert. Bei einem Konflikt gewinnt der zuerst gespeicherte Stand. Die App lädt diesen Stand neu und die abgewiesene Änderung muss erneut eingegeben werden.
+The service worker caches static assets only. Sign-in and access to server data require a connection.
 
-Push meldet neue höhere Vertragsabbuchungen sowie auffällige Einzelausgaben der letzten sieben Tage. Ab drei früheren Zahlungen an denselben Partner in 90 Tagen gilt das Dreifache des Medianbetrags mit einer Untergrenze von 50 €. Sonst gilt 300 €. Umbuchungen und Vertragszahlungen sind vom Ausreißertest ausgenommen. Der erste Datenbestand löst keine Hinweise aus. Nachrichten enthalten keine Händlernamen oder Beträge. Push-Abos bleiben nach dem Abmelden erhalten. Vor Geräteweitergabe Push deaktivieren und abmelden.
+## Enable Banking
 
-## Verschlüsselte Backups
+Piepen uses the [Account Information API](https://enablebanking.com/docs/api/reference/) for read-only access. Enter banking credentials and authorization codes only in the bank's own consent flow.
 
-SQLite-Datei und Backups liegen unter data bzw. /data. Die Anwendung verschlüsselt die Nutzdaten mit AES-256-GCM. Schlüssel für die Datensätze und das Backup werden getrennt aus FM_KEY abgeleitet. .env, private PEM-Dateien und FM_KEY vertraulich behandeln. **Ohne den ursprünglichen FM_KEY ist keine Wiederherstellung möglich.**
+1. Register a separate application in the [Enable Banking control panel](https://enablebanking.com/cp/). Leave any existing Actual Budget application unchanged. Use the sandbox for testing. For personal production access, link your own accounts in accordance with the [provider's terms](https://enablebanking.com/terms/). Each additional user needs a separate installation, application and keys.
+2. Register the exact redirect URL `FM_ORIGIN` plus `/callback`. For example, use `https://finance.example.org/callback` or, if accepted, `http://localhost:5173/callback`.
+3. Set `EB_APP_ID` in `.env` to the application ID. Set `EB_KEY_FILE` to the path of the private RSA PEM file **as seen by the server**. For Docker, a protected file at `./secrets/bank.pem` is mounted read-only at `/run/secrets/bank.pem`. For native Node.js, use a private location outside the project. Keep the key, token and configuration out of Git, chats and issues.
+4. For a fresh native installation without an existing `.env`, you can use `node setup.mjs` instead of `node init.mjs`. It prompts for the application ID, PEM path and optional HTTPS origin, then creates the configuration with a new access token and encryption key.
+5. Restart the server or recreate the Compose container. Sign in, open account management, choose a country and bank, then authorize access.
 
-- Der Server prüft beim Start sowie stündlich, ob für den aktuellen UTC-Tag bereits eine Sicherung vorliegt. Ab dem ersten eigenen Datenbestand bleiben 30 automatische Tagessicherungen unter backups erhalten.
-- **Konten verwalten → Backup herunterladen** erstellt zusätzlich eine manuelle .fmb-Datei. Manuelle Sicherungen bleiben auch auf dem Server, bis sie separat entfernt werden. Regelmäßig eine Kopie außerhalb des Servers aufbewahren. FM_KEY getrennt davon sichern.
-- Das Backup enthält auch Bankverbindungen, Passkey-Registrierungen und Push-Abos. Die .env, Bank-PEM und laufende Browseranmeldungen sind nicht enthalten. Abgelaufene Bankfreigaben müssen erneuert werden.
-- Native Wiederherstellung mit dem ursprünglichen FM_KEY in .env und `node restore.mjs sicherung.fmb wiederhergestellt`. Nur ein leeres Ziel verwenden. Nach erfolgreicher Prüfung den Server stoppen, FM_DATA in .env auf den neuen Ordner setzen und den Server starten.
-- Für Docker in einem **neuen Compose-Projekt mit leerem Volume** und dem ursprünglichen FM_KEY die Sicherung unter secrets/sicherung.fmb ablegen. Dann `docker compose build`, `docker compose run --rm piepen node restore.mjs /run/secrets/sicherung.fmb /data` und `docker compose up -d` ausführen. Vor dem Wechsel das bisherige Volume aufbewahren.
+The bank controls which accounts and cards are accessible, how much history it returns, request limits and consent expiration. Piepen imports booked EUR transactions only. It prefers a booked balance. A fallback balance may include pending transactions or a credit line. Check it against your bank.
 
-## Enable Banking einrichten
+### Synchronization and history
 
-1. Im [Control Panel](https://enablebanking.com/cp/) eine eigene Anwendung registrieren. Die bestehende Actual-Budget-Konfiguration unverändert lassen. Für Tests Sandbox wählen. Für private Echtdaten die eigenen Konten gemäß den [Nutzungsbedingungen](https://enablebanking.com/terms/) als Linked Accounts freischalten. Für weitere Nutzer jeweils eigene Anwendungen und Schlüssel verwenden.
-2. Als Redirect URL für den lokalen PC `http://localhost:5173/callback` eintragen, sofern vom Anbieter akzeptiert. Alternativ eine eigene HTTPS-Adresse mit dem Pfad /callback konfigurieren. Die Adresse muss vom Gerät aus erreichbar sein und exakt mit der Serverkonfiguration übereinstimmen.
-3. Den privaten RSA-Schlüssel als PEM außerhalb des Projekts ablegen. Im Projektordner `node setup.mjs` ausführen. Application ID, Dateipfad und optional die HTTPS-Basisadresse eingeben. Der Assistent erstellt eine neue .env mit EB_APP_ID, EB_KEY_FILE, FM_ORIGIN, FM_TOKEN und FM_KEY. Bestehende Dateien werden nicht überschrieben. FM_TOKEN ist ein zufälliger Zugangscode für das eigene Gerät. FM_KEY schützt den Serverdatenbestand. Beide getrennt von öffentlichen Dateien und zusammen mit dem privaten Schlüssel sicher aufbewahren. Keinen dieser Werte in Issues oder Chats posten.
-4. Den bisherigen Server beenden und `node server.mjs` erneut starten. In **Konten verwalten → Bankdienst entsperren** den FM_TOKEN aus der lokalen .env eingeben. Dann **Bank verbinden**, Land und Bank wählen und den Kontozugriff freigeben. Der Server verwendet nur die [Kontoinformations-API](https://enablebanking.com/docs/api/reference/). PIN und TAN gehören ausschließlich in den Freigabeprozess der Bank.
-5. Die Bank legt verfügbare Konten, Historie, Limits und Gültigkeit fest. Der erste Abruf fragt standardmäßig ein Jahr ab. Folgeabrufe beginnen mit 14 Tagen Überlappung. Nur gebuchte Euro-Umsätze werden übernommen. Pro Konto hat ein gebuchter Saldo Vorrang. „Ersatzsaldo“ kennzeichnet einen erwarteten oder verfügbaren Saldo, der beispielsweise Kreditrahmen oder Vormerkungen enthalten kann. Vor der Nutzung mit der Bank vergleichen.
-6. Solange der Prozess läuft, prüft er alle 15 Minuten, ob acht Stunden seit dem letzten Abrufversuch vergangen sind. Neustarts holen fällige Abrufe nach. **Synchronisieren** startet eine zusätzliche Abfrage. Status und Fehler stehen unter Konten. Nach Ablauf erneut verbinden. **Trennen** beendet die gewählte Sitzung und entfernt die Abrufdaten der Verbindung. Bereits übernommene Buchungen bleiben im gemeinsamen Finanzstand erhalten.
+The server checks every 15 minutes whether eight hours have elapsed since the last attempt. It also checks at startup. Manual sync runs an additional request and reports successful accounts out of all active accounts. Expired consent counts as a failure. Excluded accounts do not count. Check account management for errors and reconnect after consent expires.
 
-## CSV-Export
+The initial request defaults to one year. Subsequent requests overlap by 14 days. In bank settings, choose 90 days, 180 days or 1, 2, 3 or 5 calendar years. Saving the default affects future connections across the installation, even before you connect the first bank. SQLite stores this setting encrypted.
 
-Unter **Einstellungen** lassen sich bestehende Umsätze als CSV mit Kontospalte exportieren. Frühere lokale Konten und Buchungen bleiben erhalten. Kategorien und Vertragszuordnungen lassen sich weiterhin bearbeiten.
+To fetch earlier transactions for an existing account, select the range and account and request a historical import. This one-time request leaves the default unchanged. Piepen merges pages by transaction identifier and reports the number of additions and the earliest stored date. Shorter ranges retain older data. A successful response does not guarantee complete history.
 
-## Bankhistorie
+### Manage accounts
 
-Unter **Einstellungen → Bankanbindung** stehen 90 Tage, 180 Tage sowie 1, 2, 3 und 5 Kalenderjahre zur Auswahl. **Als Standard speichern** legt den Erstabruf neuer Konten für die gesamte Installation fest. Die Einstellung ist auch vor der ersten Bankverbindung verfügbar und wird verschlüsselt in SQLite gesichert.
+Open account management from the overview or settings. Savings accounts form a separate group. Other accounts, including credit cards, appear with checking accounts. Changing the group preserves names and balances.
 
-Für ein bestehendes Konto den Zeitraum und das Konto wählen und **Historische Buchungen nachladen** drücken. Die einmalige Abfrage läuft vom gewählten Startdatum bis heute, ohne den Standard zu ändern. Piepen führt die gelieferten Seiten nach Buchungskennung zusammen und zeigt die Anzahl neuer Buchungen sowie das älteste gespeicherte Buchungsdatum. Bei einem kürzeren Zeitraum bleiben ältere Daten erhalten. Banken können die verfügbare Historie und die Anzahl der Abrufe begrenzen. Auch ein erfolgreicher Abruf garantiert keine vollständige Historie.
+- **Reorder accounts.** Choose the sort action. Drag the handle on the right or select a position on the left. Each group has its own order. Save to apply it across devices or close the dialog to discard the changes.
+- **Remove an account.** This removes its transactions from the financial overview and excludes the account from future imports. Bank consent stays active. Reactivate it in the excluded accounts section to fetch available history on the next sync.
+- **Disconnect a bank.** This ends the selected session and removes its cached bank data. Previously imported transactions remain in the shared financial records.
 
-## Analyse
+## Using Piepen
 
-Unter **Buchungen → Kategorien** lassen sich Haupt- und Unterkategorien mit Farbe und Symbol anlegen. Gelernte Regeln gelten auch rückwirkend für automatisch kategorisierte Buchungen. Der Filter einer Hauptkategorie umfasst ihre Unterkategorien.
+| Tab | What you can do |
+| --- | --- |
+| Overview | Check available income, open statistics and view transactions for a single account or an entire group. |
+| Transactions | Search and filter transactions, correct categories and review possible transfers. |
+| Contracts | Review recurring income and expenses by frequency or check the next 90 days in the calendar. |
+| Analysis | Explore balances, spending categories and forecasts. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
 
-Unter **Konten** gibt es Girokonto und Sparkonto. Bestehende Tagesgeldkonten werden als Sparkonto geführt, alle übrigen Konten einschließlich Kreditkarten als Girokonto. Namen und Salden bleiben erhalten.
+The profile icon opens settings. Choose the income period and search categories under analysis settings. Manage accounts and history under banking. Open devices and security for passkeys, notifications and backups. You can also export existing transactions to CSV with an account column.
 
-Unter **Analysen → Prognose** kannst du das Gesamtvermögen oder ein einzelnes Konto für 30, 60 oder 90 Tage prüfen. Piepen zeigt den niedrigsten erwarteten Stand und meldet, wann der Saldo unter null fällt. Künftige interne Umbuchungen sind nicht eingeplant.
+### Categories and internal transfers
 
-### Verfügbare Einnahmen
+Piepen checks the counterparty and payment reference. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to personal care. Create categories and subcategories with colors and symbols. Filtering a parent includes its children.
 
-Unter **Einstellungen → Verfügbare Einnahmen** bestimmst du den Zeitraum. **Bis zum 1. des Monats** beginnt am ersten Kalendertag des aktuellen Monats. **Bis zur Gehaltszahlung** beginnt am Tag des letzten gebuchten Gehaltseingangs und reicht bis zum Tag vor dem nächsten erwarteten Gehalt. Ohne erkannte Serie schätzt Piepen den nächsten Termin einen Monat nach dem Eingang. Fehlt der Eingang am erwarteten Termin, zeigt Piepen „Gehalt ausstehend“. Der Zeitraum wechselt erst mit der Buchung.
+When correcting a category, Piepen learns the normalized counterparty name across accounts by default. Clear the learning checkbox for a one-off correction. Learned rules also apply to older automatically classified transactions. An explicit transaction category takes priority.
 
-Die Statistik zählt gebuchte und erwartete Einnahmen im Zeitraum zusammen und zieht gebuchte Ausgaben, erwartete Abbuchungen und geschätzte Alltagsausgaben ab. **Erwartete Zahlungen** listet die erkannten und manuell geplanten Vertragstermine mit Betrag und Datum auf. Heute fällige, noch offene Zahlungen zählen mit. Die Alltagsschätzung beginnt morgen. Bei der Gehaltseinstellung gehört das nächste Gehalt bereits zum Folgezeitraum. Interne Umbuchungen und frühere Guthaben bleiben außen vor. Der separate Monatssaldo zeigt nur gebuchte Umsätze des Kalendermonats.
+An internal transfer requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Ambiguous pairs appear for review. Each entry can belong to at most one pair. Exclude an incorrect match or set the transfer category manually.
 
-### Verträge
+### Available income
 
-Unter **Verträge → Vertrag hinzufügen** lassen sich Ausgaben und Einnahmen auch ohne bisherige Buchung planen. Wähle Konto, Zahlungspartner, Betrag, ersten Termin und Intervall. Für eine Gehaltszahlung wähle **Einnahme** und die Vertragskategorie **Gehalt**. Sie erzeugt keine Umsätze und verändert den aktuellen Saldo nicht.
+Choose the period in settings.
 
-Piepen gruppiert nach normalisiertem Partnernamen, Konto und Zahlungsrichtung. Verwende den Partnernamen aus der Bankbuchung und bei Bedarf einen separaten Anzeigenamen. Pro Kombination gibt es eine Serie. Bereits bis zu vier Tage früher gebuchte Zahlungen überspringen den anstehenden manuellen Termin. Ein Vertrag lässt sich durch Antippen bearbeiten. Bei erkannten Serien bleiben Zahlungspartner, Richtung und Konto an die Buchungen gebunden. Der Anzeigename, die Vertragskategorie, das Intervall, der Tag und der Planbetrag lassen sich anpassen. Manuell angelegte Verträge können auch wieder gelöscht werden.
+- **Calendar month** starts on the first day of the current month and ends on the last.
+- **Pay cycle** starts on the last booked payday and ends the day before the next expected salary. Without an established series, Piepen estimates the next payday one month after the deposit. If the salary is late, the period only resets when it arrives.
 
-**Vertragsende** ist der letzte Tag, an dem Piepen eine Zahlung einplant. Trage beim Bearbeiten eines Vertrags ein vergangenes oder zukünftiges Datum ein und speichere. Unter **Verträge → Gekündigt** findest du alle Verträge mit Enddatum. Serien ohne weitere Termine bleiben unter **Keine weiteren Zahlungen** bearbeitbar. Mit **Kündigung zurücknehmen** und **Speichern** entfernst du das Enddatum. Die Einstellung ändert nur die Planung in Piepen. Die Buchungshistorie bleibt erhalten.
+Statistics adds booked and expected income, then subtracts booked expenses, expected debits and estimated everyday spending. Expand expected payments to see the individual amounts and dates. Outstanding payments due today count. Everyday estimates start tomorrow. The next salary belongs to the next pay cycle. Earlier balances and internal transfers are excluded.
 
-### Tagesprognose
+The estimate covers all accounts and can be negative. An individual checking account may have less money available. The separate monthly result includes only booked transactions for that calendar month and shows transfers separately.
 
-Die Seite Analysen zeigt neben dem Verlauf den gesamten gewählten Zukunftszeitraum. Unter **Analysen → Prognose** kannst du mit dem Finger oder der Maus über das Diagramm fahren. Mit der Tastatur funktionieren Pfeiltasten, Pos1 und Ende. Der Zahlungskalender zeigt wochenweise den Tagesendsaldo. Öffne einen Tag für die Einzelposten. Rot und Grün markieren regelmäßige Ausgaben und Einnahmen, der violette Ring den niedrigsten Tagesstand. Zahlungen am selben Tag werden im Diagramm saldiert.
+### Recurring payments
 
-- **Fixkosten** berücksichtigt nur regelmäßige Ein- und Auszahlungen am erwarteten Termin.
-- **Realistisch** ergänzt die geschätzten Alltagsausgaben je Kategorie. Diese Ansicht gilt auch für die Analysen und den freien Betrag bis zum Gehalt.
-- **Vorsichtig** erhöht die Alltagsschätzung je nach Schwankung der Wochenbeträge um 15 bis 60 Prozent. Bei kurzer Historie oder fehlendem Vergleichswert gelten 45 Prozent. Die Schattierung zeigt die Spanne zwischen entsprechend niedrigeren und höheren Alltagsausgaben. Sie gibt keine Eintrittswahrscheinlichkeit an.
+Piepen groups transactions by normalized counterparty, account and direction. It looks for intervals of 1, 2, 3, 6 or 12 months with four days of tolerance. Amount changes over 15% require three regular dates or manual confirmation. Two similar purchases in everyday spending categories generally need a subscription indicator. Review, confirm, edit or reject detected series. Irregular suggestions enter the forecast only after confirmation.
 
-Piepen nutzt bis zu 90 Tage Buchungen. Nach sechs Wochen erhalten neuere Ausgaben mehr Gewicht (Halbwertszeit 45 Tage). Vier ähnliche Einkaufstermine einer Kategorie im Abstand von sieben oder 14 Tagen können einen eigenen Rhythmus ergeben. Bei mindestens vier Einkaufstagen und vier Wochen Historie fließen sonst Wochentage ein. Mit mindestens drei Gehaltseingängen und acht Wochen Historie kann zusätzlich die Woche nach dem Gehalt berücksichtigt werden. Bei wenig Daten bleibt die Schätzung gleichmäßig. Einmalige Ausgaben können trotz Begrenzung der Wochenwerte die Prognose verzerren.
+You can also add a contract before the first payment. Choose the account, counterparty, direction, amount, first date and interval. For a salary, choose income and the salary category. Use the bank's counterparty name for matching and a separate display name if needed. Each combination supports one series. A booking up to four days early can satisfy a scheduled manual payment. Planning creates no transactions and leaves the current balance unchanged.
 
-### Prognosevergleich
+For detected series, the matching account, direction and counterparty come from the original transactions. You can change the display name, category, interval, due day and planned amount. Forecasts use the latest amount unless overridden. Price increases of at least one cent reflect actual debits and may include variable charges. You can delete manually created contracts.
 
-Der laufende Server hält pro Berliner Kalendertag die letzte realistische Gesamtprognose für 1, 7, 30, 60 und 90 Tage fest. Er prüft dies stündlich und aktualisiert den heutigen Eintrag beim Speichern. Das Archiv gehört zu den verschlüsselten Finanzdaten und deren Backups. Es umfasst heute und bis zu 90 vergangene Tage. Bei geänderter Kontenzusammensetzung beginnt der Vergleich neu. Im lokalen Einzeldateimodus entstehen Einträge nur beim Speichern. Die Demo speichert keine Historie.
+The optional end date is the **last day a payment may be due**. Set a past or future date to stop forecasting later payments. The cancellation filter lists dated contracts. Contracts without future payments remain editable. Clear the cancellation and save to resume planning. This only changes Piepen's projections and preserves transaction history.
 
-Unter **Analysen → Prognose → Prognosevergleich** stehen die damaligen Schätzungen dem aktuell bekannten Gesamtsaldo gegenüber. Noch ausstehende Buchungen können die Differenz im Tagesverlauf ändern. Ab 21 abgeschlossenen Tagesvergleichen korrigiert Piepen wiederholte Abweichungen je Kategorie um höchstens 20 Prozent. Mindestens zwei eindeutige Terminvergleiche können den geschätzten Abbuchungstag um bis zu vier Tage verschieben. Ein manuell gewählter Tag hat Vorrang.
+### Daily forecast
 
-Unter **Analysen → Prognose → Prognosevergleich → Rückrechnung** zeigt Piepen Ausgaben ohne konkrete Kategorie und vergleicht den heutigen Gesamtsaldo mit einer rückgerechneten 30-Tage-Prognose. Dafür werden nur frühere Umsätze mit den heutigen Regeln ausgewertet. Der Startsaldo wird aus dem aktuellen Gesamtsaldo und den Buchungen rekonstruiert. Die Trefferzahl prüft Zahlungspartner, Konto, Richtung und Termin mit vier Tagen Toleranz. Betragsabweichungen wirken sich auf den Saldo aus. Zwei ähnliche Einkäufe im Abstand eines Monats reichen bei Lebensmitteln, Shopping, Gastronomie und Mobilität ohne Abo-Hinweis nicht mehr zur automatischen Vertragserkennung.
+Forecast all accounts or one account for 30, 60 or 90 days. Piepen identifies the lowest balance and the first day below zero. Future internal transfers are excluded. Explore the chart by touch, mouse, arrow keys, Home or End. Open a day in the weekly calendar for itemized payments. Red and green mark recurring debits and credits. A purple ring marks the lowest daily balance. The chart nets payments on the same day.
 
-- Kategorien basieren auf Name und Verwendungszweck. Piepen erkennt zum Beispiel „Imbiss“ als Essen & Trinken, „Baeckerei“ als Lebensmittel und „Friseure“ als Körperpflege. Die Regeln gelten auch für vorhandene Buchungen mit automatischer Zuordnung. Beim Bearbeiten einer Kategorie lernt die App standardmäßig den normalisierten Partnernamen über Konten hinweg. Für eine Ausnahme das Häkchen entfernen. Eine explizite Buchungskategorie hat Vorrang.
-- Interne Umbuchungen benötigen unterschiedlich zugeordnete Konten, entgegengesetzte identische Beträge, höchstens vier Tage Abstand und einen Hinweis wie Gegen-IBAN, Buchungstext oder gleichen Namen am selben Tag. Fehlt ein eindeutiger Hinweis, erscheint unter **Buchungen** ein Vorschlag zur Prüfung. Die App paart jede Seite höchstens einmal. Unter Buchungen kann die Zuordnung ausgeschlossen oder die Kategorie Umbuchung gewählt werden.
-- Pro Partner, Konto und Richtung erkennt die App Serien im Abstand von 1, 2, 3, 6 oder 12 Monaten mit vier Tagen Toleranz. Betragsabweichungen über 15 Prozent benötigen drei regelmäßige Termine oder eine manuelle Zuordnung. Erhöhungen sind Hinweise auf höhere Abbuchungen und können auch durch variable Kosten entstehen.
-- Unter **Verträge** lassen sich Serien bestätigen, ablehnen und bearbeiten. Unregelmäßige Vorschläge werden erst nach Bestätigung eingeplant. Die Prognose verwendet den letzten Betrag oder den eingetragenen Planbetrag. Ein optionaler Fälligkeitstag ändert nur die Planung. Erhöhungen ab einem Cent beziehen sich weiterhin auf die tatsächlichen Abbuchungen. Sonstige Ausgaben beziehen sich auf höchstens 90 Tage. Ab vier vollständigen Wochen werden außergewöhnliche Wochen auf das Doppelte des mittleren Wochenwerts begrenzt. Ist dieser null, werden dafür mindestens drei Wochen mit Ausgaben benötigt. Kurze Datenreihen können die Schätzung verzerren.
-- „Verfügbare Einnahmen“ ist eine Schätzung über alle Konten. Die Deckung eines einzelnen Girokontos kann abweichen.
+- **Fixed** uses recurring payments on their expected dates.
+- **Realistic** also estimates everyday expenses by category. The overview and available income use this model.
+- **Cautious** raises everyday estimates by 15–60% according to weekly variation, with a 45% fallback for limited history. The shaded range illustrates higher and lower spending scenarios. It does not represent a probability.
 
-## Lizenz
+The model uses up to 90 days of history. After six weeks, recent spending receives greater weight with a 45-day half-life. Four similar purchase dates spaced 7 or 14 days apart can establish a pattern. Otherwise, at least four spending days and four weeks of history allow weekday weighting. Three salary deposits and eight weeks of history allow adjustments for the week after payday.
 
-Für Piepen ist noch keine Open-Source-Lizenz festgelegt.
+With little history the model spreads spending evenly. After four full weeks, the model caps unusually expensive weeks at twice the median weekly amount. If the median is zero, it needs at least three weeks with spending to estimate a cap. One-off expenses and short histories can still distort results.
+
+### Forecast accuracy
+
+The server keeps the latest realistic total forecast for 1, 7, 30, 60 and 90 days ahead per Berlin calendar day. It checks hourly and updates today's snapshot on save. The encrypted archive includes today and up to 90 previous days and is part of backups. Changing the account set restarts comparisons. Standalone mode records snapshots only on save. The demo keeps no history.
+
+Compare earlier projections with the current total balance in forecast analysis. Pending transactions can change the difference during the day. After 21 completed daily comparisons, Piepen can correct recurring category errors by up to 20%. At least two unambiguous date comparisons can shift a due date by up to four days. A manually chosen day takes priority.
+
+The 30-day backtest highlights uncategorized spending and reruns the current rules using only earlier transactions. It reconstructs the starting balance from today's total and recent activity. Matches require the same counterparty, account and direction within four days. Amount differences affect the balance comparison.
+
+## Device sync and notifications
+
+SQLite stores financial data, bank connections, passkey registrations and push subscriptions in separate encrypted records. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
+
+Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms stay intact during background refreshes. If two devices edit the same version, the first save wins. Piepen reloads the saved version and asks you to repeat the rejected change.
+
+Push notifications cover higher contract debits and unusually large individual expenses from the past seven days. With at least three earlier payments to the same counterparty in 90 days, the threshold is three times the median with a €50 minimum. Otherwise it is €300. Transfers and recurring charges are excluded from the outlier check. The initial import sends no alerts. Messages omit merchant names and amounts. Subscriptions persist after sign-out. Disable push and sign out before handing a device to someone else.
+
+## Encrypted backups and recovery
+
+Piepen encrypts payloads using AES-256-GCM and derives separate record and backup keys from `FM_KEY`. **Recovery requires the original `FM_KEY`.** Store it separately from your backups. Protect `.env` and private PEM files.
+
+- At startup and hourly, the server checks for a backup for the current UTC day. After the first personal dataset exists, it keeps 30 automatic daily backups in the data directory's `backups` folder.
+- Download a manual `.fmb` backup under devices and security. Manual backups also remain on the server until removed separately. Keep an off-server copy.
+- Backups include bank connections, passkey registrations and push subscriptions. They exclude `.env`, the bank PEM and active browser sessions. Renew expired bank consent after recovery.
+
+### Native restore
+
+Use the original key in `.env` and an empty destination directory.
+
+```sh
+node restore.mjs backup.fmb restored
+```
+
+Verify the restored data, stop the server, set `FM_DATA` to the new directory in `.env` and restart the server.
+
+### Docker restore
+
+Use a **new Compose project with an empty volume** and the original key. Put the backup in `secrets/backup.fmb`. Keep the old volume until recovery is verified.
+
+```sh
+docker compose build
+docker compose run --rm piepen node restore.mjs /run/secrets/backup.fmb /data
+docker compose up -d
+```
+
+## Development
+
+Run `node --test` for tests using temporary data and simulated services. Run `node build.mjs` to regenerate the standalone `Piepen.html` after frontend changes. Write code comments, commit messages and README updates in English. Keep the interface in German.
+
+## License
+
+No open-source license has been selected yet.
