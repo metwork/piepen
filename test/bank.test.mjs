@@ -319,7 +319,7 @@ test('Historie pro Konto zusammenführen, Fehler und doppelte Abrufe ohne Datenv
     const q = url.searchParams
     const next = q.get('continuation_key')
     if (next && broken) throw Error('offline')
-    const history = q.get('date_from') === historyStart(q.get('date_to'), '5y')
+    const history = q.has('date_to') && q.get('date_from') === historyStart(q.get('date_to'), '5y')
     return {
       transactions: [
         {
@@ -335,7 +335,7 @@ test('Historie pro Konto zusammenführen, Fehler und doppelte Abrufe ohne Datenv
   const service = banking(api, store, '', () => '180d')
   await service.sync()
   assert.equal(requests.length, 2)
-  const now = requests[0].searchParams.get('date_to')
+  const now = store.data.accounts[0].syncThrough
   assert.equal(requests[0].searchParams.get('date_from'), day(now, -180))
   assert.equal(store.data.accounts[0].rows.length, 2)
   assert.ok(!JSON.stringify(service.snapshot().links).includes('private'))

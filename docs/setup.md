@@ -47,7 +47,7 @@ Piepen uses the [Account Information API](https://enablebanking.com/docs/api/ref
 4. For a fresh native installation without an existing `.env`, you can use `node scripts/setup.mjs` instead of `node scripts/init.mjs`. It prompts for the application ID, PEM path and optional HTTPS origin, then creates the configuration with a new access token and encryption key.
 5. Restart the server or recreate the Compose container. Sign in, open account management, choose a country and bank, then authorize access.
 
-The bank controls which accounts and cards are accessible, how much history it returns, request limits and consent expiration. Piepen imports booked EUR transactions only. It prefers a booked balance. A fallback balance may include pending transactions or a credit line. Check it against your bank.
+The bank controls which accounts and cards are accessible, how much history it returns, request limits and consent expiration. Regular sync requests all transaction statuses without an upper date limit. It imports booked EUR transactions and keeps a separate snapshot of pending entries (PDNG) and holds (HOLD). History backfills still request BOOK only. Open **Konten → account** to check the last live request, raw status counts, skipped entries and the last positive observation. Zero results do not prove lack of support. Compare with a known outstanding authorization in the banking app. It prefers a booked balance. A fallback balance may include pending transactions or a credit line. Check it against your bank.
 
 ### Synchronization and history
 

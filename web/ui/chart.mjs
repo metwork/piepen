@@ -132,13 +132,15 @@ export function dayItems(p) {
           ' <small>' +
           (i >= p.events.length
             ? 'geschätzt'
-            : r.overdue
-              ? 'überfällig · ' + date(r.date)
-              : r.date === app.today
-                ? 'heute fällig'
-                : r.salary
-                  ? 'Gehalt'
-                  : 'regelmäßig') +
+            : r.pending
+              ? 'vorgemerkt'
+              : r.overdue
+                ? 'überfällig · ' + date(r.date)
+                : r.date === app.today
+                  ? 'heute fällig'
+                  : r.salary
+                    ? 'Gehalt'
+                    : 'regelmäßig') +
           '</small></span><b class="' +
           (r.amount > 0 ? 'green' : '') +
           '">' +

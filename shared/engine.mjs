@@ -350,6 +350,43 @@ function mergeLabels(s) {
     if (meta.parent) meta.parent = parentOf(s, meta.parent) || meta.parent
   s.shopSchema = 3
 }
+function personKey(name) {
+  const words =
+    String(name || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .match(/\p{L}+/gu) || []
+  return words.length >= 2 &&
+    !words.some((w) =>
+      [
+        'bank',
+        'gmbh',
+        'ag',
+        'paypal',
+        'visa',
+        'se',
+        'revolut',
+        'top',
+        'transfer',
+        'umbuchung',
+      ].includes(w),
+    )
+    ? words.sort().join(' ')
+    : ''
+}
+
+function ownerEvidence(s) {
+  const names = new Set((s.ownerNames || []).map(personKey).filter(Boolean))
+  const ids = new Map()
+  for (const a of s.accounts || []) if (a.own) ids.set(a.own, a.id)
+  for (const r of s.rows) if (r.own) ids.set(r.own, r.account)
+  const linked = (r) => r.peer && ids.has(r.peer) && ids.get(r.peer) !== r.account
+  for (const r of s.rows)
+    if (linked(r) && !r.noTransfer && personKey(r.name)) names.add(personKey(r.name))
+  const matches = (r) => !r.noTransfer && (linked(r) || names.has(personKey(r.name)))
+  return { matches, names }
+}
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
   s.balance = s.accounts.reduce((v, a) => v + a.balance, 0)
@@ -370,6 +407,7 @@ export function prepare(s) {
       pos.get(r.amount).push(r)
     }
   }
+  const owner = ownerEvidence(s)
   const possible = [],
     pairs = [],
     seen = new Set()
@@ -388,7 +426,14 @@ export function prepare(s) {
         /umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test(
           [r.name, r.note, p.name, p.note].join(' '),
         )
-      if (linked || hint || r.transfer || p.transfer || (key(r) === key(p) && gap === 0))
+      if (
+        linked ||
+        (owner.matches(r) && owner.matches(p)) ||
+        hint ||
+        r.transfer ||
+        p.transfer ||
+        (key(r) === key(p) && gap === 0)
+      )
         pairs.push({
           r,
           p,
@@ -401,7 +446,14 @@ export function prepare(s) {
     p.transfer = r.transfer = true
     seen.add(p)
     seen.add(r)
+    // Only selected transfer pairs supply aliases. Never infer ownership from a surname alone.
+    const name = personKey(r.name)
+    if (name && name === personKey(p.name)) owner.names.add(name)
+    if ((r.peer && r.peer === p.own) || (p.peer && p.peer === r.own)) {
+      for (const item of [r, p]) if (personKey(item.name)) owner.names.add(personKey(item.name))
+    }
   }
+  Object.defineProperty(s, 'ownerMatch', { configurable: true, value: owner.matches })
   // Derived references stay out of JSON and backups.
   Object.defineProperty(s, 'possible', {
     configurable: true,
@@ -697,9 +749,10 @@ function dueDate(nominal, shift, direction) {
 export function contracts(
   s,
   today,
-  { includeEnded = false, includeToday = false, retainFrom = null } = {},
+  { includeEnded = false, includeToday = false, retainFrom = null, ownerReview = null } = {},
 ) {
   const cutoff = retainFrom ? day(retainFrom, -1) : includeToday ? day(today, -1) : today
+  const ownerMatch = s.ownerMatch || ownerEvidence(s).matches
   const groups = contractGroups(s, today)
   const list = []
   for (const [id, rows] of groups) {
@@ -792,6 +845,11 @@ export function contracts(
         : salary && rows.length
           ? salaryEstimate(rows)
           : last.amount
+    // Never delete bookings or override an explicitly confirmed schedule.
+    if (!manual && !source && !last.contractId && ownerMatch(last)) {
+      ownerReview?.push({ ...last, id, rows, interval, dom, uncertain: true, possibleOwner: true })
+      continue
+    }
     list.push({
       ...last,
       name:
@@ -1007,11 +1065,64 @@ export function payments(s, today, end, series = paymentContracts(s, today)) {
   }
   return events.sort((a, b) => a.date.localeCompare(b.date))
 }
+export function pendingRows(s) {
+  return (s.accounts || [])
+    .flatMap((a) => a.pending || [])
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+// Reserve each occurrence at most once, even for parallel equal subscriptions.
+export function scheduledPayments(s, today, end, series = paymentContracts(s, today)) {
+  const events = payments(s, today, end, series)
+  const matched = new Set()
+  const pending = []
+  for (const r of pendingRows(s)) {
+    const date = r.date < today ? today : r.date
+    if (date > end) continue
+    const name = partnerName(r, s)
+    const match = events
+      .filter((e) => {
+        if (
+          matched.has(e) ||
+          e.account !== r.account ||
+          e.amount !== r.amount ||
+          Math.abs(distance(date, e.date)) > 4
+        )
+          return false
+        const source = e.rows[0] || s.plans?.[e.id]?.source || e
+        return (
+          name &&
+          r.name !== 'Bankbuchung' &&
+          name === partnerName(source, s) &&
+          (!purpose(source) || !purpose(r) || purpose(source) === purpose(r))
+        )
+      })
+      .sort((a, b) => Math.abs(distance(date, a.date)) - Math.abs(distance(date, b.date)))[0]
+    if (match) matched.add(match)
+    pending.push({
+      ...r,
+      date,
+      originalDate: r.date,
+      matchedContract: match?.id,
+      cat: match?.cat || category(r, s),
+    })
+  }
+  return [...events.filter((e) => !matched.has(e)), ...pending].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  )
+}
 export function forecast(s, today, n, mode = 'real', startOfPeriod = paymentStart(s, today)) {
   // Keep historical contract charges out of estimated daily spending even after cancellation.
   const series = paymentContracts(s, today, startOfPeriod)
   const schedule = new Map()
-  for (const event of payments(s, today, day(today, n), series)) {
+  const included = new Set(
+    (s.accounts || [])
+      .filter((a) => ['ITAV', 'CLAV', 'XPCD'].includes(a.balanceType))
+      .map((a) => a.id),
+  )
+  for (const event of scheduledPayments(s, today, day(today, n), series)) {
+    // Available/expected balances may already include holds.
+    if (event.pending && included.has(event.account)) continue
     if (event.excluded) continue
     const bucket = event.date <= today ? day(today, 1) : event.date
     if (!schedule.has(bucket)) schedule.set(bucket, [])
@@ -1105,7 +1216,7 @@ export function available(s, today) {
   const income = sum(booked.filter((r) => r.amount > 0))
   const spent = 0 - sum(booked.filter((r) => r.amount < 0))
   const days = Math.max(0, distance(date, today))
-  const scheduled = payments(s, today, day(date, -1), paymentContracts(s, today, start))
+  const scheduled = scheduledPayments(s, today, day(date, -1), paymentContracts(s, today, start))
   const expected = scheduled.filter((r) => !r.excluded)
   const excluded = scheduled.filter((r) => r.excluded)
   const incoming = sum(expected.filter((r) => r.amount > 0))
@@ -1133,7 +1244,11 @@ export function review(s, today) {
   const result = { count: spending.length, open, comparison: null }
   const history = s.rows.filter((r) => r.date <= cutoff).map((r) => ({ ...r }))
   if (!history.some((r) => r.date <= day(cutoff, -29))) return result
-  const past = prepare({ ...s, rows: history })
+  const past = prepare({
+    ...s,
+    accounts: s.accounts.map((a) => ({ ...a, pending: [] })),
+    rows: history,
+  })
   past.balance = s.balance - sum(recent)
   const { points, days } = forecast(past, cutoff, 30)
   if (days < 30) return result
@@ -1295,6 +1410,7 @@ export function projected(s, id = '') {
   return {
     ...s,
     accounts: [account],
+    ownerMatch: s.ownerMatch,
     balance: account.balance,
     rows: s.rows.filter((r) => r.account === id),
   }
@@ -1304,7 +1420,9 @@ export function coverage(balance, points) {
   return { low, first: balance < 0 ? { balance } : points.find((p) => p.balance < 0) }
 }
 export function irregular(s, today, active) {
-  const covered = new Set(active.flatMap((c) => c.rows))
+  const review = []
+  contracts(s, today, { ownerReview: review, retainFrom: paymentStart(s, today) })
+  const covered = new Set([...active, ...review].flatMap((c) => c.rows))
   const groups = new Map(active.map((c) => [c.id, null]))
   for (const r of s.rows) {
     if (covered.has(r) || r.contractId) continue
@@ -1320,7 +1438,7 @@ export function irregular(s, today, active) {
     if (!groups.has(k)) groups.set(k, [])
     groups.get(k).push(r)
   }
-  const possible = []
+  const possible = review
   for (const [id, rows] of groups) {
     if (!rows || rows.length < 3) continue
     rows.sort((a, b) => b.date.localeCompare(a.date))
@@ -1363,7 +1481,7 @@ export function statementGroups(s, active, posted, expected, excluded) {
     'Sparen & Anlegen',
     'Sonstige Ausgaben',
     'Nicht berücksichtigt',
-  ].map((name) => ({ name, booked: [], expected: [] }))
+  ].map((name) => ({ name, booked: [], pending: [], expected: [] }))
   for (const r of posted) {
     const c = fixed.get(r)
     const index = r.transfer
@@ -1377,7 +1495,11 @@ export function statementGroups(s, active, posted, expected, excluded) {
             : 3
     groups[index].booked.push(r)
   }
-  for (const r of expected) groups[r.amount > 0 ? 0 : r.cat === 'Sparen' ? 2 : 1].expected.push(r)
+  for (const r of expected) {
+    const index =
+      r.amount > 0 ? 0 : r.cat === 'Sparen' ? 2 : r.pending && !r.matchedContract ? 3 : 1
+    groups[index][r.pending ? 'pending' : 'expected'].push(r)
+  }
   groups[4].expected.push(...excluded)
   return groups
 }

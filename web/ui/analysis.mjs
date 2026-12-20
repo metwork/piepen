@@ -3,7 +3,7 @@ import {
   available,
   coverage,
   day,
-  payments,
+  scheduledPayments,
   paymentStart,
   forecast,
   month,
@@ -80,7 +80,7 @@ export function overview() {
       'Anstehende Zahlungen',
       'Kalender',
       paymentRows(
-        payments(app.data, app.today, day(app.today, 90), app.active)
+        scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
           .filter((c) => !c.excluded && c.amount < 0)
           .slice(0, 5),
       ) || '<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>',
@@ -123,8 +123,10 @@ export function statistic() {
     (current ? 'disabled' : '') +
     '>›</button></div>'
   const groups = statementGroups(s, app.active, posted, v?.expected || [], v?.excluded || [])
-  const income = sum(groups[0].booked) + sum(groups[0].expected)
-  const spent = groups.slice(1, 4).reduce((n, g) => n - sum(g.booked) - sum(g.expected), 0)
+  const income = sum(groups[0].booked) + sum(groups[0].expected) + sum(groups[0].pending)
+  const spent = groups
+    .slice(1, 4)
+    .reduce((n, g) => n - sum(g.booked) - sum(g.expected) - sum(g.pending), 0)
   const bar = (label, n, cl) =>
     '<div class="bar ' +
     cl +
@@ -137,17 +139,21 @@ export function statistic() {
     '</b></div>'
   const section = (label, items, planned) =>
     items.length
-      ? '<h3 class="dayHead"><span>' +
+      ? '<details class="bookingStatus"><summary><span>' +
         label +
         '</span><b>' +
         fmt(sum(items)) +
-        '</b></h3>' +
-        (planned ? paymentRows(items) : rows(items))
+        '</b>' +
+        icon('down') +
+        '</summary>' +
+        (planned ? paymentRows(items) : rows(items)) +
+        '</details>'
       : ''
   const detail = groups
-    .map(({ name, booked, expected }, i) => {
-      const count = booked.length + expected.length
-      const label = i === 4 ? count + ' ausgeschlossen' : fmt(sum(booked) + sum(expected))
+    .map(({ name, booked, pending, expected }, i) => {
+      const count = booked.length + pending.length + expected.length
+      const label =
+        i === 4 ? count + ' ausgeschlossen' : fmt(sum(booked) + sum(pending) + sum(expected))
       const title = '<span>' + name + '</span><b>' + label + '</b>'
       if (!count) return '<div class="periodEmpty">' + title + '</div>'
       return (
@@ -155,8 +161,9 @@ export function statistic() {
         title +
         icon('down') +
         '</summary>' +
-        section(i === 4 ? 'Ausgeschlossene Termine' : 'Noch erwartet', expected, true) +
         section(i === 4 ? 'Interne Umbuchungen' : 'Bereits gebucht', booked, false) +
+        section('Vorgemerkt', pending, true) +
+        section(i === 4 ? 'Ausgeschlossene Termine' : 'Noch erwartet', expected, true) +
         '</details>'
       )
     })
@@ -218,7 +225,7 @@ export function projection() {
     .join('')
   const explanation =
     app.mode === 'fixed'
-      ? 'Nur regelmäßige Einnahmen und Ausgaben.'
+      ? 'Regelmäßige Zahlungen und Vormerkungen.'
       : (app.mode === 'safe'
           ? 'Geschätzte Ausgaben um ' + Math.round(spread * 100) + ' % erhöht. '
           : '') +
@@ -284,6 +291,11 @@ export function projection() {
     fmt(Math.abs(points.reduce((v, p) => v + p.variable, 0))) +
     '. ' +
     explanation +
+    (data.accounts.some(
+      (a) => a.pending?.length && ['ITAV', 'CLAV', 'XPCD'].includes(a.balanceType),
+    )
+      ? ' Bei Konten mit Ersatzsaldo gelten Vormerkungen in der Saldenprognose als bereits enthalten.'
+      : '') +
     ' Interne Umbuchungen sind nicht eingeplant.</p></section>' +
     (points[0].events.some((r) => r.date <= app.today)
       ? '<p>Der erste Prognosetag enthält auch überfällige und heute fällige Zahlungen.</p>'

@@ -195,7 +195,8 @@ export function settings() {
       ) +
       group(
         'Konten & Bank',
-        row('goto-konten', 'Konten', 'Konten', app.data.accounts.length) +
+        row('ownerSettings', 'Konten', 'Eigene Namen') +
+          row('goto-konten', 'Konten', 'Konten', app.data.accounts.length) +
           row(
             'bankSettings',
             'sync',

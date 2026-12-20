@@ -104,28 +104,44 @@ export async function download(api, a, old, today, range = '1y', historical = fa
   const syncThrough = historical && prior && prior < from ? prior : today
   const rows = new Map((old?.rows || []).map((r) => [r.bankId, r]))
   const transactions = [],
+    reservations = [],
     seen = new Set()
   let cursor
   do {
-    const q = new URLSearchParams({ date_from: from, date_to: today, transaction_status: 'BOOK' })
+    // An upper date bound can exclude authorizations with a future value date.
+    const q = new URLSearchParams({ date_from: from })
+    if (historical) {
+      q.set('date_to', today)
+      q.set('transaction_status', 'BOOK')
+    }
     if (cursor) q.set('continuation_key', cursor)
     const page = await api(url + '/transactions?' + q)
     transactions.push(...page.transactions.filter((t) => !t.status || t.status === 'BOOK'))
+    if (!historical)
+      reservations.push(...page.transactions.filter((t) => ['PDNG', 'HOLD'].includes(t.status)))
     cursor = page.continuation_key
     if (cursor && seen.has(cursor)) throw Error('Wiederholte Seite')
     seen.add(cursor)
   } while (cursor)
   const nextId = bankIds(old?.rows || [], transactions)
-  for (const t of transactions) {
-    const date = t.booking_date || t.value_date
-    if (!date || !['CRDT', 'DBIT'].includes(t.credit_debit_indicator))
+  const normalize = (t, pending = false) => {
+    const date = t.booking_date || t.value_date || t.transaction_date || (pending ? today : null)
+    if (
+      !date ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !['CRDT', 'DBIT'].includes(t.credit_debit_indicator)
+    )
       throw Error('Unvollständige Buchung')
     const debit = t.credit_debit_indicator === 'DBIT'
     const amount = Math.abs(euro(t.transaction_amount)) * (debit ? -1 : 1)
     const note = [t.remittance_information || ''].flat().join(' ').trim()
     const name = (debit ? t.creditor : t.debtor)?.name?.trim() || note || 'Bankbuchung'
     const peer = iban((debit ? t.creditor_account : t.debtor_account)?.iban)
-    const bankId = nextId(t, { date, amount, name, note })
+    const bankId = pending
+      ? t.entry_reference
+        ? digest(String(t.entry_reference))
+        : undefined
+      : nextId(t, { date, amount, name, note })
     const mcc = String(
       t.merchant_category_code ??
         t.mcc ??
@@ -133,7 +149,7 @@ export async function download(api, a, old, today, range = '1y', historical = fa
         rows.get(bankId)?.mcc ??
         '',
     )
-    rows.set(bankId, {
+    return {
       bankId,
       date,
       amount,
@@ -142,10 +158,45 @@ export async function download(api, a, old, today, range = '1y', historical = fa
       peer,
       own: a.own,
       ...(/^\d{4}$/.test(mcc) ? { mcc } : {}),
-    })
+    }
   }
+  for (const t of transactions) {
+    const row = normalize(t)
+    rows.set(row.bankId, row)
+  }
+  // Replace only after a complete fetch. Unreferenced identical holds may be distinct purchases.
+  const pending = [],
+    references = new Set()
+  let skipped = 0
+  if (historical)
+    pending.push(...(old?.pending || []).filter((r) => !r.bankId || !rows.has(r.bankId)))
+  for (const t of reservations) {
+    let row
+    try {
+      row = normalize(t, true)
+    } catch {
+      skipped++
+      continue
+    }
+    if (row.bankId && (rows.has(row.bankId) || references.has(row.bankId))) continue
+    references.add(row.bankId)
+    pending.push({ ...row, account: a.id, pending: true, status: t.status })
+  }
+  const updated = new Date().toISOString()
+  const pendingReport = historical
+    ? old?.pendingReport
+    : {
+        checked: updated,
+        lastSeen: reservations.length ? updated : old?.pendingReport?.lastSeen,
+        PDNG: reservations.filter((t) => t.status === 'PDNG').length,
+        HOLD: reservations.filter((t) => t.status === 'HOLD').length,
+        skipped,
+      }
   return {
     id: a.id,
+    own: a.own,
+    pending,
+    pendingReport,
     name: a.name,
     kind: a.kind,
     bank: true,
@@ -153,7 +204,7 @@ export async function download(api, a, old, today, range = '1y', historical = fa
     balance,
     balanceType: bal.balance_type,
     rows: [...rows.values()],
-    updated: new Date().toISOString(),
+    updated,
   }
 }
 export function banking(api, store, redirect, getRange = () => '1y') {

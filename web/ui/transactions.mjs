@@ -11,6 +11,7 @@ import {
   learn,
   parentOf,
   payments,
+  pendingRows,
   setPaymentExcluded,
   sum,
 } from '../../shared/engine.mjs'
@@ -57,12 +58,15 @@ export function rows(list, up = false, showDate = true) {
               paint(category(r, app.data)) +
               '"></i>' +
               esc(labelText(category(r, app.data)))) +
+          (r.pending ? ' · Vorgemerkt' : '') +
           (app.page === 'Buchungen' ? ' · ' + esc(account(r.account).name) : '') +
           (up && r.increase && app.page === 'Verträge' ? ' · Erhöhung um ' + fmt(r.increase) : '')
         return btn(
-          up
-            ? 'plan-' + app.active.findIndex((item) => item.id === r.id)
-            : 'edit-' + app.data.rows.indexOf(r),
+          r.pending
+            ? pendingAction(r)
+            : up
+              ? 'plan-' + app.active.findIndex((item) => item.id === r.id)
+              : 'edit-' + app.data.rows.indexOf(r),
           shopLine(r) +
             (c ? icon('repeat') : '') +
             '<small>' +
@@ -185,10 +189,10 @@ export function filtered() {
         )?.rows,
       )
     : null
-  const matches = app.data.rows.filter(
+  const matches = [...pendingRows(app.data), ...app.data.rows].filter(
     (r) =>
       (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) &&
-      (!app.reviewOnly || needsReview(r, app.data)) &&
+      (!app.reviewOnly || (!r.pending && needsReview(r, app.data))) &&
       (!app.accountFilter ||
         r.account === app.accountFilter ||
         app.accountFilter === kindKey(account(r.account))) &&
@@ -226,7 +230,13 @@ export function filtered() {
           btn('clearFilters', 'Filter zurücksetzen', 'link') +
           '</div>'
         : ''
-  return summary + ledger(matches)
+  const holds = matches.filter((r) => r.pending)
+  const booked = matches.filter((r) => !r.pending)
+  return (
+    summary +
+    (holds.length ? '<h3 class="dayHead">Vorgemerkt</h3>' + rows(holds) : '') +
+    (booked.length || !holds.length ? ledger(booked) : '')
+  )
 }
 
 function categoryHint(r) {
@@ -460,21 +470,57 @@ export function edit(i) {
 }
 
 // A skipped occurrence is reversible and never edits the underlying contract.
+function pendingAction(r) {
+  return (
+    'hold-' +
+    pendingRows(app.data).findIndex(
+      (p) =>
+        p.account === r.account &&
+        p.bankId === r.bankId &&
+        p.date === (r.originalDate || r.date) &&
+        p.amount === r.amount &&
+        p.name === r.name &&
+        p.note === r.note,
+    )
+  )
+}
+export function pendingDialog(index) {
+  const r = pendingRows(app.data)[index]
+  if (!r) return
+  modal(
+    'Vorgemerkt',
+    '<h3>' +
+      esc(r.name) +
+      '</h3><strong>' +
+      fmt(r.amount) +
+      '</strong><p>' +
+      esc(account(r.account).name) +
+      ' · ' +
+      date(r.date, { dateStyle: 'medium' }) +
+      ' · ' +
+      esc(labelText(category(r, app.data))) +
+      '</p><p>' +
+      esc(r.note || '') +
+      '</p><p>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich ändern. Nach der Buchung kannst du ihn bearbeiten.</p>',
+  )
+}
 export function paymentRows(items, showDate = true) {
   return items
     .map((r) => {
       const index = app.active.findIndex((c) => c.id === r.id)
-      const status = r.excluded
-        ? 'Ausgeschlossen'
-        : r.overdue
-          ? 'Überfällig'
-          : r.date === app.today
-            ? 'Heute fällig'
-            : 'Ausstehend'
+      const status = r.pending
+        ? 'Vorgemerkt'
+        : r.excluded
+          ? 'Ausgeschlossen'
+          : r.overdue
+            ? 'Überfällig'
+            : r.date === app.today
+              ? 'Heute fällig'
+              : 'Ausstehend'
       return (
         '<div class="paymentItem">' +
         btn(
-          'payment-' + index + '-' + r.date,
+          r.pending ? pendingAction(r) : 'payment-' + index + '-' + r.date,
           shopLine(r) +
             '<small class="' +
             (r.overdue && !r.excluded ? 'latePayment' : '') +

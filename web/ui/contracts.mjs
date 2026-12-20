@@ -2,7 +2,7 @@ import {
   category,
   cents,
   day,
-  payments,
+  scheduledPayments,
   paymentKey,
   irregular,
   setContract,
@@ -37,15 +37,17 @@ function contractLine(c) {
     shopLine(c) +
       '<small>' +
       esc(category(c, app.data)) +
-      (c.uncertain
-        ? ' · Vorschlag'
-        : c.next
-          ? (omitted
-              ? ' · Ausgeschlossen am '
-              : c.next < app.today
-                ? ' · Überfällig seit '
-                : ' · ') + date(c.next)
-          : '') +
+      (c.possibleOwner
+        ? ' · Mögliche Eigenzahlung'
+        : c.uncertain
+          ? ' · Vorschlag'
+          : c.next
+            ? (omitted
+                ? ' · Ausgeschlossen am '
+                : c.next < app.today
+                  ? ' · Überfällig seit '
+                  : ' · ') + date(c.next)
+            : '') +
       (c.variable ? ' · variabel' : '') +
       '</small>' +
       status +
@@ -74,7 +76,11 @@ export const contractFilters = {
 }
 export function contractPanel() {
   app.suggestions = irregular(app.data, app.today, app.active)
-  const pending = [...app.active.filter((c) => !c.manual), ...app.suggestions]
+  const pending = [
+    ...app.suggestions.filter((c) => c.possibleOwner),
+    ...app.active.filter((c) => !c.manual),
+    ...app.suggestions.filter((c) => !c.possibleOwner),
+  ]
   if (app.page === 'Prüfen')
     return (
       '<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>' +
@@ -82,7 +88,7 @@ export function contractPanel() {
       '</section>'
     )
   if (app.page === 'Kalender') {
-    const schedule = payments(app.data, app.today, day(app.today, 90), app.active)
+    const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
     const days = new Map()
     for (const item of schedule) {
       if (!days.has(item.date)) days.set(item.date, [])
@@ -130,20 +136,21 @@ export function contractPanel() {
           .join(' · '),
       )
     : ''
-  const upcoming = payments(app.data, app.today, day(app.today, 90), app.active)
+  const upcoming = scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
     .filter((c) => !c.excluded)
     .map((c) => c.date)
-  const calendar = app.active.some((c) => c.next)
-    ? summaryRow(
-        'Kalender',
-        'calendar',
-        'Vertragskalender',
-        !upcoming.length
-          ? 'Nächste 90 Tage'
-          : (upcoming[0] < app.today ? 'Überfällig seit ' : 'Nächster Termin am ') +
-              date(upcoming[0]),
-      )
-    : ''
+  const calendar =
+    upcoming.length || app.active.some((c) => c.next)
+      ? summaryRow(
+          'Kalender',
+          'calendar',
+          'Vertragskalender',
+          !upcoming.length
+            ? 'Nächste 90 Tage'
+            : (upcoming[0] < app.today ? 'Überfällig seit ' : 'Nächster Termin am ') +
+                date(upcoming[0]),
+        )
+      : ''
   const shown = app.active.filter(
     (c) =>
       app.contractFilter === 'all' ||
@@ -314,7 +321,10 @@ export function planForm(c) {
   if (plan.source) return manualForm(c)
   modal(
     c.uncertain ? 'Vertrag prüfen' : 'Vertrag bearbeiten',
-    '<p>' +
+    (c.possibleOwner
+      ? '<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>'
+      : '') +
+      '<p>' +
       esc(c.rows[0].name) +
       ' · ' +
       esc(account(c.account).name) +

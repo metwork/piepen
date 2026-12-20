@@ -4,6 +4,46 @@ import { app } from './state.mjs'
 import { api, loadBank, save } from './sync.mjs'
 import { accountGroups, placeAccount } from './account-order.mjs'
 
+export function ownerSettings() {
+  modal(
+    'Eigene Namen',
+    '<p>Piepen erkennt Namen aus Umbuchungen. Ergänze hier Schreibweisen aus deinen Kontoauszügen, jeweils mit Vor- und Nachnamen. Trenne mehrere Namen mit Komma.</p>' +
+      field(
+        'Kontoinhabernamen',
+        'names',
+        (app.data.ownerNames || []).join(', '),
+        'maxlength="500"',
+      ) +
+      '<p>Passende automatische Verträge findest du unter Verträge → Prüfen. Bestätigte Verträge bleiben erhalten.</p>',
+    (f) => {
+      app.data.ownerNames = [
+        ...new Set(
+          f.names
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        ),
+      ]
+      save('Eigene Namen gespeichert')
+    },
+  )
+}
+function reservationInfo(a) {
+  const report = a.pendingReport
+  if (!report) return ' · Vormerkungen noch nicht geprüft'
+  return (
+    ' · ' +
+    (a.pending || []).length +
+    ' vorgemerkt · PDNG ' +
+    report.PDNG +
+    ' / HOLD ' +
+    report.HOLD +
+    (report.skipped ? ' · ' + report.skipped + ' nicht importiert' : '') +
+    (report.lastSeen
+      ? ' · Zuletzt gemeldet am ' + new Date(report.lastSeen).toLocaleDateString('de-DE')
+      : ' · Bisher keine gemeldet')
+  )
+}
 let syncing = false
 export function syncAction() {
   if (!app.bankReady) return ''
@@ -65,6 +105,16 @@ export function accountForm(a) {
       '<label>Kontoart' +
       pick('kind', kinds, a.kind) +
       '</label>' +
+      (a.bank
+        ? '<h3>Vormerkungen</h3><p>' +
+          esc(reservationInfo(a).slice(3)) +
+          '</p>' +
+          (a.pendingReport
+            ? '<p>Geprüft am ' +
+              new Date(a.pendingReport.checked).toLocaleString('de-DE') +
+              '. PDNG und HOLD zählen vorläufige Meldungen der Bank. Eine Null lässt die Unterstützung offen.</p>'
+            : '')
+        : '') +
       btn('remove-' + a.id, 'Konto entfernen', 'danger'),
     (f) => {
       if (!f.name.trim()) throw Error('Bitte Kontoname eintragen.')
@@ -251,7 +301,17 @@ export function accountsPage() {
                     (a.bank
                       ? 'Bankabruf ' +
                         new Date(a.updated).toLocaleString('de-DE') +
-                        (['ITBD', 'CLBD'].includes(a.balanceType) ? '' : ' · Ersatzsaldo')
+                        (['ITBD', 'CLBD'].includes(a.balanceType) ? '' : ' · Ersatzsaldo') +
+                        esc(
+                          a.pendingReport
+                            ? ' · ' +
+                                (a.pending || []).length +
+                                ' vorgemerkt' +
+                                (a.pendingReport.lastSeen
+                                  ? ' · Vormerkungen gemeldet'
+                                  : ' · Bisher keine gemeldet')
+                            : ' · Vormerkungen ungeprüft',
+                        )
                       : app.demo
                         ? 'Demo'
                         : 'Lokaler Bestand') +

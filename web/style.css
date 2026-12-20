@@ -2478,10 +2478,10 @@ label .catPick > button {
   color: var(--accent);
   flex: none;
 }
-.periodBreakdown[open] summary svg {
+:is(.periodBreakdown, .bookingStatus)[open] > summary svg {
   transform: rotate(180deg);
 }
-.periodBreakdown[open] summary {
+:is(.periodBreakdown, .bookingStatus)[open] > summary {
   color: var(--accent);
 }
 .periodEmpty {
@@ -2716,4 +2716,15 @@ textarea[name='memo'] {
   .periodBreakdown summary {
     min-height: 56px;
   }
+}
+
+.bookingStatus > summary {
+  font-size: 0.9rem;
+  padding-inline: 8px;
+  color: var(--muted);
+}
+
+.accountEntry .acct small {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

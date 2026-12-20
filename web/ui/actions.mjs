@@ -3,6 +3,7 @@ import {
   account,
   accountForm,
   bankSettings,
+  ownerSettings,
   connect,
   sortAccounts,
   synchronize,
@@ -25,7 +26,14 @@ import {
 } from './settings.mjs'
 import { app, example, storage } from './state.mjs'
 import { api, loadBank, passkey, save, showLogin, unlock } from './sync.mjs'
-import { clearFilters, edit, paymentDialog, inspectPair, openExpenses } from './transactions.mjs'
+import {
+  clearFilters,
+  edit,
+  pendingDialog,
+  paymentDialog,
+  inspectPair,
+  openExpenses,
+} from './transactions.mjs'
 
 function changeMonth(step) {
   app.monthOffset = Math.min(0, app.monthOffset + step)
@@ -220,6 +228,7 @@ const actions = {
   trainModel: () => trainNow(),
   reviewModel: openModelReview,
   settings: () => settings(),
+  ownerSettings,
   bankSettings: () => bankSettings(),
   eye() {
     toggleAmounts()
@@ -235,6 +244,7 @@ const actionsWithArgument = {
     app.accountFilter = id
     showTransactions()
   },
+  hold: pendingDialog,
   payment: paymentDialog,
   historyMonth(index) {
     changeMonth(-Number(index))

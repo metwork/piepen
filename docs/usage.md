@@ -48,7 +48,13 @@ Choose the period in settings.
 - **Calendar month** starts on the first day of the current month and ends on the last.
 - **Pay cycle** starts on the last booked payday and ends the day before the next expected salary. Without an established series, Piepen estimates the next payday one month after the deposit. If the salary is late, the period only resets when it arrives.
 
-Available income is booked income plus unpaid recurring credits minus posted spending and unpaid recurring debits. It excludes estimated everyday spending, internal transfers and opening balances. The next salary belongs to the next pay cycle. Expand any nonempty subtotal to inspect booked transactions or individual scheduled payments.
+Available income includes booked cash flow, outstanding recurring payments and current bank reservations. Expand each nonempty group to inspect **Bereits gebucht**, **Vorgemerkt** and **Noch erwartet** separately. A reservation replaces one scheduled occurrence on the same account with the same amount, partner and compatible purpose within four days. The balance forecast assumes fallback available and expected balances already include holds. The monthly calculation uses transaction amounts independently of the reported balance.
+
+Each successful live sync replaces the previous reservation snapshot. A stable entry reference already present in booked history wins over a simultaneous hold. Banks that return overlapping records without a common reference can temporarily overstate expenses. Reservations never enter training or recurring payment detection.
+
+Use **Einstellungen → Eigene Namen** for additional full names. Piepen uses linked account identifiers and matched transfers to identify potential own payments. Unconfirmed recurring series matching an owner go to **Verträge → Prüfen** instead of the schedule. Confirm a real contract or reject the suggestion. An unmatched booking still counts.
+
+The available amount uses the selected period. It excludes estimated everyday spending, internal transfers and opening balances. The next salary belongs to the next pay cycle. Expand any nonempty subtotal to inspect booked transactions or individual scheduled payments.
 
 Unpaid dates remain overdue within the current period. The calendar retains each due date. The first future balance in the forecast includes payments already due. Select an occurrence to exclude just that date or restore it in the calendar or the excluded payments list. This does not cancel the contract or hide an actual booking. For a manually scheduled contract the posting must match the account, counterparty and direction, from four days before the due date until the next early payment window.
 

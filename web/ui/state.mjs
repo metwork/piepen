@@ -51,6 +51,17 @@ export function example() {
     { id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance + 18423 },
     { id: 'card', name: 'Visa', kind: 'Girokonto', balance: -18423 },
   ]
+  s.accounts[0].pending = [
+    {
+      name: 'Bistro am Markt',
+      account: 'main',
+      date: today,
+      amount: -1250,
+      pending: true,
+      status: 'PDNG',
+      mcc: '5812',
+    },
+  ]
   s.rows.find((r) => r.name === 'Amazon').account = 'card'
   s.rows.find((r) => r.name === 'Netflix').amount = -1699
   for (const [account, amount] of [
