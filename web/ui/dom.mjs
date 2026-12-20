@@ -19,8 +19,6 @@ const paths = {
   Analysen: 'M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z',
   list: 'M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12',
   calendar: 'M4 5h16v16H4z M4 10h16 M8 3v4M16 3v4',
-  profile:
-    'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 19q7-10 14 0',
   sort: 'M3 5h18M6 12h12M10 19h4',
   back: 'M15 5l-7 7 7 7',
   Übersicht: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -37,6 +35,7 @@ const paths = {
   out: 'M6 18 18 6M7 6h11v11',
   close: 'M6 6l12 12M6 18 18 6',
   eye: 'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  eyeOff: 'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 3l18 18',
   repeat: 'M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3',
 }
 export const icon = (k) =>

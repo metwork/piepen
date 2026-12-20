@@ -3,6 +3,8 @@ import {
   category,
   categoryInfo,
   cycleKey,
+  day,
+  dayGroups,
   expenseGroups,
   learn,
   parentOf,
@@ -19,6 +21,8 @@ import { save } from './sync.mjs'
 
 export function clearFilters() {
   app.reviewOnly = false
+  app.filtersOpen = null
+  app.rowLimit = 50
   app.accountFilter = app.query = app.filter = app.expenseSelection = ''
 }
 
@@ -32,7 +36,7 @@ export function openExpenses(index) {
   window.scrollTo(0, 0)
 }
 
-export function rows(list, up = false) {
+export function rows(list, up = false, showDate = true) {
   return (
     list
       .map((r) => {
@@ -54,11 +58,15 @@ export function rows(list, up = false) {
             (c ? icon('repeat') : '') +
             '<small>' +
             sub +
-            '</small></span><time>' +
-            (!up && r.date === app.today
-              ? 'Heute'
-              : date(up && app.page !== 'Kalender' ? r.next : r.date)) +
-            '</time><b class="' +
+            '</small></span>' +
+            (showDate
+              ? '<time>' +
+                (!up && r.date === app.today
+                  ? 'Heute'
+                  : date(up && app.page !== 'Kalender' ? r.next : r.date)) +
+                '</time>'
+              : '') +
+            '<b class="' +
             (r.amount > 0 ? 'green' : '') +
             '">' +
             (app.hidden ? fmt(0) : signed(r.amount)) +
@@ -67,6 +75,36 @@ export function rows(list, up = false) {
         )
       })
       .join('') || '<p>Keine passenden Buchungen.</p>'
+  )
+}
+
+function dayTitle(value) {
+  if (value === app.today) return 'Heute'
+  if (value === day(app.today, -1)) return 'Gestern'
+  const year = value.slice(0, 4) === app.today.slice(0, 4) ? {} : { year: 'numeric' }
+  return date(value, { weekday: 'short', day: 'numeric', month: 'long', ...year })
+}
+
+function ledger(list) {
+  if (!list.length) return rows(list)
+  const { groups, remaining } = dayGroups(list, app.rowLimit)
+  return (
+    groups
+      .map(
+        (g) =>
+          '<h3 class="dayHead"><span>' +
+          dayTitle(g.date) +
+          '</span>' +
+          (g.total === null || g.rows.length === 1
+            ? ''
+            : '<span title="Tagessumme ohne Umbuchungen">' +
+              (app.hidden ? fmt(0) : signed(g.total)) +
+              '</span>') +
+          '</h3>' +
+          rows(g.rows, false, false),
+      )
+      .join('') +
+    (remaining ? btn('moreRows', 'Weitere Buchungen anzeigen (' + remaining + ')', 'moreRows') : '')
   )
 }
 
@@ -172,7 +210,7 @@ export function filtered() {
         btn('clearFilters', 'Filter zurücksetzen', 'link') +
         '</div>'
       : ''
-  return summary + rows(matches)
+  return summary + ledger(matches)
 }
 
 function categoryHint(r) {
@@ -249,7 +287,7 @@ export function edit(i) {
     (confirm
       ? btn(
           'acceptCategory',
-          info.suggestion ? 'Vorschlag übernehmen' : 'Bestätigen',
+          info.suggestion ? 'Vorschlag übernehmen' : 'Kategorie stimmt',
           'acceptCategory',
         )
       : '') +

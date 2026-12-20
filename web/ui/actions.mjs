@@ -8,8 +8,9 @@ import {
   synchronize,
 } from './accounts.mjs'
 import { labelForm, manage, manageShops, shopForm } from './categories.mjs'
-import { contractFilters, manualForm, planForm } from './contracts.mjs'
-import { $, backToSettings, dialog, modal, notice, pick } from './dom.mjs'
+import { manualForm, planForm } from './contracts.mjs'
+import { $, backToSettings, dialog, modal, notice } from './dom.mjs'
+import { toggleAmounts } from './preferences.mjs'
 import { render } from './render.mjs'
 import {
   backup,
@@ -37,18 +38,6 @@ function showTransactions() {
   location.hash = 'buchungen'
   window.scrollTo(0, 0)
 }
-function contractFilterForm() {
-  modal(
-    'Verträge filtern',
-    '<label>Anzeige' + pick('selection', contractFilters, app.contractFilter) + '</label>',
-    (f) => {
-      app.contractFilter = f.selection
-      dialog.close()
-      render()
-    },
-    'Anzeigen',
-  )
-}
 function devicesDialog() {
   modal(
     'Geräte & Sicherheit',
@@ -73,7 +62,6 @@ function openModelReview() {
 }
 function openPage(name) {
   if (name === 'Statistik') {
-    app.originTab = app.page === 'Analysen' ? 'Analysen' : 'Übersicht'
     app.monthOffset = 0
     app.detail = ''
   } else if (name === 'Prognose') {
@@ -198,7 +186,6 @@ const actions = {
   newer: () => changeMonth(1),
   prevWeek: () => changeWeek(-1),
   nextWeek: () => changeWeek(1),
-  order: contractFilterForm,
   clearFilters() {
     clearFilters()
     render()
@@ -208,8 +195,15 @@ const actions = {
     button.hidden = true
   },
   newPlan: () => manualForm(),
-  categories: () => manage(),
-  prefCategories: () => manage(true),
+  prefCategories: () => manage(),
+  filters(button) {
+    app.filtersOpen = button.ariaExpanded !== 'true'
+    render()
+  },
+  moreRows() {
+    app.rowLimit += 100
+    render()
+  },
   manageShops: () => manageShops(),
   newShop: () => shopForm(),
   newlabel: () => labelForm(),
@@ -234,7 +228,7 @@ const actions = {
   settings: () => settings(),
   bankSettings: () => bankSettings(),
   eye() {
-    app.hidden = !app.hidden
+    toggleAmounts()
     render()
   },
   close: () => dialog.close(),

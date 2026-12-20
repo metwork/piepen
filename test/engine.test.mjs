@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { categoryInfo, contracts, forecast, category, month, cents } from '../shared/engine.mjs'
+import {
+  dayGroups,
+  categoryInfo,
+  contracts,
+  forecast,
+  category,
+  month,
+  cents,
+} from '../shared/engine.mjs'
 const today = '2026-03-01'
 const rows = [
   { date: '2026-01-31', name: 'Spotify', note: 'A', amount: -1299 },
@@ -647,4 +655,27 @@ test('Learned and manual categories override cached text matches immediately', (
   assert.equal(category(r, state), 'Haushalt')
   r.transfer = true
   assert.equal(category(r, state), 'Umbuchung')
+})
+test('Buchungen nach Tagen mit vollständigen Tagessummen', () => {
+  const list = [
+    { date: '2026-03-02', amount: -500 },
+    { date: '2026-03-01', amount: -300 },
+    { date: '2026-03-01', amount: 1000 },
+    { date: '2026-03-01', amount: -9000, transfer: true },
+    { date: '2026-02-28', amount: -700, transfer: true },
+  ]
+  const all = dayGroups(list)
+  assert.deepEqual(
+    all.groups.map((g) => [g.date, g.rows.length, g.total]),
+    [
+      ['2026-03-02', 1, -500],
+      ['2026-03-01', 3, 700],
+      ['2026-02-28', 1, null],
+    ],
+  )
+  assert.equal(all.remaining, 0)
+  const part = dayGroups(list, 2)
+  assert.equal(part.groups.at(-1).total, 700)
+  assert.equal(part.remaining, 1)
+  assert.deepEqual(dayGroups([]), { groups: [], remaining: 0 })
 })

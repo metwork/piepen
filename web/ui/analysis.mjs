@@ -16,6 +16,7 @@ import { app } from './state.mjs'
 import { byKind, kindKey, rows } from './transactions.mjs'
 
 export function overview() {
+  const kinds = new Set(app.data.accounts.map(kindKey))
   const groups = Object.entries(byKind)
     .map(([id, title]) => {
       const list = app.data.accounts.filter((a) => kindKey(a) === id)
@@ -39,12 +40,14 @@ export function overview() {
         title +
         icon('down') +
         '</summary><section>' +
-        line(
-          id,
-          'Alle Buchungen',
-          list.reduce((v, a) => v + a.balance, 0),
-          'list',
-        ) +
+        (list.length > 1
+          ? line(
+              id,
+              id === '@saving' ? 'Alle Sparkonten' : 'Alle täglichen Konten',
+              list.reduce((v, a) => v + a.balance, 0),
+              'list',
+            )
+          : '') +
         list.map((a) => line(a.id, a.name, a.balance, 'Konten')).join('') +
         '</section></details>'
       )
@@ -54,13 +57,15 @@ export function overview() {
     summary() +
     '<div class="homeGrid"><div>' +
     groups +
-    '<section class="totals">' +
-    btn(
-      'goto-Buchungen',
-      'Gesamtsumme<b>' + fmt(app.data.balance) + '</b>' + icon('right'),
-      'row',
-    ) +
-    '</section>' +
+    (kinds.size > 1
+      ? '<section class="totals">' +
+        btn(
+          'goto-Buchungen',
+          'Gesamtsumme<b>' + fmt(app.data.balance) + '</b>' + icon('right'),
+          'row',
+        ) +
+        '</section>'
+      : '') +
     '<div class="manageBar">' +
     btn('goto-Konten', 'Konten verwalten', 'link') +
     (app.bankReady && app.links.length
@@ -200,7 +205,7 @@ export function projection() {
     '<section><div class="flex search">' +
     pick('scope', { '': 'Gesamtvermögen', ...options(app.data.accounts) }, app.scope) +
     pick('horizon', { 30: '30 Tage', 60: '60 Tage', 90: '90 Tage' }, app.horizon) +
-    '</div><div class="scenarios">' +
+    '</div><div class="segments">' +
     scenarios +
     '</div><div class="muted">Erwartet am ' +
     date(points.at(-1).date) +
@@ -310,9 +315,29 @@ function reviewPanel() {
   )
 }
 
+export function analysisTabs() {
+  return (
+    '<div class="segments" role="group" aria-label="Bereiche der Analysen">' +
+    Object.entries({ Analysen: 'Überblick', Statistik: 'Statistik', Prognose: 'Prognose' })
+      .map(
+        ([page, title]) =>
+          '<button type="button" data-act="goto-' +
+          page +
+          '"' +
+          (page === app.page ? ' aria-current="page"' : '') +
+          '>' +
+          title +
+          '</button>',
+      )
+      .join('') +
+    '</div>'
+  )
+}
+
 function summary(expanded = false) {
   const v = available(app.data, app.today)
   const until = app.data.availableUntil === 'month' ? 'Monatsende' : 'Gehalt'
+  const title = 'Verfügbar bis ' + (until === 'Gehalt' ? 'zum Gehalt' : 'Monatsende')
   const missing =
     'Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.'
   const totalIncome = v ? v.income + v.incoming : 0
@@ -320,15 +345,17 @@ function summary(expanded = false) {
     ? 'Zeitraum wählen'
     : !v.days
       ? 'Gehalt ausstehend'
-      : v.days + ' ' + (v.days === 1 ? 'Tag' : 'Tage') + ' bis ' + until
+      : v.days + ' ' + (v.days === 1 ? 'Tag' : 'Tage')
   const content =
-    '<span class="flex"><b>Statistik</b><span>' +
+    '<span class="flex"><b>' +
+    title +
+    '</b><span>' +
     remaining +
     icon('right') +
     '</span></span>' +
     '<span class="freeValue"><strong>' +
     (v ? fmt(v.free) : '–') +
-    '</strong> Verfügbare Einnahmen</span>' +
+    '</strong></span>' +
     (v
       ? '<span class="meter' +
         (!app.hidden && v.free < 0 ? ' deficit' : '') +
@@ -340,7 +367,9 @@ function summary(expanded = false) {
   const line = (label, amount) =>
     '<div class="flex periodLine"><span>' + label + '</span><b>' + fmt(amount || 0) + '</b></div>'
   return (
-    '<section><h2>Verfügbare Einnahmen</h2>' +
+    '<section><h2>' +
+    title +
+    '</h2>' +
     (v
       ? '<p>' +
         date(v.start) +

@@ -1,6 +1,6 @@
 import { contracts, prepare } from '../../shared/engine.mjs'
 import { accountsPage, syncAction } from './accounts.mjs'
-import { overview, projection, statistic } from './analysis.mjs'
+import { analysisTabs, overview, projection, statistic } from './analysis.mjs'
 import { categoryOptions } from './categories.mjs'
 import { bindChart, chart, donut, stats } from './chart.mjs'
 import { contractPanel } from './contracts.mjs'
@@ -21,10 +21,9 @@ const pages = [
   'Prüfen',
 ]
 const tabs = ['Übersicht', 'Buchungen', 'Verträge', 'Analysen']
+const analyses = ['Analysen', 'Statistik', 'Prognose']
 const parents = {
   Konten: 'Übersicht',
-  Statistik: 'Übersicht',
-  Prognose: 'Analysen',
   Kalender: 'Verträge',
   Prüfen: 'Verträge',
 }
@@ -40,31 +39,31 @@ export function render(motion = '') {
   if (app.page !== 'Buchungen' && app.expenseSelection) clearFilters()
   $('main').dataset.motion = motion
   $('nav').classList.toggle('arriving', motion === 'page')
-  const parent = app.page === 'Statistik' ? app.originTab : parents[app.page]
-  const selected = parent || app.page
+  const parent = parents[app.page]
+  const section = analyses.includes(app.page) ? 'Analysen' : app.page
+  const selected = parent || section
   $('nav').innerHTML = tabs
     .map((t) => btn('goto-' + t, icon(t) + t, selected === t ? 'selected' : ''))
     .join('')
   $('nav .selected')?.setAttribute('aria-current', 'page')
   $('aside').innerHTML =
     (app.demo ? btn('settings', 'Demo', 'demo') : '') +
-    (app.page === 'Verträge'
-      ? quick('goto-Kalender', 'Vertragskalender', 'calendar') +
-        quick('order', 'Verträge filtern', 'sort')
-      : '') +
-    quick('settings', 'Einstellungen', 'profile')
+    (app.page === 'Verträge' ? quick('goto-Kalender', 'Vertragskalender', 'calendar') : '') +
+    quick(
+      'eye',
+      app.hidden ? 'Beträge anzeigen' : 'Beträge ausblenden',
+      app.hidden ? 'eyeOff' : 'eye',
+    ) +
+    quick('settings', 'Einstellungen', 'settings')
   let body = ''
   if (app.page === 'Übersicht') {
     body = overview()
   } else if (app.page === 'Statistik') {
-    body = statistic()
+    body = analysisTabs() + statistic()
   } else if (app.page === 'Analysen') {
     body =
-      btn('goto-Statistik', 'Statistik' + icon('right'), 'shortcut') +
-      btn('goto-Prognose', 'Prognose' + icon('right'), 'shortcut') +
-      '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo <button aria-label="Beträge ausblenden" data-act="eye">' +
-      icon('eye') +
-      '</button></div><div class="amount">' +
+      analysisTabs() +
+      '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo</div><div class="amount">' +
       fmt(app.data.balance) +
       '</div></div>' +
       pick('span', { 30: '30 Tage', 60: '60 Tage', 90: '90 Tage' }, app.span) +
@@ -77,12 +76,21 @@ export function render(motion = '') {
       btn('review', '30 Tage prüfen ' + icon('right'), 'link') +
       '</div></section>'
   } else if (app.page === pages[1]) {
+    const active = [app.accountFilter, app.filter].filter(Boolean).length
+    const open = app.filtersOpen ?? active > 0
     body =
       (app.expenseSelection ? '' : transferPanel()) +
-      '<section><div class="flex search">' +
-      btn('categories', 'Kategorien verwalten') +
-      '<input id="query" placeholder="Buchungen suchen …" value="' +
+      '<section><div class="flex search ledgerTools">' +
+      '<input type="search" id="query" aria-label="Buchungen suchen" placeholder="Buchungen suchen …" value="' +
       esc(app.query) +
+      '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' +
+      open +
+      '">' +
+      icon('sort') +
+      'Filter' +
+      (active ? ' (' + active + ')' : '') +
+      '</button><div id="filters" class="filters' +
+      (open ? ' open' : '') +
       '">' +
       pick(
         'accountFilter',
@@ -98,18 +106,18 @@ export function render(motion = '') {
         },
         app.filter,
       ) +
-      '</div><div id="results">' +
+      '</div></div><div id="results">' +
       filtered() +
       '</div></section>'
   } else if (['Verträge', 'Kalender', 'Prüfen'].includes(app.page)) {
     body = contractPanel()
   } else if (app.page === pages[4]) body = accountsPage() + devicePanel()
-  else body = projection()
+  else body = analysisTabs() + projection()
   $('main').innerHTML =
     '<div class="head flex"><div>' +
     (parent ? quick('goto-' + parent, 'Zurück zu ' + parent, 'back') : '') +
     '<h1>' +
-    app.page +
+    section +
     '</h1><div class="muted">' +
     date(app.today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
     '</div></div><div class="actions">' +

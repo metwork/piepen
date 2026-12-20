@@ -5,6 +5,7 @@
 <meta name="theme-color" content="#0d3534">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Piepen">
+<meta name="color-scheme" content="light dark">
 <title>Piepen</title><style>* {
   box-sizing: border-box;
 }
@@ -18,11 +19,78 @@ header img,
     15px 'Segoe UI',
     system-ui,
     sans-serif;
-  color: #132f2b;
-  background: #f7f5ee;
-  --accent: #126354;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
+  --bg: #f7f5ee;
+  --card: white;
+  --raised: white;
+  --text: #132f2b;
   --dim: #596c63;
+  --accent: #126354;
+  --fill: #126354;
+  --fill-hover: #0e463e;
+  --soft: #edf4ec;
   --border: #e5e3d9;
+  --line: #d7ddd4;
+  --off: #cbd4ce;
+  --badge: #fff1ce;
+  --warm: #fceade;
+  --rise: #a84e0e;
+  --green: #067a5c;
+  --negative: #b83b37;
+  --danger: #c2303b;
+  --history: #107666;
+  --forecast: #bd7812;
+  --mark-in: #08775a;
+  --mark-out: #c45441;
+  --mark-low: #67469c;
+  --cat-home: #0b7f63;
+  --cat-daily: #e3a51e;
+  --cat-leisure: #b8442c;
+  --cat-tech: #4a93e0;
+  --cat-finance: #6d3aa0;
+  --cat-income: #5c9a2e;
+  --cat-other: #7d8a84;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1c1a;
+  --card: #172825;
+  --raised: #35534a;
+  --text: #e6efe9;
+  --dim: #a3b5ac;
+  --accent: #74cfb4;
+  --fill: #1f7a67;
+  --fill-hover: #186353;
+  --soft: #20362f;
+  --border: #2b3f3a;
+  --line: #3d534c;
+  --off: #4a5f57;
+  --badge: #3b3420;
+  --warm: #43291f;
+  --rise: #f0a463;
+  --green: #4fd1a5;
+  --negative: #ff9088;
+  --danger: #ff8f96;
+  --history: #5cc4a8;
+  --forecast: #e6a53c;
+  --mark-in: #4fd1a5;
+  --mark-out: #ee7d68;
+  --mark-low: #b79af0;
+  --cat-home: #17a884;
+  --cat-daily: #c2911b;
+  --cat-leisure: #c85434;
+  --cat-tech: #5c9eea;
+  --cat-finance: #8f58c8;
+  --cat-income: #7fb54a;
+  --cat-other: #8d9c95;
+}
+/* Avoids a bright flash before the script applies the chosen theme. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    background: #0f1c1a;
+  }
 }
 body,
 h1,
@@ -56,8 +124,8 @@ header .wrap,
   align-items: center;
 }
 button {
-  background: white;
-  border: 1px solid #d7ddd4;
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 0 16px;
   height: 42px;
@@ -68,17 +136,17 @@ button {
   white-space: nowrap;
 }
 button:hover {
-  background: #edf4ec;
+  background: var(--soft);
   color: var(--accent);
 }
 .primary {
-  background: var(--accent);
+  background: var(--fill);
   color: white;
   border-color: transparent;
   box-shadow: 0 3px 6px #10766622;
 }
 .primary:hover {
-  background: #0e463e;
+  background: var(--fill-hover);
   color: white;
 }
 .wrap {
@@ -86,7 +154,7 @@ button:hover {
   margin: auto;
 }
 header {
-  background: white;
+  background: var(--card);
   border-bottom: 1px solid var(--border);
 }
 header .wrap,
@@ -109,7 +177,6 @@ nav {
 }
 nav button,
 .gear,
-.muted button,
 .link,
 .row,
 .danger {
@@ -119,7 +186,7 @@ nav button,
 }
 .selected {
   color: var(--accent);
-  background: #e5f1e9;
+  background: var(--soft);
 }
 aside,
 .actions {
@@ -175,10 +242,6 @@ time,
   font-size: 14px;
   font-weight: 400;
 }
-.muted button {
-  padding: 0 8px;
-  height: 22px;
-}
 .amount {
   font-size: 36px;
   font-weight: 680;
@@ -193,7 +256,7 @@ time,
 section,
 dialog {
   min-width: 0;
-  background: white;
+  background: var(--card);
   border-radius: 19px;
   border: 1px solid var(--border);
   padding: 24px 26px;
@@ -210,9 +273,9 @@ main > section + section {
 }
 select,
 input {
-  border: 1px solid #d9ddd4;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: white;
+  background: var(--card);
   padding: 10px 12px;
   min-width: 0;
 }
@@ -243,11 +306,11 @@ select {
 .keys span {
   content: '';
   width: 23px;
-  border-top: 3px solid #107666;
+  border-top: 3px solid var(--history);
   border-radius: 1px;
 }
 .keys span {
-  border-top-color: #bd7812;
+  border-top-color: var(--forecast);
   border-top-style: dashed;
   margin-left: 12px;
 }
@@ -277,7 +340,7 @@ output {
   transform: translateY(-50%);
 }
 .graph i {
-  border-top: 1px dashed #e2e7dd;
+  border-top: 1px dashed var(--border);
   width: 100%;
 }
 .graph em,
@@ -298,11 +361,11 @@ output {
 }
 .today {
   height: 100%;
-  border-left: 1px dashed #bd8b28;
+  border-left: 1px dashed var(--forecast);
 }
 .today b {
-  background: #107666;
-  border: 3px solid white;
+  background: var(--history);
+  border: 3px solid var(--card);
   box-shadow: 0 0 0 4px #10766624;
   border-radius: 50%;
   width: 15px;
@@ -345,21 +408,21 @@ output {
   place-items: center;
   width: 39px;
   height: 39px;
-  background: #fff1ce;
+  background: var(--badge);
   color: var(--accent);
   border-radius: 12px;
 }
 .stats .in {
-  background: #e2faf2;
-  color: #009672;
+  background: var(--soft);
+  color: var(--green);
 }
 .stats .out {
-  background: #fceade;
-  color: #b65535;
+  background: var(--warm);
+  color: var(--rise);
 }
 strong {
   display: block;
-  color: #123b35;
+  color: var(--text);
   font-size: 18px;
   letter-spacing: -0.4px;
   margin-top: 4px;
@@ -418,7 +481,7 @@ strong {
   font-size: 15px;
 }
 .row + .row {
-  border-top: 1px solid #eeeee6;
+  border-top: 1px solid var(--border);
 }
 .flex + .row,
 .search + #results {
@@ -451,7 +514,7 @@ strong {
   min-width: 80px;
 }
 .green {
-  color: #048968;
+  color: var(--green);
 }
 time {
   font-size: 13px;
@@ -518,7 +581,7 @@ form .link {
 }
 .danger,
 [role='alert'] {
-  color: #ce3845;
+  color: var(--danger);
 }
 [role='alert']:empty {
   display: none;
@@ -551,7 +614,7 @@ form .link {
     bottom: 0;
     left: 0;
     right: 0;
-    background: white;
+    background: var(--card);
     justify-content: space-evenly;
     z-index: 4;
     border-top: 1px solid var(--border);
@@ -776,7 +839,7 @@ section p {
   line-height: 1.55;
 }
 .syncLine {
-  color: #147962;
+  color: var(--accent);
 }
 
 header,
@@ -867,7 +930,7 @@ header img {
   margin-right: 5px;
 }
 .cover {
-  background: #edf4ec;
+  background: var(--soft);
   padding: 16px;
   border-radius: 12px;
 }
@@ -908,24 +971,24 @@ dialog .acct span {
 }
 
 /* Daily forecast */
-.scenarios {
+.segments {
   display: flex;
   gap: 4px;
   padding: 4px;
   border-radius: 13px;
-  background: #eff3ef;
+  background: var(--soft);
   margin: 0 0 20px;
   max-width: 510px;
 }
-.scenarios button {
+.segments button {
   flex: 1;
   background: transparent;
   border: 0;
   color: var(--dim);
   padding: 0 10px;
 }
-.scenarios button[aria-pressed='true'] {
-  background: white;
+.segments button:is([aria-pressed='true'], [aria-current]) {
+  background: var(--raised);
   color: var(--accent);
   box-shadow: 0 1px 5px #18393322;
 }
@@ -941,7 +1004,7 @@ dialog .acct span {
 .graph .pointer {
   position: absolute;
   height: 100%;
-  border-left: 1px solid #26413e;
+  border-left: 1px solid var(--dim);
   pointer-events: none;
 }
 .plotkey {
@@ -957,8 +1020,8 @@ dialog .acct span {
   display: inline-block;
   width: 10px;
   height: 10px;
-  background: #c45441;
-  border: 1px solid white;
+  background: var(--mark-out);
+  border: 1px solid var(--card);
   border-radius: 50%;
 }
 .plotkey span:before {
@@ -972,18 +1035,18 @@ dialog .acct span {
 }
 .mark.credit,
 .plotkey span:nth-child(2):before {
-  background: #08775a;
+  background: var(--mark-in);
 }
 .mark.payday,
 .plotkey span:nth-child(4):before {
-  background: #08775a;
+  background: var(--mark-in);
   box-shadow: 0 0 0 2px #08775a55;
   border-radius: 2px;
 }
 .mark.bottom,
 .plotkey span:nth-child(3):before {
   background: transparent;
-  border: 2px solid #67469c;
+  border: 2px solid var(--mark-low);
 }
 .mark.bottom {
   width: 16px;
@@ -994,7 +1057,7 @@ dialog .acct span {
   margin-top: 9px;
 }
 .readout {
-  background: #f0f5f2;
+  background: var(--soft);
   padding: 12px 16px;
   border-radius: 12px;
   margin: 0 0 16px;
@@ -1054,7 +1117,7 @@ dialog .acct span {
     margin-left: 60px;
     margin-right: 16px;
   }
-  .scenarios button {
+  .segments button {
     font-size: 12px;
     padding: 0 4px;
   }
@@ -1277,7 +1340,7 @@ button.legend {
   width: 15px;
 }
 button.legend:is(:hover, :focus-visible) {
-  background: #edf4ec;
+  background: var(--soft);
   color: var(--accent);
 }
 .expenseFilter {
@@ -1288,7 +1351,7 @@ button.legend:is(:hover, :focus-visible) {
   flex-wrap: wrap;
   border-radius: 12px;
   padding: 8px 14px;
-  background: #edf4ec;
+  background: var(--soft);
   color: var(--accent);
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -1438,7 +1501,7 @@ aside {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: #fff1ce;
+  background: var(--badge);
   color: var(--accent);
 }
 .badge svg {
@@ -1454,12 +1517,6 @@ aside {
   justify-content: center;
   flex-wrap: wrap;
   margin: 15px 0;
-}
-.shortcut {
-  display: inline-flex;
-  margin: 0 10px 18px 0;
-  color: var(--accent);
-  border-radius: 24px;
 }
 .subhead {
   margin: 26px 0 12px;
@@ -1478,14 +1535,7 @@ aside {
   padding: 12px 0;
 }
 .contract .increase {
-  color: #b35410;
-}
-.checkPlans {
-  text-align: center;
-}
-.checkPlans .primary {
-  width: 100%;
-  border-radius: 24px;
+  color: var(--rise);
 }
 .row > b {
   margin-left: auto;
@@ -1508,7 +1558,7 @@ aside {
   border-radius: 8px;
 }
 .negative {
-  color: #b83b37;
+  color: var(--negative);
 }
 .net {
   border-top: 1px solid var(--border);
@@ -1613,7 +1663,7 @@ aside {
   align-items: center;
   gap: 10px;
   height: 62px;
-  background: white;
+  background: var(--card);
   border-bottom: 1px solid var(--border);
 }
 .orderRow span {
@@ -1630,7 +1680,7 @@ aside {
   font-size: 16px;
   text-align: center;
   color: var(--accent);
-  background: #edf4ec;
+  background: var(--soft);
   border-color: transparent;
 }
 .orderRow select:disabled {
@@ -1686,7 +1736,7 @@ dialog .gear {
   flex: none;
 }
 dialog .gear:hover {
-  background: #edf4ec;
+  background: var(--soft);
 }
 dialog [role='alert']:empty,
 .labelbtn[hidden] {
@@ -1760,7 +1810,7 @@ dialog [role='alert']:empty,
 }
 .sessionAction {
   padding: 0 8px;
-  color: #a33a32;
+  color: var(--danger);
   border: none;
 }
 .devicePrefs section {
@@ -1797,7 +1847,7 @@ dialog [role='alert']:empty,
   white-space: normal;
 }
 .expected {
-  background: #edf4ec;
+  background: var(--soft);
   border-radius: 12px;
   padding: 12px;
   font-size: 14px;
@@ -1816,7 +1866,7 @@ button[data-act='clearEnd'][hidden] {
   padding: 5px 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: #f7f5ee;
+  background: var(--bg);
   font-size: 14px;
 }
 .modelStats .periodLine b {
@@ -1850,8 +1900,8 @@ dialog details summary {
 }
 .logo.initials {
   font-size: 15px;
-  background: #e4f2eb;
-  color: #126354;
+  background: var(--soft);
+  color: var(--accent);
 }
 .shopList {
   max-height: 46dvh;
@@ -1950,7 +2000,7 @@ form:has(.txSummary) {
 }
 .txBank dl {
   margin: 8px 0 0;
-  background: #f7f5ee;
+  background: var(--bg);
   padding: 12px;
   border-radius: 10px;
   font-size: 14px;
@@ -1969,7 +2019,7 @@ form:has(.txSummary) {
 }
 .txCategory {
   border-radius: 15px;
-  background: #edf5ef;
+  background: var(--soft);
   padding: 0 16px;
 }
 .txCategory label[for='cat'] {
@@ -2011,7 +2061,7 @@ form:has(.txSummary) {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 0;
-  border-top: 1px solid #d5e6db;
+  border-top: 1px solid var(--line);
   min-height: 42px;
 }
 .txHint small {
@@ -2020,7 +2070,7 @@ form:has(.txSummary) {
 }
 .txHint .acceptCategory {
   border: none;
-  background: white;
+  background: var(--raised);
   color: var(--accent);
   padding: 6px 11px;
   min-height: 34px;
@@ -2055,13 +2105,13 @@ form:has(.txSummary) {
   height: 24px;
   padding: 3px;
   margin: 0;
-  background: #cbd4ce;
+  background: var(--off);
   border: 0;
   border-radius: 20px;
   cursor: pointer;
 }
 .txToggle input:checked {
-  background: var(--accent);
+  background: var(--fill);
 }
 .txToggle input:before {
   content: '';
@@ -2129,6 +2179,111 @@ form:has(.txSummary) > .primary {
   }
   .txContract .pick {
     max-width: none;
+  }
+}
+dialog {
+  color: var(--text);
+}
+.segments {
+  max-width: 510px;
+}
+.compact {
+  padding-block: 3px;
+}
+.compact .row {
+  height: auto;
+  min-height: 70px;
+  padding: 10px 0;
+}
+.compact .row > b {
+  min-width: 0;
+}
+/* Transactions grouped by day */
+.dayHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dayHead:first-child {
+  margin-top: 0;
+}
+.moreRows {
+  width: 100%;
+  height: 46px;
+  margin-top: 18px;
+}
+.ledgerTools {
+  flex-wrap: nowrap;
+}
+.ledgerTools #query {
+  flex: 1;
+}
+.filters {
+  display: flex;
+  gap: 10px;
+}
+.filterToggle {
+  display: none;
+}
+.demo {
+  position: relative;
+}
+@media (max-width: 920px) {
+  /* Comfortable touch targets */
+  .link,
+  .expenseFilter .link,
+  .pick select,
+  .head .actions button,
+  .segments button,
+  .calendarNav button {
+    min-height: 44px;
+  }
+  .flex > .link {
+    margin-block: -10px;
+  }
+  .gear {
+    min-width: 44px;
+    height: 44px;
+  }
+  aside {
+    gap: 0;
+  }
+  header a {
+    min-height: 44px;
+  }
+  .demo::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+}
+@media (max-width: 620px) {
+  .ledgerTools {
+    flex-wrap: wrap;
+  }
+  .ledgerTools #query {
+    width: auto;
+    height: 44px;
+  }
+  .ledgerTools .filterToggle {
+    display: flex;
+    width: auto;
+    height: 44px;
+  }
+  .filters {
+    display: none;
+    width: 100%;
+  }
+  .filters.open {
+    display: grid;
+    gap: 8px;
   }
 }
 </style>
@@ -2457,6 +2612,25 @@ function category(r, s) {
   return categoryInfo(r, s).cat;
 }
 var sum = (rows2) => rows2.reduce((n, r) => n + r.amount, 0);
+function dayGroups(rows2, limit = Infinity) {
+  const groups = [];
+  let shown = 0;
+  for (const r of rows2) {
+    let group = groups.at(-1);
+    if (group?.date !== r.date) {
+      if (shown >= limit) break;
+      group = { date: r.date, rows: [] };
+      groups.push(group);
+    }
+    group.rows.push(r);
+    shown++;
+  }
+  for (const group of groups) {
+    const counted = group.rows.filter((r) => !r.transfer);
+    group.total = counted.length ? sum(counted) : null;
+  }
+  return { groups, remaining: rows2.length - shown };
+}
 var merchant = (r) => key(r).replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, "").trim() || key(r);
 var cycleKey = (r) => (r.account && r.account !== "main" ? r.account + ":" : "") + merchant(r) + "|" + Math.sign(r.amount);
 function learn(s, r, cat) {
@@ -3084,10 +3258,14 @@ var app = {
   span: 30,
   period: 0,
   horizon: 30,
-  hidden: false,
+  hidden: localStorage.getItem("piepen-hidden") === "1",
+  theme: localStorage.getItem("piepen-theme") || "auto",
   query: "",
   filter: "",
   expenseSelection: "",
+  // null opens the filters on small screens only while one is active.
+  filtersOpen: null,
+  rowLimit: 50,
   expenseList: [],
   scope: "",
   suggestions: [],
@@ -3096,7 +3274,6 @@ var app = {
   contractFilter: "all",
   monthOffset: 0,
   detail: "",
-  originTab: "Übersicht",
   mode: "real",
   calendarPage: 0,
   accountFilter: "",
@@ -3130,7 +3307,6 @@ var paths = {
   Analysen: "M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z",
   list: "M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12",
   calendar: "M4 5h16v16H4z M4 10h16 M8 3v4M16 3v4",
-  profile: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 19q7-10 14 0",
   sort: "M3 5h18M6 12h12M10 19h4",
   back: "M15 5l-7 7 7 7",
   Übersicht: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -3146,6 +3322,7 @@ var paths = {
   out: "M6 18 18 6M7 6h11v11",
   close: "M6 6l12 12M6 18 18 6",
   eye: "M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  eyeOff: "M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 3l18 18",
   repeat: "M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3"
 };
 var icon = (k) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[k] + '"/></svg>';
@@ -4140,9 +4317,24 @@ function shopForm(item) {
       action
     );
 }
-function paint(name, fallback = "#126354") {
+var familyColors = {
+  "Haus & Wohnung": ["home", "#0b7f63"],
+  Alltag: ["daily", "#e3a51e"],
+  "Freizeit & Kultur": ["leisure", "#b8442c"],
+  "Technik & Internet": ["tech", "#4a93e0"],
+  Finanzen: ["finance", "#6d3aa0"],
+  Einkommen: ["income", "#5c9a2e"]
+};
+var legacyColor = "#126354";
+function customColor(name) {
   const color = app.data.labels[name]?.color;
-  return /^#[a-f0-9]{6}$/i.test(color) ? color : fallback;
+  return /^#[a-f0-9]{6}$/i.test(color) && color.toLowerCase() !== legacyColor ? color : "";
+}
+function familyColor(name, parent = parentOf(app.data, name)) {
+  return familyColors[parent || name] || ["other", "#7d8a84"];
+}
+function paint(name) {
+  return customColor(name) || customColor(parentOf(app.data, name)) || "var(--cat-" + familyColor(name)[0] + ")";
 }
 function labelText(name) {
   const symbol = app.data.labels[name]?.symbol;
@@ -4156,12 +4348,12 @@ function categoryOptions() {
     ]).sort((a, b) => a[1].localeCompare(b[1], "de"))
   );
 }
-function manage(fromSettings = false) {
+function manage() {
   const options2 = categoryOptions();
   app.categoryList = Object.keys(options2);
   modal(
     "Kategorien",
-    (fromSettings ? backToSettings() : "") + btn("newlabel", icon("plus") + "Kategorie erstellen", "primary") + '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen"><div class="labelList">' + app.categoryList.map(
+    backToSettings() + btn("newlabel", icon("plus") + "Kategorie erstellen", "primary") + '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen"><div class="labelList">' + app.categoryList.map(
       (k, i) => btn(
         "label-" + i,
         '<i style="background:' + paint(k) + '"></i>' + esc(options2[k]),
@@ -4183,17 +4375,18 @@ function labelForm(old = "") {
   const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
   const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
   const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
+  const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1];
   modal(
     old ? "Kategorie bearbeiten" : "Neue Kategorie",
     field("Name", "labelName", old, 'maxlength="40" required ' + (builtin ? "readonly" : "")) + (children ? "<p>Hauptkategorie mit Unterkategorien</p>" : "<label>Gehört zu" + pick(
       "parent",
       { "": "Eigene Hauptkategorie", ...Object.fromEntries(parents2.map((k) => [k, k])) },
       parentOf(app.data, old)
-    ) + "</label>") + field("Farbe", "color", paint(old), 'type="color"') + field("Symbol oder Emoji", "symbol", app.data.labels[old]?.symbol || "", 'maxlength="8"') + (old && !builtin ? btn("delLabel", "Kategorie löschen", "danger") : ""),
+    ) + "</label>") + field("Farbe", "color", color, 'type="color"') + field("Symbol oder Emoji", "symbol", app.data.labels[old]?.symbol || "", 'maxlength="8"') + (old && !builtin ? btn("delLabel", "Kategorie löschen", "danger") : ""),
     (f) => {
       changeLabel(app.data, old, f.labelName.trim(), {
         parent: f.parent || "",
-        color: f.color,
+        color: f.color === color ? app.data.labels[old]?.color || "" : f.color,
         symbol: f.symbol.trim()
       });
       app.filter = app.expenseSelection = "";
@@ -4222,7 +4415,6 @@ function labelForm(old = "") {
 }
 
 // web/ui/chart.mjs
-var colors = ["#126354", "#eab039", "#9c5838", "#80aa93", "#cc8264", "#c6b992"];
 function chart(n, futureOnly = false, dataSet = app.data, projectionData = null) {
   const past = futureOnly ? 0 : Math.round(n / 2);
   const { points } = projectionData || forecast(dataSet, app.today, n);
@@ -4259,7 +4451,7 @@ function chart(n, futureOnly = false, dataSet = app.data, projectionData = null)
     { length: 5 },
     (_, i) => '<small style="top:' + (14 + 44 * i) / 2.05 + '%">' + (app.hidden ? "•••" : ((top - i * step) / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " €") + '</small><i style="top:' + (14 + 44 * i) / 2.05 + '%"></i>'
   ).join("");
-  const line = (d, attr = "") => '<path d="' + d + '" stroke="' + (attr ? "#bd7812" : "#107666") + '" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
+  const line = (d, attr = "") => '<path d="' + d + '" stroke="var(' + (attr ? "--forecast" : "--history") + ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
   const times = Array.from({ length: 6 }, (_, i) => Math.round(i * end / 5)).filter(
     (i) => !past || Math.abs(i - past) > end * 0.09
   );
@@ -4276,7 +4468,7 @@ function chart(n, futureOnly = false, dataSet = app.data, projectionData = null)
     return (p.events?.some((e) => e.amount < 0) ? dot("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot("bottom", "Tiefster Stand") : "");
   }).join("");
   window.graph = data;
-  return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="#d69c31" opacity=".17"/>' + line(path(0, past)) + line(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
+  return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line(path(0, past)) + line(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
 }
 function dayItems(p) {
   return [...p.events, ...p.estimates].map(
@@ -4334,12 +4526,12 @@ function donut() {
     const d = "M" + point(offset) + " A43 43 0 " + (length > 0.5 ? 1 : 0) + " 1 " + point(offset + length);
     offset += fraction;
     const shape = app.expenseList.length === 1 ? 'circle cx="50" cy="50" r="43"' : 'path d="' + d + '"';
-    return "<" + shape + ' data-act="expense-' + i + '" stroke="' + paint(name, colors[i]) + '" pathLength="100" />';
+    return "<" + shape + ' data-act="expense-' + i + '" stroke="' + paint(name) + '" pathLength="100" />';
   }).join("");
   const legend = app.expenseList.map(
     ({ name, amount }, i) => btn(
       "expense-" + i,
-      '<i style="background:' + paint(name, colors[i]) + '"></i><span>' + esc(labelText(name)) + "</span><b>" + fmt(amount) + "</b>" + icon("right"),
+      '<i style="background:' + paint(name) + '"></i><span>' + esc(labelText(name)) + "</span><b>" + fmt(amount) + "</b>" + icon("right"),
       "legend"
     )
   ).join("");
@@ -4382,7 +4574,17 @@ function contractPanel() {
     ).join("") || "<p>Keine Termine.</p>") + "</section>";
   }
   const costs = app.active.filter((c) => c.next && c.amount < 0).reduce((v, c) => v - c.amount / c.interval, 0);
-  const review2 = pending.length ? '<section class="checkPlans"><h2>' + pending.length + " " + (pending.length === 1 ? "Vertrag" : "Verträge") + " zu prüfen</h2><p>" + pending.slice(0, 3).map((c) => esc(c.name)).join(" · ") + "</p>" + btn("goto-Prüfen", "Verträge prüfen", "primary") + "</section>" : "";
+  const summaryRow = (target, symbol, title, hint, value = "") => btn(
+    "goto-" + target,
+    '<span class="badge">' + icon(symbol) + "</span><span>" + title + "<small>" + hint + "</small></span>" + value + icon("right"),
+    "row"
+  );
+  const review2 = pending.length ? summaryRow(
+    "Prüfen",
+    "shield",
+    pending.length + (pending.length === 1 ? " Vertrag" : " Verträge") + " zu prüfen",
+    pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
+  ) : "";
   const shown = app.active.filter(
     (c) => app.contractFilter === "all" || (app.contractFilter === "cancelled" ? c.end : app.contractFilter === "confirmed" ? c.manual : app.contractFilter === "increase" ? c.next && c.increase : !c.manual)
   );
@@ -4402,10 +4604,12 @@ function contractPanel() {
       return part.length ? group(t, part) : "";
     }).join("") : group("Verträge", list));
   }).join("");
-  return review2 + "<section>" + btn(
-    "goto-Analysen",
-    "Ausgaben für Verträge<b>Ø " + fmt(Math.round(costs)) + " / Monat</b>" + icon("right"),
-    "row"
+  return '<section class="compact">' + review2 + summaryRow(
+    "Analysen",
+    "repeat",
+    "Ausgaben für Verträge",
+    "Durchschnitt pro Monat",
+    "<b>" + fmt(Math.round(costs)) + "</b>"
   ) + '</section><div class="flex search sort">' + pick(
     "contractOrder",
     { interval: "Nach Turnus", date: "Nach Termin", name: "Nach Name", amount: "Nach Betrag" },
@@ -4520,6 +4724,8 @@ function planForm(c) {
 // web/ui/transactions.mjs
 function clearFilters() {
   app.reviewOnly = false;
+  app.filtersOpen = null;
+  app.rowLimit = 50;
   app.accountFilter = app.query = app.filter = app.expenseSelection = "";
 }
 function openExpenses(index) {
@@ -4531,16 +4737,29 @@ function openExpenses(index) {
   location.hash = "buchungen";
   window.scrollTo(0, 0);
 }
-function rows(list, up = false) {
+function rows(list, up = false, showDate = true) {
   return list.map((r) => {
     const c = app.active.find((c2) => c2.rows.includes(r));
     const sub = (up ? periods[r.interval] : '<i class="catdot" style="background:' + paint(category(r, app.data)) + '"></i>' + esc(labelText(category(r, app.data)))) + (app.page === "Buchungen" ? " · " + esc(account(r.account).name) : "") + (up && r.increase && app.page === "Verträge" ? " · Erhöhung um " + fmt(r.increase) : "");
     return btn(
       up ? "plan-" + app.active.findIndex((item) => item.id === r.id) : "edit-" + app.data.rows.indexOf(r),
-      shopLine(r) + (c ? icon("repeat") : "") + "<small>" + sub + "</small></span><time>" + (!up && r.date === app.today ? "Heute" : date(up && app.page !== "Kalender" ? r.next : r.date)) + '</time><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b>",
+      shopLine(r) + (c ? icon("repeat") : "") + "<small>" + sub + "</small></span>" + (showDate ? "<time>" + (!up && r.date === app.today ? "Heute" : date(up && app.page !== "Kalender" ? r.next : r.date)) + "</time>" : "") + '<b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b>",
       "row" + (up ? " upcoming" : "")
     );
   }).join("") || "<p>Keine passenden Buchungen.</p>";
+}
+function dayTitle(value) {
+  if (value === app.today) return "Heute";
+  if (value === day(app.today, -1)) return "Gestern";
+  const year = value.slice(0, 4) === app.today.slice(0, 4) ? {} : { year: "numeric" };
+  return date(value, { weekday: "short", day: "numeric", month: "long", ...year });
+}
+function ledger(list) {
+  if (!list.length) return rows(list);
+  const { groups, remaining } = dayGroups(list, app.rowLimit);
+  return groups.map(
+    (g) => '<h3 class="dayHead"><span>' + dayTitle(g.date) + "</span>" + (g.total === null || g.rows.length === 1 ? "" : '<span title="Tagessumme ohne Umbuchungen">' + (app.hidden ? fmt(0) : signed(g.total)) + "</span>") + "</h3>" + rows(g.rows, false, false)
+  ).join("") + (remaining ? btn("moreRows", "Weitere Buchungen anzeigen (" + remaining + ")", "moreRows") : "");
 }
 function transferPanel() {
   if (!app.data.possible.length) return "";
@@ -4585,7 +4804,7 @@ function filtered() {
     (r) => (!app.reviewOnly || needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && (shopTitle(r) + " " + r.name + " " + (r.note || "")).toLowerCase().includes(app.query.toLowerCase())
   );
   const summary2 = app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(app.expenseSelection) + " · " + periodsShown[app.period] + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : "";
-  return summary2 + rows(matches);
+  return summary2 + ledger(matches);
 }
 function categoryHint(r) {
   const info = categoryInfo(r, app.data);
@@ -4617,7 +4836,7 @@ function edit(i) {
   const details = '<details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl></details>";
   const categoryPanel = '<div class="txCategory"><label for="cat"><span>Zugeordnete Kategorie</span><strong id="txAssigned">' + esc(assigned) + "</strong>" + icon("down") + pick("cat", { "": labelText(automatic) + " (automatisch)", ...options2 }, r.cat || "") + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm ? btn(
     "acceptCategory",
-    info.suggestion ? "Vorschlag übernehmen" : "Bestätigen",
+    info.suggestion ? "Vorschlag übernehmen" : "Kategorie stimmt",
     "acceptCategory"
   ) : "") + "</div></div>";
   const toggle = (name, on, text) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + "></label>";
@@ -4671,6 +4890,7 @@ function edit(i) {
 
 // web/ui/analysis.mjs
 function overview() {
+  const kinds2 = new Set(app.data.accounts.map(kindKey));
   const groups = Object.entries(byKind).map(([id, title]) => {
     const list = app.data.accounts.filter((a) => kindKey(a) === id);
     if (!list.length) return "";
@@ -4679,18 +4899,18 @@ function overview() {
       '<span class="badge">' + icon(symbol) + "</span><span>" + esc(name) + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + fmt(balance) + "</b>",
       "row"
     );
-    return '<details class="accounts" open><summary>' + title + icon("down") + "</summary><section>" + line(
+    return '<details class="accounts" open><summary>' + title + icon("down") + "</summary><section>" + (list.length > 1 ? line(
       id,
-      "Alle Buchungen",
+      id === "@saving" ? "Alle Sparkonten" : "Alle täglichen Konten",
       list.reduce((v, a) => v + a.balance, 0),
       "list"
-    ) + list.map((a) => line(a.id, a.name, a.balance, "Konten")).join("") + "</section></details>";
+    ) : "") + list.map((a) => line(a.id, a.name, a.balance, "Konten")).join("") + "</section></details>";
   }).join("");
-  return summary() + '<div class="homeGrid"><div>' + groups + '<section class="totals">' + btn(
+  return summary() + '<div class="homeGrid"><div>' + groups + (kinds2.size > 1 ? '<section class="totals">' + btn(
     "goto-Buchungen",
     "Gesamtsumme<b>" + fmt(app.data.balance) + "</b>" + icon("right"),
     "row"
-  ) + '</section><div class="manageBar">' + btn("goto-Konten", "Konten verwalten", "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + "Konto hinzufügen", "link") : "") + "</div></div><div>" + panel("Letzte Buchungen", "Buchungen", rows(app.data.rows.slice(0, 5))) + panel(
+  ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-Konten", "Konten verwalten", "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + "Konto hinzufügen", "link") : "") + "</div></div><div>" + panel("Letzte Buchungen", "Buchungen", rows(app.data.rows.slice(0, 5))) + panel(
     "Anstehende Zahlungen",
     "Kalender",
     rows(app.active.filter((c) => c.next && c.amount < 0).slice(0, 5), true)
@@ -4729,7 +4949,7 @@ function projection() {
     (p) => '<details class="dayrow" ' + (p.events.length ? "open" : "") + "><summary><span>" + date(p.date, { weekday: "short", day: "numeric", month: "short" }) + (p.events.some((e) => e.salary) ? " · Gehalt" : "") + "</span><b>" + fmt(p.balance) + "</b></summary>" + dayItems(p) + "</details>"
   ).join("");
   const controls = '<div class="flex calendarNav"><button data-act="prevWeek" aria-label="Vorherige Woche" ' + (!start ? "disabled" : "") + ">‹</button><b>" + date(week[0].date) + " – " + date(week.at(-1).date) + '</b><button data-act="nextWeek" aria-label="Nächste Woche" ' + (start + 7 >= app.horizon ? "disabled" : "") + ">›</button></div>";
-  return '<section><div class="flex search">' + pick("scope", { "": "Gesamtvermögen", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="scenarios">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + '</div><div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.date) + "</span>" : "") + "</div>" + chart(app.horizon, true, data, result) + '<div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div><p>Startsaldo " + fmt(data.balance) + " · Alltag insgesamt " + fmt(Math.abs(points.reduce((v, p) => v + p.variable, 0))) + ". " + explanation + " Interne Umbuchungen sind nicht eingeplant.</p></section><section><h2>Zahlungskalender</h2><p>Tippe auf einen Tag für die Einzelposten. Rechts steht der erwartete Tagesendsaldo.</p>" + controls + calendar + "</section><section><h2>Regelmäßige Buchungen</h2>" + rows(
+  return '<section><div class="flex search">' + pick("scope", { "": "Gesamtvermögen", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + '</div><div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.date) + "</span>" : "") + "</div>" + chart(app.horizon, true, data, result) + '<div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div><p>Startsaldo " + fmt(data.balance) + " · Alltag insgesamt " + fmt(Math.abs(points.reduce((v, p) => v + p.variable, 0))) + ". " + explanation + " Interne Umbuchungen sind nicht eingeplant.</p></section><section><h2>Zahlungskalender</h2><p>Tippe auf einen Tag für die Einzelposten. Rechts steht der erwartete Tagesendsaldo.</p>" + controls + calendar + "</section><section><h2>Regelmäßige Buchungen</h2>" + rows(
     points.flatMap((p) => p.events),
     true
   ) + "</section>" + (!app.scope ? reviewPanel() : "");
@@ -4748,16 +4968,22 @@ function reviewPanel() {
   const audit = c ? "<h3>Rückrechnung · 30 Tage</h3><p>Vor 30 Tagen hätte Piepen mit " + fmt(c.estimate) + " gerechnet. Tatsächlich sind es " + fmt(app.data.balance) + ". Abweichung: " + fmt(Math.abs(app.data.balance - c.estimate)) + " " + (app.data.balance === c.estimate ? "" : app.data.balance > c.estimate ? "mehr" : "weniger") + ".</p><p>" + (c.due ? c.hits + " von " + c.due + " erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht." : "Keine abschließend prüfbaren regelmäßigen Zahlungen.") + "</p><p>Rückrechnung mit heutigen Regeln, " + c.days + " Tagen Vorgeschichte und dem aus den Umsätzen rekonstruierten Startsaldo. Die letzten vier Tage bleiben beim Terminvergleich offen. Fehlende Umsätze können das Ergebnis verzerren.</p>" : "<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>";
   return '<section class="review"><div class="flex"><h2>Prognosevergleich</h2>' + btn("goto-Verträge", "Verträge prüfen " + icon("right"), "link") + "</div><p>" + (count ? count - open.length + " von " + count + " Ausgaben der letzten 30 Tage haben eine konkrete Kategorie." : "Keine Ausgaben in diesem Zeitraum.") + "</p>" + (unknown.length ? "<h3>Sonstiges · " + fmt(-sum(open)) + "</h3><p>Wähle eine Buchung aus, um die Kategorie zu ändern. Die höchsten Beträge stehen oben.</p>" + rows(unknown) : "") + savedAccuracy() + audit + "</section>";
 }
+function analysisTabs() {
+  return '<div class="segments" role="group" aria-label="Bereiche der Analysen">' + Object.entries({ Analysen: "Überblick", Statistik: "Statistik", Prognose: "Prognose" }).map(
+    ([page, title]) => '<button type="button" data-act="goto-' + page + '"' + (page === app.page ? ' aria-current="page"' : "") + ">" + title + "</button>"
+  ).join("") + "</div>";
+}
 function summary(expanded = false) {
   const v = available(app.data, app.today);
   const until = app.data.availableUntil === "month" ? "Monatsende" : "Gehalt";
+  const title = "Verfügbar bis " + (until === "Gehalt" ? "zum Gehalt" : "Monatsende");
   const missing = "Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.";
   const totalIncome = v ? v.income + v.incoming : 0;
-  const remaining = !v ? "Zeitraum wählen" : !v.days ? "Gehalt ausstehend" : v.days + " " + (v.days === 1 ? "Tag" : "Tage") + " bis " + until;
-  const content = '<span class="flex"><b>Statistik</b><span>' + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong> Verfügbare Einnahmen</span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden || !totalIncome ? 0 : Math.max(0, v.free / totalIncome * 100)) + '%"></i></span>' : "<small>" + missing + "</small>");
+  const remaining = !v ? "Zeitraum wählen" : !v.days ? "Gehalt ausstehend" : v.days + " " + (v.days === 1 ? "Tag" : "Tage");
+  const content = '<span class="flex"><b>' + title + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden || !totalIncome ? 0 : Math.max(0, v.free / totalIncome * 100)) + '%"></i></span>' : "<small>" + missing + "</small>");
   if (!expanded) return btn("goto-Statistik", content, "summaryCard");
   const line = (label, amount) => '<div class="flex periodLine"><span>' + label + "</span><b>" + fmt(amount || 0) + "</b></div>";
-  return "<section><h2>Verfügbare Einnahmen</h2>" + (v ? "<p>" + date(v.start) + " – " + date(v.days ? day(v.date, -1) : app.today) + (until === "Gehalt" ? v.days ? " · bis zum erwarteten Gehalt" : " · Gehalt ausstehend" : "") + "</p>" + line("Gebuchte Einnahmen", v.income) + line("Gebuchte Ausgaben", -v.spent) + line("Erwartete Einnahmen", v.incoming) + line("Erwartete Abbuchungen", -v.fixed) + (v.expected.length ? '<details class="expected"><summary>Erwartete Zahlungen (' + v.expected.length + ")</summary>" + v.expected.map((r) => line(esc(r.name) + " · " + date(r.date), r.amount)).join("") + "</details>" : "") + line("Alltag (geschätzt)", -v.variable) + '<div class="flex net">Verfügbar<strong>' + fmt(v.free) + "</strong></div>" : "<p>" + missing + "</p>") + btn("settings", "Zeitraum ändern", "link") + "</section>";
+  return "<section><h2>" + title + "</h2>" + (v ? "<p>" + date(v.start) + " – " + date(v.days ? day(v.date, -1) : app.today) + (until === "Gehalt" ? v.days ? " · bis zum erwarteten Gehalt" : " · Gehalt ausstehend" : "") + "</p>" + line("Gebuchte Einnahmen", v.income) + line("Gebuchte Ausgaben", -v.spent) + line("Erwartete Einnahmen", v.incoming) + line("Erwartete Abbuchungen", -v.fixed) + (v.expected.length ? '<details class="expected"><summary>Erwartete Zahlungen (' + v.expected.length + ")</summary>" + v.expected.map((r) => line(esc(r.name) + " · " + date(r.date), r.amount)).join("") + "</details>" : "") + line("Alltag (geschätzt)", -v.variable) + '<div class="flex net">Verfügbar<strong>' + fmt(v.free) + "</strong></div>" : "<p>" + missing + "</p>") + btn("settings", "Zeitraum ändern", "link") + "</section>";
 }
 
 // web/ui/settings.mjs
@@ -4820,7 +5046,8 @@ function settings() {
     { salary: "Bis zur Gehaltszahlung", month: "Bis zum 1. des Monats" },
     app.data.availableUntil || "salary"
   );
-  const finance = '<label class="periodPref">Verfügbare Einnahmen' + picker + "</label>" + row("prefCategories", "list", "Kategorien verwalten") + row("manageShops", "list", "Händler verwalten", "Namen, Schreibweisen und Kategorien") + row("modelPrefs", "Analysen", "Intelligente Kategorisierung", "Training und Buchungen prüfen");
+  const finance = '<label class="periodPref">Verfügbarer Betrag' + picker + "</label>" + row("prefCategories", "list", "Kategorien verwalten") + row("manageShops", "list", "Händler verwalten", "Namen, Schreibweisen und Kategorien") + row("modelPrefs", "Analysen", "Intelligente Kategorisierung", "Training und Buchungen prüfen");
+  const appearance = '<label class="periodPref">Farbschema' + pick("theme", { auto: "Wie das Gerät", light: "Hell", dark: "Dunkel" }, app.theme) + "</label>";
   const bank = row("goto-konten", "Konten", "Konten verwalten", "Verbinden, sortieren und bearbeiten") + row("bankSettings", "sync", "Bankanbindung", "Abrufzeitraum und historische Buchungen");
   const data = row(
     "devices",
@@ -4831,7 +5058,7 @@ function settings() {
   const session = app.managed ? btn("lock", icon("logout") + "Abmelden", "sessionAction") : app.demo ? "" : btn("reset", "Lokale Daten löschen", "sessionAction danger");
   modal(
     "Einstellungen",
-    '<div class="prefs">' + group("Auswertung", finance) + group("Konten & Banken", bank) + group("Daten & Sicherheit", data) + '<div class="flex prefFooter"><small>' + (app.demo ? "Demodaten" : app.managed ? "Synchronisiert" : "Lokal gespeichert") + "</small>" + session + "</div></div>"
+    '<div class="prefs">' + group("Auswertung", finance) + group("Darstellung", appearance) + group("Konten & Banken", bank) + group("Daten & Sicherheit", data) + '<div class="flex prefFooter"><small>' + (app.demo ? "Demodaten" : app.managed ? "Synchronisiert" : "Lokal gespeichert") + "</small>" + session + "</div></div>"
   );
 }
 function devicePanel() {
@@ -4926,10 +5153,9 @@ var pages = [
   "Prüfen"
 ];
 var tabs = ["Übersicht", "Buchungen", "Verträge", "Analysen"];
+var analyses = ["Analysen", "Statistik", "Prognose"];
 var parents = {
   Konten: "Übersicht",
-  Statistik: "Übersicht",
-  Prognose: "Analysen",
   Kalender: "Verträge",
   Prüfen: "Verträge"
 };
@@ -4945,20 +5171,27 @@ function render(motion = "") {
   if (app.page !== "Buchungen" && app.expenseSelection) clearFilters();
   $("main").dataset.motion = motion;
   $("nav").classList.toggle("arriving", motion === "page");
-  const parent = app.page === "Statistik" ? app.originTab : parents[app.page];
-  const selected = parent || app.page;
+  const parent = parents[app.page];
+  const section = analyses.includes(app.page) ? "Analysen" : app.page;
+  const selected = parent || section;
   $("nav").innerHTML = tabs.map((t) => btn("goto-" + t, icon(t) + t, selected === t ? "selected" : "")).join("");
   $("nav .selected")?.setAttribute("aria-current", "page");
-  $("aside").innerHTML = (app.demo ? btn("settings", "Demo", "demo") : "") + (app.page === "Verträge" ? quick("goto-Kalender", "Vertragskalender", "calendar") + quick("order", "Verträge filtern", "sort") : "") + quick("settings", "Einstellungen", "profile");
+  $("aside").innerHTML = (app.demo ? btn("settings", "Demo", "demo") : "") + (app.page === "Verträge" ? quick("goto-Kalender", "Vertragskalender", "calendar") : "") + quick(
+    "eye",
+    app.hidden ? "Beträge anzeigen" : "Beträge ausblenden",
+    app.hidden ? "eyeOff" : "eye"
+  ) + quick("settings", "Einstellungen", "settings");
   let body = "";
   if (app.page === "Übersicht") {
     body = overview();
   } else if (app.page === "Statistik") {
-    body = statistic();
+    body = analysisTabs() + statistic();
   } else if (app.page === "Analysen") {
-    body = btn("goto-Statistik", "Statistik" + icon("right"), "shortcut") + btn("goto-Prognose", "Prognose" + icon("right"), "shortcut") + '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo <button aria-label="Beträge ausblenden" data-act="eye">' + icon("eye") + '</button></div><div class="amount">' + fmt(app.data.balance) + "</div></div>" + pick("span", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.span) + '</div><div class="keys">Verlauf <span></span> Prognose</div>' + chart(app.span) + stats(app.span) + "</section>" + donut() + '</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' + btn("review", "30 Tage prüfen " + icon("right"), "link") + "</div></section>";
+    body = analysisTabs() + '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo</div><div class="amount">' + fmt(app.data.balance) + "</div></div>" + pick("span", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.span) + '</div><div class="keys">Verlauf <span></span> Prognose</div>' + chart(app.span) + stats(app.span) + "</section>" + donut() + '</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' + btn("review", "30 Tage prüfen " + icon("right"), "link") + "</div></section>";
   } else if (app.page === pages[1]) {
-    body = (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search">' + btn("categories", "Kategorien verwalten") + '<input id="query" placeholder="Buchungen suchen …" value="' + esc(app.query) + '">' + pick(
+    const active = [app.accountFilter, app.filter].filter(Boolean).length;
+    const open = app.filtersOpen ?? active > 0;
+    body = (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search ledgerTools"><input type="search" id="query" aria-label="Buchungen suchen" placeholder="Buchungen suchen …" value="' + esc(app.query) + '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' + open + '">' + icon("sort") + "Filter" + (active ? " (" + active + ")" : "") + '</button><div id="filters" class="filters' + (open ? " open" : "") + '">' + pick(
       "accountFilter",
       { "": "Alle Konten", ...byKind, ...options(app.data.accounts) },
       app.accountFilter
@@ -4970,12 +5203,12 @@ function render(motion = "") {
         ...app.expenseSelection === "Weitere" ? { Weitere: "Weitere" } : {}
       },
       app.filter
-    ) + '</div><div id="results">' + filtered() + "</div></section>";
+    ) + '</div></div><div id="results">' + filtered() + "</div></section>";
   } else if (["Verträge", "Kalender", "Prüfen"].includes(app.page)) {
     body = contractPanel();
   } else if (app.page === pages[4]) body = accountsPage() + devicePanel();
-  else body = projection();
-  $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, "Zurück zu " + parent, "back") : "") + "<h1>" + app.page + '</h1><div class="muted">' + date(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (app.page === "Verträge" ? btn("newPlan", icon("plus") + "Vertrag hinzufügen", "primary") : syncAction()) + "</div></div>" + body;
+  else body = analysisTabs() + projection();
+  $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, "Zurück zu " + parent, "back") : "") + "<h1>" + section + '</h1><div class="muted">' + date(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (app.page === "Verträge" ? btn("newPlan", icon("plus") + "Vertrag hinzufügen", "primary") : syncAction()) + "</div></div>" + body;
   const g = $(".graph");
   if (g) bindChart(g);
 }
@@ -5400,6 +5633,24 @@ function connect() {
   );
 }
 
+// web/ui/preferences.mjs
+var systemDark = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const dark = app.theme === "dark" || app.theme === "auto" && systemDark.matches;
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+function setTheme(theme) {
+  app.theme = theme;
+  localStorage.setItem("piepen-theme", theme);
+  applyTheme();
+}
+function toggleAmounts() {
+  app.hidden = !app.hidden;
+  localStorage.setItem("piepen-hidden", app.hidden ? "1" : "");
+}
+systemDark.addEventListener("change", applyTheme);
+applyTheme();
+
 // web/ui/actions.mjs
 function changeMonth(step) {
   app.monthOffset = Math.min(0, app.monthOffset + step);
@@ -5413,18 +5664,6 @@ function changeWeek(step) {
 function showTransactions() {
   location.hash = "buchungen";
   window.scrollTo(0, 0);
-}
-function contractFilterForm() {
-  modal(
-    "Verträge filtern",
-    "<label>Anzeige" + pick("selection", contractFilters, app.contractFilter) + "</label>",
-    (f) => {
-      app.contractFilter = f.selection;
-      dialog.close();
-      render();
-    },
-    "Anzeigen"
-  );
 }
 function devicesDialog() {
   modal(
@@ -5447,7 +5686,6 @@ function openModelReview() {
 }
 function openPage(name) {
   if (name === "Statistik") {
-    app.originTab = app.page === "Analysen" ? "Analysen" : "Übersicht";
     app.monthOffset = 0;
     app.detail = "";
   } else if (name === "Prognose") {
@@ -5562,7 +5800,6 @@ var actions = {
   newer: () => changeMonth(1),
   prevWeek: () => changeWeek(-1),
   nextWeek: () => changeWeek(1),
-  order: contractFilterForm,
   clearFilters() {
     clearFilters();
     render();
@@ -5572,8 +5809,15 @@ var actions = {
     button.hidden = true;
   },
   newPlan: () => manualForm(),
-  categories: () => manage(),
-  prefCategories: () => manage(true),
+  prefCategories: () => manage(),
+  filters(button) {
+    app.filtersOpen = button.ariaExpanded !== "true";
+    render();
+  },
+  moreRows() {
+    app.rowLimit += 100;
+    render();
+  },
   manageShops: () => manageShops(),
   newShop: () => shopForm(),
   newlabel: () => labelForm(),
@@ -5598,7 +5842,7 @@ var actions = {
   settings: () => settings(),
   bankSettings: () => bankSettings(),
   eye() {
-    app.hidden = !app.hidden;
+    toggleAmounts();
     render();
   },
   close: () => dialog.close(),
@@ -5663,6 +5907,11 @@ document.onchange = ({ target: t }) => {
     save("Zeitraum gespeichert");
     return;
   }
+  if (t.id === "theme") {
+    setTheme(t.value);
+    return;
+  }
+  if (t.id === "accountFilter" || t.id === "filter") app.rowLimit = 50;
   if (t.id === "contractOrder") app.contractOrder = t.value;
   else if (t.id === "contractFilter") app.contractFilter = t.value;
   else if (t.id === "scope") app.scope = t.value;
@@ -5681,6 +5930,7 @@ document.onchange = ({ target: t }) => {
 document.oninput = ({ target: t }) => {
   if (t.id === "query") {
     app.query = t.value;
+    app.rowLimit = 50;
     $("#results").innerHTML = filtered();
   }
 };

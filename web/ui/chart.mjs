@@ -3,7 +3,6 @@ import { labelText, paint } from './categories.mjs'
 import { $, btn, date, esc, fmt, icon, pick, signed } from './dom.mjs'
 import { app } from './state.mjs'
 
-const colors = ['#126354', '#eab039', '#9c5838', '#80aa93', '#cc8264', '#c6b992']
 export function chart(n, futureOnly = false, dataSet = app.data, projectionData = null) {
   const past = futureOnly ? 0 : Math.round(n / 2)
   const { points } = projectionData || forecast(dataSet, app.today, n)
@@ -56,9 +55,9 @@ export function chart(n, futureOnly = false, dataSet = app.data, projectionData 
   const line = (d, attr = '') =>
     '<path d="' +
     d +
-    '" stroke="' +
-    (attr ? '#bd7812' : '#107666') +
-    '" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' +
+    '" stroke="var(' +
+    (attr ? '--forecast' : '--history') +
+    ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' +
     attr +
     '/>'
   const times = Array.from({ length: 6 }, (_, i) => Math.round((i * end) / 5)).filter(
@@ -109,7 +108,7 @@ export function chart(n, futureOnly = false, dataSet = app.data, projectionData 
     ticks +
     '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' +
     band +
-    '" fill="#d69c31" opacity=".17"/>' +
+    '" fill="var(--forecast)" opacity=".17"/>' +
     line(path(0, past)) +
     line(path(past, end), 'stroke-dasharray="6 5"') +
     '</svg><div class="today" style="left:' +
@@ -233,7 +232,7 @@ export function donut() {
         ' data-act="expense-' +
         i +
         '" stroke="' +
-        paint(name, colors[i]) +
+        paint(name) +
         '" pathLength="100" />'
       )
     })
@@ -243,7 +242,7 @@ export function donut() {
       btn(
         'expense-' + i,
         '<i style="background:' +
-          paint(name, colors[i]) +
+          paint(name) +
           '"></i><span>' +
           esc(labelText(name)) +
           '</span><b>' +

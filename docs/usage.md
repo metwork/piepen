@@ -3,15 +3,15 @@
 | Tab | What you can do |
 | --- | --- |
 | Overview | Check available income, open statistics and view transactions for a single account or an entire group. |
-| Transactions | Search and filter transactions, correct categories and review possible transfers. |
+| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers. |
 | Contracts | Review recurring income and expenses by frequency or check the next 90 days in the calendar. |
-| Analysis | Explore balances, spending categories and forecasts. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
+| Analysis | Switch between overview, statistics and forecast. Explore balances and spending categories. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
 
-The profile icon opens settings. Choose the income period and search categories under analysis settings. Manage accounts and history under banking. Open devices and security for passkeys, notifications and backups. You can also export existing transactions to CSV with an account column.
+The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Choose the income period and search categories under analysis settings. Manage accounts and history under banking. Open devices and security for passkeys, notifications and backups. You can also export existing transactions to CSV with an account column.
 
 ## Categories and internal transfers
 
-Piepen checks the counterparty and payment reference locally. Open a transaction to see the matching text or the source of the assignment. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to personal care. Create categories and subcategories with colors and symbols. Filtering a parent includes its children.
+Piepen checks the counterparty and payment reference locally. Open a transaction to see the matching text or the source of the assignment. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to personal care. Create categories and subcategories with colors and symbols. Subcategories use the color of their main category unless you choose another one. Filtering a parent includes its children.
 
 For otherwise unclassified debits, Piepen compares business types across German spelling variants, split words and common compounds. Longer terms allow one missing, extra, replaced or transposed letter. For example, “Getraenkemark” matches “Getränkemarkt” and “Backerei” matches “Bäckerei”. Ambiguous typo matches within a field are discarded. The fallback runs on existing transactions without another bank sync.
 

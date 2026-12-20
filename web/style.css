@@ -11,11 +11,78 @@ header img,
     15px 'Segoe UI',
     system-ui,
     sans-serif;
-  color: #132f2b;
-  background: #f7f5ee;
-  --accent: #126354;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
+  --bg: #f7f5ee;
+  --card: white;
+  --raised: white;
+  --text: #132f2b;
   --dim: #596c63;
+  --accent: #126354;
+  --fill: #126354;
+  --fill-hover: #0e463e;
+  --soft: #edf4ec;
   --border: #e5e3d9;
+  --line: #d7ddd4;
+  --off: #cbd4ce;
+  --badge: #fff1ce;
+  --warm: #fceade;
+  --rise: #a84e0e;
+  --green: #067a5c;
+  --negative: #b83b37;
+  --danger: #c2303b;
+  --history: #107666;
+  --forecast: #bd7812;
+  --mark-in: #08775a;
+  --mark-out: #c45441;
+  --mark-low: #67469c;
+  --cat-home: #0b7f63;
+  --cat-daily: #e3a51e;
+  --cat-leisure: #b8442c;
+  --cat-tech: #4a93e0;
+  --cat-finance: #6d3aa0;
+  --cat-income: #5c9a2e;
+  --cat-other: #7d8a84;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1c1a;
+  --card: #172825;
+  --raised: #35534a;
+  --text: #e6efe9;
+  --dim: #a3b5ac;
+  --accent: #74cfb4;
+  --fill: #1f7a67;
+  --fill-hover: #186353;
+  --soft: #20362f;
+  --border: #2b3f3a;
+  --line: #3d534c;
+  --off: #4a5f57;
+  --badge: #3b3420;
+  --warm: #43291f;
+  --rise: #f0a463;
+  --green: #4fd1a5;
+  --negative: #ff9088;
+  --danger: #ff8f96;
+  --history: #5cc4a8;
+  --forecast: #e6a53c;
+  --mark-in: #4fd1a5;
+  --mark-out: #ee7d68;
+  --mark-low: #b79af0;
+  --cat-home: #17a884;
+  --cat-daily: #c2911b;
+  --cat-leisure: #c85434;
+  --cat-tech: #5c9eea;
+  --cat-finance: #8f58c8;
+  --cat-income: #7fb54a;
+  --cat-other: #8d9c95;
+}
+/* Avoids a bright flash before the script applies the chosen theme. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    background: #0f1c1a;
+  }
 }
 body,
 h1,
@@ -49,8 +116,8 @@ header .wrap,
   align-items: center;
 }
 button {
-  background: white;
-  border: 1px solid #d7ddd4;
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 0 16px;
   height: 42px;
@@ -61,17 +128,17 @@ button {
   white-space: nowrap;
 }
 button:hover {
-  background: #edf4ec;
+  background: var(--soft);
   color: var(--accent);
 }
 .primary {
-  background: var(--accent);
+  background: var(--fill);
   color: white;
   border-color: transparent;
   box-shadow: 0 3px 6px #10766622;
 }
 .primary:hover {
-  background: #0e463e;
+  background: var(--fill-hover);
   color: white;
 }
 .wrap {
@@ -79,7 +146,7 @@ button:hover {
   margin: auto;
 }
 header {
-  background: white;
+  background: var(--card);
   border-bottom: 1px solid var(--border);
 }
 header .wrap,
@@ -102,7 +169,6 @@ nav {
 }
 nav button,
 .gear,
-.muted button,
 .link,
 .row,
 .danger {
@@ -112,7 +178,7 @@ nav button,
 }
 .selected {
   color: var(--accent);
-  background: #e5f1e9;
+  background: var(--soft);
 }
 aside,
 .actions {
@@ -168,10 +234,6 @@ time,
   font-size: 14px;
   font-weight: 400;
 }
-.muted button {
-  padding: 0 8px;
-  height: 22px;
-}
 .amount {
   font-size: 36px;
   font-weight: 680;
@@ -186,7 +248,7 @@ time,
 section,
 dialog {
   min-width: 0;
-  background: white;
+  background: var(--card);
   border-radius: 19px;
   border: 1px solid var(--border);
   padding: 24px 26px;
@@ -203,9 +265,9 @@ main > section + section {
 }
 select,
 input {
-  border: 1px solid #d9ddd4;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: white;
+  background: var(--card);
   padding: 10px 12px;
   min-width: 0;
 }
@@ -236,11 +298,11 @@ select {
 .keys span {
   content: '';
   width: 23px;
-  border-top: 3px solid #107666;
+  border-top: 3px solid var(--history);
   border-radius: 1px;
 }
 .keys span {
-  border-top-color: #bd7812;
+  border-top-color: var(--forecast);
   border-top-style: dashed;
   margin-left: 12px;
 }
@@ -270,7 +332,7 @@ output {
   transform: translateY(-50%);
 }
 .graph i {
-  border-top: 1px dashed #e2e7dd;
+  border-top: 1px dashed var(--border);
   width: 100%;
 }
 .graph em,
@@ -291,11 +353,11 @@ output {
 }
 .today {
   height: 100%;
-  border-left: 1px dashed #bd8b28;
+  border-left: 1px dashed var(--forecast);
 }
 .today b {
-  background: #107666;
-  border: 3px solid white;
+  background: var(--history);
+  border: 3px solid var(--card);
   box-shadow: 0 0 0 4px #10766624;
   border-radius: 50%;
   width: 15px;
@@ -338,21 +400,21 @@ output {
   place-items: center;
   width: 39px;
   height: 39px;
-  background: #fff1ce;
+  background: var(--badge);
   color: var(--accent);
   border-radius: 12px;
 }
 .stats .in {
-  background: #e2faf2;
-  color: #009672;
+  background: var(--soft);
+  color: var(--green);
 }
 .stats .out {
-  background: #fceade;
-  color: #b65535;
+  background: var(--warm);
+  color: var(--rise);
 }
 strong {
   display: block;
-  color: #123b35;
+  color: var(--text);
   font-size: 18px;
   letter-spacing: -0.4px;
   margin-top: 4px;
@@ -411,7 +473,7 @@ strong {
   font-size: 15px;
 }
 .row + .row {
-  border-top: 1px solid #eeeee6;
+  border-top: 1px solid var(--border);
 }
 .flex + .row,
 .search + #results {
@@ -444,7 +506,7 @@ strong {
   min-width: 80px;
 }
 .green {
-  color: #048968;
+  color: var(--green);
 }
 time {
   font-size: 13px;
@@ -511,7 +573,7 @@ form .link {
 }
 .danger,
 [role='alert'] {
-  color: #ce3845;
+  color: var(--danger);
 }
 [role='alert']:empty {
   display: none;
@@ -544,7 +606,7 @@ form .link {
     bottom: 0;
     left: 0;
     right: 0;
-    background: white;
+    background: var(--card);
     justify-content: space-evenly;
     z-index: 4;
     border-top: 1px solid var(--border);
@@ -769,7 +831,7 @@ section p {
   line-height: 1.55;
 }
 .syncLine {
-  color: #147962;
+  color: var(--accent);
 }
 
 header,
@@ -860,7 +922,7 @@ header img {
   margin-right: 5px;
 }
 .cover {
-  background: #edf4ec;
+  background: var(--soft);
   padding: 16px;
   border-radius: 12px;
 }
@@ -901,24 +963,24 @@ dialog .acct span {
 }
 
 /* Daily forecast */
-.scenarios {
+.segments {
   display: flex;
   gap: 4px;
   padding: 4px;
   border-radius: 13px;
-  background: #eff3ef;
+  background: var(--soft);
   margin: 0 0 20px;
   max-width: 510px;
 }
-.scenarios button {
+.segments button {
   flex: 1;
   background: transparent;
   border: 0;
   color: var(--dim);
   padding: 0 10px;
 }
-.scenarios button[aria-pressed='true'] {
-  background: white;
+.segments button:is([aria-pressed='true'], [aria-current]) {
+  background: var(--raised);
   color: var(--accent);
   box-shadow: 0 1px 5px #18393322;
 }
@@ -934,7 +996,7 @@ dialog .acct span {
 .graph .pointer {
   position: absolute;
   height: 100%;
-  border-left: 1px solid #26413e;
+  border-left: 1px solid var(--dim);
   pointer-events: none;
 }
 .plotkey {
@@ -950,8 +1012,8 @@ dialog .acct span {
   display: inline-block;
   width: 10px;
   height: 10px;
-  background: #c45441;
-  border: 1px solid white;
+  background: var(--mark-out);
+  border: 1px solid var(--card);
   border-radius: 50%;
 }
 .plotkey span:before {
@@ -965,18 +1027,18 @@ dialog .acct span {
 }
 .mark.credit,
 .plotkey span:nth-child(2):before {
-  background: #08775a;
+  background: var(--mark-in);
 }
 .mark.payday,
 .plotkey span:nth-child(4):before {
-  background: #08775a;
+  background: var(--mark-in);
   box-shadow: 0 0 0 2px #08775a55;
   border-radius: 2px;
 }
 .mark.bottom,
 .plotkey span:nth-child(3):before {
   background: transparent;
-  border: 2px solid #67469c;
+  border: 2px solid var(--mark-low);
 }
 .mark.bottom {
   width: 16px;
@@ -987,7 +1049,7 @@ dialog .acct span {
   margin-top: 9px;
 }
 .readout {
-  background: #f0f5f2;
+  background: var(--soft);
   padding: 12px 16px;
   border-radius: 12px;
   margin: 0 0 16px;
@@ -1047,7 +1109,7 @@ dialog .acct span {
     margin-left: 60px;
     margin-right: 16px;
   }
-  .scenarios button {
+  .segments button {
     font-size: 12px;
     padding: 0 4px;
   }
@@ -1270,7 +1332,7 @@ button.legend {
   width: 15px;
 }
 button.legend:is(:hover, :focus-visible) {
-  background: #edf4ec;
+  background: var(--soft);
   color: var(--accent);
 }
 .expenseFilter {
@@ -1281,7 +1343,7 @@ button.legend:is(:hover, :focus-visible) {
   flex-wrap: wrap;
   border-radius: 12px;
   padding: 8px 14px;
-  background: #edf4ec;
+  background: var(--soft);
   color: var(--accent);
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -1431,7 +1493,7 @@ aside {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: #fff1ce;
+  background: var(--badge);
   color: var(--accent);
 }
 .badge svg {
@@ -1447,12 +1509,6 @@ aside {
   justify-content: center;
   flex-wrap: wrap;
   margin: 15px 0;
-}
-.shortcut {
-  display: inline-flex;
-  margin: 0 10px 18px 0;
-  color: var(--accent);
-  border-radius: 24px;
 }
 .subhead {
   margin: 26px 0 12px;
@@ -1471,14 +1527,7 @@ aside {
   padding: 12px 0;
 }
 .contract .increase {
-  color: #b35410;
-}
-.checkPlans {
-  text-align: center;
-}
-.checkPlans .primary {
-  width: 100%;
-  border-radius: 24px;
+  color: var(--rise);
 }
 .row > b {
   margin-left: auto;
@@ -1501,7 +1550,7 @@ aside {
   border-radius: 8px;
 }
 .negative {
-  color: #b83b37;
+  color: var(--negative);
 }
 .net {
   border-top: 1px solid var(--border);
@@ -1606,7 +1655,7 @@ aside {
   align-items: center;
   gap: 10px;
   height: 62px;
-  background: white;
+  background: var(--card);
   border-bottom: 1px solid var(--border);
 }
 .orderRow span {
@@ -1623,7 +1672,7 @@ aside {
   font-size: 16px;
   text-align: center;
   color: var(--accent);
-  background: #edf4ec;
+  background: var(--soft);
   border-color: transparent;
 }
 .orderRow select:disabled {
@@ -1679,7 +1728,7 @@ dialog .gear {
   flex: none;
 }
 dialog .gear:hover {
-  background: #edf4ec;
+  background: var(--soft);
 }
 dialog [role='alert']:empty,
 .labelbtn[hidden] {
@@ -1753,7 +1802,7 @@ dialog [role='alert']:empty,
 }
 .sessionAction {
   padding: 0 8px;
-  color: #a33a32;
+  color: var(--danger);
   border: none;
 }
 .devicePrefs section {
@@ -1790,7 +1839,7 @@ dialog [role='alert']:empty,
   white-space: normal;
 }
 .expected {
-  background: #edf4ec;
+  background: var(--soft);
   border-radius: 12px;
   padding: 12px;
   font-size: 14px;
@@ -1809,7 +1858,7 @@ button[data-act='clearEnd'][hidden] {
   padding: 5px 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: #f7f5ee;
+  background: var(--bg);
   font-size: 14px;
 }
 .modelStats .periodLine b {
@@ -1843,8 +1892,8 @@ dialog details summary {
 }
 .logo.initials {
   font-size: 15px;
-  background: #e4f2eb;
-  color: #126354;
+  background: var(--soft);
+  color: var(--accent);
 }
 .shopList {
   max-height: 46dvh;
@@ -1943,7 +1992,7 @@ form:has(.txSummary) {
 }
 .txBank dl {
   margin: 8px 0 0;
-  background: #f7f5ee;
+  background: var(--bg);
   padding: 12px;
   border-radius: 10px;
   font-size: 14px;
@@ -1962,7 +2011,7 @@ form:has(.txSummary) {
 }
 .txCategory {
   border-radius: 15px;
-  background: #edf5ef;
+  background: var(--soft);
   padding: 0 16px;
 }
 .txCategory label[for='cat'] {
@@ -2004,7 +2053,7 @@ form:has(.txSummary) {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 0;
-  border-top: 1px solid #d5e6db;
+  border-top: 1px solid var(--line);
   min-height: 42px;
 }
 .txHint small {
@@ -2013,7 +2062,7 @@ form:has(.txSummary) {
 }
 .txHint .acceptCategory {
   border: none;
-  background: white;
+  background: var(--raised);
   color: var(--accent);
   padding: 6px 11px;
   min-height: 34px;
@@ -2048,13 +2097,13 @@ form:has(.txSummary) {
   height: 24px;
   padding: 3px;
   margin: 0;
-  background: #cbd4ce;
+  background: var(--off);
   border: 0;
   border-radius: 20px;
   cursor: pointer;
 }
 .txToggle input:checked {
-  background: var(--accent);
+  background: var(--fill);
 }
 .txToggle input:before {
   content: '';
@@ -2122,5 +2171,110 @@ form:has(.txSummary) > .primary {
   }
   .txContract .pick {
     max-width: none;
+  }
+}
+dialog {
+  color: var(--text);
+}
+.segments {
+  max-width: 510px;
+}
+.compact {
+  padding-block: 3px;
+}
+.compact .row {
+  height: auto;
+  min-height: 70px;
+  padding: 10px 0;
+}
+.compact .row > b {
+  min-width: 0;
+}
+/* Transactions grouped by day */
+.dayHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dayHead:first-child {
+  margin-top: 0;
+}
+.moreRows {
+  width: 100%;
+  height: 46px;
+  margin-top: 18px;
+}
+.ledgerTools {
+  flex-wrap: nowrap;
+}
+.ledgerTools #query {
+  flex: 1;
+}
+.filters {
+  display: flex;
+  gap: 10px;
+}
+.filterToggle {
+  display: none;
+}
+.demo {
+  position: relative;
+}
+@media (max-width: 920px) {
+  /* Comfortable touch targets */
+  .link,
+  .expenseFilter .link,
+  .pick select,
+  .head .actions button,
+  .segments button,
+  .calendarNav button {
+    min-height: 44px;
+  }
+  .flex > .link {
+    margin-block: -10px;
+  }
+  .gear {
+    min-width: 44px;
+    height: 44px;
+  }
+  aside {
+    gap: 0;
+  }
+  header a {
+    min-height: 44px;
+  }
+  .demo::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+}
+@media (max-width: 620px) {
+  .ledgerTools {
+    flex-wrap: wrap;
+  }
+  .ledgerTools #query {
+    width: auto;
+    height: 44px;
+  }
+  .ledgerTools .filterToggle {
+    display: flex;
+    width: auto;
+    height: 44px;
+  }
+  .filters {
+    display: none;
+    width: 100%;
+  }
+  .filters.open {
+    display: grid;
+    gap: 8px;
   }
 }

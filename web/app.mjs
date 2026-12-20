@@ -1,5 +1,6 @@
 import { runAction } from './ui/actions.mjs'
 import { $, notice } from './ui/dom.mjs'
+import { setTheme } from './ui/preferences.mjs'
 import { render } from './ui/render.mjs'
 import { app, example } from './ui/state.mjs'
 import { api, refreshBank, save, showLogin, signedIn } from './ui/sync.mjs'
@@ -25,6 +26,11 @@ document.onchange = ({ target: t }) => {
     save('Zeitraum gespeichert')
     return
   }
+  if (t.id === 'theme') {
+    setTheme(t.value)
+    return
+  }
+  if (t.id === 'accountFilter' || t.id === 'filter') app.rowLimit = 50
   if (t.id === 'contractOrder') app.contractOrder = t.value
   else if (t.id === 'contractFilter') app.contractFilter = t.value
   else if (t.id === 'scope') app.scope = t.value
@@ -44,6 +50,7 @@ document.onchange = ({ target: t }) => {
 document.oninput = ({ target: t }) => {
   if (t.id === 'query') {
     app.query = t.value
+    app.rowLimit = 50
     $('#results').innerHTML = filtered()
   }
 }

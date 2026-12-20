@@ -153,9 +153,33 @@ export function shopForm(item) {
       )
 }
 
-export function paint(name, fallback = '#126354') {
+// Each main category has its own color. The values for both themes are in style.css.
+const familyColors = {
+  'Haus & Wohnung': ['home', '#0b7f63'],
+  Alltag: ['daily', '#e3a51e'],
+  'Freizeit & Kultur': ['leisure', '#b8442c'],
+  'Technik & Internet': ['tech', '#4a93e0'],
+  Finanzen: ['finance', '#6d3aa0'],
+  Einkommen: ['income', '#5c9a2e'],
+}
+// Older versions stored this green even if no color had been chosen.
+const legacyColor = '#126354'
+
+function customColor(name) {
   const color = app.data.labels[name]?.color
-  return /^#[a-f0-9]{6}$/i.test(color) ? color : fallback
+  return /^#[a-f0-9]{6}$/i.test(color) && color.toLowerCase() !== legacyColor ? color : ''
+}
+
+function familyColor(name, parent = parentOf(app.data, name)) {
+  return familyColors[parent || name] || ['other', '#7d8a84']
+}
+
+export function paint(name) {
+  return (
+    customColor(name) ||
+    customColor(parentOf(app.data, name)) ||
+    'var(--cat-' + familyColor(name)[0] + ')'
+  )
 }
 
 export function labelText(name) {
@@ -174,12 +198,12 @@ export function categoryOptions() {
   )
 }
 
-export function manage(fromSettings = false) {
+export function manage() {
   const options = categoryOptions()
   app.categoryList = Object.keys(options)
   modal(
     'Kategorien',
-    (fromSettings ? backToSettings() : '') +
+    backToSettings() +
       btn('newlabel', icon('plus') + 'Kategorie erstellen', 'primary') +
       '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p>' +
       '<input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen">' +
@@ -210,6 +234,7 @@ export function labelForm(old = '') {
   const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old)
   const parents = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old)
   const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old)
+  const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1]
   modal(
     old ? 'Kategorie bearbeiten' : 'Neue Kategorie',
     field('Name', 'labelName', old, 'maxlength="40" required ' + (builtin ? 'readonly' : '')) +
@@ -222,13 +247,13 @@ export function labelForm(old = '') {
             parentOf(app.data, old),
           ) +
           '</label>') +
-      field('Farbe', 'color', paint(old), 'type="color"') +
+      field('Farbe', 'color', color, 'type="color"') +
       field('Symbol oder Emoji', 'symbol', app.data.labels[old]?.symbol || '', 'maxlength="8"') +
       (old && !builtin ? btn('delLabel', 'Kategorie löschen', 'danger') : ''),
     (f) => {
       changeLabel(app.data, old, f.labelName.trim(), {
         parent: f.parent || '',
-        color: f.color,
+        color: f.color === color ? app.data.labels[old]?.color || '' : f.color,
         symbol: f.symbol.trim(),
       })
       app.filter = app.expenseSelection = ''

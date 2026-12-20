@@ -1,4 +1,4 @@
-const cache = 'piepen-v27'
+const cache = 'piepen-v28'
 const files = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const files = [
   './ui/chart.mjs',
   './ui/contracts.mjs',
   './ui/dom.mjs',
+  './ui/preferences.mjs',
   './ui/render.mjs',
   './ui/settings.mjs',
   './ui/state.mjs',

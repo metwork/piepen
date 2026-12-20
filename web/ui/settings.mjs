@@ -157,12 +157,16 @@ export function settings() {
     app.data.availableUntil || 'salary',
   )
   const finance =
-    '<label class="periodPref">Verfügbare Einnahmen' +
+    '<label class="periodPref">Verfügbarer Betrag' +
     picker +
     '</label>' +
     row('prefCategories', 'list', 'Kategorien verwalten') +
     row('manageShops', 'list', 'Händler verwalten', 'Namen, Schreibweisen und Kategorien') +
     row('modelPrefs', 'Analysen', 'Intelligente Kategorisierung', 'Training und Buchungen prüfen')
+  const appearance =
+    '<label class="periodPref">Farbschema' +
+    pick('theme', { auto: 'Wie das Gerät', light: 'Hell', dark: 'Dunkel' }, app.theme) +
+    '</label>'
   const bank =
     row('goto-konten', 'Konten', 'Konten verwalten', 'Verbinden, sortieren und bearbeiten') +
     row('bankSettings', 'sync', 'Bankanbindung', 'Abrufzeitraum und historische Buchungen')
@@ -182,6 +186,7 @@ export function settings() {
     'Einstellungen',
     '<div class="prefs">' +
       group('Auswertung', finance) +
+      group('Darstellung', appearance) +
       group('Konten & Banken', bank) +
       group('Daten & Sicherheit', data) +
       '<div class="flex prefFooter"><small>' +

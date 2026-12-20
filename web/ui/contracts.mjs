@@ -90,19 +90,30 @@ export function contractPanel() {
   const costs = app.active
     .filter((c) => c.next && c.amount < 0)
     .reduce((v, c) => v - c.amount / c.interval, 0)
+  const summaryRow = (target, symbol, title, hint, value = '') =>
+    btn(
+      'goto-' + target,
+      '<span class="badge">' +
+        icon(symbol) +
+        '</span><span>' +
+        title +
+        '<small>' +
+        hint +
+        '</small></span>' +
+        value +
+        icon('right'),
+      'row',
+    )
   const review = pending.length
-    ? '<section class="checkPlans"><h2>' +
-      pending.length +
-      ' ' +
-      (pending.length === 1 ? 'Vertrag' : 'Verträge') +
-      ' zu prüfen</h2><p>' +
-      pending
-        .slice(0, 3)
-        .map((c) => esc(c.name))
-        .join(' · ') +
-      '</p>' +
-      btn('goto-Prüfen', 'Verträge prüfen', 'primary') +
-      '</section>'
+    ? summaryRow(
+        'Prüfen',
+        'shield',
+        pending.length + (pending.length === 1 ? ' Vertrag' : ' Verträge') + ' zu prüfen',
+        pending
+          .slice(0, 3)
+          .map((c) => esc(c.name))
+          .join(' · '),
+      )
     : ''
   const shown = app.active.filter(
     (c) =>
@@ -158,12 +169,14 @@ export function contractPanel() {
     })
     .join('')
   return (
+    '<section class="compact">' +
     review +
-    '<section>' +
-    btn(
-      'goto-Analysen',
-      'Ausgaben für Verträge<b>Ø ' + fmt(Math.round(costs)) + ' / Monat</b>' + icon('right'),
-      'row',
+    summaryRow(
+      'Analysen',
+      'repeat',
+      'Ausgaben für Verträge',
+      'Durchschnitt pro Monat',
+      '<b>' + fmt(Math.round(costs)) + '</b>',
     ) +
     '</section>' +
     '<div class="flex search sort">' +
