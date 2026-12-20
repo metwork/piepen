@@ -13,6 +13,8 @@ import {
   sum,
 } from '../../shared/engine.mjs'
 import { findShop } from '../../shared/merchants.mjs'
+import { byKind, kindKey } from './account-order.mjs'
+export { byKind, kindKey }
 import { account } from './accounts.mjs'
 import { categoryField } from './category-picker.mjs'
 import { labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
@@ -171,8 +173,6 @@ export function inspectPair(i) {
   }
 }
 
-export const byKind = { '@daily': 'Tägliche Konten', '@saving': 'Sparkonten' }
-export const kindKey = (a) => (a.kind === 'Sparkonto' ? '@saving' : '@daily')
 export function filtered() {
   const selected = app.expenseSelection
     ? new Set(

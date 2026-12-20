@@ -1,4 +1,5 @@
 import { runAction } from './ui/actions.mjs'
+import { changeAccountPlacement } from './ui/accounts.mjs'
 import { $, closeOnBackdrop, dialog, notice } from './ui/dom.mjs'
 import { setTheme } from './ui/preferences.mjs'
 import { render } from './ui/render.mjs'
@@ -14,6 +15,7 @@ document.onclick = (e) => {
 closeOnBackdrop(dialog)
 
 document.onchange = ({ target: t }) => {
+  if (t.matches('.accountControls select')) return changeAccountPlacement(t)
   if (t.id === 'enableModel') {
     app.data.mlEnabled = t.checked
     if (!t.checked) {

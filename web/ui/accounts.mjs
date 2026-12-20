@@ -2,7 +2,7 @@ import { historyRanges } from '../../shared/engine.mjs'
 import { $, backToSettings, btn, date, esc, field, fmt, icon, modal, notice, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { api, loadBank, save } from './sync.mjs'
-import { byKind, kindKey } from './transactions.mjs'
+import { accountGroups, placeAccount } from './account-order.mjs'
 
 let syncing = false
 export function syncAction() {
@@ -76,9 +76,7 @@ export function accountForm(a) {
 }
 
 export function sortAccounts() {
-  const groups = Object.entries(byKind)
-    .map(([id, title]) => ({ title, list: app.data.accounts.filter((a) => kindKey(a) === id) }))
-    .filter((g) => g.list.length)
+  const groups = accountGroups(app.data.accounts)
   const content = groups
     .map(({ title, list }) => {
       const positions = list.map((_, i) => '<option>' + (i + 1) + '</option>').join('')
@@ -211,34 +209,95 @@ function excludedAccount(a) {
   return app.data.excludedBankIds?.includes(a.id)
 }
 
+export function changeAccountPlacement(control) {
+  const id = control.dataset.kind ?? control.dataset.position
+  const a = account(id)
+  if (!a) return
+  const changingKind = control.hasAttribute('data-kind')
+  app.data.accounts = placeAccount(
+    app.data.accounts,
+    id,
+    changingKind ? control.value : a.kind,
+    changingKind ? undefined : Number(control.value),
+  )
+  save(changingKind ? 'Kontoart gespeichert' : 'Reihenfolge gespeichert')
+}
+
 export function accountsPage() {
   const removed = app.links.flatMap((l) => l.accounts || []).filter(excludedAccount)
   return (
     '<section><div class="flex"><h2>Konten</h2>' +
     (app.data.accounts.length > 1 ? btn('sortAccounts', 'Sortieren', 'link') : '') +
     '</div>' +
-    app.data.accounts
-      .map((a) =>
-        btn(
-          'account-' + a.id,
-          '<span>' +
-            esc(a.name) +
-            '<small>' +
-            esc(a.kind) +
-            ' · ' +
-            (a.bank
-              ? 'Bankabruf ' +
-                new Date(a.updated).toLocaleString('de-DE') +
-                (['ITBD', 'CLBD'].includes(a.balanceType) ? '' : ' · Ersatzsaldo')
-              : app.demo
-                ? 'Demo'
-                : 'Lokaler Bestand') +
-            '</small></span><b>' +
-            fmt(a.balance) +
-            '</b>' +
-            icon('right'),
-          'row acct',
-        ),
+    accountGroups(app.data.accounts)
+      .map(
+        ({ title, list }) =>
+          '<div class="accountBlock"><div class="flex"><h3>' +
+          title +
+          ' (' +
+          list.length +
+          ')</h3><b>' +
+          fmt(list.reduce((sum, a) => sum + a.balance, 0)) +
+          '</b></div>' +
+          list
+            .map(
+              (a, i) =>
+                '<div class="accountEntry">' +
+                btn(
+                  'account-' + a.id,
+                  '<span>' +
+                    esc(a.name) +
+                    '<small>' +
+                    (a.bank
+                      ? 'Bankabruf ' +
+                        new Date(a.updated).toLocaleString('de-DE') +
+                        (['ITBD', 'CLBD'].includes(a.balanceType) ? '' : ' · Ersatzsaldo')
+                      : app.demo
+                        ? 'Demo'
+                        : 'Lokaler Bestand') +
+                    '</small></span><b>' +
+                    fmt(a.balance) +
+                    '</b>' +
+                    icon('right'),
+                  'row acct',
+                ) +
+                '<div class="accountControls">' +
+                '<select aria-label="Kontoart für ' +
+                esc(a.name) +
+                '" data-kind="' +
+                esc(a.id) +
+                '">' +
+                Object.keys(kinds)
+                  .map(
+                    (kind) =>
+                      '<option ' + (kind === a.kind ? 'selected' : '') + '>' + kind + '</option>',
+                  )
+                  .join('') +
+                '</select>' +
+                (list.length > 1
+                  ? '<select aria-label="Position für ' +
+                    esc(a.name) +
+                    '" data-position="' +
+                    esc(a.id) +
+                    '">' +
+                    list
+                      .map(
+                        (_, j) =>
+                          '<option value="' +
+                          j +
+                          '" ' +
+                          (i === j ? 'selected' : '') +
+                          '>Platz ' +
+                          (j + 1) +
+                          '</option>',
+                      )
+                      .join('') +
+                    '</select>'
+                  : '') +
+                '</div></div>',
+            )
+            .join('') +
+          '</div>',
       )
       .join('') +
     '<div class="flex"><h2>Gesamtsaldo</h2><strong>' +
