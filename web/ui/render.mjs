@@ -34,6 +34,7 @@ export function render(motion = '') {
   app.page = pages.find((t) => t.toLowerCase() === decodeURI(location.hash.slice(1))) || pages[0]
   app.data.rows.sort((a, b) => b.date.localeCompare(a.date))
   app.active = paymentContracts(app.data, app.today)
+  if (app.page !== 'Konten') app.arrangeAccounts = false
   if (previous !== app.page) motion = 'page'
   if (app.page !== 'Buchungen' && app.expenseSelection) clearFilters()
   $('main').dataset.motion = motion

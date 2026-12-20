@@ -224,6 +224,11 @@ const actions = {
   migrate: migrateDialog,
   sync: () => synchronize(),
   retryFailed: () => synchronize(true),
+  arrangeAccounts: () => {
+    app.arrangeAccounts = !app.arrangeAccounts
+    render()
+    $('[data-act=arrangeAccounts]').focus({ preventScroll: true })
+  },
   sortAccounts: () => sortAccounts(),
   modelPrefs: () => modelSettings(),
   trainModel: () => trainNow(),

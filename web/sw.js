@@ -1,4 +1,4 @@
-const cache = 'piepen-v44'
+const cache = 'piepen-v45'
 const files = [
   './',
   './index.html',

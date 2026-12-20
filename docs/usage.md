@@ -9,6 +9,12 @@
 
 The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, categories, merchants, automatic categorization, accounts, bank history, passkeys and notifications. Open data and backup to download a backup or export transactions to CSV with an account column.
 
+## Accounts
+
+Open **Konten** and select an account to see its reported balance, last successful import and reservation details. Booked balances (ITBD, CLBD) reflect posted transactions. Available balances (ITAV, CLAV) may include overdraft facilities. Expected balances (XPCD) are provisional bank figures. The balance forecast assumes available and expected balances already include holds.
+
+Select **Anordnen** to move an account between groups or change its position. **Fertig** hides these controls. Expand a bank under **Bankverbindungen** to review consent and connection details.
+
 ## Categories and internal transfers
 
 Piepen checks the counterparty and payment reference locally. Open a transaction to see the matching text or the source of the assignment. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to personal care. Create categories and subcategories with colors and symbols. Subcategories use the color of their main category unless you choose another one. Filtering a parent includes its children.

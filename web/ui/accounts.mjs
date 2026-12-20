@@ -2,7 +2,7 @@ import { historyRanges } from '../../shared/engine.mjs'
 import { $, backToSettings, btn, date, esc, field, fmt, icon, modal, notice, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { api, loadBank, save } from './sync.mjs'
-import { accountGroups, placeAccount } from './account-order.mjs'
+import { accountGroups, placeAccount, balanceInfo } from './account-order.mjs'
 
 export function ownerSettings() {
   modal(
@@ -28,20 +28,45 @@ export function ownerSettings() {
     },
   )
 }
-function reservationInfo(a) {
-  const report = a.pendingReport
-  if (!report) return ' · Vormerkungen noch nicht geprüft'
+function balanceDetails(a) {
+  const info = balanceInfo(a.balanceType)
   return (
-    ' · ' +
-    (a.pending || []).length +
-    ' vorgemerkt · PDNG ' +
-    report.PDNG +
-    ' / HOLD ' +
-    report.HOLD +
-    (report.skipped ? ' · ' + report.skipped + ' nicht importiert' : '') +
+    '<div class="balanceInfo"><strong>' +
+    info.label +
+    '</strong><b>' +
+    fmt(a.balance) +
+    '</b><p>' +
+    info.hint +
+    '</p>' +
+    (a.updated
+      ? '<small>Letzter erfolgreicher Abruf · ' +
+        new Date(a.updated).toLocaleString('de-DE') +
+        '</small>'
+      : '') +
+    '</div>'
+  )
+}
+
+function reservationDetails(a) {
+  const report = a.pendingReport
+  if (!report) return '<p>Vormerkungen wurden noch nicht geprüft.</p>'
+  const count = a.pending?.length || 0
+  return (
+    '<details class="holdInfo"><summary>' +
+    (count === 1 ? '1 Vormerkung' : count + ' Vormerkungen') +
+    icon('down') +
+    '</summary><p>Geprüft am ' +
+    new Date(report.checked).toLocaleString('de-DE') +
     (report.lastSeen
-      ? ' · Zuletzt gemeldet am ' + new Date(report.lastSeen).toLocaleDateString('de-DE')
-      : ' · Bisher keine gemeldet')
+      ? '. Zuletzt gemeldet am ' + new Date(report.lastSeen).toLocaleDateString('de-DE')
+      : '. Bisher keine gemeldet. Ob die Bank Vormerkungen unterstützt, ist noch offen') +
+    '.</p><small>Bankmeldungen · ' +
+    esc(report.PDNG) +
+    ' vorläufig (PDNG) · ' +
+    esc(report.HOLD) +
+    ' reserviert (HOLD)' +
+    (report.skipped ? ' · ' + esc(report.skipped) + ' nicht übernommen' : '') +
+    '</small></details>'
   )
 }
 let syncing = false
@@ -79,36 +104,61 @@ function retryAction() {
   )
 }
 function bankSchedule(l) {
+  const active = l.accounts.some((a) => !excludedAccount(a))
   const time = (ms) =>
-    new Date(ms).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ' Uhr'
-  if (l.expired) return '<small>Freigabe abgelaufen · Bitte erneut verbinden</small>'
-  if (!l.accounts.some((a) => !excludedAccount(a))) return '<small>Keine aktiven Konten</small>'
-  const next =
-    l.nextSync == null
-      ? 'Freigabe vor dem nächsten Abruf erneuern'
-      : l.nextSync <= Date.now()
-        ? 'Abruf fällig'
-        : 'Nächster Abruf · ' + time(l.nextSync)
-  const limited = l.pausedUntil
-    ? l.pausedUntil === l.nextSync
-      ? 'Abruflimit erreicht · Pausiert'
-      : 'Abruflimit erreicht · Pause bis ' + time(l.pausedUntil)
-    : ''
-  const problem = l.error?.startsWith('Enable Banking HTTP 429') ? '' : l.error
+    new Date(ms).toLocaleString('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }) + ' Uhr'
+  const next = !active
+    ? 'Keine aktiven Konten'
+    : l.expired
+      ? 'Bitte erneut verbinden'
+      : l.nextSync == null
+        ? 'Freigabe vor dem nächsten Abruf erneuern'
+        : l.nextSync <= Date.now()
+          ? 'Abruf fällig'
+          : 'Nächster Abruf · ' + time(l.nextSync)
+  const status = !active
+    ? 'Inaktiv'
+    : l.expired
+      ? 'Abgelaufen'
+      : l.pausedUntil
+        ? 'Pausiert'
+        : l.failedCount || l.error
+          ? 'Fehler'
+          : l.nextSync == null
+            ? 'Erneuern'
+            : ''
+  const problem = l.pausedUntil
+    ? 'Abruflimit erreicht. Pause bis ' + time(l.pausedUntil) + '.'
+    : l.error
   const count = l.failedCount
     ? l.failedCount === 1
       ? '1 Konto ausstehend'
       : l.failedCount + ' Konten ausstehend'
     : ''
-  const status = [limited, problem, count].filter(Boolean).join(' · ')
   return (
-    '<small>' +
+    '<details class="bankSchedule"><summary><span><b>' +
+    esc(l.name) +
+    '</b><small>' +
     next +
+    '</small></span>' +
+    (status ? '<span class="bankFlag">' + status + '</span>' : '') +
+    icon('down') +
+    '</summary><div>' +
+    (problem ? '<p>' + esc(problem) + '</p>' : '') +
+    (count ? '<small>' + esc(count) + '</small>' : '') +
+    '<small>Freigabe bis ' +
+    date(l.until.slice(0, 10), { dateStyle: 'medium' }) +
+    (l.skipped ? ' · ' + l.skipped + ' Konten übersprungen' : '') +
     '</small>' +
-    (status ? '<small class="bankWarning">' + esc(status) + '</small>' : '')
+    btn('disconnect-' + l.id, 'Verbindung trennen', 'danger') +
+    '</div></details>'
   )
 }
-
 export async function synchronize(failedOnly = false) {
   if (syncing || app.bankBusy || app.saving)
     return notice('Bitte warte, bis der laufende Vorgang beendet ist.')
@@ -158,21 +208,12 @@ export const account = (id) => app.data.accounts.find((a) => a.id === id)
 export function accountForm(a) {
   if (!a) return
   modal(
-    'Konto bearbeiten',
-    field('Kontoname', 'name', a.name) +
+    'Kontodetails',
+    (a.bank ? balanceDetails(a) + reservationDetails(a) : '') +
+      field('Kontoname', 'name', a.name) +
       '<label>Kontoart' +
       pick('kind', kinds, a.kind) +
       '</label>' +
-      (a.bank
-        ? '<h3>Vormerkungen</h3><p>' +
-          esc(reservationInfo(a).slice(3)) +
-          '</p>' +
-          (a.pendingReport
-            ? '<p>Geprüft am ' +
-              new Date(a.pendingReport.checked).toLocaleString('de-DE') +
-              '. PDNG und HOLD zählen vorläufige Meldungen der Bank. Eine Null lässt die Unterstützung offen.</p>'
-            : '')
-        : '') +
       btn('remove-' + a.id, 'Konto entfernen', 'danger'),
     (f) => {
       if (!f.name.trim()) throw Error('Bitte Kontoname eintragen.')
@@ -331,134 +372,140 @@ export function changeAccountPlacement(control) {
   save(changingKind ? 'Kontoart gespeichert' : 'Reihenfolge gespeichert')
 }
 
+function placementControls(a, i, list) {
+  return (
+    '<div class="accountControls">' +
+    '<select aria-label="Kontoart für ' +
+    esc(a.name) +
+    '" data-kind="' +
+    esc(a.id) +
+    '">' +
+    Object.keys(kinds)
+      .map((kind) => '<option ' + (kind === a.kind ? 'selected' : '') + '>' + kind + '</option>')
+      .join('') +
+    '</select>' +
+    (list.length > 1
+      ? '<select aria-label="Position für ' +
+        esc(a.name) +
+        '" data-position="' +
+        esc(a.id) +
+        '">' +
+        list
+          .map(
+            (_, j) =>
+              '<option value="' +
+              j +
+              '" ' +
+              (i === j ? 'selected' : '') +
+              '>Platz ' +
+              (j + 1) +
+              '</option>',
+          )
+          .join('') +
+        '</select>'
+      : '') +
+    '</div>'
+  )
+}
+function accountLine(a, i, list) {
+  const pending = a.pending?.length || 0
+  const hint = pending
+    ? pending === 1
+      ? '1 Vormerkung'
+      : pending + ' Vormerkungen'
+    : !a.bank
+      ? app.demo
+        ? 'Demo'
+        : 'Lokaler Bestand'
+      : ''
+  return (
+    '<div class="accountEntry">' +
+    btn(
+      'account-' + a.id,
+      '<span>' +
+        esc(a.name) +
+        (hint ? '<small>' + hint + '</small>' : '') +
+        '</span><b>' +
+        fmt(a.balance) +
+        '</b>' +
+        icon('right'),
+      'row acct',
+    ) +
+    (app.arrangeAccounts ? placementControls(a, i, list) : '') +
+    '</div>'
+  )
+}
+
 export function accountsPage() {
   const removed = app.links.flatMap((l) => l.accounts || []).filter(excludedAccount)
-  return (
-    '<section><div class="flex"><h2>Konten</h2>' +
-    (app.data.accounts.length > 1 ? btn('sortAccounts', 'Sortieren', 'link') : '') +
+  const groups = accountGroups(app.data.accounts)
+  const overview =
+    '<section class="accountList"><div class="balanceHeader"><div><h2>Gesamtsaldo</h2><strong>' +
+    fmt(app.data.balance) +
+    '</strong></div>' +
+    (app.data.accounts.length
+      ? '<button class="link" data-act="arrangeAccounts" aria-pressed="' +
+        !!app.arrangeAccounts +
+        '">' +
+        (app.arrangeAccounts ? 'Fertig' : icon('sort') + 'Anordnen') +
+        '</button>'
+      : '') +
     '</div>' +
-    accountGroups(app.data.accounts)
+    (app.arrangeAccounts
+      ? '<div class="placementHint">Kontoart und Platz direkt auswählen.' +
+        (app.data.accounts.length > 1 ? btn('sortAccounts', 'Per Ziehen sortieren', 'link') : '') +
+        '</div>'
+      : '') +
+    (groups
       .map(
         ({ title, list }) =>
           '<div class="accountBlock"><div class="flex"><h3>' +
           title +
           ' (' +
           list.length +
-          ')</h3><b>' +
-          fmt(list.reduce((sum, a) => sum + a.balance, 0)) +
-          '</b></div>' +
-          list
-            .map(
-              (a, i) =>
-                '<div class="accountEntry">' +
-                btn(
-                  'account-' + a.id,
-                  '<span>' +
-                    esc(a.name) +
-                    '<small>' +
-                    (a.bank
-                      ? 'Bankabruf ' +
-                        new Date(a.updated).toLocaleString('de-DE') +
-                        (['ITBD', 'CLBD'].includes(a.balanceType) ? '' : ' · Ersatzsaldo') +
-                        esc(
-                          a.pendingReport
-                            ? ' · ' +
-                                (a.pending || []).length +
-                                ' vorgemerkt' +
-                                (a.pendingReport.lastSeen
-                                  ? ' · Vormerkungen gemeldet'
-                                  : ' · Bisher keine gemeldet')
-                            : ' · Vormerkungen ungeprüft',
-                        )
-                      : app.demo
-                        ? 'Demo'
-                        : 'Lokaler Bestand') +
-                    '</small></span><b>' +
-                    fmt(a.balance) +
-                    '</b>' +
-                    icon('right'),
-                  'row acct',
-                ) +
-                '<div class="accountControls">' +
-                '<select aria-label="Kontoart für ' +
-                esc(a.name) +
-                '" data-kind="' +
-                esc(a.id) +
-                '">' +
-                Object.keys(kinds)
-                  .map(
-                    (kind) =>
-                      '<option ' + (kind === a.kind ? 'selected' : '') + '>' + kind + '</option>',
-                  )
-                  .join('') +
-                '</select>' +
-                (list.length > 1
-                  ? '<select aria-label="Position für ' +
-                    esc(a.name) +
-                    '" data-position="' +
-                    esc(a.id) +
-                    '">' +
-                    list
-                      .map(
-                        (_, j) =>
-                          '<option value="' +
-                          j +
-                          '" ' +
-                          (i === j ? 'selected' : '') +
-                          '>Platz ' +
-                          (j + 1) +
-                          '</option>',
-                      )
-                      .join('') +
-                    '</select>'
-                  : '') +
-                '</div></div>',
-            )
-            .join('') +
+          ')</h3>' +
+          (groups.length > 1
+            ? '<b>' + fmt(list.reduce((sum, a) => sum + a.balance, 0)) + '</b>'
+            : '') +
+          '</div>' +
+          list.map(accountLine).join('') +
           '</div>',
       )
-      .join('') +
-    '<div class="flex"><h2>Gesamtsaldo</h2><strong>' +
-    fmt(app.data.balance) +
-    '</strong></div></section>' +
-    (removed.length
-      ? '<section><h2>Vom Abruf ausgeschlossen</h2>' +
-        removed
-          .map((a) =>
-            btn(
-              'restoreAccount-' + a.id,
-              '<span>' + esc(a.name) + '</span><b>Aktivieren</b>',
-              'row acct',
-            ),
-          )
-          .join('') +
-        '</section>'
-      : '') +
-    '<section><h2>Enable Banking</h2><p>Regulärer Abruf alle acht Stunden. Pausierte Banken werden auch beim manuellen Abruf übersprungen. Nur Lesezugriff auf freigegebene Euro-Konten.</p>' +
-    retryAction() +
-    app.links
-      .map(
-        (l) =>
-          '<div class="bankSchedule"><div><strong>' +
-          esc(l.name) +
-          '</strong>' +
-          bankSchedule(l) +
-          '<small>Freigabe bis ' +
-          date(l.until.slice(0, 10), { dateStyle: 'medium' }) +
-          (l.skipped ? ' · ' + l.skipped + ' Konten übersprungen' : '') +
-          '</small></div>' +
-          btn('disconnect-' + l.id, 'Trennen', 'danger') +
-          '</div>',
-      )
-      .join('') +
-    '<div class="actions bank">' +
+      .join('') || '<p>Noch keine Konten. Verbinde eine Bank, um deine Umsätze abzurufen.</p>') +
+    '</section>'
+  const excluded = removed.length
+    ? '<details class="inactiveBanks"><summary>Vom Abruf ausgeschlossen (' +
+      removed.length +
+      ')' +
+      icon('down') +
+      '</summary>' +
+      removed
+        .map((a) =>
+          btn(
+            'restoreAccount-' + a.id,
+            '<span>' + esc(a.name) + '</span><b>Aktivieren</b>',
+            'row acct',
+          ),
+        )
+        .join('') +
+      '</details>'
+    : ''
+  const links = [...app.links]
+  const urgent = (l) => Boolean(l.expired || l.pausedUntil || l.failedCount || l.error)
+  links.sort((a, b) => Number(urgent(b)) - Number(urgent(a)))
+  const banks =
+    '<section class="bankList"><div class="flex"><h2>Bankverbindungen</h2>' +
+    (app.bankReady ? btn('connect', icon('plus') + 'Bank verbinden', 'link') : '') +
+    '</div>' +
     (app.bankReady
-      ? btn('connect', 'Bank verbinden', 'primary')
-      : '<p>Bankzugang nicht eingerichtet. Siehe docs/setup.md.</p>') +
-    '</div></section>'
-  )
+      ? '<p>Enable Banking · Automatischer Abruf alle acht Stunden</p>'
+      : '<p>Enable Banking ist nicht eingerichtet.</p>') +
+    retryAction() +
+    links.map(bankSchedule).join('') +
+    excluded +
+    '</section>'
+  return '<div class="accountLayout">' + overview + banks + '</div>'
 }
-
 export function bankSettings() {
   const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !excludedAccount(a))
   const names = Object.fromEntries(

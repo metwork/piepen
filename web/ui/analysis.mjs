@@ -294,7 +294,7 @@ export function projection() {
     (data.accounts.some(
       (a) => a.pending?.length && ['ITAV', 'CLAV', 'XPCD'].includes(a.balanceType),
     )
-      ? ' Bei Konten mit Ersatzsaldo gelten Vormerkungen in der Saldenprognose als bereits enthalten.'
+      ? ' Bei verfügbarem oder erwartetem Kontostand geht die Prognose davon aus, dass Vormerkungen bereits enthalten sind.'
       : '') +
     ' Interne Umbuchungen sind nicht eingeplant.</p></section>' +
     (points[0].events.some((r) => r.date <= app.today)
