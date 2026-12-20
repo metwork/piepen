@@ -357,17 +357,17 @@ test(
       assert.equal(await clean(), true, 'transaction dialog')
       await click('.txCategory .catPick button')
       assert.equal(await clean(), true, 'category picker')
-      await keys('\uE00C')
+      await page('for (const d of document.querySelectorAll("dialog")) d.close()')
       await open('verträge')
       const contract = await page(
-        'return [...document.querySelectorAll("main [data-act^=plan-]")].findIndex((b) => b.innerText.includes("<img"))',
+        'return [...document.querySelectorAll("main [data-act^=plan-]")]' +
+          '.find((b) => b.innerText.includes("<img"))?.dataset.act',
       )
-      assert.ok(contract >= 0, 'the injected contract is listed')
-      await click('main [data-act^="plan-"]:nth-of-type(1)')
-      await page(
-        'const b = [...document.querySelectorAll("main [data-act^=plan-]")][' +
-          contract +
-          ']; b.click()',
+      assert.ok(contract, 'the injected contract is listed')
+      await click('main [data-act="' + contract + '"]')
+      assert.equal(
+        await page('return document.querySelector(' + JSON.stringify(mainDialog) + ').open'),
+        true,
       )
       assert.equal(await clean(), true, 'contract dialog')
       assert.deepEqual(errors, [])

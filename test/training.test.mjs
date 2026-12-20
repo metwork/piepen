@@ -3,6 +3,11 @@ import assert from 'node:assert/strict'
 import { createTrainer } from '../server/training.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// Waits for queued training, which starts after a short delay, also on a busy machine.
+async function until(condition, ms = 10000) {
+  for (const end = Date.now() + ms; !condition(); await sleep(50))
+    if (Date.now() > end) throw Error('Condition not met in time')
+}
 function finance() {
   return {
     accounts: [{ id: 'one', name: 'Giro', balance: 10000 }],
@@ -90,7 +95,7 @@ test('After three outdated snapshots the training is queued again', async () => 
   await trainer.train()
   assert.equal(runs, 3)
   assert.equal(db.published.length, 0)
-  await sleep(1000)
+  await until(() => db.published.length)
   assert.equal(runs, 4)
   assert.equal(db.published.length, 1)
 })
@@ -103,7 +108,10 @@ test('The daily check queues training only when it is due', async () => {
   }
   const recent = { ...finance(), mlStats: { trainedAt: new Date().toISOString() } }
   createTrainer(store(recent), fit).daily()
-  createTrainer(store(), fit).daily()
-  await sleep(1000)
+  const due = store()
+  createTrainer(due, fit).daily()
+  await until(() => due.published.length)
+  // The recent one would have been queued at the same time.
+  await sleep(200)
   assert.equal(runs, 1)
 })
