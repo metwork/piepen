@@ -1996,37 +1996,16 @@ form:has(.txSummary) {
   padding: 0 16px;
 }
 .txCategory label[for='cat'] {
-  position: relative;
-  padding: 14px 28px 13px 0;
-  gap: 4px;
-  cursor: pointer;
+  padding: 14px 0;
+  gap: 8px;
 }
 .txCategory label > span:first-child {
   font-size: 13px;
   color: var(--dim);
 }
-.txCategory strong {
-  font-size: 17px;
-  color: var(--accent);
-  overflow-wrap: anywhere;
-}
-.txCategory label > svg {
-  position: absolute;
-  right: 0;
-  top: calc(50% - 9px);
-  color: var(--accent);
-}
-.txCategory .pick {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-}
 .txCategory select {
-  height: 100%;
-}
-.txCategory:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  font-weight: 600;
+  text-overflow: ellipsis;
 }
 .txHint {
   display: flex;
@@ -2268,7 +2247,6 @@ dialog {
     background: #34373a;
     color: var(--text);
   }
-  .txCategory strong,
   .txBank summary {
     color: var(--text);
   }

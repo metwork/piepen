@@ -39,7 +39,7 @@ export const rules = {
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
   'Geschenke & Spenden': /geschenk|geburtstag|spende|f(?:ö|oe|o)rderverein/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
-  Haustiere: /fressnapf|zooplus|futterhaus|tierarzt/i,
+  Haustiere: /fressnapf|zooplus|futterhaus|tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
   Kinder:
     /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|schulranzen/i,
   Wohnen:
@@ -62,7 +62,7 @@ export const rules = {
   Drogerie: /rossmann|dm drogerie/i,
   Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
   Versicherungen: /versicherung|allianz|huk|axa /i,
-  Gesundheit: /apotheke|arzt|praxis|klinik/i,
+  Gesundheit: /apotheke|(?:a|ä|ae)rzt|praxis|klinik/i,
   Gehalt: /gehalt|lohn|salary/i,
   Umbuchung: /$^/,
   Einnahmen: /$^/,

@@ -21,7 +21,10 @@ function onBackdrop(e) {
 }
 // The press must start outside too, so selecting text beyond the edge keeps the dialog open.
 let pressedBackdrop = false
-dialog.onpointerdown = (e) => (pressedBackdrop = onBackdrop(e))
+// Returning false from this handler would cancel the press and keep selects closed in Firefox.
+dialog.onpointerdown = (e) => {
+  pressedBackdrop = onBackdrop(e)
+}
 dialog.onclick = (e) => {
   if (pressedBackdrop && onBackdrop(e)) dialog.close()
   pressedBackdrop = false

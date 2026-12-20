@@ -2004,37 +2004,16 @@ form:has(.txSummary) {
   padding: 0 16px;
 }
 .txCategory label[for='cat'] {
-  position: relative;
-  padding: 14px 28px 13px 0;
-  gap: 4px;
-  cursor: pointer;
+  padding: 14px 0;
+  gap: 8px;
 }
 .txCategory label > span:first-child {
   font-size: 13px;
   color: var(--dim);
 }
-.txCategory strong {
-  font-size: 17px;
-  color: var(--accent);
-  overflow-wrap: anywhere;
-}
-.txCategory label > svg {
-  position: absolute;
-  right: 0;
-  top: calc(50% - 9px);
-  color: var(--accent);
-}
-.txCategory .pick {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-}
 .txCategory select {
-  height: 100%;
-}
-.txCategory:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  font-weight: 600;
+  text-overflow: ellipsis;
 }
 .txHint {
   display: flex;
@@ -2276,7 +2255,6 @@ dialog {
     background: #34373a;
     color: var(--text);
   }
-  .txCategory strong,
   .txBank summary {
     color: var(--text);
   }
@@ -2526,7 +2504,7 @@ var rules = {
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
   "Geschenke & Spenden": /geschenk|geburtstag|spende|f(?:ö|oe|o)rderverein/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
-  Haustiere: /fressnapf|zooplus|futterhaus|tierarzt/i,
+  Haustiere: /fressnapf|zooplus|futterhaus|tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
   Kinder: /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|schulranzen/i,
   Wohnen: /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
   "Steuern & Abgaben": /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|rundfunk ard|rundfunkbeitrag|beitragsservice|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
@@ -2542,7 +2520,7 @@ var rules = {
   Drogerie: /rossmann|dm drogerie/i,
   Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
   Versicherungen: /versicherung|allianz|huk|axa /i,
-  Gesundheit: /apotheke|arzt|praxis|klinik/i,
+  Gesundheit: /apotheke|(?:a|ä|ae)rzt|praxis|klinik/i,
   Gehalt: /gehalt|lohn|salary/i,
   Umbuchung: /$^/,
   Einnahmen: /$^/,
@@ -4990,7 +4968,6 @@ function edit(i) {
   const k = cycleKey(r), c = app.active.find((c2) => c2.id === k);
   const info = categoryInfo(r, app.data);
   const options2 = categoryOptions();
-  const assigned = options2[info.cat] || labelText(info.cat);
   const automatic = r.cat ? category({ ...r, cat: "" }, app.data) : info.cat;
   const proposal = info.suggestion || info.cat;
   const confirm = !r.cat && !r.transfer && app.data.mlEnabled !== false && !["Sonstiges", "Einnahmen", "Gehalt", "Erstattungen"].includes(proposal);
@@ -4998,7 +4975,7 @@ function edit(i) {
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand;
   const header = '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
   const details = '<details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl></details>";
-  const categoryPanel = '<div class="txCategory"><label for="cat"><span>Zugeordnete Kategorie</span><strong id="txAssigned">' + esc(assigned) + "</strong>" + icon("down") + pick("cat", { "": labelText(automatic) + " (automatisch)", ...options2 }, r.cat || "") + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm ? btn(
+  const categoryPanel = '<div class="txCategory"><label for="cat"><span>Zugeordnete Kategorie</span>' + pick("cat", { "": labelText(automatic) + " (automatisch)", ...options2 }, r.cat || "") + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm ? btn(
     "acceptCategory",
     info.suggestion ? "Vorschlag übernehmen" : "Kategorie stimmt",
     "acceptCategory"
@@ -5041,7 +5018,6 @@ function edit(i) {
   );
   $("#cat").onchange = ({ target }) => {
     const changed = target.value !== (r.cat || "");
-    $("#txAssigned").textContent = options2[target.value || automatic] || labelText(target.value || automatic);
     $("#txSource").innerHTML = changed ? target.value ? "Manuell ausgewählt" : "Automatische Zuordnung" : categoryHint(r);
     if (confirm) $("[data-act=acceptCategory]").hidden = changed;
   };
@@ -6114,7 +6090,9 @@ function onBackdrop(e) {
   return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
 }
 var pressedBackdrop = false;
-dialog.onpointerdown = (e) => pressedBackdrop = onBackdrop(e);
+dialog.onpointerdown = (e) => {
+  pressedBackdrop = onBackdrop(e);
+};
 dialog.onclick = (e) => {
   if (pressedBackdrop && onBackdrop(e)) dialog.close();
   pressedBackdrop = false;

@@ -149,6 +149,9 @@ test('Savings, donations, taxes, cash and energy have their own categories', () 
     ['dm Drogerie', 'Drogerie'],
     ['Waschsalon Muster', 'Haushalt'],
     ['Kita Sonnenschein', 'Kinder'],
+    ['D.MUSTER TIERAERZTIN', 'Haustiere'],
+    ['Tierärztliche Klinik Muster', 'Haustiere'],
+    ['Hautärztin Dr. Muster', 'Gesundheit'],
     ['Kindergartenstr. 5', 'Sonstiges'],
     ['Namecheap', 'Hosting & Server'],
   ])

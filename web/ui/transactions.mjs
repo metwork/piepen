@@ -236,7 +236,6 @@ export function edit(i) {
     c = app.active.find((c) => c.id === k)
   const info = categoryInfo(r, app.data)
   const options = categoryOptions()
-  const assigned = options[info.cat] || labelText(info.cat)
   const automatic = r.cat ? category({ ...r, cat: '' }, app.data) : info.cat
   const proposal = info.suggestion || info.cat
   const confirm =
@@ -275,10 +274,6 @@ export function edit(i) {
     '</dl></details>'
   const categoryPanel =
     '<div class="txCategory"><label for="cat"><span>Zugeordnete Kategorie</span>' +
-    '<strong id="txAssigned">' +
-    esc(assigned) +
-    '</strong>' +
-    icon('down') +
     pick('cat', { '': labelText(automatic) + ' (automatisch)', ...options }, r.cat || '') +
     '</label>' +
     '<div class="txHint"><small id="txSource" aria-live="polite">' +
@@ -350,8 +345,6 @@ export function edit(i) {
   )
   $('#cat').onchange = ({ target }) => {
     const changed = target.value !== (r.cat || '')
-    $('#txAssigned').textContent =
-      options[target.value || automatic] || labelText(target.value || automatic)
     $('#txSource').innerHTML = changed
       ? target.value
         ? 'Manuell ausgewählt'
