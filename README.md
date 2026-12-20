@@ -109,6 +109,16 @@ When correcting a category, Piepen learns the normalized counterparty name acros
 
 An internal transfer requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Ambiguous pairs appear for review. Each entry can belong to at most one pair. Exclude an incorrect match or set the transfer category manually.
 
+### Merchant directory
+
+Open **Einstellungen → Auswertung → Händler verwalten** to search the local directory, show merchants from your own transactions, edit display names and categories, or enter additional statement aliases separated by commas. Reset an edited built-in to its default or remove a custom entry. Changes are stored with your financial data. They apply to earlier debits as well. Transaction details retain the original bank name and reference. Contract identifiers and transaction IDs stay unchanged.
+
+The directory matches whole words and phrases in the payee and then the reference. This can identify a merchant behind PayPal, Klarna, Stripe or SumUp when the statement contains a recognizable name. A processor name alone cannot identify the merchant. Manual assignments take priority. For unknown merchants Piepen also accepts optional four-digit merchant category codes from bank data where supplied. It never interprets a bank transaction code as an MCC. See the [Visa merchant category reference](https://www.visa.com/vcom-assets/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf).
+
+Groceries and bakeries use **Lebensmittel**. Cafés, restaurants and food delivery use **Restaurants**. Music and video services share **Streaming**. AI services use **KI-Abos**. Existing assignments to the former combined AI and software category migrate to **KI-Abos** for recognized AI merchants and **Software** otherwise.
+
+The local SVG paths and brand colors in logos.mjs come from [Simple Icons v13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0) ([CC0](https://github.com/simple-icons/simple-icons/blob/13.21.0/LICENSE.md)). Brand marks belong to their respective owners. See the [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/13.21.0/DISCLAIMER.md). Other entries use initials. Displaying logos makes no third-party requests.
+
 ### Local category learning
 
 Open **Einstellungen → Intelligente Kategorisierung** to enable or disable the model, check training status, start a run or review unresolved transactions. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections and unconfirmed predictions are excluded. Existing merchant rules also supply labels.

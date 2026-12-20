@@ -1,3 +1,5 @@
+import {brandLogos} from './logos.mjs'
+import {findShop,shopIndex,normalizeShop,changeShop,removeShop} from './merchants.mjs'
 import {trainingStats,needsReview,correctionLimit,trainClassifier,installClassifier,needsDailyTraining,updateTraining} from './classifier.mjs'
 import {modelThreshold,categoryInfo,monthlyGroups,expenseGroups,historyRanges,setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,iso,day,month,category,rules,sum,contracts,forecast,cents} from './engine.mjs'
 const $=q=>document.querySelector(q),dialog=$('dialog')
@@ -200,17 +202,82 @@ function openExpenses(index){
  location.hash='buchungen'
  window.scrollTo(0,0)
 }
-function logo(name){ let [bg,fg,t]=
- ({
- __proto__:null,REWE:['#da1029','white','REWE'],Amazon:['#202c3c','white','a'], 'Deutsche Bahn':['white','#ec1524','DB'],Netflix:['#141414','red','N'],Vodafone:['#ed0010','white','◕'],'Spotify Premium':['#1ed760','#111','≋'],'Café Central':['#f7e4cc','#9a532a','C'],Lidl:['#1852ab','#ffdf00','L'],Stadtwerke:['#fff1c8','#f29500','ϟ']
- })[name] || ['#f6ebd6','#854d30',name[0].toUpperCase()]
- return '<span class="logo" style="background:'+bg+';color:'+fg+'"><b class="'+(t==='DB'?'db':t==='a'?'amazon':t==='REWE'?'rewe':'')+'">'+esc(t)+'</b></span>'
+function shopBadge(name,brand){
+ const logo=brand&&Object.hasOwn(brandLogos,brand)&&brandLogos[brand]
+ if(logo){
+  const [hex,path]=logo
+  const [r,g,b]=hex.match(/../g).map(x=>parseInt(x,16))
+  const bg=.299*r+.587*g+.114*b>170?'#172e30':'#fff'
+  return '<span class="logo shopLogo" aria-hidden="true" style="background:'+bg+'"><svg viewBox="0 0 24 24" fill="#'+hex+'"><path d="'+path+'"/></svg></span>'
+ }
+ const letters=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()
+ return '<span class="logo initials" aria-hidden="true">'+esc(letters||'?')+'</span>'
+}
+function shopTitle(r){
+ const shop=findShop(r,s)
+ return shop&&!r.transfer&&!s.plans?.[r.id]?.title&&r.amount<0?shop.name:r.name
+}
+function shopLine(r){
+ const name=shopTitle(r)
+ return shopBadge(name,!r.transfer&&r.amount<0&&findShop(r,s)?.brand)+'<span>'+esc(name)
+}
+function manageShops(){
+ const list=shopIndex(s).list.slice().sort((a,b)=>Number(!!b.edited)-Number(!!a.edited)||a.name.localeCompare(b.name,'de'))
+ const counts=new Map()
+ for(const r of s.rows){
+  const shop=r.amount<0&&!r.transfer&&findShop(r,s)
+  if(shop)counts.set(shop.id,(counts.get(shop.id)||0)+1)
+ }
+ const assigned=item=>s.tags['shop:'+item.id]||item.cat
+ modal('Händler verwalten',backToSettings()+
+  btn('newShop',icon('plus')+'Händler hinzufügen','primary')+
+  '<input type="search" id="shopQuery" placeholder="Händler oder Kategorie suchen" aria-label="Händler oder Kategorie suchen">'+
+  '<label class="check"><input type="checkbox" id="myShops">Nur Händler aus meinen Buchungen</label>'+
+  '<small id="shopCount" aria-live="polite"></small><div class="shopList"></div>')
+ const box=$('.shopList')
+ function refresh(){
+  const q=normalizeShop($('#shopQuery').value)
+  const items=list.filter(item=>(!$('#myShops').checked||counts.has(item.id))&&
+   normalizeShop([item.name,...item.aliases,assigned(item)].join(' ')).includes(q))
+  $('#shopCount').textContent=items.length+' von '+list.length+' Händlern'
+  box.innerHTML=items.map((item,i)=>btn('shopItem-'+i,shopBadge(item.name,item.brand)+
+   '<span>'+esc(item.name)+'<small>'+esc(assigned(item))+(item.edited?' · Eigene Regel':'')+'</small></span>'+icon('right'),'shopItem')).join('')||'<p>Kein passender Händler.</p>'
+  box.onclick=e=>{
+   const action=e.target.closest('button')?.dataset.act
+   if(action)shopForm(items[Number(action.slice(9))])
+  }
+ }
+ $('#shopQuery').oninput=refresh
+ $('#myShops').onchange=refresh
+ refresh()
+}
+function shopForm(item){
+ const options=categoryOptions()
+ delete options.Umbuchung
+ const tag='shop:'+item?.id
+ const reset=item?.edited||s.tags[tag]
+ const action=item?.brand?'Standard wiederherstellen':'Händler entfernen'
+ modal(item?'Händler bearbeiten':'Neuer Händler',btn('manageShops',icon('back')+'Händler','link settingsBack')+
+  field('Anzeigename','shopName',item?.name||'','required maxlength="90"')+
+  '<label>Kategorie'+pick('shopCat',{'':'Bitte auswählen',...options},s.tags[tag]||item?.cat||'')+'</label>'+
+  field('Weitere Schreibweisen (mit Komma trennen)','aliases',item?.aliases.join(', ')||'','maxlength="1000" placeholder="z. B. Muster Markt, Mustermarkt"')+
+  '<p>Gilt auch für frühere Abbuchungen. Manuelle Zuordnungen bleiben erhalten. Namen von Zahlungsdiensten allein sind zu allgemein.</p>'+
+  (reset?btn('resetShop',action,'danger'):''),
+  f=>{
+   changeShop(s,item?.id,f.shopName,f.shopCat,f.aliases.split(','))
+   if(item)delete s.tags[tag]
+   return save('Händler gespeichert')
+  })
+ if(reset)$('[data-act=resetShop]').onclick=()=>modal(action+'?','<p>Die eigene Händlerregel für '+esc(item.name)+' wird entfernt. Deine Buchungen bleiben erhalten.</p>',()=>{
+  removeShop(s,item.id)
+  return save('Händlerregel entfernt')
+ },action)
 }
 function rows(list,up=false){
  return list.map(r=>{
  const c=active.find(c=>c.rows.includes(r))
  const sub=(up?periods[r.interval]:'<i class="catdot" style="background:'+paint(category(r,s))+'"></i>'+esc(labelText(category(r,s))))+(page==='Buchungen'?' · '+esc(account(r.account).name):'')+(up&&r.increase&&page==='Verträge'?' · Erhöhung um '+fmt(r.increase):'')
- return btn(up?'plan-'+active.findIndex(item=>item.id===r.id):'edit-'+s.rows.indexOf(r),logo(r.name)+'<span>'+esc(r.name)+(c?icon('repeat'):'')+'<small>'+sub+'</small></span><time>'+(!up&&r.date===today?'Heute':date(up&&page!=="Kalender"?r.next:r.date))+'</time><b class="'+(r.amount>0?'green':'')+'">'+(hidden?fmt(0):signed(r.amount))+'</b>','row'+(up?' upcoming':''))
+ return btn(up?'plan-'+active.findIndex(item=>item.id===r.id):'edit-'+s.rows.indexOf(r),shopLine(r)+(c?icon('repeat'):'')+'<small>'+sub+'</small></span><time>'+(!up&&r.date===today?'Heute':date(up&&page!=="Kalender"?r.next:r.date))+'</time><b class="'+(r.amount>0?'green':'')+'">'+(hidden?fmt(0):signed(r.amount))+'</b>','row'+(up?' upcoming':''))
  }).join('')||'<p>Keine passenden Buchungen.</p>'
 }
 const panel=(title,tab,content)=>'<section><div class="flex"><h2>'+title+'</h2>'+btn('goto-'+tab,'Alle anzeigen '+icon('right'),'link')+'</div>'+content+'</section>'
@@ -257,6 +324,7 @@ function labelForm(old=''){
   for(const plan of Object.values(s.plans))if(plan.cat===old)delete plan.cat
   for(const k of Object.keys(s.tags))if(s.tags[k]===old)delete s.tags[k]
   for(const item of Object.values(s.labels))if(item.parent===old)item.parent=''
+  for(const [id,shop] of Object.entries(s.shops||{}))if(shop.cat===old)removeShop(s,id)
   delete s.labels[old];filter=expenseSelection='';save('Kategorie gelöscht')
  },'Löschen')
 }
@@ -310,7 +378,7 @@ function statistic(){
 function contractLine(c){
  const index=[...active,...suggestions].indexOf(c)
  const status=c.end?'<small class="endDate">'+(c.end<today?'Beendet am ':'Gekündigt zum ')+date(c.end,{dateStyle:'medium'})+'</small>':''
- return btn('plan-'+index,logo(c.name)+'<span>'+esc(c.name)+'<small>'+esc(category(c,s))+(c.uncertain?' · Vorschlag':c.next?' · '+date(c.next):'')+(c.variable?' · variabel':'')+'</small>'+status+
+ return btn('plan-'+index,shopLine(c)+'<small>'+esc(category(c,s))+(c.uncertain?' · Vorschlag':c.next?' · '+date(c.next):'')+(c.variable?' · variabel':'')+'</small>'+status+
  (c.next&&c.increase?'<small class="increase">↗ Um '+fmt(c.increase)+' erhöht'+(c.foreign?' · Fremdwährung':'')+'</small>':'')+'</span><b class="'+(c.amount>0?'green':'')+'">'+fmt(c.amount)+'</b>','row contract')
 }
 const contractFilters={all:'Alle Verträge',confirmed:'Bestätigt',auto:'Automatisch erkannt',increase:'Preiserhöhungen',cancelled:'Gekündigt'}
@@ -434,7 +502,7 @@ function filtered(){
  const selected=expenseSelection?new Set(expenseGroups(s,today,[30,90,365][period]).find(g=>g.name===expenseSelection)?.rows):null
  const matches=s.rows.filter(r=>(!reviewOnly||needsReview(r,s))&&(!accountFilter||r.account===accountFilter||accountFilter===kindKey(account(r.account)))&&
   (selected?selected.has(r):!filter||category(r,s)===filter||parentOf(s,category(r,s))===filter)&&
-  (r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase()))
+  (shopTitle(r)+' '+r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase()))
  const summary=reviewOnly?'<div class="expenseFilter"><span>Zu prüfen · '+matches.length+'</span>'+btn('clearFilters','Filter zurücksetzen','link')+'</div>':selected?'<div class="expenseFilter"><span>'+esc(expenseSelection)+' · '+periodsShown[period]+' · '+fmt(Math.abs(sum(matches)))+'</span>'+btn('clearFilters','Filter zurücksetzen','link')+'</div>':''
  return summary+rows(matches)
 }
@@ -636,6 +704,8 @@ function accountsPage(){
 }
 function categoryHint(r){
  const info=categoryInfo(r,s)
+ if(info.shop)return 'Händler erkannt · '+esc(info.match)
+ if(info.mcc)return 'Händlercode der Bank · '+esc(info.match)
  if(info.model)return 'Lokales Modell · Modellwert '+Math.round(100*info.score)+' %'
  if(info.suggestion)return 'Modellvorschlag · '+esc(info.suggestion)+' ('+Math.round(100*info.score)+' %)'
  if(info.manual)return 'Manuell zugeordnet'
@@ -652,7 +722,7 @@ function edit(i){
  const info=categoryInfo(r,s)
  const proposal=info.suggestion||info.cat
  const confirm=!r.cat&&!r.transfer&&s.mlEnabled!==false&&!['Sonstiges','Einnahmen','Gehalt','Erstattungen'].includes(proposal)
- modal('Buchung bearbeiten','<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+date(r.date,{dateStyle:'medium'})+' · '+esc(account(r.account).name)+'<br>'+esc(r.note||'')+'</p>'+
+ modal('Buchung bearbeiten',(shopTitle(r)!==r.name?'<strong>'+esc(shopTitle(r))+'</strong>':'')+'<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+date(r.date,{dateStyle:'medium'})+' · '+esc(account(r.account).name)+'<br>'+esc(r.note||'')+'</p>'+
  '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><small>'+categoryHint(r)+'</small>'+
  (confirm?btn('acceptCategory','„'+esc(proposal)+'“ übernehmen','acceptCategory'):'')+
  '<label class="check"><input type="checkbox" name="remember" '+(r.noTraining?'':'checked')+'>Aus Kategorieänderung für diesen Partner lernen</label>'+
@@ -782,7 +852,7 @@ function settings(){
  const row=(action,symbol,title,hint='')=>btn(action,icon(symbol)+'<span>'+title+(hint?'<small>'+hint+'</small>':'')+'</span>'+icon('right'),'prefRow')
  const group=(title,content)=>'<div class="prefGroup"><h3>'+title+'</h3><div>'+content+'</div></div>'
  const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
- const finance='<label class="periodPref">Verfügbare Einnahmen'+picker+'</label>'+row('prefCategories','list','Kategorien verwalten')+row('modelPrefs','Analysen','Intelligente Kategorisierung','Training und Buchungen prüfen')
+ const finance='<label class="periodPref">Verfügbare Einnahmen'+picker+'</label>'+row('prefCategories','list','Kategorien verwalten')+row('manageShops','list','Händler verwalten','Namen, Schreibweisen und Kategorien')+row('modelPrefs','Analysen','Intelligente Kategorisierung','Training und Buchungen prüfen')
  const bank=row('goto-konten','Konten','Konten verwalten','Verbinden, sortieren und bearbeiten')+
   row('bankSettings','sync','Bankanbindung','Abrufzeitraum und historische Buchungen')
  const data=row('devices','shield','Geräte & Sicherheit',managed?'Passkeys, Push und Backups':'Geräte verbinden')+
@@ -916,6 +986,8 @@ document.onclick=async e=>{
  }
  if(a==='newPlan')manualForm()
  if(a==='categories')manage()
+ if(a==='manageShops')return manageShops()
+ if(a==='newShop')return shopForm()
  if(a==='prefCategories')manage(true)
  if(a==='devices')modal('Geräte & Sicherheit',backToSettings()+'<div class="devicePrefs">'+devicePanel()+'</div><p class="settingsFeedback" aria-live="polite" hidden></p>')
  if(a==='newlabel')labelForm()

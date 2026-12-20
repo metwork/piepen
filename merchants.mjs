@@ -1,0 +1,115 @@
+// The first spelling is the display name. Other spellings are bank statement aliases.
+const directory={
+ Lebensmittel:"REWE|Rewe Markt;EDEKA|E Center;Lidl;ALDI Süd|Aldi Sud;ALDI Nord;ALDI;Kaufland;Netto Marken-Discount|Netto MD;Penny;Norma;tegut;Globus Markthalle;denn's Biomarkt|denns;Alnatura;Bio Company;basic Bio;Marktkauf;famila;Hit Markt;Combi Markt;Konsum Leipzig;Konsum Dresden;nahkauf;Mein Real;Scheck-in;Picnic;Knuspr;Flink SE;flaschenpost;Getränke Hoffmann;FRISTO;Trinkgut;Durstexpress;Kamps;BackWerk;Junge Die Bäckerei;Ditsch;Le Crobag;Der Beck;BackFactory;Wiener Feinbäcker;Bäckerei Müller;Bäckerei Schmitt;Hofpfisterei;Bäckerei Ihle;Wünsche Backwaren;Bäckerei Schäfer;Bäckerei Sehne;Bäckerei K&U;Bäcker Görtz;Bäcker Peter;Steinecke;Zeit für Brot;BrotHaus;VollCorner;Ebl Naturkost;V-Markt;Orterer;HIT Handelsgruppe;HelloFresh;Marley Spoon;KoRo",
+ Restaurants:"McDonald's|Mc Donalds|McDonald|McDonalds Deutschland;Burger King|Burgerking;KFC|Kentucky Fried Chicken;Subway;Starbucks;Costa Coffee;Coffee Fellows;Dunkin' Donuts|Dunkin;Espresso House;Vapiano;L'Osteria|L Osteria;Hans im Glück;Peter Pane;Five Guys;Nordsee GmbH;Dean & David;Domino's Pizza|Dominos;Pizza Hut;Call a Pizza;burgerme;Sausalitos;Enchilada;Extrablatt;Block House;Maredo;The Ash;ALEX Gaststätten;Hard Rock Cafe;Wienerwald;Kochlöffel;WonderWaffel;Chidoba;Jim Block;Royal Donuts;Yorma's;Pommes Freunde;Frittenwerk;Lieferando|Takeaway.com;Wolt;Uber Eats|UberEats|Uber Trip Eats;Deliveroo;Foodora;Just Eat;Mundfein;Lieferservice.de;Smashburger;Taco Bell;Chipotle;Pret A Manger;Sushi Circle;Cotidiano;Bavaria Alm;Café del Sol;Schnitzelhaus;Asia Gourmet;Aposto;Pizza Max",
+ Streaming:"Spotify;Netflix;Disney+|Disney Plus|Disneyplus;Amazon Prime Video|Prime Video|PrimeVideo|AMZN Prime Video|AMZN Digital Prime Video;Amazon Music;Apple Music;Apple TV+|Apple TV Plus;YouTube Premium|YouTube Music|YouTubePremium;TIDAL;Deezer;DAZN;Crunchyroll;WOW TV|Wowtv;Sky Deutschland|Sky Ticket;Paramount+|Paramount Plus;RTL+|RTL Plus;Joyn;Audible;SoundCloud;Qobuz;Napster;waipu.tv;Zattoo;MagentaTV;Maxdome;MUBI;HBO Max;Discovery+;Rakuten TV;BritBox;Vimeo;Skoobe;Podimo;BookBeat;Storytel",
+ 'KI-Abos':"Anthropic|Claude.ai|Claude Pro|Claude Max;OpenAI|Open AI|ChatGPT|Chat GPT;Ollama;Perplexity|Perplexity.ai;Mistral AI;Cursor|Cursor.com|Anysphere;Midjourney;ElevenLabs;DeepSeek;Hugging Face;Google Gemini|Gemini Advanced;GitHub Copilot;Microsoft Copilot;xAI|Grok AI;Runway AI;Stable Diffusion;Suno AI;Krea AI;Lovable.dev;Replit;Jasper AI;DeepL;Stability AI",
+ Software:"GitHub;GitLab;JetBrains;Adobe;Microsoft 365|Office 365|MSFT 365;Notion.so|Notion Labs;Canva;Figma;Bitwarden;1Password;Grammarly;Atlassian;Slack;Zoom.us;TeamViewer;Affinity Designer;Autodesk;Todoist;Obsidian.md;Proton Pass;Malwarebytes;NordPass;ESET;Kaspersky;NortonLifeLock;Microsoft Store;Apple App Store;Google Play;Setapp;Parallels;WinRAR;Ableton;Procreate;Wondershare",
+ 'Hosting & Server':"Hetzner|Hetzner Online;Google Cloud;DigitalOcean;Cloudflare;OVH|OVHcloud;netcup;Contabo;Linode;Vultr;Scaleway;Amazon Web Services|AWS EMEA;IONOS;STRATO;Hostinger;Vercel;Render.com;Host Europe;ALL-INKL;Uberspace;Dogado;Webgo;Microsoft Azure;Oracle Cloud;Heroku;Netlify;Supabase;Backblaze;Fastly;Bunny.net;Railway.app;Docker Inc",
+ Domains:"NameSilo;Namecheap;GoDaddy;United Domains;Porkbun;domainfactory;InterNetX;Gandi.net;INWX;Domain Offensive;Dynadot;Sedo",
+ 'Digitale Dienste':"Dropbox;Google One;iCloud|Apple iCloud;Microsoft OneDrive;NordVPN;Proton VPN;Surfshark;Mullvad;ExpressVPN;CyberGhost;Patreon;AllDebrid;Real-Debrid;Newshosting;Brave.com;WeTransfer;MEGA.nz;Infuse;Plex Pass",
+ Mobilität:"Deutsche Bahn|DB Vertrieb|DB Fernverkehr|DB Regio|DB Reisezentrum|DB Navigator;BVG|Berliner Verkehrsbetriebe;MVV;MVG|Münchner Verkehrsgesellschaft;VBB;VGN;VAG Nürnberg;HVV;Hamburger Hochbahn;KVB;VVS;VRR;RMV;FlixBus;FlixTrain;ÖBB;SBB;Eurostar;SNCF;Uber|Uber Trip;Bolt.eu;Free Now|Freenow;nextbike;Lime Bike;Tier Mobility;Voi Technology;Sixt;Europcar;Hertz;Miles Mobility;Share Now;Cambio Carsharing;Aral;Shell;Esso;TotalEnergies;JET Tankstelle;AVIA;Agip;OMV;Orlen;Westfalen Tankstelle;HEM Tankstelle;Star Tankstelle;EnBW mobility+;IONITY;Tesla Supercharger;EasyPark;Parkster;APCOA;Contipark;ATU Auto;Carglass;TÜV Süd;TÜV Nord;DEKRA;ADAC",
+ Shopping:"Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Zalando;Otto.de|Otto Versand;About You;ASOS;H&M;C&A;Zara;Mango;Uniqlo;Primark;New Yorker;Peek & Cloppenburg;TK Maxx;Deichmann;Snipes;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Galaxus;Samsung Electronics;eBay;Etsy;AliExpress;Temu;SHEIN;Vinted;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action Deutschland;Kik Textilien;Takko;Ernsting's family;Bonprix;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Levi's;Engelbert Strauss;Bergfreunde;Globetrotter;Thomann;Hugendubel;JAKO-O;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex",
+ Körperpflege:"dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky;Rituals;Klier;Super Cut;HairExpress;Haarwerk",
+ Kommunikation:"Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL",
+ 'Baumarkt & Einrichtung':"IKEA;OBI;Hornbach;Bauhaus;toom Baumarkt;Hagebau;Globus Baumarkt;Poco Einrichtung;XXXLutz;JYSK;Mömax;Roller Möbel;Möbel Kraft;Höffner;Porta Möbel;Westwing;Home24;Hellweg;Bauzentrum;Dehner;Pflanzen Kölle",
+ Haushalt:"Vattenfall;E.ON;EnBW;Octopus Energy;Tibber;Eprimo;LichtBlick;Naturstrom;Bürgerwerke;Yello Strom;Green Planet Energy;Mainova;RheinEnergie;EWE Energie;Stadtwerke München",
+ Gaming:"Steam|Steamgames|Steampowered;PlayStation|PlayStation Network;Nintendo;Xbox;Epic Games;GOG.com;Humble Bundle;Battle.net;Twitch;Riot Games;Ubisoft;Electronic Arts;Rockstar Games;Blizzard Entertainment;Roblox;GameStop;Minecraft;Driffle",
+ Freizeit:"McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;CinemaxX;CineStar;UCI Kino;Kinopolis;Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Strava;Freeletics;Peloton;Komoot",
+ Reisen:"Booking.com;Airbnb;Expedia;Hotels.com;HRS.de;Trivago;TUI Deutschland;Lufthansa;Eurowings;Ryanair;easyJet;Condor Flugdienst;Turkish Airlines;Air France;British Airways;KLM;Emirates;Wizz Air;Motel One;Premier Inn;Marriott;Hilton;Accor;ibis Hotel;AIDA Cruises;Mein Schiff",
+ Gesundheit:"Shop Apotheke|Shop-Apotheke;DocMorris;Medpex;Aponeo;Sanicare;Redcare Pharmacy;Doctolib;Apollo Optik",
+ Haustiere:"Fressnapf;Zooplus;Das Futterhaus;ZooRoyal;Futterfreund;Bitiba",
+ Bildung:"Thalia;Udemy;Coursera;Skillshare;Duolingo;Babbel;LinkedIn Learning;Blinkist;MasterClass;DataCamp;Codecademy;Busuu",
+ Veranstaltungen:"Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse",
+ Versicherungen:"Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe"
+}
+
+export function normalizeShop(text){
+ return String(text??'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'ae').replace(/ü/g,'ue').replace(/ö/g,'oe')
+  .normalize('NFD').replace(/\p{M}/gu,'').replace(/['’]/g,'').replace(/\+/g,' plus ').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim()
+}
+const catalogue=Object.entries(directory).flatMap(([cat,list])=>list.split(';').map(entry=>{
+ const [name,...aliases]=entry.split('|')
+ return {id:normalizeShop(name),name,aliases,cat,brand:name}
+}))
+const shopIndexes=new WeakMap()
+const defaultShops={}
+export function shopIndex(s){
+ const custom=s.shops||defaultShops
+ if(shopIndexes.has(custom))return shopIndexes.get(custom)
+ const names=new Map(),list=[],hits=new WeakMap()
+ const add=shop=>{
+  list.push(shop)
+  for(const name of [shop.name,...shop.aliases]){
+   const token=normalizeShop(name)
+   if(token)names.set(token,shop)
+  }
+ }
+ for(const item of catalogue){
+  const override=Object.hasOwn(custom,item.id)&&custom[item.id]
+  add(override?{...override,id:item.id,brand:item.name,edited:true}:item)
+ }
+ for(const [id,item] of Object.entries(custom))if(id.startsWith('@'))add({...item,id,edited:true,brand:''})
+ const depths=new Map()
+ for(const name of names.keys()){
+  const parts=name.split(' ')
+  depths.set(parts[0],Math.max(depths.get(parts[0])||0,parts.length))
+ }
+ function scan(text){
+  const parts=normalizeShop(text).split(' ')
+  for(let i=0;i<parts.length;i++){
+   const depth=depths.get(parts[i])
+   if(!depth)continue
+   for(let j=Math.min(parts.length,i+depth);j>i;j--){
+    const found=names.get(parts.slice(i,j).join(' '))
+    if(found)return found
+   }
+  }
+ }
+ function lookup(r){
+  const old=hits.get(r)
+  if(old&&old.name===r.name&&old.note===r.note)return old.shop
+  const shop=scan(r.name)||scan(r.note)
+  hits.set(r,{name:r.name,note:r.note,shop})
+  return shop
+ }
+ const index={list,names,lookup}
+ shopIndexes.set(custom,index)
+ return index
+}
+export function findShop(r,s){
+ return shopIndex(s).lookup(r)
+}
+export function changeShop(s,id,name,cat,aliases){
+ const index=shopIndex(s)
+ const old=index.list.find(item=>item.id===id)
+ name=name.trim()
+ const terms=[name,...aliases.map(x=>x.trim()).filter(Boolean)]
+ // Retain the former name so a rename still matches older statements.
+ if(old&&normalizeShop(old.name)!==normalizeShop(name))terms.push(old.name)
+ if(old?.brand&&normalizeShop(old.brand)!==normalizeShop(name))terms.push(old.brand)
+ for(const text of terms){
+  const token=normalizeShop(text),owner=index.names.get(token)
+  if(token.length<2||text.length>90||/^(paypal|klarna|sumup|stripe|visa|mastercard|kartenzahlung|lastschrift)$/.test(token))throw Error('Bitte gib einen eindeutigen Händlernamen ein.')
+  if(owner&&owner.id!==id)throw Error('Bereits vergeben an '+owner.name+'.')
+ }
+ if(!cat||cat==='Umbuchung')throw Error('Bitte wähle eine passende Kategorie.')
+ const item={name,cat,aliases:[...new Set(terms.slice(1).filter(x=>normalizeShop(x)!==normalizeShop(name)))]}
+ s.shops={...s.shops,[id||'@'+normalizeShop(name)]:item}
+}
+export function removeShop(s,id){
+ s.shops={...s.shops}
+ delete s.shops[id]
+ delete s.tags['shop:'+id]
+}
+
+// Merchant category codes are independent of bank transaction codes.
+const mccGroups={
+ Lebensmittel:'5411 5422 5441 5451 5462 5499 5921',Restaurants:'5811 5812 5813 5814',
+ Mobilität:'4111 4112 4121 4131 4784 4789 5541 5542 5552 7523 7538',
+ Reisen:'4511 4722 7011',Gesundheit:'5912 8011 8021 8062',Körperpflege:'7230 7298',
+ Shopping:'5611 5621 5641 5651 5661 5691 5311 5331 5399 5732',
+ Haustiere:'0742 5995',Freizeit:'7832 7997',Gaming:'5816',Kommunikation:'4814',Bildung:'5942 8220'
+}
+const merchantCodes=new Map(Object.entries(mccGroups).flatMap(([cat,codes])=>codes.split(' ').map(code=>[code,cat])))
+export function mccCategory(code){return merchantCodes.get(String(code))}

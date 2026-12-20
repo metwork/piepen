@@ -76,7 +76,8 @@ export async function download(api,a,old,today,range='1y',historical=false){
    const idx=occurrences.get(fp)||0
    occurrences.set(fp,idx+1)
    const bankId=ref?digest(String(ref)):fp+'-'+idx
-   rows.set(bankId,{bankId,date,amount,name,note,peer,own:a.own})
+   const mcc=String(t.merchant_category_code??t.mcc??t.card_transaction?.merchant_category_code??rows.get(bankId)?.mcc??'')
+   rows.set(bankId,{bankId,date,amount,name,note,peer,own:a.own,...(/^\d{4}$/.test(mcc)?{mcc}:{})})
   }
   cursor=page.continuation_key
   if(cursor&&seen.has(cursor))throw Error('Wiederholte Seite')

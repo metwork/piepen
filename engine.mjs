@@ -1,3 +1,4 @@
+import {findShop,mccCategory} from './merchants.mjs'
 export const historyRanges={'90d':'90 Tage','180d':'180 Tage','1y':'1 Jahr','2y':'2 Jahre','3y':'3 Jahre','5y':'5 Jahre'}
 export const iso=d=>d.toISOString().slice(0,10)
 export const day=(date,n)=>iso(new Date(Date.parse(date)+86400000*n))
@@ -11,14 +12,14 @@ export function month(date,n,dom=Number(date.slice(-2))){
  return iso(t)
 }
 export const rules={
- 'KI & Software':/anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai|github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
+ 'KI-Abos':/anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai/i,
+ Software:/github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
  'Hosting & Server':/hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com/i,
  Domains:/namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
  'Digitale Dienste':/alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|icloud|google one|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
- 'Musik & Streaming':/tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
+ 'Streaming':/spotify|netflix|disney\+|prime video|audible|tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
  Gaming:/driffle|steamgames|steampowered|steam purchase|nintendo|xbox|playstation|epic games|gog\.com|humble bundle|battle\.net|twitch/i,
  'Baumarkt & Einrichtung':/hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|jysk|mömax/i,
- Lieferdienste:/lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora/i,
  Veranstaltungen:/eventim|ticketmaster|reservix|ticket\.io/i,
  'Bankgebühren':/kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
  Erstattungen:/erstattung|refund|rückzahlung|retoure/i,
@@ -28,9 +29,9 @@ export const rules={
  Wohnen:/\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
  Körperpflege:/fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
  Lebensmittel:/\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
- 'Essen & Trinken':/imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
+ 'Restaurants':/lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
  Mobilität:/bahn(?!hof)|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
- Freizeit:/spotify|netflix|disney|kino|fitness|fitx|mcfit|gym|audible|prime video/i,
+ Freizeit:/kino|fitness|fitx|mcfit|gym|audible|prime video/i,
  Reisen:/hotel|airbnb|booking\.com|ferienwohnung/i,
  Shopping:/amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
  Haushalt:/stadtwerke|strom|energie|rossmann|dm drogerie|vattenfall/i,
@@ -48,7 +49,7 @@ function foldWord(word){
 const businessTypes={
  Bildung:'Bücherei Buchhandlung',
  Lebensmittel:'Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt',
- 'Essen & Trinken':'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
+ 'Restaurants':'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
  Körperpflege:'Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio',
  Mobilität:'Tankstelle Tankautomat Autowerkstatt Parkhaus Parkplatz Parkgarage Mietwagen Carsharing Fahrradladen',
  Gesundheit:'Apotheke Zahnarzt Arztpraxis Physiotherapie Krankenhaus Sanitätshaus',
@@ -124,12 +125,26 @@ function classifyText(r){
  if(station)return {cat:'Mobilität',match:station[0]}
  return {cat:r.amount>0?'Einnahmen':'Sonstiges'}
 }
+export function learnedCategory(r,s){
+ const shop=findShop(r,s)
+ if(shop&&r.amount<0&&s.tags['shop:'+shop.id])return s.tags['shop:'+shop.id]
+ if(shop?.edited&&r.amount<0)return ''
+ // Do not apply a generic processor rule to unrelated payees.
+ if(shop&&/^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(r.name)&&!findShop({name:r.name},s))return ''
+ return s.tags[merchant(r)]||s.tags[key(r)]
+}
 export const modelThreshold=0.85
 export function categoryInfo(r,s){
  if(r.transfer)return {cat:'Umbuchung',transfer:true}
  if(r.cat)return {cat:r.cat,manual:true}
- const learned=s.tags[merchant(r)]||s.tags[key(r)]
+ const learned=learnedCategory(r,s)
  if(learned)return {cat:learned,learned:true}
+ if(r.amount<0){
+  const shop=findShop(r,s)
+  if(shop)return {cat:shop.cat,match:shop.name,shop:true}
+  const code=mccCategory(r.mcc)
+  if(code)return {cat:code,match:'MCC '+r.mcc,mcc:true}
+ }
  // Only cache text matches. User corrections are evaluated on every call.
  const cached=automaticMatches.get(r)
  let result
@@ -151,8 +166,28 @@ export const sum=rows=>rows.reduce((n,r)=>n+r.amount,0)
 export const merchant=r=>key(r).replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i,'').trim()||key(r)
 export const cycleKey=r=>(r.account&&r.account!=='main'?r.account+':':'')+merchant(r)+'|'+Math.sign(r.amount)
 export function learn(s,r,cat){
- if(cat&&cat!=='Umbuchung')s.tags[merchant(r)]=cat
- else if(!cat)delete s.tags[merchant(r)]
+ const shop=findShop(r,s)
+ const tag=shop&&r.amount<0?'shop:'+shop.id:merchant(r)
+ if(cat&&cat!=='Umbuchung')s.tags[tag]=cat
+ else if(!cat){delete s.tags[tag];delete s.tags[merchant(r)]}
+}
+// Migrate renamed built-ins once, retaining explicit assignments and custom metadata.
+const oldLabels={'Essen & Trinken':'Restaurants',Lieferdienste:'Restaurants','Musik & Streaming':'Streaming','KI & Software':'Software'}
+function migrateLabels(s){
+ if(s.shopSchema===1)return
+ const rename=(name,r)=>{
+  if(name==='KI & Software'&&r&&findShop(r,s)?.cat==='KI-Abos')return 'KI-Abos'
+  return Object.hasOwn(oldLabels,name)?oldLabels[name]:name
+ }
+ for(const r of s.rows)if(r.cat)r.cat=rename(r.cat,r)
+ for(const k of Object.keys(s.tags))s.tags[k]=rename(s.tags[k],{name:k})
+ for(const p of Object.values(s.plans))if(p.cat)p.cat=rename(p.cat,p.source||{name:p.title})
+ for(const [from,to] of Object.entries(oldLabels))if(s.labels[from]&&!s.labels[to]){
+  s.labels[to]=s.labels[from]
+  delete s.labels[from]
+ }
+ for(const meta of Object.values(s.labels))if(meta.parent)meta.parent=rename(meta.parent)
+ s.shopSchema=1
 }
 export function prepare(s){
  s.accounts??=[{id:'main',name:'Girokonto',kind:'Girokonto',balance:s.balance}]
@@ -162,6 +197,7 @@ export function prepare(s){
  s.labels??={}
  Object.setPrototypeOf(s.labels,null)
  s.plans??={}
+ migrateLabels(s)
  const pos=new Map()
  for(const r of s.rows){
   r.account??='main'
@@ -245,7 +281,7 @@ export function contracts(s,today,{includeEnded=false,includeToday=false}={}){
    variable=Math.abs(last.amount-prev.amount)>Math.abs(prev.amount)*.15
    if(!stable&&variable)continue
    const consistent=stable&&Math.abs(older.amount-prev.amount)<=Math.abs(prev.amount)*.15
-   if(!consistent&&last.amount<0&&['Lebensmittel','Shopping','Essen & Trinken','Mobilität','Lieferdienste','Körperpflege'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
+   if(!consistent&&last.amount<0&&['Lebensmittel','Shopping','Restaurants','Mobilität','Körperpflege'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
   }
   const dates=rows.slice(0,2).map(r=>+r.date.slice(-2))
   const scheduled=source&&validStart(plan.start)
@@ -537,9 +573,9 @@ export function merge(old,rows){
 }
 
 export const families={
- 'Technik & Internet':['KI & Software','Hosting & Server','Domains','Digitale Dienste','Kommunikation'],
- 'Freizeit & Kultur':['Freizeit','Musik & Streaming','Gaming','Veranstaltungen','Reisen','Bildung'],
- 'Alltag':['Lebensmittel','Shopping','Essen & Trinken','Lieferdienste','Mobilität','Haustiere','Körperpflege'],
+ 'Technik & Internet':['KI-Abos','Software','Hosting & Server','Domains','Digitale Dienste','Kommunikation'],
+ 'Freizeit & Kultur':['Freizeit','Streaming','Gaming','Veranstaltungen','Reisen','Bildung'],
+ 'Alltag':['Lebensmittel','Shopping','Restaurants','Mobilität','Haustiere','Körperpflege'],
  'Haus & Wohnung':['Wohnen','Haushalt','Baumarkt & Einrichtung'],
  'Finanzen':['Umbuchung','Bankgebühren','Erstattungen','Versicherungen'],
  'Einkommen':['Gehalt','Einnahmen']
@@ -577,6 +613,7 @@ export function changeLabel(s,old,name,meta){
   for(const r of s.rows)if(r.cat===old)r.cat=name
   for(const plan of Object.values(s.plans))if(plan.cat===old)plan.cat=name
   for(const k of Object.keys(s.tags))if(s.tags[k]===old)s.tags[k]=name
+  for(const shop of Object.values(s.shops||{}))if(shop.cat===old)shop.cat=name
   for(const item of Object.values(s.labels))if(item.parent===old)item.parent=name
   delete s.labels[old]
  }

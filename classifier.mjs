@@ -1,4 +1,5 @@
-import {merchant,categoryInfo} from './engine.mjs'
+import {findShop} from './merchants.mjs'
+import {merchant,categoryInfo,learnedCategory} from './engine.mjs'
 
 export const correctionLimit=5
 const excludedLabels=new Set(['Umbuchung','Sonstiges','Einnahmen','Gehalt','Erstattungen'])
@@ -6,8 +7,7 @@ const excludedLabels=new Set(['Umbuchung','Sonstiges','Einnahmen','Gehalt','Erst
 // Only explicit assignments and user-created merchant rules supply training labels.
 function trainingLabel(r,s){
  if(r.transfer||r.noTraining)return ''
- const key=merchant(r)
- const cat=r.cat||(Object.hasOwn(s.tags,key)&&s.tags[key])
+ const cat=r.cat||learnedCategory(r,s)
  return cat&&!excludedLabels.has(cat)?cat:''
 }
 function words(text){
@@ -16,7 +16,9 @@ function words(text){
   .replace(/\b(gmbh|mbh|ag|kg|sepa|lastschrift|kartenzahlung|zahlung|karte|visa|debit|mastercard|paypal|sumup|eur|pos|filiale|verwendungszweck|ref|mandat|kauf|danke)\b/g,' ')
   .match(/[a-z]{3,}/g)||[]
 }
-function merchantGroup(r){
+function merchantGroup(r,s){
+ const shop=findShop(r,s)
+ if(shop)return 'shop:'+shop.id
  return words(merchant(r)).join(' ')||merchant(r).replace(/\d+/g,'#')
 }
 export function trainingStats(s){
@@ -26,7 +28,7 @@ export function trainingStats(s){
   const cat=trainingLabel(r,s)
   if(!cat)continue
   count++
-  groups.add(merchantGroup(r))
+  groups.add(merchantGroup(r,s))
   labels.add(cat)
  }
  return {count,merchants:groups.size,categories:labels.size}
@@ -44,7 +46,7 @@ function features(r,recurring){
 }
 function examples(s){
  const dates=new Map()
- return s.rows.map((r,index)=>({r,index,group:merchantGroup(r),label:trainingLabel(r,s)}))
+ return s.rows.map((r,index)=>({r,index,group:merchantGroup(r,s),label:trainingLabel(r,s)}))
   .sort((a,b)=>a.r.date.localeCompare(b.r.date)||a.index-b.index).map(({r,index,group,label})=>{
    const id=group+'|'+Math.sign(r.amount)+'|'+r.account
    const gap=(Date.parse(r.date)-dates.get(id))/86400000
@@ -192,7 +194,7 @@ export function updateTraining(state,previous,imported=false){
  let added=0,removed=0
  for(const n of corrections.values())if(n>0)added+=n;else removed-=n
  stats.pending=(stats.pending||0)+Math.max(added,removed)
- const reset=removed>0||previous?.rows.length>state.rows.length||previous?.mlEnabled===false
+ const reset=JSON.stringify(previous?.shops)!==JSON.stringify(state.shops)||removed>0||previous?.rows.length>state.rows.length||previous?.mlEnabled===false
  if(reset)for(const r of state.rows)delete r.ml
  return reset||imported||stats.pending>=correctionLimit||needsDailyTraining(state)
 }

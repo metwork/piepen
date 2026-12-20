@@ -426,3 +426,11 @@ button[data-act=clearEnd][hidden]{display:none}
 .modelStats+div p,dialog details p{font-size:13px;margin-top:8px}
 dialog details summary{color:var(--accent);cursor:pointer}
 .acceptCategory{color:var(--accent);white-space:normal;overflow-wrap:anywhere;min-height:44px;height:auto;padding:8px}
+
+.shopLogo svg,.shopItem .shopLogo svg{width:68%;height:68%;margin:0;stroke:none}
+.logo.initials{font-size:15px;background:#e4f2eb;color:#126354}
+.shopList{max-height:46dvh;overflow:auto;overscroll-behavior:contain}
+.shopItem{display:flex;width:100%;height:auto;min-height:58px;gap:12px;justify-content:flex-start;padding:9px 5px;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0}
+.shopItem>span:nth-child(2){flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.shopItem small{display:block;color:var(--dim);margin-top:4px}
+.shopItem>svg{color:var(--dim);width:15px}

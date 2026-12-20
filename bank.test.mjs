@@ -74,7 +74,7 @@ test('Enable Banking simuliert · Freigabe, Seiten, Karte, Aktualisierung und Wi
   if(path.endsWith('/balances'))return {balances:[{balance_type:'CLBD',balance_amount:{currency:'EUR',amount:'123.45'}}]}
   const second=path.includes('continuation_key=next')
   if(second&&broken)throw Error('offline')
-  return {transactions:[{entry_reference:second?'y':'x',booking_date:today,credit_debit_indicator:second?'CRDT':'DBIT',status:'BOOK',transaction_amount:{currency:'EUR',amount:'10.00'},remittance_information:['Shop']}],continuation_key:second?null:'next'}
+  return {transactions:[{entry_reference:second?'y':'x',booking_date:today,credit_debit_indicator:second?'CRDT':'DBIT',status:'BOOK',transaction_amount:{currency:'EUR',amount:'10.00'},merchant_category_code:second?undefined:'5411',remittance_information:['Shop']}],continuation_key:second?null:'next'}
  }
  const service=banking(api,store,'http://127.0.0.1:5173/callback')
  await service.list('DE')
@@ -87,6 +87,7 @@ test('Enable Banking simuliert · Freigabe, Seiten, Karte, Aktualisierung und Wi
  assert.equal(requests,6)
  const {accounts,links}=service.snapshot()
  assert.equal(accounts[1].kind,'Girokonto')
+ assert.equal(accounts[0].rows[0].mcc,'5411')
  assert.equal(accounts[0].rows[0].amount,-1000)
  assert.equal(accounts[0].rows[1].amount,1000)
  assert.ok(!JSON.stringify(service.snapshot()).includes('private'))

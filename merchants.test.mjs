@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {shopIndex,changeShop,findShop,removeShop} from './merchants.mjs'
+import {category,categoryInfo,learn,prepare,applyBank,changeLabel,labelNames,cycleKey} from './engine.mjs'
+import {brandLogos} from './logos.mjs'
+
+const state=()=>prepare({balance:0,rows:[],tags:{},cycles:{}})
+const debit=(name,note='')=>({name,note,amount:-1200,account:'main',date:'2026-03-15'})
+test('Every local shop resolves to its own record and an existing category',()=>{
+ const s=state(),{list}=shopIndex(s)
+ assert.ok(list.length>=500)
+ const labels=labelNames(s)
+ for(const shop of list){
+  assert.equal(findShop(debit(shop.name),s),shop)
+  assert.ok(labels.includes(shop.cat),shop.cat)
+ }
+ for(const name of ["McDonald's",'Anthropic','OpenAI','Spotify','REWE','Netflix']){
+  assert.ok(brandLogos[name][1].startsWith('M'))
+ }
+})
+test('Processors, different spellings and specific services use broad categories',()=>{
+ const s=state()
+ for(const [name,note,display,cat] of [
+  ['McDonald’s 01234 München DE','',"McDonald's",'Restaurants'],
+  ['SUMUP *MC DONALDS','',"McDonald's",'Restaurants'],
+  ['Klarna Bank AB','KAUF BEI REWE 334','REWE','Lebensmittel'],
+  ['PAYPAL *SPOTIFY','','Spotify','Streaming'],
+  ['AMZN PRIME VIDEO DE','','Amazon Prime Video','Streaming'],
+  ['UBER *EATS','','Uber Eats','Restaurants'],
+  ['STRIPE','ANTHROPIC *CLAUDE SUB','Anthropic','KI-Abos'],
+  ['GitHub Copilot','','GitHub Copilot','KI-Abos'],
+  ['Lidl Connect','','Lidl Connect','Kommunikation'],
+  ['ALDI SUED','','ALDI Süd','Lebensmittel']
+ ]){
+  const r=debit(name,note)
+  assert.equal(findShop(r,s).name,display)
+  assert.equal(category(r,s),cat)
+  assert.equal(r.name,name)
+ }
+ assert.equal(findShop(debit('Nordmann'),s),undefined)
+ assert.equal(category({...debit('REWE','Gehalt'),amount:200000},s),'Gehalt')
+})
+test('Merchant corrections stay separate across payments via the same provider',()=>{
+ const s=state(),r=debit('PayPal','Spotify Premium')
+ learn(s,r,'Freizeit')
+ assert.equal(category(debit('SPOTIFY LTD'),s),'Freizeit')
+ assert.equal(category(debit('PayPal','OpenAI'),s),'KI-Abos')
+ assert.equal(category({...r,cat:'Software'},s),'Software')
+ assert.equal(category({...r,transfer:true},s),'Umbuchung')
+})
+test('Custom names and aliases work retroactively, survive serialization and leave contract IDs intact',()=>{
+ let s=state()
+ const r=debit('SumUp *Musterhaus'),key=cycleKey(r)
+ assert.equal(findShop(r,s),undefined)
+ changeShop(s,null,'Mein Markt','Lebensmittel',['Musterhaus'])
+ assert.equal(category(r,s),'Lebensmittel')
+ assert.equal(cycleKey(r),key)
+ s=prepare(JSON.parse(JSON.stringify(s)))
+ assert.equal(findShop(r,s).name,'Mein Markt')
+ assert.throws(()=>changeShop(s,null,'Anderer Markt','Lebensmittel',['REWE']))
+ assert.throws(()=>changeShop(s,null,'PayPal','Lebensmittel',[]))
+ removeShop(s,findShop(r,s).id)
+ assert.equal(findShop(r,s),undefined)
+ const a=debit('Anthropic'),id=findShop(a,s).id
+ changeShop(s,id,'Mein Claude','Software',['Claude.ai'])
+ assert.equal(category(a,s),'Software')
+ assert.equal(findShop(a,s).brand,'Anthropic')
+ removeShop(s,id)
+ assert.equal(category(a,s),'KI-Abos')
+})
+test('Bank MCC is a fallback and never overrides a confirmed category or merchant',()=>{
+ const s=state(),r={...debit('XYZ'),mcc:'5462'}
+ assert.ok(categoryInfo(r,s).mcc)
+ assert.equal(category(r,s),'Lebensmittel')
+ assert.equal(category({...r,mcc:5814},s),'Restaurants')
+ assert.equal(category({...r,name:'Netflix'},s),'Streaming')
+ assert.equal(category({...r,cat:'Fitness'},s),'Fitness')
+ assert.equal(category({...r,mcc:'0000'},s),'Sonstiges')
+})
+test('Renamed built-ins preserve user decisions and bank refresh preserves merchant settings',()=>{
+ const s=prepare({balance:0,tags:{a:'Lieferdienste',anthropic:'KI & Software'},cycles:{},rows:[{...debit('A'),cat:'Musik & Streaming'}]})
+ assert.equal(s.tags.a,'Restaurants')
+ assert.equal(s.tags.anthropic,'KI-Abos')
+ assert.equal(s.rows[0].cat,'Streaming')
+ changeLabel(s,'','Test',{parent:''})
+ changeShop(s,null,'Muster','Test',[])
+ changeLabel(s,'Test','Eigene',{parent:''})
+ applyBank(s,[{id:'bank',updated:'2026-03-15',balance:0,rows:[{...debit('Muster'),bankId:'1'}]}])
+ assert.equal(category(s.rows.at(-1),s),'Eigene')
+})

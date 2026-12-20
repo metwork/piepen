@@ -2,10 +2,10 @@ import {Worker} from 'node:worker_threads'
 import {installClassifier,needsDailyTraining} from './classifier.mjs'
 import {prepare,captureForecast} from './engine.mjs'
 
-function backgroundFit({rows,tags,labels}){
+function backgroundFit({rows,tags,labels,shops}){
  return new Promise((resolve,reject)=>{
   const worker=new Worker(new URL('./training-worker.mjs',import.meta.url),{
-   workerData:{rows,tags,labels},env:{},execArgv:[]
+   workerData:{rows,tags,labels,shops},env:{},execArgv:[]
   })
   worker.once('message',resolve)
   worker.once('error',reject)
@@ -19,7 +19,7 @@ export function createTrainer(db,fit=backgroundFit){
   for(let attempt=0;attempt<3;attempt++){
    const version=db.version(),state=db.read('finance')
    if(!state?.rows.length||state.mlEnabled===false)return
-   const result=await fit(state)
+   const result=await fit(prepare(state))
    // Predictions refer to row positions in this specific snapshot.
    if(db.version()!==version)continue
    installClassifier(state,result)

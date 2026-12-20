@@ -34,7 +34,7 @@ test('Quartals- und Jahreszahlungen',()=>{
 })
 import {review} from './engine.mjs'
 test('Kartenumsatz, Gehalt und Lieferdienst unterscheiden',()=>{
- for(const [name,note,amount,expected] of [['Uber *Eats','',-900,'Lieferdienste'],['Lidl','Gehalt',200000,'Gehalt'],['Mietwagen','',-5000,'Mobilität']]){
+ for(const [name,note,amount,expected] of [['Uber *Eats','',-900,'Restaurants'],['Lidl','Gehalt',200000,'Gehalt'],['Mietwagen','',-5000,'Mobilität']]){
   assert.equal(category({name,note,amount},s),expected)
  }
 })
@@ -239,8 +239,8 @@ import {expenseGroups} from './engine.mjs'
 test('Ausgaben im Ring und zugehörige Buchungen verwenden dieselben Gruppen und Zeitgrenzen',()=>{
  const state=planState()
  const row=(cat,amount,age)=>({name:'Test',cat,amount,date:day(today,-age),account:'one'})
- const a=row('Hosting & Server',-100,29),b=row('KI & Software',-200,0)
- state.rows=[a,b,row('KI & Software',150,0),row('KI & Software',-300,30),row('KI & Software',-300,-1),row('Umbuchung',-50,1)]
+ const a=row('Hosting & Server',-100,29),b=row('Software',-200,0)
+ state.rows=[a,b,row('Software',150,0),row('Software',-300,30),row('Software',-300,-1),row('Umbuchung',-50,1)]
  prepare(state)
  const [group]=expenseGroups(state,today,30)
  assert.equal(group.name,'Technik & Internet')
@@ -326,7 +326,7 @@ test('Umschalten vor Monatsende zählt nur Einnahmen des gewählten Zeitraums',(
 test('Alltag aus Zahlungspartner und Verwendungszweck mit Umlauten und Ersatzschreibweisen',()=>{
  const state=planState()
  for(const [expected,words] of [
-  ['Essen & Trinken',['Imbiss','Asia-Imbiss am Bahnhof','Döner','DOENER','Gaststaette','Pizzeria']],
+  ['Restaurants',['Imbiss','Asia-Imbiss am Bahnhof','Döner','DOENER','Gaststaette','Pizzeria']],
   ['Lebensmittel',['Baeckerei','BÄCKEREI','BAECKER','Ba\u0308ckerei am Bahnhof','Backstube','Konditorei']],
   ['Körperpflege',['Friseure','FRISEURSALON','Frisör','Frisoer','Barber Shop','Haarstudio']]
  ]){
@@ -345,7 +345,7 @@ test('Persönliche Regeln und Umbuchungen behalten Vorrang vor den neuen Begriff
  assert.equal(category(r,state),'Freizeit')
  assert.equal(category({...r,cat:'Shopping'},state),'Shopping')
  assert.equal(category({...r,transfer:true},state),'Umbuchung')
- assert.equal(category({name:'Lieferando',note:'Imbiss',amount:-500},state),'Lieferdienste')
+ assert.equal(category({name:'Lieferando',note:'Imbiss',amount:-500},state),'Restaurants')
 })
 
 test('Vertragsende ist einschließlich, erhält die Historie und lässt sich aufheben',()=>{
@@ -410,7 +410,7 @@ test('Normalize merchant names and payment references before matching business t
  assert.equal(categoryInfo({name:'Backerei',amount:-100},state).term,'Bäckerei')
 })
 test('Allow a single deletion, insertion, substitution or transposition in longer words',()=>{
- for(const [name,expected] of [['Apothke','Gesundheit'],['Apottheke','Gesundheit'],['Apothxke','Gesundheit'],['Apohtheke','Gesundheit'],['Restuarant','Essen & Trinken'],['Tankstlle','Mobilität'],['Bucherei','Bildung']]){
+ for(const [name,expected] of [['Apothke','Gesundheit'],['Apottheke','Gesundheit'],['Apothxke','Gesundheit'],['Apohtheke','Gesundheit'],['Restuarant','Restaurants'],['Tankstlle','Mobilität'],['Bucherei','Bildung']]){
   assert.equal(category({name,amount:-100},s),expected,name)
  }
 })
@@ -419,7 +419,7 @@ test('Skip short, ambiguous and unrelated matches and keep exact rules',()=>{
   assert.equal(category({name,amount:-500},s),'Sonstiges',name)
  }
  assert.equal(category({name:'Getraenkemark',amount:500},s),'Einnahmen')
- assert.equal(category({name:'Lieferando',note:'Backerei',amount:-100},s),'Lieferdienste')
+ assert.equal(category({name:'Lieferando',note:'Backerei',amount:-100},s),'Restaurants')
  assert.equal(category({name:'Gehalt',note:'Backerei',amount:100},s),'Gehalt')
 })
 test('Learned and manual categories override cached text matches immediately',()=>{
