@@ -19,14 +19,14 @@ import {
 const today = '2026-03-01'
 const make = (rows = []) => prepare({ balance: 100000, rows, tags: {}, cycles: {} })
 const row = (date, amount, name, account = 'main') => ({ date, amount, name, account })
-test('Lernen über Filialnummern hinweg und lokale Ausnahme', () => {
+test('Learning ignores branch numbers and keeps a local exception', () => {
   const s = make(),
     r = row(today, -50, 'Shop 1234')
   learn(s, r, 'Shopping')
   assert.equal(category({ ...r, name: 'Shop 5555' }, s), 'Shopping')
   assert.equal(category({ ...r, cat: 'Haushalt' }, s), 'Haushalt')
 })
-test('Umbuchung einmal paaren, normale Zahlung behalten und manuell ausschließen', () => {
+test('A transfer pairs once, a normal payment stays and a pair can be excluded manually', () => {
   const s = make([
     row(today, -500, 'Übertrag'),
     row(today, 500, 'Empfang', 'z'),
@@ -43,7 +43,7 @@ test('Umbuchung einmal paaren, normale Zahlung behalten und manuell ausschließe
     false,
   )
 })
-test('Preisänderung über 15 Prozent nach stabiler Serie', () => {
+test('A price change above 15 percent after a stable series', () => {
   const s = make(
     ['12', '01', '02'].map((m, i) =>
       row((i ? '2026' : '2025') + '-' + m + '-18', i === 2 ? -1699 : -1299, 'Streaming'),
@@ -51,7 +51,7 @@ test('Preisänderung über 15 Prozent nach stabiler Serie', () => {
   )
   assert.equal(contracts(s, today)[0].increase, 400)
 })
-test('Verfügbare Einnahmen bis zur Gehaltszahlung mit gebuchten und erwarteten Ausgaben', () => {
+test('Available income until payday with booked and expected expenses', () => {
   const s = make([
     row('2026-02-05', 100000, 'Gehalt'),
     row('2026-02-03', -4000, 'Strom'),
@@ -64,13 +64,13 @@ test('Verfügbare Einnahmen bis zur Gehaltszahlung mit gebuchten und erwarteten 
   assert.equal(v.free, 100000 - 2700 - 4000)
   assert.equal(available(make(), today), null)
 })
-test('Typische Wochen mit Ausreißer', () => {
+test('Typical weeks with an outlier', () => {
   const s = make(
     Array.from({ length: 35 }, (_, i) => row(day(today, -i), i ? -100 : -80000, 'Shop ' + i)),
   )
   assert.equal(forecast(s, today, 1).daily, -120)
 })
-test('Signierte Anfragen mit Testschlüssel', async () => {
+test('Signed requests with a test key', async () => {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const api = client('app', privateKey, async (url, o) => {
     const [header, data, sig] = o.headers.Authorization.slice(7).split('.')
@@ -87,7 +87,7 @@ test('Signierte Anfragen mit Testschlüssel', async () => {
   })
   await api('/aspsps')
 })
-test('Verschlüsselter Serverstand und falscher Schlüssel', async () => {
+test('Encrypted server state and a wrong key', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'fm-test-'))
   try {
     const path = join(dir, 'test.enc'),
@@ -103,7 +103,7 @@ test('Verschlüsselter Serverstand und falscher Schlüssel', async () => {
     await rm(dir, { recursive: true })
   }
 })
-test('Enable Banking simuliert · Freigabe, Seiten, Karte, Aktualisierung und Widerruf', async () => {
+test('Simulated Enable Banking · consent, pages, card, refresh and revocation', async () => {
   let state,
     requests = 0,
     broken = false,
@@ -228,7 +228,7 @@ test('Reconnecting waits for a running sync and revokes the replaced consent', a
   const second = await begin()
   const sync = service.sync(true)
   const finish = service.finish(...second)
-  await assert.rejects(service.sync(true), /Beschäftigt/)
+  await assert.rejects(service.sync(true), /busy/)
   release()
   assert.deepEqual(await sync, { successful: 1, total: 1 })
   await finish
@@ -277,7 +277,7 @@ test('Transactions without an entry reference stay stable when transaction_id ch
   assert.equal((await load(referenced)).rows.length, 2)
 })
 
-test('Alle Abrufzeiträume einschließlich Schaltjahr', () => {
+test('All history ranges including a leap year', () => {
   const expected = {
     '90d': '2023-12-01',
     '180d': '2023-09-02',
@@ -290,7 +290,7 @@ test('Alle Abrufzeiträume einschließlich Schaltjahr', () => {
     assert.equal(historyStart('2024-02-29', range), start)
   assert.throws(() => historyStart(today, '4y'))
 })
-test('Historie pro Konto zusammenführen, Fehler und doppelte Abrufe ohne Datenverlust', async () => {
+test('History merges per account without data loss on errors and repeated fetches', async () => {
   const accounts = [
     { id: 'one', uid: 'private1', name: 'A' },
     { id: 'two', uid: 'private2', name: 'B' },
@@ -358,9 +358,9 @@ test('Historie pro Konto zusammenführen, Fehler und doppelte Abrufe ohne Datenv
   assert.equal(saves, 4)
   await service.sync(true)
   assert.equal(requests.at(-2).searchParams.get('date_from'), day(now, -14))
-  await assert.rejects(service.backfill('unknown', '1y'), /nicht verbunden/)
+  await assert.rejects(service.backfill('unknown', '1y'), /not connected/)
   link.until = '2000-01-01'
-  await assert.rejects(service.backfill('one', '1y'), /abgelaufen/)
+  await assert.rejects(service.backfill('one', '1y'), /consent expired/)
 })
 
 const hour = 3600000

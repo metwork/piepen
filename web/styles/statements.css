@@ -1,0 +1,461 @@
+/* Statement breakdowns, account management, bank status and monthly bars. The files load in the order of index.html. */
+.periodBreakdown summary,
+.periodEmpty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 0;
+  font-size: 15px;
+}
+.periodBreakdown summary {
+  cursor: pointer;
+  list-style: none;
+}
+.periodBreakdown summary::-webkit-details-marker {
+  display: none;
+}
+.periodBreakdown summary span,
+.periodEmpty span {
+  flex: 1;
+}
+.periodBreakdown summary b,
+.periodEmpty b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.periodBreakdown summary svg {
+  color: var(--accent);
+  flex: none;
+}
+:is(.periodBreakdown, .bookingStatus)[open] > summary svg {
+  transform: rotate(180deg);
+}
+:is(.periodBreakdown, .bookingStatus)[open] > summary {
+  color: var(--accent);
+}
+.periodEmpty {
+  color: var(--dim);
+  padding-right: 28px;
+}
+.periodBreakdown,
+.periodEmpty,
+.paymentItem + .paymentItem {
+  border-top: 1px solid var(--border);
+}
+.periodBreakdown .row {
+  height: 60px;
+}
+.paymentLink > svg {
+  margin: 0;
+  flex: none;
+  color: var(--accent);
+}
+.paymentLink small.latePayment {
+  color: var(--rise);
+  font-weight: 600;
+}
+.paymentLink small {
+  white-space: normal;
+}
+.periodBreakdown + .net,
+.periodEmpty + .net {
+  padding-bottom: 10px;
+}
+@media (max-width: 500px) {
+  .periodBreakdown summary,
+  .periodEmpty {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .periodEmpty {
+    padding-right: 24px;
+  }
+  .periodBreakdown .row {
+    gap: 6px;
+  }
+  .paymentLink .logo {
+    width: 30px;
+    height: 30px;
+  }
+}
+.paymentHeading {
+  gap: 12px;
+}
+.paymentHeading strong {
+  white-space: nowrap;
+}
+.accountLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.balanceHeader,
+.placementHint,
+.bankSchedule summary,
+.inactiveBanks summary,
+.holdInfo summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.balanceHeader h2 {
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+.balanceHeader strong {
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.balanceHeader .link,
+.bankList .link {
+  flex-shrink: 0;
+}
+.placementHint {
+  color: var(--dim);
+  font-size: 14px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.accountBlock {
+  margin-top: 24px;
+}
+.accountBlock > .flex {
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+  flex-wrap: wrap;
+}
+.accountBlock h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.accountEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.accountEntry + .accountEntry,
+.bankSchedule,
+.inactiveBanks {
+  border-top: 1px solid var(--border);
+}
+.accountEntry .acct {
+  margin: 0;
+  border: 0;
+  height: auto;
+  min-height: 54px;
+  padding: 10px 0;
+  gap: 8px;
+}
+.accountEntry .acct span,
+.balanceHeader > div,
+.balanceInfo strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.accountEntry .acct small {
+  color: var(--accent);
+}
+.accountEntry .acct b {
+  min-width: 0;
+  white-space: nowrap;
+}
+.accountControls {
+  display: flex;
+  gap: 8px;
+  margin-left: 10px;
+}
+.accountControls select {
+  appearance: auto;
+  width: auto;
+  cursor: pointer;
+  padding: 7px;
+  min-height: 40px;
+  color: var(--accent);
+}
+.bankList > .flex {
+  flex-wrap: wrap;
+}
+.bankList > p {
+  margin: 6px 0 16px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.bankSchedule summary,
+.inactiveBanks summary,
+.holdInfo summary {
+  cursor: pointer;
+  min-height: 46px;
+  padding: 12px 0;
+  list-style: none;
+}
+.bankSchedule summary::-webkit-details-marker,
+.inactiveBanks summary::-webkit-details-marker,
+.holdInfo summary::-webkit-details-marker {
+  display: none;
+}
+.bankSchedule summary > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bankSchedule summary b {
+  font-weight: 600;
+}
+.bankSchedule small,
+.retryBank small,
+.balanceInfo small,
+.holdInfo small {
+  display: block;
+  color: var(--dim);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.bankSchedule summary svg,
+.inactiveBanks summary svg,
+.holdInfo summary svg {
+  flex-shrink: 0;
+  color: var(--accent);
+  width: 16px;
+}
+:is(.bankSchedule, .inactiveBanks, .holdInfo)[open] > summary svg {
+  transform: rotate(180deg);
+}
+.bankSchedule > div {
+  padding-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.bankSchedule > div p {
+  margin: 0 0 6px;
+}
+.bankSchedule .danger {
+  margin-top: 10px;
+}
+.bankFlag {
+  font-size: 12px;
+  border-radius: 20px;
+  padding: 4px 9px;
+  background: var(--badge);
+  color: var(--text);
+  font-weight: 600;
+}
+.balanceInfo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.balanceInfo b {
+  font-size: 20px;
+  white-space: nowrap;
+}
+.balanceInfo p,
+.holdInfo p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+.holdInfo {
+  border-bottom: 1px solid var(--border);
+}
+.holdInfo[open] {
+  padding-bottom: 14px;
+}
+@media (max-width: 980px) {
+  .accountLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 680px), (min-width: 981px) and (max-width: 1120px) {
+  .accountEntry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .accountControls {
+    margin: 0 0 10px;
+  }
+  .accountControls select {
+    flex: 1;
+    font-size: 16px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 480px) {
+  .bankSchedule summary {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 4px 8px;
+  }
+  .bankSchedule summary > span:first-child {
+    display: contents;
+  }
+  .bankSchedule summary small {
+    grid-column: 1/-1;
+    grid-row: 2;
+    margin: 0;
+  }
+  .bankSchedule summary svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .bankSchedule summary b {
+    overflow-wrap: anywhere;
+  }
+  .bankFlag {
+    font-size: 11px;
+  }
+  .balanceHeader,
+  .accountBlock > .flex {
+    flex-wrap: wrap;
+  }
+  .accountEntry .acct svg {
+    margin-left: 0;
+    flex-shrink: 0;
+  }
+}
+.monthTrail {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.monthTrail button {
+  display: grid;
+  background: var(--bg);
+  height: auto;
+  padding: 12px 3px;
+  gap: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.monthTrail button:hover {
+  outline: 1px solid var(--accent);
+}
+.merchantTrend {
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.txBars {
+  display: flex;
+  gap: 5px;
+  height: 104px;
+  margin-top: 8px;
+}
+.txBars span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  gap: 4px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.txBars i {
+  width: 85%;
+  border-radius: 5px 5px 1px 1px;
+  background: var(--accent);
+  min-height: 2px;
+}
+textarea[name='memo'] {
+  font: inherit;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  width: 100%;
+  padding: 12px;
+  resize: vertical;
+}
+@media (max-width: 760px) {
+  .monthTrail {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .txOptions select,
+  textarea[name='memo'] {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .txOptions label,
+  .txOptions .pick {
+    min-width: 0;
+    max-width: 100%;
+  }
+  dialog:has(.txSummary) {
+    max-height: 92dvh;
+    margin-bottom: 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .periodBreakdown[open] > *:not(summary),
+  .txBars i {
+    animation: piepen-enter 0.2s ease-out;
+  }
+  .txToggle input::before {
+    transition: transform 0.18s ease;
+  }
+  @media (max-width: 760px) {
+    dialog[open]:has(.txSummary) {
+      animation: sheet-in 0.24s ease-out;
+    }
+    @keyframes sheet-in {
+      from {
+        transform: translateY(25%);
+        opacity: 0;
+      }
+      to {
+        transform: none;
+        opacity: 1;
+      }
+    }
+  }
+}
+@media (max-width: 760px) {
+  main > .segments[aria-label='Bereiche der Analysen'] {
+    position: sticky;
+    top: calc(64px + env(safe-area-inset-top));
+    z-index: 4;
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 12px #0001;
+  }
+  .calendarNav,
+  .periodBreakdown {
+    scroll-margin-top: calc(132px + env(safe-area-inset-top));
+  }
+  .periodBreakdown summary {
+    min-height: 56px;
+  }
+}
+.bookingStatus > summary {
+  font-size: 0.9rem;
+  padding-inline: 8px;
+  color: var(--muted);
+}
+.retryBank {
+  margin: 12px 0 18px;
+}
+.retryBank button {
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  padding: 10px 14px;
+}
+.retryBank button svg {
+  flex-shrink: 0;
+}

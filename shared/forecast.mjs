@@ -1,4 +1,5 @@
 // Balance forecasts, available income and statistics derived from contracts.
+import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
 import { category, parentOf } from './categories.mjs'
 import {
@@ -23,7 +24,7 @@ function dailyProfile(s, today, recent, fixed, days, active) {
   const cap = sorted.length >= 4 && typical > 0 ? typical * 2 : Infinity
   const weight = (i) => (days < 42 ? 1 : Math.pow(0.5, i / 45))
   const history = Array.from({ length: days }, (_, i) => day(today, -i))
-  const salary = active.filter((c) => c.amount > 0 && category(c, s) === 'Gehalt')
+  const salary = active.filter((c) => c.amount > 0 && category(c, s) === special.salary)
   const paydays = salary.flatMap((c) =>
     c.rows.map((r) => r.date).filter((d) => distance(today, d) < 97),
   )
@@ -149,7 +150,7 @@ export function payments(s, today, end, series = paymentContracts(s, today)) {
           nominal,
           next,
           date: next,
-          salary: c.amount > 0 && category(c, s) === 'Gehalt',
+          salary: c.amount > 0 && category(c, s) === special.salary,
           overdue: next < today,
           excluded: excluded.has(paymentKey(c, next)),
         })
@@ -305,7 +306,7 @@ export function review(s, today) {
   const cutoff = day(today, -30)
   const recent = s.rows.filter((r) => r.date > cutoff && r.date <= today)
   const spending = recent.filter((r) => !r.transfer && r.amount < 0)
-  const open = spending.filter((r) => category(r, s) === 'Sonstiges')
+  const open = spending.filter((r) => category(r, s) === special.other)
   const result = { count: spending.length, open, comparison: null }
   const history = s.rows.filter((r) => r.date <= cutoff).map((r) => ({ ...r }))
   if (!history.some((r) => r.date <= day(cutoff, -29))) return result
@@ -403,7 +404,7 @@ export function statementGroups(s, active, posted, expected, excluded) {
       ? 4
       : r.amount > 0
         ? 0
-        : category(r, s) === 'Sparen' || c?.cat === 'Sparen'
+        : category(r, s) === special.savings || c?.cat === special.savings
           ? 2
           : c
             ? 1
@@ -412,7 +413,7 @@ export function statementGroups(s, active, posted, expected, excluded) {
   }
   for (const r of expected) {
     const index =
-      r.amount > 0 ? 0 : r.cat === 'Sparen' ? 2 : r.pending && !r.matchedContract ? 3 : 1
+      r.amount > 0 ? 0 : r.cat === special.savings ? 2 : r.pending && !r.matchedContract ? 3 : 1
     groups[index][r.pending ? 'pending' : 'expected'].push(r)
   }
   groups[4].expected.push(...excluded)

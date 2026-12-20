@@ -1,0 +1,177 @@
+/* Daily forecast and calendar. The files load in the order of index.html. */
+/* Daily forecast */
+.segments {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--soft);
+  margin: 0 0 20px;
+  max-width: 510px;
+}
+.segments button {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: var(--dim);
+  padding: 0 10px;
+}
+.segments button:is([aria-pressed='true'], [aria-current]) {
+  background: var(--raised);
+  color: var(--icon);
+  box-shadow: 0 1px 5px #18393322;
+}
+.graph {
+  cursor: crosshair;
+  margin-left: 80px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.graph:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.graph .pointer {
+  position: absolute;
+  height: 100%;
+  border-left: 1px solid var(--dim);
+  pointer-events: none;
+}
+.plotkey {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--dim);
+  margin: 14px 0 24px;
+}
+.mark,
+.plotkey span:before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--mark-out);
+  border: 1px solid var(--card);
+  border-radius: 50%;
+}
+.plotkey span:before {
+  content: '';
+  margin-right: 5px;
+}
+.mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.mark.credit,
+.plotkey span:nth-child(2):before {
+  background: var(--mark-in);
+}
+.mark.payday,
+.plotkey span:nth-child(4):before {
+  background: var(--mark-in);
+  box-shadow: 0 0 0 2px #08775a55;
+  border-radius: 2px;
+}
+.mark.bottom,
+.plotkey span:nth-child(3):before {
+  background: transparent;
+  border: 2px solid var(--mark-low);
+}
+.mark.bottom {
+  width: 16px;
+  height: 16px;
+}
+.mark.debit:has(+ .credit),
+.mark.debit:has(+ .payday) {
+  margin-top: 9px;
+}
+.readout {
+  background: var(--soft);
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin: 0 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+.readout strong {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.calendarNav {
+  margin: 15px 0;
+}
+.calendarNav button {
+  font-size: 22px;
+}
+.calendarNav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.dayrow {
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.dayrow summary {
+  padding: 15px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.dayrow summary b {
+  float: right;
+}
+.dayitem {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+  padding: 6px 0;
+}
+.dayitem span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dayitem b {
+  white-space: nowrap;
+  font-weight: 550;
+}
+.dayitem small {
+  color: var(--dim);
+  margin-left: 5px;
+}
+.dayrow .dayitem:last-child {
+  padding-bottom: 16px;
+}
+@media (max-width: 620px) {
+  .graph {
+    margin-left: 60px;
+    margin-right: 16px;
+  }
+  .segments button {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  .dayrow summary,
+  .dayitem {
+    font-size: 13px;
+  }
+  .dayitem small {
+    display: block;
+    margin-left: 0;
+  }
+  .mark {
+    width: 8px;
+    height: 8px;
+  }
+  .graph em {
+    display: none;
+  }
+  .graph em:first-of-type,
+  .graph em.blue,
+  .graph em.end,
+  .graph em.blue:first-of-type ~ em:nth-of-type(3) {
+    display: block;
+  }
+  .plotkey {
+    gap: 7px 12px;
+  }
+}

@@ -1,4 +1,5 @@
 // Recurring payments: detection, manual contracts and their due dates.
+import { special } from './category-names.mjs'
 import { findShop } from './merchants.mjs'
 import { bankDay, day, dayMs, distance, dueDate, iso, month } from './dates.mjs'
 import { cycleKey, key, merchant } from './rows.mjs'
@@ -117,7 +118,27 @@ function trackRows(rows) {
   }
   return tracks
 }
+// One screen groups the same state several times. withGroupCache keeps the grouping for
+// that pass only, so an edit afterwards can never see an outdated result.
+let groupCache = null
+export function withGroupCache(run) {
+  const outer = groupCache
+  groupCache ??= new WeakMap()
+  try {
+    return run()
+  } finally {
+    groupCache = outer
+  }
+}
 export function contractGroups(s, today) {
+  if (!groupCache) return groupRows(s, today)
+  const byDay = groupCache.get(s) || new Map()
+  groupCache.set(s, byDay)
+  if (!byDay.has(today)) byDay.set(today, groupRows(s, today))
+  // Callers sort and keep these lists, so each gets its own copies.
+  return new Map([...byDay.get(today)].map(([id, rows]) => [id, rows.slice()]))
+}
+function groupRows(s, today) {
   const buckets = new Map(),
     groups = new Map()
   const add = (id, r) => {
@@ -324,7 +345,7 @@ export function contracts(
       }
     }
     const cat = plan.cat || category(last, s)
-    const salary = last.amount > 0 && cat === 'Gehalt'
+    const salary = last.amount > 0 && cat === special.salary
     const direction =
       scheduled ||
       plan.dom ||
@@ -429,7 +450,9 @@ export function paymentStart(s, today) {
 }
 export function incomePeriod(s, today) {
   if (s.availableUntil === 'month') return { start: month(today, 0, 1), date: month(today, 1, 1) }
-  const salaries = contracts(s, today).filter((c) => c.amount > 0 && category(c, s) === 'Gehalt')
+  const salaries = contracts(s, today).filter(
+    (c) => c.amount > 0 && category(c, s) === special.salary,
+  )
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])))
   const byId = new Map(salaries.map((c) => [c.id, c]))
   let last
@@ -437,7 +460,7 @@ export function incomePeriod(s, today) {
     if (r.transfer || r.amount <= 0 || r.date > today || (last && r.date <= last.date)) continue
     const id = salaryRows.get(r) ?? cycleKey(r)
     if (s.plans?.[id]?.end && !byId.has(id)) continue
-    if (s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === 'Gehalt')) last = r
+    if (s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === special.salary)) last = r
   }
   // A planned payment alone never starts a new period.
   if (!last) return null

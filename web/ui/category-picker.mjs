@@ -1,3 +1,4 @@
+import { special } from '../../shared/engine.mjs'
 import { labelNames, parentOf } from '../../shared/engine.mjs'
 import { labelText, paint } from './categories.mjs'
 import { closeOnBackdrop, esc, icon } from './dom.mjs'
@@ -56,7 +57,7 @@ export function pickCategory(button) {
   const isFilter = 'filter' in button.dataset
   const current = document.getElementById(id).value
   const names = labelNames(app.data).filter(
-    (n) => n !== 'Umbuchung' || 'transfer' in button.dataset,
+    (n) => n !== special.transfer || 'transfer' in button.dataset,
   )
   const choice = (name, text, extra = '') =>
     '<button type="button" data-cat="' +

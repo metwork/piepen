@@ -314,5 +314,63 @@ test(
       assert.deepEqual(saved, { cat: 'Restaurants', open: false })
       assert.deepEqual(errors, [])
     })
+
+    await t.test('markup in bank and user text is shown as text everywhere', async () => {
+      await open('übersicht')
+      // Bank names, purposes, notes, account and category names are all foreign text.
+      await page(`
+        const evil = '"><img src=x onerror="window.injected=(window.injected||0)+1"><svg onload="window.injected=1">'
+        const { app } = await import('/ui/state.mjs')
+        const { render } = await import('/ui/render.mjs')
+        app.data.accounts.push({ id: 'evil', name: evil, kind: 'Girokonto', balance: 100 })
+        app.data.labels[evil] = { symbol: evil.slice(0, 8), parent: '' }
+        for (const n of [0, 1, 2, 3])
+          app.data.rows.push({
+            account: 'evil',
+            date: new Date(Date.parse(app.today) - n * 30 * 864e5).toISOString().slice(0, 10),
+            name: evil,
+            note: evil,
+            memo: evil,
+            amount: -999,
+            cat: evil,
+          })
+        render()`)
+      const clean = () =>
+        page(
+          'return !window.injected && !document.querySelector(\'img[src="x"], svg[onload], [onerror]\')',
+        )
+      for (const name of [
+        'übersicht',
+        'buchungen',
+        'verträge',
+        'analysen',
+        'statistik',
+        'prognose',
+        'konten',
+        'kalender',
+      ]) {
+        await open(encodeURI(name))
+        assert.equal(await clean(), true, name)
+      }
+      await open('buchungen')
+      await click('main [data-act^="edit-"]')
+      assert.equal(await clean(), true, 'transaction dialog')
+      await click('.txCategory .catPick button')
+      assert.equal(await clean(), true, 'category picker')
+      await keys('\uE00C')
+      await open('verträge')
+      const contract = await page(
+        'return [...document.querySelectorAll("main [data-act^=plan-]")].findIndex((b) => b.innerText.includes("<img"))',
+      )
+      assert.ok(contract >= 0, 'the injected contract is listed')
+      await click('main [data-act^="plan-"]:nth-of-type(1)')
+      await page(
+        'const b = [...document.querySelectorAll("main [data-act^=plan-]")][' +
+          contract +
+          ']; b.click()',
+      )
+      assert.equal(await clean(), true, 'contract dialog')
+      assert.deepEqual(errors, [])
+    })
   },
 )

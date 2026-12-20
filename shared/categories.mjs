@@ -1,4 +1,5 @@
 // Built-in categories, their hierarchy and the automatic categorization.
+import { special } from './category-names.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
 import { key, merchant } from './rows.mjs'
 
@@ -141,15 +142,15 @@ function businessMatch(text) {
 // Energy words are broad, so they must not precede the more specific rules above "Haushalt".
 const energy = /stadtwerke|strom|energie|vattenfall/i
 const categoryRules = Object.entries(rules)
-  .filter(([cat]) => cat !== 'Gehalt' && cat !== 'Erstattungen')
+  .filter(([cat]) => cat !== special.salary && cat !== special.refunds)
   .flatMap((rule) => (rule[0] === 'Haushalt' ? [['Wohnen', energy], rule] : [rule]))
 // Interest, dividends and cash deposits are income, not savings or withdrawals.
-const spendingOnly = new Set(['Sparen', 'Bargeld'])
+const spendingOnly = new Set([special.savings, special.cash])
 const automaticMatches = new WeakMap()
 function classifyText(r) {
   const text = (r.name + ' ' + (r.note || '')).normalize('NFC')
   if (r.amount > 0) {
-    for (const cat of ['Gehalt', 'Erstattungen']) {
+    for (const cat of [special.salary, special.refunds]) {
       const hit = rules[cat].exec(text)
       if (hit) return { cat, match: hit[0] }
     }
@@ -166,7 +167,7 @@ function classifyText(r) {
   }
   const station = /bahnhof/i.exec(text)
   if (station) return { cat: 'Mobilität', match: station[0] }
-  return { cat: r.amount > 0 ? 'Einnahmen' : 'Sonstiges' }
+  return { cat: r.amount > 0 ? special.income : special.other }
 }
 export function learnedCategory(r, s) {
   const shop = findShop(r, s)
@@ -183,7 +184,7 @@ export function learnedCategory(r, s) {
 }
 export const modelThreshold = 0.85
 export function categoryInfo(r, s) {
-  if (r.transfer) return { cat: 'Umbuchung', transfer: true }
+  if (r.transfer) return { cat: special.transfer, transfer: true }
   if (r.cat) return { cat: r.cat, manual: true }
   const learned = learnedCategory(r, s)
   if (learned) return { cat: learned, learned: true }
@@ -220,7 +221,7 @@ export function category(r, s) {
 export function learn(s, r, cat) {
   const shop = findShop(r, s)
   const tag = shop && r.amount < 0 ? 'shop:' + shop.id : merchant(r)
-  if (cat && cat !== 'Umbuchung') s.tags[tag] = cat
+  if (cat && cat !== special.transfer) s.tags[tag] = cat
   else if (!cat) {
     delete s.tags[tag]
     delete s.tags[merchant(r)]

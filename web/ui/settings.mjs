@@ -288,8 +288,9 @@ export async function notificationSettings() {
 }
 
 export async function managePasskeys() {
-  const { passkeys } = await api('passkeys')
+  const { passkeys, codeLogin } = await api('passkeys')
   app.hasPasskey = passkeys.length > 0
+  app.codeLogin = codeLogin
   const title = (p, i) => p.name || 'Passkey ' + (i + 1)
   const when = (d) => (d ? date(d, { dateStyle: 'medium' }) : 'unbekannt')
   modal(
@@ -312,10 +313,33 @@ export async function managePasskeys() {
         )
         .join('') +
       (passkeys.length ? '' : '<p>Noch kein Passkey gespeichert.</p>') +
+      '<div class="prefPart"><h3>Zugangscode</h3>' +
+      '<label class="check"><input type="checkbox" id="codeLogin" ' +
+      (codeLogin ? 'checked' : '') +
+      (passkeys.length ? '' : ' disabled') +
+      '>Anmeldung mit Zugangscode erlauben</label>' +
+      '<p>' +
+      (passkeys.length
+        ? 'Ohne Zugangscode kommen nur Geräte mit Passkey hinein. Neue Geräte richtest du dann von einem angemeldeten Gerät aus ein. Hast du alle Geräte verloren, ersetze FM_TOKEN in der Serverkonfiguration und starte den Server neu.'
+        : 'Abschalten ist möglich, sobald ein Passkey gespeichert ist.') +
+      '</p></div>' +
       '<div class="prefPart"><h3>Gerät verloren?</h3><p>Entferne seinen Passkey oder beende alle Anmeldungen, auch diese hier.</p>' +
       btn('lockAll', 'Überall abmelden', 'danger') +
       '</div>',
   )
+  $('#codeLogin').onchange = async (e) => {
+    try {
+      await api('code-login', { allowed: e.target.checked })
+      notice(
+        e.target.checked
+          ? 'Anmeldung mit Zugangscode erlaubt'
+          : 'Anmeldung mit Zugangscode abgeschaltet',
+      )
+    } catch (error) {
+      notice(error.message)
+    }
+    await managePasskeys()
+  }
   $('[data-act=newPasskey]').onclick = () =>
     modal(
       'Passkey hinzufügen',
@@ -334,7 +358,11 @@ export async function managePasskeys() {
           'Passkey entfernen?',
           '<p>„' +
             esc(title(p, i)) +
-            '“ kann sich danach nicht mehr anmelden. Alle anderen Geräte werden sofort abgemeldet. Die Anmeldung mit dem Zugangscode bleibt möglich.</p>',
+            '“ kann sich danach nicht mehr anmelden. Alle anderen Geräte werden sofort abgemeldet.' +
+            (passkeys.length === 1 || app.codeLogin
+              ? ' Die Anmeldung mit dem Zugangscode ist danach möglich.'
+              : '') +
+            '</p>',
           async () => {
             await api('remove-passkey', { id: p.id })
             await managePasskeys()

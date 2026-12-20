@@ -18,32 +18,32 @@ const rows = [
   { date: '2026-03-01', name: 'REWE', note: 'C', amount: -3000 },
 ]
 const s = { rows, tags: {}, cycles: {}, balance: 100000 }
-test('Centbeträge', () => {
+test('Cent amounts', () => {
   assert.equal(cents('1.234,56 €'), 123456)
   assert.throws(() => cents('zwölf'))
 })
-test('Kategorien und eigene Regeln', () => {
+test('Categories and custom rules', () => {
   assert.equal(category(rows[2], s), 'Lebensmittel')
   assert.equal(category(rows[2], { tags: { rewe: 'Haushalt' } }), 'Haushalt')
 })
-test('Monatsende und Schaltjahr', () => {
+test('Month end and leap year', () => {
   assert.equal(month('2024-01-31', 1), '2024-02-29')
   assert.equal(contracts(s, today)[0].next, '2026-03-31')
 })
-test('Prognose zählt Verträge nur einmal', () => {
+test('The forecast counts contracts once', () => {
   const f = forecast(s, today, 30)
   assert.equal(f.daily, -100)
   assert.equal(f.points.at(-1).balance, 95701)
   assert.equal(contracts({ ...s, cycles: { 'spotify|-1': 0 } }, today).length, 0)
 })
-test('Quartals- und Jahreszahlungen', () => {
+test('Quarterly and yearly payments', () => {
   for (const interval of [3, 12]) {
     const pair = [rows[1], { ...rows[1], date: month(rows[1].date, -interval) }]
     assert.equal(contracts({ ...s, rows: pair }, today)[0].interval, interval)
   }
 })
-import { review } from '../shared/engine.mjs'
-test('Kartenumsatz, Gehalt und Lieferdienst unterscheiden', () => {
+import { review, special, labelNames } from '../shared/engine.mjs'
+test('Card payments, salary and delivery services are told apart', () => {
   for (const [name, note, amount, expected] of [
     ['Uber *Eats', '', -900, 'Restaurants'],
     ['Lidl', 'Gehalt', 200000, 'Gehalt'],
@@ -52,12 +52,12 @@ test('Kartenumsatz, Gehalt und Lieferdienst unterscheiden', () => {
     assert.equal(category({ name, note, amount }, s), expected)
   }
 })
-test('Zwei Supermarkteinkäufe sind kein Vertrag', () => {
+test('Two supermarket purchases are no contract', () => {
   const rows = ['2026-01-03', '2026-02-03'].map((date) => ({ date, name: 'REWE', amount: -6000 }))
   assert.equal(contracts({ ...s, rows }, today).length, 0)
   assert.equal(contracts({ ...s, rows, cycles: { 'rewe|-1': 1 } }, today).length, 1)
 })
-test('Rückblick trennt historische Prognose und tatsächliche Zahlungen', () => {
+test('The review separates the historic forecast from actual payments', () => {
   const rows = ['2026-01-12', '2026-02-12', '2026-03-14'].map((date) => ({
     date,
     name: 'Spotify',
@@ -84,7 +84,7 @@ import {
   coverage,
   irregular,
 } from '../shared/engine.mjs'
-test('Händlerregeln gelten rückwirkend und behalten manuelle Ausnahmen', () => {
+test('Merchant rules apply retroactively and keep manual exceptions', () => {
   const state = prepare({
     ...s,
     tags: {},
@@ -103,7 +103,7 @@ test('Händlerregeln gelten rückwirkend und behalten manuelle Ausnahmen', () =>
   assert.equal(category(r, state), 'Cloud')
   assert.equal(category(other, state), 'Haushalt')
 })
-test('Variable Serie und Cent-Erhöhung bleiben vom Planbetrag unabhängig', () => {
+test('A variable series and a cent increase stay independent of the planned amount', () => {
   const state = prepare({
     ...s,
     rows: [-300, -800, -801].map((amount, i) => ({
@@ -124,7 +124,7 @@ test('Variable Serie und Cent-Erhöhung bleiben vom Planbetrag unabhängig', () 
   assert.equal(contracts(state, today).length, 0)
   assert.equal(irregular(state, today, []).length, 1)
 })
-test('Kontodeckung und mögliche Umbuchungen sind getrennt auswertbar', () => {
+test('Account coverage and possible transfers are evaluated separately', () => {
   const accounts = [
     { id: 'a', balance: 10, kind: 'Tagesgeld' },
     { id: 'b', balance: 500, kind: 'Kreditkarte' },
@@ -153,7 +153,7 @@ test('Kontodeckung und mögliche Umbuchungen sind getrennt auswertbar', () => {
 })
 
 import { captureForecast, accuracy, day, sum } from '../shared/engine.mjs'
-test('Fixkosten springen am Termin, auch bei Monatsende und Gegenbuchungen', () => {
+test('Fixed costs drop on their due date, also at month end and with reversals', () => {
   const state = prepare({
     ...s,
     cycles: { 'miete|-1': 1, 'gehalt|1': 1 },
@@ -174,7 +174,7 @@ test('Fixkosten springen am Termin, auch bei Monatsende und Gegenbuchungen', () 
   assert.equal(points[59].balance, s.balance + 60000)
   assert.ok(points.every((p) => !p.estimates.length && p.high === p.low))
 })
-test('Einkaufsrhythmus, Szenarien und Tagesendsalden stimmen überein', () => {
+test('Shopping rhythm, scenarios and end-of-day balances agree', () => {
   for (const period of [7, 14]) {
     const state = prepare({
       ...s,
@@ -199,7 +199,7 @@ test('Einkaufsrhythmus, Szenarien und Tagesendsalden stimmen überein', () => {
     }
   }
 })
-test('Wochentage und neues Verhalten beeinflussen die Schätzung', () => {
+test('Weekdays and new behaviour affect the estimate', () => {
   const model = (reverse) =>
     prepare({
       ...s,
@@ -213,7 +213,7 @@ test('Wochentage und neues Verhalten beeinflussen die Schätzung', () => {
   assert.ok(f.points[6].variable < f.points[0].variable)
   assert.ok(f.daily < forecast(model(true), today, 7).daily)
 })
-test('Archiv vergleicht echte alte Schätzungen und verwirft geänderte Kontengruppen', () => {
+test('The archive compares real past estimates and drops changed account groups', () => {
   const state = prepare({ ...s, rows: [] })
   captureForecast(state, today)
   captureForecast(state, today)
@@ -223,7 +223,7 @@ test('Archiv vergleicht echte alte Schätzungen und verwirft geänderte Kontengr
   state.accounts.push({ id: 'extra', balance: 700 })
   assert.deepEqual(accuracy(state, day(today, 30)), [])
 })
-test('Wiederholte Abweichungen korrigieren Kategorien und Termine, manuelle Vorgaben bleiben', () => {
+test('Repeated deviations correct categories and dates while manual settings stay', () => {
   const state = prepare({
     ...s,
     rows: Array.from({ length: 60 }, (_, i) => ({
@@ -250,7 +250,7 @@ test('Wiederholte Abweichungen korrigieren Kategorien und Termine, manuelle Vorg
   assert.equal(contracts(state, '2026-03-15')[0].next, '2026-04-11')
 })
 
-test('Gehaltseingänge beeinflussen das Ausgabenprofil der folgenden Woche', () => {
+test('Salary deposits shape the spending profile of the following week', () => {
   const rows = ['2025-12-03', '2026-01-03', '2026-02-03'].flatMap((date) => [
     { name: 'Gehalt', amount: 250000, date },
     ...[1, 2, 4, 6].map((i) => ({
@@ -288,7 +288,7 @@ const manualBill = {
   title: 'Mein Abo',
   cat: 'Freizeit',
 }
-test('Verfügbare Einnahmen bis Monatsanfang oder Gehalt, ohne die Zahlung am Stichtag', () => {
+test('Available income until the month start or payday, without the payment on that day', () => {
   const state = planState()
   setContract(state, null, manualBill)
   assert.equal(available(state, today), null)
@@ -312,7 +312,7 @@ test('Verfügbare Einnahmen bis Monatsanfang oder Gehalt, ohne die Zahlung am St
   assert.equal(v.date, '2026-04-15')
   assert.equal(v.free, 250000 - 1000 - 1000)
 })
-test('Manuelle Verträge bleiben reine Planung, laufen über Monatsenden und sind editierbar', () => {
+test('Manual contracts stay plans, run across month ends and can be edited', () => {
   const state = planState()
   const id = setContract(state, null, manualBill)
   assert.equal(contracts(state, '2026-04-01')[0].next, '2026-04-30')
@@ -326,7 +326,7 @@ test('Manuelle Verträge bleiben reine Planung, laufen über Monatsenden und sin
   assert.equal(state.rows.length, 0)
   assert.equal(state.balance, 102000)
 })
-test('Echte Abbuchung und manuelle Planung mit gleichem Partner werden zusammengeführt', () => {
+test('A real debit and a manual plan with the same partner are merged', () => {
   const state = planState()
   setContract(state, null, manualBill)
   state.rows.push({ name: 'DIENST', account: 'one', date: '2026-03-30', amount: -1050 })
@@ -336,7 +336,7 @@ test('Echte Abbuchung und manuelle Planung mit gleichem Partner werden zusammeng
   assert.equal(f.points.at(-1).balance, 101000)
   assert.equal(state.rows[0].amount, -1050)
 })
-test('Anzeigename und Vertragskategorie verändern die ursprünglichen Buchungen nicht', () => {
+test('Display name and contract category leave the original transactions unchanged', () => {
   const state = planState()
   state.rows = ['2026-01-10', '2026-02-10'].map((date) => ({
     date,
@@ -355,7 +355,7 @@ test('Anzeigename und Vertragskategorie verändern die ursprünglichen Buchungen
 })
 
 import { expenseGroups } from '../shared/engine.mjs'
-test('Ausgaben im Ring und zugehörige Buchungen verwenden dieselben Gruppen und Zeitgrenzen', () => {
+test('Spending in the ring and its transactions use the same groups and periods', () => {
   const state = planState()
   const row = (cat, amount, age) => ({
     name: 'Test',
@@ -382,7 +382,7 @@ test('Ausgaben im Ring und zugehörige Buchungen verwenden dieselben Gruppen und
   assert.equal(expenseGroups(state, today, 90)[0].amount, 600)
   assert.equal(expenseGroups(state, today, 30).length, 1)
 })
-test('Weitere umfasst alle übrigen Kategorien genau einmal', () => {
+test('"Weitere" covers every remaining category exactly once', () => {
   const state = planState()
   state.rows = Array.from({ length: 8 }, (_, i) => ({
     date: today,
@@ -399,7 +399,7 @@ test('Weitere umfasst alle übrigen Kategorien genau einmal', () => {
 })
 
 import { expectedIncome, monthlyGroups } from '../shared/engine.mjs'
-test('Monatsdetails trennen Vertragsausgaben, Einnahmen und Umbuchungen', () => {
+test('Monthly details separate contract spending, income and transfers', () => {
   const rows = [100, -40, -20, -10, 10].map((amount, i) => ({
     date: '2026-03-01',
     amount,
@@ -415,7 +415,7 @@ test('Monatsdetails trennen Vertragsausgaben, Einnahmen und Umbuchungen', () => 
   assert.equal(groups[3].length, 2)
 })
 
-test('Monatswechsel ohne Übertrag, interne Umbuchung und künftige Zahlung', () => {
+test('A month change without carry-over, an internal transfer and a future payment', () => {
   const state = planState()
   state.availableUntil = 'month'
   state.rows = [
@@ -434,7 +434,7 @@ test('Monatswechsel ohne Übertrag, interne Umbuchung und künftige Zahlung', ()
   assert.equal(available(state, '2026-01-31').free, 80000)
   assert.equal(available(state, '2026-02-01').income, 200000)
 })
-test('Gehaltszeitraum folgt dem tatsächlichen Eingang, auch bei Verspätung', () => {
+test('The salary period follows the actual deposit, also when it is late', () => {
   const state = planState()
   const pay = (date) => ({ date, name: 'Gehalt', amount: 200000, account: 'one' })
   state.rows = [
@@ -455,7 +455,7 @@ test('Gehaltszeitraum folgt dem tatsächlichen Eingang, auch bei Verspätung', (
   assert.equal(next.spent, 0)
 })
 
-test('Umschalten vor Monatsende zählt nur Einnahmen des gewählten Zeitraums', () => {
+test('Switching to month end counts only income of the chosen period', () => {
   const state = planState()
   state.rows = [
     { name: 'Gehalt', amount: 250000, date: '2026-03-26' },
@@ -473,7 +473,7 @@ test('Umschalten vor Monatsende zählt nur Einnahmen des gewählten Zeitraums', 
   assert.equal(calendar.free, 260000)
 })
 
-test('Alltag aus Zahlungspartner und Verwendungszweck mit Umlauten und Ersatzschreibweisen', () => {
+test('Everyday categories from partner and purpose, with umlauts and their spellings', () => {
   const state = planState()
   for (const [expected, parent, words] of [
     [
@@ -511,7 +511,7 @@ test('Alltag aus Zahlungspartner und Verwendungszweck mit Umlauten und Ersatzsch
   )
   assert.equal(category({ name: 'Hamburger Hochbahn', amount: -50 }, state), 'Mobilität')
 })
-test('Persönliche Regeln und Umbuchungen behalten Vorrang vor den neuen Begriffen', () => {
+test('Personal rules and transfers take precedence over the new keywords', () => {
   const state = planState(),
     r = { name: 'Imbiss', note: 'Baeckerei', amount: -500 }
   learn(state, r, 'Freizeit')
@@ -521,7 +521,7 @@ test('Persönliche Regeln und Umbuchungen behalten Vorrang vor den neuen Begriff
   assert.equal(category({ name: 'Lieferando', note: 'Imbiss', amount: -500 }, state), 'Restaurants')
 })
 
-test('Vertragsende ist einschließlich, erhält die Historie und lässt sich aufheben', () => {
+test('A contract end is inclusive, keeps the history and can be removed', () => {
   const state = planState()
   state.availableUntil = 'month'
   const id = setContract(state, null, { ...manualBill, end: '2026-04-30' })
@@ -537,7 +537,7 @@ test('Vertragsende ist einschließlich, erhält die Historie und lässt sich auf
   setContract(state, id, manualBill)
   assert.equal(contracts(state, '2026-05-01')[0].next, '2026-05-31')
 })
-test('Beendete erkannte Serie wird weder Alltagsausgabe noch neuer Vorschlag', () => {
+test('An ended detected series becomes neither everyday spending nor a new suggestion', () => {
   const state = planState()
   state.rows = ['2025-12-10', '2026-01-10', '2026-02-10'].map((date) => ({
     date,
@@ -552,7 +552,7 @@ test('Beendete erkannte Serie wird weder Alltagsausgabe noch neuer Vorschlag', (
   assert.equal(irregular(state, today, []).length, 0)
   assert.equal(contracts(state, today, { includeEnded: true })[0].rows.length, 3)
 })
-test('Verfügbare Einnahmen berücksichtigen offene Gutschriften und Lastschriften genau einmal', () => {
+test('Available income counts pending credits and debits exactly once', () => {
   const state = planState()
   state.availableUntil = 'month'
   setContract(state, null, { ...manualBill, start: today })
@@ -578,7 +578,7 @@ test('Verfügbare Einnahmen berücksichtigen offene Gutschriften und Lastschrift
   assert.equal(posted.spent, 1000)
   assert.equal(posted.free, 44000)
 })
-test('Zwischen Gehältern zählt nur die zusätzliche Gutschrift vor dem Gehalt', () => {
+test('Between salaries only the extra credit before payday counts', () => {
   const state = planState()
   state.rows = ['2026-01-25', '2026-02-25'].map((date) => ({
     date,
@@ -661,7 +661,7 @@ test('Learned and manual categories override cached text matches immediately', (
   r.transfer = true
   assert.equal(category(r, state), 'Umbuchung')
 })
-test('Buchungen nach Tagen mit vollständigen Tagessummen', () => {
+test('Transactions by day with complete daily totals', () => {
   const list = [
     { date: '2026-03-02', amount: -500 },
     { date: '2026-03-01', amount: -300 },
@@ -805,4 +805,36 @@ test('Posted everyday spending counts once without deducting forecast estimates'
   assert.equal(available(state, today).free, -2500)
   setContract(state, null, { ...manualBill, start: '2026-03-08', end: '2026-03-12' })
   assert.equal(available(state, '2026-03-13').expected.length, 0)
+})
+
+test('Every specially treated category is a built-in category', () => {
+  const s = prepare({ accounts: [{ id: 'a', balance: 0 }], rows: [], tags: {}, cycles: {} })
+  for (const name of Object.values(special)) assert.ok(labelNames(s).includes(name), name)
+})
+
+test('The grouping cache lasts one pass and hands out separate lists', async () => {
+  const { withGroupCache, contractGroups, contracts } = await import('../shared/engine.mjs')
+  const today = '2026-12-20'
+  const rows = [0, 1, 2].map((n) => ({
+    account: 'a',
+    name: 'Netflix',
+    amount: -1299,
+    date: month(today, -n, 5),
+  }))
+  const s = prepare({ accounts: [{ id: 'a', balance: 0 }], rows, tags: {}, cycles: {} })
+  withGroupCache(() => {
+    const first = contractGroups(s, today)
+    const second = contractGroups(s, today)
+    const [id] = first.keys()
+    assert.notEqual(first.get(id), second.get(id))
+    first.get(id).length = 0
+    assert.equal(second.get(id).length, 3)
+    assert.deepEqual(
+      contracts(s, today),
+      withGroupCache(() => contracts(s, today)),
+    )
+  })
+  s.rows.push({ account: 'a', name: 'Netflix', amount: -1299, date: month(today, -3, 5) })
+  prepare(s)
+  assert.equal([...contractGroups(s, today).values()][0].length, 4)
 })

@@ -59,13 +59,18 @@ export async function vault(file, secret) {
     },
   }
 }
+// Account problems that the interface shows by name.
+const accountErrors = {
+  'No booked balance': 'Kein gebuchter Saldo',
+  'Not in EUR': 'Keine EUR-Daten',
+}
 function euro(v) {
-  if (v?.currency !== 'EUR') throw Error('Keine EUR-Daten')
+  if (v?.currency !== 'EUR') throw Error('Not in EUR')
   return cents(v.amount)
 }
 export function historyStart(today, range) {
   if (typeof range !== 'string' || !Object.hasOwn(historyRanges, range))
-    throw Error('Ungültiger Zeitraum')
+    throw Error('Invalid range')
   const n = parseInt(range, 10)
   return range.endsWith('y') ? month(today, -12 * n) : day(today, -n)
 }
@@ -102,7 +107,7 @@ export async function download(api, a, old, today, range = '1y', historical = fa
   const bal = ['ITBD', 'CLBD', 'XPCD', 'ITAV', 'CLAV']
     .map((k) => balances.find((b) => b.balance_type === k))
     .find(Boolean)
-  if (!bal) throw Error('Kein gebuchter Saldo')
+  if (!bal) throw Error('No booked balance')
   const balance = euro(bal.balance_amount)
   // A short manual request must not create a gap after a long offline period.
   const prior = (old?.syncThrough || old?.updated)?.slice(0, 10)
@@ -125,7 +130,7 @@ export async function download(api, a, old, today, range = '1y', historical = fa
     if (!historical)
       reservations.push(...page.transactions.filter((t) => ['PDNG', 'HOLD'].includes(t.status)))
     cursor = page.continuation_key
-    if (cursor && seen.has(cursor)) throw Error('Wiederholte Seite')
+    if (cursor && seen.has(cursor)) throw Error('Repeated page')
     seen.add(cursor)
   } while (cursor)
   const nextId = bankIds(old?.rows || [], transactions)
@@ -136,7 +141,7 @@ export async function download(api, a, old, today, range = '1y', historical = fa
       !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       !['CRDT', 'DBIT'].includes(t.credit_debit_indicator)
     )
-      throw Error('Unvollständige Buchung')
+      throw Error('Incomplete transaction')
     const debit = t.credit_debit_indicator === 'DBIT'
     const amount = Math.abs(euro(t.transaction_amount)) * (debit ? -1 : 1)
     const note = [t.remittance_information || ''].flat().join(' ').trim()
@@ -232,7 +237,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
   const previous = (a, i) => data.accounts[i] || { rows: store.previousRows?.(a.id) || [] }
   async function exclusive(fn, wait = false) {
     while (wait && busy) await running.catch(() => {})
-    if (busy) throw Error('Beschäftigt')
+    if (busy) throw Error('busy')
     busy = true
     running = (async () => {
       try {
@@ -343,9 +348,11 @@ export function banking(api, store, redirect, getRange = () => '1y') {
             }
             link.failedIds.push(a.id)
             link.error =
-              (/^(Enable Banking HTTP \d+|Kein gebuchter Saldo|Keine EUR-Daten)$/.test(e.message)
+              (/^Enable Banking HTTP \d+$/.test(e.message)
                 ? e.message
-                : 'Abruf fehlgeschlagen') +
+                : Object.hasOwn(accountErrors, e.message)
+                  ? accountErrors[e.message]
+                  : 'Abruf fehlgeschlagen') +
               ' · ' +
               a.name
           }
@@ -361,12 +368,12 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     backfill: (id, range) =>
       exclusive(async () => {
         if (typeof range !== 'string' || !Object.hasOwn(historyRanges, range))
-          throw Error('Ungültiger Zeitraum')
+          throw Error('Invalid range')
         const link = data.links.find((l) => l.accounts.some((a) => a.id === id))
-        if (!link) throw Error('Konto nicht verbunden')
-        if (!(Date.parse(link.until) > Date.now())) throw Error('Zustimmung abgelaufen')
+        if (!link) throw Error('not connected')
+        if (!(Date.parse(link.until) > Date.now())) throw Error('consent expired')
         const a = link.accounts.find((a) => a.id === id)
-        if (!enabled(a)) throw Error('Konto nicht verbunden')
+        if (!enabled(a)) throw Error('not connected')
         const i = data.accounts.findIndex((x) => x.id === id)
         const old = data.accounts[i]
         const baseline = previous(a, i)
@@ -381,7 +388,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
           }
           throw e
         }
-        if (!enabled(a)) throw Error('Konto nicht verbunden')
+        if (!enabled(a)) throw Error('not connected')
         if (old) data.accounts[i] = fresh
         else data.accounts.push(fresh)
         try {
@@ -481,7 +488,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         await Promise.all(
           replaced.map((l) =>
             revoke(l.session).catch((e) =>
-              logError('Alte Bankfreigabe konnte nicht beendet werden', e, 'warn'),
+              logError('Old bank consent could not be revoked', e, 'warn'),
             ),
           ),
         )

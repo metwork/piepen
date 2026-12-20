@@ -6,10 +6,39 @@ import {
   updateTraining,
 } from '../../shared/classifier.mjs'
 import { captureForecast, prepare } from '../../shared/engine.mjs'
+import { mergeStates, MergeConflict } from '../../shared/merge.mjs'
 import { $, btn, dialog, field, modal, notice } from './dom.mjs'
 import { render } from './render.mjs'
 import { app, example, localDay, storage } from './state.mjs'
 import { clearFilters } from './transactions.mjs'
+
+// Saves the whole state. If the server changed in between, for example through a bank
+// sync or another device, the edit is merged into the new state and saved once more.
+async function saveMerged() {
+  const state = prepare(app.data)
+  try {
+    const result = await api('save', { version: app.version, state })
+    app.base = JSON.stringify(state)
+    return result
+  } catch (e) {
+    if (e.status !== 409 || !app.base) throw e
+    const fresh = await api('state')
+    if (!fresh.state) throw e
+    let merged
+    try {
+      merged = mergeStates(JSON.parse(app.base), JSON.parse(JSON.stringify(state)), fresh.state)
+    } catch (conflict) {
+      if (conflict instanceof MergeConflict) throw e
+      throw conflict
+    }
+    app.data = prepare(merged)
+    app.version = fresh.version
+    app.base = JSON.stringify(fresh.state)
+    const result = await api('save', { version: app.version, state: app.data })
+    app.base = JSON.stringify(app.data)
+    return result
+  }
+}
 
 export async function save(msg) {
   if (app.managed && !app.demo) {
@@ -17,7 +46,7 @@ export async function save(msg) {
     app.saving = true
     document.body.inert = true
     try {
-      const result = await api('save', { version: app.version, state: prepare(app.data) })
+      const result = await saveMerged()
       app.version = result.version
       app.data.mlStats = result.mlStats
       if (result.clearModel) for (const r of app.data.rows) delete r.ml
@@ -32,6 +61,7 @@ export async function save(msg) {
         try {
           const fresh = await api('state')
           app.version = fresh.version
+          app.base = JSON.stringify(fresh.state ?? null)
           app.data = fresh.state || example()
           app.demo = !fresh.state
           render()
@@ -108,6 +138,7 @@ export async function loadBank(path = 'state', args = {}, quiet = false) {
     app.pushKey = result.publicKey
     if (changed) {
       if (result.state) {
+        app.base = JSON.stringify(result.state)
         app.data = prepare(result.state)
         app.demo = false
       }
@@ -144,8 +175,11 @@ export function showLogin() {
     $('header img').src +
     '" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>' +
     (app.hasPasskey ? btn('signin', 'Mit Passkey anmelden', 'primary') : '') +
-    btn('unlock', 'Mit Zugangscode anmelden', app.hasPasskey ? '' : 'primary') +
-    '<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach in den Einstellungen hinzufügen.</p></section>'
+    (app.codeLogin === false
+      ? '<p>Die Anmeldung mit Zugangscode ist abgeschaltet.</p>'
+      : btn('unlock', 'Mit Zugangscode anmelden', app.hasPasskey ? '' : 'primary') +
+        '<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach in den Einstellungen hinzufügen.</p>') +
+    '</section>'
 }
 
 export async function signedIn() {

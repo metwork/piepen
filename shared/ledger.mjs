@@ -1,4 +1,5 @@
 // Normalizes stored data and detects internal transfers between own accounts.
+import { special } from './category-names.mjs'
 import { dayMs } from './dates.mjs'
 import { key } from './rows.mjs'
 import { mergeLabels, migrateLabels } from './migrations.mjs'
@@ -53,7 +54,7 @@ export function prepare(s) {
   const pos = new Map()
   for (const r of s.rows) {
     r.account ??= 'main'
-    r.transfer = r.cat === 'Umbuchung'
+    r.transfer = r.cat === special.transfer
     if (r.amount > 0 && !r.noTransfer) {
       if (!pos.has(r.amount)) pos.set(r.amount, [])
       pos.get(r.amount).push(r)

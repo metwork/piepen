@@ -1,3 +1,4 @@
+import { special } from '../../shared/engine.mjs'
 import {
   category,
   cents,
@@ -172,7 +173,7 @@ export function contractPanel() {
   const groups = [-1, 0, 1]
     .map((sign) => {
       const list = items.filter(
-        (c) => (c.amount < 0 && c.cat === 'Sparen' ? 0 : Math.sign(c.amount)) === sign,
+        (c) => (c.amount < 0 && c.cat === special.savings ? 0 : Math.sign(c.amount)) === sign,
       )
       if (!list.length) return ''
       const group = (title, part) =>

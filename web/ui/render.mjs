@@ -1,4 +1,4 @@
-import { paymentContracts, prepare } from '../../shared/engine.mjs'
+import { paymentContracts, prepare, withGroupCache } from '../../shared/engine.mjs'
 import { accountsPage, syncAction } from './accounts.mjs'
 import { analysisTabs, overview, projection, statistic } from './analysis.mjs'
 import { categoryField } from './category-picker.mjs'
@@ -27,6 +27,9 @@ const parents = {
   Prüfen: 'Verträge',
 }
 export function render(motion = '') {
+  withGroupCache(() => renderPage(motion))
+}
+function renderPage(motion) {
   if (app.locked) return
   const previous = app.page
   app.today = localDay()

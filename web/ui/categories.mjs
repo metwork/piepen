@@ -152,7 +152,7 @@ export function shopForm(item) {
       )
 }
 
-// Each main category has its own color. The values for both themes are in style.css.
+// Each main category has its own color. The values are in web/styles/base.css, the dark ones in web/styles/settings.css.
 const familyColors = {
   Wohnen: ['home', '#0b7f63'],
   'Essen & Trinken': ['food', '#e3a51e'],

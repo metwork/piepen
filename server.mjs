@@ -1,7 +1,7 @@
 import { createTrainer } from './server/training.mjs'
 import { historyRanges } from './shared/engine.mjs'
 import { openStore } from './server/store.mjs'
-import { access, pushService } from './server/access.mjs'
+import { access, pushService, AccessError } from './server/access.mjs'
 import { banking, client, vault } from './server/bank.mjs'
 import { logError } from './server/log.mjs'
 import { existsSync, readdirSync } from 'node:fs'
@@ -18,6 +18,7 @@ const assets = new Map([
 for (const [prefix, folder] of [
   ['/', 'web/'],
   ['/ui/', 'web/ui/'],
+  ['/styles/', 'web/styles/'],
   ['/shared/', 'shared/'],
 ])
   for (const entry of readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }))
@@ -49,7 +50,7 @@ if (FM_TOKEN || FM_KEY || EB_APP_ID || EB_KEY_FILE) {
   db = openStore(
     process.env.FM_DATA || 'data',
     FM_KEY,
-    (alerts) => push.notify(alerts).catch((e) => logError('Push fehlgeschlagen', e, 'warn')),
+    (alerts) => push.notify(alerts).catch((e) => logError('Push failed', e, 'warn')),
     () => trainer.queue(),
   )
   trainer = createTrainer(db)
@@ -68,8 +69,7 @@ if (FM_TOKEN || FM_KEY || EB_APP_ID || EB_KEY_FILE) {
       origin + '/callback',
       historyRange,
     )
-    const tick = () =>
-      bank.sync().catch((e) => logError('Bankabruf nicht abgeschlossen', e, 'warn'))
+    const tick = () => bank.sync().catch((e) => logError('Bank sync incomplete', e, 'warn'))
     tick()
     setInterval(tick, 60000).unref()
   }
@@ -82,16 +82,141 @@ if (FM_TOKEN || FM_KEY || EB_APP_ID || EB_KEY_FILE) {
     try {
       db.capture()
     } catch (e) {
-      logError('Prognose konnte nicht gespeichert werden', e)
+      logError('Forecast could not be saved', e)
     }
     try {
       if (db.version()) db.backup(true)
     } catch (e) {
-      logError('Automatisches Backup fehlgeschlagen', e)
+      logError('Automatic backup failed', e)
     }
   }
   daily()
   setInterval(daily, 3600000).unref()
+}
+// A response with a status other than 200. Handlers return or throw it.
+class Reply {
+  constructor(body, status) {
+    this.body = body
+    this.status = status
+  }
+}
+const failure = (error, status) => new Reply({ error }, status)
+// These run without a session. auth.route checks everything else itself.
+const accessActions = new Set([
+  'session',
+  'login',
+  'logout',
+  'register-options',
+  'register-finish',
+  'authenticate-options',
+  'authenticate-finish',
+])
+const signedInAccess = new Set(['passkeys', 'remove-passkey', 'logout-all', 'code-login'])
+const bankActions = new Set(['banks', 'connect', 'disconnect', 'sync', 'status'])
+const validRange = (range) => typeof range === 'string' && Object.hasOwn(historyRanges, range)
+const backfillErrors = {
+  busy: 'Ein Bankabruf läuft bereits. Bitte später erneut versuchen.',
+  'not connected': 'Dieses Konto ist nicht mehr verbunden.',
+  'consent expired': 'Die Freigabe ist abgelaufen. Bitte die Bank erneut verbinden.',
+  'Enable Banking HTTP 429': 'Das Abruflimit ist erreicht. Bitte später erneut versuchen.',
+}
+// API actions after sign-in. Each receives the parsed request body.
+const handlers = {
+  save(args) {
+    if (!db.commit(args.state, args.version))
+      return failure(
+        'Die Daten wurden inzwischen aktualisiert. Bitte Änderung erneut eingeben.',
+        409,
+      )
+    return {
+      version: db.version(),
+      mlStats: args.state.mlStats,
+      clearModel: db.version() !== args.version + 1 || !args.state.rows.some((r) => r.ml),
+    }
+  },
+  async train(args) {
+    if (args.version !== db.version())
+      return failure('Daten wurden geändert. Bitte aktualisieren.', 409)
+    await trainer.train()
+    return { ok: true }
+  },
+  backup() {
+    const { name, bytes } = db.backup()
+    return { name, content: bytes.toString('base64') }
+  },
+  subscribe(args) {
+    push.subscribe(args)
+    return { ok: true }
+  },
+  unsubscribe(args) {
+    push.remove(args.endpoint)
+    return { ok: true }
+  },
+  async 'test-push'(args) {
+    await push.notify(['test'], args.endpoint)
+    return { ok: true }
+  },
+  state(args) {
+    const { links = [], busy = false } = bank?.snapshot() || {}
+    const version = db.version()
+    return {
+      version,
+      training: trainer.status(),
+      historyRange: historyRange(),
+      state: version === args.version ? undefined : db.read('finance'),
+      links,
+      busy,
+      bank: !!bank,
+      publicKey: push.publicKey,
+    }
+  },
+  'history-range'(args) {
+    if (!validRange(args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
+    db.put('historyRange', args.range)
+    return { ok: true }
+  },
+  async backfill(args) {
+    if (!validRange(args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
+    if (!bank) return failure('Enable Banking ist noch nicht eingerichtet.', 503)
+    try {
+      return await bank.backfill(args.id, args.range)
+    } catch (e) {
+      logError('Backfill failed', e, 'warn')
+      return failure(
+        Object.hasOwn(backfillErrors, e.message)
+          ? backfillErrors[e.message]
+          : 'Nachladen fehlgeschlagen. Prüfe die Bankfreigabe oder wähle einen kürzeren Zeitraum.',
+        502,
+      )
+    }
+  },
+  banks: (args) => bank.list(args.country),
+  async connect(args, res) {
+    const { url, nonce } = await bank.start(args.name, args.country)
+    res.setHeader(
+      'Set-Cookie',
+      'fm_state=' +
+        nonce +
+        '; Path=/callback; HttpOnly; SameSite=Lax; Max-Age=900' +
+        (base.protocol === 'https:' ? '; Secure' : ''),
+    )
+    return { url }
+  },
+  async disconnect(args) {
+    await bank.disconnect(args.id)
+    return { ok: true }
+  },
+  async sync(args) {
+    if (args.failedOnly !== undefined && typeof args.failedOnly !== 'boolean')
+      return failure('Ungültiger Abrufmodus.', 400)
+    try {
+      return { ok: true, ...(await bank.sync(true, args.failedOnly === true)) }
+    } catch (e) {
+      if (e.message === 'busy') return failure('Ein Bankabruf läuft bereits.', 409)
+      throw e
+    }
+  },
+  status: () => ({ ok: true }),
 }
 http
   .createServer(async (req, res) => {
@@ -111,9 +236,9 @@ http
         const nonce = req.headers.cookie?.match(/(?:^|; *)fm_state=([^;]+)/)?.[1]
         await bank.finish(q.get('state'), nonce, q.get('code'))
         result = 'connected'
-        bank.sync().catch((e) => logError('Bankabruf nach Freigabe fehlgeschlagen', e, 'warn'))
+        bank.sync().catch((e) => logError('Bank sync after consent failed', e, 'warn'))
       } catch (e) {
-        logError('Bankfreigabe nicht abgeschlossen', e, 'warn')
+        logError('Bank consent not completed', e, 'warn')
       }
       return res
         .writeHead(303, {
@@ -132,16 +257,12 @@ http
           ? json({ managed: false })
           : json({ error: 'Server noch nicht eingerichtet.' }, 503)
       const action = path.slice(5)
-      const accessRoute = [
-        'session',
-        'login',
-        'logout',
-        'register-options',
-        'register-finish',
-        'authenticate-options',
-        'authenticate-finish',
-      ].includes(action)
+      const accessRoute = accessActions.has(action)
+      const handler = Object.hasOwn(handlers, action) ? handlers[action] : null
       if (!accessRoute && !auth.session(req)) return json({ error: 'Bitte erneut anmelden.' }, 401)
+      if (!accessRoute && !handler && !signedInAccess.has(action)) return json({}, 404)
+      if (bankActions.has(action) && !bank)
+        return json({ error: 'Enable Banking ist noch nicht eingerichtet.' }, 503)
       try {
         let raw = ''
         req.setEncoding('utf8')
@@ -151,119 +272,17 @@ http
             return json({ error: 'Datenmenge zu groß.' }, 413)
         }
         const args = JSON.parse(raw)
-        if (accessRoute || ['passkeys', 'remove-passkey', 'logout-all'].includes(action))
+        if (accessRoute || signedInAccess.has(action))
           return json(await auth.route(action, args, req, res))
-        if (action === 'save') {
-          if (!db.commit(args.state, args.version))
-            return json(
-              {
-                error: 'Die Daten wurden inzwischen aktualisiert. Bitte Änderung erneut eingeben.',
-              },
-              409,
-            )
-          return json({
-            version: db.version(),
-            mlStats: args.state.mlStats,
-            clearModel: db.version() !== args.version + 1 || !args.state.rows.some((r) => r.ml),
-          })
-        }
-        if (action === 'train') {
-          if (args.version !== db.version())
-            return json({ error: 'Daten wurden geändert. Bitte aktualisieren.' }, 409)
-          await trainer.train()
-          return json({ ok: true })
-        }
-        if (action === 'backup') {
-          const { name, bytes } = db.backup()
-          return json({ name, content: bytes.toString('base64') })
-        }
-        if (action === 'subscribe') {
-          push.subscribe(args)
-          return json({ ok: true })
-        }
-        if (action === 'unsubscribe') {
-          push.remove(args.endpoint)
-          return json({ ok: true })
-        }
-        if (action === 'test-push') {
-          await push.notify(['test'], args.endpoint)
-          return json({ ok: true })
-        }
-        if (action === 'state') {
-          const { links = [], busy = false } = bank?.snapshot() || {}
-          const version = db.version()
-          return json({
-            version,
-            training: trainer.status(),
-            historyRange: historyRange(),
-            state: version === args.version ? undefined : db.read('finance'),
-            links,
-            busy,
-            bank: !!bank,
-            publicKey: push.publicKey,
-          })
-        }
-        if (action === 'history-range' || action === 'backfill') {
-          if (typeof args.range !== 'string' || !Object.hasOwn(historyRanges, args.range))
-            return json({ error: 'Ungültiger Abrufzeitraum.' }, 400)
-          if (action === 'history-range') {
-            db.put('historyRange', args.range)
-            return json({ ok: true })
-          }
-          if (!bank) return json({ error: 'Enable Banking ist noch nicht eingerichtet.' }, 503)
-          try {
-            return json(await bank.backfill(args.id, args.range))
-          } catch (e) {
-            logError('Nachladen fehlgeschlagen', e, 'warn')
-            const errors = {
-              Beschäftigt: 'Ein Bankabruf läuft bereits. Bitte später erneut versuchen.',
-              'Konto nicht verbunden': 'Dieses Konto ist nicht mehr verbunden.',
-              'Zustimmung abgelaufen':
-                'Die Freigabe ist abgelaufen. Bitte die Bank erneut verbinden.',
-              'Enable Banking HTTP 429':
-                'Das Abruflimit ist erreicht. Bitte später erneut versuchen.',
-            }
-            return json(
-              {
-                error: Object.hasOwn(errors, e.message)
-                  ? errors[e.message]
-                  : 'Nachladen fehlgeschlagen. Prüfe die Bankfreigabe oder wähle einen kürzeren Zeitraum.',
-              },
-              502,
-            )
-          }
-        }
-        if (!bank) return json({ error: 'Enable Banking ist noch nicht eingerichtet.' }, 503)
-        if (path === '/api/banks') return json(await bank.list(args.country))
-        if (path === '/api/connect') {
-          const { url, nonce } = await bank.start(args.name, args.country)
-          res.setHeader(
-            'Set-Cookie',
-            'fm_state=' +
-              nonce +
-              '; Path=/callback; HttpOnly; SameSite=Lax; Max-Age=900' +
-              (base.protocol === 'https:' ? '; Secure' : ''),
-          )
-          return json({ url })
-        }
-        if (path === '/api/disconnect') await bank.disconnect(args.id)
-        else if (path === '/api/sync') {
-          if (args.failedOnly !== undefined && typeof args.failedOnly !== 'boolean')
-            return json({ error: 'Ungültiger Abrufmodus.' }, 400)
-          try {
-            return json({ ok: true, ...(await bank.sync(true, args.failedOnly === true)) })
-          } catch (e) {
-            if (e.message === 'Beschäftigt')
-              return json({ error: 'Ein Bankabruf läuft bereits.' }, 409)
-            throw e
-          }
-        } else if (path !== '/api/status') return json({}, 404)
-        return json({ ok: true })
+        const result = await handler(args, res)
+        return result instanceof Reply ? json(result.body, result.status) : json(result)
       } catch (e) {
+        if (e instanceof Reply) return json(e.body, e.status)
+        if (e instanceof AccessError) return json({ error: e.message }, e.status)
         // The name comes from the URL, so only harmless characters reach the log.
         const name = action.replace(/[^\w-]/g, '?').slice(0, 40)
-        if (accessRoute) logError('Anmeldung abgelehnt (' + name + ')', e, 'warn')
-        else logError('Anfrage ' + name + ' fehlgeschlagen', e)
+        if (accessRoute) logError('Sign-in rejected (' + name + ')', e, 'warn')
+        else logError('Request ' + name + ' failed', e)
         return accessRoute
           ? json({ error: 'Anmeldung oder Passkey-Prüfung fehlgeschlagen.' }, 403)
           : json({ error: 'Anfrage fehlgeschlagen. Bitte Server und Konfiguration prüfen.' }, 502)
@@ -281,7 +300,7 @@ http
         })
         .end(data)
     } catch (e) {
-      logError('Statische Datei nicht lesbar', e)
+      logError('Static file unreadable', e)
       res.writeHead(404).end()
     }
   })

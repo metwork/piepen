@@ -1,3 +1,4 @@
+import { special } from './category-names.mjs'
 // The first spelling is the display name. Other spellings are bank statement aliases.
 const directory = {
   Lebensmittel:
@@ -138,7 +139,7 @@ export function changeShop(s, id, name, cat, aliases) {
       throw Error('Bitte gib einen eindeutigen Händlernamen ein.')
     if (owner && owner.id !== id) throw Error('Bereits vergeben an ' + owner.name + '.')
   }
-  if (!cat || cat === 'Umbuchung') throw Error('Bitte wähle eine passende Kategorie.')
+  if (!cat || cat === special.transfer) throw Error('Bitte wähle eine passende Kategorie.')
   const item = {
     name,
     cat,

@@ -110,11 +110,11 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
       !value.tags ||
       !value.cycles
     )
-      throw Error('Datenformat')
+      throw Error('Invalid data format')
     if (
       value.accounts.some((a) => !Number.isSafeInteger(a.balance) || !/^[-a-zA-Z0-9]+$/.test(a.id))
     )
-      throw Error('Konto')
+      throw Error('Invalid account')
     const ids = new Set(value.accounts.map((a) => a.id))
     if (
       value.rows.some(
@@ -125,7 +125,7 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
           !/^\d{4}-\d\d-\d\d$/.test(r.date),
       )
     )
-      throw Error('Buchung')
+      throw Error('Invalid transaction')
     const state = prepare(value)
     const previous = read('finance')
     // A bank consent may still contain accounts explicitly removed on another device.
@@ -198,8 +198,9 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     const name = 'piepen-' + (auto ? date.slice(0, 10) : date) + '.fmb'
     const path = join(folder, name)
     if (auto && existsSync(path)) return
+    // Sign-ins stay on this server. A restored copy starts signed out.
     const records = db
-      .prepare('SELECT name,version,payload FROM records')
+      .prepare("SELECT name,version,payload FROM records WHERE name <> 'sessions'")
       .all()
       .map((r) => [r.name, r.version, unseal(r.name, r.payload)])
     const bytes = seal('backup-v1', { format: 1, records })

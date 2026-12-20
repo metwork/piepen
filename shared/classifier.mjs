@@ -1,8 +1,15 @@
+import { special } from './category-names.mjs'
 import { findShop } from './merchants.mjs'
 import { merchant, categoryInfo, learnedCategory } from './engine.mjs'
 
 export const correctionLimit = 5
-const excludedLabels = new Set(['Umbuchung', 'Sonstiges', 'Einnahmen', 'Gehalt', 'Erstattungen'])
+const excludedLabels = new Set([
+  special.transfer,
+  special.other,
+  special.income,
+  special.salary,
+  special.refunds,
+])
 
 // Only explicit assignments and user-created merchant rules supply training labels.
 function trainingLabel(r, s) {

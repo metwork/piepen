@@ -4,14 +4,30 @@ import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server'
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { generateVAPIDKeys, sendNotification } from 'web-push'
 import { logError } from './log.mjs'
 const random = () => randomBytes(32).toString('base64url')
-export function access(db, origin, code) {
+const digest = (v) => createHash('sha256').update(v).digest('base64url')
+const sessionLength = 12 * 3600000
+// Rejected codes before each further attempt waits, doubling up to the limit.
+const freeAttempts = 5,
+  maxDelay = 15 * 60000
+// An error the server reports with its own status and message.
+export class AccessError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
+export function access(db, origin, code, now = Date.now) {
   const rpID = new URL(origin).hostname
-  const used = new Map(),
-    sessions = new Map()
+  const used = new Map()
+  // Sessions survive restarts. Only hashes are stored, so the database alone cannot sign in.
+  const sessions = new Map(db.read('sessions', []).filter(([, until]) => until > now()))
+  const persist = () => db.put('sessions', [...sessions])
+  let failures = 0,
+    blockedUntil = 0
   // Challenges are signed instead of stored, so anonymous requests cannot exhaust a shared limit.
   const secret = randomBytes(32)
   const sign = (text) => createHmac('sha256', secret).update(text).digest()
@@ -39,37 +55,76 @@ export function access(db, origin, code) {
       ?.split('; ')
       .find((x) => x.startsWith(cookie + '='))
       ?.slice(cookie.length + 1)
-    if (sessions.get(id) > Date.now()) return id
+    if (id && sessions.get(digest(id)) > now()) return id
   }
   function login(res) {
     const id = random()
-    sessions.set(id, Date.now() + 12 * 3600000)
-    res.setHeader('Set-Cookie', cookie + '=' + id + attrs + '; Max-Age=43200')
+    sessions.set(digest(id), now() + sessionLength)
+    persist()
+    res.setHeader('Set-Cookie', cookie + '=' + id + attrs + '; Max-Age=' + sessionLength / 1000)
     return { ok: true }
   }
+  function end(keep) {
+    for (const id of sessions.keys()) if (id !== keep) sessions.delete(id)
+    persist()
+  }
   const clean = setInterval(() => {
-    for (const [id, t] of sessions) if (t < Date.now()) sessions.delete(id)
-    for (const [id, t] of used) if (t < Date.now()) used.delete(id)
+    const before = sessions.size
+    for (const [id, t] of sessions) if (t < now()) sessions.delete(id)
+    if (sessions.size !== before) persist()
+    for (const [id, t] of used) if (t < now()) used.delete(id)
   }, 60000)
   clean.unref()
   const keys = () => db.read('passkeys', [])
+  // Switching the code off is bound to the current code. A new FM_TOKEN switches it on again,
+  // which is the way back in after losing every device with a passkey.
+  const codeMark = digest('code:' + code)
+  const codeAllowed = () => !keys().length || db.read('accessPolicy', {}).codeOff !== codeMark
+  function checkCode(given) {
+    if (now() < blockedUntil) {
+      const minutes = Math.ceil((blockedUntil - now()) / 60000)
+      throw new AccessError(
+        'Zu viele Fehlversuche. Bitte in ' +
+          (minutes === 1 ? 'einer Minute' : minutes + ' Minuten') +
+          ' erneut versuchen.',
+        429,
+      )
+    }
+    if (!codeAllowed())
+      throw new AccessError(
+        'Die Anmeldung mit Zugangscode ist abgeschaltet. Bitte mit einem Passkey anmelden.',
+        403,
+      )
+    const bytes = Buffer.from(String(given))
+    if (bytes.length !== Buffer.byteLength(code) || !timingSafeEqual(bytes, Buffer.from(code))) {
+      failures++
+      if (failures >= freeAttempts)
+        blockedUntil = now() + Math.min(1000 * 2 ** (failures - freeAttempts), maxDelay)
+      throw Error('Wrong code')
+    }
+    failures = 0
+  }
   async function route(action, args, req, res) {
     const sid = session(req)
     if (action === 'session')
-      return { managed: true, authenticated: !!sid, passkeys: keys().length }
+      return {
+        managed: true,
+        authenticated: !!sid,
+        passkeys: keys().length,
+        codeLogin: codeAllowed(),
+      }
     if (action === 'login') {
-      const given = Buffer.from(String(args.code))
-      if (given.length !== Buffer.byteLength(code) || !timingSafeEqual(given, Buffer.from(code)))
-        throw Error()
+      checkCode(args.code)
       return login(res)
     }
     if (action === 'logout') {
-      sessions.delete(sid)
+      if (sid) sessions.delete(digest(sid))
+      persist()
       res.setHeader('Set-Cookie', cookie + '=' + attrs + '; Max-Age=0')
       return { ok: true }
     }
-    if (action === 'passkeys' || action === 'remove-passkey' || action === 'logout-all') {
-      if (!sid) throw Error()
+    if (['passkeys', 'remove-passkey', 'logout-all', 'code-login'].includes(action)) {
+      if (!sid) throw Error('No session')
       if (action === 'passkeys')
         return {
           passkeys: keys().map(({ id, name, created, lastUsed }) => ({
@@ -78,7 +133,15 @@ export function access(db, origin, code) {
             created,
             lastUsed,
           })),
+          codeLogin: codeAllowed(),
         }
+      if (action === 'code-login') {
+        if (typeof args.allowed !== 'boolean') throw Error('Invalid setting')
+        if (!args.allowed && !keys().length)
+          throw new AccessError('Bitte zuerst einen Passkey hinzufügen.', 400)
+        db.put('accessPolicy', args.allowed ? {} : { codeOff: codeMark })
+        return { ok: true, codeLogin: codeAllowed() }
+      }
       if (action === 'remove-passkey') {
         if (!keys().some((k) => k.id === args.id)) throw Error()
         db.put(
@@ -86,10 +149,10 @@ export function access(db, origin, code) {
           keys().filter((k) => k.id !== args.id),
         )
         // The removed device may still be signed in.
-        for (const id of sessions.keys()) if (id !== sid) sessions.delete(id)
+        end(digest(sid))
         return { ok: true }
       }
-      sessions.clear()
+      end()
       res.setHeader('Set-Cookie', cookie + '=' + attrs + '; Max-Age=0')
       return { ok: true }
     }
@@ -115,7 +178,7 @@ export function access(db, origin, code) {
       return {
         id: issue({
           challenge: options.challenge,
-          until: Date.now() + 120000,
+          until: now() + 120000,
           register,
           owner: register ? owner(sid) : '',
         }),
@@ -123,7 +186,7 @@ export function access(db, origin, code) {
       }
     }
     const c = redeem(args.id)
-    if (c.register !== register || c.until < Date.now() || (register && c.owner !== owner(sid)))
+    if (c.register !== register || c.until < now() || (register && c.owner !== owner(sid)))
       throw Error()
     const check = {
       expectedOrigin: origin,
@@ -228,7 +291,7 @@ export function pushService(db, subject, send = sendNotification) {
             if (!endpoint) return
           }
           if (endpoint) throw e
-          logError('Push-Zustellung fehlgeschlagen', e, 'warn')
+          logError('Push delivery failed', e, 'warn')
         }
       }),
     )

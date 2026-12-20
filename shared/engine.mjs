@@ -1,4 +1,5 @@
 // Public interface of the shared calculations. Each topic lives in its own module.
+export { special } from './category-names.mjs'
 export { historyRanges, iso, day, month, sum, cents } from './dates.mjs'
 export {
   rules,
@@ -21,6 +22,7 @@ export {
   contracts,
   paymentStart,
   irregular,
+  withGroupCache,
 } from './contracts.mjs'
 export {
   paymentContracts,

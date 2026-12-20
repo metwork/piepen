@@ -1,3 +1,4 @@
+import { special } from '../../shared/engine.mjs'
 import { needsReview } from '../../shared/classifier.mjs'
 import {
   category,
@@ -168,7 +169,7 @@ export function inspectPair(i) {
       btn('rejectPair', 'Ablehnen', 'danger'),
     () => {
       for (const t of [r, p]) {
-        t.cat = 'Umbuchung'
+        t.cat = special.transfer
         t.noTransfer = false
       }
       save('Umbuchung bestätigt')
@@ -320,7 +321,7 @@ export function edit(i) {
     !r.cat &&
     !r.transfer &&
     app.data.mlEnabled !== false &&
-    !['Sonstiges', 'Einnahmen', 'Gehalt', 'Erstattungen'].includes(proposal)
+    ![special.other, special.income, special.salary, special.refunds].includes(proposal)
   const title = shopTitle(r)
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand
   const header =
@@ -410,17 +411,17 @@ export function edit(i) {
       item.memo = f.memo.trim()
       if (f.assignment) item.contractId = f.assignment
       else delete item.contractId
-      if (f.transfer && !r.transfer) f.cat = 'Umbuchung'
-      if (!f.transfer && f.cat === 'Umbuchung') f.cat = ''
+      if (f.transfer && !r.transfer) f.cat = special.transfer
+      if (!f.transfer && f.cat === special.transfer) f.cat = ''
       item.cat = f.cat
       item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat)
       if (f.transfer) delete item.contractId
       if (f.cat !== (r.cat || '')) {
         item.noTraining = !f.remember
         delete item.ml
-        if (f.remember && f.cat !== 'Umbuchung' && r.cat !== 'Umbuchung')
+        if (f.remember && f.cat !== special.transfer && r.cat !== special.transfer)
           learn(app.data, item, f.cat)
-        if (app.demo && f.remember && f.cat !== 'Umbuchung') {
+        if (app.demo && f.remember && f.cat !== special.transfer) {
           app.data.mlStats ??= {}
           app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1
         }
@@ -442,7 +443,7 @@ export function edit(i) {
   )
   const transfer = $('input[name=transfer]')
   transfer.onchange = () => {
-    if (!transfer.checked && $('#cat').value === 'Umbuchung') $('#cat').value = ''
+    if (!transfer.checked && $('#cat').value === special.transfer) $('#cat').value = ''
   }
   $('[data-act=merchantHistory]').onclick = () => {
     dialog.close()
@@ -453,7 +454,7 @@ export function edit(i) {
     window.scrollTo(0, 0)
   }
   $('#cat').onchange = ({ target }) => {
-    transfer.checked = target.value === 'Umbuchung'
+    transfer.checked = target.value === special.transfer
     const changed = target.value !== (r.cat || '')
     $('#txSource').innerHTML = changed
       ? target.value

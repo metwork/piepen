@@ -87,6 +87,7 @@ async function startup() {
   try {
     const result = await api('session')
     app.hasPasskey = result.passkeys > 0
+    app.codeLogin = result.codeLogin !== false
     app.managed = result.managed
     if (!app.managed) {
       render()

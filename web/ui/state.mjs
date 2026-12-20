@@ -111,6 +111,7 @@ export const app = {
   trainingStatus: 'idle',
   reviewOnly: false,
   hasPasskey: false,
+  codeLogin: true,
   managed: false,
   token: false,
   version: -1,

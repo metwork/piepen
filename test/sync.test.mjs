@@ -22,7 +22,7 @@ function fixture(t) {
   return { dir, db }
 }
 const state = () => prepare({ balance: 11000, rows: [], tags: {}, cycles: {} })
-test('SQLite · Versionskonflikt, Bankübernahme, verschlüsseltes Backup und Restore', (t) => {
+test('SQLite · version conflict, bank import, encrypted backup and restore', (t) => {
   const { db, dir } = fixture(t)
   const value = state()
   value.accounts[0].name = 'Private Testbank'
@@ -56,7 +56,7 @@ test('SQLite · Versionskonflikt, Bankübernahme, verschlüsseltes Backup und Re
   assert.ok(!readFileSync(join(destination, 'piepen.sqlite')).includes('Private Testbank'))
   assert.throws(() => openStore(destination, randomBytes(32).toString('hex')))
 })
-test('Hinweise auf Preisänderung und ungewöhnliche Ausgabe nur bei neuen Umsätzen', () => {
+test('Price change and unusual expense alerts only for new transactions', () => {
   const old = state()
   old.rows = ['01', '02'].map((m) => ({
     date: '2026-' + m + '-02',
@@ -72,7 +72,7 @@ test('Hinweise auf Preisänderung und ungewöhnliche Ausgabe nur bei neuen Umsä
   assert.deepEqual(changes(old, next, '2026-03-02'), ['price', 'expense'])
   assert.deepEqual(changes(next, next, '2026-03-02'), [])
 })
-test('Push-Abos · Zustellung simulieren und abgelaufene Geräte entfernen', async (t) => {
+test('Push subscriptions · simulated delivery and removal of expired devices', async (t) => {
   const { db } = fixture(t)
   let count = 0
   const service = pushService(db, 'mailto:user@example.org', async (sub, msg) => {
@@ -88,7 +88,7 @@ test('Push-Abos · Zustellung simulieren und abgelaufene Geräte entfernen', asy
   await service.notify(['price'])
   assert.equal(count, 1)
 })
-test('WebAuthn mit simuliertem Authenticator · Registrierung, Abmeldung und Login', async (t) => {
+test('WebAuthn with a simulated authenticator · registration, sign-out and sign-in', async (t) => {
   const { db } = fixture(t)
   const origin = 'https://app.example.org'
   const api = access(db, origin, secret)
@@ -190,7 +190,7 @@ test('WebAuthn mit simuliertem Authenticator · Registrierung, Abmeldung und Log
   assert.equal(api.session({ headers: { cookie: owner } }), undefined)
   for (const name of ['passkeys', 'remove-passkey', 'logout-all']) await assert.rejects(call(name))
 })
-test('Compose · lokaler Dienst, persistenter Datenpfad und optionales HTTPS', () => {
+test('Compose · local service, persistent data path and optional HTTPS', () => {
   const app = parse(readFileSync('compose.yaml', 'utf8')).services.piepen
   assert.deepEqual(app.ports, ['127.0.0.1:5173:5173'])
   assert.ok(app.volumes.includes('finanzdaten:/data'))
@@ -200,7 +200,7 @@ test('Compose · lokaler Dienst, persistenter Datenpfad und optionales HTTPS', (
   assert.ok(proxy.ports.includes('443:443'))
 })
 
-test('Tägliches Prognosearchiv bleibt bei wiederholtem Aufruf und Client-Updates erhalten', (t) => {
+test('The daily forecast archive survives repeated calls and client updates', (t) => {
   const { db } = fixture(t)
   db.commit(state(), 0)
   const snapshot = db.read('finance').archive[0]
@@ -216,7 +216,7 @@ test('Tägliches Prognosearchiv bleibt bei wiederholtem Aufruf und Client-Update
   assert.equal(db.read('finance').archive[0].date, '2099-12-31')
 })
 
-test('Zeitraum und manuelle Verträge bleiben ohne Buchung in SQLite erhalten', (t) => {
+test('Range and manual contracts persist in SQLite without transactions', (t) => {
   const { db } = fixture(t)
   const value = state()
   value.availableUntil = 'month'
@@ -237,7 +237,7 @@ test('Zeitraum und manuelle Verträge bleiben ohne Buchung in SQLite erhalten', 
   assert.equal(available(loaded, '2026-04-01').free, 0)
 })
 
-test('Bankabruf zählt Teilfehler und bewahrt Reihenfolge und ausgeschlossene Konten', async (t) => {
+test('A bank sync counts partial failures and keeps order and excluded accounts', async (t) => {
   const { db } = fixture(t),
     calls = []
   const accounts = ['a', 'b', 'c'].map((id) => ({ id, uid: id, name: id, kind: 'Girokonto' }))
@@ -265,7 +265,7 @@ test('Bankabruf zählt Teilfehler und bewahrt Reihenfolge und ausgeschlossene Ko
     calls.some((p) => p.includes('/a/')),
     false,
   )
-  await assert.rejects(restarted.backfill('a', '1y'), /nicht verbunden/)
+  await assert.rejects(restarted.backfill('a', '1y'), /not connected/)
   const current = db.read('finance')
   assert.deepEqual(
     current.accounts.map((a) => a.id),
@@ -286,7 +286,7 @@ test('Bankabruf zählt Teilfehler und bewahrt Reihenfolge und ausgeschlossene Ko
     ['c', 'b', 'a'],
   )
 })
-test('Abgelaufene Freigabe und ausgeschlossene Konten beim automatischen Abruf', async () => {
+test('Expired consent and excluded accounts during automatic sync', async () => {
   const data = {
     links: [{ accounts: [{ id: 'a' }, { id: 'b' }], until: '2000-01-01' }],
     accounts: [],
@@ -296,7 +296,7 @@ test('Abgelaufene Freigabe und ausgeschlossene Konten beim automatischen Abruf',
   assert.deepEqual(await bank.sync(), { successful: 0, total: 0 })
 })
 
-test('Vor dem Update entferntes Konto bleibt bei vorhandenem Bankcache ausgeschlossen', (t) => {
+test('An account removed before the update stays excluded despite the bank cache', (t) => {
   const { db } = fixture(t)
   db.put('finance', state())
   db.put('bank', { links: [], accounts: [{ id: 'removed', bank: true, rows: [], balance: 300 }] })

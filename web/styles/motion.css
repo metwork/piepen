@@ -1,0 +1,229 @@
+/* Animations for navigation and intentional changes. The files load in the order of index.html. */
+/* Only animate navigation and intentional changes, never background refreshes. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes piepen-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes piepen-dialog {
+    from {
+      opacity: 0;
+      transform: translateY(9px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes piepen-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes piepen-plot {
+    from {
+      clip-path: inset(-5px 100% -5px -5px);
+    }
+    to {
+      clip-path: inset(-5px);
+    }
+  }
+  @keyframes piepen-ring {
+    from {
+      stroke-dasharray: 0 100;
+    }
+    to {
+      stroke-dasharray: 100 100;
+    }
+  }
+  @keyframes piepen-notice {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 8px);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  }
+  @keyframes piepen-icon {
+    0% {
+      transform: translateY(2px) scale(0.9);
+    }
+    60% {
+      transform: translateY(-2px) scale(1.07);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  button {
+    transition:
+      background-color 0.16s,
+      color 0.16s,
+      box-shadow 0.16s,
+      transform 0.12s;
+  }
+  button:active:not(:disabled, .row) {
+    transform: scale(0.97);
+  }
+  .row .logo,
+  .gear svg {
+    transition: transform 0.18s ease-out;
+  }
+  .row:active .logo {
+    transform: scale(0.92);
+  }
+  .gear:active svg {
+    transform: rotate(25deg);
+  }
+  nav.arriving .selected svg {
+    animation: piepen-icon 0.29s ease-out;
+  }
+  main[data-motion='page'] > .head,
+  main[data-motion='page'] > section,
+  main[data-motion='page'] > .grid > section,
+  .signin {
+    animation: piepen-enter 0.24s cubic-bezier(0.2, 0.7, 0.25, 1) backwards;
+  }
+  main[data-motion='page'] > .grid > section {
+    animation-delay: 40ms;
+  }
+  main[data-motion='page'] > .grid > section:nth-child(even) {
+    animation-delay: 75ms;
+  }
+  main[data-motion='page'] > section:nth-child(n + 3) {
+    animation-delay: 55ms;
+  }
+  main:is([data-motion='page'], [data-motion='plot']) .graph svg {
+    animation: piepen-plot 0.48s cubic-bezier(0.25, 0.55, 0.3, 1) backwards;
+  }
+  main:is([data-motion='page'], [data-motion='plot']) .graph .mark {
+    animation: piepen-fade 0.16s 0.32s backwards;
+  }
+  main:is([data-motion='page'], [data-motion='ring']) .ring [data-act] {
+    animation: piepen-ring 0.52s cubic-bezier(0.25, 0.65, 0.3, 1) backwards;
+  }
+  main[data-motion='week'] .dayrow,
+  main[data-motion='plot'] .amount,
+  .dayrow[open] > .dayitem,
+  .readout:not([hidden]) {
+    animation: piepen-enter 0.17s ease-out;
+  }
+  dialog[open] {
+    animation: piepen-dialog 0.19s ease-out;
+  }
+  dialog[open]::backdrop {
+    animation: piepen-fade 0.17s ease-out;
+  }
+  dialog[open] form {
+    animation: piepen-fade 0.15s ease-out;
+  }
+  [role='status']:not([hidden]) {
+    animation: piepen-notice 0.18s ease-out;
+  }
+}
+dialog hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  width: 100%;
+  margin: 0;
+}
+#historyResult:empty {
+  display: none;
+}
+#historyResult,
+#rangeInfo {
+  color: var(--accent);
+}
+dialog button[data-act='backfill'] {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  padding: 8px;
+}
+dialog :disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.ring > div {
+  pointer-events: none;
+}
+.ring [data-act] {
+  cursor: pointer;
+  pointer-events: stroke;
+}
+.ring [data-act]:hover {
+  stroke-width: 13;
+}
+button.legend {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 0;
+  text-align: left;
+  background: transparent;
+  gap: 8px;
+  font-weight: 400;
+}
+.legend span {
+  min-width: 0;
+  white-space: normal;
+}
+.legend i,
+.legend svg,
+.legend b {
+  flex: none;
+}
+.legend svg {
+  color: var(--dim);
+  width: 15px;
+}
+button.legend:is(:hover, :focus-visible) {
+  background: var(--soft);
+  color: var(--accent);
+}
+.expenseFilter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  border-radius: 12px;
+  padding: 8px 14px;
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.expenseFilter .link {
+  padding: 0;
+  height: 32px;
+}
+.head .actions:empty {
+  display: none;
+}
+button[data-act='sync']:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes piepen-sync {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  button[data-act='sync']:disabled svg {
+    animation: piepen-sync 1s linear infinite;
+  }
+}
