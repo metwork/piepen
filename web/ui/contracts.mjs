@@ -1,7 +1,6 @@
 import {
   category,
   cents,
-  cycleKey,
   day,
   payments,
   paymentKey,
@@ -163,9 +162,11 @@ export function contractPanel() {
       archived.map(contractLine).join('') +
       '</section>'
     : ''
-  const groups = [-1, 1]
+  const groups = [-1, 0, 1]
     .map((sign) => {
-      const list = items.filter((c) => Math.sign(c.amount) === sign)
+      const list = items.filter(
+        (c) => (c.amount < 0 && c.cat === 'Sparen' ? 0 : Math.sign(c.amount)) === sign,
+      )
       if (!list.length) return ''
       const group = (title, part) =>
         '<div class="flex groupTitle"><b>' +
@@ -185,7 +186,7 @@ export function contractPanel() {
         )
       return (
         '<h2 class="subhead">' +
-        (sign === 1 ? 'Einnahmen' : 'Ausgaben') +
+        (sign === 1 ? 'Einnahmen' : sign === 0 ? 'Sparen & Anlegen' : 'Ausgaben') +
         '</h2>' +
         (app.contractOrder === 'interval'
           ? Object.entries(periods)
@@ -288,9 +289,6 @@ export function manualForm(c) {
         cat: f.planCat,
         title: f.title.trim(),
       }
-      const existing = app.active.find((item) => item.id === cycleKey(record) && item.id !== c?.id)
-      if (existing)
-        throw Error('Für diesen Partner gibt es bereits einen Vertrag. Öffne ihn unter Verträge.')
       setContract(app.data, c?.id, record)
       save('Vertrag gespeichert')
     },
@@ -301,6 +299,7 @@ export function manualForm(c) {
         'Vertrag löschen?',
         '<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>',
         () => {
+          for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId
           delete app.data.plans[c.id]
           if (c.rows.length) app.data.cycles[c.id] = 0
           else delete app.data.cycles[c.id]
@@ -345,7 +344,7 @@ export function planForm(c) {
         'type="number" min="1" max="31"',
       ) +
       field(
-        'Planbetrag in € (leer = letzter Betrag)',
+        'Planbetrag in € (leer = automatisch)',
         'planned',
         plan.amount ? (plan.amount / 100).toFixed(2).replace('.', ',') : '',
         'inputmode="decimal"',

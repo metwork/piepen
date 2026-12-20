@@ -3,6 +3,8 @@ import {
   category,
   categoryInfo,
   cycleKey,
+  month,
+  partnerName,
   day,
   dayGroups,
   expenseGroups,
@@ -22,9 +24,11 @@ import { periodsShown } from './chart.mjs'
 import { periods } from './contracts.mjs'
 import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './dom.mjs'
 import { app } from './state.mjs'
+import { render } from './render.mjs'
 import { save } from './sync.mjs'
 
 export function clearFilters() {
+  app.merchantFilter = ''
   app.reviewOnly = false
   app.filtersOpen = null
   app.rowLimit = 50
@@ -183,6 +187,7 @@ export function filtered() {
     : null
   const matches = app.data.rows.filter(
     (r) =>
+      (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) &&
       (!app.reviewOnly || needsReview(r, app.data)) &&
       (!app.accountFilter ||
         r.account === app.accountFilter ||
@@ -196,23 +201,31 @@ export function filtered() {
         .toLowerCase()
         .includes(app.query.toLowerCase()),
   )
-  const summary = app.reviewOnly
-    ? '<div class="expenseFilter"><span>Zu prüfen · ' +
+  const summary = app.merchantFilter
+    ? '<div class="expenseFilter"><span>' +
+      esc(app.merchantFilter) +
+      ' · ' +
       matches.length +
       '</span>' +
       btn('clearFilters', 'Filter zurücksetzen', 'link') +
       '</div>'
-    : selected
-      ? '<div class="expenseFilter"><span>' +
-        esc(app.expenseSelection) +
-        ' · ' +
-        periodsShown[app.period] +
-        ' · ' +
-        fmt(Math.abs(sum(matches))) +
+    : app.reviewOnly
+      ? '<div class="expenseFilter"><span>Zu prüfen · ' +
+        matches.length +
         '</span>' +
         btn('clearFilters', 'Filter zurücksetzen', 'link') +
         '</div>'
-      : ''
+      : selected
+        ? '<div class="expenseFilter"><span>' +
+          esc(app.expenseSelection) +
+          ' · ' +
+          periodsShown[app.period] +
+          ' · ' +
+          fmt(Math.abs(sum(matches))) +
+          '</span>' +
+          btn('clearFilters', 'Filter zurücksetzen', 'link') +
+          '</div>'
+        : ''
   return summary + ledger(matches)
 }
 
@@ -232,11 +245,64 @@ function categoryHint(r) {
   return 'Erkannt an „' + esc(info.match) + '“' + term
 }
 
+function merchantHistory(r) {
+  const name = partnerName(r, app.data)
+  const matches = app.data.rows.filter(
+    (item) => !item.transfer && partnerName(item, app.data) === name,
+  )
+  const data = Array.from({ length: 12 }, (_, i) => {
+    const d = month(app.today, i - 11, 1)
+    const items = matches.filter((item) => item.date.startsWith(d.slice(0, 7)) && item.amount < 0)
+    return { d, total: -sum(items) }
+  })
+  const max = Math.max(1, ...data.map((m) => m.total))
+  const first = data.findIndex((m) => m.total)
+  const bars =
+    first < 0
+      ? ''
+      : '<div class="txBars">' +
+        data
+          .map(
+            ({ d, total }) =>
+              '<span title="' +
+              date(d, { month: 'long', year: 'numeric' }) +
+              ' · ' +
+              fmt(total) +
+              '"><i style="height:' +
+              (app.hidden ? 0 : (total / max) * 75) +
+              '%"></i>' +
+              date(d, { month: 'short' }).slice(0, 1) +
+              '</span>',
+          )
+          .join('') +
+        '</div><p>Ø ' +
+        fmt(Math.round(data.reduce((n, m) => n + m.total, 0) / (12 - first))) +
+        ' pro Monat seit der ersten Ausgabe im Diagramm</p>'
+  return (
+    '<div class="merchantTrend"><b>' +
+    esc(name) +
+    '</b>' +
+    bars +
+    btn('merchantHistory', 'Alle Buchungen anzeigen (' + matches.length + ')', 'link') +
+    '</div>'
+  )
+}
 export function edit(i) {
   const r = app.data.rows[i]
   if (!r) return
-  const k = cycleKey(r),
-    c = app.active.find((c) => c.id === k)
+  const c = app.active.find((x) => x.rows.includes(r)),
+    k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) })
+  const choices = app.active.filter(
+    (x) => x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next,
+  )
+  const assignments = {
+    '': 'Automatisch' + (c && !r.contractId ? ' · ' + shopTitle(c) : ''),
+    none: 'Nicht zuordnen',
+  }
+  for (const x of choices)
+    assignments[x.id] = shopTitle(x) + ' · ' + fmt(x.amount) + ' · ' + date(x.next)
+  if (r.contractId && !assignments[r.contractId]) assignments[r.contractId] = 'Bisherige Zuordnung'
+
   const info = categoryInfo(r, app.data)
   const automatic = r.cat ? category({ ...r, cat: '' }, app.data) : info.cat
   const proposal = info.suggestion || info.cat
@@ -297,46 +363,65 @@ export function edit(i) {
     '" ' +
     (on ? 'checked' : '') +
     '></label>'
-  const contract = app.data.plans[k]?.source
-    ? btn('plan-' + app.active.indexOf(c), icon('Verträge') + 'Vertrag bearbeiten')
-    : '<label class="txContract"><span>' +
-      icon('Verträge') +
-      'Vertrag</span>' +
-      pick(
-        'cycle',
-        {
-          '': 'Automatisch' + (c && !c.manual ? ' · ' + periods[c.interval] : ''),
-          0: 'Kein Vertrag',
-          ...periods,
-        },
-        app.data.cycles[k] ?? '',
-      ) +
-      '</label>'
+  const contract =
+    c && app.data.plans[k]?.source
+      ? btn('plan-' + app.active.indexOf(c), icon('Verträge') + 'Vertrag bearbeiten')
+      : '<label class="txContract"><span>' +
+        icon('Verträge') +
+        'Turnus</span>' +
+        pick(
+          'cycle',
+          {
+            '': 'Automatisch' + (c && !c.manual ? ' · ' + periods[c.interval] : ''),
+            0: 'Kein Vertrag',
+            ...periods,
+          },
+          app.data.cycles[k] ?? '',
+        ) +
+        '</label>'
   modal(
     'Buchung bearbeiten',
     header +
-      details +
       categoryPanel +
       '<div class="txOptions">' +
       toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
-      toggle('noTransfer', r.noTransfer, 'Automatische Umbuchung ausschließen') +
+      toggle('transfer', r.transfer, 'Umbuchung') +
+      '<label>Vertrag zuordnen' +
+      pick('assignment', assignments, r.contractId || '') +
+      '</label>' +
       contract +
-      '</div>',
+      '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' +
+      esc(r.memo || '') +
+      '</textarea></label>' +
+      merchantHistory(r) +
+      details,
     (f) => {
       const item = { ...r }
+      item.memo = f.memo.trim()
+      if (f.assignment) item.contractId = f.assignment
+      else delete item.contractId
+      if (f.transfer && !r.transfer) f.cat = 'Umbuchung'
+      if (!f.transfer && f.cat === 'Umbuchung') f.cat = ''
       item.cat = f.cat
-      item.noTransfer = f.cat !== 'Umbuchung' && (!!f.noTransfer || !!(r.transfer && f.cat))
+      item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat)
+      if (f.transfer) delete item.contractId
       if (f.cat !== (r.cat || '')) {
         item.noTraining = !f.remember
         delete item.ml
-        if (f.remember) learn(app.data, item, f.cat)
-        if (app.demo && f.remember) {
+        if (f.remember && f.cat !== 'Umbuchung' && r.cat !== 'Umbuchung')
+          learn(app.data, item, f.cat)
+        if (app.demo && f.remember && f.cat !== 'Umbuchung') {
           app.data.mlStats ??= {}
           app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1
         }
       }
-      const id = cycleKey(item)
-      if (f.cycle !== undefined && !app.data.plans[id]?.source) {
+      const id = k
+      if (
+        f.assignment === (r.contractId || '') &&
+        f.cycle !== undefined &&
+        f.cycle !== String(app.data.cycles[id] ?? '') &&
+        !app.data.plans[id]?.source
+      ) {
         if (f.cycle === '' || f.cycle === '0') delete app.data.plans[id]
         if (f.cycle === '') delete app.data.cycles[id]
         else app.data.cycles[id] = +f.cycle
@@ -345,7 +430,20 @@ export function edit(i) {
       save('Buchung gespeichert')
     },
   )
+  const transfer = $('input[name=transfer]')
+  transfer.onchange = () => {
+    if (!transfer.checked && $('#cat').value === 'Umbuchung') $('#cat').value = ''
+  }
+  $('[data-act=merchantHistory]').onclick = () => {
+    dialog.close()
+    clearFilters()
+    app.merchantFilter = partnerName(r, app.data)
+    if (app.page === 'Buchungen') render()
+    else location.hash = 'buchungen'
+    window.scrollTo(0, 0)
+  }
   $('#cat').onchange = ({ target }) => {
+    transfer.checked = target.value === 'Umbuchung'
     const changed = target.value !== (r.cat || '')
     $('#txSource').innerHTML = changed
       ? target.value
@@ -419,6 +517,16 @@ export function paymentDialog(arg) {
       date(due, { dateStyle: 'long' }) +
       ' · ' +
       esc(account(c.account).name) +
+      '</p>' +
+      '<p>' +
+      esc(c.reason) +
+      ' · ' +
+      periods[c.interval] +
+      ' · ' +
+      c.rows.length +
+      ' Buchungen' +
+      (c.uncertainty ? ' · Betrag unsicher' : '') +
+      (c.direction ? ' · Bankarbeitstage berücksichtigt' : '') +
       '</p>' +
       btn('plan-' + index, icon('Verträge') + 'Vertrag bearbeiten') +
       '<p>Die Änderung gilt nur für diesen Termin in der Verfügbarkeitsrechnung, der Prognose und dem Vertragskalender. Gebuchte Umsätze bleiben erhalten.</p>',

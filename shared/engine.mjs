@@ -382,6 +382,9 @@ export function prepare(s) {
       if (!r.transfer && !p.transfer) possible.push({ r, p, gap })
       const linked = (r.peer && r.peer === p.own) || (p.peer && p.peer === r.own)
       const hint =
+        (/\brevolut\b/i.test(r.name) &&
+          /top[ -]?up/i.test(p.name) &&
+          s.accounts.some((a) => a.id === p.account && /revolut/i.test(a.name))) ||
         /umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test(
           [r.name, r.note, p.name, p.note].join(' '),
         )
@@ -423,11 +426,27 @@ export function setContract(s, oldId, { name, account, amount, start, interval, 
     throw Error('Bitte Termin und Intervall prüfen.')
   if (end && !validStart(end)) throw Error('Bitte das Vertragsende prüfen.')
   const source = { name, account, amount }
-  const id = cycleKey(source)
-  if (id !== oldId && (s.plans[id] || s.cycles[id]))
-    throw Error(
-      'Für diesen Partner gibt es auf dem Konto bereits einen Vertrag. Bearbeite ihn unter Verträge.',
+  const base = cycleKey(source)
+  if (
+    Object.entries(s.plans).some(
+      ([k, p]) =>
+        k !== oldId &&
+        p.source &&
+        cycleKey(p.source) === base &&
+        p.start === start &&
+        p.amount === Math.abs(amount) &&
+        s.cycles[k] === interval,
     )
+  )
+    throw Error('Dieser Vertrag existiert bereits.')
+  let id =
+    oldId && s.plans[oldId]?.source && cycleKey(s.plans[oldId].source) === base ? oldId : base
+  if (id !== oldId && (s.plans[id] || s.cycles[id] != null)) {
+    let n = 2
+    while (s.plans[base + '#' + n] || s.cycles[base + '#' + n] != null) n++
+    id = base + '#' + n
+  }
+  if (oldId && oldId !== id) for (const r of s.rows) if (r.contractId === oldId) delete r.contractId
   if (oldId && oldId !== id) {
     delete s.plans[oldId]
     delete s.cycles[oldId]
@@ -446,23 +465,236 @@ function upcoming(start, today, interval) {
   const date = month(start, offset)
   return date > today ? date : month(start, offset + interval)
 }
+// Keep raw partner keys for existing plans. Only merge aliases with a strong identifier.
+export function partnerName(r, s) {
+  const name = merchant(r)
+  if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name + ' ' + (r.note || '')))
+    return 'Kontoführung'
+  if (/^(stok )?staatsoberkasse\b/.test(name)) return name.replace(/^stok /, '')
+  const processor = /^(paypal|klarna|stripe|sumup)\b/.test(name)
+  if (processor && /\bapple (services|com\/bill)\b/i.test(r.note || '')) return 'Apple Services'
+  const shop = findShop(r, s)
+  if (
+    shop &&
+    (processor ||
+      ['Streaming', 'KI-Abos', 'Wohnen', 'Kommunikation', 'Hosting & Server'].includes(shop.cat) ||
+      shop.name === 'Vattenfall')
+  )
+    return shop.name
+  return name.replace(/\s+(gmbh|ag|se|gmbh & co kg)$/, '')
+}
+function purpose(r) {
+  const text = r.note || ''
+  return (
+    text.match(/\b(miete|strom|gas|nebenkosten|kaltmiete|warmmiete)\b/i)?.[0].toLowerCase() ||
+    text.match(/mandatereference:\s*([^,\s]+)/i)?.[1] ||
+    ''
+  )
+}
+function trackRows(rows) {
+  const tracks = []
+  for (const r of rows.slice().sort((a, b) => a.date.localeCompare(b.date))) {
+    let best,
+      score = Infinity
+    for (const t of tracks) {
+      const prev = t.at(-1),
+        gap = distance(r.date, prev.date)
+      if (gap < 22 || gap > 372) continue
+      const n = Math.round(gap / 30.44)
+      if (![1, 2, 3, 6, 12].includes(n)) continue
+      const delta = Math.abs(distance(month(prev.date, n), r.date))
+      if (delta > 5) continue
+      const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount)
+      const a = purpose(r),
+        b = purpose(prev)
+      if (a && b && a !== b && diff > 0.15) continue
+      const cost = delta + Math.min(diff * 12, 8) + (a && b && a !== b ? 6 : 0) + n
+      if (cost < score) {
+        score = cost
+        best = t
+      }
+    }
+    if (best) best.push(r)
+    else tracks.push([r])
+  }
+  return tracks
+}
+export function contractGroups(s, today) {
+  const buckets = new Map(),
+    groups = new Map()
+  const add = (id, r) => {
+    if (!groups.has(id)) groups.set(id, [])
+    if (r) groups.get(id).push(r)
+  }
+  const bucket = (r) => {
+    const id = cycleKey({ ...r, name: partnerName(r, s) })
+    if (!buckets.has(id)) buckets.set(id, { rows: [], manual: [] })
+    return buckets.get(id)
+  }
+  for (const [id, p] of Object.entries(s.plans || {})) {
+    if (p.source && s.accounts?.some((a) => a.id === p.source.account)) {
+      bucket(p.source).manual.push([id, p])
+      add(id)
+    }
+  }
+  for (const r of s.rows) {
+    if (r.transfer || r.date > today) continue
+    if (r.contractId) {
+      if (r.contractId !== 'none') add(r.contractId, r)
+      continue
+    }
+    bucket(r).rows.push(r)
+  }
+  for (const [canonical, { rows, manual }] of buckets) {
+    const rest = []
+    for (const r of rows) {
+      let match,
+        best = Infinity
+      for (const [id, p] of manual) {
+        const dom = +p.start.slice(-2)
+        const delta = Math.min(
+          ...[-1, 0, 1].map((n) => Math.abs(distance(month(r.date, n, dom), r.date))),
+        )
+        const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount
+        const cost = delta + Math.min(diff * 20, 15)
+        if (cost < best && (diff < 0.16 || (delta <= 4 && diff <= 0.5))) {
+          match = id
+          best = cost
+        }
+      }
+      if (match) add(match, r)
+      else rest.push(r)
+    }
+    if (!rest.length) continue
+    const keys = [...new Set(rest.map(cycleKey))]
+    const pinned = [...new Set([...keys, canonical])].filter(
+      (k) => !s.plans?.[k]?.source && (s.plans?.[k] || s.cycles[k] != null),
+    )
+    if (pinned.length > 1) {
+      for (const r of rest) add(cycleKey(r), r)
+      continue
+    }
+    const base = pinned[0] || canonical
+    if (s.cycles[base] === 0) continue
+    const generic =
+      /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0])
+    const cat = category(rest[0], s)
+    const canSplit =
+      rest[0].amount > 0 ||
+      (!everyday.has(cat) &&
+        !everyday.has(parentOf(s, cat)) &&
+        !['Restaurants', 'Lebensmittel', 'Körperpflege'].includes(cat))
+    const tracks =
+      canSplit &&
+      rest.length >= 3 &&
+      rest
+        .slice()
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .some((r, i, sorted) => i && distance(r.date, sorted[i - 1].date) < 19)
+        ? trackRows(rest)
+        : []
+    const recurring = tracks.filter(
+      (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount),
+    )
+    const split =
+      (recurring.length >= 2 &&
+        (rest[0].amount > 0 ||
+          (recurring.length <= 6 &&
+            recurring.some(
+              (t) =>
+                t.length >= 3 ||
+                purpose(t[0]) ||
+                t[0].amount !== recurring[0][0].amount ||
+                canonical !== cycleKey(t[0]),
+            )))) ||
+      (recurring.length && (rest[0].amount > 0 || generic))
+    if (generic && !pinned.length && !manual.length) continue
+    if (!split && !manual.length) {
+      for (const r of rest) add(base, r)
+      continue
+    }
+    // Reuse a saved track identifier when older history is imported.
+    const savedIds = new Set([
+      ...Object.keys(s.cycles),
+      ...Object.keys(s.plans || {}),
+      ...(s.excludedPayments || []).flatMap((value) => {
+        try {
+          return [JSON.parse(value)[0]]
+        } catch {
+          return []
+        }
+      }),
+    ])
+    const used = new Set()
+    const candidates = split
+      ? recurring
+      : [rest.slice().sort((a, b) => a.date.localeCompare(b.date))]
+    if (pinned.length && s.plans?.[base]?.amount)
+      candidates.sort(
+        (a, b) =>
+          Number(b.some((r) => Math.abs(r.amount) === s.plans[base].amount)) -
+          Number(a.some((r) => Math.abs(r.amount) === s.plans[base].amount)),
+      )
+    for (const t of candidates) {
+      const first = t[0]
+      const suffix = '|' + first.date + '|' + first.amount
+      let id =
+        t
+          .map((r) => base + '|' + r.date + '|' + r.amount)
+          .find((key) => savedIds.has(key) && !used.has(key)) || base + suffix
+      if (pinned.length && !used.size) id = base
+      if (used.has(id)) id += '|' + used.size
+      used.add(id)
+      for (const r of t) add(id, r)
+    }
+  }
+  return groups
+}
+function salaryEstimate(rows) {
+  const values = rows.slice(0, 12).map((r) => r.amount)
+  const recent = values.slice(0, 3)
+  if (recent.length === 3 && recent.every((x) => Math.abs(x - values[0]) <= values[0] * 0.015))
+    return values[0]
+  const counts = new Map()
+  for (const v of values) counts.set(v, (counts.get(v) || 0) + 1)
+  const [mode, count] = [...counts].sort((a, b) => b[1] - a[1])[0]
+  if (count >= 3 && count >= values.length / 3) return mode
+  return values.length >= 5
+    ? values.sort((a, b) => a - b)[Math.floor(values.length / 2)]
+    : values[0]
+}
+// TARGET closing days, including Good Friday and Easter Monday.
+function bankDay(d, direction) {
+  if (!direction) return d
+  for (; ; d = day(d, direction)) {
+    const year = +d.slice(0, 4)
+    const century = Math.floor(year / 100),
+      gold = year % 19
+    const h =
+      (19 * gold + century - Math.floor(century / 4) - Math.floor((8 * century + 13) / 25) + 15) %
+      30
+    const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - gold) / 11))
+    const j = (year + Math.floor(year / 4) + i + 2 - century + Math.floor(century / 4)) % 7
+    const easter = day(year + '-03-22', i - j)
+    if (
+      ![0, 6].includes(new Date(d).getUTCDay()) &&
+      !['01-01', '05-01', '12-25', '12-26'].includes(d.slice(5)) &&
+      d !== day(easter, -2) &&
+      d !== day(easter, 1)
+    )
+      return d
+  }
+}
+function dueDate(nominal, shift, direction) {
+  return bankDay(day(nominal, shift), direction)
+}
 export function contracts(
   s,
   today,
   { includeEnded = false, includeToday = false, retainFrom = null } = {},
 ) {
   const cutoff = retainFrom ? day(retainFrom, -1) : includeToday ? day(today, -1) : today
-  const groups = new Map()
-  for (const r of s.rows) {
-    if (r.transfer || r.date > today) continue
-    const k = cycleKey(r)
-    if (!groups.has(k)) groups.set(k, [])
-    groups.get(k).push(r)
-  }
-  for (const [id, plan] of Object.entries(s.plans || {})) {
-    if (plan.source && s.accounts?.some((a) => a.id === plan.source.account) && !groups.has(id))
-      groups.set(id, [])
-  }
+  const groups = contractGroups(s, today)
   const list = []
   for (const [id, rows] of groups) {
     rows.sort((a, b) => b.date.localeCompare(a.date))
@@ -521,11 +753,22 @@ export function contracts(
         nominal = following
       }
     }
-    let next = day(nominal, shift)
+    const cat = plan.cat || category(last, s)
+    const salary = last.amount > 0 && cat === 'Gehalt'
+    const direction =
+      scheduled ||
+      plan.dom ||
+      rows.length < 3 ||
+      rows.slice(0, 6).some((r) => bankDay(r.date, 1) !== r.date)
+        ? 0
+        : salary
+          ? -1
+          : 1
+    let next = dueDate(nominal, shift, direction)
     if (!manual && day(next, 5) < (retainFrom || today)) continue
     while (next <= cutoff) {
       nominal = month(nominal, interval, dom)
-      next = day(nominal, shift)
+      next = dueDate(nominal, shift, direction)
     }
     const end = validStart(plan.end) ? plan.end : null
     if (end && (next > end || (retainFrom && end < today))) {
@@ -540,11 +783,29 @@ export function contracts(
     const planned =
       Number.isSafeInteger(plan.amount) && plan.amount > 0
         ? Math.sign(last.amount) * plan.amount
-        : last.amount
+        : salary && rows.length
+          ? salaryEstimate(rows)
+          : last.amount
     list.push({
       ...last,
-      name: plan.title || source?.name || last.name,
-      cat: plan.cat || category(last, s),
+      name:
+        plan.title ||
+        source?.name ||
+        (['Kontoführung', 'Apple Services'].includes(partnerName(last, s))
+          ? partnerName(last, s)
+          : last.name),
+      cat,
+      direction,
+      reason: plan.amount
+        ? 'Manueller Planbetrag'
+        : salary
+          ? planned !== last.amount
+            ? 'Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung'
+            : 'Letztes Gehalt · Schätzung'
+          : 'Letzte Zahlung',
+      uncertainty:
+        !plan.amount &&
+        (variable || rows.length < 3 || (salary && rows.some((r) => r.amount !== planned))),
       amount: planned,
       foreign,
       variable: variable || rows.slice(1, 4).some((r) => r.amount !== last.amount),
@@ -735,7 +996,7 @@ export function payments(s, today, end, series = paymentContracts(s, today)) {
           excluded: excluded.has(paymentKey(c, next)),
         })
       nominal = following
-      next = day(nominal, c.shift)
+      next = dueDate(nominal, c.shift, c.direction)
     }
   }
   return events.sort((a, b) => a.date.localeCompare(b.date))
@@ -805,17 +1066,18 @@ export function accuracy(s, today) {
 function incomePeriod(s, today) {
   if (s.availableUntil === 'month') return { start: month(today, 0, 1), date: month(today, 1, 1) }
   const salaries = contracts(s, today).filter((c) => c.amount > 0 && category(c, s) === 'Gehalt')
+  const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])))
   const byId = new Map(salaries.map((c) => [c.id, c]))
   let last
   for (const r of s.rows) {
     if (r.transfer || r.amount <= 0 || r.date > today || (last && r.date <= last.date)) continue
-    const id = cycleKey(r)
+    const id = salaryRows.get(r) ?? cycleKey(r)
     if (s.plans?.[id]?.end && !byId.has(id)) continue
     if (s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === 'Gehalt')) last = r
   }
   // A planned payment alone never starts a new period.
   if (!last) return null
-  const series = byId.get(cycleKey(last))
+  const series = byId.get(salaryRows.get(last) ?? cycleKey(last))
   const planned = salaries[0]?.next
   let date = planned || month(last.date, 1)
   // Automatic series roll forward on the due date. Wait for the actual deposit
@@ -824,7 +1086,7 @@ function incomePeriod(s, today) {
     const plan = s.plans?.[series.id]
     const due = plan?.source
       ? upcoming(plan.start, day(last.date, 4), series.interval)
-      : day(month(last.date, series.interval, series.dom), series.shift)
+      : dueDate(month(last.date, series.interval, series.dom), series.shift, series.direction)
     if (due < date) date = due
   }
   return { start: last.date, date }
@@ -871,17 +1133,33 @@ export function review(s, today) {
   if (days < 30) return result
   const due = points.slice(0, -4).flatMap((p) => p.events.map((c) => ({ ...c, date: p.date })))
   const matched = new Set()
+  let amountError = 0
   for (const event of due) {
-    const hit = recent.find(
-      (r) =>
-        !matched.has(r) &&
-        !r.transfer &&
-        cycleKey(r) === event.id &&
-        Math.abs(Date.parse(event.date) - Date.parse(r.date)) <= 4 * 86400000,
-    )
-    if (hit) matched.add(hit)
+    const hit = recent
+      .filter(
+        (r) =>
+          !matched.has(r) &&
+          !r.transfer &&
+          (r.contractId
+            ? r.contractId === event.id
+            : r.account === event.account &&
+              Math.sign(r.amount) === Math.sign(event.amount) &&
+              partnerName(r, s) === partnerName(event.rows[0] || event, s)) &&
+          Math.abs(Date.parse(event.date) - Date.parse(r.date)) <= 4 * 86400000,
+      )
+      .sort((a, b) => Math.abs(a.amount - event.amount) - Math.abs(b.amount - event.amount))[0]
+    if (hit) {
+      matched.add(hit)
+      amountError += Math.abs(hit.amount - event.amount)
+    }
   }
-  result.comparison = { estimate: points.at(-1).balance, due: due.length, hits: matched.size, days }
+  result.comparison = {
+    estimate: points.at(-1).balance,
+    due: due.length,
+    hits: matched.size,
+    amountError,
+    days,
+  }
   return result
 }
 export function applyBank(s, accounts) {
@@ -901,6 +1179,8 @@ export function applyBank(s, accounts) {
         cat: prev?.cat,
         noTransfer: prev?.noTransfer,
         noTraining: prev?.noTraining,
+        memo: prev?.memo,
+        contractId: prev?.contractId,
         ml: prev?.ml,
       })
     }
@@ -1018,8 +1298,10 @@ export function coverage(balance, points) {
   return { low, first: balance < 0 ? { balance } : points.find((p) => p.balance < 0) }
 }
 export function irregular(s, today, active) {
+  const covered = new Set(active.flatMap((c) => c.rows))
   const groups = new Map(active.map((c) => [c.id, null]))
   for (const r of s.rows) {
+    if (covered.has(r) || r.contractId) continue
     const k = cycleKey(r)
     if (
       r.transfer ||
@@ -1063,4 +1345,33 @@ export function monthlyGroups(rows, active, start, end) {
 // Recurring income that is still due between today and the given day.
 export function expectedIncome(active, today, end) {
   return active.filter((c) => c.amount > 0 && c.next && c.next >= today && c.next <= end)
+}
+
+export function statementGroups(s, active, posted, expected, excluded) {
+  const fixed = new Map(
+    active.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end).map((r) => [r, c])),
+  )
+  const groups = [
+    'Einnahmen',
+    'Verträge',
+    'Sparen & Anlegen',
+    'Sonstige Ausgaben',
+    'Nicht berücksichtigt',
+  ].map((name) => ({ name, booked: [], expected: [] }))
+  for (const r of posted) {
+    const c = fixed.get(r)
+    const index = r.transfer
+      ? 4
+      : r.amount > 0
+        ? 0
+        : category(r, s) === 'Sparen' || c?.cat === 'Sparen'
+          ? 2
+          : c
+            ? 1
+            : 3
+    groups[index].booked.push(r)
+  }
+  for (const r of expected) groups[r.amount > 0 ? 0 : r.cat === 'Sparen' ? 2 : 1].expected.push(r)
+  groups[4].expected.push(...excluded)
+  return groups
 }

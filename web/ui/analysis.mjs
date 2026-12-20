@@ -7,7 +7,7 @@ import {
   paymentStart,
   forecast,
   month,
-  monthlyGroups,
+  statementGroups,
   projected,
   review,
   sum,
@@ -90,82 +90,108 @@ export function overview() {
 }
 
 export function statistic() {
-  const start = month(app.today, app.monthOffset, 1),
-    end = day(month(start, 1), -1)
-  const groups = monthlyGroups(app.data.rows, app.active, start, end)
-  const expected =
-    app.monthOffset === 0
-      ? payments(app.data, app.today, end, app.active).filter(
-          (r) => r.amount > 0 && !r.excluded && r.date >= start,
-        )
-      : []
-  const income = sum(groups[0]),
-    spent = -sum(groups[1]) - sum(groups[2])
-  const max = Math.max(income, spent, 1)
-  const bar = (title, v, cl) =>
-    '<div class="bar ' +
-    cl +
-    '"><i style="width:' +
-    (app.hidden ? 100 : (v / max) * 100) +
-    '%"></i>' +
-    title +
-    '<b>' +
-    fmt(Math.abs(v)) +
-    '</b></div>'
-  const names = ['Einnahmen', 'Verträge', 'Sonstige Ausgaben', 'Umbuchungen']
-  const choice =
+  const s = app.data,
+    current = app.monthOffset === 0
+  const v = current ? available(s, app.today) : null
+  const start = v?.start || month(app.today, app.monthOffset, 1)
+  const end = v ? (v.days ? day(v.date, -1) : app.today) : day(month(start, 1), -1)
+  const posted = s.rows.filter((r) => r.date >= start && r.date <= end && r.date <= app.today)
+  const history = Array.from({ length: 6 }, (_, i) => {
+    const d = month(app.today, app.monthOffset + i - 5, 1)
+    const items = s.rows.filter(
+      (r) => !r.transfer && r.date.startsWith(d.slice(0, 7)) && r.date <= app.today,
+    )
+    const n = sum(items)
+    return (
+      '<button data-act="historyMonth-' +
+      (5 - i) +
+      '" class="' +
+      (n < 0 ? 'negative' : 'green') +
+      '"><small>' +
+      date(d, { month: 'short' }) +
+      '</small><b>' +
+      (items.length ? fmt(n) : '–') +
+      '</b></button>'
+    )
+  }).join('')
+  const nav =
+    '<div class="flex calendarNav">' +
     btn('older', '‹') +
     '<b>' +
     date(start, { month: 'long', year: 'numeric' }) +
     '</b><button data-act="newer" ' +
-    (app.monthOffset === 0 ? 'disabled' : '') +
-    '>›</button>'
+    (current ? 'disabled' : '') +
+    '>›</button></div>'
+  const groups = statementGroups(s, app.active, posted, v?.expected || [], v?.excluded || [])
+  const income = sum(groups[0].booked) + sum(groups[0].expected)
+  const spent = groups.slice(1, 4).reduce((n, g) => n - sum(g.booked) - sum(g.expected), 0)
+  const bar = (label, n, cl) =>
+    '<div class="bar ' +
+    cl +
+    '"><i style="width:' +
+    (app.hidden ? 100 : (100 * n) / Math.max(1, income, spent)) +
+    '%"></i>' +
+    label +
+    '<b>' +
+    fmt(n) +
+    '</b></div>'
+  const section = (label, items, planned) =>
+    items.length
+      ? '<h3 class="dayHead"><span>' +
+        label +
+        '</span><b>' +
+        fmt(sum(items)) +
+        '</b></h3>' +
+        (planned ? paymentRows(items) : rows(items))
+      : ''
+  const detail = groups
+    .map(({ name, booked, expected }, i) => {
+      const count = booked.length + expected.length
+      const label = i === 4 ? count + ' ausgeschlossen' : fmt(sum(booked) + sum(expected))
+      const title = '<span>' + name + '</span><b>' + label + '</b>'
+      if (!count) return '<div class="periodEmpty">' + title + '</div>'
+      return (
+        '<details class="periodBreakdown"><summary>' +
+        title +
+        icon('down') +
+        '</summary>' +
+        section(i === 4 ? 'Ausgeschlossene Termine' : 'Noch erwartet', expected, true) +
+        section(i === 4 ? 'Interne Umbuchungen' : 'Bereits gebucht', booked, false) +
+        '</details>'
+      )
+    })
+    .join('')
   return (
-    (app.monthOffset === 0 ? summary(true) : '') +
-    '<section><div class="flex calendarNav">' +
-    choice +
-    '</div>' +
+    (current && !v ? summary(true) : '') +
+    '<section>' +
+    nav +
+    (v
+      ? '<p>' + date(start) + ' – ' + date(end) + (v.days ? '' : ' · Gehalt ausstehend') + '</p>'
+      : '') +
     bar('Einnahmen', income, 'green') +
     bar('Ausgaben', spent, 'negative') +
-    '<div class="flex net">Monatssaldo<strong>' +
+    '<div class="flex net">' +
+    (v ? 'Frei verfügbar' : 'Gebuchter Saldo') +
+    '<strong class="' +
+    (income < spent ? 'negative' : 'green') +
+    '">' +
     fmt(income - spent) +
-    '</strong></div></section><h2 class="subhead">Im Detail</h2><section>' +
-    groups
-      .map((list, i) =>
-        btn(
-          'detail-' + i,
-          (i === 0 && expected.length
-            ? '<span>' +
-              names[i] +
-              '<small>Noch erwartet: ' +
-              fmt(sum(expected)) +
-              '</small></span>'
-            : names[i]) +
-            '<b>' +
-            (i === 3 ? list.length + ' ausgeschlossen' : fmt(sum(list))) +
-            '</b>' +
-            icon('right'),
-          'row',
-        ),
-      )
-      .join('') +
-    '</section>' +
-    (app.detail !== ''
-      ? '<section><h2>' +
-        names[app.detail] +
-        '</h2>' +
-        (Number(app.detail) === 0 && expected.length
-          ? '<h3 class="dayHead"><span>Erwartet</span></h3>' +
-            paymentRows(expected) +
-            '<h3 class="dayHead"><span>Gebucht</span></h3>'
-          : '') +
-        rows(groups[app.detail]) +
-        '</section>'
+    '</strong></div>' +
+    (v?.days
+      ? '<p>Ø ' +
+        fmt(Math.round(v.free / v.days)) +
+        ' pro Tag · ' +
+        v.days +
+        ' Tage einschließlich heute</p>'
       : '') +
-    '<p>Der Monatssaldo umfasst nur gebuchte Umsätze ohne interne Umbuchungen. Erwartete Einnahmen sind nicht enthalten.</p>'
+    (v ? btn('settings', 'Zeitraum ändern', 'link') : '') +
+    '</section><section><h2>Im Detail</h2>' +
+    detail +
+    '</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je Kalendermonat ohne Umbuchungen</p><div class="monthTrail">' +
+    history +
+    '</div></section>'
   )
 }
-
 export function projection() {
   const data = projected(app.data, app.scope)
   if (data === app.data) app.scope = ''
@@ -314,7 +340,12 @@ function reviewPanel() {
         ? c.hits +
           ' von ' +
           c.due +
-          ' erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht.'
+          ' erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht.' +
+          (c.hits
+            ? ' Mittlere absolute Abweichung pro Treffer ' +
+              fmt(Math.round(c.amountError / c.hits)) +
+              '.'
+            : '')
         : 'Keine abschließend prüfbaren regelmäßigen Zahlungen.') +
       '</p><p>Rückrechnung mit heutigen Regeln, ' +
       c.days +
@@ -393,83 +424,12 @@ function summary(expanded = false) {
         '%"></i></span>'
       : '<small>' + missing + '</small>')
   if (!expanded) return btn('goto-Statistik', content, 'summaryCard')
-  const line = (label, items, planned = false) => {
-    const total = '<span>' + label + '</span><b>' + fmt(sum(items)) + '</b>'
-    if (!items.length) return '<div class="periodEmpty">' + total + '</div>'
-    return (
-      '<details class="periodBreakdown"><summary>' +
-      total +
-      icon('down') +
-      '</summary>' +
-      (planned ? paymentRows(items) : rows(items)) +
-      '</details>'
-    )
-  }
-  const breakdown = v
-    ? [
-        line(
-          'Gebuchte Einnahmen',
-          v.booked.filter((r) => r.amount > 0),
-        ),
-        line(
-          'Erwartete Einnahmen',
-          v.expected.filter((r) => r.amount > 0 && !r.overdue),
-          true,
-        ),
-        ...(v.expected.some((r) => r.amount > 0 && r.overdue)
-          ? [
-              line(
-                'Überfällige Einnahmen',
-                v.expected.filter((r) => r.amount > 0 && r.overdue),
-                true,
-              ),
-            ]
-          : []),
-        line(
-          'Gebuchte Ausgaben',
-          v.booked.filter((r) => r.amount < 0),
-        ),
-        line(
-          'Ausstehende Abbuchungen',
-          v.expected.filter((r) => r.amount < 0 && !r.overdue),
-          true,
-        ),
-        line(
-          'Überfällige Abbuchungen',
-          v.expected.filter((r) => r.amount < 0 && r.overdue),
-          true,
-        ),
-      ].join('')
-    : ''
   return (
     '<section><h2>' +
     title +
-    '</h2>' +
-    (v
-      ? '<p>' +
-        date(v.start) +
-        ' – ' +
-        date(v.days ? day(v.date, -1) : app.today) +
-        (until === 'Gehalt'
-          ? v.days
-            ? ' · bis zum erwarteten Gehalt'
-            : ' · Gehalt ausstehend'
-          : '') +
-        '</p>' +
-        breakdown +
-        '<div class="flex net">Verfügbar<strong>' +
-        fmt(v.free) +
-        '</strong></div>' +
-        (v.excluded.length
-          ? '<details class="periodBreakdown"><summary><span>Ausgeschlossene Termine</span><b>' +
-            v.excluded.length +
-            '</b>' +
-            icon('down') +
-            '</summary>' +
-            paymentRows(v.excluded) +
-            '</details>'
-          : '')
-      : '<p>' + missing + '</p>') +
+    '</h2><p>' +
+    missing +
+    '</p>' +
     btn('settings', 'Zeitraum ändern', 'link') +
     '</section>'
   )

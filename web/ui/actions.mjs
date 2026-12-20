@@ -29,8 +29,8 @@ import { clearFilters, edit, paymentDialog, inspectPair, openExpenses } from './
 
 function changeMonth(step) {
   app.monthOffset = Math.min(0, app.monthOffset + step)
-  app.detail = ''
-  render()
+  render('week')
+  $('.calendarNav')?.scrollIntoView({ block: 'nearest' })
 }
 function changeWeek(step) {
   app.calendarPage += step
@@ -56,7 +56,6 @@ function openModelReview() {
 function openPage(name) {
   if (name === 'Statistik') {
     app.monthOffset = 0
-    app.detail = ''
   } else if (name === 'Prognose') {
     app.scope = ''
     app.mode = 'real'
@@ -237,10 +236,10 @@ const actionsWithArgument = {
     showTransactions()
   },
   payment: paymentDialog,
-  detail(index) {
-    app.detail = app.detail === index ? '' : index
-    render()
+  historyMonth(index) {
+    changeMonth(-Number(index))
   },
+
   expense: (index) => openExpenses(+index),
   mode(name) {
     app.mode = name

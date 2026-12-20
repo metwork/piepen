@@ -90,7 +90,7 @@ export const app = {
   contractOrder: 'interval',
   contractFilter: 'all',
   monthOffset: 0,
-  detail: '',
+  merchantFilter: '',
   mode: 'real',
   calendarPage: 0,
   accountFilter: '',

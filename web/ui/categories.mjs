@@ -40,6 +40,10 @@ export function shopBadge(name, brand) {
 }
 
 export function shopTitle(r) {
+  if (!r.transfer && r.amount < 0 && !app.data.plans?.[r.id]?.title) {
+    if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name)) return 'Kontoführung'
+    if (/^paypal/i.test(r.name) && /apple services/i.test(r.note || '')) return 'Apple Services'
+  }
   const shop = findShop(r, app.data)
   if (r.transfer || app.data.plans?.[r.id]?.title || r.amount >= 0) return r.name
   return shop?.name || paymentTitle(r.name)
