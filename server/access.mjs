@@ -171,7 +171,7 @@ export function access(db, origin, code, now = Date.now) {
     const second = totp()
     const counter = second && checkTotp(second.secret, appCode, now(), second.last)
     if (!(await verifyPassword(given, stored)) || (second && counter === null))
-      reject(second ? 'Passwort oder Code aus der App ist falsch.' : 'Das Passwort ist falsch.')
+      reject(second ? 'Passwort oder Zwei-Faktor-Code ist falsch.' : 'Das Passwort ist falsch.')
     if (second) db.put('totp', { ...second, last: counter })
     failures = 0
   }
@@ -275,7 +275,7 @@ export function access(db, origin, code, now = Date.now) {
         if (!pending || now() - pending.created > 15 * 60000)
           throw new AccessError('Bitte die Einrichtung neu starten.', 400)
         const counter = checkTotp(pending.secret, args.code, now())
-        if (counter === null) throw new AccessError('Der Code aus der App stimmt nicht.', 400)
+        if (counter === null) throw new AccessError('Der Zwei-Faktor-Code stimmt nicht.', 400)
         db.put('totp', { secret: pending.secret, last: counter })
         db.put('totpPending', null)
         return { ok: true }

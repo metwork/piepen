@@ -195,7 +195,7 @@ test('Password sign-in with an app code, remembered devices and the device list'
   assert.equal((await call(auth, 'session')).totp, true)
   await assert.rejects(
     call(auth, 'password-login', { password: 'ein 1anges Passwort!' }),
-    /Code aus der App ist falsch/,
+    /Zwei-Faktor-Code ist falsch/,
   )
   // The code used for the setup cannot be used again.
   await assert.rejects(

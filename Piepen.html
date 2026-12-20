@@ -6693,7 +6693,7 @@ function showLogin() {
     "",
     'type="password" required autofocus autocomplete="current-password"'
   ) + (app.totp ? field(
-    "Code aus der App",
+    "Zwei-Faktor-Code",
     "totp",
     "",
     'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"'
@@ -7287,13 +7287,13 @@ async function manageAccess() {
       "setPassword",
       password ? "Passwort ändern" : "Passwort festlegen",
       password ? "" : "primary"
-    ) + '</div><div class="prefPart"><h3>Zwei-Faktor-App</h3><p>' + (!password ? "Verfügbar, sobald ein Passwort festgelegt ist." : totp ? "Aktiv. Bei der Anmeldung brauchst du zusätzlich den Code aus deiner Authenticator-App." : "Zusätzlich zum Passwort ein 6-stelliger Code aus einer App wie Aegis, 2FAS oder Google Authenticator. Empfohlen, wenn Piepen aus dem Internet erreichbar ist.") + "</p>" + (password ? totp ? btn("totpOff", "Abschalten", "danger") : btn("totpSetup", "Einrichten", "primary") : "") + '</div><div class="prefPart"><h3>Angemeldete Geräte</h3>' + devices.map(
+    ) + '</div><div class="prefPart"><h3>Zwei-Faktor-App</h3><p>' + (!password ? "Verfügbar, sobald ein Passwort festgelegt ist." : totp ? "Aktiv. Bei der Anmeldung brauchst du zusätzlich den Zwei-Faktor-Code aus deiner Authenticator-App." : "Zusätzlich zum Passwort ein 6-stelliger Code aus einer App wie Aegis, 2FAS oder Google Authenticator. Empfohlen, wenn Piepen aus dem Internet erreichbar ist.") + "</p>" + (password ? totp ? btn("totpOff", "Abschalten", "danger") : btn("totpSetup", "Einrichten", "primary") : "") + '</div><div class="prefPart"><h3>Angemeldete Geräte</h3>' + devices.map(
       (d, i) => btn(
         "device-" + i,
         "<span>" + esc(d.device) + (d.current ? " · dieses Gerät" : "") + "<small>Zuletzt aktiv: " + seen(d.seen) + " · " + (d.remember ? "Angemeldet bis " + when(d.until) : "Abmeldung um " + seen(d.until)) + "</small></span><b>Abmelden</b>",
         "row acct"
       )
-    ).join("") + '</div><div class="prefPart"><h3>Zugangscode</h3><label class="check"><input type="checkbox" id="codeLogin" ' + (codeLogin ? "checked" : "") + (otherSignIn ? "" : " disabled") + ">Anmeldung mit Zugangscode erlauben</label><p>" + (otherSignIn ? "Der Zugangscode ist FM_TOKEN aus der Serverkonfiguration und dient als Notfallzugang. Ohne ihn kommst du nur mit deinem Passwort hinein. Hast du es vergessen, ersetze FM_TOKEN und starte den Server neu." : "Abschalten ist möglich, sobald ein Passwort festgelegt ist.") + '</p></div><details class="prefPart passkeyPart"' + (passkeys.length ? " open" : "") + "><summary><h3>Passkeys (optional)</h3>" + icon("down") + "</summary>" + passkeys.map(
+    ).join("") + '</div><div class="prefPart"><h3>Zugangscode</h3><label class="check"><input type="checkbox" id="codeLogin" ' + (codeLogin ? "checked" : "") + (otherSignIn ? "" : " disabled") + ">Anmeldung mit Zugangscode erlauben</label><p>" + (otherSignIn ? "Der Zugangscode ist FM_TOKEN aus der Serverkonfiguration. " + (codeLogin ? totp ? "<b>Er umgeht die Zwei-Faktor-App.</b> Schalte ihn ab, sobald die Anmeldung mit Passwort und Zwei-Faktor-Code auf deinen Geräten klappt. " : "Schalte ihn ab, sobald die Anmeldung mit Passwort auf deinen Geräten klappt. " : "Er ist abgeschaltet. ") + "Hast du dein Passwort vergessen, ersetze FM_TOKEN in der Serverkonfiguration und starte den Server neu. Dann ist er wieder erlaubt." : "Abschalten ist möglich, sobald ein Passwort festgelegt ist.") + '</p></div><details class="prefPart passkeyPart"' + (passkeys.length ? " open" : "") + "><summary><h3>Passkeys (optional)</h3>" + icon("down") + "</summary>" + passkeys.map(
       (p, i) => btn(
         "passkey-" + i,
         "<span>" + esc(title(p, i)) + "<small>Hinzugefügt: " + when(p.created) + " · Zuletzt verwendet: " + when(p.lastUsed) + "</small></span><b>Entfernen</b>",
@@ -7347,7 +7347,7 @@ async function manageAccess() {
         "Zwei-Faktor-App einrichten",
         // The server builds the SVG from the otpauth link only, so it holds no user text.
         '<ol class="totpSteps"><li>Scanne den QR-Code mit deiner Authenticator-App.<div class="totpQr">' + qr + '</div>Auf dem Handy selbst öffnet dieser Link die App direkt: <a href="' + esc(uri) + '">In der App öffnen</a></li><li>Oder gib den Schlüssel von Hand ein:<code class="totpSecret">' + esc(secret.match(/.{1,4}/g).join(" ")) + "</code></li><li>Gib zur Bestätigung den angezeigten Code ein.</li></ol>" + field(
-          "Code aus der App",
+          "Zwei-Faktor-Code",
           "code",
           "",
           'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"'

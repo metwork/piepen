@@ -319,7 +319,7 @@ export async function manageAccess() {
       (!password
         ? 'Verfügbar, sobald ein Passwort festgelegt ist.'
         : totp
-          ? 'Aktiv. Bei der Anmeldung brauchst du zusätzlich den Code aus deiner Authenticator-App.'
+          ? 'Aktiv. Bei der Anmeldung brauchst du zusätzlich den Zwei-Faktor-Code aus deiner Authenticator-App.'
           : 'Zusätzlich zum Passwort ein 6-stelliger Code aus einer App wie Aegis, 2FAS oder Google Authenticator. Empfohlen, wenn Piepen aus dem Internet erreichbar ist.') +
       '</p>' +
       (password
@@ -353,7 +353,13 @@ export async function manageAccess() {
       '>Anmeldung mit Zugangscode erlauben</label>' +
       '<p>' +
       (otherSignIn
-        ? 'Der Zugangscode ist FM_TOKEN aus der Serverkonfiguration und dient als Notfallzugang. Ohne ihn kommst du nur mit deinem Passwort hinein. Hast du es vergessen, ersetze FM_TOKEN und starte den Server neu.'
+        ? 'Der Zugangscode ist FM_TOKEN aus der Serverkonfiguration. ' +
+          (codeLogin
+            ? totp
+              ? '<b>Er umgeht die Zwei-Faktor-App.</b> Schalte ihn ab, sobald die Anmeldung mit Passwort und Zwei-Faktor-Code auf deinen Geräten klappt. '
+              : 'Schalte ihn ab, sobald die Anmeldung mit Passwort auf deinen Geräten klappt. '
+            : 'Er ist abgeschaltet. ') +
+          'Hast du dein Passwort vergessen, ersetze FM_TOKEN in der Serverkonfiguration und starte den Server neu. Dann ist er wieder erlaubt.'
         : 'Abschalten ist möglich, sobald ein Passwort festgelegt ist.') +
       '</p></div>' +
       '<details class="prefPart passkeyPart"' +
@@ -446,7 +452,7 @@ export async function manageAccess() {
           esc(secret.match(/.{1,4}/g).join(' ')) +
           '</code></li><li>Gib zur Bestätigung den angezeigten Code ein.</li></ol>' +
           field(
-            'Code aus der App',
+            'Zwei-Faktor-Code',
             'code',
             '',
             'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"',

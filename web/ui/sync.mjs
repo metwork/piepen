@@ -188,7 +188,7 @@ export function showLogin() {
         ) +
         (app.totp
           ? field(
-              'Code aus der App',
+              'Zwei-Faktor-Code',
               'totp',
               '',
               'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"',
