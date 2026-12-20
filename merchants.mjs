@@ -113,3 +113,9 @@ const mccGroups={
 }
 const merchantCodes=new Map(Object.entries(mccGroups).flatMap(([cat,codes])=>codes.split(' ').map(code=>[code,cat])))
 export function mccCategory(code){return merchantCodes.get(String(code))}
+
+export function paymentTitle(name){
+ const stripped=name.replace(/^(?:(?:visa|mastercard)\s+)?(?:sumup|paypal|stripe)\s*\*+\s*/i,'').trim()
+ if(!stripped||stripped===name)return name
+ return stripped===stripped.toUpperCase()?stripped.replace(/\p{L}{3,}/gu,w=>w[0]+w.slice(1).toLowerCase()):stripped
+}

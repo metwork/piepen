@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {shopIndex,changeShop,findShop,removeShop} from './merchants.mjs'
+import {paymentTitle,shopIndex,changeShop,findShop,removeShop} from './merchants.mjs'
 import {category,categoryInfo,learn,prepare,applyBank,changeLabel,labelNames,cycleKey} from './engine.mjs'
 import {brandLogos} from './logos.mjs'
 
@@ -87,4 +87,16 @@ test('Renamed built-ins preserve user decisions and bank refresh preserves merch
  changeLabel(s,'Test','Eigene',{parent:''})
  applyBank(s,[{id:'bank',updated:'2026-03-15',balance:0,rows:[{...debit('Muster'),bankId:'1'}]}])
  assert.equal(category(s.rows.at(-1),s),'Eigene')
+})
+
+test('Shortened food stand descriptors work without weakening short-word matching',()=>{
+ const s=state()
+ const r=debit('VISA SUMUP *TEST ASIA IMBIS','NR XXXX KAUFUMSATZ Apple Pay')
+ assert.equal(categoryInfo(r,s).match,'IMBIS')
+ assert.equal(category({...r,ml:{cat:'Shopping',score:.99}},s),'Restaurants')
+ assert.equal(category(debit('Kartenzahlung','Asia-Imbis'),s),'Restaurants')
+ assert.equal(category(debit('SUMUP *SIMBIS'),s),'Sonstiges')
+ assert.equal(category({...r,cat:'Lebensmittel'},s),'Lebensmittel')
+ assert.equal(paymentTitle(r.name),'Test Asia Imbis')
+ assert.equal(paymentTitle('VISA SUMUP *'),'VISA SUMUP *')
 })

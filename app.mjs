@@ -1,5 +1,5 @@
 import {brandLogos} from './logos.mjs'
-import {findShop,shopIndex,normalizeShop,changeShop,removeShop} from './merchants.mjs'
+import {paymentTitle,findShop,shopIndex,normalizeShop,changeShop,removeShop} from './merchants.mjs'
 import {trainingStats,needsReview,correctionLimit,trainClassifier,installClassifier,needsDailyTraining,updateTraining} from './classifier.mjs'
 import {modelThreshold,categoryInfo,monthlyGroups,expenseGroups,historyRanges,setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,iso,day,month,category,rules,sum,contracts,forecast,cents} from './engine.mjs'
 const $=q=>document.querySelector(q),dialog=$('dialog')
@@ -215,7 +215,8 @@ function shopBadge(name,brand){
 }
 function shopTitle(r){
  const shop=findShop(r,s)
- return shop&&!r.transfer&&!s.plans?.[r.id]?.title&&r.amount<0?shop.name:r.name
+ if(r.transfer||s.plans?.[r.id]?.title||r.amount>=0)return r.name
+ return shop?.name||paymentTitle(r.name)
 }
 function shopLine(r){
  const name=shopTitle(r)
@@ -725,13 +726,26 @@ function edit(i){
  const automatic=r.cat?category({...r,cat:''},s):info.cat
  const proposal=info.suggestion||info.cat
  const confirm=!r.cat&&!r.transfer&&s.mlEnabled!==false&&!['Sonstiges','Einnahmen','Gehalt','Erstattungen'].includes(proposal)
- modal('Buchung bearbeiten',(shopTitle(r)!==r.name?'<strong>'+esc(shopTitle(r))+'</strong>':'')+'<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+date(r.date,{dateStyle:'medium'})+' · '+esc(account(r.account).name)+'<br>'+esc(r.note||'')+'</p>'+
- '<div class="assignedCategory"><small>Zugeordnete Kategorie</small><strong>'+esc(assigned)+'</strong><small>'+categoryHint(r)+'</small></div>'+
- '<label>Kategorie ändern'+pick('cat',{'':labelText(automatic)+' (automatisch)',...options},r.cat||'')+'</label>'+
- (confirm?btn('acceptCategory','„'+esc(proposal)+'“ übernehmen','acceptCategory'):'')+
- '<label class="check"><input type="checkbox" name="remember" '+(r.noTraining?'':'checked')+'>Aus Kategorieänderung für diesen Partner lernen</label>'+
- '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
- (s.plans[k]?.source?btn('plan-'+active.indexOf(c),'Vertrag bearbeiten'):'<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'),
+ const title=shopTitle(r)
+ const brand=r.amount<0&&!r.transfer&&findShop(r,s)?.brand
+ const header='<div class="txSummary">'+shopBadge(title,brand)+
+  '<div><strong>'+esc(title)+'</strong><small>'+date(r.date,{day:'numeric',month:'short',year:'numeric'})+' · '+esc(account(r.account).name)+'</small></div>'+
+  '<b class="'+(r.amount>0?'green':'')+'">'+(hidden?fmt(r.amount):signed(r.amount))+'</b></div>'
+ const details='<details class="txBank"><summary>'+icon('list')+'Bankdaten & Verwendungszweck'+icon('down')+'</summary>'+
+  '<dl><dt>Originalname</dt><dd>'+esc(r.name)+'</dd>'+
+  (r.note?'<dt>Verwendungszweck</dt><dd>'+esc(r.note)+'</dd>':'')+
+  (r.mcc?'<dt>Händlercode (MCC)</dt><dd>'+esc(r.mcc)+'</dd>':'')+'</dl></details>'
+ const categoryPanel='<div class="txCategory"><label for="cat"><span>Zugeordnete Kategorie</span>'+
+  '<strong id="txAssigned">'+esc(assigned)+'</strong>'+icon('down')+
+  pick('cat',{'':labelText(automatic)+' (automatisch)',...options},r.cat||'')+'</label>'+
+  '<div class="txHint"><small id="txSource" aria-live="polite">'+categoryHint(r)+'</small>'+
+  (confirm?btn('acceptCategory',info.suggestion?'Vorschlag übernehmen':'Bestätigen','acceptCategory'):'')+'</div></div>'
+ const toggle=(name,on,text)=>'<label class="check txToggle">'+text+'<input type="checkbox" name="'+name+'" '+(on?'checked':'')+'></label>'
+ const contract=s.plans[k]?.source?btn('plan-'+active.indexOf(c),icon('Verträge')+'Vertrag bearbeiten'):
+  '<label class="txContract"><span>'+icon('Verträge')+'Vertrag</span>'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'
+ modal('Buchung bearbeiten',header+details+categoryPanel+
+  '<div class="txOptions">'+toggle('remember',!r.noTraining,'Für diesen Zahlungspartner lernen')+
+  toggle('noTransfer',r.noTransfer,'Automatische Umbuchung ausschließen')+contract+'</div>',
  f=>{
  const item={...r}
  item.cat=f.cat
@@ -751,6 +765,12 @@ function edit(i){
  s.rows[i]=item
  save('Buchung gespeichert')
  })
+ $('#cat').onchange=({target})=>{
+  const changed=target.value!==(r.cat||'')
+  $('#txAssigned').textContent=options[target.value||automatic]||labelText(target.value||automatic)
+  $('#txSource').innerHTML=changed?(target.value?'Manuell ausgewählt':'Automatische Zuordnung'):categoryHint(r)
+  if(confirm)$('[data-act=acceptCategory]').hidden=changed
+ }
  if(confirm)$('[data-act=acceptCategory]').onclick=()=>{
   $('#cat').value=proposal
   dialog.querySelector('form').requestSubmit()
