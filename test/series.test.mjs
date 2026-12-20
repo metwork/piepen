@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   prepare,
+  month,
   contracts,
   available,
   applyBank,
@@ -54,6 +55,17 @@ test('Parallel deposits, two identical subscriptions and a changed processor nam
   assert.equal(a.expected.length, 5)
   assert.equal(forecast(s, today, 11, 'fixed').points.at(-1).balance, a.incoming - a.fixed)
   assert.equal(new Set(paymentContracts(s, today).flatMap((c) => c.rows)).size, s.rows.length)
+})
+test('Two higher deposits do not reset payroll to an older salary level', () => {
+  const s = state()
+  const amounts = [1800, 1900, 1900, 1900, 2100, 2100, 2100, 2800, 2800, 2800, 3900, 3500]
+  s.rows = amounts.map((n, i) => ({
+    ...row('Employer', n * 100, '01-01', 'Gehalt'),
+    date: month('2025-12-31', i, 31),
+  }))
+  assert.equal(contracts(s, today)[0].amount, 280000)
+  assert.equal(available(s, today).incoming, 280000)
+  assert.equal(forecast(s, today, 11, 'fixed').points.at(-1).balance, 280000)
 })
 test('Base salary, persistent raise and explicit override', () => {
   const s = state()

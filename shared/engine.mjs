@@ -652,9 +652,15 @@ export function contractGroups(s, today) {
 }
 function salaryEstimate(rows) {
   const values = rows.slice(0, 12).map((r) => r.amount)
-  const recent = values.slice(0, 3)
-  if (recent.length === 3 && recent.every((x) => Math.abs(x - values[0]) <= values[0] * 0.015))
-    return values[0]
+  // Up to two higher deposits may include bonuses. Never skip a lower paycheck.
+  for (let i = 0; i <= 2 && i + 3 <= values.length; i++) {
+    const base = values[i]
+    if (
+      values.slice(0, i).every((x) => x > base) &&
+      values.slice(i, i + 3).every((x) => Math.abs(x - base) <= base * 0.015)
+    )
+      return base
+  }
   const counts = new Map()
   for (const v of values) counts.set(v, (counts.get(v) || 0) + 1)
   const [mode, count] = [...counts].sort((a, b) => b[1] - a[1])[0]
