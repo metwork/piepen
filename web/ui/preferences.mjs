@@ -6,6 +6,8 @@ const systemDark = matchMedia('(prefers-color-scheme: dark)')
 function applyTheme() {
   const dark = app.theme === 'dark' || (app.theme === 'auto' && systemDark.matches)
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  // Colors the status bar of the installed app like the header.
+  document.querySelector('meta[name=theme-color]').content = dark ? '#1c1e20' : '#0d3534'
 }
 
 export function setTheme(theme) {

@@ -37,6 +37,11 @@ header img,
   --mark-in: #08775a;
   --mark-out: #c45441;
   --mark-low: #67469c;
+  --chrome: #0d3534;
+  --chrome-line: #19483d;
+  --hero: #103e36;
+  --hero-hover: #154c42;
+  --icon: #126354;
   --cat-home: #0b7f63;
   --cat-daily: #e3a51e;
   --cat-leisure: #b8442c;
@@ -47,20 +52,20 @@ header img,
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0f1c1a;
-  --card: #172825;
-  --raised: #35534a;
-  --text: #e6efe9;
-  --dim: #a3b5ac;
-  --accent: #74cfb4;
-  --fill: #1f7a67;
-  --fill-hover: #186353;
-  --soft: #20362f;
-  --border: #2b3f3a;
-  --line: #3d534c;
-  --off: #4a5f57;
-  --badge: #3b3420;
-  --warm: #43291f;
+  --bg: #121314;
+  --card: #1c1e20;
+  --raised: #3d4145;
+  --text: #ececea;
+  --dim: #a6aaae;
+  --accent: #8fcdb9;
+  --fill: #23765f;
+  --fill-hover: #1c6350;
+  --soft: #282b2e;
+  --border: #2e3134;
+  --line: #45494d;
+  --off: #5a5f64;
+  --badge: #2d3033;
+  --warm: #2d3033;
   --rise: #f0a463;
   --green: #4fd1a5;
   --negative: #ff9088;
@@ -77,11 +82,16 @@ header img,
   --cat-finance: #8f58c8;
   --cat-income: #7fb54a;
   --cat-other: #8d9c95;
+  --chrome: #1c1e20;
+  --chrome-line: #34373a;
+  --hero: #25282b;
+  --hero-hover: #2d3033;
+  --icon: #d0d3d6;
 }
 /* Avoids a bright flash before the script applies the chosen theme. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    background: #0f1c1a;
+    background: #121314;
   }
 }
 body,
@@ -401,7 +411,7 @@ output {
   width: 39px;
   height: 39px;
   background: var(--badge);
-  color: var(--accent);
+  color: var(--icon);
   border-radius: 12px;
 }
 .stats .in {
@@ -736,7 +746,7 @@ form .link {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 20px;
-  background: #0d3534;
+  background: var(--chrome);
   border-color: #0d3534;
   padding: 17px 24px;
 }
@@ -836,7 +846,7 @@ section p {
 
 header,
 nav {
-  background: #0d3534;
+  background: var(--chrome);
 }
 header a,
 nav button,
@@ -890,7 +900,7 @@ header img {
 }
 @media (max-width: 920px) {
   nav {
-    border-color: #19483d;
+    border-color: var(--chrome-line);
   }
 }
 @media (max-width: 620px) {
@@ -981,7 +991,7 @@ dialog .acct span {
 }
 .segments button:is([aria-pressed='true'], [aria-current]) {
   background: var(--raised);
-  color: var(--accent);
+  color: var(--icon);
   box-shadow: 0 1px 5px #18393322;
 }
 .graph {
@@ -1383,7 +1393,7 @@ button[data-act='sync']:disabled {
 .head .gear {
   grid-column: 1;
   grid-row: 1/3;
-  background: #0d3534;
+  background: var(--chrome);
   color: #fff8e9;
   border-radius: 50%;
   margin-right: 12px;
@@ -1404,7 +1414,7 @@ aside {
   height: auto;
   padding: 21px 24px;
   text-align: left;
-  background: #103e36;
+  background: var(--hero);
   color: white;
   border: 0;
   border-radius: 18px;
@@ -1412,7 +1422,7 @@ aside {
   white-space: normal;
 }
 .summaryCard:hover {
-  background: #154c42;
+  background: var(--hero-hover);
   color: white;
 }
 .summaryCard .flex span,
@@ -1494,7 +1504,7 @@ aside {
   height: 36px;
   border-radius: 10px;
   background: var(--badge);
-  color: var(--accent);
+  color: var(--icon);
 }
 .badge svg {
   margin: 0;
@@ -1570,7 +1580,7 @@ aside {
     bottom: calc(10px + env(safe-area-inset-bottom));
     padding: 5px;
     border-radius: 42px;
-    border: 1px solid #19483d;
+    border: 1px solid var(--chrome-line);
     box-shadow: 0 5px 22px #0003;
   }
   nav button {
@@ -1724,7 +1734,7 @@ aside {
 }
 
 dialog .gear {
-  color: var(--accent);
+  color: var(--icon);
   flex: none;
 }
 dialog .gear:hover {
@@ -1749,7 +1759,7 @@ dialog [role='alert']:empty,
   margin: 0 0 7px;
   font-size: 13px;
   font-weight: 650;
-  color: var(--accent);
+  color: var(--icon);
 }
 .prefGroup > div {
   border: 1px solid var(--border);
@@ -1773,7 +1783,7 @@ dialog [role='alert']:empty,
 }
 .prefRow svg {
   flex: none;
-  color: var(--accent);
+  color: var(--icon);
 }
 .prefRow svg:last-child {
   width: 15px;
@@ -1893,7 +1903,7 @@ dialog details summary {
 .logo.initials {
   font-size: 15px;
   background: var(--soft);
-  color: var(--accent);
+  color: var(--icon);
 }
 .shopList {
   max-height: 46dvh;
@@ -2276,5 +2286,19 @@ dialog {
   .filters.open {
     display: grid;
     gap: 8px;
+  }
+}
+/* The dark theme stays neutral. Green only marks links, main buttons and income. */
+:root[data-theme='dark'] {
+  dialog::backdrop {
+    background: #0009;
+  }
+  .demo {
+    background: #34373a;
+    color: var(--text);
+  }
+  .txCategory strong,
+  .txBank summary {
+    color: var(--text);
   }
 }
