@@ -68,6 +68,11 @@ function euro(v) {
   if (v?.currency !== 'EUR') throw Error('Not in EUR')
   return cents(v.amount)
 }
+// A one-time import can ask for everything the bank offers. Enable Banking then searches
+// for the longest period itself, possibly with several requests to the bank.
+export const longest = 'max'
+export const validBackfill = (range) =>
+  range === longest || (typeof range === 'string' && Object.hasOwn(historyRanges, range))
 export function historyStart(today, range) {
   if (typeof range !== 'string' || !Object.hasOwn(historyRanges, range))
     throw Error('Invalid range')
@@ -98,8 +103,10 @@ function bankIds(stored, transactions) {
   }
 }
 export async function download(api, a, old, today, range = '1y', historical = false) {
-  const from =
-    old?.updated && !historical
+  const all = historical && range === longest
+  const from = all
+    ? null
+    : old?.updated && !historical
       ? day((old.syncThrough || old.updated).slice(0, 10), -14)
       : historyStart(today, range)
   const url = '/accounts/' + encodeURIComponent(a.uid)
@@ -111,7 +118,7 @@ export async function download(api, a, old, today, range = '1y', historical = fa
   const balance = euro(bal.balance_amount)
   // A short manual request must not create a gap after a long offline period.
   const prior = (old?.syncThrough || old?.updated)?.slice(0, 10)
-  const syncThrough = historical && prior && prior < from ? prior : today
+  const syncThrough = historical && prior && from && prior < from ? prior : today
   const rows = new Map((old?.rows || []).map((r) => [r.bankId, r]))
   const transactions = [],
     reservations = [],
@@ -119,9 +126,10 @@ export async function download(api, a, old, today, range = '1y', historical = fa
   let cursor
   do {
     // An upper date bound can exclude authorizations with a future value date.
-    const q = new URLSearchParams({ date_from: from })
+    const q = new URLSearchParams(all ? { strategy: 'longest' } : { date_from: from })
     if (historical) {
-      q.set('date_to', today)
+      // Enable Banking ignores date_to with the longest strategy.
+      if (!all) q.set('date_to', today)
       q.set('transaction_status', 'BOOK')
     }
     if (cursor) q.set('continuation_key', cursor)
@@ -170,9 +178,11 @@ export async function download(api, a, old, today, range = '1y', historical = fa
       ...(/^\d{4}$/.test(mcc) ? { mcc } : {}),
     }
   }
+  let delivered = null
   for (const t of transactions) {
     const row = normalize(t)
     rows.set(row.bankId, row)
+    if (!delivered || row.date < delivered) delivered = row.date
   }
   // Replace only after a complete fetch. Unreferenced identical holds may be distinct purchases.
   const pending = [],
@@ -215,6 +225,8 @@ export async function download(api, a, old, today, range = '1y', historical = fa
     balanceType: bal.balance_type,
     rows: [...rows.values()],
     updated,
+    // What the last one-time import asked for and how far back the bank actually went.
+    history: historical ? { requested: from, delivered, checked: updated } : old?.history,
   }
 }
 const hour = 3600000
@@ -367,8 +379,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     sync: (force = false, failedOnly = false) => exclusive(() => refresh(force, failedOnly)),
     backfill: (id, range) =>
       exclusive(async () => {
-        if (typeof range !== 'string' || !Object.hasOwn(historyRanges, range))
-          throw Error('Invalid range')
+        if (!validBackfill(range)) throw Error('Invalid range')
         const link = data.links.find((l) => l.accounts.some((a) => a.id === id))
         if (!link) throw Error('not connected')
         if (!(Date.parse(link.until) > Date.now())) throw Error('consent expired')
@@ -399,7 +410,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
           throw e
         }
         const earliest = fresh.rows.reduce((d, r) => (!d || r.date < d ? r.date : d), null)
-        return { added: fresh.rows.length - baseline.rows.length, earliest }
+        return { added: fresh.rows.length - baseline.rows.length, earliest, history: fresh.history }
       }),
     snapshot: () => ({
       accounts: data.accounts,
@@ -412,7 +423,11 @@ export function banking(api, store, redirect, getRange = () => '1y') {
           until,
           error,
           skipped,
-          accounts: accounts.map(({ id, name }) => ({ id, name })),
+          accounts: accounts.map(({ id, name }) => ({
+            id,
+            name,
+            history: data.accounts.find((x) => x.id === id)?.history,
+          })),
         }
       }),
       busy,

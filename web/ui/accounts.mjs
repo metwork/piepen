@@ -1,4 +1,4 @@
-import { historyRanges } from '../../shared/engine.mjs'
+import { day, historyRanges } from '../../shared/engine.mjs'
 import { $, backToSettings, btn, date, esc, field, fmt, icon, modal, notice, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { api, loadBank, save } from './sync.mjs'
@@ -518,7 +518,10 @@ export function bankSettings() {
     ? '<label>Konto zum Nachladen' +
       pick('historyAccount', names, linked[0].id) +
       '</label>' +
-      '<p id="oldest"></p><p>Einmaliger Abruf für dieses Konto mit dem oben gewählten Zeitraum. Der gespeicherte Standard bleibt dabei unverändert.</p>' +
+      '<label>Zeitraum zum Nachladen' +
+      pick('backfillRange', { max: 'So weit wie möglich', ...historyRanges }, 'max') +
+      '</label>' +
+      '<p id="oldest"></p><p>Einmaliger Abruf für dieses Konto. Bei „So weit wie möglich“ sucht Enable Banking den längsten Zeitraum, den die Bank anbietet. Der gespeicherte Standard bleibt unverändert.</p>' +
       btn('backfill', 'Historische Buchungen nachladen') +
       '<p id="historyResult" aria-live="polite"></p>'
     : '<p>' +
@@ -529,7 +532,7 @@ export function bankSettings() {
   modal(
     'Bankabruf',
     backToSettings() +
-      '<label>Abrufzeitraum' +
+      '<label>Zeitraum beim ersten Abruf' +
       select +
       '</label><p>' +
       info +
@@ -547,6 +550,7 @@ export function bankSettings() {
   const form = $('dialog form')
   const range = form.elements.historyRange
   const accountSelect = form.elements.historyAccount
+  const backfillRange = form.elements.backfillRange
   const hint = form.querySelector('#historyResult')
   const error = form.querySelector('[role=alert]')
   async function run(work) {
@@ -576,32 +580,62 @@ export function bankSettings() {
           'Gespeichert · Erstabruf neuer Konten · ' + historyRanges[app.historyRange]
       })
   if (!accountSelect) return
+  const medium = (d) => date(d, { dateStyle: 'medium' })
+  // How far back the bank went in the last one-time import of this account.
+  function bankReach(history) {
+    if (!history?.checked) return ''
+    const checked = ' (Abruf vom ' + medium(history.checked.slice(0, 10)) + ')'
+    if (!history.delivered)
+      return 'Die Bank hat beim letzten Nachladen keine Buchungen geliefert' + checked + '.'
+    if (!history.requested)
+      return 'Die Bank liefert Umsätze ab ' + medium(history.delivered) + checked + '.'
+    // A few days of slack: the first booking rarely falls exactly on the requested date.
+    return history.delivered > day(history.requested, 7)
+      ? 'Angefragt ab ' +
+          medium(history.requested) +
+          ', die Bank lieferte aber erst ab ' +
+          medium(history.delivered) +
+          checked +
+          '.'
+      : 'Die Bank lieferte den ganzen angefragten Zeitraum ab ' +
+          medium(history.requested) +
+          checked +
+          '.'
+  }
   function showEarliest() {
     const oldest = app.demo
       ? null
       : app.data.rows.findLast((r) => r.account === accountSelect.value)
-    form.querySelector('#oldest').textContent = oldest
-      ? 'Älteste gespeicherte Buchung · ' + date(oldest.date, { dateStyle: 'medium' })
-      : 'Noch keine Buchungen gespeichert.'
+    const history = app.links
+      .flatMap((link) => link.accounts || [])
+      .find((a) => a.id === accountSelect.value)?.history
+    form.querySelector('#oldest').textContent =
+      (oldest
+        ? 'Älteste gespeicherte Buchung · ' + medium(oldest.date)
+        : 'Noch keine Buchungen gespeichert.') + (history ? ' ' + bankReach(history) : '')
     hint.textContent = ''
   }
   showEarliest()
   accountSelect.onchange = showEarliest
-  range.onchange = () => {
+  backfillRange.onchange = () => {
     hint.textContent = ''
   }
   form.querySelector('[data-act=backfill]').onclick = () =>
     run(async () => {
       hint.textContent = 'Historische Buchungen werden abgerufen …'
-      const result = await loadBank('backfill', { id: accountSelect.value, range: range.value })
+      const result = await loadBank('backfill', {
+        id: accountSelect.value,
+        range: backfillRange.value,
+      })
       if (!result || !app.token) return
       showEarliest()
       hint.textContent =
-        result.added === 0
+        (result.added === 0
           ? 'Keine neuen Buchungen geliefert.'
           : result.added === 1
             ? 'Eine neue Buchung übernommen.'
-            : result.added + ' neue Buchungen übernommen.'
+            : result.added + ' neue Buchungen übernommen.') +
+        (result.history ? ' ' + bankReach(result.history) : '')
     })
 }
 

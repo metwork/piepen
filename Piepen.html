@@ -7113,14 +7113,15 @@ function bankSettings() {
   );
   const select = pick("historyRange", historyRanges, app.historyRange);
   const info = "Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.";
-  const reload = linked.length ? "<label>Konto zum Nachladen" + pick("historyAccount", names, linked[0].id) + '</label><p id="oldest"></p><p>Einmaliger Abruf für dieses Konto mit dem oben gewählten Zeitraum. Der gespeicherte Standard bleibt dabei unverändert.</p>' + btn("backfill", "Historische Buchungen nachladen") + '<p id="historyResult" aria-live="polite"></p>' : "<p>" + (app.bankReady ? "Verbinde zuerst eine Bank unter Konten." : "Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.") + "</p>";
+  const reload = linked.length ? "<label>Konto zum Nachladen" + pick("historyAccount", names, linked[0].id) + "</label><label>Zeitraum zum Nachladen" + pick("backfillRange", { max: "So weit wie möglich", ...historyRanges }, "max") + '</label><p id="oldest"></p><p>Einmaliger Abruf für dieses Konto. Bei „So weit wie möglich“ sucht Enable Banking den längsten Zeitraum, den die Bank anbietet. Der gespeicherte Standard bleibt unverändert.</p>' + btn("backfill", "Historische Buchungen nachladen") + '<p id="historyResult" aria-live="polite"></p>' : "<p>" + (app.bankReady ? "Verbinde zuerst eine Bank unter Konten." : "Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.") + "</p>";
   modal(
     "Bankabruf",
-    backToSettings() + "<label>Abrufzeitraum" + select + "</label><p>" + info + "</p>" + (app.managed ? btn("saveRange", "Als Standard speichern", "primary") + '<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · ' + historyRanges[app.historyRange] + "</p>" : "<p>Speichern ist nur im Serverbetrieb verfügbar.</p>") + "<hr>" + reload + btn("goto-konten", "Zu den Konten", "link")
+    backToSettings() + "<label>Zeitraum beim ersten Abruf" + select + "</label><p>" + info + "</p>" + (app.managed ? btn("saveRange", "Als Standard speichern", "primary") + '<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · ' + historyRanges[app.historyRange] + "</p>" : "<p>Speichern ist nur im Serverbetrieb verfügbar.</p>") + "<hr>" + reload + btn("goto-konten", "Zu den Konten", "link")
   );
   const form = $("dialog form");
   const range = form.elements.historyRange;
   const accountSelect = form.elements.historyAccount;
+  const backfillRange = form.elements.backfillRange;
   const hint = form.querySelector("#historyResult");
   const error = form.querySelector("[role=alert]");
   async function run(work) {
@@ -7148,22 +7149,36 @@ function bankSettings() {
       form.querySelector("#rangeInfo").textContent = "Gespeichert · Erstabruf neuer Konten · " + historyRanges[app.historyRange];
     });
   if (!accountSelect) return;
+  const medium = (d) => date(d, { dateStyle: "medium" });
+  function bankReach(history2) {
+    if (!history2?.checked) return "";
+    const checked = " (Abruf vom " + medium(history2.checked.slice(0, 10)) + ")";
+    if (!history2.delivered)
+      return "Die Bank hat beim letzten Nachladen keine Buchungen geliefert" + checked + ".";
+    if (!history2.requested)
+      return "Die Bank liefert Umsätze ab " + medium(history2.delivered) + checked + ".";
+    return history2.delivered > day(history2.requested, 7) ? "Angefragt ab " + medium(history2.requested) + ", die Bank lieferte aber erst ab " + medium(history2.delivered) + checked + "." : "Die Bank lieferte den ganzen angefragten Zeitraum ab " + medium(history2.requested) + checked + ".";
+  }
   function showEarliest() {
     const oldest = app.demo ? null : app.data.rows.findLast((r) => r.account === accountSelect.value);
-    form.querySelector("#oldest").textContent = oldest ? "Älteste gespeicherte Buchung · " + date(oldest.date, { dateStyle: "medium" }) : "Noch keine Buchungen gespeichert.";
+    const history2 = app.links.flatMap((link) => link.accounts || []).find((a) => a.id === accountSelect.value)?.history;
+    form.querySelector("#oldest").textContent = (oldest ? "Älteste gespeicherte Buchung · " + medium(oldest.date) : "Noch keine Buchungen gespeichert.") + (history2 ? " " + bankReach(history2) : "");
     hint.textContent = "";
   }
   showEarliest();
   accountSelect.onchange = showEarliest;
-  range.onchange = () => {
+  backfillRange.onchange = () => {
     hint.textContent = "";
   };
   form.querySelector("[data-act=backfill]").onclick = () => run(async () => {
     hint.textContent = "Historische Buchungen werden abgerufen …";
-    const result = await loadBank("backfill", { id: accountSelect.value, range: range.value });
+    const result = await loadBank("backfill", {
+      id: accountSelect.value,
+      range: backfillRange.value
+    });
     if (!result || !app.token) return;
     showEarliest();
-    hint.textContent = result.added === 0 ? "Keine neuen Buchungen geliefert." : result.added === 1 ? "Eine neue Buchung übernommen." : result.added + " neue Buchungen übernommen.";
+    hint.textContent = (result.added === 0 ? "Keine neuen Buchungen geliefert." : result.added === 1 ? "Eine neue Buchung übernommen." : result.added + " neue Buchungen übernommen.") + (result.history ? " " + bankReach(result.history) : "");
   });
 }
 function connect() {

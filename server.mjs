@@ -2,7 +2,7 @@ import { createTrainer } from './server/training.mjs'
 import { historyRanges } from './shared/engine.mjs'
 import { openStore } from './server/store.mjs'
 import { access, ensureSetup, pushService, AccessError } from './server/access.mjs'
-import { banking, client, vault } from './server/bank.mjs'
+import { banking, client, validBackfill, vault } from './server/bank.mjs'
 import { logError } from './server/log.mjs'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
@@ -160,7 +160,7 @@ const handlers = {
     return { ok: true }
   },
   async backfill(args) {
-    if (!validRange(args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
+    if (!validBackfill(args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
     if (!bank) return failure('Enable Banking ist noch nicht eingerichtet.', 503)
     try {
       return await bank.backfill(args.id, args.range)

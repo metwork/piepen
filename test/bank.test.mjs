@@ -319,7 +319,9 @@ test('History merges per account without data loss on errors and repeated fetche
     const q = url.searchParams
     const next = q.get('continuation_key')
     if (next && broken) throw Error('offline')
-    const history = q.has('date_to') && q.get('date_from') === historyStart(q.get('date_to'), '5y')
+    const history =
+      q.get('strategy') === 'longest' ||
+      (q.has('date_to') && q.get('date_from') === historyStart(q.get('date_to'), '5y'))
     return {
       transactions: [
         {
@@ -349,14 +351,38 @@ test('History merges per account without data loss on errors and repeated fetche
   await assert.rejects(service.backfill('one', '5y'), /Speicherfehler/)
   assert.deepEqual(store.data.accounts[0], prior)
   failSave = false
-  assert.deepEqual(await service.backfill('one', '5y'), { added: 1, earliest: '2018-01-01' })
+  const fiveYears = await service.backfill('one', '5y')
+  assert.equal(fiveYears.added, 1)
+  assert.equal(fiveYears.earliest, '2018-01-01')
+  // The bank went back to 2023, although five years were requested.
+  assert.equal(fiveYears.history.delivered, '2023-01-01')
+  assert.equal(fiveYears.history.requested, historyStart(now, '5y'))
   assert.equal((await service.backfill('one', '5y')).added, 0)
   assert.equal((await service.backfill('one', '90d')).added, 0)
+  assert.equal(store.data.accounts[0].history.delivered, '2026-03-01')
+  // "As far as possible" leaves the period to Enable Banking.
+  const before = requests.length
+  const longest = await service.backfill('one', 'max')
+  const q = requests[before].searchParams
+  assert.equal(q.get('strategy'), 'longest')
+  assert.equal(q.get('transaction_status'), 'BOOK')
+  assert.equal(q.has('date_from'), false)
+  assert.equal(q.has('date_to'), false)
+  assert.equal(longest.added, 0)
+  assert.deepEqual(
+    { requested: longest.history.requested, delivered: longest.history.delivered },
+    { requested: null, delivered: '2023-01-01' },
+  )
+  await assert.rejects(service.backfill('one', 'all'), /Invalid range/)
   assert.equal(store.data.accounts[0].rows.length, 3)
   assert.equal(store.data.accounts[1], other)
   assert.ok(requests.slice(2).every((u) => u.pathname.includes('private1')))
-  assert.equal(saves, 4)
+  assert.equal(saves, 5)
   await service.sync(true)
+  // A regular sync keeps what the last import found out.
+  assert.equal(store.data.accounts[0].history.delivered, '2023-01-01')
+  const listed = service.snapshot().links[0].accounts.find((a) => a.id === 'one')
+  assert.equal(listed.history.delivered, '2023-01-01')
   assert.equal(requests.at(-2).searchParams.get('date_from'), day(now, -14))
   await assert.rejects(service.backfill('unknown', '1y'), /not connected/)
   link.until = '2000-01-01'
