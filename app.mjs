@@ -1,4 +1,4 @@
-import {monthlyGroups,expenseGroups,historyRanges,setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,iso,day,month,category,rules,sum,contracts,forecast,cents} from './engine.mjs'
+import {categoryInfo,monthlyGroups,expenseGroups,historyRanges,setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,iso,day,month,category,rules,sum,contracts,forecast,cents} from './engine.mjs'
 const $=q=>document.querySelector(q),dialog=$('dialog')
 function localDay(){
  const now=new Date()
@@ -626,12 +626,21 @@ function accountsPage(){
  links.map(l=>'<div class="flex search"><p>'+esc(l.name)+' · Freigabe bis '+date(l.until.slice(0,10),{dateStyle:'medium'})+(l.skipped?' · '+l.skipped+' Konten übersprungen':'')+'<br>'+esc(l.error||'')+'</p>'+btn('disconnect-'+l.id,'Trennen','danger')+'</div>').join('')+
  '<div class="actions bank">'+(bankReady?btn('connect','Bank verbinden','primary') :'<p>Bankzugang nicht eingerichtet. Siehe README.md.</p>')+'</div></section>'
 }
+function categoryHint(r){
+ const info=categoryInfo(r,s)
+ if(info.manual)return 'Manuell zugeordnet'
+ if(info.transfer)return 'Als Umbuchung markiert'
+ if(info.learned)return 'Aus deiner Korrektur für diesen Zahlungspartner gelernt'
+ if(!info.match)return 'Keine passende Regel gefunden'
+ const term=info.term&&info.term.toLowerCase()!==info.match.toLowerCase()?' → '+esc(info.term):''
+ return 'Erkannt an „'+esc(info.match)+'“'+term
+}
 function edit(i){
  const r=s.rows[i]
  if(!r)return
  const k=cycleKey(r),c=active.find(c=>c.id===k)
  modal('Buchung bearbeiten','<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+date(r.date,{dateStyle:'medium'})+' · '+esc(account(r.account).name)+'<br>'+esc(r.note||'')+'</p>'+
- '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
+ '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><small>'+categoryHint(r)+'</small><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
  '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
  (s.plans[k]?.source?btn('plan-'+active.indexOf(c),'Vertrag bearbeiten'):'<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'),
  f=>{

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {parseCSV,merge,contracts,forecast,category,month,cents} from './engine.mjs'
+import {categoryInfo,parseCSV,merge,contracts,forecast,category,month,cents} from './engine.mjs'
 const today='2026-03-01'
 const csv='Datum;Name;Betrag;Verwendungszweck\n31.01.2026;Spotify;-12,99;"A;B"\n28.02.2026;Spotify;-12,99;B\n01.03.2026;REWE;-30,00;C'
 const rows=parseCSV(csv,today)
@@ -397,4 +397,40 @@ test('Zwischen Gehältern zählt nur die zusätzliche Gutschrift vor dem Gehalt'
  assert.equal(v.date,'2026-03-25')
  assert.equal(v.incoming,45000)
  assert.equal(v.free,295000)
+})
+
+test('Normalize merchant names and payment references before matching business types',()=>{
+ const state=planState()
+ for(const name of ['Getraenkemark','Backerei','GETRAENKEMARKT','Getränkemarkt','Getränke-Markt','Getranke Markt','Getränkemärkte','Getraenkehandel','Getraenke Mark','Stadtbackerei','Backerei am Bahnhof','Baeckerei','Bäckerei']){
+  for(const r of [{name},{name:'Kartenzahlung',note:'POS / '+name+' 1042'}]){
+   assert.equal(category({...r,amount:-1200},state),'Lebensmittel',name)
+  }
+ }
+ assert.equal(categoryInfo({name:'Getraenkemark',amount:-100},state).term,'Getränkemarkt')
+ assert.equal(categoryInfo({name:'Backerei',amount:-100},state).term,'Bäckerei')
+})
+test('Allow a single deletion, insertion, substitution or transposition in longer words',()=>{
+ for(const [name,expected] of [['Apothke','Gesundheit'],['Apottheke','Gesundheit'],['Apothxke','Gesundheit'],['Apohtheke','Gesundheit'],['Restuarant','Essen & Trinken'],['Tankstlle','Mobilität'],['Bucherei','Bildung']]){
+  assert.equal(category({name,amount:-100},s),expected,name)
+ }
+})
+test('Skip short, ambiguous and unrelated matches and keep exact rules',()=>{
+ for(const name of ['Becker','Druckerei','Backereiweg 7','Baeckerstrasse 5','Backerei Straße 9','Getraenkemark Apothke','Markt','Bachereiweg','Apohke']){
+  assert.equal(category({name,amount:-500},s),'Sonstiges',name)
+ }
+ assert.equal(category({name:'Getraenkemark',amount:500},s),'Einnahmen')
+ assert.equal(category({name:'Lieferando',note:'Backerei',amount:-100},s),'Lieferdienste')
+ assert.equal(category({name:'Gehalt',note:'Backerei',amount:100},s),'Gehalt')
+})
+test('Learned and manual categories override cached text matches immediately',()=>{
+ const state=planState(),r={name:'Kartenzahlung',note:'Backerei',amount:-500}
+ assert.equal(category(r,state),'Lebensmittel')
+ r.note='Apohtheke'
+ assert.equal(category(r,state),'Gesundheit')
+ learn(state,r,'Freizeit')
+ assert.equal(category(r,state),'Freizeit')
+ r.cat='Haushalt'
+ assert.equal(category(r,state),'Haushalt')
+ r.transfer=true
+ assert.equal(category(r,state),'Umbuchung')
 })

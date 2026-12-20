@@ -101,7 +101,9 @@ The profile icon opens settings. Choose the income period and search categories 
 
 ### Categories and internal transfers
 
-Piepen checks the counterparty and payment reference. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to personal care. Create categories and subcategories with colors and symbols. Filtering a parent includes its children.
+Piepen checks the counterparty and payment reference locally. Open a transaction to see the matching text or the source of the assignment. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to personal care. Create categories and subcategories with colors and symbols. Filtering a parent includes its children.
+
+For otherwise unclassified debits, Piepen compares business types across German spelling variants, split words and common compounds. Longer terms allow one missing, extra, replaced or transposed letter. For example, “Getraenkemark” matches “Getränkemarkt” and “Backerei” matches “Bäckerei”. Ambiguous typo matches within a field are discarded. The fallback runs on existing transactions without another bank sync.
 
 When correcting a category, Piepen learns the normalized counterparty name across accounts by default. Clear the learning checkbox for a one-off correction. Learned rules also apply to older automatically classified transactions. An explicit transaction category takes priority.
 

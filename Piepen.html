@@ -462,7 +462,7 @@ const rules={
  Körperpflege:/fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
  Lebensmittel:/\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
  'Essen & Trinken':/imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
- Mobilität:/bahn|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
+ Mobilität:/bahn(?!hof)|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
  Freizeit:/spotify|netflix|disney|kino|fitness|fitx|mcfit|gym|audible|prime video/i,
  Reisen:/hotel|airbnb|booking\.com|ferienwohnung/i,
  Shopping:/amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
@@ -474,14 +474,103 @@ const rules={
  Umbuchung:/$^/,Einnahmen:/$^/,Sonstiges:/$^/
 }
 const key=r=>r.name.trim().toLowerCase().replace(/\s+/g,' ')
-function category(r,s){
- if(r.transfer)return 'Umbuchung'
- const chosen=r.cat||s.tags[merchant(r)]||s.tags[key(r)]
- if(chosen)return chosen
+// Fold bank-specific spellings only for classification. Keep merchant and contract IDs stable.
+function foldWord(word){
+ return word.toLowerCase().replace(/ß/g,'ss').replace(/([aou])e/g,'$1').normalize('NFD').replace(/\p{M}/gu,'')
+}
+const businessTypes={
+ Bildung:'Bücherei Buchhandlung',
+ Lebensmittel:'Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt',
+ 'Essen & Trinken':'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
+ Körperpflege:'Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio',
+ Mobilität:'Tankstelle Tankautomat Autowerkstatt Parkhaus Parkplatz Parkgarage Mietwagen Carsharing Fahrradladen',
+ Gesundheit:'Apotheke Zahnarzt Arztpraxis Physiotherapie Krankenhaus Sanitätshaus',
+ Haushalt:'Drogerie Drogeriemarkt Reinigung Waschsalon Wäscherei Stadtwerke',
+ Shopping:'Buchhandel Kaufhaus Schuhgeschäft Modehaus Bekleidung Sportgeschäft',
+ Haustiere:'Tierbedarf Tierarzt Tierklinik Zoohandlung',
+ Freizeit:'Fitnessstudio Schwimmbad Hallenbad Kletterhalle Bowlingcenter',
+ Reisen:'Jugendherberge Ferienwohnung Campingplatz Reisebüro',
+ 'Baumarkt & Einrichtung':'Baumarkt Möbelhaus Gartencenter'
+}
+const typeIndex=new Map(),similarTypes=new Map()
+for(const [cat,types] of Object.entries(businessTypes)){
+ for(const term of types.split(' ')){
+  const word=foldWord(term),entry={word,term,cat}
+  typeIndex.set(word,entry)
+  if(word.length<7)continue
+  for(const size of [word.length-1,word.length,word.length+1]){
+   if(!similarTypes.has(size))similarTypes.set(size,[])
+   similarTypes.get(size).push(entry)
+  }
+ }
+}
+// Candidates already differ in length by at most one. Accept one typo or adjacent swap.
+function oneTypo(a,b){
+ if(a.length>b.length)return oneTypo(b,a)
+ let i=0
+ while(i<a.length&&a[i]===b[i])i++
+ if(a.length<b.length)return a.slice(i)===b.slice(i+1)
+ return a.slice(i+1)===b.slice(i+1)||
+  (a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
+}
+function businessMatch(text){
+ const parts=text.match(/\p{L}+/gu)||[]
+ let guess=null,ambiguous=false
+ for(let i=0;i<parts.length;i++){
+  const word=foldWord(parts[i])
+  if(word.length<3||word.length>40)continue
+  const next=parts[i+1]||''
+  if(/^(str|strasse|straße|weg|platz)$/i.test(next))continue
+  const compound=next.length>=3&&next.length<=20&&typeIndex.get(word+foldWord(next))
+  // Common German compounds can have a local or regional prefix.
+  const base=word.replace(/^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,'')
+  const exact=compound||typeIndex.get(word)||typeIndex.get(base)
+  if(exact)return {cat:exact.cat,match:compound?parts[i]+' '+next:parts[i],term:exact.term}
+  if(word.length<7)continue
+  for(const entry of similarTypes.get(word.length)||[]){
+   if(!oneTypo(word,entry.word))continue
+   if(guess&&guess.cat!==entry.cat)ambiguous=true
+   guess??={cat:entry.cat,match:parts[i],term:entry.term}
+  }
+ }
+ return ambiguous?null:guess
+}
+const categoryRules=Object.entries(rules).filter(([cat])=>cat!=='Gehalt'&&cat!=='Erstattungen')
+const automaticMatches=new WeakMap()
+function classifyText(r){
  const text=(r.name+' '+(r.note||'')).normalize('NFC')
- if(r.amount>0&&rules.Gehalt.test(text))return 'Gehalt'
- if(r.amount>0&&rules.Erstattungen.test(text))return 'Erstattungen'
- return Object.keys(rules).find(c=>c!=='Gehalt'&&c!=='Erstattungen'&&rules[c].test(text))||(r.amount>0?'Einnahmen':'Sonstiges')
+ if(r.amount>0){
+  for(const cat of ['Gehalt','Erstattungen']){
+   const hit=rules[cat].exec(text)
+   if(hit)return {cat,match:hit[0]}
+  }
+ }
+ for(const [cat,pattern] of categoryRules){
+  const hit=pattern.exec(text)
+  if(hit)return {cat,match:hit[0]}
+ }
+ if(r.amount<0){
+  const hit=businessMatch(r.name.normalize('NFC'))||businessMatch((r.note||'').normalize('NFC'))
+  if(hit)return hit
+ }
+ const station=/bahnhof/i.exec(text)
+ if(station)return {cat:'Mobilität',match:station[0]}
+ return {cat:r.amount>0?'Einnahmen':'Sonstiges'}
+}
+function categoryInfo(r,s){
+ if(r.transfer)return {cat:'Umbuchung',transfer:true}
+ if(r.cat)return {cat:r.cat,manual:true}
+ const learned=s.tags[merchant(r)]||s.tags[key(r)]
+ if(learned)return {cat:learned,learned:true}
+ // Only cache text matches. User corrections are evaluated on every call.
+ const cached=automaticMatches.get(r)
+ if(cached&&cached.name===r.name&&cached.note===r.note&&cached.amount===r.amount)return cached.result
+ const result=classifyText(r)
+ automaticMatches.set(r,{name:r.name,note:r.note,amount:r.amount,result})
+ return result
+}
+function category(r,s){
+ return categoryInfo(r,s).cat
 }
 const sum=rows=>rows.reduce((n,r)=>n+r.amount,0)
 const merchant=r=>key(r).replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i,'').trim()||key(r)
@@ -1589,12 +1678,21 @@ function accountsPage(){
  links.map(l=>'<div class="flex search"><p>'+esc(l.name)+' · Freigabe bis '+date(l.until.slice(0,10),{dateStyle:'medium'})+(l.skipped?' · '+l.skipped+' Konten übersprungen':'')+'<br>'+esc(l.error||'')+'</p>'+btn('disconnect-'+l.id,'Trennen','danger')+'</div>').join('')+
  '<div class="actions bank">'+(bankReady?btn('connect','Bank verbinden','primary') :'<p>Bankzugang nicht eingerichtet. Siehe README.md.</p>')+'</div></section>'
 }
+function categoryHint(r){
+ const info=categoryInfo(r,s)
+ if(info.manual)return 'Manuell zugeordnet'
+ if(info.transfer)return 'Als Umbuchung markiert'
+ if(info.learned)return 'Aus deiner Korrektur für diesen Zahlungspartner gelernt'
+ if(!info.match)return 'Keine passende Regel gefunden'
+ const term=info.term&&info.term.toLowerCase()!==info.match.toLowerCase()?' → '+esc(info.term):''
+ return 'Erkannt an „'+esc(info.match)+'“'+term
+}
 function edit(i){
  const r=s.rows[i]
  if(!r)return
  const k=cycleKey(r),c=active.find(c=>c.id===k)
  modal('Buchung bearbeiten','<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+date(r.date,{dateStyle:'medium'})+' · '+esc(account(r.account).name)+'<br>'+esc(r.note||'')+'</p>'+
- '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
+ '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><small>'+categoryHint(r)+'</small><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
  '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
  (s.plans[k]?.source?btn('plan-'+active.indexOf(c),'Vertrag bearbeiten'):'<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'),
  f=>{
