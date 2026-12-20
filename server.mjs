@@ -1,20 +1,14 @@
 import { createTrainer } from './server/training.mjs'
 import { historyRanges } from './shared/engine.mjs'
 import { openStore } from './server/store.mjs'
-import { access, pushService, AccessError } from './server/access.mjs'
+import { access, ensureSetup, pushService, AccessError } from './server/access.mjs'
 import { banking, client, vault } from './server/bank.mjs'
 import { logError } from './server/log.mjs'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
 // Only files found here at startup can be requested. Everything in web/ and shared/ is public.
-const assets = new Map([
-  ['/', new URL('./web/index.html', import.meta.url)],
-  [
-    '/passkeys.js',
-    new URL('./node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js', import.meta.url),
-  ],
-])
+const assets = new Map([['/', new URL('./web/index.html', import.meta.url)]])
 for (const [prefix, folder] of [
   ['/', 'web/'],
   ['/ui/', 'web/ui/'],
@@ -34,7 +28,7 @@ const types = {
   webmanifest: 'application/manifest+json',
 }
 if (existsSync('.env')) process.loadEnvFile('.env')
-const { EB_APP_ID, EB_KEY_FILE, FM_TOKEN, FM_KEY, FM_PORT = '5173' } = process.env
+const { EB_APP_ID, EB_KEY_FILE, FM_KEY, FM_PORT = '5173' } = process.env
 const origin = process.env.FM_ORIGIN || 'http://127.0.0.1:' + FM_PORT
 const base = new URL(origin)
 if (
@@ -44,9 +38,9 @@ if (
   throw Error('Ungültiger FM_ORIGIN')
 let bank, db, auth, push, trainer
 const historyRange = () => db.read('historyRange', '1y')
-if (FM_TOKEN || FM_KEY || EB_APP_ID || EB_KEY_FILE) {
-  if (!FM_TOKEN || FM_TOKEN.length < 32 || !FM_KEY || FM_KEY === FM_TOKEN)
-    throw Error('Bitte FM_KEY und FM_TOKEN separat konfigurieren.')
+let setupLink = null
+if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
+  if (!FM_KEY || FM_KEY.length < 32) throw Error('Bitte FM_KEY konfigurieren.')
   db = openStore(
     process.env.FM_DATA || 'data',
     FM_KEY,
@@ -54,7 +48,8 @@ if (FM_TOKEN || FM_KEY || EB_APP_ID || EB_KEY_FILE) {
     () => trainer.queue(),
   )
   trainer = createTrainer(db)
-  auth = access(db, origin, FM_TOKEN)
+  auth = access(db, origin)
+  setupLink = ensureSetup(db, origin)
   push = pushService(db, process.env.FM_CONTACT || 'mailto:admin@example.org')
   if (EB_APP_ID && EB_KEY_FILE) {
     const legacy =
@@ -101,29 +96,6 @@ class Reply {
   }
 }
 const failure = (error, status) => new Reply({ error }, status)
-// These run without a session. auth.route checks everything else itself.
-const accessActions = new Set([
-  'session',
-  'login',
-  'password-login',
-  'logout',
-  'register-options',
-  'register-finish',
-  'authenticate-options',
-  'authenticate-finish',
-])
-const signedInAccess = new Set([
-  'passkeys',
-  'remove-passkey',
-  'logout-all',
-  'code-login',
-  'devices',
-  'remove-device',
-  'set-password',
-  'totp-setup',
-  'totp-enable',
-  'totp-disable',
-])
 const bankActions = new Set(['banks', 'connect', 'disconnect', 'sync', 'status'])
 const validRange = (range) => typeof range === 'string' && Object.hasOwn(historyRanges, range)
 const backfillErrors = {
@@ -269,10 +241,11 @@ http
           ? json({ managed: false })
           : json({ error: 'Server noch nicht eingerichtet.' }, 503)
       const action = path.slice(5)
-      const accessRoute = accessActions.has(action)
+      // auth.route checks sessions for its own actions.
+      const accessRoute = auth.actions.has(action)
       const handler = Object.hasOwn(handlers, action) ? handlers[action] : null
+      if (!accessRoute && !handler) return json({}, 404)
       if (!accessRoute && !auth.session(req)) return json({ error: 'Bitte erneut anmelden.' }, 401)
-      if (!accessRoute && !handler && !signedInAccess.has(action)) return json({}, 404)
       if (bankActions.has(action) && !bank)
         return json({ error: 'Enable Banking ist noch nicht eingerichtet.' }, 503)
       try {
@@ -284,8 +257,7 @@ http
             return json({ error: 'Datenmenge zu groß.' }, 413)
         }
         const args = JSON.parse(raw)
-        if (accessRoute || signedInAccess.has(action))
-          return json(await auth.route(action, args, req, res))
+        if (accessRoute) return json(await auth.route(action, args, req, res))
         const result = await handler(args, res)
         return result instanceof Reply ? json(result.body, result.status) : json(result)
       } catch (e) {
@@ -296,7 +268,7 @@ http
         if (accessRoute) logError('Sign-in rejected (' + name + ')', e, 'warn')
         else logError('Request ' + name + ' failed', e)
         return accessRoute
-          ? json({ error: 'Anmeldung oder Passkey-Prüfung fehlgeschlagen.' }, 403)
+          ? json({ error: 'Anmeldung fehlgeschlagen.' }, 403)
           : json({ error: 'Anfrage fehlgeschlagen. Bitte Server und Konfiguration prüfen.' }, 502)
       }
     }
@@ -316,4 +288,9 @@ http
       res.writeHead(404).end()
     }
   })
-  .listen(+FM_PORT, process.env.FM_BIND || '127.0.0.1', () => console.log(origin))
+  .listen(+FM_PORT, process.env.FM_BIND || '127.0.0.1', () => {
+    console.log(origin)
+    if (setupLink) console.log('Setup link, valid for one hour and until it is used: ' + setupLink)
+    if (process.env.FM_TOKEN)
+      console.log('FM_TOKEN is no longer used and can be removed from .env.')
+  })

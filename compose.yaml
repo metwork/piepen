@@ -6,7 +6,6 @@ services:
       - "127.0.0.1:5173:5173"
     environment:
       FM_ORIGIN: "${FM_ORIGIN:?Bitte node scripts/init.mjs ausführen}"
-      FM_TOKEN: "${FM_TOKEN:?FM_TOKEN fehlt}"
       FM_KEY: "${FM_KEY:?FM_KEY fehlt}"
       FM_CONTACT: "${FM_CONTACT:-mailto:admin@example.org}"
       EB_APP_ID: "${EB_APP_ID:-}"

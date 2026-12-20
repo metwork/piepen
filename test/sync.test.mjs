@@ -2,13 +2,12 @@ import { banking } from '../server/bank.mjs'
 import { parse } from 'yaml'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes, generateKeyPairSync, sign, createHash } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { encodeCBOR } from '@levischuck/tiny-cbor'
 import { openStore, changes } from '../server/store.mjs'
-import { access, pushService } from '../server/access.mjs'
+import { pushService } from '../server/access.mjs'
 import { prepare, setContract, contracts, available } from '../shared/engine.mjs'
 
 const secret = randomBytes(32).toString('hex')
@@ -87,108 +86,6 @@ test('Push subscriptions · simulated delivery and removal of expired devices', 
   await service.notify(['price'])
   await service.notify(['price'])
   assert.equal(count, 1)
-})
-test('WebAuthn with a simulated authenticator · registration, sign-out and sign-in', async (t) => {
-  const { db } = fixture(t)
-  const origin = 'https://app.example.org'
-  const api = access(db, origin, secret)
-  const req = { headers: {} },
-    res = {
-      setHeader(k, v) {
-        req.headers.cookie = v.split(';')[0]
-      },
-    }
-  const call = (name, args = {}) => api.route(name, args, req, res)
-  await assert.rejects(call('register-options'))
-  await call('login', { code: secret })
-  const initial = await call('register-options')
-  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
-  const jwk = publicKey.export({ format: 'jwk' })
-  const id = randomBytes(32)
-  const hash = (v) => createHash('sha256').update(v).digest()
-  const enc = (v) => Buffer.from(v).toString('base64url')
-  const client = (type, challenge) => Buffer.from(JSON.stringify({ type, origin, challenge }))
-  const rp = hash('app.example.org')
-  const cose = encodeCBOR(
-    new Map([
-      [1, 2],
-      [3, -7],
-      [-1, 1],
-      [-2, new Uint8Array(Buffer.from(jwk.x, 'base64url'))],
-      [-3, new Uint8Array(Buffer.from(jwk.y, 'base64url'))],
-    ]),
-  )
-  const authData = Buffer.concat([
-    rp,
-    Buffer.from([69, 0, 0, 0, 0]),
-    Buffer.alloc(16),
-    Buffer.from([0, 32]),
-    id,
-    cose,
-  ])
-  const att = encodeCBOR(
-    new Map([
-      ['fmt', 'none'],
-      ['attStmt', new Map()],
-      ['authData', new Uint8Array(authData)],
-    ]),
-  )
-  const base = { id: enc(id), rawId: enc(id), type: 'public-key', clientExtensionResults: {} }
-  await call('register-finish', {
-    id: initial.id,
-    name: ' Test phone ',
-    response: {
-      ...base,
-      response: {
-        clientDataJSON: enc(client('webauthn.create', initial.options.challenge)),
-        attestationObject: enc(att),
-      },
-    },
-  })
-  await call('logout')
-  assert.equal((await call('session')).authenticated, false)
-  const challenge = await call('authenticate-options')
-  // Anonymous requests must not block a sign-in that is already in progress.
-  for (let i = 0; i < 600; i++) await call('authenticate-options')
-  await assert.rejects(
-    call('authenticate-finish', { id: challenge.id.replace(/^./, (c) => (c === 'A' ? 'B' : 'A')) }),
-  )
-  const data = client('webauthn.get', challenge.options.challenge)
-  const auth = Buffer.concat([rp, Buffer.from([5, 0, 0, 0, 1])])
-  const signature = sign('sha256', Buffer.concat([auth, hash(data)]), privateKey)
-  const answer = {
-    id: challenge.id,
-    response: {
-      ...base,
-      response: {
-        authenticatorData: enc(auth),
-        clientDataJSON: enc(data),
-        signature: enc(signature),
-      },
-    },
-  }
-  await call('authenticate-finish', answer)
-  assert.ok((await call('session')).authenticated)
-  await assert.rejects(call('authenticate-finish', answer))
-  const [passkey] = (await call('passkeys')).passkeys
-  assert.equal(passkey.id, enc(id))
-  assert.equal(passkey.name, 'Test phone')
-  assert.ok(passkey.created && passkey.lastUsed)
-  assert.equal('publicKey' in passkey, false)
-  // Removing a passkey also ends every other session, such as one on a lost device.
-  const owner = req.headers.cookie
-  await call('login', { code: secret })
-  const lost = req.headers.cookie
-  req.headers.cookie = owner
-  await assert.rejects(call('remove-passkey', { id: 'unknown' }))
-  await call('remove-passkey', { id: passkey.id })
-  assert.ok((await call('session')).authenticated)
-  assert.equal((await call('session')).passkeys, 0)
-  assert.equal(api.session({ headers: { cookie: lost } }), undefined)
-  await assert.rejects(call('authenticate-options'))
-  await call('logout-all')
-  assert.equal(api.session({ headers: { cookie: owner } }), undefined)
-  for (const name of ['passkeys', 'remove-passkey', 'logout-all']) await assert.rejects(call(name))
 })
 test('Compose · local service, persistent data path and optional HTTPS', () => {
   const app = parse(readFileSync('compose.yaml', 'utf8')).services.piepen

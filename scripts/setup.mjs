@@ -19,21 +19,19 @@ try {
   const url = new URL(origin)
   if (url.origin !== origin || (url.protocol !== 'https:' && origin !== 'http://localhost:5173'))
     throw Error('Bitte nur die Basisadresse ohne abschließenden Schrägstrich angeben.')
-  const token = randomBytes(32).toString('hex')
   const secret = randomBytes(32).toString('hex')
   const content = [
     'EB_APP_ID=' + id,
     'EB_KEY_FILE="' + path.replaceAll('\\', '/') + '"',
     'FM_ORIGIN=' + origin,
-    'FM_TOKEN=' + token,
     'FM_KEY=' + secret,
   ].join('\n')
   await writeFile('.env', content + '\n', { flag: 'wx', mode: 0o600 })
-  console.log(
-    'Konfiguration gespeichert. FM_TOKEN für die Anmeldung steht in .env. Datei privat halten.',
-  )
+  console.log('Konfiguration in .env gespeichert. Datei privat halten.')
   console.log('Redirect URL für Enable Banking', origin + '/callback')
-  console.log('Piepen mit node server.mjs neu starten.')
+  console.log(
+    'Piepen mit node server.mjs neu starten. Beim ersten Start zeigt Piepen einen Einrichtungslink an.',
+  )
 } catch (e) {
   console.error(e.code === 'EEXIST' ? 'Vorhandene .env bleibt unverändert.' : e.message)
   process.exitCode = 1

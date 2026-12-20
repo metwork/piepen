@@ -98,7 +98,7 @@ The 30-day backtest highlights uncategorized spending and reruns the current rul
 
 ## Device sync and notifications
 
-SQLite stores financial data, bank connections, passkey registrations and push subscriptions in separate encrypted records. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
+SQLite stores financial data, bank connections, sign-in data and push subscriptions in separate encrypted records. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
 
 Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms stay intact during background refreshes. If a bank sync or another device saved in the meantime, Piepen merges your change into the newer data and saves again. New and removed transactions, other fields and other categories all combine. Only when both sides changed the same value differently, for example the category of one transaction, is your save rejected. Piepen then reloads the saved version and asks you to repeat the change.
 

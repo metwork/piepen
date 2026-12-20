@@ -2,11 +2,11 @@
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import qrcode from 'qrcode-generator'
+import { passwordLength } from '../shared/password-rule.mjs'
 
 const derive = promisify(scrypt)
 // About 100 ms per attempt. The parameters are stored, so they can grow later.
 const cost = { N: 2 ** 15, r: 8, p: 1 }
-import { passwordLength } from '../shared/password-rule.mjs'
 export { passwordLength, passwordProblem } from '../shared/password-rule.mjs'
 export async function hashPassword(password) {
   const salt = randomBytes(16)
@@ -14,7 +14,9 @@ export async function hashPassword(password) {
   return { ...cost, salt: salt.toString('base64url'), hash: hash.toString('base64url') }
 }
 export async function verifyPassword(password, stored) {
-  if (typeof password !== 'string' || password.length > passwordLength.max || !stored) return false
+  // The rule counts characters; a character can take two UTF-16 units.
+  if (typeof password !== 'string' || password.length > 2 * passwordLength.max || !stored)
+    return false
   const expected = Buffer.from(stored.hash, 'base64url')
   const given = await derive(password.normalize('NFC'), Buffer.from(stored.salt, 'base64url'), 32, {
     N: stored.N,

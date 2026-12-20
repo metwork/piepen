@@ -6,11 +6,23 @@ import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { totpCode } from '../server/credentials.mjs'
+
+// Two-factor codes work once each. This hands out the next one the server still accepts.
+function codes(secret) {
+  let last = -1
+  return () => {
+    const now = Math.floor(Date.now() / 30000)
+    last = Math.max(last + 1, now - 1)
+    return totpCode(secret, last)
+  }
+}
+const password = 'Ein Test-Passwort mit 1 Zahl!'
 
 test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'fm-http-'))
+  const key = randomBytes(32).toString('hex')
   const origin = 'http://localhost:55179'
-  const code = randomBytes(32).toString('hex')
   const server = spawn(process.execPath, ['server.mjs'], {
     env: {
       ...process.env,
@@ -18,8 +30,7 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
       FM_PORT: '55179',
       FM_BIND: '127.0.0.1',
       FM_DATA: dir,
-      FM_TOKEN: code,
-      FM_KEY: randomBytes(32).toString('hex'),
+      FM_KEY: key,
       EB_APP_ID: '',
       EB_KEY_FILE: '',
     },
@@ -33,7 +44,16 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     }
     rmSync(dir, { recursive: true })
   })
-  await once(server.stdout, 'data')
+  let output = ''
+  server.stdout.setEncoding('utf8')
+  await new Promise((resolve) =>
+    server.stdout.on('data', (part) => {
+      output += part
+      if (/#setup=\S+/.test(output)) resolve()
+    }),
+  )
+  const link = /(\S+#setup=(\S+))/.exec(output)
+  assert.ok(link[1].startsWith(origin + '/#setup='), 'the server prints a setup link')
   await t.test('App icons are served in their declared sizes', async () => {
     const manifest = await (await fetch(origin + '/app.webmanifest')).json()
     const html = await (await fetch(origin)).text()
@@ -84,10 +104,24 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     })
   }
   assert.equal((await post('state')).status, 401)
+  assert.equal((await (await post('session')).json()).setup, true)
+  assert.equal((await post('login', { password })).status, 400)
+  assert.equal((await post('setup-start', { token: 'wrong' })).status, 403)
+  const token = link[2]
+  const setup = await (await post('setup-start', { token })).json()
+  assert.match(setup.qr, /^<svg /)
+  const next = codes(setup.secret)
+  const weak = await post('setup-finish', { token, password: 'kurz', totp: '000000' })
+  assert.match((await weak.json()).error, /mindestens 16/)
+  const finished = await post('setup-finish', { token, password, totp: next() })
+  assert.equal(finished.status, 200)
+  const one = finished.headers.get('set-cookie').split(';')[0]
+  // The link works once.
+  assert.equal((await post('setup-start', { token })).status, 403)
+  assert.equal((await post('login', { password })).status, 403, 'the code is required')
   const session = async () =>
-    (await post('login', { code })).headers.get('set-cookie').split(';')[0]
-  const one = await session(),
-    two = await session()
+    (await post('login', { password, totp: next() })).headers.get('set-cookie').split(';')[0]
+  const two = await session()
   assert.notEqual(one, two)
   await t.test('The history range is protected, validated and shared across devices', async () => {
     assert.equal((await post('backfill', { range: '1y' })).status, 401)
@@ -133,19 +167,44 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
       assert.equal((await post('save', { version, state }, one)).status, 409)
     },
   )
-  for (const name of ['passkeys', 'remove-passkey', 'logout-all'])
+  for (const name of ['access', 'devices', 'remove-device', 'set-password', 'logout-all'])
     assert.equal((await post(name)).status, 401)
-  assert.deepEqual((await (await post('passkeys', {}, one)).json()).passkeys, [])
+  for (const name of ['register-options', 'authenticate-options', 'code-login', 'passkeys'])
+    assert.equal((await post(name, {}, one)).status, 404)
+  assert.deepEqual(await (await post('access', {}, one)).json(), { password: true, totp: true })
+  assert.equal((await (await post('devices', {}, one)).json()).devices.length, 2)
   await post('logout', {}, one)
   assert.equal((await post('state', {}, one)).status, 401)
   assert.equal((await post('state', {}, two)).status, 200)
-  const three = await session()
-  assert.equal((await post('logout-all', {}, three)).status, 200)
+  // The reset command works while the server runs and signs out every device.
+  const reset = spawn(process.execPath, ['scripts/reset-access.mjs', '--yes'], {
+    env: { ...process.env, FM_ORIGIN: origin, FM_DATA: dir, FM_KEY: key },
+    windowsHide: true,
+  })
+  let printed = ''
+  reset.stdout.on('data', (part) => (printed += part))
+  const [exit] = await once(reset, 'exit')
+  assert.equal(exit, 0)
+  const again = /#setup=(\S+)/.exec(printed)[1]
   assert.equal((await post('state', {}, two)).status, 401)
-  assert.equal((await post('state', {}, three)).status, 401)
-  // Wrong codes slow down further attempts with a readable message.
-  for (let i = 0; i < 5; i++) assert.equal((await post('login', { code: 'wrong' })).status, 403)
-  const blocked = await post('login', { code })
+  assert.equal((await (await post('session')).json()).setup, true)
+  assert.equal((await post('login', { password, totp: next() })).status, 400)
+  assert.equal((await post('setup-start', { token })).status, 403, 'old links stay invalid')
+  const renewed = await (await post('setup-start', { token: again })).json()
+  const fresh = codes(renewed.secret)
+  const restored = await post('setup-finish', { token: again, password, totp: fresh() })
+  assert.equal(restored.status, 200)
+  const five = restored.headers.get('set-cookie').split(';')[0]
+  const six = (await post('login', { password, totp: fresh() })).headers
+    .get('set-cookie')
+    .split(';')[0]
+  assert.equal((await post('logout-all', {}, six)).status, 200)
+  assert.equal((await post('state', {}, five)).status, 401)
+  assert.equal((await post('state', {}, six)).status, 401)
+  // Wrong passwords slow down further attempts with a readable message.
+  for (let i = 0; i < 5; i++)
+    assert.equal((await post('login', { password: 'wrong', totp: fresh() })).status, 403)
+  const blocked = await post('login', { password, totp: fresh() })
   assert.equal(blocked.status, 429)
   assert.match((await blocked.json()).error, /Zu viele Fehlversuche/)
 })

@@ -8,7 +8,6 @@ mkdirSync('secrets', { recursive: true, mode: 0o700 })
 const key = () => randomBytes(32).toString('hex')
 const config = [
   'FM_ORIGIN=' + origin,
-  'FM_TOKEN=' + key(),
   'FM_KEY=' + key(),
   'FM_CONTACT=mailto:admin@example.org',
   'EB_APP_ID=',
@@ -16,5 +15,5 @@ const config = [
 ].join('\n')
 writeFileSync('.env', config + '\n', { flag: 'wx', mode: 0o600 })
 console.log(
-  'Konfiguration in .env gespeichert. FM_TOKEN für die erste Anmeldung verwenden. FM_KEY separat sichern.',
+  'Konfiguration in .env gespeichert. FM_KEY separat sichern. Beim ersten Start zeigt Piepen einen Einrichtungslink an.',
 )

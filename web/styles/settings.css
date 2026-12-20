@@ -113,28 +113,6 @@ dialog .row.acct {
 }
 
 /* Sign-in settings */
-.passkeyPart summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-  list-style: none;
-}
-.passkeyPart summary::-webkit-details-marker {
-  display: none;
-}
-.passkeyPart summary h3 {
-  margin: 0;
-}
-.passkeyPart summary svg {
-  transition: transform 0.2s;
-}
-.passkeyPart[open] summary svg {
-  transform: rotate(180deg);
-}
-.passkeyPart[open] summary {
-  margin-bottom: 10px;
-}
 .totpSteps {
   padding-left: 20px;
   line-height: 1.55;

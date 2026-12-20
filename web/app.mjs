@@ -4,7 +4,15 @@ import { $, closeOnBackdrop, dialog, notice } from './ui/dom.mjs'
 import { setTheme } from './ui/preferences.mjs'
 import { render } from './ui/render.mjs'
 import { app, example } from './ui/state.mjs'
-import { api, refreshBank, save, showLogin, signedIn } from './ui/sync.mjs'
+import {
+  api,
+  refreshBank,
+  requireTwoFactor,
+  save,
+  showLogin,
+  showSetup,
+  signedIn,
+} from './ui/sync.mjs'
 import { filtered } from './ui/transactions.mjs'
 
 document.onclick = (e) => {
@@ -59,6 +67,9 @@ document.oninput = ({ target: t }) => {
   }
 }
 
+// The setup link carries its token in the fragment, which never reaches server logs.
+const setupToken = location.hash.startsWith('#setup=') ? location.hash.slice(7) : ''
+if (setupToken) history.replaceState(null, '', location.pathname)
 if (['#connected', '#error'].includes(location.hash)) {
   notice(
     location.hash === '#connected'
@@ -86,10 +97,7 @@ async function startup() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
   try {
     const result = await api('session')
-    app.hasPasskey = result.passkeys > 0
-    app.codeLogin = result.codeLogin !== false
-    app.passwordSet = !!result.password
-    app.totp = !!result.totp
+    app.twoFactor = !!result.twoFactor
     app.managed = result.managed
     if (!app.managed) {
       render()
@@ -98,10 +106,9 @@ async function startup() {
     sessionStorage.removeItem('fm-access')
     app.demo = true
     app.data = example()
-    const script = document.createElement('script')
-    script.src = '/passkeys.js'
-    document.head.append(script)
     if (result.authenticated) await signedIn()
+    else if (result.twoFactorMissing) await requireTwoFactor()
+    else if (result.setup) showSetup(setupToken)
     else showLogin()
   } catch (e) {
     app.locked = true

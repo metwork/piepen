@@ -133,7 +133,6 @@ async function browser(t) {
       FM_PORT: String(port),
       FM_BIND: '127.0.0.1',
       FM_KEY: '',
-      FM_TOKEN: '',
       EB_APP_ID: '',
       EB_KEY_FILE: '',
     },

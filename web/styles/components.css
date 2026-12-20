@@ -489,3 +489,10 @@ dialog .acct span {
   color: var(--danger);
   margin-top: 8px;
 }
+.signin .hint {
+  color: var(--dim);
+  font-size: 0.9rem;
+}
+.signin .totpSteps {
+  text-align: left;
+}

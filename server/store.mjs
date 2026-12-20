@@ -201,7 +201,7 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     // Sign-ins stay on this server. A restored copy starts signed out.
     const records = db
       .prepare(
-        "SELECT name,version,payload FROM records WHERE name NOT IN ('sessions', 'totpPending')",
+        "SELECT name,version,payload FROM records WHERE name NOT IN ('sessions', 'totpPending', 'setup', 'accessReset')",
       )
       .all()
       .map((r) => [r.name, r.version, unseal(r.name, r.payload)])

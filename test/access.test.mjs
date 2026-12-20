@@ -1,23 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { access, AccessError } from '../server/access.mjs'
+import { access, AccessError, ensureSetup, resetAccess } from '../server/access.mjs'
+import { totpCode } from '../server/credentials.mjs'
 
 const origin = 'https://piepen.example'
-const code = 'a'.repeat(64)
+const password = 'Ein Test-Passwort mit 1 Zahl!'
 
 function memoryStore() {
-  const records = new Map()
+  const records = new Map(),
+    versions = new Map()
   return {
     records,
     read: (name, fallback = null) =>
       records.has(name) ? structuredClone(records.get(name)) : fallback,
-    put: (name, value) => records.set(name, structuredClone(value)),
+    put: (name, value) => {
+      records.set(name, structuredClone(value))
+      versions.set(name, (versions.get(name) || 0) + 1)
+    },
+    version: (name) => versions.get(name) || 0,
   }
 }
-function client() {
+function client(agent = '') {
   let cookie = ''
   return {
-    req: () => ({ headers: { cookie } }),
+    req: () => ({ headers: { cookie, 'user-agent': agent } }),
     res: () => ({
       setHeader(name, value) {
         cookie = value.split(';')[0]
@@ -27,99 +33,207 @@ function client() {
 }
 const call = (auth, action, args = {}, device = client()) =>
   auth.route(action, args, device.req(), device.res())
-
-test('Sessions survive a restart and only their hashes are stored', async () => {
+// A server with a clock the test controls, set up through its setup link.
+async function installed(remember = false) {
   const db = memoryStore()
+  const clock = { time: Date.parse('2026-12-20T10:00:00Z') }
+  const now = () => clock.time
+  const token = ensureSetup(db, origin, now).split('#setup=')[1]
+  const auth = access(db, origin, now)
   const device = client()
-  await call(access(db, origin, code), 'login', { code }, device)
-  const cookie = device.req().headers.cookie
-  const id = cookie.split('=')[1]
-  assert.ok(id)
+  const { secret } = await call(auth, 'setup-start', { token })
+  // Each code works once, so every sign-in moves the clock to the next 30 seconds.
+  const code = () => {
+    clock.time += 30000
+    return totpCode(secret, Math.floor(clock.time / 30000))
+  }
+  await call(auth, 'setup-finish', { token, password, totp: code(), remember }, device)
+  return { db, clock, now, auth, device, code, secret }
+}
+
+test('The setup link appears until a password exists and works once', async () => {
+  const db = memoryStore()
+  let time = Date.parse('2026-12-20T10:00:00Z')
+  const now = () => time
+  const link = ensureSetup(db, origin, now)
+  assert.match(link, /^https:\/\/piepen\.example\/#setup=[\w-]{43}$/)
+  const token = link.split('#setup=')[1]
+  assert.equal(JSON.stringify(db.records.get('setup')).includes(token), false)
+  // A restart within the hour keeps the link; afterwards a new one appears.
+  assert.equal(ensureSetup(db, origin, now), null)
+  const auth = access(db, origin, now)
+  assert.deepEqual(await call(auth, 'session'), {
+    managed: true,
+    authenticated: false,
+    setup: true,
+    twoFactor: false,
+    twoFactorMissing: false,
+  })
+  await assert.rejects(call(auth, 'setup-start', { token: 'wrong' }), /ungültig oder abgelaufen/)
+  await assert.rejects(call(auth, 'login', { password }), /noch nicht eingerichtet/)
+  const { secret } = await call(auth, 'setup-start', { token })
+  const device = client()
+  await assert.rejects(
+    call(auth, 'setup-finish', { token, password: 'kurz', totp: '000000' }, device),
+    /mindestens 16/,
+  )
+  await assert.rejects(
+    call(auth, 'setup-finish', { token, password, totp: '000000' }, device),
+    /Zwei-Faktor-Code stimmt nicht/,
+  )
+  const totp = totpCode(secret, Math.floor(time / 30000))
+  await call(auth, 'setup-finish', { token, password, totp }, device)
+  assert.ok(auth.session(device.req()))
+  assert.equal(JSON.stringify(db.records.get('password')).includes('Test'), false)
+  await assert.rejects(call(auth, 'setup-start', { token }), /ungültig oder abgelaufen/)
+  assert.equal(ensureSetup(db, origin, now), null)
+  assert.equal((await call(auth, 'session')).twoFactor, true)
+
+  const expired = memoryStore()
+  const old = ensureSetup(expired, origin, now).split('#setup=')[1]
+  time += 3600000
+  await assert.rejects(
+    call(access(expired, origin, now), 'setup-start', { token: old }),
+    /abgelaufen/,
+  )
+  assert.notEqual(ensureSetup(expired, origin, now), null)
+})
+
+test('Sign-in needs password and code; sessions survive restarts as hashes', async () => {
+  const { db, clock, now, auth, code } = await installed()
+  await assert.rejects(call(auth, 'login', { password }), /Zwei-Faktor-Code ist falsch/)
+  await assert.rejects(
+    call(auth, 'login', { password: 'falsch', totp: code() }),
+    /Zwei-Faktor-Code ist falsch/,
+  )
+  const phone = client('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1')
+  const used = code()
+  await call(auth, 'login', { password, totp: used, remember: true }, phone)
+  // The same code cannot be used twice.
+  await assert.rejects(call(auth, 'login', { password, totp: used }), (e) => e.status === 403)
+  const id = phone.req().headers.cookie.split('=')[1]
   assert.equal(JSON.stringify(db.records.get('sessions')).includes(id), false)
 
-  const restarted = access(db, origin, code)
-  assert.equal(restarted.session(device.req()), id)
-  await call(restarted, 'logout-all', {}, device)
-  assert.equal(access(db, origin, code).session({ headers: { cookie } }), undefined)
+  const restarted = access(db, origin, now)
+  assert.equal(restarted.session(phone.req()), id)
+  const { devices } = await call(restarted, 'devices', {}, phone)
+  assert.equal(devices.length, 2)
+  assert.equal(devices[0].current, true)
+  assert.equal(devices[0].device, 'Safari · iPhone')
+  assert.equal(devices[0].remember, true)
+  // Without "stay signed in" the session ends after 12 hours, otherwise after 90 days.
+  clock.time += 13 * 3600000
+  const later = access(db, origin, now)
+  assert.ok(later.session(phone.req()))
+  assert.equal((await call(later, 'devices', {}, phone)).devices.length, 1)
+  clock.time += 90 * 24 * 3600000
+  assert.equal(access(db, origin, now).session(phone.req()), undefined)
 })
 
-test('Expired sessions are dropped when the server starts', async () => {
-  const db = memoryStore()
-  let time = Date.parse('2026-12-20T10:00:00Z')
-  const device = client()
-  await call(
-    access(db, origin, code, () => time),
-    'login',
-    { code },
-    device,
-  )
-  time += 13 * 3600000
-  const restarted = access(db, origin, code, () => time)
-  assert.equal(restarted.session(device.req()), undefined)
-  await call(restarted, 'login', { code })
-  assert.equal(db.records.get('sessions').length, 1)
-})
-
-test('Wrong codes slow down further attempts, also for the right code', async () => {
-  const db = memoryStore()
-  let time = Date.parse('2026-12-20T10:00:00Z')
-  const auth = access(db, origin, code, () => time)
+test('Wrong attempts slow down further sign-ins, also the right one', async () => {
+  const { clock, auth, secret } = await installed()
+  // Codes from the clock without moving it, so the waits below stay exact.
+  const current = () => totpCode(secret, Math.floor(clock.time / 30000))
+  const next = () => {
+    clock.time += 30000
+    return current()
+  }
   for (let i = 0; i < 5; i++)
-    await assert.rejects(call(auth, 'login', { code: 'b'.repeat(64) }), /Zugangscode ist falsch/)
-  const blocked = await call(auth, 'login', { code }).catch((e) => e)
+    await assert.rejects(call(auth, 'login', { password: 'falsch', totp: '000000' }), /falsch/)
+  const blocked = await call(auth, 'login', { password, totp: current() }).catch((e) => e)
   assert.ok(blocked instanceof AccessError)
   assert.equal(blocked.status, 429)
   assert.match(blocked.message, /Zu viele Fehlversuche/)
-  time += 1000
-  await call(auth, 'login', { code })
-  // A success resets the counter.
+  clock.time += 1000
+  await call(auth, 'login', { password, totp: next() })
+  // A success resets the counter. Wrong setup links count too.
   for (let i = 0; i < 4; i++)
-    await assert.rejects(call(auth, 'login', { code: 'x' }), /Zugangscode ist falsch/)
-  await call(auth, 'login', { code })
+    await assert.rejects(call(auth, 'setup-start', { token: 'x' }), /ungültig/)
+  await call(auth, 'login', { password, totp: next() })
   // The wait doubles and stops at 15 minutes.
   for (let i = 0; i < 20; i++) {
-    time += 16 * 60000
-    await assert.rejects(call(auth, 'login', { code: 'x' }), /Zugangscode ist falsch/)
+    clock.time += 16 * 60000
+    await assert.rejects(call(auth, 'setup-start', { token: 'x' }), /ungültig/)
   }
-  time += 15 * 60000 - 1
-  await assert.rejects(call(auth, 'login', { code }), (e) => e.status === 429)
-  time += 1
-  await call(auth, 'login', { code })
+  clock.time += 15 * 60000 - 1
+  await assert.rejects(call(auth, 'login', { password, totp: current() }), (e) => e.status === 429)
+  clock.time += 1
+  await call(auth, 'login', { password, totp: current() })
 })
 
-test('The code can be switched off once a passkey exists and a new code restores it', async () => {
-  const db = memoryStore()
-  const auth = access(db, origin, code)
-  const device = client()
-  await call(auth, 'login', { code }, device)
+test('Devices, password changes and a new app', async () => {
+  const { clock, auth, device, code } = await installed(true)
+  const laptop = client()
+  await call(auth, 'login', { password, totp: code() }, laptop)
+  const other = (await call(auth, 'devices', {}, device)).devices.find((d) => !d.current)
+  await call(auth, 'remove-device', { id: other.id }, device)
+  assert.equal(auth.session(laptop.req()), undefined)
+  await assert.rejects(call(auth, 'remove-device', { id: other.id }, device), /nicht mehr/)
+
+  await call(auth, 'login', { password, totp: code() }, laptop)
   await assert.rejects(
-    call(auth, 'code-login', { allowed: false }, device),
-    (e) => e.status === 400,
+    call(auth, 'set-password', { current: password, password: 'zu kurz 1!' }, device),
+    /mindestens 16/,
   )
-  await assert.rejects(call(auth, 'code-login', { allowed: false }), /No session/)
-  db.put('passkeys', [{ id: 'phone', transports: [] }])
-  assert.deepEqual(await call(auth, 'code-login', { allowed: false }, device), {
-    ok: true,
-    codeLogin: false,
-  })
-  assert.equal((await call(auth, 'session')).codeLogin, false)
-  await assert.rejects(call(auth, 'login', { code }), (e) => e.status === 403)
-  // Signed-in devices stay signed in.
+  await assert.rejects(
+    call(auth, 'set-password', { current: 'falsch', password: 'Noch ein Passwort 2?' }, device),
+    /bisherige Passwort/,
+  )
+  await call(auth, 'set-password', { current: password, password: 'Noch ein Passwort 2?' }, device)
+  assert.equal(auth.session(laptop.req()), undefined, 'other devices are signed out')
   assert.ok(auth.session(device.req()))
 
-  const replaced = 'c'.repeat(64)
-  const fresh = access(db, origin, replaced)
-  assert.equal((await call(fresh, 'session')).codeLogin, true)
-  await call(fresh, 'login', { code: replaced })
-
-  db.put('passkeys', [])
-  assert.equal((await call(auth, 'session')).codeLogin, true)
-  await call(auth, 'login', { code })
-  await call(auth, 'code-login', { allowed: true }, device)
-  assert.deepEqual(db.read('accessPolicy'), {})
+  // A new app needs the password and applies only after a matching code.
+  await assert.rejects(call(auth, 'totp-setup', { password }, device), /Passwort ist falsch/)
+  const { secret } = await call(auth, 'totp-setup', { password: 'Noch ein Passwort 2?' }, device)
+  await assert.rejects(call(auth, 'totp-enable', { code: '000000' }, device), /stimmt nicht/)
+  await call(
+    auth,
+    'totp-enable',
+    { code: totpCode(secret, Math.floor(clock.time / 30000)) },
+    device,
+  )
+  await assert.rejects(
+    call(auth, 'login', { password: 'Noch ein Passwort 2?', totp: code() }),
+    /Zwei-Faktor-Code ist falsch/,
+    'the old app no longer works',
+  )
+  clock.time += 30000
+  await call(auth, 'login', {
+    password: 'Noch ein Passwort 2?',
+    totp: totpCode(secret, Math.floor(clock.time / 30000)),
+  })
+  await assert.rejects(call(auth, 'totp-disable', { password }, device), (e) => e.status === 404)
 })
 
-const { checkTotp, fromBase32, hashPassword, toBase32, totpCode, verifyPassword } =
+test('Installations with a password but no app must add the app first', async () => {
+  const { db, now, auth, device } = await installed()
+  db.put('totp', null)
+  assert.equal(auth.session(device.req()), undefined)
+  assert.equal((await call(auth, 'session', {}, device)).twoFactorMissing, true)
+  await assert.rejects(call(auth, 'devices', {}, device), (e) => e.status === 401)
+  const phone = client()
+  await call(auth, 'login', { password }, phone)
+  const { secret } = await call(auth, 'totp-setup', {}, phone)
+  await call(auth, 'totp-enable', { code: totpCode(secret, Math.floor(now() / 30000)) }, phone)
+  assert.ok(auth.session(phone.req()))
+  await assert.rejects(call(auth, 'totp-setup', {}, phone), /Passwort ist falsch/)
+})
+
+test('A reset removes password, app and sessions, also from a running server', async () => {
+  const { db, now, auth, device } = await installed(true)
+  assert.ok(auth.session(device.req()))
+  const link = resetAccess(db, origin, now)
+  assert.equal(auth.session(device.req()), undefined)
+  assert.equal(db.read('password'), null)
+  assert.equal(db.read('totp'), null)
+  assert.equal((await call(auth, 'session')).setup, true)
+  await assert.rejects(call(auth, 'login', { password }), /noch nicht eingerichtet/)
+  const { secret } = await call(auth, 'setup-start', { token: link.split('#setup=')[1] })
+  assert.match(secret, /^[A-Z2-7]{32}$/)
+})
+
+const { checkTotp, fromBase32, hashPassword, toBase32, verifyPassword } =
   await import('../server/credentials.mjs')
 const { deviceName } = await import('../server/access.mjs')
 
@@ -158,99 +272,6 @@ test('Device names come from the browser', () => {
     'Firefox · Windows',
   )
   assert.equal(deviceName(''), 'Browser')
-})
-
-test('Password sign-in with an app code, remembered devices and the device list', async () => {
-  const db = memoryStore()
-  let time = Date.parse('2026-12-20T10:00:00Z')
-  const auth = access(db, origin, code, () => time)
-  const first = client()
-  await call(auth, 'login', { code }, first)
-  await assert.rejects(call(auth, 'password-login', { password: 'x' }), (e) => e.status === 400)
-  await assert.rejects(call(auth, 'set-password', { password: 'kurz' }, first), /mindestens 16/)
-  await assert.rejects(
-    call(auth, 'set-password', { password: 'nur Buchstaben und Leerzeichen' }, first),
-    /braucht Zahlen und Sonderzeichen/,
-  )
-  await call(auth, 'set-password', { password: 'ein 1anges Passwort!' }, first)
-  assert.equal((await call(auth, 'session')).password, true)
-
-  // A second device signs in with the password and is remembered for 90 days.
-  const phone = client()
-  await call(auth, 'password-login', { password: 'ein 1anges Passwort!', remember: true }, phone)
-  const { devices } = await call(auth, 'devices', {}, phone)
-  assert.equal(devices.length, 2)
-  assert.equal(devices[0].current, true)
-  assert.equal(devices[0].remember, true)
-  time += 30 * 24 * 3600000
-  assert.ok(auth.session(phone.req()))
-  assert.equal(auth.session(first.req()), undefined)
-
-  // Setting up the app needs a correct code before it applies.
-  const { secret, uri } = await call(auth, 'totp-setup', {}, phone)
-  assert.match(uri, /^otpauth:\/\/totp\/Piepen%3Apiepen\.example\?secret=[A-Z2-7]+&issuer=Piepen/)
-  await assert.rejects(call(auth, 'totp-enable', { code: '000000' }, phone), /stimmt nicht/)
-  const now = () => totpCode(secret, Math.floor(time / 30000))
-  await call(auth, 'totp-enable', { code: now() }, phone)
-  assert.equal((await call(auth, 'session')).totp, true)
-  await assert.rejects(
-    call(auth, 'password-login', { password: 'ein 1anges Passwort!' }),
-    /Zwei-Faktor-Code ist falsch/,
-  )
-  // The code used for the setup cannot be used again.
-  await assert.rejects(
-    call(auth, 'password-login', { password: 'ein 1anges Passwort!', totp: now() }),
-    (e) => e.status === 403,
-  )
-  time += 30000
-  const laptop = client()
-  await call(auth, 'password-login', { password: 'ein 1anges Passwort!', totp: now() }, laptop)
-  assert.equal(auth.session(laptop.req()) !== undefined, true)
-
-  // Removing a device signs it out.
-  const listed = (await call(auth, 'devices', {}, phone)).devices
-  const other = listed.find((d) => !d.current)
-  await call(auth, 'remove-device', { id: other.id }, phone)
-  assert.equal(auth.session(laptop.req()), undefined)
-
-  // Changing the password needs the old one and signs out every other device.
-  time += 30000
-  await call(auth, 'password-login', { password: 'ein 1anges Passwort!', totp: now() }, laptop)
-  await assert.rejects(
-    call(auth, 'set-password', { current: 'falsch', password: 'noch 1 langes Passwort!' }, phone),
-    /bisherige Passwort/,
-  )
-  await call(
-    auth,
-    'set-password',
-    { current: 'ein 1anges Passwort!', password: 'noch 1 langes Passwort!' },
-    phone,
-  )
-  assert.equal(auth.session(laptop.req()), undefined)
-  assert.ok(auth.session(phone.req()))
-
-  // The code sign-in can be switched off once a password exists.
-  await call(auth, 'code-login', { allowed: false }, phone)
-  await assert.rejects(call(auth, 'login', { code }), /mit deinem Passwort/)
-  await assert.rejects(call(auth, 'totp-disable', { password: 'falsch' }, phone), /falsch/)
-  await call(auth, 'totp-disable', { password: 'noch 1 langes Passwort!' }, phone)
-  assert.equal((await call(auth, 'session')).totp, false)
-})
-
-test('Wrong passwords and app codes share the brake with the access code', async () => {
-  const db = memoryStore()
-  const time = Date.parse('2026-12-20T10:00:00Z')
-  const auth = access(db, origin, code, () => time)
-  const device = client()
-  await call(auth, 'login', { code }, device)
-  await call(auth, 'set-password', { password: 'ein 1anges Passwort!' }, device)
-  for (let i = 0; i < 3; i++)
-    await assert.rejects(call(auth, 'password-login', { password: 'falsch' }), /falsch/)
-  for (let i = 0; i < 2; i++) await assert.rejects(call(auth, 'login', { code: 'x' }), /falsch/)
-  await assert.rejects(
-    call(auth, 'password-login', { password: 'ein 1anges Passwort!' }),
-    (e) => e.status === 429,
-  )
 })
 
 test('The app setup comes with a QR code of the link', async () => {

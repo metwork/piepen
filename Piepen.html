@@ -943,6 +943,13 @@ dialog .acct span {
   color: var(--danger);
   margin-top: 8px;
 }
+.signin .hint {
+  color: var(--dim);
+  font-size: 0.9rem;
+}
+.signin .totpSteps {
+  text-align: left;
+}
 
 /* Daily forecast and calendar. The files load in the order of index.html. */
 /* Daily forecast */
@@ -2296,28 +2303,6 @@ dialog .row.acct {
 }
 
 /* Sign-in settings */
-.passkeyPart summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-  list-style: none;
-}
-.passkeyPart summary::-webkit-details-marker {
-  display: none;
-}
-.passkeyPart summary h3 {
-  margin: 0;
-}
-.passkeyPart summary svg {
-  transition: transform 0.2s;
-}
-.passkeyPart[open] summary svg {
-  transform: rotate(180deg);
-}
-.passkeyPart[open] summary {
-  margin-bottom: 10px;
-}
 .totpSteps {
   padding-left: 20px;
   line-height: 1.55;
@@ -4425,10 +4410,7 @@ var app = {
   historyRange: "1y",
   trainingStatus: "idle",
   reviewOnly: false,
-  hasPasskey: false,
-  codeLogin: true,
-  passwordSet: false,
-  totp: false,
+  twoFactor: false,
   managed: false,
   token: false,
   version: -1,
@@ -4821,6 +4803,24 @@ function mergeValue(base, mine, theirs, path, key2) {
 }
 function mergeStates(base, mine, theirs) {
   return mergeValue(base, mine, theirs, "state", "");
+}
+
+// shared/password-rule.mjs
+var passwordLength = { min: 16, max: 200 };
+var passwordHint = "Mindestens " + passwordLength.min + " Zeichen mit Buchstaben, Zahlen und Sonderzeichen.";
+function passwordProblem(password) {
+  if (typeof password !== "string") return "Bitte ein Passwort eingeben.";
+  const length = [...password].length;
+  if (length > passwordLength.max)
+    return "Das Passwort darf höchstens " + passwordLength.max + " Zeichen lang sein.";
+  const missing = [];
+  if (length < passwordLength.min) missing.push("mindestens " + passwordLength.min + " Zeichen");
+  if (!/\p{L}/u.test(password)) missing.push("Buchstaben");
+  if (!/\p{N}/u.test(password)) missing.push("Zahlen");
+  if (!/[^\p{L}\p{N}\s]/u.test(password)) missing.push("Sonderzeichen");
+  if (!missing.length) return "";
+  const list = missing.length === 1 ? missing[0] : missing.slice(0, -1).join(", ") + " und " + missing.at(-1);
+  return "Das Passwort braucht " + list + ".";
 }
 
 // web/logos.mjs
@@ -6669,7 +6669,27 @@ async function loadBank(path = "state", args = {}, quiet = false) {
   }
 }
 var remember = '<label class="check"><input type="checkbox" name="remember" checked>Auf diesem Gerät 90 Tage angemeldet bleiben</label>';
-function showLogin() {
+var codeField = (name) => field(
+  "Zwei-Faktor-Code",
+  name,
+  "",
+  'required inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}"'
+);
+var passwordFields = (current) => field(
+  "Passwort",
+  "password",
+  "",
+  'type="password" required autofocus autocomplete="' + (current ? "current-password" : "new-password") + '"'
+) + (current ? "" : field(
+  "Passwort wiederholen",
+  "repeat",
+  "",
+  'type="password" required autocomplete="new-password"'
+) + '<p class="hint">' + passwordHint + "</p>");
+function totpSteps({ secret, uri, qr }) {
+  return '<ol class="totpSteps"><li>Scanne den QR-Code mit einer Authenticator-App wie Aegis, 2FAS oder Google Authenticator.<div class="totpQr">' + qr + '</div>Auf dem Handy selbst öffnet dieser Link die App direkt: <a href="' + esc(uri) + '">In der App öffnen</a></li><li>Oder gib den Schlüssel von Hand ein:<code class="totpSecret">' + esc(secret.match(/.{1,4}/g).join(" ")) + "</code></li><li>Gib zur Bestätigung den Code ein, den die App anzeigt.</li></ol>";
+}
+function lockApp() {
   app.page = void 0;
   app.locked = true;
   app.token = false;
@@ -6687,72 +6707,102 @@ function showLogin() {
   dialog.innerHTML = "";
   $("nav").innerHTML = "";
   $("aside").innerHTML = "";
-  $("main").innerHTML = '<section class="signin"><img width="80" src="' + $("header img").src + '" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>' + (app.passwordSet ? '<form class="signinForm">' + field(
-    "Passwort",
-    "password",
-    "",
-    'type="password" required autofocus autocomplete="current-password"'
-  ) + (app.totp ? field(
-    "Zwei-Faktor-Code",
-    "totp",
-    "",
-    'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"'
-  ) : "") + remember + '<div role="alert"></div><button class="primary">Anmelden</button></form>' : "") + (app.hasPasskey ? btn("signin", "Mit Passkey anmelden") : "") + (app.codeLogin === false ? "" : btn("unlock", "Mit Zugangscode anmelden", app.passwordSet ? "link" : "primary") + (app.passwordSet ? "" : "<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Danach legst du in den Einstellungen unter „Anmeldung & Geräte“ ein Passwort fest.</p>")) + "</section>";
+}
+function screen(title, text, body) {
+  lockApp();
+  $("main").innerHTML = '<section class="signin"><img width="80" src="' + $("header img").src + '" alt=""><h1>' + title + "</h1><p>" + text + "</p>" + body + "</section>";
+}
+function onForm(submit) {
   const form = $(".signinForm");
-  if (form)
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const f = Object.fromEntries(new FormData(form));
-      try {
-        await api("password-login", {
-          password: f.password,
-          totp: f.totp,
-          remember: f.remember === "on"
-        });
-        await signedIn();
-      } catch (error) {
-        form.querySelector("[role=alert]").textContent = error.message;
-      }
-    };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button.primary");
+    button.disabled = true;
+    try {
+      await submit(Object.fromEntries(new FormData(form)));
+    } catch (error) {
+      const alert = form.querySelector("[role=alert]");
+      if (alert) alert.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+var formEnd = (label) => '<div role="alert"></div><button class="primary">' + label + "</button></form>";
+function showLogin() {
+  screen(
+    "Willkommen zurück",
+    "Öffne deine Finanzübersicht auf diesem Gerät.",
+    '<form class="signinForm">' + passwordFields(true) + (app.twoFactor ? codeField("totp") : "") + remember + formEnd("Anmelden") + '<p class="hint">Passwort oder Zwei-Faktor-App verloren? Auf dem Server setzt <code>node scripts/reset-access.mjs</code> die Anmeldung zurück.</p>'
+  );
+  onForm(async (f) => {
+    await api("login", { password: f.password, totp: f.totp, remember: f.remember === "on" });
+    const next = await api("session");
+    if (next.twoFactorMissing) return requireTwoFactor();
+    await signedIn();
+  });
+}
+function showSetup(token) {
+  if (!token) {
+    screen(
+      "Piepen einrichten",
+      "Öffne den Einrichtungslink vom Server. Er ist eine Stunde gültig und nur einmal nutzbar.",
+      '<p class="hint">Der Server zeigt ihn beim Start an, mit Docker über <code>docker compose logs piepen</code>. Ist er abgelaufen, erzeugt <code>node scripts/reset-access.mjs</code> auf dem Server einen neuen.</p>'
+    );
+    return;
+  }
+  screen(
+    "Piepen einrichten",
+    "Schritt 1 von 2: Lege dein Passwort fest.",
+    '<form class="signinForm">' + passwordFields(false) + formEnd("Weiter")
+  );
+  onForm(async (f) => {
+    const problem = passwordProblem(f.password);
+    if (problem) throw Error(problem);
+    if (f.password !== f.repeat) throw Error("Die beiden Passwörter sind verschieden.");
+    const setup = await api("setup-start", { token });
+    screen(
+      "Piepen einrichten",
+      "Schritt 2 von 2: Richte die Zwei-Faktor-App ein. Du brauchst sie bei jeder neuen Anmeldung.",
+      '<form class="signinForm">' + totpSteps(setup) + codeField("totp") + remember + formEnd("Einrichtung abschließen")
+    );
+    onForm(async (g) => {
+      await api("setup-finish", {
+        token,
+        password: f.password,
+        totp: g.totp,
+        remember: g.remember === "on"
+      });
+      notice("Piepen ist eingerichtet");
+      await signedIn();
+    });
+  });
+}
+async function requireTwoFactor() {
+  const setup = await api("totp-setup");
+  screen(
+    "Zwei-Faktor-App einrichten",
+    "Piepen verlangt jetzt bei jeder neuen Anmeldung zusätzlich einen Code aus einer Authenticator-App.",
+    '<form class="signinForm">' + totpSteps(setup) + codeField("code") + formEnd("Bestätigen") + btn("lock", "Abmelden", "link")
+  );
+  onForm(async (f) => {
+    await api("totp-enable", { code: f.code });
+    app.twoFactor = true;
+    notice("Zwei-Faktor-App aktiv");
+    await signedIn();
+  });
 }
 async function signedIn() {
   app.token = true;
   app.locked = false;
   dialog.close();
+  window.scrollTo(0, 0);
   try {
     await loadBank();
   } catch (e) {
     showLogin();
     throw e;
   }
-}
-function unlock() {
-  modal(
-    "Anmelden",
-    field(
-      "Server-Zugangscode",
-      "code",
-      "",
-      'type="password" required autofocus autocomplete="current-password"'
-    ) + remember,
-    async (f) => {
-      await api("login", { code: f.code, remember: f.remember === "on" });
-      await signedIn();
-    },
-    "Anmelden"
-  );
-}
-async function passkey(register, name = "") {
-  if (!window.PublicKeyCredential || !window.SimpleWebAuthnBrowser)
-    throw Error("Passkeys benötigen HTTPS oder localhost und ein kompatibles Gerät.");
-  const type = register ? "register" : "authenticate";
-  const { id, options: options2 } = await api(type + "-options");
-  const method = register ? "startRegistration" : "startAuthentication";
-  const response = await window.SimpleWebAuthnBrowser[method]({ optionsJSON: options2 });
-  await api(type + "-finish", { id, response, name });
-  if (register) {
-    app.hasPasskey = true;
-  } else await signedIn();
 }
 var refreshBank = () => {
   if (!app.managed && !app.demo && !dialog.open && !document.hidden && needsDailyTraining(app.data)) {
@@ -7122,24 +7172,6 @@ function toggleAmounts() {
 systemDark.addEventListener("change", applyTheme);
 applyTheme();
 
-// shared/password-rule.mjs
-var passwordLength = { min: 16, max: 200 };
-var passwordHint = "Mindestens " + passwordLength.min + " Zeichen mit Buchstaben, Zahlen und Sonderzeichen.";
-function passwordProblem(password) {
-  if (typeof password !== "string") return "Bitte ein Passwort eingeben.";
-  const length = [...password].length;
-  if (length > passwordLength.max)
-    return "Das Passwort darf höchstens " + passwordLength.max + " Zeichen lang sein.";
-  const missing = [];
-  if (length < passwordLength.min) missing.push("mindestens " + passwordLength.min + " Zeichen");
-  if (!/\p{L}/u.test(password)) missing.push("Buchstaben");
-  if (!/\p{N}/u.test(password)) missing.push("Zahlen");
-  if (!/[^\p{L}\p{N}\s]/u.test(password)) missing.push("Sonderzeichen");
-  if (!missing.length) return "";
-  const list = missing.length === 1 ? missing[0] : missing.slice(0, -1).join(", ") + " und " + missing.at(-1);
-  return "Das Passwort braucht " + list + ".";
-}
-
 // web/ui/settings.mjs
 function modelSettings(message = "") {
   const enabled = app.data.mlEnabled !== false;
@@ -7198,7 +7230,7 @@ function settings() {
   const group = (title, content) => '<div class="prefGroup"><h3>' + title + "</h3><div>" + content + "</div></div>";
   const open = app.data.rows.filter((r) => needsReview(r, app.data)).length;
   const learning = app.data.mlEnabled === false ? "Aus" : open ? open + " zu prüfen" : "An";
-  const security = app.managed ? row("passkeys", "key", "Anmeldung & Geräte") + row("notifications", "bell", "Benachrichtigungen") : "";
+  const security = app.managed ? row("access", "key", "Anmeldung & Geräte") + row("notifications", "bell", "Benachrichtigungen") : "";
   modal(
     "Einstellungen",
     '<div class="prefs">' + group(
@@ -7241,7 +7273,7 @@ function dataSettings() {
       btn("backup", icon("download") + "Backup herunterladen")
     ) : part(
       "Mehrere Geräte",
-      "Passkeys, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.",
+      "Anmeldung, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.",
       ""
     )) + (app.demo ? "" : part(
       "Buchungen exportieren",
@@ -7272,54 +7304,27 @@ async function notificationSettings() {
   );
 }
 async function manageAccess() {
-  const [{ passkeys, codeLogin, password, totp }, { devices }] = await Promise.all([
-    api("passkeys"),
-    api("devices")
-  ]);
-  Object.assign(app, { hasPasskey: passkeys.length > 0, codeLogin, passwordSet: password, totp });
-  const title = (p, i) => p.name || "Passkey " + (i + 1);
+  const { devices } = await api("devices");
   const when = (d) => d ? date(d, { dateStyle: "medium" }) : "unbekannt";
   const seen = (d) => d ? new Date(d).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "unbekannt";
-  const otherSignIn = password || passkeys.length > 0;
   modal(
     "Anmeldung & Geräte",
-    backToSettings() + '<div class="prefPart"><h3>Passwort</h3><p>' + (password ? "Du meldest dich mit deinem Passwort an. Beim Ändern werden alle anderen Geräte abgemeldet." : "Lege ein Passwort fest, damit du den langen Zugangscode nicht mehr brauchst.") + "</p>" + btn(
-      "setPassword",
-      password ? "Passwort ändern" : "Passwort festlegen",
-      password ? "" : "primary"
-    ) + '</div><div class="prefPart"><h3>Zwei-Faktor-App</h3><p>' + (!password ? "Verfügbar, sobald ein Passwort festgelegt ist." : totp ? "Aktiv. Bei der Anmeldung brauchst du zusätzlich den Zwei-Faktor-Code aus deiner Authenticator-App." : "Zusätzlich zum Passwort ein 6-stelliger Code aus einer App wie Aegis, 2FAS oder Google Authenticator. Empfohlen, wenn Piepen aus dem Internet erreichbar ist.") + "</p>" + (password ? totp ? btn("totpOff", "Abschalten", "danger") : btn("totpSetup", "Einrichten", "primary") : "") + '</div><div class="prefPart"><h3>Angemeldete Geräte</h3>' + devices.map(
+    backToSettings() + '<div class="prefPart"><h3>Passwort</h3><p>Beim Ändern werden alle anderen Geräte abgemeldet.</p>' + btn("setPassword", "Passwort ändern") + '</div><div class="prefPart"><h3>Zwei-Faktor-App</h3><p>Aktiv. Neues Handy oder andere App? Richte sie hier neu ein; der bisherige Code gilt danach nicht mehr.</p>' + btn("totpSetup", "Andere App einrichten") + '</div><div class="prefPart"><h3>Angemeldete Geräte</h3>' + devices.map(
       (d, i) => btn(
         "device-" + i,
         "<span>" + esc(d.device) + (d.current ? " · dieses Gerät" : "") + "<small>Zuletzt aktiv: " + seen(d.seen) + " · " + (d.remember ? "Angemeldet bis " + when(d.until) : "Abmeldung um " + seen(d.until)) + "</small></span><b>Abmelden</b>",
         "row acct"
       )
-    ).join("") + '</div><div class="prefPart"><h3>Zugangscode</h3><label class="check"><input type="checkbox" id="codeLogin" ' + (codeLogin ? "checked" : "") + (otherSignIn ? "" : " disabled") + ">Anmeldung mit Zugangscode erlauben</label><p>" + (otherSignIn ? "Der Zugangscode ist FM_TOKEN aus der Serverkonfiguration. " + (codeLogin ? totp ? "<b>Er umgeht die Zwei-Faktor-App.</b> Schalte ihn ab, sobald die Anmeldung mit Passwort und Zwei-Faktor-Code auf deinen Geräten klappt. " : "Schalte ihn ab, sobald die Anmeldung mit Passwort auf deinen Geräten klappt. " : "Er ist abgeschaltet. ") + "Hast du dein Passwort vergessen, ersetze FM_TOKEN in der Serverkonfiguration und starte den Server neu. Dann ist er wieder erlaubt." : "Abschalten ist möglich, sobald ein Passwort festgelegt ist.") + '</p></div><details class="prefPart passkeyPart"' + (passkeys.length ? " open" : "") + "><summary><h3>Passkeys (optional)</h3>" + icon("down") + "</summary>" + passkeys.map(
-      (p, i) => btn(
-        "passkey-" + i,
-        "<span>" + esc(title(p, i)) + "<small>Hinzugefügt: " + when(p.created) + " · Zuletzt verwendet: " + when(p.lastUsed) + "</small></span><b>Entfernen</b>",
-        "row acct"
-      )
-    ).join("") + (passkeys.length ? "" : "<p>Ein Passkey meldet dieses Gerät ohne Passwort an.</p>") + btn("newPasskey", icon("plus") + "Passkey hinzufügen") + '</details><div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier.</p>' + btn("lockAll", "Überall abmelden", "danger") + "</div>"
+    ).join("") + '</div><div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. Hast du Passwort oder Zwei-Faktor-App verloren, setzt <code>node scripts/reset-access.mjs</code> auf dem Server die Anmeldung zurück.</p>' + btn("lockAll", "Überall abmelden", "danger") + "</div>"
   );
-  $("#codeLogin").onchange = async (e) => {
-    try {
-      await api("code-login", { allowed: e.target.checked });
-      notice(
-        e.target.checked ? "Anmeldung mit Zugangscode erlaubt" : "Anmeldung mit Zugangscode abgeschaltet"
-      );
-    } catch (error) {
-      notice(error.message);
-    }
-    await manageAccess();
-  };
   $("[data-act=setPassword]").onclick = () => modal(
-    password ? "Passwort ändern" : "Passwort festlegen",
-    (password ? field(
+    "Passwort ändern",
+    field(
       "Bisheriges Passwort",
       "current",
       "",
       'type="password" required autocomplete="current-password"'
-    ) : "") + field(
+    ) + field(
       "Neues Passwort",
       "password",
       "",
@@ -7336,50 +7341,37 @@ async function manageAccess() {
       if (f.password !== f.repeat) throw Error("Die beiden Passwörter sind verschieden.");
       await api("set-password", { current: f.current, password: f.password });
       await manageAccess();
-      notice(password ? "Passwort geändert · andere Geräte abgemeldet" : "Passwort festgelegt");
+      notice("Passwort geändert · andere Geräte abgemeldet");
     },
     "Speichern"
   );
-  $("[data-act=totpSetup]")?.addEventListener("click", async () => {
-    try {
-      const { secret, uri, qr } = await api("totp-setup");
+  $("[data-act=totpSetup]").onclick = () => modal(
+    "Andere App einrichten",
+    "<p>Bestätige mit deinem Passwort.</p>" + field(
+      "Passwort",
+      "password",
+      "",
+      'type="password" required autocomplete="current-password"'
+    ),
+    async (f) => {
+      const setup = await api("totp-setup", { password: f.password });
       modal(
-        "Zwei-Faktor-App einrichten",
-        // The server builds the SVG from the otpauth link only, so it holds no user text.
-        '<ol class="totpSteps"><li>Scanne den QR-Code mit deiner Authenticator-App.<div class="totpQr">' + qr + '</div>Auf dem Handy selbst öffnet dieser Link die App direkt: <a href="' + esc(uri) + '">In der App öffnen</a></li><li>Oder gib den Schlüssel von Hand ein:<code class="totpSecret">' + esc(secret.match(/.{1,4}/g).join(" ")) + "</code></li><li>Gib zur Bestätigung den angezeigten Code ein.</li></ol>" + field(
+        "Andere App einrichten",
+        totpSteps(setup) + field(
           "Zwei-Faktor-Code",
           "code",
           "",
           'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"'
         ),
-        async (f) => {
-          await api("totp-enable", { code: f.code });
+        async (g) => {
+          await api("totp-enable", { code: g.code });
           await manageAccess();
-          notice("Zwei-Faktor-App aktiv");
+          notice("Neue Zwei-Faktor-App aktiv");
         },
         "Bestätigen"
       );
-    } catch (error) {
-      notice(error.message);
-    }
-  });
-  $("[data-act=totpOff]")?.addEventListener(
-    "click",
-    () => modal(
-      "Zwei-Faktor-App abschalten?",
-      "<p>Danach reicht dein Passwort für die Anmeldung.</p>" + field(
-        "Passwort",
-        "password",
-        "",
-        'type="password" required autocomplete="current-password"'
-      ),
-      async (f) => {
-        await api("totp-disable", { password: f.password });
-        await manageAccess();
-        notice("Zwei-Faktor-App abgeschaltet");
-      },
-      "Abschalten"
-    )
+    },
+    "Weiter"
   );
   devices.forEach(
     (d, i) => $("[data-act=device-" + i + "]").onclick = () => modal(
@@ -7392,28 +7384,6 @@ async function manageAccess() {
         notice("Gerät abgemeldet");
       },
       "Abmelden"
-    )
-  );
-  $("[data-act=newPasskey]").onclick = () => modal(
-    "Passkey hinzufügen",
-    field("Gerätename", "name", "", 'required maxlength="60" placeholder="z. B. iPhone"'),
-    async (f) => {
-      await passkey(true, f.name);
-      await manageAccess();
-      notice("Passkey gespeichert");
-    },
-    "Hinzufügen"
-  );
-  passkeys.forEach(
-    (p, i) => $("[data-act=passkey-" + i + "]").onclick = () => modal(
-      "Passkey entfernen?",
-      "<p>„" + esc(title(p, i)) + "“ kann sich danach nicht mehr mit diesem Passkey anmelden. Alle anderen Geräte werden sofort abgemeldet.</p>",
-      async () => {
-        await api("remove-passkey", { id: p.id });
-        await manageAccess();
-        notice("Passkey entfernt");
-      },
-      "Entfernen"
     )
   );
 }
@@ -7626,12 +7596,10 @@ var actions = {
   dataPrefs: () => dataSettings(),
   notifications: () => notificationSettings(),
   review: openReview,
-  unlock: () => unlock(),
   connect: () => connect(),
   lock: signOut,
   lockAll: signOutEverywhere,
-  passkeys: () => manageAccess(),
-  signin: () => passkey(false),
+  access: () => manageAccess(),
   push: () => changePush("push"),
   testpush: () => changePush("testpush"),
   unpush: () => changePush("unpush"),
@@ -7747,6 +7715,8 @@ document.oninput = ({ target: t }) => {
     $("#results").innerHTML = filtered();
   }
 };
+var setupToken = location.hash.startsWith("#setup=") ? location.hash.slice(7) : "";
+if (setupToken) history.replaceState(null, "", location.pathname);
 if (["#connected", "#error"].includes(location.hash)) {
   notice(
     location.hash === "#connected" ? "Freigabe erhalten · Bankdaten werden geladen" : "Freigabe fehlgeschlagen oder abgebrochen"
@@ -7768,10 +7738,7 @@ async function startup() {
   });
   try {
     const result = await api("session");
-    app.hasPasskey = result.passkeys > 0;
-    app.codeLogin = result.codeLogin !== false;
-    app.passwordSet = !!result.password;
-    app.totp = !!result.totp;
+    app.twoFactor = !!result.twoFactor;
     app.managed = result.managed;
     if (!app.managed) {
       render();
@@ -7780,10 +7747,9 @@ async function startup() {
     sessionStorage.removeItem("fm-access");
     app.demo = true;
     app.data = example();
-    const script = document.createElement("script");
-    script.src = "/passkeys.js";
-    document.head.append(script);
     if (result.authenticated) await signedIn();
+    else if (result.twoFactorMissing) await requireTwoFactor();
+    else if (result.setup) showSetup(setupToken);
     else showLogin();
   } catch (e) {
     app.locked = true;

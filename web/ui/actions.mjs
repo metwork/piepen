@@ -25,7 +25,7 @@ import {
   trainNow,
 } from './settings.mjs'
 import { app, example, storage } from './state.mjs'
-import { api, loadBank, passkey, save, showLogin, unlock } from './sync.mjs'
+import { api, loadBank, save, showLogin } from './sync.mjs'
 import {
   clearFilters,
   edit,
@@ -211,12 +211,10 @@ const actions = {
   dataPrefs: () => dataSettings(),
   notifications: () => notificationSettings(),
   review: openReview,
-  unlock: () => unlock(),
   connect: () => connect(),
   lock: signOut,
   lockAll: signOutEverywhere,
-  passkeys: () => manageAccess(),
-  signin: () => passkey(false),
+  access: () => manageAccess(),
   push: () => changePush('push'),
   testpush: () => changePush('testpush'),
   unpush: () => changePush('unpush'),

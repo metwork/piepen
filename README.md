@@ -5,7 +5,7 @@ Piepen is a self-hosted personal finance app for one person using multiple devic
 - **Bank sync** with read-only access through Enable Banking
 - **Contracts and forecasts** for the next 30 to 90 days
 - **Local category learning** without external AI services
-- **Passkey sign-in**, device sync and push notifications
+- **Password and two-factor sign-in**, device sync and push notifications
 - **Encrypted storage and backups** using AES-256-GCM
 
 Open `Piepen.html` for a demo with fictional data. It stores its own data unencrypted in the browser and has no bank access or sync.
@@ -20,17 +20,19 @@ node scripts/init.mjs
 node server.mjs
 ```
 
-1. Open [localhost:5173](http://localhost:5173/) and sign in with `FM_TOKEN` from the new `.env` file.
-2. Set a password under **Einstellungen → Anmeldung & Geräte**. Adding an authenticator app there is recommended when Piepen is reachable from the internet.
+1. Open the setup link the server prints at startup. It is valid for one hour and works once.
+2. Choose a password and add Piepen to an authenticator app such as Aegis, 2FAS or Google Authenticator.
 3. [Set up Enable Banking](docs/setup.md#enable-banking) and connect your bank.
 
 Keep `FM_KEY` in a safe place. **Backups cannot be restored without it.** Never commit or share `.env` or your bank key.
 
 To use Docker instead, run `docker compose up -d --build` after creating `.env`. See [setup and operation](docs/setup.md) for HTTPS, iPhone installation, updates and recovery.
 
-**Sign-in:** You sign in with your password (at least 16 characters with letters, digits and special characters) and, if set up, a six-digit code from an authenticator app (TOTP). The password is stored as a salted scrypt hash. Own devices stay signed in for 90 days; untick the box on a shared computer and the sign-in ends after 12 hours. Sign-ins survive server restarts. After five wrong attempts with the password, two-factor code or access code, each further attempt waits twice as long, up to 15 minutes. `FM_TOKEN` bypasses the two-factor code, so switch it off under **Anmeldung & Geräte** once password sign-in works on your devices. Passkeys remain available there as an option.
+**Sign-in:** Every new sign-in needs your password (at least 16 characters with letters, digits and special characters) and a six-digit code from your authenticator app (TOTP). The password is stored as a salted scrypt hash, and each code works once. Own devices stay signed in for 90 days; untick the box on a shared computer and the sign-in ends after 12 hours. Sign-ins survive server restarts. After five wrong attempts, each further attempt waits twice as long, up to 15 minutes.
 
-**Lost device:** Sign it out in the device list under **Anmeldung & Geräte**. If you forgot the password with the access code switched off, replace `FM_TOKEN` in `.env` and restart the server; a new `FM_TOKEN` switches code sign-in back on.
+**Lost device:** Sign it out in the device list under **Einstellungen → Anmeldung & Geräte**. A new phone gets the app there too, after confirming the password.
+
+**Forgot the password or lost the authenticator app:** Run the reset on the server. It removes password, app and every sign-in, and prints a new setup link. With Docker: `docker compose exec piepen node scripts/reset-access.mjs`. Natively: `node scripts/reset-access.mjs` in the Piepen folder. The server can keep running.
 
 ## Documentation
 

@@ -16,6 +16,8 @@ docker compose up -d --build
 docker compose ps
 ```
 
+The first start prints a setup link, valid for one hour. Show it with `docker compose logs piepen`. If it expired, restart the container or run `docker compose exec piepen node scripts/reset-access.mjs`.
+
 Compose binds port 5173 to the host's loopback interface and mounts the named volume `finanzdaten` at `/data`. Native Node.js uses `./data`. Moving to Docker requires a backup and the original `FM_KEY`. A new container does not import an existing native database. Run only one server per dataset and keep private files out of the image.
 
 To update an existing checkout, keep your configuration and volume, then rebuild.
@@ -25,6 +27,8 @@ git pull --ff-only
 docker compose up -d --build
 ```
 
+Installations from before the setup link no longer use `FM_TOKEN`; remove it from `.env`. Without a password, the server prints a setup link at startup. With a password but no authenticator app, Piepen asks for the app after the next sign-in. Passkeys are no longer supported.
+
 ### HTTPS and iPhone installation
 
 Use an HTTPS origin reachable from your phone. On an iPhone, `localhost` points to the phone itself. You can use a private HTTPS endpoint or publish a domain deliberately.
@@ -32,7 +36,7 @@ Use an HTTPS origin reachable from your phone. On an iPhone, `localhost` points 
 1. In `.env`, set `FM_ORIGIN` to an origin such as `https://finance.example.org` without a trailing slash. Set `FM_CONTACT` to your own contact address, for example `mailto:admin@example.org`.
 2. With an external reverse proxy, use the base Compose file and preserve the original Host header. A proxy on a different host or container needs access to a reachable backend address. The default loopback binding only works from the Docker host. Restrict any private network binding to the proxy. Never serve the project directory or log callback parameters.
 3. Alternatively, point DNS at your server, make ports 80 and 443 reachable and run the bundled Caddy service with `docker compose -f compose.yaml -f compose.https.yaml up -d --build`. Use both files for subsequent updates too.
-4. In Safari, use **Share → Add to Home Screen**. Launch the installed app and sign in with your password. Leave "90 Tage angemeldet bleiben" ticked so the phone stays signed in. A passkey is optional; with one, iOS checks Face ID, Touch ID or the device passcode and Piepen receives no biometric data.
+4. In Safari, use **Share → Add to Home Screen**. Launch the installed app and sign in with your password and two-factor code. Leave "90 Tage angemeldet bleiben" ticked so the phone stays signed in.
 5. In settings, open notifications, turn them on and send a test notification. See [WebKit's guide to Web Push for Home Screen apps on iOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
 The service worker caches static assets only. Sign-in and access to server data require a connection.
@@ -43,8 +47,8 @@ Piepen uses the [Account Information API](https://enablebanking.com/docs/api/ref
 
 1. Register a separate application in the [Enable Banking control panel](https://enablebanking.com/cp/). Leave any existing Actual Budget application unchanged. Use the sandbox for testing. For personal production access, link your own accounts in accordance with the [provider's terms](https://enablebanking.com/terms/). Each additional user needs a separate installation, application and keys.
 2. Register the exact redirect URL `FM_ORIGIN` plus `/callback`. For example, use `https://finance.example.org/callback` or, if accepted, `http://localhost:5173/callback`.
-3. Set `EB_APP_ID` in `.env` to the application ID. Set `EB_KEY_FILE` to the path of the private RSA PEM file **as seen by the server**. For Docker, a protected file at `./secrets/bank.pem` is mounted read-only at `/run/secrets/bank.pem`. For native Node.js, use a private location outside the project. Keep the key, token and configuration out of Git, chats and issues.
-4. For a fresh native installation without an existing `.env`, you can use `node scripts/setup.mjs` instead of `node scripts/init.mjs`. It prompts for the application ID, PEM path and optional HTTPS origin, then creates the configuration with a new access token and encryption key.
+3. Set `EB_APP_ID` in `.env` to the application ID. Set `EB_KEY_FILE` to the path of the private RSA PEM file **as seen by the server**. For Docker, a protected file at `./secrets/bank.pem` is mounted read-only at `/run/secrets/bank.pem`. For native Node.js, use a private location outside the project. Keep the key and configuration out of Git, chats and issues.
+4. For a fresh native installation without an existing `.env`, you can use `node scripts/setup.mjs` instead of `node scripts/init.mjs`. It prompts for the application ID, PEM path and optional HTTPS origin, then creates the configuration with a new encryption key.
 5. Restart the server or recreate the Compose container. Sign in, open account management, choose a country and bank, then authorize access.
 
 The bank controls which accounts and cards are accessible, how much history it returns, request limits and consent expiration. Regular sync requests all transaction statuses without an upper date limit. It imports booked EUR transactions and keeps a separate snapshot of pending entries (PDNG) and holds (HOLD). History backfills still request BOOK only. Open **Konten → account → Vormerkungen** to check the last live request, raw status counts, skipped entries and the last positive observation. Zero results do not prove lack of support. Compare with a known outstanding authorization in the banking app. It prefers a booked balance. A fallback balance may include pending transactions or a credit line. Check it against your bank.
@@ -73,7 +77,7 @@ Piepen encrypts payloads using AES-256-GCM and derives separate record and backu
 
 - At startup and hourly, the server checks for a backup for the current UTC day. After the first personal dataset exists, it keeps 30 automatic daily backups in the data directory's `backups` folder.
 - Download a manual `.fmb` backup in settings under data and backup. Manual backups also remain on the server until removed separately. Keep an off-server copy.
-- Backups include bank connections, the password hash, the authenticator secret, passkey registrations and push subscriptions. They exclude `.env`, the bank PEM and active browser sessions. Renew expired bank consent after recovery.
+- Backups include bank connections, the password hash, the authenticator secret and push subscriptions. They exclude `.env`, the bank PEM, active browser sessions and open setup links. After a restore, sign in with the password and authenticator app from the time of the backup, or run `scripts/reset-access.mjs`. Renew expired bank consent after recovery.
 
 ### Native restore
 
