@@ -57,6 +57,7 @@ export function openStore(dir,secret,notify=()=>{}){
   captureForecast(prepare(state),today)
   put('finance',state)
  }
+ let excluded=new Set()
  function commit(value,expected){
   if(version()!==expected)return false
   if(!Array.isArray(value.rows)||!Array.isArray(value.accounts)||!value.tags||!value.cycles)throw Error('Datenformat')
@@ -65,23 +66,41 @@ export function openStore(dir,secret,notify=()=>{}){
   if(value.rows.some(r=>!ids.has(r.account)||!Number.isSafeInteger(r.amount)||typeof r.name!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.date)))throw Error('Buchung')
   const state=prepare(value)
   const previous=read('finance')
+  // A bank consent may still contain accounts explicitly removed on another device.
+  const ignored=new Set(state.excludedBankIds??previous?.excludedBankIds??[])
+  for(const a of previous?.accounts||[])if(a.bank&&!ids.has(a.id))ignored.add(a.id)
+  for(const id of ids)ignored.delete(id)
+  state.excludedBankIds=[...ignored]
   state.archive=previous?.archive||[]
   const alerts=changes(previous,state,iso(new Date()))
   captureForecast(state,berlinDay())
   put('finance',state)
+  excluded=ignored
   if(alerts.length)queueMicrotask(()=>notify(alerts))
   return true
  }
  function bankStore(initial){
   const data=read('bank',initial||{accounts:[],links:[]})
+  const finance=read('finance')
+  // Older versions removed accounts from finance but left successful imports in the bank cache.
+  if(finance&&!finance.excludedBankIds&&version('bank')){
+   const present=new Set(finance.accounts.map(a=>a.id))
+   const missing=data.accounts.filter(a=>a.bank&&!present.has(a.id))
+   if(missing.length){
+    finance.excludedBankIds=missing.map(a=>a.id)
+    put('finance',finance)
+   }
+  }
+  excluded=new Set(finance?.excludedBankIds||[])
   function previousRows(id){
    const state=read('finance')
    return (state?.rows||[]).filter(r=>r.account===id&&r.bankId)
     .map(({bankId,date,amount,name,note,peer,own})=>({bankId,date,amount,name,note,peer,own}))
   }
-  return {data,previousRows,save(){
+  return {data,previousRows,isExcluded:id=>excluded.has(id),save(){
    db.exec('BEGIN IMMEDIATE')
    try{
+    data.accounts=data.accounts.filter(a=>!excluded.has(a.id))
     put('bank',data)
     const old=read('finance')||{accounts:[],rows:[],tags:{},cycles:{}}
     const changed=data.accounts.filter(a=>!old.accounts.some(o=>o.id===a.id&&o.updated===a.updated))

@@ -95,17 +95,24 @@ export function banking(api,store,redirect,getRange=()=>'1y'){
   busy=true
   try{return await fn()}finally{busy=false}
  }
+ const enabled=a=>!store.isExcluded?.(a.id)
  async function refresh(force){
+  let successful=0,total=0
   const range=getRange()
   for(const link of data.links){
    if(!force&&Date.now()-link.attempt<8*3600000)continue
    link.attempt=Date.now()
    link.error=''
-   if(Date.parse(link.until)<=Date.now())link.error='Zustimmung abgelaufen. Bitte erneut verbinden.'
-   else for(const a of link.accounts){
+   const accounts=link.accounts.filter(enabled)
+   total+=accounts.length
+   if(accounts.length&&Date.parse(link.until)<=Date.now())link.error='Zustimmung abgelaufen. Bitte erneut verbinden.'
+   else for(const a of accounts){
+    if(!enabled(a)){total--;continue}
     const i=data.accounts.findIndex(x=>x.id===a.id)
     try{
      const fresh=await download(api,a,previous(a,i),iso(new Date()),range)
+     if(!enabled(a)){total--;continue}
+     successful++
      if(i<0)data.accounts.push(fresh)
      else data.accounts[i]=fresh
     }catch(e){
@@ -114,6 +121,7 @@ export function banking(api,store,redirect,getRange=()=>'1y'){
    }
    await store.save()
   }
+  return {successful,total}
  }
  return {
   sync:(force=false)=>exclusive(()=>refresh(force)),
@@ -123,10 +131,12 @@ export function banking(api,store,redirect,getRange=()=>'1y'){
    if(!link)throw Error('Konto nicht verbunden')
    if(!(Date.parse(link.until)>Date.now()))throw Error('Zustimmung abgelaufen')
    const a=link.accounts.find(a=>a.id===id)
+   if(!enabled(a))throw Error('Konto nicht verbunden')
    const i=data.accounts.findIndex(x=>x.id===id)
    const old=data.accounts[i]
    const baseline=previous(a,i)
    const fresh=await download(api,a,baseline,iso(new Date()),range,true)
+   if(!enabled(a))throw Error('Konto nicht verbunden')
    if(old)data.accounts[i]=fresh
    else data.accounts.push(fresh)
    try{await store.save()}catch(e){

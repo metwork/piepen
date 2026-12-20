@@ -1,3 +1,4 @@
+import {banking} from './bank.mjs'
 import {parse} from 'yaml'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -134,4 +135,54 @@ test('Zeitraum und manuelle Verträge bleiben ohne Buchung in SQLite erhalten',t
  assert.equal(loaded.balance,11000)
  assert.equal(contracts(loaded,'2026-03-03')[0].name,'Demo')
  assert.equal(available(loaded,'2026-03-03').free,10655)
+})
+
+test('Bankabruf zählt Teilfehler und bewahrt Reihenfolge und ausgeschlossene Konten',async t=>{
+ const {db}=fixture(t),calls=[]
+ const accounts=['a','b','c'].map(id=>({id,uid:id,name:id,kind:'Girokonto'}))
+ const store=db.bankStore({accounts:[],links:[{accounts,until:'2099-01-01'}]})
+ let fail=false
+ const api=async path=>{
+  calls.push(path)
+  if(fail&&path.includes('/b/'))throw Error('offline')
+  return path.endsWith('/balances')?{balances:[{balance_type:'CLBD',balance_amount:{currency:'EUR',amount:'7.50'}}]}:{transactions:[]}
+ }
+ const bank=banking(api,store)
+ assert.deepEqual(await bank.sync(true),{successful:3,total:3})
+ const state=db.read('finance')
+ state.accounts=[state.accounts[2],state.accounts[1]]
+ assert.ok(db.commit(state,db.version()))
+ calls.length=0
+ fail=true
+ const restarted=banking(api,db.bankStore())
+ assert.deepEqual(await restarted.sync(true),{successful:1,total:2})
+ assert.equal(calls.some(p=>p.includes('/a/')),false)
+ await assert.rejects(restarted.backfill('a','1y'),/nicht verbunden/)
+ const current=db.read('finance')
+ assert.deepEqual(current.accounts.map(a=>a.id),['c','b'])
+ assert.equal(current.balance,1500)
+ assert.deepEqual(current.excludedBankIds,['a'])
+ assert.equal(db.read('bank').accounts.some(a=>a.id==='a'),false)
+ current.excludedBankIds=[]
+ assert.ok(db.commit(current,db.version()))
+ fail=false
+ assert.deepEqual(await restarted.sync(true),{successful:3,total:3})
+ assert.deepEqual(db.read('finance').accounts.map(a=>a.id),['c','b','a'])
+})
+test('Abgelaufene Freigabe und ausgeschlossene Konten beim automatischen Abruf',async()=>{
+ const data={links:[{accounts:[{id:'a'},{id:'b'}],until:'2000-01-01'}],accounts:[]}
+ const bank=banking(()=>assert.fail(),{data,save(){},isExcluded:id=>id==='a'})
+ assert.deepEqual(await bank.sync(),{successful:0,total:1})
+ assert.deepEqual(await bank.sync(),{successful:0,total:0})
+})
+
+test('Vor dem Update entferntes Konto bleibt bei vorhandenem Bankcache ausgeschlossen',t=>{
+ const {db}=fixture(t)
+ db.put('finance',state())
+ db.put('bank',{links:[],accounts:[{id:'removed',bank:true,rows:[],balance:300}]})
+ const store=db.bankStore()
+ assert.ok(store.isExcluded('removed'))
+ store.save()
+ assert.deepEqual(db.read('finance').accounts.map(a=>a.id),['main'])
+ assert.deepEqual(db.read('finance').excludedBankIds,['removed'])
 })

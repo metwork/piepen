@@ -2,6 +2,14 @@
 
 Private Finanzübersicht für mehrere Euro-Konten und Kreditkarten. Die Demo zeigt fiktive Umsätze, eine Preisänderung und eine interne Kartenabrechnung. Neue Umsätze kommen über die Banksynchronisation.
 
+## Konten verwalten
+
+Unter **Übersicht → Konten verwalten → Sortieren** kannst du Konten innerhalb ihrer Gruppe mit den Pfeilen verschieben. Speichere die Reihenfolge für alle Geräte.
+
+Beim Entfernen eines Bankkontos löscht Piepen dessen Buchungen aus der Finanzübersicht und schließt es von weiteren Abrufen aus. Die Bankfreigabe bleibt bestehen. Unter **Vom Abruf ausgeschlossen** kannst du das Konto wieder aktivieren. Der nächste Abruf lädt die bei der Bank verfügbaren Daten neu.
+
+Nach **Synchronisieren** zeigt Piepen die Zahl der erfolgreichen Abrufe im Verhältnis zu allen aktiven Konten. Abgelaufene Freigaben zählen als fehlgeschlagen. Ausgeschlossene Konten zählen nicht mit.
+
 ## Navigation
 
 - **Übersicht** zeigt die verfügbaren Einnahmen und gruppiert tägliche Konten und Sparkonten. Tippe auf ein Konto oder auf „Alle Buchungen“ in einer Gruppe. Das Listensymbol oben öffnet alle Buchungen über alle Konten. Unter **Konten verwalten** findest du die Bankanbindung und die Geräteverwaltung. Das Profilsymbol öffnet die Einstellungen.

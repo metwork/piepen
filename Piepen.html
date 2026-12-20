@@ -377,6 +377,11 @@ aside{gap:4px}
  .sort .pick{width:auto;flex:1}
  .row>b{min-width:0}
 }
+
+.orderRow{display:grid;grid-template-columns:1fr 44px 44px;align-items:center;gap:8px;margin:8px 0}
+.orderRow span{overflow-wrap:anywhere}
+.orderRow button{height:44px;font-size:21px;color:var(--accent)}
+.orderRow button:disabled{opacity:.3;cursor:default}
 </style>
 
 
@@ -1294,7 +1299,10 @@ async function synchronize(){
  if(button){button.disabled=true;button.innerHTML=icon('sync')+'Synchronisiere …'}
  try{
   const result=await loadBank('sync')
-  if(result)notice(links.some(l=>l.error)?'Bankabruf unvollständig · Details unter Konten':'Konten synchronisiert')
+  if(result){
+   const {successful,total}=result
+   notice(total===0?'Keine aktiven Konten zum Synchronisieren.':successful+' von '+total+(total===1?' Konto':' Konten')+' erfolgreich synchronisiert'+(successful<total?' · Details unter Konten':''))
+  }
  }catch(e){notice(e.message)}
  finally{
   syncing=false
@@ -1374,10 +1382,38 @@ function summary(expanded=false){
  if(!expanded)return btn('goto-Statistik',content,'summaryCard')
  return '<section><h2>Verfügbare Einnahmen</h2>'+(v?'<p>Gesamtsaldo '+fmt(s.balance)+' abzüglich '+fmt(v.fixed)+' für feste Zahlungen und ca. '+fmt(v.variable)+' für Alltag bis einschließlich '+date(day(v.date,-1))+'.</p><strong>'+fmt(v.free)+'</strong>':'<p>Kein Gehalt erkannt.</p>')+btn('settings','Zeitraum ändern','link')+'</section>'
 }
+function sortAccounts(){
+ const groups=Object.entries(byKind).map(([id,title])=>({title,list:s.accounts.filter(a=>kindKey(a)===id)}))
+ modal('Reihenfolge','<div id="accountOrder"></div>',()=>{
+  s.accounts=groups.flatMap(g=>g.list)
+  save('Reihenfolge gespeichert')
+ })
+ const box=$('#accountOrder')
+ function draw(){
+  box.innerHTML=groups.map(({title,list},g)=>!list.length?'':'<h3>'+title+'</h3>'+list.map((a,i)=>{
+   const arrow=(step,label,symbol)=>'<button type="button" aria-label="'+esc(a.name)+' nach '+label+'" data-group="'+g+'" data-index="'+i+'" data-step="'+step+'" '+(!list[i+step]?'disabled':'')+'>'+symbol+'</button>'
+   return '<div class="orderRow"><span>'+esc(a.name)+'</span>'+arrow(-1,'oben','↑')+arrow(1,'unten','↓')+'</div>'
+  }).join('')).join('')
+ }
+ box.onclick=e=>{
+  const button=e.target.closest('[data-step]')
+  if(!button)return
+  const {group,index,step}=button.dataset,list=groups[group].list
+  const next=+index+Number(step)
+  list.splice(next,0,...list.splice(+index,1))
+  draw()
+  const row=box.querySelectorAll('[data-group="'+group+'"][data-index="'+next+'"]')
+  ;([...row].find(b=>!b.disabled&&b.dataset.step===step)||[...row].find(b=>!b.disabled))?.focus()
+ }
+ draw()
+}
+function excludedAccount(a){return s.excludedBankIds?.includes(a.id)}
 function accountsPage(){
- return '<section><h2>Konten</h2>'+
+ const removed=links.flatMap(l=>l.accounts||[]).filter(excludedAccount)
+ return '<section><div class="flex"><h2>Konten</h2>'+(s.accounts.length>1?btn('sortAccounts','Sortieren','link'):'')+'</div>'+
  s.accounts.map(a=>btn('account-'+a.id,'<span>'+esc(a.name)+'<small>'+esc(a.kind)+' · '+(a.bank?'Bankabruf '+new Date(a.updated).toLocaleString('de-DE')+(['ITBD','CLBD'].includes(a.balanceType)?'':' · Ersatzsaldo'):demo?'Demo':'Lokaler Bestand')+'</small></span><b>'+fmt(a.balance)+'</b>'+icon('right'),'row acct')).join('')+
  '<div class="flex"><h2>Gesamtsaldo</h2><strong>'+fmt(s.balance)+'</strong></div></section>'+
+ (removed.length?'<section><h2>Vom Abruf ausgeschlossen</h2>'+removed.map(a=>btn('restoreAccount-'+a.id,'<span>'+esc(a.name)+'</span><b>Aktivieren</b>','row acct')).join('')+'</section>':'')+
  '<section><h2>Enable Banking</h2><p>Automatischer Abruf alle acht Stunden bei laufendem Server. Nur Lesezugriff auf freigegebene Euro-Konten. </p>'+
  links.map(l=>'<div class="flex search"><p>'+esc(l.name)+' · Freigabe bis '+date(l.until.slice(0,10),{dateStyle:'medium'})+(l.skipped?' · '+l.skipped+' Konten übersprungen':'')+'<br>'+esc(l.error||'')+'</p>'+btn('disconnect-'+l.id,'Trennen','danger')+'</div>').join('')+
  '<div class="actions bank">'+(bankReady?btn('connect','Bank verbinden','primary') :'<p>Bankzugang nicht eingerichtet. Siehe README.md.</p>')+'</div></section>'
@@ -1407,7 +1443,7 @@ function edit(i){
 }
 let historyRange='1y'
 function bankSettings(){
- const linked=links.flatMap(link=>link.accounts||[])
+ const linked=links.flatMap(link=>link.accounts||[]).filter(a=>!excludedAccount(a))
  const names=Object.fromEntries(linked.map(a=>[a.id,(!demo&&account(a.id)?.name)||a.name]))
  const select=pick('historyRange',historyRanges,historyRange)
  const info='Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.'
@@ -1597,9 +1633,15 @@ document.onclick=async e=>{
  }catch(e){notice(e.message)}
  if(a==='sync')await synchronize()
  if(a.startsWith('disconnect-'))modal('Verbindung trennen?','<p>Die Sitzung wird bei Enable Banking beendet und die serverseitige Kopie gelöscht. Die bereits synchronisierten Buchungen bleiben erhalten.</p>',async()=>{await loadBank('disconnect',{id:a.slice(11)});dialog.close()},'Verbindung trennen')
+ if(a==='sortAccounts')return sortAccounts()
+ if(a.startsWith('restoreAccount-')){
+  s.excludedBankIds=s.excludedBankIds.filter(id=>id!==a.slice('restoreAccount-'.length))
+  return save('Konto aktiviert. Beim nächsten Bankabruf wird es erneut geladen.')
+ }
  if(a.startsWith('account-'))accountForm(account(a.slice(8)))
- if(a.startsWith('remove-'))modal('Konto entfernen?','<p>Damit werden alle Buchungen des Kontos entfernt.'+(managed?' Das betrifft alle synchronisierten Geräte.':'')+' Aktive Bankverbindungen laden sie erneut.</p>',()=>{
+ if(a.startsWith('remove-'))modal('Konto entfernen?','<p>Damit werden alle Buchungen des Kontos entfernt.'+(managed?' Das betrifft alle synchronisierten Geräte.':'')+(account(a.slice(7)).bank?' Das Konto bleibt vom Bankabruf ausgeschlossen, bis du es wieder aktivierst.':'')+'</p>',()=>{
   const id=a.slice(7)
+  if(account(id).bank)(s.excludedBankIds??=[]).push(id)
   for(const [k,p] of Object.entries(s.plans))if(p.source?.account===id){delete s.plans[k];delete s.cycles[k]}
   s.accounts=s.accounts.filter(x=>x.id!==id);s.rows=s.rows.filter(x=>x.account!==id);accountFilter='';save('Konto entfernt')
  },'Entfernen')

@@ -370,3 +370,8 @@ aside{gap:4px}
  .sort .pick{width:auto;flex:1}
  .row>b{min-width:0}
 }
+
+.orderRow{display:grid;grid-template-columns:1fr 44px 44px;align-items:center;gap:8px;margin:8px 0}
+.orderRow span{overflow-wrap:anywhere}
+.orderRow button{height:44px;font-size:21px;color:var(--accent)}
+.orderRow button:disabled{opacity:.3;cursor:default}

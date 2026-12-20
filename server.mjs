@@ -102,7 +102,7 @@ http.createServer(async(req,res)=>{
     return json({url})
    }
    if(path==='/api/disconnect')await bank.disconnect(args.id)
-   else if(path==='/api/sync')await bank.sync(true)
+   else if(path==='/api/sync')return json({ok:true,...await bank.sync(true)})
    else if(path!=='/api/status')return json({},404)
    return json({ok:true})
   }catch{return accessRoute?json({error:'Anmeldung oder Passkey-Prüfung fehlgeschlagen.'},403):json({error:'Anfrage fehlgeschlagen. Bitte Server und Konfiguration prüfen.'},502)}
