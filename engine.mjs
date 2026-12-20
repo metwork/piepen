@@ -26,10 +26,11 @@ export const rules={
  Bildung:/udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
  Haustiere:/fressnapf|zooplus|futterhaus|tierarzt/i,
  Wohnen:/\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
- Lebensmittel:/\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|bäcker/i,
+ Körperpflege:/fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
+ Lebensmittel:/\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
+ 'Essen & Trinken':/imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
  Mobilität:/bahn|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
  Freizeit:/spotify|netflix|disney|kino|fitness|fitx|mcfit|gym|audible|prime video/i,
- 'Essen & Trinken':/café|cafe|restaurant|pizza|sushi|lieferando|burger|coffee|uber eats|mcdonald|wolt/i,
  Reisen:/hotel|airbnb|booking\.com|ferienwohnung/i,
  Shopping:/amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
  Haushalt:/stadtwerke|strom|energie|rossmann|dm drogerie|vattenfall/i,
@@ -44,7 +45,7 @@ export function category(r,s){
  if(r.transfer)return 'Umbuchung'
  const chosen=r.cat||s.tags[merchant(r)]||s.tags[key(r)]
  if(chosen)return chosen
- const text=r.name+' '+(r.note||'')
+ const text=(r.name+' '+(r.note||'')).normalize('NFC')
  if(r.amount>0&&rules.Gehalt.test(text))return 'Gehalt'
  if(r.amount>0&&rules.Erstattungen.test(text))return 'Erstattungen'
  return Object.keys(rules).find(c=>c!=='Gehalt'&&c!=='Erstattungen'&&rules[c].test(text))||(r.amount>0?'Einnahmen':'Sonstiges')
@@ -145,7 +146,7 @@ export function contracts(s,today){
    variable=Math.abs(last.amount-prev.amount)>Math.abs(prev.amount)*.15
    if(!stable&&variable)continue
    const consistent=stable&&Math.abs(older.amount-prev.amount)<=Math.abs(prev.amount)*.15
-   if(!consistent&&last.amount<0&&['Lebensmittel','Shopping','Essen & Trinken','Mobilität','Lieferdienste'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
+   if(!consistent&&last.amount<0&&['Lebensmittel','Shopping','Essen & Trinken','Mobilität','Lieferdienste','Körperpflege'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
   }
   const dates=rows.slice(0,2).map(r=>+r.date.slice(-2))
   const scheduled=source&&validStart(plan.start)
@@ -427,7 +428,7 @@ export function merge(old,rows){
 export const families={
  'Technik & Internet':['KI & Software','Hosting & Server','Domains','Digitale Dienste','Kommunikation'],
  'Freizeit & Kultur':['Freizeit','Musik & Streaming','Gaming','Veranstaltungen','Reisen','Bildung'],
- 'Alltag':['Lebensmittel','Shopping','Essen & Trinken','Lieferdienste','Mobilität','Haustiere'],
+ 'Alltag':['Lebensmittel','Shopping','Essen & Trinken','Lieferdienste','Mobilität','Haustiere','Körperpflege'],
  'Haus & Wohnung':['Wohnen','Haushalt','Baumarkt & Einrichtung'],
  'Finanzen':['Umbuchung','Bankgebühren','Erstattungen','Versicherungen'],
  'Einkommen':['Gehalt','Einnahmen']

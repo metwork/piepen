@@ -10,6 +10,9 @@ const money=n=>(n/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'})
 const signed=n=>(n>0?'+':'')+money(n)
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const paths={
+ shield:'M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-5',
+ download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+ logout:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
  Analysen:'M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z',
  list:'M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12',
  calendar:'M4 5h16v16H4z M4 10h16 M8 3v4M16 3v4',
@@ -48,7 +51,7 @@ paths.Konten='M2 5h20v14H2zM2 10h20M6 15h4'
 const periods={1:'Monatlich',2:'Alle zwei Monate',3:'Vierteljährlich',6:'Halbjährlich',12:'Jährlich'}
 const colors=['#126354','#eab039','#9c5838','#80aa93','#cc8264','#c6b992']
 function notice(t){
- const el=$('[role=status]')
+ const el=$('dialog[open] .settingsFeedback')||$('[role=status]')
  el.textContent=t;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3200)
 }
 async function save(msg){
@@ -215,11 +218,22 @@ function labelText(name){
 function categoryOptions(){
  return Object.fromEntries(labelNames(s).map(k=>[k,(parentOf(s,k)?labelText(parentOf(s,k))+' › ':'')+labelText(k)]).sort((a,b)=>a[1].localeCompare(b[1],'de')))
 }
-function manage(){
- categoryList=Object.keys(categoryOptions())
- modal('Kategorien',btn('newlabel',icon('plus')+'Kategorie erstellen','primary')+
+function manage(fromSettings=false){
+ const options=categoryOptions()
+ categoryList=Object.keys(options)
+ modal('Kategorien',(fromSettings?backToSettings():'')+btn('newlabel',icon('plus')+'Kategorie erstellen','primary')+
  '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p>'+
- categoryList.map((k,i)=>btn('label-'+i,'<i style="background:'+paint(k)+'"></i>'+esc(categoryOptions()[k]),'labelbtn')).join(''))
+ '<input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen">'+
+ '<div class="labelList">'+categoryList.map((k,i)=>btn('label-'+i,'<i style="background:'+paint(k)+'"></i>'+esc(options[k]),'labelbtn')).join('')+'</div><p id="noCategories" hidden>Keine passende Kategorie.</p>')
+ $('#findCategory').oninput=e=>{
+  const term=e.target.value.trim().toLowerCase()
+  let found=false
+  for(const button of dialog.querySelectorAll('.labelbtn')){
+   button.hidden=!button.textContent.toLowerCase().includes(term)
+   if(!button.hidden)found=true
+  }
+  $('#noCategories').hidden=found
+ }
 }
 function labelForm(old=''){
  const builtin=Object.hasOwn(rules,old)||Object.hasOwn(families,old)
@@ -257,7 +271,7 @@ const parents={Konten:'Übersicht',Statistik:'Übersicht',Prognose:'Analysen',Ka
 let contractOrder='interval',contractFilter='all',monthOffset=0,detail='',originTab='Übersicht'
 const byKind={'@daily':'Tägliche Konten','@saving':'Sparkonten'}
 const kindKey=a=>a.kind==='Sparkonto'?'@saving':'@daily'
-const quick=(act,title,symbol)=>'<button class="gear" data-act="'+act+'" aria-label="'+title+'" title="'+title+'">'+icon(symbol)+'</button>'
+const quick=(act,title,symbol)=>'<button type="button" class="gear" data-act="'+act+'" aria-label="'+title+'" title="'+title+'">'+icon(symbol)+'</button>'
 function overview(){
  const groups=Object.entries(byKind).map(([id,title])=>{
   const list=s.accounts.filter(a=>kindKey(a)===id)
@@ -465,10 +479,12 @@ function render(motion=""){
  if(g)bindChart(g)
 }
 function modal(title,html,submit,label='Speichern'){
- dialog.innerHTML='<form><div class="flex"><h2>'+title+'</h2>'+btn('close',icon('close'),'link')+'</div>'+html+'<div role="alert"></div>'+(submit?'<button class="primary">'+label+'</button>':'')+'</form>'
+ dialog.innerHTML='<form><div class="flex"><h2>'+title+'</h2>'+quick('close','Schließen','close')+'</div>'+html+'<div role="alert"></div>'+(submit?'<button class="primary">'+label+'</button>':'')+'</form>'
+ dialog.scrollTop=0
  if(!dialog.open)dialog.showModal()
  $('form').onsubmit=async e=>{
  e.preventDefault()
+ if(!submit)return
  try{await submit(Object.fromEntries(new FormData(e.target)))}catch(err){$('[role=alert]').textContent=err.message}
  }
 }
@@ -577,7 +593,7 @@ function bankSettings(){
   '<p id="oldest"></p><p>Einmaliger Abruf für dieses Konto mit dem oben gewählten Zeitraum. Der gespeicherte Standard bleibt dabei unverändert.</p>'+
   btn('backfill','Historische Buchungen nachladen')+'<p id="historyResult" aria-live="polite"></p>':
   '<p>'+(bankReady?'Verbinde zuerst eine Bank unter Konten.':'Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.')+'</p>'
- modal('Bankanbindung','<label>Abrufzeitraum'+select+'</label><p>'+info+'</p>'+
+ modal('Bankanbindung',backToSettings()+'<label>Abrufzeitraum'+select+'</label><p>'+info+'</p>'+
   (managed?btn('saveRange','Als Standard speichern','primary')+'<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · '+historyRanges[historyRange]+'</p>':'<p>Speichern ist nur im Serverbetrieb verfügbar.</p>')+
   '<hr>'+reload+btn('goto-konten','Zu den Konten','link'))
  const form=$('dialog form')
@@ -616,9 +632,21 @@ function bankSettings(){
   hint.textContent=result.added===0?'Keine neuen Buchungen geliefert.':result.added===1?'Eine neue Buchung übernommen.':result.added+' neue Buchungen übernommen.'
  })
 }
+function backToSettings(){
+ return btn('settings',icon('back')+'Einstellungen','link settingsBack')
+}
 function settings(){
+ const row=(action,symbol,title,hint='')=>btn(action,icon(symbol)+'<span>'+title+(hint?'<small>'+hint+'</small>':'')+'</span>'+icon('right'),'prefRow')
+ const group=(title,content)=>'<div class="prefGroup"><h3>'+title+'</h3><div>'+content+'</div></div>'
  const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
- modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p><label>Verfügbare Einnahmen'+picker+'</label>'+btn('bankSettings','Bankanbindung')+btn('goto-konten','Konten & Geräte','primary')+btn('categories','Kategorien verwalten')+(managed?btn('lock','Abmelden'):'')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
+ const finance='<label class="periodPref">Verfügbare Einnahmen'+picker+'</label>'+row('prefCategories','list','Kategorien verwalten')
+ const bank=row('goto-konten','Konten','Konten verwalten','Verbinden, sortieren und bearbeiten')+
+  row('bankSettings','sync','Bankanbindung','Abrufzeitraum und historische Buchungen')
+ const data=row('devices','shield','Geräte & Sicherheit',managed?'Passkeys, Push und Backups':'Geräte verbinden')+
+  (demo?'':row('export','download','Buchungen als CSV exportieren'))
+ const session=managed?btn('lock',icon('logout')+'Abmelden','sessionAction'):demo?'':btn('reset','Lokale Daten löschen','sessionAction danger')
+ modal('Einstellungen','<div class="prefs">'+group('Auswertung',finance)+group('Konten & Banken',bank)+group('Daten & Sicherheit',data)+
+  '<div class="flex prefFooter"><small>'+(demo?'Demodaten':managed?'Synchronisiert':'Lokal gespeichert')+'</small>'+session+'</div></div>')
 }
 let hasPasskey=false,managed=false,token=false,version=-1,pushKey='',bankReady=false,saving=false,locked=false
 function devicePanel(){
@@ -739,6 +767,8 @@ document.onclick=async e=>{
  }
  if(a==='newPlan')manualForm()
  if(a==='categories')manage()
+ if(a==='prefCategories')manage(true)
+ if(a==='devices')modal('Geräte & Sicherheit',backToSettings()+'<div class="devicePrefs">'+devicePanel()+'</div><p class="settingsFeedback" aria-live="polite" hidden></p>')
  if(a==='newlabel')labelForm()
  if(a.startsWith('label-'))labelForm(categoryList[+a.slice(6)])
  if(a.startsWith('plan-'))planForm([...active,...suggestions][+a.slice(5)])

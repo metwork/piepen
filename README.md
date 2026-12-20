@@ -2,6 +2,10 @@
 
 Private Finanzübersicht für mehrere Euro-Konten und Kreditkarten. Die Demo zeigt fiktive Umsätze, eine Preisänderung und eine interne Kartenabrechnung. Neue Umsätze kommen über die Banksynchronisation.
 
+## Einstellungen
+
+Das Profilsymbol öffnet die Einstellungen. Unter **Auswertung** wählst du den Zeitraum für verfügbare Einnahmen und kannst Kategorien nach Namen suchen. Unter **Konten & Banken** verwaltest du Konten und den Abrufzeitraum. **Daten & Sicherheit** führt zu Passkeys, Push und Backups im Serverbetrieb sowie zum CSV-Export eigener Buchungen.
+
 ## Konten verwalten
 
 Unter **Übersicht → Konten verwalten → Sortieren** kannst du Konten innerhalb ihrer Gruppe mit den Pfeilen verschieben. Speichere die Reihenfolge für alle Geräte.
@@ -126,7 +130,7 @@ Unter **Analysen → Prognose → Prognosevergleich** stehen die damaligen Schä
 
 Unter **Analysen → Prognose → Prognosevergleich → Rückrechnung** zeigt Piepen Ausgaben ohne konkrete Kategorie und vergleicht den heutigen Gesamtsaldo mit einer rückgerechneten 30-Tage-Prognose. Dafür werden nur frühere Umsätze mit den heutigen Regeln ausgewertet. Der Startsaldo wird aus dem aktuellen Gesamtsaldo und den Buchungen rekonstruiert. Die Trefferzahl prüft Zahlungspartner, Konto, Richtung und Termin mit vier Tagen Toleranz. Betragsabweichungen wirken sich auf den Saldo aus. Zwei ähnliche Einkäufe im Abstand eines Monats reichen bei Lebensmitteln, Shopping, Gastronomie und Mobilität ohne Abo-Hinweis nicht mehr zur automatischen Vertragserkennung.
 
-- Kategorien basieren auf Name und Verwendungszweck. Beim Bearbeiten einer Kategorie lernt die App standardmäßig den normalisierten Partnernamen über Konten hinweg. Für eine Ausnahme das Häkchen entfernen. Eine explizite Buchungskategorie hat Vorrang.
+- Kategorien basieren auf Name und Verwendungszweck. Piepen erkennt zum Beispiel „Imbiss“ als Essen & Trinken, „Baeckerei“ als Lebensmittel und „Friseure“ als Körperpflege. Die Regeln gelten auch für vorhandene Buchungen mit automatischer Zuordnung. Beim Bearbeiten einer Kategorie lernt die App standardmäßig den normalisierten Partnernamen über Konten hinweg. Für eine Ausnahme das Häkchen entfernen. Eine explizite Buchungskategorie hat Vorrang.
 - Interne Umbuchungen benötigen unterschiedlich zugeordnete Konten, entgegengesetzte identische Beträge, höchstens vier Tage Abstand und einen Hinweis wie Gegen-IBAN, Buchungstext oder gleichen Namen am selben Tag. Fehlt ein eindeutiger Hinweis, erscheint unter **Buchungen** ein Vorschlag zur Prüfung. Die App paart jede Seite höchstens einmal. Unter Buchungen kann die Zuordnung ausgeschlossen oder die Kategorie Umbuchung gewählt werden.
 - Pro Partner, Konto und Richtung erkennt die App Serien im Abstand von 1, 2, 3, 6 oder 12 Monaten mit vier Tagen Toleranz. Betragsabweichungen über 15 Prozent benötigen drei regelmäßige Termine oder eine manuelle Zuordnung. Erhöhungen sind Hinweise auf höhere Abbuchungen und können auch durch variable Kosten entstehen.
 - Unter **Verträge** lassen sich Serien bestätigen, ablehnen und bearbeiten. Unregelmäßige Vorschläge werden erst nach Bestätigung eingeplant. Die Prognose verwendet den letzten Betrag oder den eingetragenen Planbetrag. Ein optionaler Fälligkeitstag ändert nur die Planung. Erhöhungen ab einem Cent beziehen sich weiterhin auf die tatsächlichen Abbuchungen. Sonstige Ausgaben beziehen sich auf höchstens 90 Tage. Ab vier vollständigen Wochen werden außergewöhnliche Wochen auf das Doppelte des mittleren Wochenwerts begrenzt. Ist dieser null, werden dafür mindestens drei Wochen mit Ausgaben benötigt. Kurze Datenreihen können die Schätzung verzerren.

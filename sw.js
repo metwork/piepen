@@ -1,4 +1,4 @@
-const cache='piepen-v15'
+const cache='piepen-v16'
 const files=['./','./index.html','./style.css','./app.mjs','./engine.mjs','./app.webmanifest','./piepen-48.png','./piepen-180.png','./piepen-192.png','./icon.png']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files))))
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('piepen-')||k.startsWith('finanzmomo-'))&&k!==cache).map(k=>caches.delete(k))))])))

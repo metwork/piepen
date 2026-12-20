@@ -386,6 +386,30 @@ aside{gap:4px}
 .periodLine{margin:12px 0;gap:8px}
 .periodLine b{white-space:nowrap}
 @media(max-width:380px){nav button{font-size:11px;padding:0 2px}}
+
+dialog .gear{color:var(--accent);flex:none}
+dialog .gear:hover{background:#edf4ec}
+dialog [role=alert]:empty,.labelbtn[hidden]{display:none}
+.settingsBack{justify-self:start}
+.prefs{display:grid;gap:18px;min-width:0}
+.prefGroup{min-width:0}
+.prefGroup h3{margin:0 0 7px;font-size:13px;font-weight:650;color:var(--accent)}
+.prefGroup>div{border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.prefRow{width:100%;height:auto;min-height:50px;text-align:left;white-space:normal;border:none;border-radius:0;padding:12px;gap:11px}
+.prefRow+.prefRow,.periodPref+.prefRow{border-top:1px solid var(--border)}
+.prefRow svg{flex:none;color:var(--accent)}
+.prefRow svg:last-child{width:15px;color:var(--dim)}
+.prefRow span{flex:1}
+.prefRow small{display:block;font-size:12px;margin-top:3px;line-height:1.4}
+.periodPref{padding:12px;font-weight:600}
+.periodPref select{width:100%;font-weight:400}
+.prefFooter{gap:8px;flex-wrap:wrap}
+.sessionAction{padding:0 8px;color:#a33a32;border:none}
+.devicePrefs section{padding:0;box-shadow:none;border:0}
+.devicePrefs h2{display:none}
+.devicePrefs .actions{display:grid;gap:8px;margin:12px 0}
+.settingsFeedback{color:var(--accent)}
+@media(max-width:500px){dialog:has(.prefs){padding:14px 16px}.prefs{gap:14px}}
 </style>
 
 
@@ -421,10 +445,11 @@ const rules={
  Bildung:/udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
  Haustiere:/fressnapf|zooplus|futterhaus|tierarzt/i,
  Wohnen:/\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
- Lebensmittel:/\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|bäcker/i,
+ Körperpflege:/fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
+ Lebensmittel:/\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
+ 'Essen & Trinken':/imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
  Mobilität:/bahn|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
  Freizeit:/spotify|netflix|disney|kino|fitness|fitx|mcfit|gym|audible|prime video/i,
- 'Essen & Trinken':/café|cafe|restaurant|pizza|sushi|lieferando|burger|coffee|uber eats|mcdonald|wolt/i,
  Reisen:/hotel|airbnb|booking\.com|ferienwohnung/i,
  Shopping:/amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
  Haushalt:/stadtwerke|strom|energie|rossmann|dm drogerie|vattenfall/i,
@@ -439,7 +464,7 @@ function category(r,s){
  if(r.transfer)return 'Umbuchung'
  const chosen=r.cat||s.tags[merchant(r)]||s.tags[key(r)]
  if(chosen)return chosen
- const text=r.name+' '+(r.note||'')
+ const text=(r.name+' '+(r.note||'')).normalize('NFC')
  if(r.amount>0&&rules.Gehalt.test(text))return 'Gehalt'
  if(r.amount>0&&rules.Erstattungen.test(text))return 'Erstattungen'
  return Object.keys(rules).find(c=>c!=='Gehalt'&&c!=='Erstattungen'&&rules[c].test(text))||(r.amount>0?'Einnahmen':'Sonstiges')
@@ -540,7 +565,7 @@ function contracts(s,today){
    variable=Math.abs(last.amount-prev.amount)>Math.abs(prev.amount)*.15
    if(!stable&&variable)continue
    const consistent=stable&&Math.abs(older.amount-prev.amount)<=Math.abs(prev.amount)*.15
-   if(!consistent&&last.amount<0&&['Lebensmittel','Shopping','Essen & Trinken','Mobilität','Lieferdienste'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
+   if(!consistent&&last.amount<0&&['Lebensmittel','Shopping','Essen & Trinken','Mobilität','Lieferdienste','Körperpflege'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
   }
   const dates=rows.slice(0,2).map(r=>+r.date.slice(-2))
   const scheduled=source&&validStart(plan.start)
@@ -822,7 +847,7 @@ function merge(old,rows){
 const families={
  'Technik & Internet':['KI & Software','Hosting & Server','Domains','Digitale Dienste','Kommunikation'],
  'Freizeit & Kultur':['Freizeit','Musik & Streaming','Gaming','Veranstaltungen','Reisen','Bildung'],
- 'Alltag':['Lebensmittel','Shopping','Essen & Trinken','Lieferdienste','Mobilität','Haustiere'],
+ 'Alltag':['Lebensmittel','Shopping','Essen & Trinken','Lieferdienste','Mobilität','Haustiere','Körperpflege'],
  'Haus & Wohnung':['Wohnen','Haushalt','Baumarkt & Einrichtung'],
  'Finanzen':['Umbuchung','Bankgebühren','Erstattungen','Versicherungen'],
  'Einkommen':['Gehalt','Einnahmen']
@@ -920,6 +945,9 @@ const money=n=>(n/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'})
 const signed=n=>(n>0?'+':'')+money(n)
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const paths={
+ shield:'M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-5',
+ download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+ logout:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
  Analysen:'M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z',
  list:'M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12',
  calendar:'M4 5h16v16H4z M4 10h16 M8 3v4M16 3v4',
@@ -958,7 +986,7 @@ paths.Konten='M2 5h20v14H2zM2 10h20M6 15h4'
 const periods={1:'Monatlich',2:'Alle zwei Monate',3:'Vierteljährlich',6:'Halbjährlich',12:'Jährlich'}
 const colors=['#126354','#eab039','#9c5838','#80aa93','#cc8264','#c6b992']
 function notice(t){
- const el=$('[role=status]')
+ const el=$('dialog[open] .settingsFeedback')||$('[role=status]')
  el.textContent=t;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3200)
 }
 async function save(msg){
@@ -1125,11 +1153,22 @@ function labelText(name){
 function categoryOptions(){
  return Object.fromEntries(labelNames(s).map(k=>[k,(parentOf(s,k)?labelText(parentOf(s,k))+' › ':'')+labelText(k)]).sort((a,b)=>a[1].localeCompare(b[1],'de')))
 }
-function manage(){
- categoryList=Object.keys(categoryOptions())
- modal('Kategorien',btn('newlabel',icon('plus')+'Kategorie erstellen','primary')+
+function manage(fromSettings=false){
+ const options=categoryOptions()
+ categoryList=Object.keys(options)
+ modal('Kategorien',(fromSettings?backToSettings():'')+btn('newlabel',icon('plus')+'Kategorie erstellen','primary')+
  '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p>'+
- categoryList.map((k,i)=>btn('label-'+i,'<i style="background:'+paint(k)+'"></i>'+esc(categoryOptions()[k]),'labelbtn')).join(''))
+ '<input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen">'+
+ '<div class="labelList">'+categoryList.map((k,i)=>btn('label-'+i,'<i style="background:'+paint(k)+'"></i>'+esc(options[k]),'labelbtn')).join('')+'</div><p id="noCategories" hidden>Keine passende Kategorie.</p>')
+ $('#findCategory').oninput=e=>{
+  const term=e.target.value.trim().toLowerCase()
+  let found=false
+  for(const button of dialog.querySelectorAll('.labelbtn')){
+   button.hidden=!button.textContent.toLowerCase().includes(term)
+   if(!button.hidden)found=true
+  }
+  $('#noCategories').hidden=found
+ }
 }
 function labelForm(old=''){
  const builtin=Object.hasOwn(rules,old)||Object.hasOwn(families,old)
@@ -1167,7 +1206,7 @@ const parents={Konten:'Übersicht',Statistik:'Übersicht',Prognose:'Analysen',Ka
 let contractOrder='interval',contractFilter='all',monthOffset=0,detail='',originTab='Übersicht'
 const byKind={'@daily':'Tägliche Konten','@saving':'Sparkonten'}
 const kindKey=a=>a.kind==='Sparkonto'?'@saving':'@daily'
-const quick=(act,title,symbol)=>'<button class="gear" data-act="'+act+'" aria-label="'+title+'" title="'+title+'">'+icon(symbol)+'</button>'
+const quick=(act,title,symbol)=>'<button type="button" class="gear" data-act="'+act+'" aria-label="'+title+'" title="'+title+'">'+icon(symbol)+'</button>'
 function overview(){
  const groups=Object.entries(byKind).map(([id,title])=>{
   const list=s.accounts.filter(a=>kindKey(a)===id)
@@ -1375,10 +1414,12 @@ function render(motion=""){
  if(g)bindChart(g)
 }
 function modal(title,html,submit,label='Speichern'){
- dialog.innerHTML='<form><div class="flex"><h2>'+title+'</h2>'+btn('close',icon('close'),'link')+'</div>'+html+'<div role="alert"></div>'+(submit?'<button class="primary">'+label+'</button>':'')+'</form>'
+ dialog.innerHTML='<form><div class="flex"><h2>'+title+'</h2>'+quick('close','Schließen','close')+'</div>'+html+'<div role="alert"></div>'+(submit?'<button class="primary">'+label+'</button>':'')+'</form>'
+ dialog.scrollTop=0
  if(!dialog.open)dialog.showModal()
  $('form').onsubmit=async e=>{
  e.preventDefault()
+ if(!submit)return
  try{await submit(Object.fromEntries(new FormData(e.target)))}catch(err){$('[role=alert]').textContent=err.message}
  }
 }
@@ -1487,7 +1528,7 @@ function bankSettings(){
   '<p id="oldest"></p><p>Einmaliger Abruf für dieses Konto mit dem oben gewählten Zeitraum. Der gespeicherte Standard bleibt dabei unverändert.</p>'+
   btn('backfill','Historische Buchungen nachladen')+'<p id="historyResult" aria-live="polite"></p>':
   '<p>'+(bankReady?'Verbinde zuerst eine Bank unter Konten.':'Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.')+'</p>'
- modal('Bankanbindung','<label>Abrufzeitraum'+select+'</label><p>'+info+'</p>'+
+ modal('Bankanbindung',backToSettings()+'<label>Abrufzeitraum'+select+'</label><p>'+info+'</p>'+
   (managed?btn('saveRange','Als Standard speichern','primary')+'<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · '+historyRanges[historyRange]+'</p>':'<p>Speichern ist nur im Serverbetrieb verfügbar.</p>')+
   '<hr>'+reload+btn('goto-konten','Zu den Konten','link'))
  const form=$('dialog form')
@@ -1526,9 +1567,21 @@ function bankSettings(){
   hint.textContent=result.added===0?'Keine neuen Buchungen geliefert.':result.added===1?'Eine neue Buchung übernommen.':result.added+' neue Buchungen übernommen.'
  })
 }
+function backToSettings(){
+ return btn('settings',icon('back')+'Einstellungen','link settingsBack')
+}
 function settings(){
+ const row=(action,symbol,title,hint='')=>btn(action,icon(symbol)+'<span>'+title+(hint?'<small>'+hint+'</small>':'')+'</span>'+icon('right'),'prefRow')
+ const group=(title,content)=>'<div class="prefGroup"><h3>'+title+'</h3><div>'+content+'</div></div>'
  const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
- modal('Einstellungen','<p>'+(demo?'Du siehst Beispieldaten.':managed?'Deine Daten werden über den Piepen-Server synchronisiert.':'Eigene Daten werden lokal im Browser gespeichert. Beim Löschen bleiben Bankverbindungen auf dem Server aktiv.')+'</p><label>Verfügbare Einnahmen'+picker+'</label>'+btn('bankSettings','Bankanbindung')+btn('goto-konten','Konten & Geräte','primary')+btn('categories','Kategorien verwalten')+(managed?btn('lock','Abmelden'):'')+(demo?'':btn('export','Buchungen als CSV exportieren')+(managed?'':btn('reset','Lokale Daten löschen','danger'))))
+ const finance='<label class="periodPref">Verfügbare Einnahmen'+picker+'</label>'+row('prefCategories','list','Kategorien verwalten')
+ const bank=row('goto-konten','Konten','Konten verwalten','Verbinden, sortieren und bearbeiten')+
+  row('bankSettings','sync','Bankanbindung','Abrufzeitraum und historische Buchungen')
+ const data=row('devices','shield','Geräte & Sicherheit',managed?'Passkeys, Push und Backups':'Geräte verbinden')+
+  (demo?'':row('export','download','Buchungen als CSV exportieren'))
+ const session=managed?btn('lock',icon('logout')+'Abmelden','sessionAction'):demo?'':btn('reset','Lokale Daten löschen','sessionAction danger')
+ modal('Einstellungen','<div class="prefs">'+group('Auswertung',finance)+group('Konten & Banken',bank)+group('Daten & Sicherheit',data)+
+  '<div class="flex prefFooter"><small>'+(demo?'Demodaten':managed?'Synchronisiert':'Lokal gespeichert')+'</small>'+session+'</div></div>')
 }
 let hasPasskey=false,managed=false,token=false,version=-1,pushKey='',bankReady=false,saving=false,locked=false
 function devicePanel(){
@@ -1649,6 +1702,8 @@ document.onclick=async e=>{
  }
  if(a==='newPlan')manualForm()
  if(a==='categories')manage()
+ if(a==='prefCategories')manage(true)
+ if(a==='devices')modal('Geräte & Sicherheit',backToSettings()+'<div class="devicePrefs">'+devicePanel()+'</div><p class="settingsFeedback" aria-live="polite" hidden></p>')
  if(a==='newlabel')labelForm()
  if(a.startsWith('label-'))labelForm(categoryList[+a.slice(6)])
  if(a.startsWith('plan-'))planForm([...active,...suggestions][+a.slice(5)])

@@ -379,3 +379,27 @@ aside{gap:4px}
 .periodLine{margin:12px 0;gap:8px}
 .periodLine b{white-space:nowrap}
 @media(max-width:380px){nav button{font-size:11px;padding:0 2px}}
+
+dialog .gear{color:var(--accent);flex:none}
+dialog .gear:hover{background:#edf4ec}
+dialog [role=alert]:empty,.labelbtn[hidden]{display:none}
+.settingsBack{justify-self:start}
+.prefs{display:grid;gap:18px;min-width:0}
+.prefGroup{min-width:0}
+.prefGroup h3{margin:0 0 7px;font-size:13px;font-weight:650;color:var(--accent)}
+.prefGroup>div{border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.prefRow{width:100%;height:auto;min-height:50px;text-align:left;white-space:normal;border:none;border-radius:0;padding:12px;gap:11px}
+.prefRow+.prefRow,.periodPref+.prefRow{border-top:1px solid var(--border)}
+.prefRow svg{flex:none;color:var(--accent)}
+.prefRow svg:last-child{width:15px;color:var(--dim)}
+.prefRow span{flex:1}
+.prefRow small{display:block;font-size:12px;margin-top:3px;line-height:1.4}
+.periodPref{padding:12px;font-weight:600}
+.periodPref select{width:100%;font-weight:400}
+.prefFooter{gap:8px;flex-wrap:wrap}
+.sessionAction{padding:0 8px;color:#a33a32;border:none}
+.devicePrefs section{padding:0;box-shadow:none;border:0}
+.devicePrefs h2{display:none}
+.devicePrefs .actions{display:grid;gap:8px;margin:12px 0}
+.settingsFeedback{color:var(--accent)}
+@media(max-width:500px){dialog:has(.prefs){padding:14px 16px}.prefs{gap:14px}}

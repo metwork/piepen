@@ -322,3 +322,28 @@ test('Umschalten vor Monatsende zählt nur Einnahmen des gewählten Zeitraums',(
  assert.equal(calendar.date,'2026-04-01')
  assert.equal(calendar.free,260000)
 })
+
+test('Alltag aus Zahlungspartner und Verwendungszweck mit Umlauten und Ersatzschreibweisen',()=>{
+ const state=planState()
+ for(const [expected,words] of [
+  ['Essen & Trinken',['Imbiss','Asia-Imbiss am Bahnhof','Döner','DOENER','Gaststaette','Pizzeria']],
+  ['Lebensmittel',['Baeckerei','BÄCKEREI','BAECKER','Ba\u0308ckerei am Bahnhof','Backstube','Konditorei']],
+  ['Körperpflege',['Friseure','FRISEURSALON','Frisör','Frisoer','Barber Shop','Haarstudio']]
+ ]){
+  assert.equal(parentOf(state,expected),'Alltag')
+  for(const word of words){
+   assert.equal(category({name:word,amount:-1200},state),expected,word)
+   assert.equal(category({name:'Kartenzahlung',note:'POS / '+word+' / Berlin',amount:-1200},state),expected,word)
+  }
+ }
+ assert.equal(category({name:'Taxi',note:'Baeckerstrasse 5',amount:-50},state),'Sonstiges')
+ assert.equal(category({name:'Hamburger Hochbahn',amount:-50},state),'Mobilität')
+})
+test('Persönliche Regeln und Umbuchungen behalten Vorrang vor den neuen Begriffen',()=>{
+ const state=planState(),r={name:'Imbiss',note:'Baeckerei',amount:-500}
+ learn(state,r,'Freizeit')
+ assert.equal(category(r,state),'Freizeit')
+ assert.equal(category({...r,cat:'Shopping'},state),'Shopping')
+ assert.equal(category({...r,transfer:true},state),'Umbuchung')
+ assert.equal(category({name:'Lieferando',note:'Imbiss',amount:-500},state),'Lieferdienste')
+})
