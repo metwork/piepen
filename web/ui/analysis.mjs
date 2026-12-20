@@ -3,6 +3,7 @@ import {
   available,
   coverage,
   day,
+  expectedIncome,
   forecast,
   month,
   monthlyGroups,
@@ -87,6 +88,7 @@ export function statistic() {
   const start = month(app.today, app.monthOffset, 1),
     end = day(month(start, 1), -1)
   const groups = monthlyGroups(app.data.rows, app.active, start, end)
+  const expected = expectedIncome(app.active, app.today, end)
   const income = sum(groups[0]),
     spent = -sum(groups[1]) - sum(groups[2])
   const max = Math.max(income, spent, 1)
@@ -122,7 +124,13 @@ export function statistic() {
       .map((list, i) =>
         btn(
           'detail-' + i,
-          names[i] +
+          (i === 0 && expected.length
+            ? '<span>' +
+              names[i] +
+              '<small>Noch erwartet: ' +
+              fmt(sum(expected)) +
+              '</small></span>'
+            : names[i]) +
             '<b>' +
             (i === 3 ? list.length + ' ausgeschlossen' : fmt(sum(list))) +
             '</b>' +
@@ -133,9 +141,18 @@ export function statistic() {
       .join('') +
     '</section>' +
     (app.detail !== ''
-      ? '<section><h2>' + names[app.detail] + '</h2>' + rows(groups[app.detail]) + '</section>'
+      ? '<section><h2>' +
+        names[app.detail] +
+        '</h2>' +
+        (Number(app.detail) === 0 && expected.length
+          ? '<h3 class="dayHead"><span>Erwartet</span></h3>' +
+            rows(expected, true) +
+            '<h3 class="dayHead"><span>Gebucht</span></h3>'
+          : '') +
+        rows(groups[app.detail]) +
+        '</section>'
       : '') +
-    '<p>Der Monatssaldo umfasst nur gebuchte Umsätze ohne interne Umbuchungen.</p>'
+    '<p>Der Monatssaldo umfasst nur gebuchte Umsätze ohne interne Umbuchungen. Erwartete Einnahmen sind nicht enthalten.</p>'
   )
 }
 

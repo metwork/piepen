@@ -1010,3 +1010,7 @@ export function monthlyGroups(rows, active, start, end) {
   }
   return groups
 }
+// Recurring income that is still due between today and the given day.
+export function expectedIncome(active, today, end) {
+  return active.filter((c) => c.amount > 0 && c.next && c.next >= today && c.next <= end)
+}

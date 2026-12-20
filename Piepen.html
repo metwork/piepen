@@ -3442,6 +3442,9 @@ function monthlyGroups(rows2, active, start, end) {
   }
   return groups;
 }
+function expectedIncome(active, today, end) {
+  return active.filter((c) => c.amount > 0 && c.next && c.next >= today && c.next <= end);
+}
 
 // web/ui/state.mjs
 function localDay() {
@@ -5272,6 +5275,7 @@ function overview() {
 function statistic() {
   const start = month(app.today, app.monthOffset, 1), end = day(month(start, 1), -1);
   const groups = monthlyGroups(app.data.rows, app.active, start, end);
+  const expected = expectedIncome(app.active, app.today, end);
   const income = sum(groups[0]), spent = -sum(groups[1]) - sum(groups[2]);
   const max = Math.max(income, spent, 1);
   const bar = (title, v, cl) => '<div class="bar ' + cl + '"><i style="width:' + (app.hidden ? 100 : v / max * 100) + '%"></i>' + title + "<b>" + fmt(Math.abs(v)) + "</b></div>";
@@ -5280,10 +5284,10 @@ function statistic() {
   return (app.monthOffset === 0 ? summary(true) : "") + '<section><div class="flex calendarNav">' + choice + "</div>" + bar("Einnahmen", income, "green") + bar("Ausgaben", spent, "negative") + '<div class="flex net">Monatssaldo<strong>' + fmt(income - spent) + '</strong></div></section><h2 class="subhead">Im Detail</h2><section>' + groups.map(
     (list, i) => btn(
       "detail-" + i,
-      names[i] + "<b>" + (i === 3 ? list.length + " ausgeschlossen" : fmt(sum(list))) + "</b>" + icon("right"),
+      (i === 0 && expected.length ? "<span>" + names[i] + "<small>Noch erwartet: " + fmt(sum(expected)) + "</small></span>" : names[i]) + "<b>" + (i === 3 ? list.length + " ausgeschlossen" : fmt(sum(list))) + "</b>" + icon("right"),
       "row"
     )
-  ).join("") + "</section>" + (app.detail !== "" ? "<section><h2>" + names[app.detail] + "</h2>" + rows(groups[app.detail]) + "</section>" : "") + "<p>Der Monatssaldo umfasst nur gebuchte Umsätze ohne interne Umbuchungen.</p>";
+  ).join("") + "</section>" + (app.detail !== "" ? "<section><h2>" + names[app.detail] + "</h2>" + (Number(app.detail) === 0 && expected.length ? '<h3 class="dayHead"><span>Erwartet</span></h3>' + rows(expected, true) + '<h3 class="dayHead"><span>Gebucht</span></h3>' : "") + rows(groups[app.detail]) + "</section>" : "") + "<p>Der Monatssaldo umfasst nur gebuchte Umsätze ohne interne Umbuchungen. Erwartete Einnahmen sind nicht enthalten.</p>";
 }
 function projection() {
   const data = projected(app.data, app.scope);
