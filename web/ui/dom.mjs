@@ -2,6 +2,25 @@ import { app } from './state.mjs'
 
 export const $ = (q) => document.querySelector(q)
 export const dialog = $('dialog')
+// Clicks on the backdrop arrive at the dialog itself, as do clicks on its padding.
+export function closeOnBackdrop(el) {
+  const outside = (e) => {
+    if (e.target !== el) return false
+    const box = el.getBoundingClientRect()
+    return (
+      e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom
+    )
+  }
+  // The press must start outside too, so selecting text beyond the edge keeps the dialog open.
+  let pressed = false
+  el.addEventListener('pointerdown', (e) => {
+    pressed = outside(e)
+  })
+  el.addEventListener('click', (e) => {
+    if (pressed && outside(e)) el.close()
+    pressed = false
+  })
+}
 export const date = (d, opts = { day: 'numeric', month: 'short' }) =>
   new Date(d).toLocaleDateString('de-DE', { ...opts, timeZone: 'UTC' })
 const money = (n) => (n / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })

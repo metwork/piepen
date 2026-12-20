@@ -7,6 +7,7 @@ import {
   sortAccounts,
   synchronize,
 } from './accounts.mjs'
+import { pickCategory } from './category-picker.mjs'
 import { labelForm, manage, manageShops, shopForm } from './categories.mjs'
 import { manualForm, planForm } from './contracts.mjs'
 import { $, dialog, modal, notice } from './dom.mjs'
@@ -188,6 +189,7 @@ const actions = {
   },
   newPlan: () => manualForm(),
   prefCategories: () => manage(),
+  pickCategory,
   filters(button) {
     app.filtersOpen = button.ariaExpanded !== 'true'
     render()

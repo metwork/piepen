@@ -8,6 +8,7 @@ import {
   removeShop,
   shopIndex,
 } from '../../shared/merchants.mjs'
+import { categoryField } from './category-picker.mjs'
 import { $, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
@@ -108,8 +109,6 @@ export function manageShops() {
 }
 
 export function shopForm(item) {
-  const options = categoryOptions()
-  delete options.Umbuchung
   const tag = 'shop:' + item?.id
   const reset = item?.edited || app.data.tags[tag]
   const action = item?.brand ? 'Standard wiederherstellen' : 'Händler entfernen'
@@ -118,11 +117,7 @@ export function shopForm(item) {
     btn('manageShops', icon('back') + 'Händler', 'link settingsBack') +
       field('Anzeigename', 'shopName', item?.name || '', 'required maxlength="90"') +
       '<label>Kategorie' +
-      pick(
-        'shopCat',
-        { '': 'Bitte auswählen', ...options },
-        app.data.tags[tag] || item?.cat || '',
-      ) +
+      categoryField('shopCat', app.data.tags[tag] || item?.cat || '', 'Bitte auswählen') +
       '</label>' +
       field(
         'Weitere Schreibweisen (mit Komma trennen)',
@@ -194,7 +189,7 @@ export function labelText(name) {
   return (symbol ? symbol + ' ' : '') + name
 }
 
-export function categoryOptions() {
+function categoryOptions() {
   return Object.fromEntries(
     labelNames(app.data)
       .map((k) => [

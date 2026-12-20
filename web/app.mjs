@@ -1,5 +1,5 @@
 import { runAction } from './ui/actions.mjs'
-import { $, dialog, notice } from './ui/dom.mjs'
+import { $, closeOnBackdrop, dialog, notice } from './ui/dom.mjs'
 import { setTheme } from './ui/preferences.mjs'
 import { render } from './ui/render.mjs'
 import { app, example } from './ui/state.mjs'
@@ -11,24 +11,7 @@ document.onclick = (e) => {
   if (button) runAction(button)
 }
 
-// Clicks on the backdrop arrive at the dialog itself, as do clicks on its padding.
-function onBackdrop(e) {
-  if (e.target !== dialog) return false
-  const box = dialog.getBoundingClientRect()
-  return (
-    e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom
-  )
-}
-// The press must start outside too, so selecting text beyond the edge keeps the dialog open.
-let pressedBackdrop = false
-// Returning false from this handler would cancel the press and keep selects closed in Firefox.
-dialog.onpointerdown = (e) => {
-  pressedBackdrop = onBackdrop(e)
-}
-dialog.onclick = (e) => {
-  if (pressedBackdrop && onBackdrop(e)) dialog.close()
-  pressedBackdrop = false
-}
+closeOnBackdrop(dialog)
 
 document.onchange = ({ target: t }) => {
   if (t.id === 'enableModel') {

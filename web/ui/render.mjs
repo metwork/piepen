@@ -1,7 +1,7 @@
 import { contracts, prepare } from '../../shared/engine.mjs'
 import { accountsPage, syncAction } from './accounts.mjs'
 import { analysisTabs, overview, projection, statistic } from './analysis.mjs'
-import { categoryOptions } from './categories.mjs'
+import { categoryField } from './category-picker.mjs'
 import { bindChart, chart, donut, stats } from './chart.mjs'
 import { contractPanel } from './contracts.mjs'
 import { $, btn, date, esc, fmt, icon, options, pick, quick } from './dom.mjs'
@@ -95,15 +95,7 @@ export function render(motion = '') {
         { '': 'Alle Konten', ...byKind, ...options(app.data.accounts) },
         app.accountFilter,
       ) +
-      pick(
-        'filter',
-        {
-          '': 'Alle Kategorien',
-          ...categoryOptions(),
-          ...(app.expenseSelection === 'Weitere' ? { Weitere: 'Weitere' } : {}),
-        },
-        app.filter,
-      ) +
+      categoryField('filter', app.filter, 'Alle Kategorien', { transfer: true, filter: true }) +
       '</div></div><div id="results">' +
       filtered() +
       '</div></section>'

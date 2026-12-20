@@ -9,7 +9,8 @@ import {
   sum,
 } from '../../shared/engine.mjs'
 import { account } from './accounts.mjs'
-import { categoryOptions, labelText, shopLine } from './categories.mjs'
+import { labelText, shopLine } from './categories.mjs'
+import { categoryField } from './category-picker.mjs'
 import { $, btn, date, esc, field, fmt, icon, modal, notice, options, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
@@ -203,15 +204,9 @@ export function contractPanel() {
 
 // Names the category that applies without a manual choice.
 function contractCategory(cat, payment) {
-  const items = categoryOptions()
   const detected = payment && category(payment, app.data)
   const automatic = 'Automatisch' + (detected ? ' · ' + labelText(detected) : '')
-  delete items.Umbuchung
-  return (
-    '<label>Vertragskategorie' +
-    pick('planCat', { '': automatic, ...items }, cat || '') +
-    '</label>'
-  )
+  return '<label>Vertragskategorie' + categoryField('planCat', cat || '', automatic) + '</label>'
 }
 
 function endField(plan) {

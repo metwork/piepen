@@ -12,7 +12,8 @@ import {
 } from '../../shared/engine.mjs'
 import { findShop } from '../../shared/merchants.mjs'
 import { account } from './accounts.mjs'
-import { categoryOptions, labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
+import { categoryField } from './category-picker.mjs'
+import { labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
 import { periodsShown } from './chart.mjs'
 import { periods } from './contracts.mjs'
 import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './dom.mjs'
@@ -235,7 +236,6 @@ export function edit(i) {
   const k = cycleKey(r),
     c = app.active.find((c) => c.id === k)
   const info = categoryInfo(r, app.data)
-  const options = categoryOptions()
   const automatic = r.cat ? category({ ...r, cat: '' }, app.data) : info.cat
   const proposal = info.suggestion || info.cat
   const confirm =
@@ -273,8 +273,8 @@ export function edit(i) {
     (r.mcc ? '<dt>Händlercode (MCC)</dt><dd>' + esc(r.mcc) + '</dd>' : '') +
     '</dl></details>'
   const categoryPanel =
-    '<div class="txCategory"><label for="cat"><span>Zugeordnete Kategorie</span>' +
-    pick('cat', { '': labelText(automatic) + ' (automatisch)', ...options }, r.cat || '') +
+    '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' +
+    categoryField('cat', r.cat || '', labelText(automatic) + ' (automatisch)', { transfer: true }) +
     '</label>' +
     '<div class="txHint"><small id="txSource" aria-live="polite">' +
     categoryHint(r) +

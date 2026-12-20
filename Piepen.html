@@ -2003,17 +2003,13 @@ form:has(.txSummary) {
   background: var(--soft);
   padding: 0 16px;
 }
-.txCategory label[for='cat'] {
+.txCategory label {
   padding: 14px 0;
   gap: 8px;
 }
 .txCategory label > span:first-child {
   font-size: 13px;
   color: var(--dim);
-}
-.txCategory select {
-  font-weight: 600;
-  text-overflow: ellipsis;
 }
 .txHint {
   display: flex;
@@ -2319,6 +2315,145 @@ dialog .row.acct {
   }
   aside {
     justify-self: end;
+  }
+}
+
+/* Category picker */
+.catPick > button {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 39px;
+  margin: 0;
+  padding: 6px 34px 6px 13px;
+  border-radius: 9px;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+}
+label .catPick > button {
+  min-height: 46px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.catPick .catdot,
+.catPicker .catdot {
+  margin: 0;
+}
+.catPick span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.catPick small,
+.catPicker small {
+  color: var(--dim);
+  font-weight: 400;
+  font-size: 13px;
+  margin-left: 8px;
+}
+.catPicker {
+  padding: 0;
+  height: min(640px, 88dvh);
+  overflow: hidden;
+}
+.catPicker[open] {
+  display: flex;
+  flex-direction: column;
+}
+.catSearch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px 14px;
+}
+.catSearch input {
+  flex: 1;
+  width: 100%;
+  font-size: 16px;
+}
+.catSearch button {
+  margin: 0;
+  flex: none;
+}
+.catList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 20px 20px;
+}
+.catList > button,
+.catList details {
+  margin: 0 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.catList button,
+.catList summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 8px 14px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.catList summary {
+  list-style: none;
+  color: var(--text);
+  border-radius: 12px;
+}
+.catList summary::-webkit-details-marker {
+  display: none;
+}
+.catList summary svg {
+  margin-left: auto;
+  color: var(--dim);
+}
+.catList details[open] summary svg {
+  transform: rotate(180deg);
+}
+.catList details button {
+  margin: 0;
+  min-height: 44px;
+  padding-left: 36px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+}
+.catList details button:last-child {
+  border-radius: 0 0 12px 12px;
+}
+.catList details .catdot {
+  width: 8px;
+  height: 8px;
+}
+.catList summary .catdot {
+  width: 10px;
+  height: 10px;
+}
+.catList button[aria-current]::after {
+  content: '✓';
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 700;
+}
+@media (hover: hover) {
+  .catList button:hover,
+  .catList summary:hover {
+    background: var(--raised);
   }
 }
 </style>
@@ -3417,6 +3552,21 @@ Object.setPrototypeOf(app.data.tags, null);
 // web/ui/dom.mjs
 var $ = (q) => document.querySelector(q);
 var dialog = $("dialog");
+function closeOnBackdrop(el) {
+  const outside = (e) => {
+    if (e.target !== el) return false;
+    const box = el.getBoundingClientRect();
+    return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+  };
+  let pressed = false;
+  el.addEventListener("pointerdown", (e) => {
+    pressed = outside(e);
+  });
+  el.addEventListener("click", (e) => {
+    if (pressed && outside(e)) el.close();
+    pressed = false;
+  });
+}
 var date = (d, opts = { day: "numeric", month: "short" }) => new Date(d).toLocaleDateString("de-DE", { ...opts, timeZone: "UTC" });
 var money = (n) => (n / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 var signed = (n) => (n > 0 ? "+" : "") + money(n);
@@ -4352,6 +4502,78 @@ var brandLogos = {
   ]
 };
 
+// web/ui/category-picker.mjs
+var dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
+var byName = (a, b) => a.localeCompare(b, "de");
+function fieldContent(value, empty2) {
+  const parent = value && parentOf(app.data, value);
+  return (value ? dot(value) : "") + "<span>" + esc(value ? labelText(value) : empty2) + (parent ? "<small>" + esc(labelText(parent)) + "</small>" : "") + "</span>";
+}
+function categoryField(id, value, empty2, { transfer = false, filter = false } = {}) {
+  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + ">" + fieldContent(value, empty2) + "</button>" + icon("down") + "</span>";
+}
+var picker;
+function createPicker() {
+  picker = document.createElement("dialog");
+  picker.className = "catPicker";
+  picker.setAttribute("aria-label", "Kategorie auswählen");
+  document.body.append(picker);
+  closeOnBackdrop(picker);
+}
+function pickCategory(button) {
+  const { for: id, empty: empty2 } = button.dataset;
+  const isFilter = "filter" in button.dataset;
+  const current = document.getElementById(id).value;
+  const names = labelNames(app.data).filter(
+    (n) => n !== "Umbuchung" || "transfer" in button.dataset
+  );
+  const choice = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === current ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span></button>";
+  function grouped() {
+    const mains = names.filter((n) => !parentOf(app.data, n)).sort(byName);
+    return choice("", empty2) + mains.map((main) => {
+      const children = names.filter((n) => parentOf(app.data, n) === main).sort(byName);
+      if (!children.length) return choice(main, labelText(main));
+      const open = main === current || children.includes(current);
+      return '<details name="categories"' + (open ? " open" : "") + "><summary>" + dot(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("down") + "</summary>" + choice(main, isFilter ? "Alle in " + main : main + " allgemein") + children.map((n) => choice(n, labelText(n))).join("") + "</details>";
+    }).join("");
+  }
+  function matching(term) {
+    const path = (n) => [parentOf(app.data, n), n].join(" ").toLowerCase();
+    const starts = (n) => Number(n.toLowerCase().startsWith(term));
+    return names.filter((n) => path(n).includes(term)).sort((a, b) => starts(b) - starts(a) || byName(a, b)).map((n) => choice(n, labelText(n), parentOf(app.data, n))).join("") || "<p>Keine passende Kategorie.</p>";
+  }
+  if (!picker) createPicker();
+  picker.innerHTML = '<div class="catSearch"><input type="search" placeholder="Kategorie suchen …" aria-label="Kategorie suchen"><button type="button" class="link" data-close autofocus>Abbrechen</button></div><div class="catList"></div>';
+  const search = picker.querySelector("input");
+  const list = picker.querySelector(".catList");
+  const show = () => {
+    const term = search.value.trim().toLowerCase();
+    list.innerHTML = term ? matching(term) : grouped();
+    list.scrollTop = 0;
+  };
+  search.oninput = show;
+  search.onkeydown = (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (search.value.trim()) list.querySelector("[data-cat]")?.click();
+  };
+  picker.onclick = (e) => {
+    const target = e.target.closest("button");
+    if (!target) return;
+    picker.close();
+    if (!("cat" in target.dataset)) return;
+    const input = document.getElementById(id);
+    if (!input || input.value === target.dataset.cat) return;
+    input.value = target.dataset.cat;
+    input.nextElementSibling.innerHTML = fieldContent(input.value, empty2);
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  show();
+  picker.showModal();
+  list.querySelector("details[open], [aria-current]")?.scrollIntoView({ block: "center" });
+  if (matchMedia("(pointer: fine)").matches) search.focus();
+}
+
 // web/ui/categories.mjs
 function shopBadge(name, brand) {
   const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand];
@@ -4409,18 +4631,12 @@ function manageShops() {
   refresh();
 }
 function shopForm(item) {
-  const options2 = categoryOptions();
-  delete options2.Umbuchung;
   const tag = "shop:" + item?.id;
   const reset = item?.edited || app.data.tags[tag];
   const action = item?.brand ? "Standard wiederherstellen" : "Händler entfernen";
   modal(
     item ? "Händler bearbeiten" : "Neuer Händler",
-    btn("manageShops", icon("back") + "Händler", "link settingsBack") + field("Anzeigename", "shopName", item?.name || "", 'required maxlength="90"') + "<label>Kategorie" + pick(
-      "shopCat",
-      { "": "Bitte auswählen", ...options2 },
-      app.data.tags[tag] || item?.cat || ""
-    ) + "</label>" + field(
+    btn("manageShops", icon("back") + "Händler", "link settingsBack") + field("Anzeigename", "shopName", item?.name || "", 'required maxlength="90"') + "<label>Kategorie" + categoryField("shopCat", app.data.tags[tag] || item?.cat || "", "Bitte auswählen") + "</label>" + field(
       "Weitere Schreibweisen (mit Komma trennen)",
       "aliases",
       item?.aliases.join(", ") || "",
@@ -4597,8 +4813,8 @@ function chart(n, futureOnly = false, dataSet = app.data, projectionData = null)
   const markers = data.map((p, i) => {
     if (!p.events && i !== past) return "";
     const pos = ' style="left:' + i / end * 100 + "%;top:" + y(p.balance) / 2.05 + '%"';
-    const dot = (kind, title) => '<span class="mark ' + kind + '" title="' + title + '"' + pos + "></span>";
-    return (p.events?.some((e) => e.amount < 0) ? dot("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot("bottom", "Tiefster Stand") : "");
+    const dot2 = (kind, title) => '<span class="mark ' + kind + '" title="' + title + '"' + pos + "></span>";
+    return (p.events?.some((e) => e.amount < 0) ? dot2("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot2(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot2("bottom", "Tiefster Stand") : "");
   }).join("");
   window.graph = data;
   return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line(path(0, past)) + line(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
@@ -4757,11 +4973,9 @@ function contractPanel() {
   ) + pick("contractFilter", contractFilters, app.contractFilter) + "</div>" + (groups + archive || "<section>Keine passenden Verträge.</section>");
 }
 function contractCategory(cat, payment) {
-  const items = categoryOptions();
   const detected = payment && category(payment, app.data);
   const automatic = "Automatisch" + (detected ? " · " + labelText(detected) : "");
-  delete items.Umbuchung;
-  return "<label>Vertragskategorie" + pick("planCat", { "": automatic, ...items }, cat || "") + "</label>";
+  return "<label>Vertragskategorie" + categoryField("planCat", cat || "", automatic) + "</label>";
 }
 function endField(plan) {
   return field(
@@ -4967,7 +5181,6 @@ function edit(i) {
   if (!r) return;
   const k = cycleKey(r), c = app.active.find((c2) => c2.id === k);
   const info = categoryInfo(r, app.data);
-  const options2 = categoryOptions();
   const automatic = r.cat ? category({ ...r, cat: "" }, app.data) : info.cat;
   const proposal = info.suggestion || info.cat;
   const confirm = !r.cat && !r.transfer && app.data.mlEnabled !== false && !["Sonstiges", "Einnahmen", "Gehalt", "Erstattungen"].includes(proposal);
@@ -4975,7 +5188,7 @@ function edit(i) {
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand;
   const header = '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
   const details = '<details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl></details>";
-  const categoryPanel = '<div class="txCategory"><label for="cat"><span>Zugeordnete Kategorie</span>' + pick("cat", { "": labelText(automatic) + " (automatisch)", ...options2 }, r.cat || "") + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm ? btn(
+  const categoryPanel = '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' + categoryField("cat", r.cat || "", labelText(automatic) + " (automatisch)", { transfer: true }) + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm ? btn(
     "acceptCategory",
     info.suggestion ? "Vorschlag übernehmen" : "Kategorie stimmt",
     "acceptCategory"
@@ -5181,15 +5394,7 @@ function render(motion = "") {
       "accountFilter",
       { "": "Alle Konten", ...byKind, ...options(app.data.accounts) },
       app.accountFilter
-    ) + pick(
-      "filter",
-      {
-        "": "Alle Kategorien",
-        ...categoryOptions(),
-        ...app.expenseSelection === "Weitere" ? { Weitere: "Weitere" } : {}
-      },
-      app.filter
-    ) + '</div></div><div id="results">' + filtered() + "</div></section>";
+    ) + categoryField("filter", app.filter, "Alle Kategorien", { transfer: true, filter: true }) + '</div></div><div id="results">' + filtered() + "</div></section>";
   } else if (["Verträge", "Kalender", "Prüfen"].includes(app.page)) {
     body = contractPanel();
   } else if (app.page === pages[4]) body = accountsPage();
@@ -6001,6 +6206,7 @@ var actions = {
   },
   newPlan: () => manualForm(),
   prefCategories: () => manage(),
+  pickCategory,
   filters(button) {
     app.filtersOpen = button.ariaExpanded !== "true";
     render();
@@ -6084,19 +6290,7 @@ document.onclick = (e) => {
   const button = e.target.closest("[data-act]");
   if (button) runAction(button);
 };
-function onBackdrop(e) {
-  if (e.target !== dialog) return false;
-  const box = dialog.getBoundingClientRect();
-  return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
-}
-var pressedBackdrop = false;
-dialog.onpointerdown = (e) => {
-  pressedBackdrop = onBackdrop(e);
-};
-dialog.onclick = (e) => {
-  if (pressedBackdrop && onBackdrop(e)) dialog.close();
-  pressedBackdrop = false;
-};
+closeOnBackdrop(dialog);
 document.onchange = ({ target: t }) => {
   if (t.id === "enableModel") {
     app.data.mlEnabled = t.checked;
