@@ -260,7 +260,7 @@ export function showLogin() {
       (app.twoFactor ? codeField('totp') : '') +
       remember +
       formEnd('Anmelden') +
-      '<p class="hint">Passwort oder Zwei-Faktor-App verloren? Auf dem Server setzt <code>node scripts/reset-access.mjs</code> die Anmeldung zurück.</p>',
+      '<p class="hint">Passwort vergessen oder Handy verloren? Dann setze die Anmeldung auf dem Server zurück: <code>node scripts/reset-access.mjs</code></p>',
   )
   onForm(async (f) => {
     await api('login', { password: f.password, totp: f.totp, remember: f.remember === 'on' })
@@ -276,7 +276,7 @@ export function showSetup(token) {
     screen(
       'Piepen einrichten',
       'Öffne den Einrichtungslink vom Server. Er ist eine Stunde gültig und nur einmal nutzbar.',
-      '<p class="hint">Der Server zeigt ihn beim Start an, mit Docker über <code>docker compose logs piepen</code>. Ist er abgelaufen, erzeugt <code>node scripts/reset-access.mjs</code> auf dem Server einen neuen.</p>',
+      '<p class="hint">Du findest ihn im Serverprotokoll, bei Docker mit <code>docker compose logs piepen</code>. Ist er abgelaufen, erzeugst du mit <code>node scripts/reset-access.mjs</code> einen neuen.</p>',
     )
     return
   }

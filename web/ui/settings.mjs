@@ -322,7 +322,7 @@ export async function manageAccess() {
         )
         .join('') +
       '</div>' +
-      '<div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. Hast du Passwort oder Zwei-Faktor-App verloren, setzt <code>node scripts/reset-access.mjs</code> auf dem Server die Anmeldung zurück.</p>' +
+      '<div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein. Ohne Zugriff hilft das Zurücksetzen auf dem Server: <code>node scripts/reset-access.mjs</code></p>' +
       btn('lockAll', 'Überall abmelden', 'danger') +
       '</div>',
   )
