@@ -5978,6 +5978,17 @@ document.onclick = (e) => {
   const button = e.target.closest("[data-act]");
   if (button) runAction(button);
 };
+function onBackdrop(e) {
+  if (e.target !== dialog) return false;
+  const box = dialog.getBoundingClientRect();
+  return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+}
+var pressedBackdrop = false;
+dialog.onpointerdown = (e) => pressedBackdrop = onBackdrop(e);
+dialog.onclick = (e) => {
+  if (pressedBackdrop && onBackdrop(e)) dialog.close();
+  pressedBackdrop = false;
+};
 document.onchange = ({ target: t }) => {
   if (t.id === "enableModel") {
     app.data.mlEnabled = t.checked;
