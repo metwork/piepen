@@ -283,7 +283,7 @@ function overview(){
  return summary()+'<div class="homeGrid"><div>'+groups+
  '<section class="totals">'+btn('goto-Buchungen','Gesamtsumme<b>'+fmt(s.balance)+'</b>'+icon('right'),'row')+'</section>'+
  '<div class="manageBar">'+btn('goto-Konten','Konten verwalten','link')+(bankReady&&links.length?btn('connect',icon('plus')+'Konto hinzufügen','link'):'')+'</div></div>'+
- '<div>'+panel('Letzte Buchungen','Buchungen',rows(s.rows.slice(0,5)))+panel('Anstehende Zahlungen','Kalender',rows(active.filter(c=>c.amount<0).slice(0,5),true))+'</div></div>'
+ '<div>'+panel('Letzte Buchungen','Buchungen',rows(s.rows.slice(0,5)))+panel('Anstehende Zahlungen','Kalender',rows(active.filter(c=>c.next&&c.amount<0).slice(0,5),true))+'</div></div>'
 }
 function statistic(){
  const start=month(today,monthOffset,1),end=day(month(start,1),-1)
@@ -301,9 +301,11 @@ function statistic(){
 }
 function contractLine(c){
  const index=[...active,...suggestions].indexOf(c)
- return btn('plan-'+index,logo(c.name)+'<span>'+esc(c.name)+'<small>'+esc(category(c,s))+' · '+(c.uncertain?'Vorschlag':date(c.next))+(c.variable?' · variabel':'')+'</small>'+
- (c.increase?'<small class="increase">↗ Um '+fmt(c.increase)+' erhöht'+(c.foreign?' · Fremdwährung':'')+'</small>':'')+'</span><b class="'+(c.amount>0?'green':'')+'">'+fmt(c.amount)+'</b>','row contract')
+ const status=c.end?'<small class="endDate">'+(c.end<today?'Beendet am ':'Gekündigt zum ')+date(c.end,{dateStyle:'medium'})+'</small>':''
+ return btn('plan-'+index,logo(c.name)+'<span>'+esc(c.name)+'<small>'+esc(category(c,s))+(c.uncertain?' · Vorschlag':c.next?' · '+date(c.next):'')+(c.variable?' · variabel':'')+'</small>'+status+
+ (c.next&&c.increase?'<small class="increase">↗ Um '+fmt(c.increase)+' erhöht'+(c.foreign?' · Fremdwährung':'')+'</small>':'')+'</span><b class="'+(c.amount>0?'green':'')+'">'+fmt(c.amount)+'</b>','row contract')
 }
+const contractFilters={all:'Alle Verträge',confirmed:'Bestätigt',auto:'Automatisch erkannt',increase:'Preiserhöhungen',cancelled:'Gekündigt'}
 function contractPanel(){
  suggestions=irregular(s,today,active)
  const pending=[...active.filter(c=>!c.manual),...suggestions]
@@ -312,9 +314,12 @@ function contractPanel(){
   const days=forecast(s,today,90,'fixed').points.filter(p=>p.events.length)
   return '<section><h2>Nächste 90 Tage</h2>'+ (days.map(p=>'<h3>'+date(p.date,{weekday:'long',day:'numeric',month:'long'})+'</h3>'+rows(p.events,true)).join('')||'<p>Keine Termine.</p>')+'</section>'
  }
- const costs=active.filter(c=>c.amount<0).reduce((v,c)=>v-c.amount/c.interval,0)
+ const costs=active.filter(c=>c.next&&c.amount<0).reduce((v,c)=>v-c.amount/c.interval,0)
  const review=pending.length?'<section class="checkPlans"><h2>'+pending.length+' '+(pending.length===1?'Vertrag':'Verträge')+' zu prüfen</h2><p>'+pending.slice(0,3).map(c=>esc(c.name)).join(' · ')+'</p>'+btn('goto-Prüfen','Verträge prüfen','primary')+'</section>':''
- const items=active.filter(c=>contractFilter==='all'||(contractFilter==='confirmed'?c.manual:contractFilter==='increase'?c.increase:!c.manual))
+ const shown=active.filter(c=>contractFilter==='all'||(contractFilter==='cancelled'?c.end:contractFilter==='confirmed'?c.manual:contractFilter==='increase'?c.next&&c.increase:!c.manual))
+ const items=shown.filter(c=>c.next)
+ const archived=shown.filter(c=>!c.next).sort((a,b)=>b.end.localeCompare(a.end))
+ const archive=archived.length?'<h2 class="subhead">Keine weiteren Zahlungen</h2><section>'+archived.map(contractLine).join('')+'</section>':''
  const groups=[-1,1].map(sign=>{
   const list=items.filter(c=>Math.sign(c.amount)===sign)
   if(!list.length)return ''
@@ -326,12 +331,17 @@ function contractPanel(){
   }).join(''):group('Verträge',list))
  }).join('')
  return review+'<section>'+btn('goto-Analysen','Ausgaben für Verträge<b>Ø '+fmt(Math.round(costs))+' / Monat</b>'+icon('right'),'row')+'</section>'+
- '<div class="flex search sort">'+pick('contractOrder',{interval:'Nach Turnus',date:'Nach Termin',name:'Nach Name',amount:'Nach Betrag'},contractOrder)+pick('contractFilter',{all:'Alle Verträge',confirmed:'Bestätigt',auto:'Automatisch erkannt',increase:'Preiserhöhungen'},contractFilter)+'</div>'+(groups||'<section>Keine passenden Verträge.</section>')
+ '<div class="flex search sort">'+pick('contractOrder',{interval:'Nach Turnus',date:'Nach Termin',name:'Nach Name',amount:'Nach Betrag'},contractOrder)+pick('contractFilter',contractFilters,contractFilter)+'</div>'+(groups+archive||'<section>Keine passenden Verträge.</section>')
 }
 function contractCategory(cat){
  const items=categoryOptions()
  delete items.Umbuchung
  return '<label>Vertragskategorie'+pick('planCat',{'':'Automatisch',...items},cat||'')+'</label>'
+}
+function endField(plan){
+ return field('Vertragsende (optional)','end',plan.end||'','type="date" min="1900-01-01" max="9998-12-31"')+
+  '<small>Letzter Vertragstag einschließlich. Auch ein vergangenes Datum ist möglich. Ohne Datum läuft der Vertrag weiter.</small>'+
+  (plan.end?btn('clearEnd','Kündigung zurücknehmen','link'):'')
 }
 function manualForm(c){
  if(!s.accounts.length)return notice('Bitte zuerst unter Konten eine Bank verbinden.')
@@ -344,12 +354,12 @@ function manualForm(c){
  field('Betrag in €','planned',source?(plan.amount/100).toFixed(2).replace('.',','):'','required inputmode="decimal"')+
  field('Erster Zahlungstermin','start',plan.start||day(today,1),'required type="date" min="1900-01-01" max="9998-12-31"')+
  '<label>Intervall'+pick('interval',periods,c?.interval||1)+'</label>'+contractCategory(plan.cat)+
- '<p>Piepen plant ab morgen. Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu dieser Serie. Der Kontostand bleibt unverändert.</p>'+
+ endField(plan)+'<p>Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu dieser Serie. Der Kontostand bleibt unverändert.</p>'+
  (c?btn('removePlan','Vertrag löschen','danger'):''),
  f=>{
   const amount=cents(f.planned)
   if(amount<=0)throw Error('Bitte einen positiven Betrag angeben.')
-  const record={name:f.partner,account:f.account,amount:f.direction==='in'?amount:-amount,start:f.start,interval:+f.interval,cat:f.planCat,title:f.title.trim()}
+  const record={name:f.partner,account:f.account,amount:f.direction==='in'?amount:-amount,start:f.start,end:f.end,interval:+f.interval,cat:f.planCat,title:f.title.trim()}
   const existing=active.find(item=>item.id===cycleKey(record)&&item.id!==c?.id)
   if(existing)throw Error('Für diesen Partner gibt es bereits einen Vertrag. Öffne ihn unter Verträge.')
   setContract(s,c?.id,record)
@@ -372,13 +382,13 @@ function planForm(c){
  '<label>Intervall'+pick('interval',periods,c.interval)+'</label>'+
  field('Tag im Monat (leer = automatisch)','dom',plan.dom||'','type="number" min="1" max="31"')+
  field('Planbetrag in € (leer = letzter Betrag)','planned',plan.amount?(plan.amount/100).toFixed(2).replace('.',','):'','inputmode="decimal"')+
- '<p>Änderungen gelten für die Planung. Gebuchte Umsätze bleiben unverändert.</p>'+
+ endField(plan)+'<p>Änderungen gelten für die Planung. Gebuchte Umsätze bleiben unverändert.</p>'+
  btn('rejectPlan','Kein Vertrag','danger')+btn('showRow','Letzte Buchung bearbeiten'),
  f=>{
   const amount=f.planned?Math.abs(cents(f.planned)):0
   if(f.planned&&!amount)throw Error('Bitte einen Betrag größer als null angeben oder das Feld leeren.')
   if(!f.title.trim())throw Error('Bitte einen Anzeigenamen angeben.')
-  s.plans[c.id]={amount,dom:+f.dom,title:f.title.trim(),cat:f.planCat}
+  s.plans[c.id]={amount,end:f.end,dom:+f.dom,title:f.title.trim(),cat:f.planCat}
   s.cycles[c.id]=+f.interval
   save('Vertrag gespeichert')
  },c.manual?'Speichern':'Speichern und bestätigen')
@@ -451,7 +461,7 @@ function render(motion=""){
  prepare(s)
  page=pages.find(t=>t.toLowerCase()===decodeURI(location.hash.slice(1)))||pages[0]
  s.rows.sort((a,b)=>b.date.localeCompare(a.date))
- active=contracts(s,today)
+ active=contracts(s,today,{includeEnded:true,includeToday:true})
  if(previous!==page)motion='page'
  if(page!=='Buchungen'&&expenseSelection)clearFilters()
  $('main').dataset.motion=motion
@@ -512,16 +522,20 @@ function summary(expanded=false){
  const v=available(s,today)
  const until=s.availableUntil==='month'?'Monatsende':'Gehalt'
  const missing='Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.'
+ const totalIncome=v?v.income+v.incoming:0
  const remaining=!v?'Zeitraum wählen':!v.days?'Gehalt ausstehend':v.days+' '+(v.days===1?'Tag':'Tage')+' bis '+until
  const content='<span class="flex"><b>Statistik</b><span>'+remaining+icon('right')+'</span></span>'+
  '<span class="freeValue"><strong>'+(v?fmt(v.free):'–')+'</strong> Verfügbare Einnahmen</span>'+
- (v?'<span class="meter"><i style="width:'+(hidden||!v.income?0:Math.max(0,v.free/v.income*100))+'%"></i></span>':'<small>'+missing+'</small>')
+ (v?'<span class="meter"><i style="width:'+(hidden||!totalIncome?0:Math.max(0,v.free/totalIncome*100))+'%"></i></span>':'<small>'+missing+'</small>')
  if(!expanded)return btn('goto-Statistik',content,'summaryCard')
  const line=(label,amount)=>'<div class="flex periodLine"><span>'+label+'</span><b>'+fmt(amount||0)+'</b></div>'
  return '<section><h2>Verfügbare Einnahmen</h2>'+(v?
   '<p>'+date(v.start)+' – '+date(v.days?day(v.date,-1):today)+(until==='Gehalt'?(v.days?' · bis zum erwarteten Gehalt':' · Gehalt ausstehend'):'')+'</p>'+
   line('Gebuchte Einnahmen',v.income)+line('Gebuchte Ausgaben',-v.spent)+
-  line('Offene Vertragszahlungen',-v.fixed)+line('Alltag (geschätzt)',-v.variable)+
+  line('Erwartete Einnahmen',v.incoming)+line('Erwartete Abbuchungen',-v.fixed)+
+  (v.expected.length?'<details class="expected"><summary>Erwartete Zahlungen ('+v.expected.length+')</summary>'+
+   v.expected.map(r=>line(esc(r.name)+' · '+date(r.date),r.amount)).join('')+'</details>':'')+
+  line('Alltag (geschätzt)',-v.variable)+
   '<div class="flex net">Verfügbar<strong>'+fmt(v.free)+'</strong></div>':'<p>'+missing+'</p>')+btn('settings','Zeitraum ändern','link')+'</section>'
 }
 function sortAccounts(){
@@ -756,7 +770,7 @@ document.onclick=async e=>{
  }
  if(a==='older'||a==='newer'){monthOffset=Math.min(0,monthOffset+(a==='older'?-1:1));detail='';render();return}
  if(a.startsWith('detail-')){detail=detail===a.slice(7)?'':a.slice(7);render();return}
- if(a==='order')return modal('Verträge filtern','<label>Anzeige'+pick('selection',{all:'Alle Verträge',confirmed:'Bestätigt',auto:'Automatisch erkannt',increase:'Preiserhöhungen'},contractFilter)+'</label>',f=>{contractFilter=f.selection;dialog.close();render()},'Anzeigen')
+ if(a==='order')return modal('Verträge filtern','<label>Anzeige'+pick('selection',contractFilters,contractFilter)+'</label>',f=>{contractFilter=f.selection;dialog.close();render()},'Anzeigen')
  if(a==='goto-Statistik'){originTab=page==='Analysen'?'Analysen':'Übersicht';monthOffset=0;detail=''}
  if(a.startsWith('expense-'))return openExpenses(+a.slice(8))
  if(a==='clearFilters'){clearFilters();render();return}
@@ -764,6 +778,11 @@ document.onclick=async e=>{
  if(a==='prevWeek'||a==='nextWeek'){
   calendarPage+=a==='nextWeek'?1:-1
   render('week');return
+ }
+ if(a==='clearEnd'){
+  dialog.querySelector('[name=end]').value=''
+  e.target.closest('button').hidden=true
+  return
  }
  if(a==='newPlan')manualForm()
  if(a==='categories')manage()

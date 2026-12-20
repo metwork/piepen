@@ -403,3 +403,10 @@ dialog [role=alert]:empty,.labelbtn[hidden]{display:none}
 .devicePrefs .actions{display:grid;gap:8px;margin:12px 0}
 .settingsFeedback{color:var(--accent)}
 @media(max-width:500px){dialog:has(.prefs){padding:14px 16px}.prefs{gap:14px}}
+
+.contract .endDate,.expected summary{color:var(--accent);font-weight:600}
+.contract .endDate{white-space:normal}
+.expected{background:#edf4ec;border-radius:12px;padding:12px;font-size:14px}
+.expected summary{cursor:pointer}
+.expected .periodLine span{overflow-wrap:anywhere}
+button[data-act=clearEnd][hidden]{display:none}

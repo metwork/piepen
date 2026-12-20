@@ -27,7 +27,7 @@ test('Preisänderung über 15 Prozent nach stabiler Serie',()=>{
  const s=make(['12','01','02'].map((m,i)=>row((i?'2026':'2025')+'-'+m+'-18',i===2?-1699:-1299,'Streaming')))
  assert.equal(contracts(s,today)[0].increase,400)
 })
-test('Verfügbare Einnahmen bis zur Gehaltszahlung ohne zukünftige sonstige Einnahmen',()=>{
+test('Verfügbare Einnahmen bis zur Gehaltszahlung mit gebuchten und erwarteten Ausgaben',()=>{
  const s=make([row('2026-02-05',100000,'Gehalt'),row('2026-02-03',-4000,'Strom'),row(today,-2700,'Einkauf')])
  s.cycles={'gehalt|1':1,'strom|-1':1}
  const v=available(s,today)

@@ -104,13 +104,15 @@ Unter **Analysen → Prognose** kannst du das Gesamtvermögen oder ein einzelnes
 
 Unter **Einstellungen → Verfügbare Einnahmen** bestimmst du den Zeitraum. **Bis zum 1. des Monats** beginnt am ersten Kalendertag des aktuellen Monats. **Bis zur Gehaltszahlung** beginnt am Tag des letzten gebuchten Gehaltseingangs und reicht bis zum Tag vor dem nächsten erwarteten Gehalt. Ohne erkannte Serie schätzt Piepen den nächsten Termin einen Monat nach dem Eingang. Fehlt der Eingang am erwarteten Termin, zeigt Piepen „Gehalt ausstehend“. Der Zeitraum wechselt erst mit der Buchung.
 
-Die Statistik schlüsselt den Betrag auf. Von den gebuchten Einnahmen des Zeitraums zieht Piepen die gebuchten Ausgaben, noch erwartete Vertragsausgaben und geschätzte Alltagsausgaben ab morgen ab. Interne Umbuchungen, frühere Guthaben und zukünftige Einnahmen zählen nicht mit. Die Schätzung kann negativ sein. Der separate Monatssaldo zeigt die gebuchten Umsätze des Kalendermonats.
+Die Statistik zählt gebuchte und erwartete Einnahmen im Zeitraum zusammen und zieht gebuchte Ausgaben, erwartete Abbuchungen und geschätzte Alltagsausgaben ab. **Erwartete Zahlungen** listet die erkannten und manuell geplanten Vertragstermine mit Betrag und Datum auf. Heute fällige, noch offene Zahlungen zählen mit. Die Alltagsschätzung beginnt morgen. Bei der Gehaltseinstellung gehört das nächste Gehalt bereits zum Folgezeitraum. Interne Umbuchungen und frühere Guthaben bleiben außen vor. Der separate Monatssaldo zeigt nur gebuchte Umsätze des Kalendermonats.
 
 ### Verträge
 
-Unter **Verträge → Vertrag hinzufügen** lassen sich Ausgaben und Einnahmen auch ohne bisherige Buchung planen. Wähle Konto, Zahlungspartner, Betrag, ersten Termin und Intervall. Für eine Gehaltszahlung wähle **Einnahme** und die Vertragskategorie **Gehalt**. Die Planung beginnt frühestens morgen. Sie erzeugt keine Umsätze und verändert den aktuellen Saldo nicht.
+Unter **Verträge → Vertrag hinzufügen** lassen sich Ausgaben und Einnahmen auch ohne bisherige Buchung planen. Wähle Konto, Zahlungspartner, Betrag, ersten Termin und Intervall. Für eine Gehaltszahlung wähle **Einnahme** und die Vertragskategorie **Gehalt**. Sie erzeugt keine Umsätze und verändert den aktuellen Saldo nicht.
 
 Piepen gruppiert nach normalisiertem Partnernamen, Konto und Zahlungsrichtung. Verwende den Partnernamen aus der Bankbuchung und bei Bedarf einen separaten Anzeigenamen. Pro Kombination gibt es eine Serie. Bereits bis zu vier Tage früher gebuchte Zahlungen überspringen den anstehenden manuellen Termin. Ein Vertrag lässt sich durch Antippen bearbeiten. Bei erkannten Serien bleiben Zahlungspartner, Richtung und Konto an die Buchungen gebunden. Der Anzeigename, die Vertragskategorie, das Intervall, der Tag und der Planbetrag lassen sich anpassen. Manuell angelegte Verträge können auch wieder gelöscht werden.
+
+**Vertragsende** ist der letzte Tag, an dem Piepen eine Zahlung einplant. Trage beim Bearbeiten eines Vertrags ein vergangenes oder zukünftiges Datum ein und speichere. Unter **Verträge → Gekündigt** findest du alle Verträge mit Enddatum. Serien ohne weitere Termine bleiben unter **Keine weiteren Zahlungen** bearbeitbar. Mit **Kündigung zurücknehmen** und **Speichern** entfernst du das Enddatum. Die Einstellung ändert nur die Planung in Piepen. Die Buchungshistorie bleibt erhalten.
 
 ### Tagesprognose
 

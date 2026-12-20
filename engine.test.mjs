@@ -187,7 +187,7 @@ test('Verfügbare Einnahmen bis Monatsanfang oder Gehalt, ohne die Zahlung am St
  state.availableUntil='month'
  setContract(state,null,{...manualBill,name:'Miete',start:'2026-04-01'})
  assert.equal(available(state,today).free,-1000)
- assert.equal(available(state,'2026-03-31').free,0)
+ assert.equal(available(state,'2026-03-31').free,-1000)
  assert.equal(available(state,'2026-12-31').date,'2027-01-01')
  setContract(state,null,{...manualBill,name:'Firma',amount:250000,cat:'Gehalt',start:'2026-03-15'})
  state.availableUntil='salary'
@@ -346,4 +346,55 @@ test('Persönliche Regeln und Umbuchungen behalten Vorrang vor den neuen Begriff
  assert.equal(category({...r,cat:'Shopping'},state),'Shopping')
  assert.equal(category({...r,transfer:true},state),'Umbuchung')
  assert.equal(category({name:'Lieferando',note:'Imbiss',amount:-500},state),'Lieferdienste')
+})
+
+test('Vertragsende ist einschließlich, erhält die Historie und lässt sich aufheben',()=>{
+ const state=planState()
+ state.availableUntil='month'
+ const id=setContract(state,null,{...manualBill,end:'2026-04-30'})
+ assert.deepEqual(forecast(state,today,120).points.flatMap(p=>p.events.map(e=>e.date)),['2026-03-31','2026-04-30'])
+ assert.equal(available(state,'2026-04-30').fixed,1000)
+ assert.equal(available(state,'2026-05-01').fixed,0)
+ assert.equal(contracts(state,'2026-05-01').length,0)
+ assert.equal(contracts(state,'2026-05-01',{includeEnded:true})[0].end,'2026-04-30')
+ assert.throws(()=>setContract(state,id,{...manualBill,end:'2026-02-31'}))
+ setContract(state,id,manualBill)
+ assert.equal(contracts(state,'2026-05-01')[0].next,'2026-05-31')
+})
+test('Beendete erkannte Serie wird weder Alltagsausgabe noch neuer Vorschlag',()=>{
+ const state=planState()
+ state.rows=['2025-12-10','2026-01-10','2026-02-10'].map(date=>({date,name:'Streaming',account:'one',amount:-1000}))
+ const id=contracts(state,today)[0].id
+ state.plans[id]={end:'2026-02-28'}
+ state.cycles[id]=1
+ assert.equal(forecast(state,today,90).points.at(-1).balance,state.balance)
+ assert.equal(irregular(state,today,[]).length,0)
+ assert.equal(contracts(state,today,{includeEnded:true})[0].rows.length,3)
+})
+test('Verfügbare Einnahmen berücksichtigen offene Gutschriften und Lastschriften genau einmal',()=>{
+ const state=planState()
+ state.availableUntil='month'
+ setContract(state,null,{...manualBill,start:today})
+ setContract(state,null,{...manualBill,name:'Mieter',start:'2026-03-20',amount:45000})
+ setContract(state,null,{...manualBill,name:'Alt',end:'2026-03-30'})
+ setContract(state,null,{...manualBill,name:'Neuer Monat',start:'2026-04-01',amount:25000})
+ const v=available(state,today)
+ assert.equal(v.incoming,45000)
+ assert.equal(v.fixed,1000)
+ assert.equal(v.free,44000)
+ assert.deepEqual(v.expected.map(r=>r.date),[today,'2026-03-20'])
+ state.rows.push({name:'Dienst',date:today,amount:-1000,account:'one'})
+ const posted=available(state,today)
+ assert.equal(posted.fixed,0)
+ assert.equal(posted.spent,1000)
+ assert.equal(posted.free,44000)
+})
+test('Zwischen Gehältern zählt nur die zusätzliche Gutschrift vor dem Gehalt',()=>{
+ const state=planState()
+ state.rows=['2026-01-25','2026-02-25'].map(date=>({date,name:'Gehalt',amount:250000,account:'one'}))
+ setContract(state,null,{...manualBill,name:'Zusatz',amount:45000,start:'2026-03-24'})
+ const v=available(state,today)
+ assert.equal(v.date,'2026-03-25')
+ assert.equal(v.incoming,45000)
+ assert.equal(v.free,295000)
 })

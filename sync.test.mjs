@@ -128,13 +128,14 @@ test('Zeitraum und manuelle Verträge bleiben ohne Buchung in SQLite erhalten',t
  const {db}=fixture(t)
  const value=state()
  value.availableUntil='month'
- setContract(value,null,{name:'Demo',account:'main',amount:-345,interval:1,start:'2026-03-20'})
+ setContract(value,null,{name:'Demo',account:'main',amount:-345,interval:1,start:'2026-03-20',end:'2026-03-31'})
  assert.equal(db.commit(value,0),true)
  const loaded=prepare(db.read('finance'))
  assert.equal(loaded.rows.length,0)
  assert.equal(loaded.balance,11000)
  assert.equal(contracts(loaded,'2026-03-03')[0].name,'Demo')
  assert.equal(available(loaded,'2026-03-03').free,-345)
+ assert.equal(available(loaded,'2026-04-01').free,0)
 })
 
 test('Bankabruf zählt Teilfehler und bewahrt Reihenfolge und ausgeschlossene Konten',async t=>{

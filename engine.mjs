@@ -97,16 +97,17 @@ export function prepare(s){
  return s
 }
 const validStart=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&iso(new Date(d))===d
-export function setContract(s,oldId,{name,account,amount,start,interval,cat,title}){
+export function setContract(s,oldId,{name,account,amount,start,interval,cat,title,end}){
  name=name.trim()
  if(!name||!s.accounts.some(a=>a.id===account))throw Error('Bitte Zahlungspartner und Konto angeben.')
  if(!Number.isSafeInteger(amount)||!amount)throw Error('Bitte einen Betrag größer als null angeben.')
  if(!validStart(start)||![1,2,3,6,12].includes(interval))throw Error('Bitte Termin und Intervall prüfen.')
+ if(end&&!validStart(end))throw Error('Bitte das Vertragsende prüfen.')
  const source={name,account,amount}
  const id=cycleKey(source)
  if(id!==oldId&&(s.plans[id]||s.cycles[id]))throw Error('Für diesen Partner gibt es auf dem Konto bereits einen Vertrag. Bearbeite ihn unter Verträge.')
  if(oldId&&oldId!==id){delete s.plans[oldId];delete s.cycles[oldId]}
- s.plans[id]={source,start,cat,title,amount:Math.abs(amount)}
+ s.plans[id]={source,start,cat,title,amount:Math.abs(amount),...(end?{end}:{})}
  s.cycles[id]=interval
  return id
 }
@@ -117,7 +118,8 @@ function upcoming(start,today,interval){
  const date=month(start,offset)
  return date>today?date:month(start,offset+interval)
 }
-export function contracts(s,today){
+export function contracts(s,today,{includeEnded=false,includeToday=false}={}){
+ const cutoff=includeToday?day(today,-1):today
  const groups=new Map()
  for(const r of s.rows){
  if(r.transfer||r.date>today)continue
@@ -153,17 +155,22 @@ export function contracts(s,today){
   if(!last||(!scheduled&&!rows.length))continue
   const dom=scheduled?Number(plan.start.slice(-2)):(Number.isInteger(plan.dom)&&plan.dom>0&&plan.dom<=31?plan.dom:0)|| (Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates))
   const shift=scheduled||plan.dom?0:dateBias(s,id,rows,today,dom)
-  let nominal=scheduled?upcoming(plan.start,today,interval):month(last.date,interval,dom)
+  let nominal=scheduled?upcoming(plan.start,cutoff,interval):month(last.date,interval,dom)
   if(scheduled&&rows.some(r=>Math.abs(distance(r.date,nominal))<=4))nominal=month(nominal,interval,dom)
   let next=day(nominal,shift)
   if(!manual&&day(next,5)<today)continue
-  while(next<=today){nominal=month(nominal,interval,dom);next=day(nominal,shift)}
+  while(next<=cutoff){nominal=month(nominal,interval,dom);next=day(nominal,shift)}
+  const end=validStart(plan.end)?plan.end:null
+  if(end&&next>end){
+   if(!includeEnded)continue
+   next=null
+  }
   const increase=prev&&last.amount<prev.amount&&last.amount<0?prev.amount-last.amount:0
   const foreign=rows.slice(0,2).some(r=>/\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note||''))
   const planned=Number.isSafeInteger(plan.amount)&&plan.amount>0?Math.sign(last.amount)*plan.amount:last.amount
-  list.push({...last,name:plan.title||source?.name||last.name,cat:plan.cat||category(last,s),amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,nominal,shift,interval,dom,manual:!!manual})
+  list.push({...last,name:plan.title||source?.name||last.name,cat:plan.cat||category(last,s),amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,end,nominal,shift,interval,dom,manual:!!manual})
  }
- return list.sort((a,b)=>a.next.localeCompare(b.next))
+ return list.sort((a,b)=>(a.next||'9999').localeCompare(b.next||'9999'))
 }
 // Use completed one-day forecasts only. A changed set of accounts starts a new series.
 function archiveFor(s,today){
@@ -203,7 +210,7 @@ function dailyProfile(s,today,recent,fixed,days,active){
  const salary=active.filter(c=>c.amount>0&&category(c,s)==='Gehalt')
  const paydays=salary.flatMap(c=>c.rows.map(r=>r.date).filter(d=>distance(today,d)<97))
  const limit=day(today,374)
- for(const c of salary)for(let d=c.nominal;d<=limit;d=month(d,c.interval,c.dom))paydays.push(day(d,c.shift))
+ for(const c of salary)for(let d=c.nominal;d<=limit&&(!c.end||day(d,c.shift)<=c.end);d=month(d,c.interval,c.dom))paydays.push(day(d,c.shift))
  const afterPay=d=>paydays.some(p=>d>=p&&distance(d,p)<7)
  const phase=salary.some(c=>c.rows.length>=3)&&days>=56
  const weekday=d=>new Date(d).getUTCDay()
@@ -261,7 +268,10 @@ function dailyProfile(s,today,recent,fixed,days,active){
  return {costs,spread}
 }
 export function forecast(s,today,n,mode='real'){
- const active=contracts(s,today),fixed=new Set(active.flatMap(c=>c.rows))
+ // Keep historical contract charges out of estimated daily spending even after cancellation.
+ const series=contracts(s,today,{includeEnded:true})
+ const active=series.filter(c=>c.next)
+ const fixed=new Set(series.flatMap(c=>c.rows.filter(r=>!c.end||r.date<=c.end)))
  const start=day(today,-89)
  const recent=s.rows.filter(r=>!r.transfer&&r.date>=start&&r.date<=today)
  const first=recent.reduce((a,r)=>r.date<a?r.date:a,today)
@@ -270,7 +280,7 @@ export function forecast(s,today,n,mode='real'){
  let balance=s.balance,low=balance,high=balance,total=0
  const points=[]
  for(let i=1;i<=n;i++){
-  const date=day(today,i),due=active.filter(c=>c.next===date)
+  const date=day(today,i),due=active.filter(c=>c.next===date&&(!c.end||date<=c.end))
   const events=due.map(c=>({...c,date,salary:c.amount>0&&category(c,s)==='Gehalt'}))
   const items=mode==='fixed'?[]:costs(date)
   const estimates=items.map(({name,value})=>({name,amount:-Math.round(value*(mode==='safe'?1+spread:1))})).filter(r=>r.amount)
@@ -311,6 +321,7 @@ function incomePeriod(s,today){
  for(const r of s.rows){
   if(r.transfer||r.amount<=0||r.date>today||last&&r.date<=last.date)continue
   const id=cycleKey(r)
+  if(s.plans?.[id]?.end&&!byId.has(id))continue
   if(s.cycles[id]!==0&&(byId.has(id)||category(r,s)==='Gehalt'))last=r
  }
  // A planned payment alone never starts a new period.
@@ -336,9 +347,12 @@ export function available(s,today){
  const spent=0-sum(booked.filter(r=>r.amount<0))
  const days=Math.max(0,distance(date,today))
  const points=days>1?forecast(s,today,days-1).points:[]
- const fixed=0-sum(points.flatMap(p=>p.events).filter(r=>r.amount<0))
+ const dueToday=days?contracts(s,today,{includeToday:true}).filter(c=>c.next===today).map(c=>({...c,date:today})):[]
+ const expected=[...dueToday,...points.flatMap(p=>p.events)]
+ const incoming=sum(expected.filter(r=>r.amount>0))
+ const fixed=0-sum(expected.filter(r=>r.amount<0))
  const variable=0-points.reduce((v,p)=>v+p.variable,0)
- return {start,date,days,income,spent,fixed,variable,free:income-spent-fixed-variable}
+ return {start,date,days,income,spent,expected,incoming,fixed,variable,free:income+incoming-spent-fixed-variable}
 }
 export function review(s,today){
  const cutoff=day(today,-30)
@@ -485,7 +499,7 @@ export function irregular(s,today,active){
  const groups=new Map(active.map(c=>[c.id,null]))
  for(const r of s.rows){
   const k=cycleKey(r)
-  if(r.transfer||s.cycles[k]===0||groups.get(k)===null||r.date>today)continue
+  if(r.transfer||s.plans?.[k]?.end||s.cycles[k]===0||groups.get(k)===null||r.date>today)continue
   if(!groups.has(k))groups.set(k,[])
   groups.get(k).push(r)
  }
