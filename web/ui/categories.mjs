@@ -155,13 +155,19 @@ export function shopForm(item) {
 
 // Each main category has its own color. The values for both themes are in style.css.
 const familyColors = {
-  'Haus & Wohnung': ['home', '#0b7f63'],
-  Alltag: ['daily', '#e3a51e'],
-  'Freizeit & Kultur': ['leisure', '#b8442c'],
-  'Technik & Internet': ['tech', '#4a93e0'],
+  Wohnen: ['home', '#0b7f63'],
+  'Essen & Trinken': ['food', '#e3a51e'],
+  Freizeit: ['leisure', '#b8442c'],
+  Mobilität: ['mobility', '#4a93e0'],
   Finanzen: ['finance', '#6d3aa0'],
-  'Sparen & Anlegen': ['savings', '#b946b9'],
-  Einkommen: ['income', '#5c9a2e'],
+  Sparen: ['savings', '#b946b9'],
+  Einnahmen: ['income', '#5c9a2e'],
+  Lifestyle: ['lifestyle', '#3346d3'],
+  Versicherungen: ['insurance', '#0b5484'],
+  Drogerie: ['drugstore', '#25b5a8'],
+  Gesundheit: ['health', '#f15574'],
+  Haustiere: ['pets', '#75691a'],
+  Kinder: ['kids', '#ed97ca'],
 }
 // Older versions stored this green even if no color had been chosen.
 const legacyColor = '#126354'

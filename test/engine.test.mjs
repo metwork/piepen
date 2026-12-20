@@ -374,7 +374,7 @@ test('Ausgaben im Ring und zugehörige Buchungen verwenden dieselben Gruppen und
   ]
   prepare(state)
   const [group] = expenseGroups(state, today, 30)
-  assert.equal(group.name, 'Technik & Internet')
+  assert.equal(group.name, 'Lifestyle')
   assert.deepEqual(group.rows, [a, b])
   assert.equal(group.amount, 300)
   assert.equal(expenseGroups(state, today, 90)[0].amount, 600)
@@ -473,21 +473,24 @@ test('Umschalten vor Monatsende zählt nur Einnahmen des gewählten Zeitraums', 
 
 test('Alltag aus Zahlungspartner und Verwendungszweck mit Umlauten und Ersatzschreibweisen', () => {
   const state = planState()
-  for (const [expected, words] of [
+  for (const [expected, parent, words] of [
     [
       'Restaurants',
+      'Essen & Trinken',
       ['Imbiss', 'Asia-Imbiss am Bahnhof', 'Döner', 'DOENER', 'Gaststaette', 'Pizzeria'],
     ],
     [
       'Lebensmittel',
+      'Essen & Trinken',
       ['Baeckerei', 'BÄCKEREI', 'BAECKER', 'Ba\u0308ckerei am Bahnhof', 'Backstube', 'Konditorei'],
     ],
     [
       'Körperpflege',
+      'Drogerie',
       ['Friseure', 'FRISEURSALON', 'Frisör', 'Frisoer', 'Barber Shop', 'Haarstudio'],
     ],
   ]) {
-    assert.equal(parentOf(state, expected), 'Alltag')
+    assert.equal(parentOf(state, expected), parent)
     for (const word of words) {
       assert.equal(category({ name: word, amount: -1200 }, state), expected, word)
       assert.equal(

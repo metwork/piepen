@@ -51,12 +51,18 @@ header img,
   --hero-hover: #154c42;
   --icon: #126354;
   --cat-home: #0b7f63;
-  --cat-daily: #e3a51e;
+  --cat-food: #e3a51e;
   --cat-leisure: #b8442c;
-  --cat-tech: #4a93e0;
+  --cat-mobility: #4a93e0;
   --cat-finance: #6d3aa0;
   --cat-savings: #b946b9;
   --cat-income: #5c9a2e;
+  --cat-lifestyle: #3346d3;
+  --cat-insurance: #0b5484;
+  --cat-drugstore: #25b5a8;
+  --cat-health: #f15574;
+  --cat-pets: #75691a;
+  --cat-kids: #ed97ca;
   --cat-other: #7d8a84;
 }
 :root[data-theme='dark'] {
@@ -85,12 +91,18 @@ header img,
   --mark-out: #ee7d68;
   --mark-low: #b79af0;
   --cat-home: #17a884;
-  --cat-daily: #c2911b;
+  --cat-food: #c2911b;
   --cat-leisure: #c85434;
-  --cat-tech: #5c9eea;
+  --cat-mobility: #5c9eea;
   --cat-finance: #8f58c8;
-  --cat-savings: #db70b8;
+  --cat-savings: #d47be8;
   --cat-income: #7fb54a;
+  --cat-lifestyle: #4f63ee;
+  --cat-insurance: #0c6d97;
+  --cat-drugstore: #3cc4cc;
+  --cat-health: #f2708f;
+  --cat-pets: #8c7d2b;
+  --cat-kids: #b0257a;
   --cat-other: #8d9c95;
   --chrome: #1c1e20;
   --chrome-line: #34373a;
@@ -2348,8 +2360,10 @@ var directory = {
   "Hosting & Server": "Hetzner|Hetzner Online;Google Cloud;DigitalOcean;Cloudflare;OVH|OVHcloud;netcup;Contabo;Linode;Vultr;Scaleway;Amazon Web Services|AWS EMEA;IONOS;STRATO;Hostinger;Vercel;Render.com;Host Europe;ALL-INKL;Uberspace;Dogado;Webgo;Microsoft Azure;Oracle Cloud;Heroku;Netlify;Supabase;Backblaze;Fastly;Bunny.net;Railway.app;Docker Inc;NameSilo;Namecheap;GoDaddy;United Domains;Porkbun;domainfactory;InterNetX;Gandi.net;INWX;Domain Offensive;Dynadot;Sedo",
   "Digitale Dienste": "Dropbox;Google One;iCloud|Apple iCloud;Microsoft OneDrive;NordVPN;Proton VPN;Surfshark;Mullvad;ExpressVPN;CyberGhost;Patreon;AllDebrid;Real-Debrid;Newshosting;Brave.com;WeTransfer;MEGA.nz;Infuse;Plex Pass",
   Mobilität: "Deutsche Bahn|DB Vertrieb|DB Fernverkehr|DB Regio|DB Reisezentrum|DB Navigator;BVG|Berliner Verkehrsbetriebe;MVV;MVG|Münchner Verkehrsgesellschaft;VBB;VGN;VAG Nürnberg;HVV;Hamburger Hochbahn;KVB;VVS;VRR;RMV;FlixBus;FlixTrain;ÖBB;SBB;Eurostar;SNCF;Uber|Uber Trip;Bolt.eu;Free Now|Freenow;nextbike;Lime Bike;Tier Mobility;Voi Technology;Sixt;Europcar;Hertz;Miles Mobility;Share Now;Cambio Carsharing;Aral;Shell;Esso;TotalEnergies;JET Tankstelle;AVIA;Agip;OMV;Orlen;Westfalen Tankstelle;HEM Tankstelle;Star Tankstelle;EnBW mobility+;IONITY;Tesla Supercharger;EasyPark;Parkster;APCOA;Contipark;ATU Auto;Carglass;TÜV Süd;TÜV Nord;DEKRA;ADAC",
-  Shopping: "Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Zalando;Otto.de|Otto Versand;About You;ASOS;H&M;C&A;Zara;Mango;Uniqlo;Primark;New Yorker;Peek & Cloppenburg;TK Maxx;Deichmann;Snipes;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Galaxus;Samsung Electronics;eBay;Etsy;AliExpress;Temu;SHEIN;Vinted;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action Deutschland;Kik Textilien;Takko;Ernsting's family;Bonprix;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Levi's;Engelbert Strauss;Bergfreunde;Globetrotter;Thomann;Hugendubel;JAKO-O;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex",
-  Körperpflege: "dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky;Rituals;Klier;Super Cut;HairExpress;Haarwerk",
+  Shopping: "Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Zalando;Otto.de|Otto Versand;About You;ASOS;H&M;C&A;Zara;Mango;Uniqlo;Primark;New Yorker;Peek & Cloppenburg;TK Maxx;Deichmann;Snipes;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Galaxus;Samsung Electronics;eBay;Etsy;AliExpress;Temu;SHEIN;Vinted;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action Deutschland;Kik Textilien;Takko;Ernsting's family;Bonprix;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Levi's;Engelbert Strauss;Bergfreunde;Globetrotter;Thomann;Hugendubel;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex",
+  Drogerie: "dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky",
+  Kinder: "JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind",
+  Körperpflege: "Rituals;Klier;Super Cut;HairExpress;Haarwerk",
   Kommunikation: "Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL",
   "Baumarkt & Einrichtung": "IKEA;OBI;Hornbach;Bauhaus;toom Baumarkt;Hagebau;Globus Baumarkt;Poco Einrichtung;XXXLutz;JYSK;Mömax;Roller Möbel;Möbel Kraft;Höffner;Porta Möbel;Westwing;Home24;Hellweg;Bauzentrum;Dehner;Pflanzen Kölle",
   Wohnen: "Vattenfall;E.ON;EnBW;Octopus Energy;Tibber;Eprimo;LichtBlick;Naturstrom;Bürgerwerke|Burgerwerke;Yello Strom;Green Planet Energy|Greenpeace Energy;Mainova;RheinEnergie;EWE Energie;Stadtwerke München",
@@ -2361,7 +2375,7 @@ var directory = {
   Bildung: "Thalia;Udemy;Coursera;Skillshare;Duolingo;Babbel;LinkedIn Learning;Blinkist;MasterClass;DataCamp;Codecademy;Busuu",
   Veranstaltungen: "Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse",
   Versicherungen: "Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe",
-  "Sparen & Anlegen": "Scalable Capital;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward",
+  Sparen: "Scalable Capital;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward",
   "Geschenke & Spenden": "Pro Asyl;Ärzte ohne Grenzen|Arzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt|Brot fur die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia;CDU;CSU;SPD;FDP;AfD;Bündnis 90|Bundnis 90|Die Grünen;Die Linke Landesverband|Die Linke Kreisverband|Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht"
 };
 function normalizeShop(text) {
@@ -2462,7 +2476,7 @@ var mccGroups = {
   Kommunikation: "4814",
   Bildung: "5942 8220",
   Bargeld: "6010 6011",
-  "Sparen & Anlegen": "6211",
+  Sparen: "6211",
   "Steuern & Abgaben": "9222 9311",
   "Geschenke & Spenden": "8398"
 };
@@ -2513,9 +2527,10 @@ var rules = {
   "Geschenke & Spenden": /geschenk|geburtstag|spende|f(?:ö|oe|o)rderverein/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
   Haustiere: /fressnapf|zooplus|futterhaus|tierarzt/i,
+  Kinder: /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|schulranzen/i,
   Wohnen: /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
   "Steuern & Abgaben": /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|rundfunk ard|rundfunkbeitrag|beitragsservice|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
-  "Sparen & Anlegen": /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
+  Sparen: /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
   Körperpflege: /fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
   Lebensmittel: /\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
   Restaurants: /lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
@@ -2523,7 +2538,8 @@ var rules = {
   Freizeit: /kino|fitness|fitx|mcfit|gym|audible|prime video/i,
   Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
   Shopping: /amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
-  Haushalt: /rossmann|dm drogerie/i,
+  Haushalt: /$^/,
+  Drogerie: /rossmann|dm drogerie/i,
   Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
   Versicherungen: /versicherung|allianz|huk|axa /i,
   Gesundheit: /apotheke|arzt|praxis|klinik/i,
@@ -2543,7 +2559,8 @@ var businessTypes = {
   Körperpflege: "Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio",
   Mobilität: "Tankstelle Tankautomat Autowerkstatt Parkhaus Parkplatz Parkgarage Mietwagen Carsharing Fahrradladen",
   Gesundheit: "Apotheke Zahnarzt Arztpraxis Physiotherapie Krankenhaus Sanitätshaus",
-  Haushalt: "Drogerie Drogeriemarkt Reinigung Waschsalon Wäscherei",
+  Drogerie: "Drogerie Drogeriemarkt",
+  Haushalt: "Reinigung Waschsalon Wäscherei",
   Wohnen: "Stadtwerke",
   Shopping: "Buchhandel Kaufhaus Schuhgeschäft Modehaus Bekleidung Sportgeschäft",
   Haustiere: "Tierbedarf Tierarzt Tierklinik Zoohandlung",
@@ -2603,7 +2620,7 @@ function businessMatch(text) {
 }
 var energy = /stadtwerke|strom|energie|vattenfall/i;
 var categoryRules = Object.entries(rules).filter(([cat]) => cat !== "Gehalt" && cat !== "Erstattungen").flatMap((rule) => rule[0] === "Haushalt" ? [["Wohnen", energy], rule] : [rule]);
-var spendingOnly = /* @__PURE__ */ new Set(["Sparen & Anlegen", "Bargeld"]);
+var spendingOnly = /* @__PURE__ */ new Set(["Sparen", "Bargeld"]);
 var automaticMatches = /* @__PURE__ */ new WeakMap();
 function classifyText(r) {
   const text = (r.name + " " + (r.note || "")).normalize("NFC");
@@ -2721,9 +2738,33 @@ function migrateLabels(s) {
   s.shopSchema = 1;
 }
 var mergedLabels = { Geschenke: "Geschenke & Spenden", Domains: "Hosting & Server" };
+var regroupedLabels = {
+  Alltag: "Lifestyle",
+  "Technik & Internet": "Lifestyle",
+  "Freizeit & Kultur": "Freizeit",
+  "Haus & Wohnung": "Wohnen",
+  Einkommen: "Einnahmen",
+  "Sparen & Anlegen": "Sparen"
+};
+var droppedStyles = ["Domains", "Alltag", "Technik & Internet"];
+var formerFamilies = {
+  "": ["Geschenke & Spenden"],
+  Alltag: ["Lebensmittel", "Shopping", "Restaurants", "Körperpflege"],
+  "Technik & Internet": [
+    "KI-Abos",
+    "Software",
+    "Hosting & Server",
+    "Digitale Dienste",
+    "Kommunikation"
+  ],
+  "Freizeit & Kultur": ["Streaming", "Gaming", "Veranstaltungen", "Reisen", "Bildung"],
+  "Haus & Wohnung": ["Haushalt", "Baumarkt & Einrichtung"],
+  Finanzen: ["Erstattungen"]
+};
 function mergeLabels(s) {
-  if (s.shopSchema >= 2) return;
-  const rename = (name) => Object.hasOwn(mergedLabels, name) ? mergedLabels[name] : name;
+  if (s.shopSchema >= 3) return;
+  const renamed = s.shopSchema >= 2 ? regroupedLabels : { ...mergedLabels, ...regroupedLabels };
+  const rename = (name) => Object.hasOwn(renamed, name) ? renamed[name] : name;
   for (const r of s.rows) {
     if (r.cat) r.cat = rename(r.cat);
     if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) };
@@ -2731,14 +2772,18 @@ function mergeLabels(s) {
   for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k]);
   for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
     if (item.cat) item.cat = rename(item.cat);
-  if (s.labels.Geschenke) s.labels["Geschenke & Spenden"] ??= s.labels.Geschenke;
-  for (const from of Object.keys(mergedLabels)) delete s.labels[from];
-  for (const meta of Object.values(s.labels)) {
-    if (!Object.hasOwn(mergedLabels, meta.parent)) continue;
-    const target = rename(meta.parent);
-    meta.parent = parentOf(s, target) || target;
+  for (const [from, to] of Object.entries(renamed)) {
+    if (s.labels[from] && !droppedStyles.includes(from)) s.labels[to] ??= s.labels[from];
+    delete s.labels[from];
   }
-  s.shopSchema = 2;
+  for (const [name, meta] of Object.entries(s.labels)) {
+    if (Object.hasOwn(families, name)) meta.parent = "";
+    else if (formerFamilies[meta.parent]?.includes(name)) meta.parent = parentOf({}, name);
+    else if (meta.parent) meta.parent = rename(meta.parent);
+  }
+  for (const meta of Object.values(s.labels))
+    if (meta.parent) meta.parent = parentOf(s, meta.parent) || meta.parent;
+  s.shopSchema = 3;
 }
 function prepare(s) {
   s.accounts ??= [{ id: "main", name: "Girokonto", kind: "Girokonto", balance: s.balance }];
@@ -2862,6 +2907,7 @@ function contracts(s, today, { includeEnded = false, includeToday = false } = {}
         "Restaurants",
         "Mobilität",
         "Körperpflege",
+        "Drogerie",
         "Bargeld"
       ].includes(category(last, s)) && !/abo|subscription|deutschlandticket/i.test(last.name + " " + (last.note || "")))
         continue;
@@ -3156,26 +3202,37 @@ function cents(v) {
   return Math.round(+a * 100);
 }
 var families = {
-  "Technik & Internet": [
+  Drogerie: ["Körperpflege"],
+  Einnahmen: ["Gehalt", "Erstattungen"],
+  "Essen & Trinken": ["Lebensmittel", "Restaurants"],
+  Finanzen: ["Umbuchung", "Bankgebühren", "Bargeld", "Steuern & Abgaben"],
+  Freizeit: ["Streaming", "Gaming", "Veranstaltungen", "Reisen", "Bildung"],
+  Gesundheit: [],
+  Haustiere: [],
+  Kinder: [],
+  Lifestyle: [
+    "Shopping",
+    "Geschenke & Spenden",
     "KI-Abos",
     "Software",
     "Hosting & Server",
-    "Digitale Dienste",
-    "Kommunikation"
+    "Digitale Dienste"
   ],
-  "Freizeit & Kultur": ["Freizeit", "Streaming", "Gaming", "Veranstaltungen", "Reisen", "Bildung"],
-  Alltag: ["Lebensmittel", "Shopping", "Restaurants", "Mobilität", "Haustiere", "Körperpflege"],
-  "Haus & Wohnung": ["Wohnen", "Haushalt", "Baumarkt & Einrichtung"],
-  Finanzen: [
-    "Umbuchung",
-    "Bankgebühren",
-    "Bargeld",
-    "Erstattungen",
-    "Steuern & Abgaben",
-    "Versicherungen"
-  ],
-  Einkommen: ["Gehalt", "Einnahmen"]
+  Mobilität: [],
+  Sonstiges: [],
+  Sparen: [],
+  Versicherungen: [],
+  Wohnen: ["Haushalt", "Baumarkt & Einrichtung", "Kommunikation"]
 };
+var everyday = /* @__PURE__ */ new Set([
+  "Drogerie",
+  "Einnahmen",
+  "Essen & Trinken",
+  "Haustiere",
+  "Mobilität",
+  "Shopping",
+  "Bargeld"
+]);
 function expenseGroups(s, today, n) {
   const start = day(today, -n), groups = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
@@ -3251,7 +3308,7 @@ function irregular(s, today, active) {
     if (!rows2 || rows2.length < 3) continue;
     rows2.sort((a, b) => b.date.localeCompare(a.date));
     const last = rows2[0], cat = category(last, s);
-    if (last.date < day(today, -100) || cat === "Bargeld" || ["Alltag", "Einkommen"].includes(parentOf(s, cat)))
+    if (last.date < day(today, -100) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
       continue;
     const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / 864e5;
     const gaps = [gap(last, rows2[1]), gap(rows2[1], rows2[2])];
@@ -4409,13 +4466,19 @@ function shopForm(item) {
     );
 }
 var familyColors = {
-  "Haus & Wohnung": ["home", "#0b7f63"],
-  Alltag: ["daily", "#e3a51e"],
-  "Freizeit & Kultur": ["leisure", "#b8442c"],
-  "Technik & Internet": ["tech", "#4a93e0"],
+  Wohnen: ["home", "#0b7f63"],
+  "Essen & Trinken": ["food", "#e3a51e"],
+  Freizeit: ["leisure", "#b8442c"],
+  Mobilität: ["mobility", "#4a93e0"],
   Finanzen: ["finance", "#6d3aa0"],
-  "Sparen & Anlegen": ["savings", "#b946b9"],
-  Einkommen: ["income", "#5c9a2e"]
+  Sparen: ["savings", "#b946b9"],
+  Einnahmen: ["income", "#5c9a2e"],
+  Lifestyle: ["lifestyle", "#3346d3"],
+  Versicherungen: ["insurance", "#0b5484"],
+  Drogerie: ["drugstore", "#25b5a8"],
+  Gesundheit: ["health", "#f15574"],
+  Haustiere: ["pets", "#75691a"],
+  Kinder: ["kids", "#ed97ca"]
 };
 var legacyColor = "#126354";
 function customColor(name) {

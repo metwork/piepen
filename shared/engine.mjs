@@ -40,12 +40,13 @@ export const rules = {
   'Geschenke & Spenden': /geschenk|geburtstag|spende|f(?:ö|oe|o)rderverein/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
   Haustiere: /fressnapf|zooplus|futterhaus|tierarzt/i,
+  Kinder:
+    /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|schulranzen/i,
   Wohnen:
     /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
   'Steuern & Abgaben':
     /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|rundfunk ard|rundfunkbeitrag|beitragsservice|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
-  'Sparen & Anlegen':
-    /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
+  Sparen: /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
   Körperpflege:
     /fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
   Lebensmittel:
@@ -57,7 +58,8 @@ export const rules = {
   Freizeit: /kino|fitness|fitx|mcfit|gym|audible|prime video/i,
   Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
   Shopping: /amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
-  Haushalt: /rossmann|dm drogerie/i,
+  Haushalt: /$^/,
+  Drogerie: /rossmann|dm drogerie/i,
   Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
   Versicherungen: /versicherung|allianz|huk|axa /i,
   Gesundheit: /apotheke|arzt|praxis|klinik/i,
@@ -87,7 +89,8 @@ const businessTypes = {
   Mobilität:
     'Tankstelle Tankautomat Autowerkstatt Parkhaus Parkplatz Parkgarage Mietwagen Carsharing Fahrradladen',
   Gesundheit: 'Apotheke Zahnarzt Arztpraxis Physiotherapie Krankenhaus Sanitätshaus',
-  Haushalt: 'Drogerie Drogeriemarkt Reinigung Waschsalon Wäscherei',
+  Drogerie: 'Drogerie Drogeriemarkt',
+  Haushalt: 'Reinigung Waschsalon Wäscherei',
   Wohnen: 'Stadtwerke',
   Shopping: 'Buchhandel Kaufhaus Schuhgeschäft Modehaus Bekleidung Sportgeschäft',
   Haustiere: 'Tierbedarf Tierarzt Tierklinik Zoohandlung',
@@ -158,7 +161,7 @@ const categoryRules = Object.entries(rules)
   .filter(([cat]) => cat !== 'Gehalt' && cat !== 'Erstattungen')
   .flatMap((rule) => (rule[0] === 'Haushalt' ? [['Wohnen', energy], rule] : [rule]))
 // Interest, dividends and cash deposits are income, not savings or withdrawals.
-const spendingOnly = new Set(['Sparen & Anlegen', 'Bargeld'])
+const spendingOnly = new Set(['Sparen', 'Bargeld'])
 const automaticMatches = new WeakMap()
 function classifyText(r) {
   const text = (r.name + ' ' + (r.note || '')).normalize('NFC')
@@ -297,9 +300,34 @@ function migrateLabels(s) {
 }
 // Later renames and merges of built-ins also cover merchant rules and model results.
 const mergedLabels = { Geschenke: 'Geschenke & Spenden', Domains: 'Hosting & Server' }
+const regroupedLabels = {
+  Alltag: 'Lifestyle',
+  'Technik & Internet': 'Lifestyle',
+  'Freizeit & Kultur': 'Freizeit',
+  'Haus & Wohnung': 'Wohnen',
+  Einkommen: 'Einnahmen',
+  'Sparen & Anlegen': 'Sparen',
+}
+// These were merged into an existing or broader category, which keeps its own appearance.
+const droppedStyles = ['Domains', 'Alltag', 'Technik & Internet']
+const formerFamilies = {
+  '': ['Geschenke & Spenden'],
+  Alltag: ['Lebensmittel', 'Shopping', 'Restaurants', 'Körperpflege'],
+  'Technik & Internet': [
+    'KI-Abos',
+    'Software',
+    'Hosting & Server',
+    'Digitale Dienste',
+    'Kommunikation',
+  ],
+  'Freizeit & Kultur': ['Streaming', 'Gaming', 'Veranstaltungen', 'Reisen', 'Bildung'],
+  'Haus & Wohnung': ['Haushalt', 'Baumarkt & Einrichtung'],
+  Finanzen: ['Erstattungen'],
+}
 function mergeLabels(s) {
-  if (s.shopSchema >= 2) return
-  const rename = (name) => (Object.hasOwn(mergedLabels, name) ? mergedLabels[name] : name)
+  if (s.shopSchema >= 3) return
+  const renamed = s.shopSchema >= 2 ? regroupedLabels : { ...mergedLabels, ...regroupedLabels }
+  const rename = (name) => (Object.hasOwn(renamed, name) ? renamed[name] : name)
   for (const r of s.rows) {
     if (r.cat) r.cat = rename(r.cat)
     if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) }
@@ -307,15 +335,20 @@ function mergeLabels(s) {
   for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k])
   for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
     if (item.cat) item.cat = rename(item.cat)
-  // A renamed category keeps its color and symbol, a merged one takes those of its target.
-  if (s.labels.Geschenke) s.labels['Geschenke & Spenden'] ??= s.labels.Geschenke
-  for (const from of Object.keys(mergedLabels)) delete s.labels[from]
-  for (const meta of Object.values(s.labels)) {
-    if (!Object.hasOwn(mergedLabels, meta.parent)) continue
-    const target = rename(meta.parent)
-    meta.parent = parentOf(s, target) || target
+  for (const [from, to] of Object.entries(renamed)) {
+    if (s.labels[from] && !droppedStyles.includes(from)) s.labels[to] ??= s.labels[from]
+    delete s.labels[from]
   }
-  s.shopSchema = 2
+  // Built-ins move with the new structure unless the user had placed them elsewhere.
+  for (const [name, meta] of Object.entries(s.labels)) {
+    if (Object.hasOwn(families, name)) meta.parent = ''
+    else if (formerFamilies[meta.parent]?.includes(name)) meta.parent = parentOf({}, name)
+    else if (meta.parent) meta.parent = rename(meta.parent)
+  }
+  // A former main category can be a subcategory now. Keep two levels.
+  for (const meta of Object.values(s.labels))
+    if (meta.parent) meta.parent = parentOf(s, meta.parent) || meta.parent
+  s.shopSchema = 3
 }
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
@@ -459,6 +492,7 @@ export function contracts(s, today, { includeEnded = false, includeToday = false
           'Restaurants',
           'Mobilität',
           'Körperpflege',
+          'Drogerie',
           'Bargeld',
         ].includes(category(last, s)) &&
         !/abo|subscription|deutschlandticket/i.test(last.name + ' ' + (last.note || ''))
@@ -830,27 +864,40 @@ export function cents(v) {
   return Math.round(+a * 100)
 }
 
+// Main categories can be assigned directly, with or without subcategories.
 export const families = {
-  'Technik & Internet': [
+  Drogerie: ['Körperpflege'],
+  Einnahmen: ['Gehalt', 'Erstattungen'],
+  'Essen & Trinken': ['Lebensmittel', 'Restaurants'],
+  Finanzen: ['Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben'],
+  Freizeit: ['Streaming', 'Gaming', 'Veranstaltungen', 'Reisen', 'Bildung'],
+  Gesundheit: [],
+  Haustiere: [],
+  Kinder: [],
+  Lifestyle: [
+    'Shopping',
+    'Geschenke & Spenden',
     'KI-Abos',
     'Software',
     'Hosting & Server',
     'Digitale Dienste',
-    'Kommunikation',
   ],
-  'Freizeit & Kultur': ['Freizeit', 'Streaming', 'Gaming', 'Veranstaltungen', 'Reisen', 'Bildung'],
-  Alltag: ['Lebensmittel', 'Shopping', 'Restaurants', 'Mobilität', 'Haustiere', 'Körperpflege'],
-  'Haus & Wohnung': ['Wohnen', 'Haushalt', 'Baumarkt & Einrichtung'],
-  Finanzen: [
-    'Umbuchung',
-    'Bankgebühren',
-    'Bargeld',
-    'Erstattungen',
-    'Steuern & Abgaben',
-    'Versicherungen',
-  ],
-  Einkommen: ['Gehalt', 'Einnahmen'],
+  Mobilität: [],
+  Sonstiges: [],
+  Sparen: [],
+  Versicherungen: [],
+  Wohnen: ['Haushalt', 'Baumarkt & Einrichtung', 'Kommunikation'],
 }
+// Regular payments in these categories are everyday spending or income, not likely contracts.
+const everyday = new Set([
+  'Drogerie',
+  'Einnahmen',
+  'Essen & Trinken',
+  'Haustiere',
+  'Mobilität',
+  'Shopping',
+  'Bargeld',
+])
 export function expenseGroups(s, today, n) {
   const start = day(today, -n),
     groups = new Map()
@@ -941,11 +988,7 @@ export function irregular(s, today, active) {
     rows.sort((a, b) => b.date.localeCompare(a.date))
     const last = rows[0],
       cat = category(last, s)
-    if (
-      last.date < day(today, -100) ||
-      cat === 'Bargeld' ||
-      ['Alltag', 'Einkommen'].includes(parentOf(s, cat))
-    )
+    if (last.date < day(today, -100) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
       continue
     const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / 86400000
     const gaps = [gap(last, rows[1]), gap(rows[1], rows[2])]

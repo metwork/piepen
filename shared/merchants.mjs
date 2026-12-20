@@ -17,9 +17,10 @@ const directory = {
   Mobilität:
     'Deutsche Bahn|DB Vertrieb|DB Fernverkehr|DB Regio|DB Reisezentrum|DB Navigator;BVG|Berliner Verkehrsbetriebe;MVV;MVG|Münchner Verkehrsgesellschaft;VBB;VGN;VAG Nürnberg;HVV;Hamburger Hochbahn;KVB;VVS;VRR;RMV;FlixBus;FlixTrain;ÖBB;SBB;Eurostar;SNCF;Uber|Uber Trip;Bolt.eu;Free Now|Freenow;nextbike;Lime Bike;Tier Mobility;Voi Technology;Sixt;Europcar;Hertz;Miles Mobility;Share Now;Cambio Carsharing;Aral;Shell;Esso;TotalEnergies;JET Tankstelle;AVIA;Agip;OMV;Orlen;Westfalen Tankstelle;HEM Tankstelle;Star Tankstelle;EnBW mobility+;IONITY;Tesla Supercharger;EasyPark;Parkster;APCOA;Contipark;ATU Auto;Carglass;TÜV Süd;TÜV Nord;DEKRA;ADAC',
   Shopping:
-    "Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Zalando;Otto.de|Otto Versand;About You;ASOS;H&M;C&A;Zara;Mango;Uniqlo;Primark;New Yorker;Peek & Cloppenburg;TK Maxx;Deichmann;Snipes;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Galaxus;Samsung Electronics;eBay;Etsy;AliExpress;Temu;SHEIN;Vinted;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action Deutschland;Kik Textilien;Takko;Ernsting's family;Bonprix;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Levi's;Engelbert Strauss;Bergfreunde;Globetrotter;Thomann;Hugendubel;JAKO-O;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex",
-  Körperpflege:
-    'dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky;Rituals;Klier;Super Cut;HairExpress;Haarwerk',
+    "Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Zalando;Otto.de|Otto Versand;About You;ASOS;H&M;C&A;Zara;Mango;Uniqlo;Primark;New Yorker;Peek & Cloppenburg;TK Maxx;Deichmann;Snipes;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Galaxus;Samsung Electronics;eBay;Etsy;AliExpress;Temu;SHEIN;Vinted;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action Deutschland;Kik Textilien;Takko;Ernsting's family;Bonprix;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Levi's;Engelbert Strauss;Bergfreunde;Globetrotter;Thomann;Hugendubel;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex",
+  Drogerie: 'dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky',
+  Kinder: 'JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind',
+  Körperpflege: 'Rituals;Klier;Super Cut;HairExpress;Haarwerk',
   Kommunikation:
     'Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL',
   'Baumarkt & Einrichtung':
@@ -40,7 +41,7 @@ const directory = {
   Veranstaltungen: 'Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse',
   Versicherungen:
     'Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe',
-  'Sparen & Anlegen':
+  Sparen:
     'Scalable Capital;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward',
   'Geschenke & Spenden':
     'Pro Asyl;Ärzte ohne Grenzen|Arzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt|Brot fur die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia;CDU;CSU;SPD;FDP;AfD;Bündnis 90|Bundnis 90|Die Grünen;Die Linke Landesverband|Die Linke Kreisverband|Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht',
@@ -166,7 +167,7 @@ const mccGroups = {
   Kommunikation: '4814',
   Bildung: '5942 8220',
   Bargeld: '6010 6011',
-  'Sparen & Anlegen': '6211',
+  Sparen: '6211',
   'Steuern & Abgaben': '9222 9311',
   'Geschenke & Spenden': '8398',
 }

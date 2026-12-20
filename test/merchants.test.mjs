@@ -8,6 +8,7 @@ import {
   prepare,
   applyBank,
   changeLabel,
+  parentOf,
   labelNames,
   cycleKey,
 } from '../shared/engine.mjs'
@@ -131,8 +132,8 @@ test('Shortened food stand descriptors work without weakening short-word matchin
 test('Savings, donations, taxes, cash and energy have their own categories', () => {
   const s = state()
   for (const [name, expected] of [
-    ['Trade Republic Bank GmbH', 'Sparen & Anlegen'],
-    ['Musterbank ETF Sparplan', 'Sparen & Anlegen'],
+    ['Trade Republic Bank GmbH', 'Sparen'],
+    ['Musterbank ETF Sparplan', 'Sparen'],
     ['Forderverein Musterhilfe - Arbeitsgem. fur Nachbarn', 'Geschenke & Spenden'],
     ['NABU.Landesverband Musterland', 'Geschenke & Spenden'],
     ['Förderverein Grundschule', 'Geschenke & Spenden'],
@@ -144,7 +145,11 @@ test('Savings, donations, taxes, cash and energy have their own categories', () 
     ['Naturstrom AG', 'Wohnen'],
     ['Stadtwerke Musterstadt', 'Wohnen'],
     ['Muster Energie GmbH', 'Wohnen'],
-    ['Drogerie Muster', 'Haushalt'],
+    ['Drogerie Muster', 'Drogerie'],
+    ['dm Drogerie', 'Drogerie'],
+    ['Waschsalon Muster', 'Haushalt'],
+    ['Kita Sonnenschein', 'Kinder'],
+    ['Kindergartenstr. 5', 'Sonstiges'],
     ['Namecheap', 'Hosting & Server'],
   ])
     assert.equal(category(debit(name), s), expected, name)
@@ -162,7 +167,7 @@ test('Merged built-ins keep assignments, colors and subcategories in older data'
     shops: { '@x': { name: 'X', cat: 'Domains', aliases: [] } },
     labels: {
       Geschenke: { parent: '', color: '#112233' },
-      Kinder: { parent: 'Geschenke' },
+      Feste: { parent: 'Geschenke' },
       Domains: { parent: '', color: '#445566' },
       Projekte: { parent: 'Domains' },
     },
@@ -186,9 +191,9 @@ test('Merged built-ins keep assignments, colors and subcategories in older data'
   assert.deepEqual(
     s.labels,
     Object.assign(Object.create(null), {
-      'Geschenke & Spenden': { parent: '', color: '#112233' },
-      Kinder: { parent: 'Geschenke & Spenden' },
-      Projekte: { parent: 'Technik & Internet' },
+      'Geschenke & Spenden': { parent: 'Lifestyle', color: '#112233' },
+      Feste: { parent: 'Lifestyle' },
+      Projekte: { parent: 'Lifestyle' },
     }),
   )
   // A category created later under a former name is the user's own.
@@ -196,4 +201,63 @@ test('Merged built-ins keep assignments, colors and subcategories in older data'
   s.rows[0].cat = 'Domains'
   prepare(s)
   assert.equal(s.rows[0].cat, 'Domains')
+})
+
+test('Older data moves to the new main categories and keeps own placements', () => {
+  const s = prepare({
+    balance: 0,
+    shopSchema: 2,
+    tags: { a: 'Sparen & Anlegen', b: 'Lebensmittel' },
+    cycles: {},
+    plans: { p: { cat: 'Einkommen' } },
+    labels: {
+      'Haus & Wohnung': { parent: '', color: '#112233' },
+      Haushalt: { parent: 'Haus & Wohnung', color: '#445566' },
+      Streaming: { parent: 'Hobby' },
+      Hobby: { parent: '' },
+      Garten: { parent: 'Haus & Wohnung' },
+      Kinder: { parent: 'Alltag' },
+      Domains: { parent: '' },
+    },
+    rows: [
+      { ...debit('A'), cat: 'Haus & Wohnung' },
+      { ...debit('B'), cat: 'Domains' },
+    ],
+  })
+  assert.deepEqual(
+    [s.tags.a, s.tags.b, s.plans.p.cat, s.rows[0].cat, s.rows[1].cat],
+    ['Sparen', 'Lebensmittel', 'Einnahmen', 'Wohnen', 'Domains'],
+  )
+  assert.deepEqual(
+    { ...s.labels },
+    {
+      Haushalt: { parent: 'Wohnen', color: '#445566' },
+      Streaming: { parent: 'Hobby' },
+      Hobby: { parent: '' },
+      Garten: { parent: 'Wohnen' },
+      Kinder: { parent: '' },
+      Domains: { parent: '' },
+      Wohnen: { parent: '', color: '#112233' },
+    },
+  )
+  const mains = labelNames(s).filter((n) => !parentOf(s, n) && n !== 'Hobby' && n !== 'Domains')
+  assert.deepEqual(
+    mains.sort((a, b) => a.localeCompare(b, 'de')),
+    [
+      'Drogerie',
+      'Einnahmen',
+      'Essen & Trinken',
+      'Finanzen',
+      'Freizeit',
+      'Gesundheit',
+      'Haustiere',
+      'Kinder',
+      'Lifestyle',
+      'Mobilität',
+      'Sonstiges',
+      'Sparen',
+      'Versicherungen',
+      'Wohnen',
+    ],
+  )
 })

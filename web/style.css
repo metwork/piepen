@@ -43,12 +43,18 @@ header img,
   --hero-hover: #154c42;
   --icon: #126354;
   --cat-home: #0b7f63;
-  --cat-daily: #e3a51e;
+  --cat-food: #e3a51e;
   --cat-leisure: #b8442c;
-  --cat-tech: #4a93e0;
+  --cat-mobility: #4a93e0;
   --cat-finance: #6d3aa0;
   --cat-savings: #b946b9;
   --cat-income: #5c9a2e;
+  --cat-lifestyle: #3346d3;
+  --cat-insurance: #0b5484;
+  --cat-drugstore: #25b5a8;
+  --cat-health: #f15574;
+  --cat-pets: #75691a;
+  --cat-kids: #ed97ca;
   --cat-other: #7d8a84;
 }
 :root[data-theme='dark'] {
@@ -77,12 +83,18 @@ header img,
   --mark-out: #ee7d68;
   --mark-low: #b79af0;
   --cat-home: #17a884;
-  --cat-daily: #c2911b;
+  --cat-food: #c2911b;
   --cat-leisure: #c85434;
-  --cat-tech: #5c9eea;
+  --cat-mobility: #5c9eea;
   --cat-finance: #8f58c8;
-  --cat-savings: #db70b8;
+  --cat-savings: #d47be8;
   --cat-income: #7fb54a;
+  --cat-lifestyle: #4f63ee;
+  --cat-insurance: #0c6d97;
+  --cat-drugstore: #3cc4cc;
+  --cat-health: #f2708f;
+  --cat-pets: #8c7d2b;
+  --cat-kids: #b0257a;
   --cat-other: #8d9c95;
   --chrome: #1c1e20;
   --chrome-line: #34373a;
