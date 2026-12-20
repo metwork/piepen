@@ -47,7 +47,6 @@ export function render(motion = '') {
   $('nav .selected')?.setAttribute('aria-current', 'page')
   $('aside').innerHTML =
     (app.demo ? btn('settings', 'Demo', 'demo') : '') +
-    (app.page === 'Verträge' ? quick('goto-Kalender', 'Vertragskalender', 'calendar') : '') +
     quick(
       'eye',
       app.hidden ? 'Beträge anzeigen' : 'Beträge ausblenden',

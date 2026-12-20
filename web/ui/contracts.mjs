@@ -115,6 +115,15 @@ export function contractPanel() {
           .join(' · '),
       )
     : ''
+  const upcoming = app.active.map((c) => c.next).filter(Boolean)
+  const calendar = upcoming.length
+    ? summaryRow(
+        'Kalender',
+        'calendar',
+        'Vertragskalender',
+        'Nächster Termin am ' + date(upcoming.reduce((a, b) => (a < b ? a : b))),
+      )
+    : ''
   const shown = app.active.filter(
     (c) =>
       app.contractFilter === 'all' ||
@@ -178,6 +187,7 @@ export function contractPanel() {
       'Durchschnitt pro Monat',
       '<b>' + fmt(Math.round(costs)) + '</b>',
     ) +
+    calendar +
     '</section>' +
     '<div class="flex search sort">' +
     pick(

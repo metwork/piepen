@@ -2313,6 +2313,22 @@ dialog .row.acct {
   margin: 0;
   border-bottom: 0;
 }
+/* Keeps the menu in place regardless of the icons beside it and the page length. */
+:root {
+  scrollbar-gutter: stable;
+}
+@media (min-width: 921px) {
+  header .wrap {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  header a {
+    justify-self: start;
+  }
+  aside {
+    justify-self: end;
+  }
+}
 </style>
 
 
@@ -4617,6 +4633,13 @@ function contractPanel() {
     pending.length + (pending.length === 1 ? " Vertrag" : " Verträge") + " zu prüfen",
     pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
   ) : "";
+  const upcoming2 = app.active.map((c) => c.next).filter(Boolean);
+  const calendar = upcoming2.length ? summaryRow(
+    "Kalender",
+    "calendar",
+    "Vertragskalender",
+    "Nächster Termin am " + date(upcoming2.reduce((a, b) => a < b ? a : b))
+  ) : "";
   const shown = app.active.filter(
     (c) => app.contractFilter === "all" || (app.contractFilter === "cancelled" ? c.end : app.contractFilter === "confirmed" ? c.manual : app.contractFilter === "increase" ? c.next && c.increase : !c.manual)
   );
@@ -4642,7 +4665,7 @@ function contractPanel() {
     "Ausgaben für Verträge",
     "Durchschnitt pro Monat",
     "<b>" + fmt(Math.round(costs)) + "</b>"
-  ) + '</section><div class="flex search sort">' + pick(
+  ) + calendar + '</section><div class="flex search sort">' + pick(
     "contractOrder",
     { interval: "Nach Turnus", date: "Nach Termin", name: "Nach Name", amount: "Nach Betrag" },
     app.contractOrder
@@ -5056,7 +5079,7 @@ function render(motion = "") {
   const selected = parent || section;
   $("nav").innerHTML = tabs.map((t) => btn("goto-" + t, icon(t) + t, selected === t ? "selected" : "")).join("");
   $("nav .selected")?.setAttribute("aria-current", "page");
-  $("aside").innerHTML = (app.demo ? btn("settings", "Demo", "demo") : "") + (app.page === "Verträge" ? quick("goto-Kalender", "Vertragskalender", "calendar") : "") + quick(
+  $("aside").innerHTML = (app.demo ? btn("settings", "Demo", "demo") : "") + quick(
     "eye",
     app.hidden ? "Beträge anzeigen" : "Beträge ausblenden",
     app.hidden ? "eyeOff" : "eye"

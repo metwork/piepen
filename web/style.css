@@ -2305,3 +2305,19 @@ dialog .row.acct {
   margin: 0;
   border-bottom: 0;
 }
+/* Keeps the menu in place regardless of the icons beside it and the page length. */
+:root {
+  scrollbar-gutter: stable;
+}
+@media (min-width: 921px) {
+  header .wrap {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  header a {
+    justify-self: start;
+  }
+  aside {
+    justify-self: end;
+  }
+}
