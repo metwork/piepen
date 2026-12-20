@@ -2456,6 +2456,94 @@ label .catPick > button {
     background: var(--raised);
   }
 }
+
+.periodBreakdown summary,
+.periodEmpty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 0;
+  font-size: 15px;
+}
+.periodBreakdown summary {
+  cursor: pointer;
+  list-style: none;
+}
+.periodBreakdown summary::-webkit-details-marker {
+  display: none;
+}
+.periodBreakdown summary span,
+.periodEmpty span {
+  flex: 1;
+}
+.periodBreakdown summary b,
+.periodEmpty b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.periodBreakdown summary svg {
+  color: var(--accent);
+  flex: none;
+}
+.periodBreakdown[open] summary svg {
+  transform: rotate(180deg);
+}
+.periodBreakdown[open] summary {
+  color: var(--accent);
+}
+.periodEmpty {
+  color: var(--dim);
+  padding-right: 28px;
+}
+.periodBreakdown,
+.periodEmpty,
+.paymentItem + .paymentItem {
+  border-top: 1px solid var(--border);
+}
+.periodBreakdown .row {
+  height: 60px;
+}
+.paymentLink > svg {
+  margin: 0;
+  flex: none;
+  color: var(--accent);
+}
+.paymentLink small.latePayment {
+  color: var(--rise);
+  font-weight: 600;
+}
+.paymentLink small {
+  white-space: normal;
+}
+.periodBreakdown + .net,
+.periodEmpty + .net {
+  padding-bottom: 10px;
+}
+@media (max-width: 500px) {
+  .periodBreakdown summary,
+  .periodEmpty {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .periodEmpty {
+    padding-right: 24px;
+  }
+  .periodBreakdown .row {
+    gap: 6px;
+  }
+  .paymentLink .logo {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+.paymentHeading {
+  gap: 12px;
+}
+.paymentHeading strong {
+  white-space: nowrap;
+}
 </style>
 
 
@@ -2981,8 +3069,8 @@ function upcoming(start, today, interval) {
   const date2 = month(start, offset);
   return date2 > today ? date2 : month(start, offset + interval);
 }
-function contracts(s, today, { includeEnded = false, includeToday = false } = {}) {
-  const cutoff = includeToday ? day(today, -1) : today;
+function contracts(s, today, { includeEnded = false, includeToday = false, retainFrom = null } = {}) {
+  const cutoff = retainFrom ? day(retainFrom, -1) : includeToday ? day(today, -1) : today;
   const groups = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     if (r.transfer || r.date > today) continue;
@@ -3031,16 +3119,21 @@ function contracts(s, today, { includeEnded = false, includeToday = false } = {}
     const dom = scheduled ? Number(plan.start.slice(-2)) : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) || (Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates));
     const shift = scheduled || plan.dom ? 0 : dateBias(s, id, rows2, today, dom);
     let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom);
-    if (scheduled && rows2.some((r) => Math.abs(distance(r.date, nominal)) <= 4))
-      nominal = month(nominal, interval, dom);
+    if (scheduled) {
+      while (nominal <= day(today, 4)) {
+        const following = month(nominal, interval, dom);
+        if (!rows2.some((r) => r.date >= day(nominal, -4) && r.date < day(following, -4))) break;
+        nominal = following;
+      }
+    }
     let next = day(nominal, shift);
-    if (!manual && day(next, 5) < today) continue;
+    if (!manual && day(next, 5) < (retainFrom || today)) continue;
     while (next <= cutoff) {
       nominal = month(nominal, interval, dom);
       next = day(nominal, shift);
     }
     const end = validStart(plan.end) ? plan.end : null;
-    if (end && next > end) {
+    if (end && (next > end || retainFrom && end < today)) {
       if (!includeEnded) continue;
       next = null;
     }
@@ -3184,8 +3277,54 @@ function dailyProfile(s, today, recent, fixed, days, active) {
   }
   return { costs, spread };
 }
-function forecast(s, today, n, mode = "real") {
-  const series = contracts(s, today, { includeEnded: true });
+function paymentStart(s, today) {
+  return incomePeriod(s, today)?.start || month(today, 0, 1);
+}
+function paymentContracts(s, today, start = paymentStart(s, today)) {
+  return contracts(s, today, { includeEnded: true, includeToday: true, retainFrom: start });
+}
+function paymentKey(c, date2 = c.next) {
+  return JSON.stringify([c.id, date2]);
+}
+function setPaymentExcluded(s, c, excluded) {
+  const keys = new Set(s.excludedPayments || []);
+  if (excluded) keys.add(paymentKey(c));
+  else keys.delete(paymentKey(c));
+  s.excludedPayments = [...keys];
+}
+function payments(s, today, end, series = paymentContracts(s, today)) {
+  const excluded = new Set(s.excludedPayments || []);
+  const events = [];
+  for (const c of series) {
+    let { next, nominal } = c;
+    while (next && next <= end && (!c.end || next <= c.end)) {
+      const following = month(nominal, c.interval, c.dom);
+      const paid = s.plans?.[c.id]?.source && c.rows.some((r) => r.date >= day(next, -4) && r.date < day(following, -4));
+      if (!paid)
+        events.push({
+          ...c,
+          nominal,
+          next,
+          date: next,
+          salary: c.amount > 0 && category(c, s) === "Gehalt",
+          overdue: next < today,
+          excluded: excluded.has(paymentKey(c, next))
+        });
+      nominal = following;
+      next = day(nominal, c.shift);
+    }
+  }
+  return events.sort((a, b) => a.date.localeCompare(b.date));
+}
+function forecast(s, today, n, mode = "real", startOfPeriod = paymentStart(s, today)) {
+  const series = paymentContracts(s, today, startOfPeriod);
+  const schedule = /* @__PURE__ */ new Map();
+  for (const event of payments(s, today, day(today, n), series)) {
+    if (event.excluded) continue;
+    const bucket = event.date <= today ? day(today, 1) : event.date;
+    if (!schedule.has(bucket)) schedule.set(bucket, []);
+    schedule.get(bucket).push(event);
+  }
   const active = series.filter((c) => c.next);
   const fixed = new Set(series.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end)));
   const start = day(today, -89);
@@ -3196,12 +3335,8 @@ function forecast(s, today, n, mode = "real") {
   let balance = s.balance, low = balance, high = balance, total = 0;
   const points = [];
   for (let i = 1; i <= n; i++) {
-    const date2 = day(today, i), due = active.filter((c) => c.next === date2 && (!c.end || date2 <= c.end));
-    const events = due.map((c) => ({
-      ...c,
-      date: date2,
-      salary: c.amount > 0 && category(c, s) === "Gehalt"
-    }));
+    const date2 = day(today, i);
+    const events = schedule.get(date2) || [];
     const items = mode === "fixed" ? [] : costs(date2);
     const estimates = items.map(({ name, value }) => ({
       name,
@@ -3213,10 +3348,6 @@ function forecast(s, today, n, mode = "real") {
     low += known - items.reduce((v, r) => v + Math.round(r.value * (1 + spread)), 0);
     high += known - items.reduce((v, r) => v + Math.round(r.value * (1 - spread)), 0);
     points.push({ date: date2, balance, events, estimates, variable, low, high });
-    for (const c of due) {
-      c.nominal = month(c.nominal, c.interval, c.dom);
-      c.next = day(c.nominal, c.shift);
-    }
   }
   return { points, daily: Math.round(total / n), days, spread };
 }
@@ -3266,12 +3397,11 @@ function available(s, today) {
   const income = sum(booked.filter((r) => r.amount > 0));
   const spent = 0 - sum(booked.filter((r) => r.amount < 0));
   const days = Math.max(0, distance(date2, today));
-  const points = days > 1 ? forecast(s, today, days - 1).points : [];
-  const dueToday = days ? contracts(s, today, { includeToday: true }).filter((c) => c.next === today).map((c) => ({ ...c, date: today })) : [];
-  const expected = [...dueToday, ...points.flatMap((p) => p.events)];
+  const scheduled = payments(s, today, day(date2, -1), paymentContracts(s, today, start));
+  const expected = scheduled.filter((r) => !r.excluded);
+  const excluded = scheduled.filter((r) => r.excluded);
   const incoming = sum(expected.filter((r) => r.amount > 0));
   const fixed = 0 - sum(expected.filter((r) => r.amount < 0));
-  const variable = 0 - points.reduce((v, p) => v + p.variable, 0);
   return {
     start,
     date: date2,
@@ -3281,8 +3411,9 @@ function available(s, today) {
     expected,
     incoming,
     fixed,
-    variable,
-    free: income + incoming - spent - fixed - variable
+    booked,
+    excluded,
+    free: income + incoming - spent - fixed
   };
 }
 function review(s, today) {
@@ -3441,9 +3572,6 @@ function monthlyGroups(rows2, active, start, end) {
     groups[r.transfer ? 3 : r.amount > 0 ? 0 : fixed.has(r) ? 1 : 2].push(r);
   }
   return groups;
-}
-function expectedIncome(active, today, end) {
-  return active.filter((c) => c.amount > 0 && c.next && c.next >= today && c.next <= end);
 }
 
 // web/ui/state.mjs
@@ -4824,7 +4952,7 @@ function chart(n, futureOnly = false, dataSet = app.data, projectionData = null)
 }
 function dayItems(p) {
   return [...p.events, ...p.estimates].map(
-    (r, i) => '<div class="dayitem"><span>' + esc(r.name) + " <small>" + (i >= p.events.length ? "geschätzt" : r.salary ? "Gehalt" : "regelmäßig") + '</small></span><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b></div>"
+    (r, i) => '<div class="dayitem"><span>' + esc(r.name) + " <small>" + (i >= p.events.length ? "geschätzt" : r.overdue ? "überfällig · " + date(r.date) : r.date === app.today ? "heute fällig" : r.salary ? "Gehalt" : "regelmäßig") + '</small></span><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b></div>"
   ).join("") || "<p>Keine Zahlungen erwartet.</p>";
 }
 function bindChart(g) {
@@ -4900,10 +5028,11 @@ var periods = {
 };
 function contractLine(c) {
   const index = [...app.active, ...app.suggestions].indexOf(c);
+  const omitted = app.data.excludedPayments?.includes(paymentKey(c));
   const status = c.end ? '<small class="endDate">' + (c.end < app.today ? "Beendet am " : "Gekündigt zum ") + date(c.end, { dateStyle: "medium" }) + "</small>" : "";
   return btn(
     "plan-" + index,
-    shopLine(c) + "<small>" + esc(category(c, app.data)) + (c.uncertain ? " · Vorschlag" : c.next ? " · " + date(c.next) : "") + (c.variable ? " · variabel" : "") + "</small>" + status + (c.next && c.increase ? '<small class="increase">↗ Um ' + fmt(c.increase) + " erhöht" + (c.foreign ? " · Fremdwährung" : "") + "</small>" : "") + '</span><b class="' + (c.amount > 0 ? "green" : "") + '">' + fmt(c.amount) + "</b>",
+    shopLine(c) + "<small>" + esc(category(c, app.data)) + (c.uncertain ? " · Vorschlag" : c.next ? (omitted ? " · Ausgeschlossen am " : c.next < app.today ? " · Überfällig seit " : " · ") + date(c.next) : "") + (c.variable ? " · variabel" : "") + "</small>" + status + (c.next && c.increase ? '<small class="increase">↗ Um ' + fmt(c.increase) + " erhöht" + (c.foreign ? " · Fremdwährung" : "") + "</small>" : "") + '</span><b class="' + (c.amount > 0 ? "green" : "") + '">' + fmt(c.amount) + "</b>",
     "row contract"
   );
 }
@@ -4920,9 +5049,14 @@ function contractPanel() {
   if (app.page === "Prüfen")
     return "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (pending.map(contractLine).join("") || "<p>Alle Verträge geprüft.</p>") + "</section>";
   if (app.page === "Kalender") {
-    const days = forecast(app.data, app.today, 90, "fixed").points.filter((p) => p.events.length);
-    return "<section><h2>Nächste 90 Tage</h2>" + (days.map(
-      (p) => "<h3>" + date(p.date, { weekday: "long", day: "numeric", month: "long" }) + "</h3>" + rows(p.events, true)
+    const schedule = payments(app.data, app.today, day(app.today, 90), app.active);
+    const days = /* @__PURE__ */ new Map();
+    for (const item of schedule) {
+      if (!days.has(item.date)) days.set(item.date, []);
+      days.get(item.date).push(item);
+    }
+    return "<section><h2>Offene Termine und nächste 90 Tage</h2>" + ([...days].map(
+      ([due, items2]) => "<h3>" + date(due, { weekday: "long", day: "numeric", month: "long" }) + "</h3>" + paymentRows(items2, false)
     ).join("") || "<p>Keine Termine.</p>") + "</section>";
   }
   const costs = app.active.filter((c) => c.next && c.amount < 0).reduce((v, c) => v - c.amount / c.interval, 0);
@@ -4937,12 +5071,12 @@ function contractPanel() {
     pending.length + (pending.length === 1 ? " Vertrag" : " Verträge") + " zu prüfen",
     pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
   ) : "";
-  const upcoming2 = app.active.map((c) => c.next).filter(Boolean);
-  const calendar = upcoming2.length ? summaryRow(
+  const upcoming2 = payments(app.data, app.today, day(app.today, 90), app.active).filter((c) => !c.excluded).map((c) => c.date);
+  const calendar = app.active.some((c) => c.next) ? summaryRow(
     "Kalender",
     "calendar",
     "Vertragskalender",
-    "Nächster Termin am " + date(upcoming2.reduce((a, b) => a < b ? a : b))
+    !upcoming2.length ? "Nächste 90 Tage" : (upcoming2[0] < app.today ? "Überfällig seit " : "Nächster Termin am ") + date(upcoming2[0])
   ) : "";
   const shown = app.active.filter(
     (c) => app.contractFilter === "all" || (app.contractFilter === "cancelled" ? c.end : app.contractFilter === "confirmed" ? c.manual : app.contractFilter === "increase" ? c.next && c.increase : !c.manual)
@@ -5243,6 +5377,34 @@ function edit(i) {
       dialog.querySelector("form").requestSubmit();
     };
 }
+function paymentRows(items, showDate = true) {
+  return items.map((r) => {
+    const index = app.active.findIndex((c) => c.id === r.id);
+    const status = r.excluded ? "Ausgeschlossen" : r.overdue ? "Überfällig" : r.date === app.today ? "Heute fällig" : "Ausstehend";
+    return '<div class="paymentItem">' + btn(
+      "payment-" + index + "-" + r.date,
+      shopLine(r) + '<small class="' + (r.overdue && !r.excluded ? "latePayment" : "") + '">' + status + (showDate ? " · " + date(r.date) : "") + '</small></span><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b>" + icon("right"),
+      "row paymentLink"
+    ) + "</div>";
+  }).join("");
+}
+function paymentDialog(arg) {
+  const split = arg.indexOf("-"), index = Number(arg.slice(0, split)), due = arg.slice(split + 1);
+  const c = app.active[index];
+  if (!c) return;
+  const event = payments(app.data, app.today, due, [c]).find((r) => r.date === due);
+  if (!event) return;
+  const action = event.excluded ? "Wieder berücksichtigen" : "Nur diesen Termin ausschließen";
+  modal(
+    event.excluded ? "Ausgeschlossene Zahlung" : event.overdue ? "Überfällige Zahlung" : "Erwartete Zahlung",
+    '<div class="flex paymentHeading"><b>' + esc(c.name) + "</b><strong>" + fmt(c.amount) + "</strong></div><p>" + date(due, { dateStyle: "long" }) + " · " + esc(account(c.account).name) + "</p>" + btn("plan-" + index, icon("Verträge") + "Vertrag bearbeiten") + "<p>Die Änderung gilt nur für diesen Termin in der Verfügbarkeitsrechnung, der Prognose und dem Vertragskalender. Gebuchte Umsätze bleiben erhalten.</p>",
+    () => {
+      setPaymentExcluded(app.data, event, !event.excluded);
+      return save(event.excluded ? "Termin wieder berücksichtigt" : "Termin ausgeschlossen");
+    },
+    action
+  );
+}
 
 // web/ui/analysis.mjs
 function overview() {
@@ -5269,13 +5431,17 @@ function overview() {
   ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-Konten", "Konten verwalten", "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + "Konto hinzufügen", "link") : "") + "</div></div><div>" + panel("Letzte Buchungen", "Buchungen", rows(app.data.rows.slice(0, 5))) + panel(
     "Anstehende Zahlungen",
     "Kalender",
-    rows(app.active.filter((c) => c.next && c.amount < 0).slice(0, 5), true)
+    paymentRows(
+      payments(app.data, app.today, day(app.today, 90), app.active).filter((c) => !c.excluded && c.amount < 0).slice(0, 5)
+    ) || "<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>"
   ) + "</div></div>";
 }
 function statistic() {
   const start = month(app.today, app.monthOffset, 1), end = day(month(start, 1), -1);
   const groups = monthlyGroups(app.data.rows, app.active, start, end);
-  const expected = expectedIncome(app.active, app.today, end);
+  const expected = app.monthOffset === 0 ? payments(app.data, app.today, end, app.active).filter(
+    (r) => r.amount > 0 && !r.excluded && r.date >= start
+  ) : [];
   const income = sum(groups[0]), spent = -sum(groups[1]) - sum(groups[2]);
   const max = Math.max(income, spent, 1);
   const bar = (title, v, cl) => '<div class="bar ' + cl + '"><i style="width:' + (app.hidden ? 100 : v / max * 100) + '%"></i>' + title + "<b>" + fmt(Math.abs(v)) + "</b></div>";
@@ -5287,12 +5453,12 @@ function statistic() {
       (i === 0 && expected.length ? "<span>" + names[i] + "<small>Noch erwartet: " + fmt(sum(expected)) + "</small></span>" : names[i]) + "<b>" + (i === 3 ? list.length + " ausgeschlossen" : fmt(sum(list))) + "</b>" + icon("right"),
       "row"
     )
-  ).join("") + "</section>" + (app.detail !== "" ? "<section><h2>" + names[app.detail] + "</h2>" + (Number(app.detail) === 0 && expected.length ? '<h3 class="dayHead"><span>Erwartet</span></h3>' + rows(expected, true) + '<h3 class="dayHead"><span>Gebucht</span></h3>' : "") + rows(groups[app.detail]) + "</section>" : "") + "<p>Der Monatssaldo umfasst nur gebuchte Umsätze ohne interne Umbuchungen. Erwartete Einnahmen sind nicht enthalten.</p>";
+  ).join("") + "</section>" + (app.detail !== "" ? "<section><h2>" + names[app.detail] + "</h2>" + (Number(app.detail) === 0 && expected.length ? '<h3 class="dayHead"><span>Erwartet</span></h3>' + paymentRows(expected) + '<h3 class="dayHead"><span>Gebucht</span></h3>' : "") + rows(groups[app.detail]) + "</section>" : "") + "<p>Der Monatssaldo umfasst nur gebuchte Umsätze ohne interne Umbuchungen. Erwartete Einnahmen sind nicht enthalten.</p>";
 }
 function projection() {
   const data = projected(app.data, app.scope);
   if (data === app.data) app.scope = "";
-  const result = forecast(data, app.today, app.horizon, app.mode);
+  const result = forecast(data, app.today, app.horizon, app.mode, paymentStart(app.data, app.today));
   const { points, days, spread } = result;
   const { low, first } = coverage(data.balance, points);
   const label = first ? first.date ? "Unter null ab " + date(first.date) : "Heute unter null" : "Durchgehend gedeckt";
@@ -5306,10 +5472,7 @@ function projection() {
     (p) => '<details class="dayrow" ' + (p.events.length ? "open" : "") + "><summary><span>" + date(p.date, { weekday: "short", day: "numeric", month: "short" }) + (p.events.some((e) => e.salary) ? " · Gehalt" : "") + "</span><b>" + fmt(p.balance) + "</b></summary>" + dayItems(p) + "</details>"
   ).join("");
   const controls = '<div class="flex calendarNav"><button data-act="prevWeek" aria-label="Vorherige Woche" ' + (!start ? "disabled" : "") + ">‹</button><b>" + date(week[0].date) + " – " + date(week.at(-1).date) + '</b><button data-act="nextWeek" aria-label="Nächste Woche" ' + (start + 7 >= app.horizon ? "disabled" : "") + ">›</button></div>";
-  return '<section><div class="flex search">' + pick("scope", { "": "Gesamtvermögen", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + '</div><div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.date) + "</span>" : "") + "</div>" + chart(app.horizon, true, data, result) + '<div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div><p>Startsaldo " + fmt(data.balance) + " · Alltag insgesamt " + fmt(Math.abs(points.reduce((v, p) => v + p.variable, 0))) + ". " + explanation + " Interne Umbuchungen sind nicht eingeplant.</p></section><section><h2>Zahlungskalender</h2><p>Tippe auf einen Tag für die Einzelposten. Rechts steht der erwartete Tagesendsaldo.</p>" + controls + calendar + "</section><section><h2>Regelmäßige Buchungen</h2>" + rows(
-    points.flatMap((p) => p.events),
-    true
-  ) + "</section>" + (!app.scope ? reviewPanel() : "");
+  return '<section><div class="flex search">' + pick("scope", { "": "Gesamtvermögen", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + '</div><div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.events.find((e) => e.salary).date) + "</span>" : "") + "</div>" + chart(app.horizon, true, data, result) + '<div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div><p>Startsaldo " + fmt(data.balance) + " · Alltag insgesamt " + fmt(Math.abs(points.reduce((v, p) => v + p.variable, 0))) + ". " + explanation + " Interne Umbuchungen sind nicht eingeplant.</p></section>" + (points[0].events.some((r) => r.date <= app.today) ? "<p>Der erste Prognosetag enthält auch überfällige und heute fällige Zahlungen.</p>" : "") + "<section><h2>Zahlungskalender</h2><p>Tippe auf einen Tag für die Einzelposten. Rechts steht der erwartete Tagesendsaldo.</p>" + controls + calendar + "</section><section><h2>Regelmäßige Buchungen</h2>" + (paymentRows(points.flatMap((p) => p.events)) || "<p>Keine Termine.</p>") + "</section>" + (!app.scope ? reviewPanel() : "");
 }
 function savedAccuracy() {
   const comparisons = accuracy(app.data, app.today);
@@ -5339,8 +5502,44 @@ function summary(expanded = false) {
   const remaining = !v ? "Zeitraum wählen" : !v.days ? "Gehalt ausstehend" : v.days + " " + (v.days === 1 ? "Tag" : "Tage");
   const content = '<span class="flex"><b>' + title + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden || !totalIncome ? 0 : Math.max(0, v.free / totalIncome * 100)) + '%"></i></span>' : "<small>" + missing + "</small>");
   if (!expanded) return btn("goto-Statistik", content, "summaryCard");
-  const line = (label, amount) => '<div class="flex periodLine"><span>' + label + "</span><b>" + fmt(amount || 0) + "</b></div>";
-  return "<section><h2>" + title + "</h2>" + (v ? "<p>" + date(v.start) + " – " + date(v.days ? day(v.date, -1) : app.today) + (until === "Gehalt" ? v.days ? " · bis zum erwarteten Gehalt" : " · Gehalt ausstehend" : "") + "</p>" + line("Gebuchte Einnahmen", v.income) + line("Gebuchte Ausgaben", -v.spent) + line("Erwartete Einnahmen", v.incoming) + line("Erwartete Abbuchungen", -v.fixed) + (v.expected.length ? '<details class="expected"><summary>Erwartete Zahlungen (' + v.expected.length + ")</summary>" + v.expected.map((r) => line(esc(r.name) + " · " + date(r.date), r.amount)).join("") + "</details>" : "") + line("Alltag (geschätzt)", -v.variable) + '<div class="flex net">Verfügbar<strong>' + fmt(v.free) + "</strong></div>" : "<p>" + missing + "</p>") + btn("settings", "Zeitraum ändern", "link") + "</section>";
+  const line = (label, items, planned = false) => {
+    const total = "<span>" + label + "</span><b>" + fmt(sum(items)) + "</b>";
+    if (!items.length) return '<div class="periodEmpty">' + total + "</div>";
+    return '<details class="periodBreakdown"><summary>' + total + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>";
+  };
+  const breakdown = v ? [
+    line(
+      "Gebuchte Einnahmen",
+      v.booked.filter((r) => r.amount > 0)
+    ),
+    line(
+      "Erwartete Einnahmen",
+      v.expected.filter((r) => r.amount > 0 && !r.overdue),
+      true
+    ),
+    ...v.expected.some((r) => r.amount > 0 && r.overdue) ? [
+      line(
+        "Überfällige Einnahmen",
+        v.expected.filter((r) => r.amount > 0 && r.overdue),
+        true
+      )
+    ] : [],
+    line(
+      "Gebuchte Ausgaben",
+      v.booked.filter((r) => r.amount < 0)
+    ),
+    line(
+      "Ausstehende Abbuchungen",
+      v.expected.filter((r) => r.amount < 0 && !r.overdue),
+      true
+    ),
+    line(
+      "Überfällige Abbuchungen",
+      v.expected.filter((r) => r.amount < 0 && r.overdue),
+      true
+    )
+  ].join("") : "";
+  return "<section><h2>" + title + "</h2>" + (v ? "<p>" + date(v.start) + " – " + date(v.days ? day(v.date, -1) : app.today) + (until === "Gehalt" ? v.days ? " · bis zum erwarteten Gehalt" : " · Gehalt ausstehend" : "") + "</p>" + breakdown + '<div class="flex net">Verfügbar<strong>' + fmt(v.free) + "</strong></div>" + (v.excluded.length ? '<details class="periodBreakdown"><summary><span>Ausgeschlossene Termine</span><b>' + v.excluded.length + "</b>" + icon("down") + "</summary>" + paymentRows(v.excluded) + "</details>" : "") : "<p>" + missing + "</p>") + btn("settings", "Zeitraum ändern", "link") + "</section>";
 }
 
 // web/ui/render.mjs
@@ -5369,7 +5568,7 @@ function render(motion = "") {
   prepare(app.data);
   app.page = pages.find((t) => t.toLowerCase() === decodeURI(location.hash.slice(1))) || pages[0];
   app.data.rows.sort((a, b) => b.date.localeCompare(a.date));
-  app.active = contracts(app.data, app.today, { includeEnded: true, includeToday: true });
+  app.active = paymentContracts(app.data, app.today);
   if (previous !== app.page) motion = "page";
   if (app.page !== "Buchungen" && app.expenseSelection) clearFilters();
   $("main").dataset.motion = motion;
@@ -6257,6 +6456,7 @@ var actionsWithArgument = {
     app.accountFilter = id;
     showTransactions();
   },
+  payment: paymentDialog,
   detail(index) {
     app.detail = app.detail === index ? "" : index;
     render();

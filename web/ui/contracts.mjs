@@ -3,7 +3,8 @@ import {
   cents,
   cycleKey,
   day,
-  forecast,
+  payments,
+  paymentKey,
   irregular,
   setContract,
   sum,
@@ -14,7 +15,7 @@ import { categoryField } from './category-picker.mjs'
 import { $, btn, date, esc, field, fmt, icon, modal, notice, options, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
-import { edit, rows } from './transactions.mjs'
+import { edit, paymentRows } from './transactions.mjs'
 
 export const periods = {
   1: 'Monatlich',
@@ -25,6 +26,7 @@ export const periods = {
 }
 function contractLine(c) {
   const index = [...app.active, ...app.suggestions].indexOf(c)
+  const omitted = app.data.excludedPayments?.includes(paymentKey(c))
   const status = c.end
     ? '<small class="endDate">' +
       (c.end < app.today ? 'Beendet am ' : 'Gekündigt zum ') +
@@ -36,7 +38,15 @@ function contractLine(c) {
     shopLine(c) +
       '<small>' +
       esc(category(c, app.data)) +
-      (c.uncertain ? ' · Vorschlag' : c.next ? ' · ' + date(c.next) : '') +
+      (c.uncertain
+        ? ' · Vorschlag'
+        : c.next
+          ? (omitted
+              ? ' · Ausgeschlossen am '
+              : c.next < app.today
+                ? ' · Überfällig seit '
+                : ' · ') + date(c.next)
+          : '') +
       (c.variable ? ' · variabel' : '') +
       '</small>' +
       status +
@@ -73,16 +83,21 @@ export function contractPanel() {
       '</section>'
     )
   if (app.page === 'Kalender') {
-    const days = forecast(app.data, app.today, 90, 'fixed').points.filter((p) => p.events.length)
+    const schedule = payments(app.data, app.today, day(app.today, 90), app.active)
+    const days = new Map()
+    for (const item of schedule) {
+      if (!days.has(item.date)) days.set(item.date, [])
+      days.get(item.date).push(item)
+    }
     return (
-      '<section><h2>Nächste 90 Tage</h2>' +
-      (days
+      '<section><h2>Offene Termine und nächste 90 Tage</h2>' +
+      ([...days]
         .map(
-          (p) =>
+          ([due, items]) =>
             '<h3>' +
-            date(p.date, { weekday: 'long', day: 'numeric', month: 'long' }) +
+            date(due, { weekday: 'long', day: 'numeric', month: 'long' }) +
             '</h3>' +
-            rows(p.events, true),
+            paymentRows(items, false),
         )
         .join('') || '<p>Keine Termine.</p>') +
       '</section>'
@@ -116,13 +131,18 @@ export function contractPanel() {
           .join(' · '),
       )
     : ''
-  const upcoming = app.active.map((c) => c.next).filter(Boolean)
-  const calendar = upcoming.length
+  const upcoming = payments(app.data, app.today, day(app.today, 90), app.active)
+    .filter((c) => !c.excluded)
+    .map((c) => c.date)
+  const calendar = app.active.some((c) => c.next)
     ? summaryRow(
         'Kalender',
         'calendar',
         'Vertragskalender',
-        'Nächster Termin am ' + date(upcoming.reduce((a, b) => (a < b ? a : b))),
+        !upcoming.length
+          ? 'Nächste 90 Tage'
+          : (upcoming[0] < app.today ? 'Überfällig seit ' : 'Nächster Termin am ') +
+              date(upcoming[0]),
       )
     : ''
   const shown = app.active.filter(

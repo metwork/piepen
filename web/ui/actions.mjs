@@ -25,7 +25,7 @@ import {
 } from './settings.mjs'
 import { app, example, storage } from './state.mjs'
 import { api, loadBank, passkey, save, showLogin, unlock } from './sync.mjs'
-import { clearFilters, edit, inspectPair, openExpenses } from './transactions.mjs'
+import { clearFilters, edit, paymentDialog, inspectPair, openExpenses } from './transactions.mjs'
 
 function changeMonth(step) {
   app.monthOffset = Math.min(0, app.monthOffset + step)
@@ -236,6 +236,7 @@ const actionsWithArgument = {
     app.accountFilter = id
     showTransactions()
   },
+  payment: paymentDialog,
   detail(index) {
     app.detail = app.detail === index ? '' : index
     render()

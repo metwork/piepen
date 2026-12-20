@@ -3,7 +3,8 @@ import {
   available,
   coverage,
   day,
-  expectedIncome,
+  payments,
+  paymentStart,
   forecast,
   month,
   monthlyGroups,
@@ -14,7 +15,7 @@ import {
 import { chart, dayItems } from './chart.mjs'
 import { btn, date, esc, fmt, icon, options, panel, pick, signed } from './dom.mjs'
 import { app } from './state.mjs'
-import { byKind, kindKey, rows } from './transactions.mjs'
+import { byKind, kindKey, rows, paymentRows } from './transactions.mjs'
 
 export function overview() {
   const kinds = new Set(app.data.accounts.map(kindKey))
@@ -78,7 +79,11 @@ export function overview() {
     panel(
       'Anstehende Zahlungen',
       'Kalender',
-      rows(app.active.filter((c) => c.next && c.amount < 0).slice(0, 5), true),
+      paymentRows(
+        payments(app.data, app.today, day(app.today, 90), app.active)
+          .filter((c) => !c.excluded && c.amount < 0)
+          .slice(0, 5),
+      ) || '<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>',
     ) +
     '</div></div>'
   )
@@ -88,7 +93,12 @@ export function statistic() {
   const start = month(app.today, app.monthOffset, 1),
     end = day(month(start, 1), -1)
   const groups = monthlyGroups(app.data.rows, app.active, start, end)
-  const expected = expectedIncome(app.active, app.today, end)
+  const expected =
+    app.monthOffset === 0
+      ? payments(app.data, app.today, end, app.active).filter(
+          (r) => r.amount > 0 && !r.excluded && r.date >= start,
+        )
+      : []
   const income = sum(groups[0]),
     spent = -sum(groups[1]) - sum(groups[2])
   const max = Math.max(income, spent, 1)
@@ -146,7 +156,7 @@ export function statistic() {
         '</h2>' +
         (Number(app.detail) === 0 && expected.length
           ? '<h3 class="dayHead"><span>Erwartet</span></h3>' +
-            rows(expected, true) +
+            paymentRows(expected) +
             '<h3 class="dayHead"><span>Gebucht</span></h3>'
           : '') +
         rows(groups[app.detail]) +
@@ -159,7 +169,7 @@ export function statistic() {
 export function projection() {
   const data = projected(app.data, app.scope)
   if (data === app.data) app.scope = ''
-  const result = forecast(data, app.today, app.horizon, app.mode)
+  const result = forecast(data, app.today, app.horizon, app.mode, paymentStart(app.data, app.today))
   const { points, days, spread } = result
   const { low, first } = coverage(data.balance, points)
   const label = first
@@ -230,7 +240,9 @@ export function projection() {
     fmt(points.at(-1).balance) +
     '</div>' +
     '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' +
-    (salary ? '<span>Gehalt am ' + date(salary.date) + '</span>' : '') +
+    (salary
+      ? '<span>Gehalt am ' + date(salary.events.find((e) => e.salary).date) + '</span>'
+      : '') +
     '</div>' +
     chart(app.horizon, true, data, result) +
     '<div class="cover"><b>' +
@@ -247,15 +259,15 @@ export function projection() {
     '. ' +
     explanation +
     ' Interne Umbuchungen sind nicht eingeplant.</p></section>' +
+    (points[0].events.some((r) => r.date <= app.today)
+      ? '<p>Der erste Prognosetag enthält auch überfällige und heute fällige Zahlungen.</p>'
+      : '') +
     '<section><h2>Zahlungskalender</h2><p>Tippe auf einen Tag für die Einzelposten. Rechts steht der erwartete Tagesendsaldo.</p>' +
     controls +
     calendar +
     '</section>' +
     '<section><h2>Regelmäßige Buchungen</h2>' +
-    rows(
-      points.flatMap((p) => p.events),
-      true,
-    ) +
+    (paymentRows(points.flatMap((p) => p.events)) || '<p>Keine Termine.</p>') +
     '</section>' +
     (!app.scope ? reviewPanel() : '')
   )
@@ -381,8 +393,54 @@ function summary(expanded = false) {
         '%"></i></span>'
       : '<small>' + missing + '</small>')
   if (!expanded) return btn('goto-Statistik', content, 'summaryCard')
-  const line = (label, amount) =>
-    '<div class="flex periodLine"><span>' + label + '</span><b>' + fmt(amount || 0) + '</b></div>'
+  const line = (label, items, planned = false) => {
+    const total = '<span>' + label + '</span><b>' + fmt(sum(items)) + '</b>'
+    if (!items.length) return '<div class="periodEmpty">' + total + '</div>'
+    return (
+      '<details class="periodBreakdown"><summary>' +
+      total +
+      icon('down') +
+      '</summary>' +
+      (planned ? paymentRows(items) : rows(items)) +
+      '</details>'
+    )
+  }
+  const breakdown = v
+    ? [
+        line(
+          'Gebuchte Einnahmen',
+          v.booked.filter((r) => r.amount > 0),
+        ),
+        line(
+          'Erwartete Einnahmen',
+          v.expected.filter((r) => r.amount > 0 && !r.overdue),
+          true,
+        ),
+        ...(v.expected.some((r) => r.amount > 0 && r.overdue)
+          ? [
+              line(
+                'Überfällige Einnahmen',
+                v.expected.filter((r) => r.amount > 0 && r.overdue),
+                true,
+              ),
+            ]
+          : []),
+        line(
+          'Gebuchte Ausgaben',
+          v.booked.filter((r) => r.amount < 0),
+        ),
+        line(
+          'Ausstehende Abbuchungen',
+          v.expected.filter((r) => r.amount < 0 && !r.overdue),
+          true,
+        ),
+        line(
+          'Überfällige Abbuchungen',
+          v.expected.filter((r) => r.amount < 0 && r.overdue),
+          true,
+        ),
+      ].join('')
+    : ''
   return (
     '<section><h2>' +
     title +
@@ -398,21 +456,19 @@ function summary(expanded = false) {
             : ' · Gehalt ausstehend'
           : '') +
         '</p>' +
-        line('Gebuchte Einnahmen', v.income) +
-        line('Gebuchte Ausgaben', -v.spent) +
-        line('Erwartete Einnahmen', v.incoming) +
-        line('Erwartete Abbuchungen', -v.fixed) +
-        (v.expected.length
-          ? '<details class="expected"><summary>Erwartete Zahlungen (' +
-            v.expected.length +
-            ')</summary>' +
-            v.expected.map((r) => line(esc(r.name) + ' · ' + date(r.date), r.amount)).join('') +
-            '</details>'
-          : '') +
-        line('Alltag (geschätzt)', -v.variable) +
+        breakdown +
         '<div class="flex net">Verfügbar<strong>' +
         fmt(v.free) +
-        '</strong></div>'
+        '</strong></div>' +
+        (v.excluded.length
+          ? '<details class="periodBreakdown"><summary><span>Ausgeschlossene Termine</span><b>' +
+            v.excluded.length +
+            '</b>' +
+            icon('down') +
+            '</summary>' +
+            paymentRows(v.excluded) +
+            '</details>'
+          : '')
       : '<p>' + missing + '</p>') +
     btn('settings', 'Zeitraum ändern', 'link') +
     '</section>'

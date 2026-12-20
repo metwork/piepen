@@ -48,7 +48,9 @@ Choose the period in settings.
 - **Calendar month** starts on the first day of the current month and ends on the last.
 - **Pay cycle** starts on the last booked payday and ends the day before the next expected salary. Without an established series, Piepen estimates the next payday one month after the deposit. If the salary is late, the period only resets when it arrives.
 
-Statistics adds booked and expected income, then subtracts booked expenses, expected debits and estimated everyday spending. Expand expected payments to see the individual amounts and dates. Outstanding payments due today count. Everyday estimates start tomorrow. The next salary belongs to the next pay cycle. Earlier balances and internal transfers are excluded.
+Available income is booked income plus unpaid recurring credits minus posted spending and unpaid recurring debits. It excludes estimated everyday spending, internal transfers and opening balances. The next salary belongs to the next pay cycle. Expand any nonempty subtotal to inspect booked transactions or individual scheduled payments.
+
+Unpaid dates remain overdue within the current period. The calendar retains each due date. The first future balance in the forecast includes payments already due. Select an occurrence to exclude just that date or restore it in the calendar or the excluded payments list. This does not cancel the contract or hide an actual booking. For a manually scheduled contract the posting must match the account, counterparty and direction, from four days before the due date until the next early payment window.
 
 The estimate covers all accounts and can be negative. An individual checking account may have less money available. The separate monthly result includes only booked transactions for that calendar month and shows transfers separately.
 
@@ -67,7 +69,7 @@ The optional end date is the **last day a payment may be due**. Set a past or fu
 Forecast all accounts or one account for 30, 60 or 90 days. Piepen identifies the lowest balance and the first day below zero. Future internal transfers are excluded. Explore the chart by touch, mouse, arrow keys, Home or End. Open a day in the weekly calendar for itemized payments. Red and green mark recurring debits and credits. A purple ring marks the lowest daily balance. The chart nets payments on the same day.
 
 - **Fixed** uses recurring payments on their expected dates.
-- **Realistic** also estimates everyday expenses by category. The overview and available income use this model.
+- **Realistic** also estimates everyday expenses by category. The overview chart uses this model.
 - **Cautious** raises everyday estimates by 15–60% according to weekly variation, with a 45% fallback for limited history. The shaded range illustrates higher and lower spending scenarios. It does not represent a probability.
 
 The model uses up to 90 days of history. After six weeks, recent spending receives greater weight with a 45-day half-life. Four similar purchase dates spaced 7 or 14 days apart can establish a pattern. Otherwise, at least four spending days and four weeks of history allow weekday weighting. Three salary deposits and eight weeks of history allow adjustments for the week after payday.

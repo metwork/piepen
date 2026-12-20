@@ -8,6 +8,8 @@ import {
   expenseGroups,
   learn,
   parentOf,
+  payments,
+  setPaymentExcluded,
   sum,
 } from '../../shared/engine.mjs'
 import { findShop } from '../../shared/merchants.mjs'
@@ -357,4 +359,73 @@ export function edit(i) {
       $('#cat').value = proposal
       dialog.querySelector('form').requestSubmit()
     }
+}
+
+// A skipped occurrence is reversible and never edits the underlying contract.
+export function paymentRows(items, showDate = true) {
+  return items
+    .map((r) => {
+      const index = app.active.findIndex((c) => c.id === r.id)
+      const status = r.excluded
+        ? 'Ausgeschlossen'
+        : r.overdue
+          ? 'Überfällig'
+          : r.date === app.today
+            ? 'Heute fällig'
+            : 'Ausstehend'
+      return (
+        '<div class="paymentItem">' +
+        btn(
+          'payment-' + index + '-' + r.date,
+          shopLine(r) +
+            '<small class="' +
+            (r.overdue && !r.excluded ? 'latePayment' : '') +
+            '">' +
+            status +
+            (showDate ? ' · ' + date(r.date) : '') +
+            '</small></span><b class="' +
+            (r.amount > 0 ? 'green' : '') +
+            '">' +
+            (app.hidden ? fmt(0) : signed(r.amount)) +
+            '</b>' +
+            icon('right'),
+          'row paymentLink',
+        ) +
+        '</div>'
+      )
+    })
+    .join('')
+}
+export function paymentDialog(arg) {
+  const split = arg.indexOf('-'),
+    index = Number(arg.slice(0, split)),
+    due = arg.slice(split + 1)
+  const c = app.active[index]
+  if (!c) return
+  const event = payments(app.data, app.today, due, [c]).find((r) => r.date === due)
+  if (!event) return
+  const action = event.excluded ? 'Wieder berücksichtigen' : 'Nur diesen Termin ausschließen'
+  modal(
+    event.excluded
+      ? 'Ausgeschlossene Zahlung'
+      : event.overdue
+        ? 'Überfällige Zahlung'
+        : 'Erwartete Zahlung',
+    '<div class="flex paymentHeading"><b>' +
+      esc(c.name) +
+      '</b><strong>' +
+      fmt(c.amount) +
+      '</strong></div><p>' +
+      date(due, { dateStyle: 'long' }) +
+      ' · ' +
+      esc(account(c.account).name) +
+      '</p>' +
+      btn('plan-' + index, icon('Verträge') + 'Vertrag bearbeiten') +
+      '<p>Die Änderung gilt nur für diesen Termin in der Verfügbarkeitsrechnung, der Prognose und dem Vertragskalender. Gebuchte Umsätze bleiben erhalten.</p>',
+    () => {
+      setPaymentExcluded(app.data, event, !event.excluded)
+      return save(event.excluded ? 'Termin wieder berücksichtigt' : 'Termin ausgeschlossen')
+    },
+    action,
+  )
 }

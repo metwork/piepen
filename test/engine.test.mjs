@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   dayGroups,
+  payments,
+  setPaymentExcluded,
   categoryInfo,
   contracts,
   forecast,
@@ -704,4 +706,103 @@ test('Expected income lists only outstanding income until the end of the month',
   assert.deepEqual(names('2026-04-20', '2026-03-31'), [])
   state.rows.push(row('Gehalt Muster', 300000, '2026-04-27'))
   assert.deepEqual(names('2026-04-28', '2026-04-30'), [])
+})
+
+test('Late debits and credits stay in all views and settle exactly once', () => {
+  for (const manual of [true, false]) {
+    const state = planState()
+    state.availableUntil = 'month'
+    const row = (name, date, amount) => ({ name, date, amount, account: 'one' })
+    state.rows = [row('Bonus', '2026-03-01', 200000), row('Markt', '2026-03-05', -3000)]
+    for (const [name, amount] of [
+      ['Strom', -10000],
+      ['Mieter', 40000],
+    ]) {
+      if (manual)
+        setContract(state, null, { ...manualBill, name, title: name, start: '2026-01-20', amount })
+      else for (const m of ['01', '02']) state.rows.push(row(name, '2026-' + m + '-20', amount))
+    }
+    for (const date of ['2026-03-19', '2026-03-20', '2026-03-21', '2026-03-29']) {
+      const v = available(state, date)
+      assert.equal(v.free, 227000)
+      assert.equal(v.fixed, 10000)
+      assert.equal(v.incoming, 40000)
+      assert.equal(v.expected.length, 2)
+      assert.equal(
+        v.expected.every((e) => e.overdue),
+        date > '2026-03-20',
+      )
+      const calendar = payments(state, date, '2026-03-31')
+      assert.deepEqual(v.expected, calendar)
+      const points = forecast(state, date, 2, 'fixed').points
+      assert.equal(points[0].balance, state.balance + 30000)
+      assert.deepEqual(
+        points.flatMap((p) => p.events),
+        calendar,
+      )
+    }
+    state.rows.push(row('Strom', '2026-03-29', -10000), row('Mieter', '2026-03-30', 40000))
+    const settled = available(state, '2026-03-30')
+    assert.equal(settled.expected.length, 0)
+    assert.equal(settled.free, 227000)
+    assert.equal(settled.booked.length, 4)
+  }
+})
+test('Skipping a single payment is reversible and does not change posted rows or later dates', () => {
+  const state = planState()
+  state.availableUntil = 'month'
+  setContract(state, null, { ...manualBill, start: '2026-01-10' })
+  const date = '2026-03-20'
+  const event = available(state, date).expected[0]
+  setPaymentExcluded(state, event, true)
+  const after = JSON.parse(JSON.stringify(state))
+  assert.equal(available(after, date).free, 0)
+  assert.equal(available(after, date).excluded.length, 1)
+  assert.deepEqual(
+    forecast(after, date, 30, 'fixed').points.flatMap((p) => p.events.map((e) => e.date)),
+    ['2026-04-10'],
+  )
+  assert.equal(available(after, '2026-04-01').free, -1000)
+  setPaymentExcluded(after, event, false)
+  assert.equal(available(after, date).free, -1000)
+  after.rows.push({ name: 'Dienst', date: '2026-03-17', amount: -1000, account: 'one' })
+  setPaymentExcluded(after, event, true)
+  assert.equal(available(after, date).free, -1000)
+  assert.equal(available(after, date).excluded.length, 0)
+})
+test('Pay periods retain earlier unpaid dates across month boundaries but exclude payday', () => {
+  const state = planState()
+  state.availableUntil = 'salary'
+  state.rows = ['2026-01-25', '2026-02-25'].map((date) => ({
+    date,
+    name: 'Gehalt',
+    amount: 200000,
+    account: 'one',
+  }))
+  setContract(state, null, { ...manualBill, start: '2026-02-28' })
+  setContract(state, null, { ...manualBill, start: '2026-03-25', name: 'Next' })
+  const v = available(state, '2026-03-15')
+  assert.deepEqual(
+    v.expected.map((e) => e.date),
+    ['2026-02-28'],
+  )
+  assert.equal(v.free, 199000)
+  assert.equal(available(state, '2026-03-25').free, 199000)
+  state.rows.push({ date: '2026-03-26', name: 'Gehalt', amount: 200000, account: 'one' })
+  // The March deposit moved payday to the 26th. The April 25 debit now fits.
+  const next = available(state, '2026-03-26')
+  assert.equal(next.date, '2026-04-26')
+  assert.deepEqual(
+    next.expected.map((e) => e.date),
+    ['2026-03-28', '2026-04-25'],
+  )
+})
+test('Posted everyday spending counts once without deducting forecast estimates', () => {
+  const state = planState()
+  state.availableUntil = 'month'
+  state.rows = [{ name: 'Markt', amount: -2500, date: '2026-03-01', account: 'one' }]
+  assert.ok(forecast(state, today, 20).daily < 0)
+  assert.equal(available(state, today).free, -2500)
+  setContract(state, null, { ...manualBill, start: '2026-03-08', end: '2026-03-12' })
+  assert.equal(available(state, '2026-03-13').expected.length, 0)
 })

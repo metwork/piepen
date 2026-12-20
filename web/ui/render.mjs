@@ -1,4 +1,4 @@
-import { contracts, prepare } from '../../shared/engine.mjs'
+import { paymentContracts, prepare } from '../../shared/engine.mjs'
 import { accountsPage, syncAction } from './accounts.mjs'
 import { analysisTabs, overview, projection, statistic } from './analysis.mjs'
 import { categoryField } from './category-picker.mjs'
@@ -33,7 +33,7 @@ export function render(motion = '') {
   prepare(app.data)
   app.page = pages.find((t) => t.toLowerCase() === decodeURI(location.hash.slice(1))) || pages[0]
   app.data.rows.sort((a, b) => b.date.localeCompare(a.date))
-  app.active = contracts(app.data, app.today, { includeEnded: true, includeToday: true })
+  app.active = paymentContracts(app.data, app.today)
   if (previous !== app.page) motion = 'page'
   if (app.page !== 'Buchungen' && app.expenseSelection) clearFilters()
   $('main').dataset.motion = motion

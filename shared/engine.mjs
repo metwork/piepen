@@ -446,8 +446,12 @@ function upcoming(start, today, interval) {
   const date = month(start, offset)
   return date > today ? date : month(start, offset + interval)
 }
-export function contracts(s, today, { includeEnded = false, includeToday = false } = {}) {
-  const cutoff = includeToday ? day(today, -1) : today
+export function contracts(
+  s,
+  today,
+  { includeEnded = false, includeToday = false, retainFrom = null } = {},
+) {
+  const cutoff = retainFrom ? day(retainFrom, -1) : includeToday ? day(today, -1) : today
   const groups = new Map()
   for (const r of s.rows) {
     if (r.transfer || r.date > today) continue
@@ -510,16 +514,21 @@ export function contracts(s, today, { includeEnded = false, includeToday = false
     let nominal = scheduled
       ? upcoming(plan.start, cutoff, interval)
       : month(last.date, interval, dom)
-    if (scheduled && rows.some((r) => Math.abs(distance(r.date, nominal)) <= 4))
-      nominal = month(nominal, interval, dom)
+    if (scheduled) {
+      while (nominal <= day(today, 4)) {
+        const following = month(nominal, interval, dom)
+        if (!rows.some((r) => r.date >= day(nominal, -4) && r.date < day(following, -4))) break
+        nominal = following
+      }
+    }
     let next = day(nominal, shift)
-    if (!manual && day(next, 5) < today) continue
+    if (!manual && day(next, 5) < (retainFrom || today)) continue
     while (next <= cutoff) {
       nominal = month(nominal, interval, dom)
       next = day(nominal, shift)
     }
     const end = validStart(plan.end) ? plan.end : null
-    if (end && next > end) {
+    if (end && (next > end || (retainFrom && end < today))) {
       if (!includeEnded) continue
       next = null
     }
@@ -686,9 +695,61 @@ function dailyProfile(s, today, recent, fixed, days, active) {
   }
   return { costs, spread }
 }
-export function forecast(s, today, n, mode = 'real') {
+// The same period boundary applies to the calendar and account-specific forecasts.
+export function paymentStart(s, today) {
+  return incomePeriod(s, today)?.start || month(today, 0, 1)
+}
+export function paymentContracts(s, today, start = paymentStart(s, today)) {
+  return contracts(s, today, { includeEnded: true, includeToday: true, retainFrom: start })
+}
+export function paymentKey(c, date = c.next) {
+  return JSON.stringify([c.id, date])
+}
+export function setPaymentExcluded(s, c, excluded) {
+  const keys = new Set(s.excludedPayments || [])
+  if (excluded) keys.add(paymentKey(c))
+  else keys.delete(paymentKey(c))
+  s.excludedPayments = [...keys]
+}
+// Expand each series without modifying the contract objects used by the editor.
+export function payments(s, today, end, series = paymentContracts(s, today)) {
+  const excluded = new Set(s.excludedPayments || [])
+  const events = []
+  for (const c of series) {
+    let { next, nominal } = c
+    while (next && next <= end && (!c.end || next <= c.end)) {
+      const following = month(nominal, c.interval, c.dom)
+      // Manual due dates are anchored to the plan. A late posting settles the
+      // occurrence until the next early-payment window opens.
+      const paid =
+        s.plans?.[c.id]?.source &&
+        c.rows.some((r) => r.date >= day(next, -4) && r.date < day(following, -4))
+      if (!paid)
+        events.push({
+          ...c,
+          nominal,
+          next,
+          date: next,
+          salary: c.amount > 0 && category(c, s) === 'Gehalt',
+          overdue: next < today,
+          excluded: excluded.has(paymentKey(c, next)),
+        })
+      nominal = following
+      next = day(nominal, c.shift)
+    }
+  }
+  return events.sort((a, b) => a.date.localeCompare(b.date))
+}
+export function forecast(s, today, n, mode = 'real', startOfPeriod = paymentStart(s, today)) {
   // Keep historical contract charges out of estimated daily spending even after cancellation.
-  const series = contracts(s, today, { includeEnded: true })
+  const series = paymentContracts(s, today, startOfPeriod)
+  const schedule = new Map()
+  for (const event of payments(s, today, day(today, n), series)) {
+    if (event.excluded) continue
+    const bucket = event.date <= today ? day(today, 1) : event.date
+    if (!schedule.has(bucket)) schedule.set(bucket, [])
+    schedule.get(bucket).push(event)
+  }
   const active = series.filter((c) => c.next)
   const fixed = new Set(series.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end)))
   const start = day(today, -89)
@@ -703,13 +764,9 @@ export function forecast(s, today, n, mode = 'real') {
     total = 0
   const points = []
   for (let i = 1; i <= n; i++) {
-    const date = day(today, i),
-      due = active.filter((c) => c.next === date && (!c.end || date <= c.end))
-    const events = due.map((c) => ({
-      ...c,
-      date,
-      salary: c.amount > 0 && category(c, s) === 'Gehalt',
-    }))
+    const date = day(today, i)
+    // The first projected balance includes unpaid amounts already due.
+    const events = schedule.get(date) || []
     const items = mode === 'fixed' ? [] : costs(date)
     const estimates = items
       .map(({ name, value }) => ({
@@ -724,10 +781,6 @@ export function forecast(s, today, n, mode = 'real') {
     low += known - items.reduce((v, r) => v + Math.round(r.value * (1 + spread)), 0)
     high += known - items.reduce((v, r) => v + Math.round(r.value * (1 - spread)), 0)
     points.push({ date, balance, events, estimates, variable, low, high })
-    for (const c of due) {
-      c.nominal = month(c.nominal, c.interval, c.dom)
-      c.next = day(c.nominal, c.shift)
-    }
   }
   return { points, daily: Math.round(total / n), days, spread }
 }
@@ -784,16 +837,12 @@ export function available(s, today) {
   const income = sum(booked.filter((r) => r.amount > 0))
   const spent = 0 - sum(booked.filter((r) => r.amount < 0))
   const days = Math.max(0, distance(date, today))
-  const points = days > 1 ? forecast(s, today, days - 1).points : []
-  const dueToday = days
-    ? contracts(s, today, { includeToday: true })
-        .filter((c) => c.next === today)
-        .map((c) => ({ ...c, date: today }))
-    : []
-  const expected = [...dueToday, ...points.flatMap((p) => p.events)]
+  const scheduled = payments(s, today, day(date, -1), paymentContracts(s, today, start))
+  const expected = scheduled.filter((r) => !r.excluded)
+  const excluded = scheduled.filter((r) => r.excluded)
   const incoming = sum(expected.filter((r) => r.amount > 0))
   const fixed = 0 - sum(expected.filter((r) => r.amount < 0))
-  const variable = 0 - points.reduce((v, p) => v + p.variable, 0)
+
   return {
     start,
     date,
@@ -803,8 +852,9 @@ export function available(s, today) {
     expected,
     incoming,
     fixed,
-    variable,
-    free: income + incoming - spent - fixed - variable,
+    booked,
+    excluded,
+    free: income + incoming - spent - fixed,
   }
 }
 export function review(s, today) {

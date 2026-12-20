@@ -2448,3 +2448,91 @@ label .catPick > button {
     background: var(--raised);
   }
 }
+
+.periodBreakdown summary,
+.periodEmpty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 0;
+  font-size: 15px;
+}
+.periodBreakdown summary {
+  cursor: pointer;
+  list-style: none;
+}
+.periodBreakdown summary::-webkit-details-marker {
+  display: none;
+}
+.periodBreakdown summary span,
+.periodEmpty span {
+  flex: 1;
+}
+.periodBreakdown summary b,
+.periodEmpty b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.periodBreakdown summary svg {
+  color: var(--accent);
+  flex: none;
+}
+.periodBreakdown[open] summary svg {
+  transform: rotate(180deg);
+}
+.periodBreakdown[open] summary {
+  color: var(--accent);
+}
+.periodEmpty {
+  color: var(--dim);
+  padding-right: 28px;
+}
+.periodBreakdown,
+.periodEmpty,
+.paymentItem + .paymentItem {
+  border-top: 1px solid var(--border);
+}
+.periodBreakdown .row {
+  height: 60px;
+}
+.paymentLink > svg {
+  margin: 0;
+  flex: none;
+  color: var(--accent);
+}
+.paymentLink small.latePayment {
+  color: var(--rise);
+  font-weight: 600;
+}
+.paymentLink small {
+  white-space: normal;
+}
+.periodBreakdown + .net,
+.periodEmpty + .net {
+  padding-bottom: 10px;
+}
+@media (max-width: 500px) {
+  .periodBreakdown summary,
+  .periodEmpty {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .periodEmpty {
+    padding-right: 24px;
+  }
+  .periodBreakdown .row {
+    gap: 6px;
+  }
+  .paymentLink .logo {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+.paymentHeading {
+  gap: 12px;
+}
+.paymentHeading strong {
+  white-space: nowrap;
+}
