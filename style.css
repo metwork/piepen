@@ -325,6 +325,7 @@ aside{gap:4px}
 .summaryCard small{color:#d7e6dc}
 .meter,.meter i{height:5px;display:block;border-radius:10px;background:#ffffff25}
 .meter i{background:#ffcb54}
+.meter.deficit{background:#ff605c}
 .homeGrid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 .homeGrid>div{min-width:0}
 .homeGrid section+section,.accounts+.accounts,.totals{margin-top:20px}

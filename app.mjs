@@ -526,7 +526,7 @@ function summary(expanded=false){
  const remaining=!v?'Zeitraum wählen':!v.days?'Gehalt ausstehend':v.days+' '+(v.days===1?'Tag':'Tage')+' bis '+until
  const content='<span class="flex"><b>Statistik</b><span>'+remaining+icon('right')+'</span></span>'+
  '<span class="freeValue"><strong>'+(v?fmt(v.free):'–')+'</strong> Verfügbare Einnahmen</span>'+
- (v?'<span class="meter"><i style="width:'+(hidden||!totalIncome?0:Math.max(0,v.free/totalIncome*100))+'%"></i></span>':'<small>'+missing+'</small>')
+ (v?'<span class="meter'+(!hidden&&v.free<0?' deficit':'')+'"><i style="width:'+(hidden||!totalIncome?0:Math.max(0,v.free/totalIncome*100))+'%"></i></span>':'<small>'+missing+'</small>')
  if(!expanded)return btn('goto-Statistik',content,'summaryCard')
  const line=(label,amount)=>'<div class="flex periodLine"><span>'+label+'</span><b>'+fmt(amount||0)+'</b></div>'
  return '<section><h2>Verfügbare Einnahmen</h2>'+(v?
