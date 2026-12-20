@@ -521,7 +521,7 @@ export function bankSettings() {
       '<label>Zeitraum zum Nachladen' +
       pick('backfillRange', { max: 'So weit wie möglich', ...historyRanges }, 'max') +
       '</label>' +
-      '<p id="oldest"></p><p>Einmaliger Abruf für dieses Konto. Bei „So weit wie möglich“ sucht Enable Banking den längsten Zeitraum, den die Bank anbietet. Der gespeicherte Standard bleibt unverändert.</p>' +
+      '<p id="oldest"></p><p id="reach"></p><p>Einmaliger Abruf für dieses Konto. Bei „So weit wie möglich“ sucht Enable Banking den längsten Zeitraum, den die Bank anbietet. Der gespeicherte Standard bleibt unverändert.</p>' +
       btn('backfill', 'Historische Buchungen nachladen') +
       '<p id="historyResult" aria-live="polite"></p>'
     : '<p>' +
@@ -582,37 +582,54 @@ export function bankSettings() {
   if (!accountSelect) return
   const medium = (d) => date(d, { dateStyle: 'medium' })
   // How far back the bank went in the last one-time import of this account.
-  function bankReach(history) {
+  // What the last one-time import showed about the bank's limit. The earliest stored
+  // booking matters: a bank may give a long history right after the authorization and
+  // only the last 90 days later on.
+  function bankReach(history, stored) {
     if (!history?.checked) return ''
-    const checked = ' (Abruf vom ' + medium(history.checked.slice(0, 10)) + ')'
-    if (!history.delivered)
-      return 'Die Bank hat beim letzten Nachladen keine Buchungen geliefert' + checked + '.'
-    if (!history.requested)
-      return 'Die Bank liefert Umsätze ab ' + medium(history.delivered) + checked + '.'
-    // A few days of slack: the first booking rarely falls exactly on the requested date.
-    return history.delivered > day(history.requested, 7)
-      ? 'Angefragt ab ' +
-          medium(history.requested) +
-          ', die Bank lieferte aber erst ab ' +
+    const when = medium(history.checked.slice(0, 10))
+    if (!history.delivered) return 'Beim letzten Nachladen am ' + when + ' kamen keine Buchungen.'
+    const short = history.delivered >= day(history.checked.slice(0, 10), -95)
+    if (stored && stored < day(history.delivered, -7))
+      return (
+        'Beim letzten Nachladen am ' +
+        when +
+        ' gab die Bank nur Umsätze ab ' +
+        medium(history.delivered) +
+        ' heraus, also weniger als schon gespeichert.' +
+        (short
+          ? ' Viele Banken liefern ältere Umsätze nur kurz nach einer neuen Freigabe. Verbinde die Bank dazu neu und lade direkt danach nach.'
+          : '')
+      )
+    if (history.requested && history.delivered > day(history.requested, 7))
+      return (
+        'Beim letzten Nachladen am ' +
+        when +
+        ' war ab ' +
+        medium(history.requested) +
+        ' angefragt, die Bank lieferte aber erst ab ' +
+        medium(history.delivered) +
+        '.'
+      )
+    return history.requested
+      ? 'Beim letzten Nachladen am ' + when + ' lieferte die Bank den ganzen angefragten Zeitraum.'
+      : 'Beim letzten Nachladen am ' +
+          when +
+          ' lieferte die Bank Umsätze ab ' +
           medium(history.delivered) +
-          checked +
-          '.'
-      : 'Die Bank lieferte den ganzen angefragten Zeitraum ab ' +
-          medium(history.requested) +
-          checked +
           '.'
   }
+  const storedFrom = () =>
+    app.demo ? null : app.data.rows.findLast((r) => r.account === accountSelect.value)?.date
+  const reachOf = () =>
+    app.links.flatMap((link) => link.accounts || []).find((a) => a.id === accountSelect.value)
+      ?.history
   function showEarliest() {
-    const oldest = app.demo
-      ? null
-      : app.data.rows.findLast((r) => r.account === accountSelect.value)
-    const history = app.links
-      .flatMap((link) => link.accounts || [])
-      .find((a) => a.id === accountSelect.value)?.history
-    form.querySelector('#oldest').textContent =
-      (oldest
-        ? 'Älteste gespeicherte Buchung · ' + medium(oldest.date)
-        : 'Noch keine Buchungen gespeichert.') + (history ? ' ' + bankReach(history) : '')
+    const oldest = storedFrom()
+    form.querySelector('#oldest').textContent = oldest
+      ? 'Älteste gespeicherte Buchung: ' + medium(oldest)
+      : 'Noch keine Buchungen gespeichert.'
+    form.querySelector('#reach').textContent = bankReach(reachOf(), oldest)
     hint.textContent = ''
   }
   showEarliest()
@@ -630,12 +647,11 @@ export function bankSettings() {
       if (!result || !app.token) return
       showEarliest()
       hint.textContent =
-        (result.added === 0
+        result.added === 0
           ? 'Keine neuen Buchungen geliefert.'
           : result.added === 1
             ? 'Eine neue Buchung übernommen.'
-            : result.added + ' neue Buchungen übernommen.') +
-        (result.history ? ' ' + bankReach(result.history) : '')
+            : result.added + ' neue Buchungen übernommen.'
     })
 }
 
