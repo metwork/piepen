@@ -152,6 +152,10 @@ export async function loadBank(path = 'state', args = {}, quiet = false) {
   }
 }
 
+// Own devices stay signed in. Untick it on a shared computer.
+const remember =
+  '<label class="check"><input type="checkbox" name="remember" checked>Auf diesem Gerät 90 Tage angemeldet bleiben</label>'
+
 export function showLogin() {
   app.page = undefined
   app.locked = true
@@ -174,12 +178,49 @@ export function showLogin() {
     '<section class="signin"><img width="80" src="' +
     $('header img').src +
     '" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>' +
-    (app.hasPasskey ? btn('signin', 'Mit Passkey anmelden', 'primary') : '') +
+    (app.passwordSet
+      ? '<form class="signinForm">' +
+        field(
+          'Passwort',
+          'password',
+          '',
+          'type="password" required autofocus autocomplete="current-password"',
+        ) +
+        (app.totp
+          ? field(
+              'Code aus der App',
+              'totp',
+              '',
+              'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"',
+            )
+          : '') +
+        remember +
+        '<div role="alert"></div><button class="primary">Anmelden</button></form>'
+      : '') +
+    (app.hasPasskey ? btn('signin', 'Mit Passkey anmelden') : '') +
     (app.codeLogin === false
-      ? '<p>Die Anmeldung mit Zugangscode ist abgeschaltet.</p>'
-      : btn('unlock', 'Mit Zugangscode anmelden', app.hasPasskey ? '' : 'primary') +
-        '<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach in den Einstellungen hinzufügen.</p>') +
+      ? ''
+      : btn('unlock', 'Mit Zugangscode anmelden', app.passwordSet ? 'link' : 'primary') +
+        (app.passwordSet
+          ? ''
+          : '<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Danach legst du in den Einstellungen unter „Anmeldung & Geräte“ ein Passwort fest.</p>')) +
     '</section>'
+  const form = $('.signinForm')
+  if (form)
+    form.onsubmit = async (e) => {
+      e.preventDefault()
+      const f = Object.fromEntries(new FormData(form))
+      try {
+        await api('password-login', {
+          password: f.password,
+          totp: f.totp,
+          remember: f.remember === 'on',
+        })
+        await signedIn()
+      } catch (error) {
+        form.querySelector('[role=alert]').textContent = error.message
+      }
+    }
 }
 
 export async function signedIn() {
@@ -201,10 +242,10 @@ export function unlock() {
       'Server-Zugangscode',
       'code',
       '',
-      'type="password" required autocomplete="current-password"',
-    ),
+      'type="password" required autofocus autocomplete="current-password"',
+    ) + remember,
     async (f) => {
-      await api('login', { code: f.code })
+      await api('login', { code: f.code, remember: f.remember === 'on' })
       await signedIn()
     },
     'Anmelden',

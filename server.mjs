@@ -105,13 +105,25 @@ const failure = (error, status) => new Reply({ error }, status)
 const accessActions = new Set([
   'session',
   'login',
+  'password-login',
   'logout',
   'register-options',
   'register-finish',
   'authenticate-options',
   'authenticate-finish',
 ])
-const signedInAccess = new Set(['passkeys', 'remove-passkey', 'logout-all', 'code-login'])
+const signedInAccess = new Set([
+  'passkeys',
+  'remove-passkey',
+  'logout-all',
+  'code-login',
+  'devices',
+  'remove-device',
+  'set-password',
+  'totp-setup',
+  'totp-enable',
+  'totp-disable',
+])
 const bankActions = new Set(['banks', 'connect', 'disconnect', 'sync', 'status'])
 const validRange = (range) => typeof range === 'string' && Object.hasOwn(historyRanges, range)
 const backfillErrors = {

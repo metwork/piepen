@@ -200,7 +200,9 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     if (auto && existsSync(path)) return
     // Sign-ins stay on this server. A restored copy starts signed out.
     const records = db
-      .prepare("SELECT name,version,payload FROM records WHERE name <> 'sessions'")
+      .prepare(
+        "SELECT name,version,payload FROM records WHERE name NOT IN ('sessions', 'totpPending')",
+      )
       .all()
       .map((r) => [r.name, r.version, unseal(r.name, r.payload)])
     const bytes = seal('backup-v1', { format: 1, records })

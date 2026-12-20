@@ -88,6 +88,8 @@ async function startup() {
     const result = await api('session')
     app.hasPasskey = result.passkeys > 0
     app.codeLogin = result.codeLogin !== false
+    app.passwordSet = !!result.password
+    app.totp = !!result.totp
     app.managed = result.managed
     if (!app.managed) {
       render()

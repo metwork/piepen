@@ -7,10 +7,22 @@ import {
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { generateVAPIDKeys, sendNotification } from 'web-push'
 import { logError } from './log.mjs'
+import {
+  checkTotp,
+  hashPassword,
+  newTotpSecret,
+  otpauthUri,
+  qrSvg,
+  passwordLength,
+  validPassword,
+  verifyPassword,
+} from './credentials.mjs'
 const random = () => randomBytes(32).toString('base64url')
 const digest = (v) => createHash('sha256').update(v).digest('base64url')
-const sessionLength = 12 * 3600000
-// Rejected codes before each further attempt waits, doubling up to the limit.
+const hour = 3600000
+const sessionLength = 12 * hour,
+  rememberedLength = 90 * 24 * hour
+// Rejected attempts before each further attempt waits, doubling up to the limit.
 const freeAttempts = 5,
   maxDelay = 15 * 60000
 // An error the server reports with its own status and message.
@@ -20,12 +32,41 @@ export class AccessError extends Error {
     this.status = status
   }
 }
+// A short name for the device list, derived from the browser's user agent.
+export function deviceName(agent = '') {
+  const browser =
+    [
+      ['Edge', /Edg\//],
+      ['Firefox', /Firefox\//],
+      ['Chrome', /Chrome\//],
+      ['Safari', /Safari\//],
+    ].find(([, re]) => re.test(agent))?.[0] || 'Browser'
+  const system =
+    [
+      ['iPhone', /iPhone/],
+      ['iPad', /iPad/],
+      ['Android', /Android/],
+      ['Windows', /Windows/],
+      ['Mac', /Macintosh/],
+      ['Linux', /Linux/],
+    ].find(([, re]) => re.test(agent))?.[0] || ''
+  return system ? browser + ' · ' + system : browser
+}
 export function access(db, origin, code, now = Date.now) {
   const rpID = new URL(origin).hostname
   const used = new Map()
   // Sessions survive restarts. Only hashes are stored, so the database alone cannot sign in.
-  const sessions = new Map(db.read('sessions', []).filter(([, until]) => until > now()))
-  const persist = () => db.put('sessions', [...sessions])
+  const sessions = new Map(
+    db
+      .read('sessions', [])
+      .map(([id, s]) => [id, typeof s === 'number' ? { until: s } : s])
+      .filter(([, s]) => s.until > now()),
+  )
+  let saved = now()
+  const persist = () => {
+    saved = now()
+    db.put('sessions', [...sessions])
+  }
   let failures = 0,
     blockedUntil = 0
   // Challenges are signed instead of stored, so anonymous requests cannot exhaust a shared limit.
@@ -55,13 +96,25 @@ export function access(db, origin, code, now = Date.now) {
       ?.split('; ')
       .find((x) => x.startsWith(cookie + '='))
       ?.slice(cookie.length + 1)
-    if (id && sessions.get(digest(id)) > now()) return id
+    const entry = id && sessions.get(digest(id))
+    if (!entry || entry.until <= now()) return
+    // Last use is shown in the device list. Writing it on every request is not worth it.
+    entry.seen = now()
+    if (now() - saved > 10 * 60000) persist()
+    return id
   }
-  function login(res) {
+  function login(req, res, remember) {
     const id = random()
-    sessions.set(digest(id), now() + sessionLength)
+    const length = remember ? rememberedLength : sessionLength
+    sessions.set(digest(id), {
+      until: now() + length,
+      created: now(),
+      seen: now(),
+      device: deviceName(req.headers['user-agent']),
+      remember: !!remember,
+    })
     persist()
-    res.setHeader('Set-Cookie', cookie + '=' + id + attrs + '; Max-Age=' + sessionLength / 1000)
+    res.setHeader('Set-Cookie', cookie + '=' + id + attrs + '; Max-Age=' + length / 1000)
     return { ok: true }
   }
   function end(keep) {
@@ -70,40 +123,71 @@ export function access(db, origin, code, now = Date.now) {
   }
   const clean = setInterval(() => {
     const before = sessions.size
-    for (const [id, t] of sessions) if (t < now()) sessions.delete(id)
+    for (const [id, s] of sessions) if (s.until < now()) sessions.delete(id)
     if (sessions.size !== before) persist()
     for (const [id, t] of used) if (t < now()) used.delete(id)
   }, 60000)
   clean.unref()
   const keys = () => db.read('passkeys', [])
+  const password = () => db.read('password')
+  const totp = () => db.read('totp')
   // Switching the code off is bound to the current code. A new FM_TOKEN switches it on again,
-  // which is the way back in after losing every device with a passkey.
+  // which is the way back in after forgetting the password or losing every passkey.
   const codeMark = digest('code:' + code)
-  const codeAllowed = () => !keys().length || db.read('accessPolicy', {}).codeOff !== codeMark
+  const otherSignIn = () => !!password() || keys().length > 0
+  const codeAllowed = () => !otherSignIn() || db.read('accessPolicy', {}).codeOff !== codeMark
+  // Code, password and app codes share one brake, so switching between them gains nothing.
+  function guard() {
+    if (now() >= blockedUntil) return
+    const minutes = Math.ceil((blockedUntil - now()) / 60000)
+    throw new AccessError(
+      'Zu viele Fehlversuche. Bitte in ' +
+        (minutes === 1 ? 'einer Minute' : minutes + ' Minuten') +
+        ' erneut versuchen.',
+      429,
+    )
+  }
+  function reject(message) {
+    failures++
+    if (failures >= freeAttempts)
+      blockedUntil = now() + Math.min(1000 * 2 ** (failures - freeAttempts), maxDelay)
+    throw new AccessError(message, 403)
+  }
   function checkCode(given) {
-    if (now() < blockedUntil) {
-      const minutes = Math.ceil((blockedUntil - now()) / 60000)
-      throw new AccessError(
-        'Zu viele Fehlversuche. Bitte in ' +
-          (minutes === 1 ? 'einer Minute' : minutes + ' Minuten') +
-          ' erneut versuchen.',
-        429,
-      )
-    }
+    guard()
     if (!codeAllowed())
       throw new AccessError(
-        'Die Anmeldung mit Zugangscode ist abgeschaltet. Bitte mit einem Passkey anmelden.',
+        'Die Anmeldung mit Zugangscode ist abgeschaltet. Bitte mit deinem Passwort anmelden.',
         403,
       )
     const bytes = Buffer.from(String(given))
-    if (bytes.length !== Buffer.byteLength(code) || !timingSafeEqual(bytes, Buffer.from(code))) {
-      failures++
-      if (failures >= freeAttempts)
-        blockedUntil = now() + Math.min(1000 * 2 ** (failures - freeAttempts), maxDelay)
-      throw Error('Wrong code')
-    }
+    if (bytes.length !== Buffer.byteLength(code) || !timingSafeEqual(bytes, Buffer.from(code)))
+      reject('Der Zugangscode ist falsch.')
     failures = 0
   }
+  async function checkPassword(given, appCode) {
+    guard()
+    const stored = password()
+    if (!stored) throw new AccessError('Es ist noch kein Passwort festgelegt.', 400)
+    const second = totp()
+    const counter = second && checkTotp(second.secret, appCode, now(), second.last)
+    if (!(await verifyPassword(given, stored)) || (second && counter === null))
+      reject(second ? 'Passwort oder Code aus der App ist falsch.' : 'Das Passwort ist falsch.')
+    if (second) db.put('totp', { ...second, last: counter })
+    failures = 0
+  }
+  const signedIn = [
+    'passkeys',
+    'remove-passkey',
+    'logout-all',
+    'code-login',
+    'devices',
+    'remove-device',
+    'set-password',
+    'totp-setup',
+    'totp-enable',
+    'totp-disable',
+  ]
   async function route(action, args, req, res) {
     const sid = session(req)
     if (action === 'session')
@@ -111,11 +195,17 @@ export function access(db, origin, code, now = Date.now) {
         managed: true,
         authenticated: !!sid,
         passkeys: keys().length,
+        password: !!password(),
+        totp: !!totp(),
         codeLogin: codeAllowed(),
       }
     if (action === 'login') {
       checkCode(args.code)
-      return login(res)
+      return login(req, res, args.remember === true)
+    }
+    if (action === 'password-login') {
+      await checkPassword(args.password, args.totp)
+      return login(req, res, args.remember === true)
     }
     if (action === 'logout') {
       if (sid) sessions.delete(digest(sid))
@@ -123,8 +213,9 @@ export function access(db, origin, code, now = Date.now) {
       res.setHeader('Set-Cookie', cookie + '=' + attrs + '; Max-Age=0')
       return { ok: true }
     }
-    if (['passkeys', 'remove-passkey', 'logout-all', 'code-login'].includes(action)) {
+    if (signedIn.includes(action)) {
       if (!sid) throw Error('No session')
+      const current = digest(sid)
       if (action === 'passkeys')
         return {
           passkeys: keys().map(({ id, name, created, lastUsed }) => ({
@@ -134,11 +225,75 @@ export function access(db, origin, code, now = Date.now) {
             lastUsed,
           })),
           codeLogin: codeAllowed(),
+          password: !!password(),
+          totp: !!totp(),
         }
+      if (action === 'devices')
+        return {
+          devices: [...sessions]
+            .filter(([, s]) => s.until > now())
+            .map(([id, s]) => ({
+              id: id.slice(0, 16),
+              device: s.device || 'Unbekanntes Gerät',
+              created: s.created ? new Date(s.created).toISOString() : null,
+              seen: s.seen ? new Date(s.seen).toISOString() : null,
+              until: new Date(s.until).toISOString(),
+              remember: !!s.remember,
+              current: id === current,
+            }))
+            .sort((a, b) => b.current - a.current || (b.seen || '').localeCompare(a.seen || '')),
+        }
+      if (action === 'remove-device') {
+        const id = [...sessions.keys()].find((k) => k.slice(0, 16) === String(args.id))
+        if (!id) throw new AccessError('Dieses Gerät ist nicht mehr angemeldet.', 404)
+        sessions.delete(id)
+        persist()
+        if (id === current) res.setHeader('Set-Cookie', cookie + '=' + attrs + '; Max-Age=0')
+        return { ok: true }
+      }
+      if (action === 'set-password') {
+        if (!validPassword(args.password))
+          throw new AccessError(
+            'Das Passwort braucht mindestens ' + passwordLength.min + ' Zeichen.',
+            400,
+          )
+        if (password()) {
+          guard()
+          if (!(await verifyPassword(args.current, password())))
+            reject('Das bisherige Passwort ist falsch.')
+        }
+        db.put('password', await hashPassword(args.password))
+        // Devices that knew the old password must sign in again.
+        end(current)
+        return { ok: true }
+      }
+      if (action === 'totp-setup') {
+        if (!password()) throw new AccessError('Bitte zuerst ein Passwort festlegen.', 400)
+        const pending = { secret: newTotpSecret(), created: now() }
+        db.put('totpPending', pending)
+        const uri = otpauthUri(pending.secret, rpID)
+        return { secret: pending.secret, uri, qr: qrSvg(uri) }
+      }
+      if (action === 'totp-enable') {
+        const pending = db.read('totpPending')
+        if (!pending || now() - pending.created > 15 * 60000)
+          throw new AccessError('Bitte die Einrichtung neu starten.', 400)
+        const counter = checkTotp(pending.secret, args.code, now())
+        if (counter === null) throw new AccessError('Der Code aus der App stimmt nicht.', 400)
+        db.put('totp', { secret: pending.secret, last: counter })
+        db.put('totpPending', null)
+        return { ok: true }
+      }
+      if (action === 'totp-disable') {
+        guard()
+        if (!(await verifyPassword(args.password, password()))) reject('Das Passwort ist falsch.')
+        db.put('totp', null)
+        return { ok: true }
+      }
       if (action === 'code-login') {
         if (typeof args.allowed !== 'boolean') throw Error('Invalid setting')
-        if (!args.allowed && !keys().length)
-          throw new AccessError('Bitte zuerst einen Passkey hinzufügen.', 400)
+        if (!args.allowed && !otherSignIn())
+          throw new AccessError('Bitte zuerst ein Passwort festlegen.', 400)
         db.put('accessPolicy', args.allowed ? {} : { codeOff: codeMark })
         return { ok: true, codeLogin: codeAllowed() }
       }
@@ -149,7 +304,7 @@ export function access(db, origin, code, now = Date.now) {
           keys().filter((k) => k.id !== args.id),
         )
         // The removed device may still be signed in.
-        end(digest(sid))
+        end(current)
         return { ok: true }
       }
       end()
@@ -237,7 +392,8 @@ export function access(db, origin, code, now = Date.now) {
           : k,
       ),
     )
-    return login(res)
+    // A passkey belongs to this device, so the sign-in is remembered.
+    return login(req, res, true)
   }
   return { session, route }
 }

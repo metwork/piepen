@@ -132,13 +132,15 @@ export function modal(title, html, submit, label = 'Speichern') {
     '</form>'
   dialog.scrollTop = 0
   if (!dialog.open) dialog.showModal()
-  $('form').onsubmit = async (e) => {
+  // The sign-in page has a form of its own, so only the dialog's form is meant here.
+  const form = dialog.querySelector('form')
+  form.onsubmit = async (e) => {
     e.preventDefault()
     if (!submit) return
     try {
       await submit(Object.fromEntries(new FormData(e.target)))
     } catch (err) {
-      $('[role=alert]').textContent = err.message
+      form.querySelector('[role=alert]').textContent = err.message
     }
   }
 }

@@ -21,16 +21,16 @@ node server.mjs
 ```
 
 1. Open [localhost:5173](http://localhost:5173/) and sign in with `FM_TOKEN` from the new `.env` file.
-2. Add a passkey under **Einstellungen → Passkeys & Anmeldung**.
+2. Set a password under **Einstellungen → Anmeldung & Geräte**. Adding an authenticator app there is recommended when Piepen is reachable from the internet.
 3. [Set up Enable Banking](docs/setup.md#enable-banking) and connect your bank.
 
 Keep `FM_KEY` in a safe place. **Backups cannot be restored without it.** Never commit or share `.env` or your bank key.
 
 To use Docker instead, run `docker compose up -d --build` after creating `.env`. See [setup and operation](docs/setup.md) for HTTPS, iPhone installation, updates and recovery.
 
-**Sign-in:** Sessions last 12 hours and survive server restarts. After five wrong access codes, each further attempt waits twice as long, up to 15 minutes. Once a passkey exists, you can switch off sign-in with the access code under **Passkeys & Anmeldung**.
+**Sign-in:** You sign in with your password and, if set up, a six-digit code from an authenticator app (TOTP). The password is stored as a salted scrypt hash. Own devices stay signed in for 90 days; untick the box on a shared computer and the sign-in ends after 12 hours. Sign-ins survive server restarts. After five wrong attempts with the password, app code or access code, each further attempt waits twice as long, up to 15 minutes. `FM_TOKEN` stays an emergency access and can be switched off under **Anmeldung & Geräte** once a password exists. Passkeys remain available there as an option.
 
-**Lost device:** Remove its passkey under **Passkeys & Anmeldung**. This also signs out all other devices. If the access token was stored on it, replace `FM_TOKEN` in `.env` and restart the server. A new `FM_TOKEN` also switches code sign-in back on, which is the way back in after losing every device with a passkey.
+**Lost device:** Sign it out in the device list under **Anmeldung & Geräte**. If you forgot the password with the access code switched off, replace `FM_TOKEN` in `.env` and restart the server; a new `FM_TOKEN` switches code sign-in back on.
 
 ## Documentation
 
@@ -47,13 +47,13 @@ npm run build
 
 `npm run build` regenerates `Piepen.html`. Run it after frontend changes. `test/ui.test.mjs` clicks through the app in headless Firefox and is skipped when Firefox is not installed. Set `FIREFOX` to its path if it is not found. GitHub Actions checks formatting, tests, the build and the Docker container.
 
-| Path | Contents |
-| --- | --- |
-| `server.mjs`, `server/` | HTTP server, sign-in, bank access, storage and training |
-| `shared/` | Calculations and categorization for browser and server. `engine.mjs` re-exports the topic modules. |
-| `web/` | Frontend, with views and dialogs in `web/ui/` and stylesheets in `web/styles/` |
-| `scripts/` | Setup, restore and build commands |
-| `test/` | Automated tests |
+| Path                    | Contents                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `server.mjs`, `server/` | HTTP server, sign-in, bank access, storage and training                                            |
+| `shared/`               | Calculations and categorization for browser and server. `engine.mjs` re-exports the topic modules. |
+| `web/`                  | Frontend, with views and dialogs in `web/ui/` and stylesheets in `web/styles/`                     |
+| `scripts/`              | Setup, restore and build commands                                                                  |
+| `test/`                 | Automated tests                                                                                    |
 
 All files in `web/` and `shared/` are publicly served. Add new frontend modules and stylesheets to the cache list in `web/sw.js`. Stylesheets load in the order `web/index.html` links them, so a later file overrides an earlier one. Write code comments, commit messages and documentation in English. Keep the interface in German.
 

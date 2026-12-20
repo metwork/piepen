@@ -112,6 +112,8 @@ export const app = {
   reviewOnly: false,
   hasPasskey: false,
   codeLogin: true,
+  passwordSet: false,
+  totp: false,
   managed: false,
   token: false,
   version: -1,

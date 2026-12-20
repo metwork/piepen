@@ -21,7 +21,7 @@ import {
 } from './dom.mjs'
 import { render } from './render.mjs'
 import { app, storage } from './state.mjs'
-import { api, loadBank, passkey } from './sync.mjs'
+import { api, loadBank, passkey, showLogin } from './sync.mjs'
 
 export function modelSettings(message = '') {
   const enabled = app.data.mlEnabled !== false
@@ -164,7 +164,7 @@ export function settings() {
   const open = app.data.rows.filter((r) => needsReview(r, app.data)).length
   const learning = app.data.mlEnabled === false ? 'Aus' : open ? open + ' zu prüfen' : 'An'
   const security = app.managed
-    ? row('passkeys', 'key', 'Passkeys & Anmeldung') +
+    ? row('passkeys', 'key', 'Anmeldung & Geräte') +
       row('notifications', 'bell', 'Benachrichtigungen')
     : ''
   modal(
@@ -287,16 +287,79 @@ export async function notificationSettings() {
   )
 }
 
-export async function managePasskeys() {
-  const { passkeys, codeLogin } = await api('passkeys')
-  app.hasPasskey = passkeys.length > 0
-  app.codeLogin = codeLogin
+export async function manageAccess() {
+  const [{ passkeys, codeLogin, password, totp }, { devices }] = await Promise.all([
+    api('passkeys'),
+    api('devices'),
+  ])
+  Object.assign(app, { hasPasskey: passkeys.length > 0, codeLogin, passwordSet: password, totp })
   const title = (p, i) => p.name || 'Passkey ' + (i + 1)
   const when = (d) => (d ? date(d, { dateStyle: 'medium' }) : 'unbekannt')
+  const seen = (d) =>
+    d
+      ? new Date(d).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+      : 'unbekannt'
+  const otherSignIn = password || passkeys.length > 0
   modal(
-    'Passkeys & Anmeldung',
+    'Anmeldung & Geräte',
     backToSettings() +
-      btn('newPasskey', icon('plus') + 'Passkey hinzufügen', 'primary') +
+      '<div class="prefPart"><h3>Passwort</h3><p>' +
+      (password
+        ? 'Du meldest dich mit deinem Passwort an. Beim Ändern werden alle anderen Geräte abgemeldet.'
+        : 'Lege ein Passwort fest, damit du den langen Zugangscode nicht mehr brauchst.') +
+      '</p>' +
+      btn(
+        'setPassword',
+        password ? 'Passwort ändern' : 'Passwort festlegen',
+        password ? '' : 'primary',
+      ) +
+      '</div>' +
+      '<div class="prefPart"><h3>Zwei-Faktor-App</h3><p>' +
+      (!password
+        ? 'Verfügbar, sobald ein Passwort festgelegt ist.'
+        : totp
+          ? 'Aktiv. Bei der Anmeldung brauchst du zusätzlich den Code aus deiner Authenticator-App.'
+          : 'Zusätzlich zum Passwort ein 6-stelliger Code aus einer App wie Aegis, 2FAS oder Google Authenticator. Empfohlen, wenn Piepen aus dem Internet erreichbar ist.') +
+      '</p>' +
+      (password
+        ? totp
+          ? btn('totpOff', 'Abschalten', 'danger')
+          : btn('totpSetup', 'Einrichten', 'primary')
+        : '') +
+      '</div>' +
+      '<div class="prefPart"><h3>Angemeldete Geräte</h3>' +
+      devices
+        .map((d, i) =>
+          btn(
+            'device-' + i,
+            '<span>' +
+              esc(d.device) +
+              (d.current ? ' · dieses Gerät' : '') +
+              '<small>Zuletzt aktiv: ' +
+              seen(d.seen) +
+              ' · ' +
+              (d.remember ? 'Angemeldet bis ' + when(d.until) : 'Abmeldung um ' + seen(d.until)) +
+              '</small></span><b>Abmelden</b>',
+            'row acct',
+          ),
+        )
+        .join('') +
+      '</div>' +
+      '<div class="prefPart"><h3>Zugangscode</h3>' +
+      '<label class="check"><input type="checkbox" id="codeLogin" ' +
+      (codeLogin ? 'checked' : '') +
+      (otherSignIn ? '' : ' disabled') +
+      '>Anmeldung mit Zugangscode erlauben</label>' +
+      '<p>' +
+      (otherSignIn
+        ? 'Der Zugangscode ist FM_TOKEN aus der Serverkonfiguration und dient als Notfallzugang. Ohne ihn kommst du nur mit deinem Passwort hinein. Hast du es vergessen, ersetze FM_TOKEN und starte den Server neu.'
+        : 'Abschalten ist möglich, sobald ein Passwort festgelegt ist.') +
+      '</p></div>' +
+      '<details class="prefPart passkeyPart"' +
+      (passkeys.length ? ' open' : '') +
+      '><summary><h3>Passkeys (optional)</h3>' +
+      icon('down') +
+      '</summary>' +
       passkeys
         .map((p, i) =>
           btn(
@@ -312,18 +375,10 @@ export async function managePasskeys() {
           ),
         )
         .join('') +
-      (passkeys.length ? '' : '<p>Noch kein Passkey gespeichert.</p>') +
-      '<div class="prefPart"><h3>Zugangscode</h3>' +
-      '<label class="check"><input type="checkbox" id="codeLogin" ' +
-      (codeLogin ? 'checked' : '') +
-      (passkeys.length ? '' : ' disabled') +
-      '>Anmeldung mit Zugangscode erlauben</label>' +
-      '<p>' +
-      (passkeys.length
-        ? 'Ohne Zugangscode kommen nur Geräte mit Passkey hinein. Neue Geräte richtest du dann von einem angemeldeten Gerät aus ein. Hast du alle Geräte verloren, ersetze FM_TOKEN in der Serverkonfiguration und starte den Server neu.'
-        : 'Abschalten ist möglich, sobald ein Passkey gespeichert ist.') +
-      '</p></div>' +
-      '<div class="prefPart"><h3>Gerät verloren?</h3><p>Entferne seinen Passkey oder beende alle Anmeldungen, auch diese hier.</p>' +
+      (passkeys.length ? '' : '<p>Ein Passkey meldet dieses Gerät ohne Passwort an.</p>') +
+      btn('newPasskey', icon('plus') + 'Passkey hinzufügen') +
+      '</details>' +
+      '<div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier.</p>' +
       btn('lockAll', 'Überall abmelden', 'danger') +
       '</div>',
   )
@@ -338,15 +393,116 @@ export async function managePasskeys() {
     } catch (error) {
       notice(error.message)
     }
-    await managePasskeys()
+    await manageAccess()
   }
+  $('[data-act=setPassword]').onclick = () =>
+    modal(
+      password ? 'Passwort ändern' : 'Passwort festlegen',
+      (password
+        ? field(
+            'Bisheriges Passwort',
+            'current',
+            '',
+            'type="password" required autocomplete="current-password"',
+          )
+        : '') +
+        field(
+          'Neues Passwort',
+          'password',
+          '',
+          'type="password" required minlength="10" maxlength="200" autocomplete="new-password"',
+        ) +
+        field(
+          'Neues Passwort wiederholen',
+          'repeat',
+          '',
+          'type="password" required autocomplete="new-password"',
+        ) +
+        '<p>Mindestens 10 Zeichen. Ein Satz aus mehreren Wörtern ist leicht zu merken und schwer zu erraten.</p>',
+      async (f) => {
+        if (f.password !== f.repeat) throw Error('Die beiden Passwörter sind verschieden.')
+        await api('set-password', { current: f.current, password: f.password })
+        await manageAccess()
+        notice(password ? 'Passwort geändert · andere Geräte abgemeldet' : 'Passwort festgelegt')
+      },
+      'Speichern',
+    )
+  $('[data-act=totpSetup]')?.addEventListener('click', async () => {
+    try {
+      const { secret, uri, qr } = await api('totp-setup')
+      modal(
+        'Zwei-Faktor-App einrichten',
+        // The server builds the SVG from the otpauth link only, so it holds no user text.
+        '<ol class="totpSteps"><li>Scanne den QR-Code mit deiner Authenticator-App.<div class="totpQr">' +
+          qr +
+          '</div>Auf dem Handy selbst öffnet dieser Link die App direkt: <a href="' +
+          esc(uri) +
+          '">In der App öffnen</a></li><li>Oder gib den Schlüssel von Hand ein:<code class="totpSecret">' +
+          esc(secret.match(/.{1,4}/g).join(' ')) +
+          '</code></li><li>Gib zur Bestätigung den angezeigten Code ein.</li></ol>' +
+          field(
+            'Code aus der App',
+            'code',
+            '',
+            'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"',
+          ),
+        async (f) => {
+          await api('totp-enable', { code: f.code })
+          await manageAccess()
+          notice('Zwei-Faktor-App aktiv')
+        },
+        'Bestätigen',
+      )
+    } catch (error) {
+      notice(error.message)
+    }
+  })
+  $('[data-act=totpOff]')?.addEventListener('click', () =>
+    modal(
+      'Zwei-Faktor-App abschalten?',
+      '<p>Danach reicht dein Passwort für die Anmeldung.</p>' +
+        field(
+          'Passwort',
+          'password',
+          '',
+          'type="password" required autocomplete="current-password"',
+        ),
+      async (f) => {
+        await api('totp-disable', { password: f.password })
+        await manageAccess()
+        notice('Zwei-Faktor-App abgeschaltet')
+      },
+      'Abschalten',
+    ),
+  )
+  devices.forEach(
+    (d, i) =>
+      ($('[data-act=device-' + i + ']').onclick = () =>
+        modal(
+          'Gerät abmelden?',
+          '<p>„' +
+            esc(d.device) +
+            '“' +
+            (d.current
+              ? ' ist dieses Gerät. Du wirst sofort abgemeldet.'
+              : ' muss sich danach neu anmelden.') +
+            '</p>',
+          async () => {
+            await api('remove-device', { id: d.id })
+            if (d.current) return showLogin()
+            await manageAccess()
+            notice('Gerät abgemeldet')
+          },
+          'Abmelden',
+        )),
+  )
   $('[data-act=newPasskey]').onclick = () =>
     modal(
       'Passkey hinzufügen',
       field('Gerätename', 'name', '', 'required maxlength="60" placeholder="z. B. iPhone"'),
       async (f) => {
         await passkey(true, f.name)
-        await managePasskeys()
+        await manageAccess()
         notice('Passkey gespeichert')
       },
       'Hinzufügen',
@@ -358,14 +514,10 @@ export async function managePasskeys() {
           'Passkey entfernen?',
           '<p>„' +
             esc(title(p, i)) +
-            '“ kann sich danach nicht mehr anmelden. Alle anderen Geräte werden sofort abgemeldet.' +
-            (passkeys.length === 1 || app.codeLogin
-              ? ' Die Anmeldung mit dem Zugangscode ist danach möglich.'
-              : '') +
-            '</p>',
+            '“ kann sich danach nicht mehr mit diesem Passkey anmelden. Alle anderen Geräte werden sofort abgemeldet.</p>',
           async () => {
             await api('remove-passkey', { id: p.id })
-            await managePasskeys()
+            await manageAccess()
             notice('Passkey entfernt')
           },
           'Entfernen',

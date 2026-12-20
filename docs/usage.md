@@ -7,7 +7,7 @@
 | Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                                                                                                                    |
 | Analysis     | Switch between overview, statistics and forecast. Explore balances and spending categories. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
 
-The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, categories, merchants, automatic categorization, accounts, bank history, passkeys and notifications. Open data and backup to download a backup or export transactions to CSV with an account column.
+The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, categories, merchants, automatic categorization, accounts, bank history, sign-in and devices, and notifications. Open data and backup to download a backup or export transactions to CSV with an account column.
 
 ## Accounts
 

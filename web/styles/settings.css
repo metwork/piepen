@@ -111,3 +111,59 @@ dialog .row.acct {
     justify-self: end;
   }
 }
+
+/* Sign-in settings */
+.passkeyPart summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+}
+.passkeyPart summary::-webkit-details-marker {
+  display: none;
+}
+.passkeyPart summary h3 {
+  margin: 0;
+}
+.passkeyPart summary svg {
+  transition: transform 0.2s;
+}
+.passkeyPart[open] summary svg {
+  transform: rotate(180deg);
+}
+.passkeyPart[open] summary {
+  margin-bottom: 10px;
+}
+.totpSteps {
+  padding-left: 20px;
+  line-height: 1.55;
+}
+.totpSteps li + li {
+  margin-top: 8px;
+}
+.totpSecret {
+  display: block;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  user-select: all;
+  word-break: break-all;
+}
+.totpQr {
+  width: 200px;
+  max-width: 100%;
+  margin: 10px 0;
+  line-height: 0;
+}
+.totpQr svg {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.totpSteps a {
+  color: var(--accent);
+}

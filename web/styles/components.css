@@ -478,3 +478,14 @@ dialog .acct span {
     width: 100%;
   }
 }
+.signinForm {
+  margin-top: 18px;
+  text-align: left;
+}
+.signinForm .check {
+  margin-top: 4px;
+}
+.signinForm [role='alert']:not(:empty) {
+  color: var(--danger);
+  margin-top: 8px;
+}
