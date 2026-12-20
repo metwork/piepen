@@ -5,7 +5,6 @@ import { categoryOptions } from './categories.mjs'
 import { bindChart, chart, donut, stats } from './chart.mjs'
 import { contractPanel } from './contracts.mjs'
 import { $, btn, date, esc, fmt, icon, options, pick, quick } from './dom.mjs'
-import { devicePanel } from './settings.mjs'
 import { app, localDay } from './state.mjs'
 import { byKind, clearFilters, filtered, transferPanel } from './transactions.mjs'
 
@@ -111,7 +110,7 @@ export function render(motion = '') {
       '</div></section>'
   } else if (['Verträge', 'Kalender', 'Prüfen'].includes(app.page)) {
     body = contractPanel()
-  } else if (app.page === pages[4]) body = accountsPage() + devicePanel()
+  } else if (app.page === pages[4]) body = accountsPage()
   else body = analysisTabs() + projection()
   $('main').innerHTML =
     '<div class="head flex"><div>' +

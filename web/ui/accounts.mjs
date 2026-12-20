@@ -302,7 +302,7 @@ export function bankSettings() {
         : 'Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.') +
       '</p>'
   modal(
-    'Bankanbindung',
+    'Bankabruf',
     backToSettings() +
       '<label>Abrufzeitraum' +
       select +

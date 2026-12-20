@@ -840,9 +840,6 @@ form label,
 section p {
   line-height: 1.55;
 }
-.syncLine {
-  color: var(--accent);
-}
 
 header,
 nav {
@@ -1777,8 +1774,7 @@ dialog [role='alert']:empty,
   padding: 12px;
   gap: 11px;
 }
-.prefRow + .prefRow,
-.periodPref + .prefRow {
+.prefRow + .prefRow {
   border-top: 1px solid var(--border);
 }
 .prefRow svg {
@@ -1792,41 +1788,10 @@ dialog [role='alert']:empty,
 .prefRow span {
   flex: 1;
 }
-.prefRow small {
-  display: block;
-  font-size: 12px;
-  margin-top: 3px;
-  line-height: 1.4;
-}
-.periodPref {
-  padding: 12px;
-  font-weight: 600;
-}
-.periodPref select {
-  width: 100%;
-  font-weight: 400;
-}
-.prefFooter {
-  gap: 8px;
-  flex-wrap: wrap;
-}
 .sessionAction {
   padding: 0 8px;
   color: var(--danger);
   border: none;
-}
-.devicePrefs section {
-  padding: 0;
-  box-shadow: none;
-  border: 0;
-}
-.devicePrefs h2 {
-  display: none;
-}
-.devicePrefs .actions {
-  display: grid;
-  gap: 8px;
-  margin: 12px 0;
 }
 .settingsFeedback {
   color: var(--accent);
@@ -1876,14 +1841,6 @@ button[data-act='clearEnd'][hidden] {
   white-space: normal;
   color: var(--accent);
 }
-.modelStats + div h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
-}
-.modelStats + div strong {
-  font-size: 20px;
-}
-.modelStats + div p,
 dialog details p {
   font-size: 13px;
   margin-top: 8px;
@@ -2301,4 +2258,50 @@ dialog {
   .txBank summary {
     color: var(--text);
   }
+}
+/* Settings */
+.prefRow {
+  font-size: 15px;
+}
+.prefValue {
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+}
+.prefs .prefPick {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding-block: 6px;
+  font-weight: 600;
+}
+.prefPick .pick {
+  flex: none;
+  max-width: 60%;
+}
+.prefPick select {
+  font-weight: 400;
+}
+.prefs .sessionAction {
+  height: 44px;
+}
+.prefPart {
+  display: grid;
+  gap: 8px;
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+.prefPart h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.prefPart button {
+  justify-self: start;
+}
+.prefPart .danger {
+  padding: 0;
+}
+dialog .row.acct {
+  margin: 0;
+  border-bottom: 0;
 }

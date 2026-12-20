@@ -5,7 +5,7 @@ import {
   trainClassifier,
   trainingStats,
 } from '../../shared/classifier.mjs'
-import { categoryInfo, modelThreshold } from '../../shared/engine.mjs'
+import { categoryInfo, historyRanges, modelThreshold } from '../../shared/engine.mjs'
 import {
   $,
   backToSettings,
@@ -59,28 +59,20 @@ export function modelSettings(message = '') {
     ? new Date(stats.trainedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
     : 'Noch nie'
   modal(
-    'Intelligente Kategorisierung',
+    'Automatische Zuordnung',
     backToSettings() +
       '<label class="check"><input type="checkbox" id="enableModel" ' +
       (enabled ? 'checked' : '') +
       '>Lokales Modell verwenden</label>' +
       '<div class="modelStats">' +
       metric('Status', status) +
-      metric('Verfügbare Beispiele', live.count) +
-      metric('Verschiedene Händler', live.merchants || 0) +
-      metric('Kategorien', live.categories || 0) +
-      metric('Trainingsbuchungen', stats.ready ? stats.count : 0) +
-      metric('Vom Modell zugeordnet', classified) +
-      metric('Letztes Training', training) +
-      metric('Neue Korrekturen', stats.pending || 0) +
+      (enabled
+        ? metric('Vom Modell zugeordnet', classified) +
+          metric('Trefferquote bei neuen Händlern', check)
+        : '') +
       '</div>' +
       (enabled
-        ? '<div><h3>Trefferquote bei neuen Händlern</h3><strong>' +
-          check +
-          '</strong><p>' +
-          explanation +
-          '</p></div>' +
-          (!ready
+        ? (!ready
             ? '<p>Für den Start brauchst du mindestens sechs verschiedene Händler und zwei Kategorien. Öffne eine Buchung und bestätige oder ändere ihre Kategorie.</p>'
             : '') +
           '<p id="trainingMessage" aria-live="polite">' +
@@ -94,6 +86,16 @@ export function modelSettings(message = '') {
               )
             : '<small>Keine offenen Buchungen zur Prüfung.</small>') +
           (!app.managed || !app.demo ? btn('trainModel', 'Jetzt trainieren') : '') +
+          '<details><summary>Trainingsdetails</summary>' +
+          metric('Verfügbare Beispiele', live.count) +
+          metric('Verschiedene Händler', live.merchants || 0) +
+          metric('Kategorien', live.categories || 0) +
+          metric('Trainingsbuchungen', stats.ready ? stats.count : 0) +
+          metric('Letztes Training', training) +
+          metric('Neue Korrekturen', stats.pending || 0) +
+          '<p>' +
+          explanation +
+          '</p></details>' +
           '<details><summary>Wie lernt Piepen?</summary><p>Bestätigte Kategorien und deine Händlerregeln liefern die Beispiele. Eigene Vorhersagen lernt das Modell erst nach Bestätigung. Ab einem Modellwert von ' +
           Math.round(modelThreshold * 100) +
           ' % übernimmt Piepen den Vorschlag. Der Wert ist keine garantierte Trefferquote.</p>' +
@@ -138,89 +140,149 @@ export async function trainNow() {
 }
 
 export function settings() {
-  const row = (action, symbol, title, hint = '') =>
+  const row = (action, symbol, title, value = '') =>
     btn(
       action,
       icon(symbol) +
         '<span>' +
         title +
-        (hint ? '<small>' + hint + '</small>' : '') +
         '</span>' +
+        (value ? '<b class="prefValue">' + value + '</b>' : '') +
         icon('right'),
       'prefRow',
     )
+  const choice = (id, symbol, title, items, value) =>
+    '<label class="prefRow prefPick">' +
+    icon(symbol) +
+    '<span>' +
+    title +
+    '</span>' +
+    pick(id, items, value) +
+    '</label>'
   const group = (title, content) =>
     '<div class="prefGroup"><h3>' + title + '</h3><div>' + content + '</div></div>'
-  const picker = pick(
-    'availableUntil',
-    { salary: 'Bis zur Gehaltszahlung', month: 'Bis zum 1. des Monats' },
-    app.data.availableUntil || 'salary',
-  )
-  const finance =
-    '<label class="periodPref">Verfügbarer Betrag' +
-    picker +
-    '</label>' +
-    row('prefCategories', 'list', 'Kategorien verwalten') +
-    row('manageShops', 'list', 'Händler verwalten', 'Namen, Schreibweisen und Kategorien') +
-    row('modelPrefs', 'Analysen', 'Intelligente Kategorisierung', 'Training und Buchungen prüfen')
-  const appearance =
-    '<label class="periodPref">Farbschema' +
-    pick('theme', { auto: 'Wie das Gerät', light: 'Hell', dark: 'Dunkel' }, app.theme) +
-    '</label>'
-  const bank =
-    row('goto-konten', 'Konten', 'Konten verwalten', 'Verbinden, sortieren und bearbeiten') +
-    row('bankSettings', 'sync', 'Bankanbindung', 'Abrufzeitraum und historische Buchungen')
-  const data =
-    row(
-      'devices',
-      'shield',
-      'Geräte & Sicherheit',
-      app.managed ? 'Passkeys, Push und Backups' : 'Geräte verbinden',
-    ) + (app.demo ? '' : row('export', 'download', 'Buchungen als CSV exportieren'))
-  const session = app.managed
-    ? btn('lock', icon('logout') + 'Abmelden', 'sessionAction')
-    : app.demo
-      ? ''
-      : btn('reset', 'Lokale Daten löschen', 'sessionAction danger')
+  const open = app.data.rows.filter((r) => needsReview(r, app.data)).length
+  const learning = app.data.mlEnabled === false ? 'Aus' : open ? open + ' zu prüfen' : 'An'
+  const security = app.managed
+    ? row('passkeys', 'key', 'Passkeys & Anmeldung') +
+      row('notifications', 'bell', 'Benachrichtigungen')
+    : ''
   modal(
     'Einstellungen',
     '<div class="prefs">' +
-      group('Auswertung', finance) +
-      group('Darstellung', appearance) +
-      group('Konten & Banken', bank) +
-      group('Daten & Sicherheit', data) +
-      '<div class="flex prefFooter"><small>' +
-      (app.demo ? 'Demodaten' : app.managed ? 'Synchronisiert' : 'Lokal gespeichert') +
-      '</small>' +
-      session +
-      '</div></div>',
+      group(
+        'Anzeige',
+        choice(
+          'theme',
+          'moon',
+          'Farbschema',
+          { auto: 'Wie das Gerät', light: 'Hell', dark: 'Dunkel' },
+          app.theme,
+        ) +
+          choice(
+            'availableUntil',
+            'calendar',
+            'Verfügbar',
+            { salary: 'Bis zum Gehalt', month: 'Bis Monatsende' },
+            app.data.availableUntil || 'salary',
+          ),
+      ) +
+      group(
+        'Kategorien',
+        row('prefCategories', 'tag', 'Kategorien') +
+          row('manageShops', 'shop', 'Händler') +
+          row('modelPrefs', 'Analysen', 'Automatische Zuordnung', learning),
+      ) +
+      group(
+        'Konten & Bank',
+        row('goto-konten', 'Konten', 'Konten', app.data.accounts.length) +
+          row(
+            'bankSettings',
+            'sync',
+            'Bankabruf',
+            app.managed ? historyRanges[app.historyRange] : '',
+          ),
+      ) +
+      group('Sicherheit & Daten', security + row('dataPrefs', 'download', 'Daten & Backup')) +
+      (app.managed
+        ? btn('lock', icon('logout') + 'Auf diesem Gerät abmelden', 'sessionAction')
+        : '') +
+      '</div>',
   )
 }
 
-export function devicePanel() {
-  if (!app.managed)
-    return '<section><h2>Geräte verbinden</h2><p>Lokaler Modus · Für Passkeys, Synchronisation und Benachrichtigungen den Server mit node scripts/init.mjs einrichten.</p></section>'
-  return (
-    '<section><h2>Geräte & Sicherheit</h2><p class="syncLine">SQLite · Synchronisiert · Version ' +
-    app.version +
-    '</p>' +
-    '<div class="actions bank">' +
-    btn('passkeys', 'Passkeys verwalten') +
-    btn('backup', 'Backup herunterladen') +
-    btn('lock', 'Abmelden') +
-    btn('lockAll', 'Überall abmelden') +
-    '</div>' +
-    '<p>Benachrichtigungen bei höheren Vertragsabbuchungen und ungewöhnlichen Ausgaben. Auf dem iPhone die App zuerst über Safari zum Home-Bildschirm hinzufügen.</p>' +
-    '<div class="actions bank">' +
-    btn('push', 'Push aktivieren', 'primary') +
-    btn('testpush', 'Push testen') +
-    btn('unpush', 'Deaktivieren') +
-    '</div>' +
-    (app.saved && app.version === 0
-      ? '<p>Auf diesem Gerät sind ältere lokale Daten vorhanden.</p>' +
-        btn('migrate', 'Lokale Daten übernehmen')
-      : '') +
-    '</section>'
+export function dataSettings() {
+  const status = app.managed
+    ? 'Synchronisiert mit deinem Server · Version ' + app.version
+    : app.demo
+      ? 'Du siehst Demodaten.'
+      : 'Nur in diesem Browser gespeichert.'
+  const part = (title, text, button) =>
+    '<div class="prefPart"><h3>' + title + '</h3><p>' + text + '</p>' + button + '</div>'
+  modal(
+    'Daten & Backup',
+    backToSettings() +
+      '<p>' +
+      status +
+      '</p>' +
+      (app.managed
+        ? part(
+            'Backup',
+            'Verschlüsselte Sicherung aller Daten. Zum Wiederherstellen brauchst du auch den FM_KEY aus deiner Serverkonfiguration.',
+            btn('backup', icon('download') + 'Backup herunterladen'),
+          )
+        : part(
+            'Mehrere Geräte',
+            'Passkeys, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.',
+            '',
+          )) +
+      (app.demo
+        ? ''
+        : part(
+            'Buchungen exportieren',
+            'Tabelle mit allen Buchungen, zum Beispiel für Excel.',
+            btn('export', icon('download') + 'CSV herunterladen'),
+          )) +
+      (app.managed && app.saved && app.version === 0
+        ? part(
+            'Ältere lokale Daten',
+            'In diesem Browser liegen noch Daten aus dem lokalen Betrieb.',
+            btn('migrate', 'Lokale Daten übernehmen'),
+          )
+        : '') +
+      (!app.managed && !app.demo
+        ? part(
+            'Daten löschen',
+            'Entfernt alle Buchungen und Regeln aus diesem Browser.',
+            btn('reset', 'Lokale Daten löschen', 'danger'),
+          )
+        : ''),
+  )
+}
+
+const pushSupported = () =>
+  'PushManager' in window && 'Notification' in window && !!navigator.serviceWorker
+
+async function pushSubscription() {
+  const registration = await navigator.serviceWorker.getRegistration()
+  return registration?.pushManager.getSubscription()
+}
+
+export async function notificationSettings() {
+  const supported = pushSupported()
+  const active = supported && !!(await pushSubscription())
+  modal(
+    'Benachrichtigungen',
+    backToSettings() +
+      '<p>Piepen meldet sich bei höheren Vertragsabbuchungen und ungewöhnlichen Ausgaben.</p>' +
+      (supported
+        ? '<p>Auf diesem Gerät: <b>' +
+          (active ? 'Eingeschaltet' : 'Ausgeschaltet') +
+          '</b></p>' +
+          (active
+            ? btn('testpush', 'Test senden') + btn('unpush', 'Ausschalten', 'danger')
+            : btn('push', icon('bell') + 'Einschalten', 'primary'))
+        : '<p>Dieser Browser unterstützt keine Benachrichtigungen. Auf dem iPhone füge die App zuerst über Safari zum Home-Bildschirm hinzu und öffne sie dort.</p>'),
   )
 }
 
@@ -230,8 +292,8 @@ export async function managePasskeys() {
   const title = (p, i) => p.name || 'Passkey ' + (i + 1)
   const when = (d) => (d ? date(d, { dateStyle: 'medium' }) : 'unbekannt')
   modal(
-    'Passkeys',
-    btn('devices', icon('back') + 'Geräte & Sicherheit', 'link settingsBack') +
+    'Passkeys & Anmeldung',
+    backToSettings() +
       btn('newPasskey', icon('plus') + 'Passkey hinzufügen', 'primary') +
       passkeys
         .map((p, i) =>
@@ -248,7 +310,10 @@ export async function managePasskeys() {
           ),
         )
         .join('') +
-      (passkeys.length ? '' : '<p>Noch kein Passkey gespeichert.</p>'),
+      (passkeys.length ? '' : '<p>Noch kein Passkey gespeichert.</p>') +
+      '<div class="prefPart"><h3>Gerät verloren?</h3><p>Entferne seinen Passkey oder beende alle Anmeldungen, auch diese hier.</p>' +
+      btn('lockAll', 'Überall abmelden', 'danger') +
+      '</div>',
   )
   $('[data-act=newPasskey]').onclick = () =>
     modal(
@@ -257,6 +322,7 @@ export async function managePasskeys() {
       async (f) => {
         await passkey(true, f.name)
         await managePasskeys()
+        notice('Passkey gespeichert')
       },
       'Hinzufügen',
     )
@@ -278,8 +344,14 @@ export async function managePasskeys() {
   )
 }
 
-export async function pushAction(action) {
-  if (!('PushManager' in window) || !('Notification' in window) || !navigator.serviceWorker)
+export async function changePush(action) {
+  const message = await pushAction(action)
+  await notificationSettings()
+  notice(message)
+}
+
+async function pushAction(action) {
+  if (!pushSupported())
     throw Error('Web Push nicht verfügbar. Auf dem iPhone bitte über den Home-Bildschirm starten.')
   if (action === 'push' && (await Notification.requestPermission()) !== 'granted')
     throw Error('Benachrichtigungen wurden nicht erlaubt.')
@@ -291,16 +363,16 @@ export async function pushAction(action) {
     )
     sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
     await api('subscribe', sub.toJSON())
-    notice('Benachrichtigungen aktiviert')
-  } else if (!sub) throw Error('Bitte zuerst Push aktivieren.')
-  else if (action === 'unpush') {
+    return 'Benachrichtigungen eingeschaltet'
+  }
+  if (!sub) throw Error('Bitte zuerst einschalten.')
+  if (action === 'unpush') {
     await api('unsubscribe', { endpoint: sub.endpoint })
     await sub.unsubscribe()
-    notice('Push deaktiviert')
-  } else {
-    await api('test-push', { endpoint: sub.endpoint })
-    notice('Test gesendet')
+    return 'Benachrichtigungen ausgeschaltet'
   }
+  await api('test-push', { endpoint: sub.endpoint })
+  return 'Test gesendet'
 }
 
 export async function backup() {

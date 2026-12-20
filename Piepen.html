@@ -848,9 +848,6 @@ form label,
 section p {
   line-height: 1.55;
 }
-.syncLine {
-  color: var(--accent);
-}
 
 header,
 nav {
@@ -1785,8 +1782,7 @@ dialog [role='alert']:empty,
   padding: 12px;
   gap: 11px;
 }
-.prefRow + .prefRow,
-.periodPref + .prefRow {
+.prefRow + .prefRow {
   border-top: 1px solid var(--border);
 }
 .prefRow svg {
@@ -1800,41 +1796,10 @@ dialog [role='alert']:empty,
 .prefRow span {
   flex: 1;
 }
-.prefRow small {
-  display: block;
-  font-size: 12px;
-  margin-top: 3px;
-  line-height: 1.4;
-}
-.periodPref {
-  padding: 12px;
-  font-weight: 600;
-}
-.periodPref select {
-  width: 100%;
-  font-weight: 400;
-}
-.prefFooter {
-  gap: 8px;
-  flex-wrap: wrap;
-}
 .sessionAction {
   padding: 0 8px;
   color: var(--danger);
   border: none;
-}
-.devicePrefs section {
-  padding: 0;
-  box-shadow: none;
-  border: 0;
-}
-.devicePrefs h2 {
-  display: none;
-}
-.devicePrefs .actions {
-  display: grid;
-  gap: 8px;
-  margin: 12px 0;
 }
 .settingsFeedback {
   color: var(--accent);
@@ -1884,14 +1849,6 @@ button[data-act='clearEnd'][hidden] {
   white-space: normal;
   color: var(--accent);
 }
-.modelStats + div h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
-}
-.modelStats + div strong {
-  font-size: 20px;
-}
-.modelStats + div p,
 dialog details p {
   font-size: 13px;
   margin-top: 8px;
@@ -2309,6 +2266,52 @@ dialog {
   .txBank summary {
     color: var(--text);
   }
+}
+/* Settings */
+.prefRow {
+  font-size: 15px;
+}
+.prefValue {
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+}
+.prefs .prefPick {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding-block: 6px;
+  font-weight: 600;
+}
+.prefPick .pick {
+  flex: none;
+  max-width: 60%;
+}
+.prefPick select {
+  font-weight: 400;
+}
+.prefs .sessionAction {
+  height: 44px;
+}
+.prefPart {
+  display: grid;
+  gap: 8px;
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+.prefPart h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.prefPart button {
+  justify-self: start;
+}
+.prefPart .danger {
+  padding: 0;
+}
+dialog .row.acct {
+  margin: 0;
+  border-bottom: 0;
 }
 </style>
 
@@ -3346,6 +3349,11 @@ var paths = {
   out: "M6 18 18 6M7 6h11v11",
   close: "M6 6l12 12M6 18 18 6",
   eye: "M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  moon: "M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9",
+  tag: "M3 3h9l9 9-9 9-9-9z M8 8h.01",
+  shop: "M4 10v11h16V10M2 10l2-7h16l2 7zM10 21v-6h4v6",
+  bell: "M6 17V10a6 6 0 0 1 12 0v7l2 2H4zM10 22h4",
+  key: "M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M11 11l9 9M16 16l3-3",
   eyeOff: "M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 3l18 18",
   repeat: "M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3"
 };
@@ -3367,7 +3375,7 @@ var fmt = (n) => app.hidden ? "•••• €" : money(n);
 var panel = (title, tab, content) => '<section><div class="flex"><h2>' + title + "</h2>" + btn("goto-" + tab, "Alle anzeigen " + icon("right"), "link") + "</div>" + content + "</section>";
 var quick = (act, title, symbol) => '<button type="button" class="gear" data-act="' + act + '" aria-label="' + title + '" title="' + title + '">' + icon(symbol) + "</button>";
 function modal(title, html, submit, label = "Speichern") {
-  dialog.innerHTML = '<form><div class="flex"><h2>' + title + "</h2>" + quick("close", "Schließen", "close") + "</div>" + html + '<div role="alert"></div>' + (submit ? '<button class="primary">' + label + "</button>" : "") + "</form>";
+  dialog.innerHTML = '<form><div class="flex"><h2>' + title + "</h2>" + quick("close", "Schließen", "close") + "</div>" + html + '<p class="settingsFeedback" aria-live="polite" hidden></p><div role="alert"></div>' + (submit ? '<button class="primary">' + label + "</button>" : "") + "</form>";
   dialog.scrollTop = 0;
   if (!dialog.open) dialog.showModal();
   $("form").onsubmit = async (e) => {
@@ -5010,160 +5018,6 @@ function summary(expanded = false) {
   return "<section><h2>" + title + "</h2>" + (v ? "<p>" + date(v.start) + " – " + date(v.days ? day(v.date, -1) : app.today) + (until === "Gehalt" ? v.days ? " · bis zum erwarteten Gehalt" : " · Gehalt ausstehend" : "") + "</p>" + line("Gebuchte Einnahmen", v.income) + line("Gebuchte Ausgaben", -v.spent) + line("Erwartete Einnahmen", v.incoming) + line("Erwartete Abbuchungen", -v.fixed) + (v.expected.length ? '<details class="expected"><summary>Erwartete Zahlungen (' + v.expected.length + ")</summary>" + v.expected.map((r) => line(esc(r.name) + " · " + date(r.date), r.amount)).join("") + "</details>" : "") + line("Alltag (geschätzt)", -v.variable) + '<div class="flex net">Verfügbar<strong>' + fmt(v.free) + "</strong></div>" : "<p>" + missing + "</p>") + btn("settings", "Zeitraum ändern", "link") + "</section>";
 }
 
-// web/ui/settings.mjs
-function modelSettings(message = "") {
-  const enabled = app.data.mlEnabled !== false;
-  const live = trainingStats(app.data), stats2 = app.data.mlStats || {}, evaluation = stats2.validation;
-  const count = app.data.rows.filter((r) => needsReview(r, app.data)).length;
-  const classified = app.data.rows.filter((r) => categoryInfo(r, app.data).model).length;
-  const metric = (label, value) => '<div class="flex periodLine"><span>' + label + "</span><b>" + esc(value) + "</b></div>";
-  const ready = live.categories >= 2 && live.merchants >= 6;
-  const status = !enabled ? "Deaktiviert" : app.trainingStatus === "running" ? "Training läuft …" : app.trainingStatus === "failed" ? "Training fehlgeschlagen" : stats2.ready ? "Aktiv" : ready ? "Bereit zum Trainieren" : "Lernphase";
-  const check = evaluation ? Math.round(100 * evaluation.hits / evaluation.total) + " %" : "Noch keine Messung";
-  const explanation = evaluation ? evaluation.hits + " von " + evaluation.total + " Buchungen bei " + evaluation.merchants + " zurückgehaltenen Händlern richtig erkannt. Die Testhändler waren beim Training für diese Messung ausgeschlossen." : "Die Messung braucht Händler, die beim Testtraining nicht vorkommen.";
-  const training = stats2.trainedAt ? new Date(stats2.trainedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "Noch nie";
-  modal(
-    "Intelligente Kategorisierung",
-    backToSettings() + '<label class="check"><input type="checkbox" id="enableModel" ' + (enabled ? "checked" : "") + '>Lokales Modell verwenden</label><div class="modelStats">' + metric("Status", status) + metric("Verfügbare Beispiele", live.count) + metric("Verschiedene Händler", live.merchants || 0) + metric("Kategorien", live.categories || 0) + metric("Trainingsbuchungen", stats2.ready ? stats2.count : 0) + metric("Vom Modell zugeordnet", classified) + metric("Letztes Training", training) + metric("Neue Korrekturen", stats2.pending || 0) + "</div>" + (enabled ? "<div><h3>Trefferquote bei neuen Händlern</h3><strong>" + check + "</strong><p>" + explanation + "</p></div>" + (!ready ? "<p>Für den Start brauchst du mindestens sechs verschiedene Händler und zwei Kategorien. Öffne eine Buchung und bestätige oder ändere ihre Kategorie.</p>" : "") + '<p id="trainingMessage" aria-live="polite">' + esc(message) + "</p>" + (count ? btn(
-      "reviewModel",
-      count + (count === 1 ? " Buchung prüfen" : " Buchungen prüfen"),
-      "primary"
-    ) : "<small>Keine offenen Buchungen zur Prüfung.</small>") + (!app.managed || !app.demo ? btn("trainModel", "Jetzt trainieren") : "") + "<details><summary>Wie lernt Piepen?</summary><p>Bestätigte Kategorien und deine Händlerregeln liefern die Beispiele. Eigene Vorhersagen lernt das Modell erst nach Bestätigung. Ab einem Modellwert von " + Math.round(modelThreshold * 100) + " % übernimmt Piepen den Vorschlag. Der Wert ist keine garantierte Trefferquote.</p><p>Das Training läuft nach Bankimporten, nach " + correctionLimit + " Korrekturen und täglich " + (app.managed ? "auf deinem Server" : "bei geöffneter App") + ". Piepen nutzt bis zu 4.000 Beispiele, höchstens acht pro Händler. Keine Daten gehen an externe KI-Dienste.</p></details>" : "<p>Deine Regeln und manuellen Kategorien bleiben erhalten.</p>")
-  );
-  if ($("#trainingMessage") && !message) $("#trainingMessage").hidden = true;
-}
-async function trainNow() {
-  const button = $("[data-act=trainModel]"), hint = $("#trainingMessage");
-  button.disabled = true;
-  hint.hidden = false;
-  hint.textContent = "Training läuft …";
-  try {
-    if (app.managed && !app.demo) {
-      const response = await loadBank("train", { version: app.version });
-      if (!response) throw Error("Bitte warte, bis die Synchronisierung beendet ist.");
-    } else {
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      if (!button.isConnected || !dialog.open) return;
-      installClassifier(app.data, trainClassifier(app.data));
-      if (!app.demo) localStorage.setItem(storage, JSON.stringify(app.data));
-      render();
-    }
-    if (button.isConnected && dialog.open)
-      modelSettings(
-        app.data.mlStats?.ready ? "Training abgeschlossen." : "Noch nicht genug bestätigte Beispiele."
-      );
-  } catch (error) {
-    hint.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-}
-function settings() {
-  const row = (action, symbol, title, hint = "") => btn(
-    action,
-    icon(symbol) + "<span>" + title + (hint ? "<small>" + hint + "</small>" : "") + "</span>" + icon("right"),
-    "prefRow"
-  );
-  const group = (title, content) => '<div class="prefGroup"><h3>' + title + "</h3><div>" + content + "</div></div>";
-  const picker = pick(
-    "availableUntil",
-    { salary: "Bis zur Gehaltszahlung", month: "Bis zum 1. des Monats" },
-    app.data.availableUntil || "salary"
-  );
-  const finance = '<label class="periodPref">Verfügbarer Betrag' + picker + "</label>" + row("prefCategories", "list", "Kategorien verwalten") + row("manageShops", "list", "Händler verwalten", "Namen, Schreibweisen und Kategorien") + row("modelPrefs", "Analysen", "Intelligente Kategorisierung", "Training und Buchungen prüfen");
-  const appearance = '<label class="periodPref">Farbschema' + pick("theme", { auto: "Wie das Gerät", light: "Hell", dark: "Dunkel" }, app.theme) + "</label>";
-  const bank = row("goto-konten", "Konten", "Konten verwalten", "Verbinden, sortieren und bearbeiten") + row("bankSettings", "sync", "Bankanbindung", "Abrufzeitraum und historische Buchungen");
-  const data = row(
-    "devices",
-    "shield",
-    "Geräte & Sicherheit",
-    app.managed ? "Passkeys, Push und Backups" : "Geräte verbinden"
-  ) + (app.demo ? "" : row("export", "download", "Buchungen als CSV exportieren"));
-  const session = app.managed ? btn("lock", icon("logout") + "Abmelden", "sessionAction") : app.demo ? "" : btn("reset", "Lokale Daten löschen", "sessionAction danger");
-  modal(
-    "Einstellungen",
-    '<div class="prefs">' + group("Auswertung", finance) + group("Darstellung", appearance) + group("Konten & Banken", bank) + group("Daten & Sicherheit", data) + '<div class="flex prefFooter"><small>' + (app.demo ? "Demodaten" : app.managed ? "Synchronisiert" : "Lokal gespeichert") + "</small>" + session + "</div></div>"
-  );
-}
-function devicePanel() {
-  if (!app.managed)
-    return "<section><h2>Geräte verbinden</h2><p>Lokaler Modus · Für Passkeys, Synchronisation und Benachrichtigungen den Server mit node scripts/init.mjs einrichten.</p></section>";
-  return '<section><h2>Geräte & Sicherheit</h2><p class="syncLine">SQLite · Synchronisiert · Version ' + app.version + '</p><div class="actions bank">' + btn("passkeys", "Passkeys verwalten") + btn("backup", "Backup herunterladen") + btn("lock", "Abmelden") + btn("lockAll", "Überall abmelden") + '</div><p>Benachrichtigungen bei höheren Vertragsabbuchungen und ungewöhnlichen Ausgaben. Auf dem iPhone die App zuerst über Safari zum Home-Bildschirm hinzufügen.</p><div class="actions bank">' + btn("push", "Push aktivieren", "primary") + btn("testpush", "Push testen") + btn("unpush", "Deaktivieren") + "</div>" + (app.saved && app.version === 0 ? "<p>Auf diesem Gerät sind ältere lokale Daten vorhanden.</p>" + btn("migrate", "Lokale Daten übernehmen") : "") + "</section>";
-}
-async function managePasskeys() {
-  const { passkeys } = await api("passkeys");
-  app.hasPasskey = passkeys.length > 0;
-  const title = (p, i) => p.name || "Passkey " + (i + 1);
-  const when = (d) => d ? date(d, { dateStyle: "medium" }) : "unbekannt";
-  modal(
-    "Passkeys",
-    btn("devices", icon("back") + "Geräte & Sicherheit", "link settingsBack") + btn("newPasskey", icon("plus") + "Passkey hinzufügen", "primary") + passkeys.map(
-      (p, i) => btn(
-        "passkey-" + i,
-        "<span>" + esc(title(p, i)) + "<small>Hinzugefügt: " + when(p.created) + " · Zuletzt verwendet: " + when(p.lastUsed) + "</small></span><b>Entfernen</b>",
-        "row acct"
-      )
-    ).join("") + (passkeys.length ? "" : "<p>Noch kein Passkey gespeichert.</p>")
-  );
-  $("[data-act=newPasskey]").onclick = () => modal(
-    "Passkey hinzufügen",
-    field("Gerätename", "name", "", 'required maxlength="60" placeholder="z. B. iPhone"'),
-    async (f) => {
-      await passkey(true, f.name);
-      await managePasskeys();
-    },
-    "Hinzufügen"
-  );
-  passkeys.forEach(
-    (p, i) => $("[data-act=passkey-" + i + "]").onclick = () => modal(
-      "Passkey entfernen?",
-      "<p>„" + esc(title(p, i)) + "“ kann sich danach nicht mehr anmelden. Alle anderen Geräte werden sofort abgemeldet. Die Anmeldung mit dem Zugangscode bleibt möglich.</p>",
-      async () => {
-        await api("remove-passkey", { id: p.id });
-        await managePasskeys();
-        notice("Passkey entfernt");
-      },
-      "Entfernen"
-    )
-  );
-}
-async function pushAction(action) {
-  if (!("PushManager" in window) || !("Notification" in window) || !navigator.serviceWorker)
-    throw Error("Web Push nicht verfügbar. Auf dem iPhone bitte über den Home-Bildschirm starten.");
-  if (action === "push" && await Notification.requestPermission() !== "granted")
-    throw Error("Benachrichtigungen wurden nicht erlaubt.");
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  if (action === "push") {
-    const key2 = Uint8Array.from(
-      atob(app.pushKey.replaceAll("-", "+").replaceAll("_", "/")),
-      (c) => c.charCodeAt(0)
-    );
-    sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key2 });
-    await api("subscribe", sub.toJSON());
-    notice("Benachrichtigungen aktiviert");
-  } else if (!sub) throw Error("Bitte zuerst Push aktivieren.");
-  else if (action === "unpush") {
-    await api("unsubscribe", { endpoint: sub.endpoint });
-    await sub.unsubscribe();
-    notice("Push deaktiviert");
-  } else {
-    await api("test-push", { endpoint: sub.endpoint });
-    notice("Test gesendet");
-  }
-}
-async function backup() {
-  const { name, content } = await api("backup");
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([Uint8Array.from(atob(content), (c) => c.charCodeAt(0))])
-  );
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 3e4);
-  notice("Backup erstellt · FM_KEY separat aufbewahren");
-}
-
 // web/ui/render.mjs
 var pages = [
   "Übersicht",
@@ -5230,7 +5084,7 @@ function render(motion = "") {
     ) + '</div></div><div id="results">' + filtered() + "</div></section>";
   } else if (["Verträge", "Kalender", "Prüfen"].includes(app.page)) {
     body = contractPanel();
-  } else if (app.page === pages[4]) body = accountsPage() + devicePanel();
+  } else if (app.page === pages[4]) body = accountsPage();
   else body = analysisTabs() + projection();
   $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, "Zurück zu " + parent, "back") : "") + "<h1>" + section + '</h1><div class="muted">' + date(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (app.page === "Verträge" ? btn("newPlan", icon("plus") + "Vertrag hinzufügen", "primary") : syncAction()) + "</div></div>" + body;
   const g = $(".graph");
@@ -5354,7 +5208,7 @@ function showLogin() {
   dialog.innerHTML = "";
   $("nav").innerHTML = "";
   $("aside").innerHTML = "";
-  $("main").innerHTML = '<section class="signin"><img width="80" src="' + $("header img").src + '" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>' + (app.hasPasskey ? btn("signin", "Mit Passkey anmelden", "primary") : "") + btn("unlock", "Mit Zugangscode anmelden", app.hasPasskey ? "" : "primary") + "<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach unter Konten hinzufügen.</p></section>";
+  $("main").innerHTML = '<section class="signin"><img width="80" src="' + $("header img").src + '" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>' + (app.hasPasskey ? btn("signin", "Mit Passkey anmelden", "primary") : "") + btn("unlock", "Mit Zugangscode anmelden", app.hasPasskey ? "" : "primary") + "<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach in den Einstellungen hinzufügen.</p></section>";
 }
 async function signedIn() {
   app.token = true;
@@ -5393,7 +5247,6 @@ async function passkey(register, name = "") {
   await api(type + "-finish", { id, response, name });
   if (register) {
     app.hasPasskey = true;
-    notice("Passkey gespeichert");
   } else await signedIn();
 }
 var refreshBank = () => {
@@ -5585,7 +5438,7 @@ function bankSettings() {
   const info = "Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.";
   const reload = linked.length ? "<label>Konto zum Nachladen" + pick("historyAccount", names, linked[0].id) + '</label><p id="oldest"></p><p>Einmaliger Abruf für dieses Konto mit dem oben gewählten Zeitraum. Der gespeicherte Standard bleibt dabei unverändert.</p>' + btn("backfill", "Historische Buchungen nachladen") + '<p id="historyResult" aria-live="polite"></p>' : "<p>" + (app.bankReady ? "Verbinde zuerst eine Bank unter Konten." : "Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.") + "</p>";
   modal(
-    "Bankanbindung",
+    "Bankabruf",
     backToSettings() + "<label>Abrufzeitraum" + select + "</label><p>" + info + "</p>" + (app.managed ? btn("saveRange", "Als Standard speichern", "primary") + '<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · ' + historyRanges[app.historyRange] + "</p>" : "<p>Speichern ist nur im Serverbetrieb verfügbar.</p>") + "<hr>" + reload + btn("goto-konten", "Zu den Konten", "link")
   );
   const form = $("dialog form");
@@ -5676,6 +5529,217 @@ function toggleAmounts() {
 systemDark.addEventListener("change", applyTheme);
 applyTheme();
 
+// web/ui/settings.mjs
+function modelSettings(message = "") {
+  const enabled = app.data.mlEnabled !== false;
+  const live = trainingStats(app.data), stats2 = app.data.mlStats || {}, evaluation = stats2.validation;
+  const count = app.data.rows.filter((r) => needsReview(r, app.data)).length;
+  const classified = app.data.rows.filter((r) => categoryInfo(r, app.data).model).length;
+  const metric = (label, value) => '<div class="flex periodLine"><span>' + label + "</span><b>" + esc(value) + "</b></div>";
+  const ready = live.categories >= 2 && live.merchants >= 6;
+  const status = !enabled ? "Deaktiviert" : app.trainingStatus === "running" ? "Training läuft …" : app.trainingStatus === "failed" ? "Training fehlgeschlagen" : stats2.ready ? "Aktiv" : ready ? "Bereit zum Trainieren" : "Lernphase";
+  const check = evaluation ? Math.round(100 * evaluation.hits / evaluation.total) + " %" : "Noch keine Messung";
+  const explanation = evaluation ? evaluation.hits + " von " + evaluation.total + " Buchungen bei " + evaluation.merchants + " zurückgehaltenen Händlern richtig erkannt. Die Testhändler waren beim Training für diese Messung ausgeschlossen." : "Die Messung braucht Händler, die beim Testtraining nicht vorkommen.";
+  const training = stats2.trainedAt ? new Date(stats2.trainedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "Noch nie";
+  modal(
+    "Automatische Zuordnung",
+    backToSettings() + '<label class="check"><input type="checkbox" id="enableModel" ' + (enabled ? "checked" : "") + '>Lokales Modell verwenden</label><div class="modelStats">' + metric("Status", status) + (enabled ? metric("Vom Modell zugeordnet", classified) + metric("Trefferquote bei neuen Händlern", check) : "") + "</div>" + (enabled ? (!ready ? "<p>Für den Start brauchst du mindestens sechs verschiedene Händler und zwei Kategorien. Öffne eine Buchung und bestätige oder ändere ihre Kategorie.</p>" : "") + '<p id="trainingMessage" aria-live="polite">' + esc(message) + "</p>" + (count ? btn(
+      "reviewModel",
+      count + (count === 1 ? " Buchung prüfen" : " Buchungen prüfen"),
+      "primary"
+    ) : "<small>Keine offenen Buchungen zur Prüfung.</small>") + (!app.managed || !app.demo ? btn("trainModel", "Jetzt trainieren") : "") + "<details><summary>Trainingsdetails</summary>" + metric("Verfügbare Beispiele", live.count) + metric("Verschiedene Händler", live.merchants || 0) + metric("Kategorien", live.categories || 0) + metric("Trainingsbuchungen", stats2.ready ? stats2.count : 0) + metric("Letztes Training", training) + metric("Neue Korrekturen", stats2.pending || 0) + "<p>" + explanation + "</p></details><details><summary>Wie lernt Piepen?</summary><p>Bestätigte Kategorien und deine Händlerregeln liefern die Beispiele. Eigene Vorhersagen lernt das Modell erst nach Bestätigung. Ab einem Modellwert von " + Math.round(modelThreshold * 100) + " % übernimmt Piepen den Vorschlag. Der Wert ist keine garantierte Trefferquote.</p><p>Das Training läuft nach Bankimporten, nach " + correctionLimit + " Korrekturen und täglich " + (app.managed ? "auf deinem Server" : "bei geöffneter App") + ". Piepen nutzt bis zu 4.000 Beispiele, höchstens acht pro Händler. Keine Daten gehen an externe KI-Dienste.</p></details>" : "<p>Deine Regeln und manuellen Kategorien bleiben erhalten.</p>")
+  );
+  if ($("#trainingMessage") && !message) $("#trainingMessage").hidden = true;
+}
+async function trainNow() {
+  const button = $("[data-act=trainModel]"), hint = $("#trainingMessage");
+  button.disabled = true;
+  hint.hidden = false;
+  hint.textContent = "Training läuft …";
+  try {
+    if (app.managed && !app.demo) {
+      const response = await loadBank("train", { version: app.version });
+      if (!response) throw Error("Bitte warte, bis die Synchronisierung beendet ist.");
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      if (!button.isConnected || !dialog.open) return;
+      installClassifier(app.data, trainClassifier(app.data));
+      if (!app.demo) localStorage.setItem(storage, JSON.stringify(app.data));
+      render();
+    }
+    if (button.isConnected && dialog.open)
+      modelSettings(
+        app.data.mlStats?.ready ? "Training abgeschlossen." : "Noch nicht genug bestätigte Beispiele."
+      );
+  } catch (error) {
+    hint.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+function settings() {
+  const row = (action, symbol, title, value = "") => btn(
+    action,
+    icon(symbol) + "<span>" + title + "</span>" + (value ? '<b class="prefValue">' + value + "</b>" : "") + icon("right"),
+    "prefRow"
+  );
+  const choice = (id, symbol, title, items, value) => '<label class="prefRow prefPick">' + icon(symbol) + "<span>" + title + "</span>" + pick(id, items, value) + "</label>";
+  const group = (title, content) => '<div class="prefGroup"><h3>' + title + "</h3><div>" + content + "</div></div>";
+  const open = app.data.rows.filter((r) => needsReview(r, app.data)).length;
+  const learning = app.data.mlEnabled === false ? "Aus" : open ? open + " zu prüfen" : "An";
+  const security = app.managed ? row("passkeys", "key", "Passkeys & Anmeldung") + row("notifications", "bell", "Benachrichtigungen") : "";
+  modal(
+    "Einstellungen",
+    '<div class="prefs">' + group(
+      "Anzeige",
+      choice(
+        "theme",
+        "moon",
+        "Farbschema",
+        { auto: "Wie das Gerät", light: "Hell", dark: "Dunkel" },
+        app.theme
+      ) + choice(
+        "availableUntil",
+        "calendar",
+        "Verfügbar",
+        { salary: "Bis zum Gehalt", month: "Bis Monatsende" },
+        app.data.availableUntil || "salary"
+      )
+    ) + group(
+      "Kategorien",
+      row("prefCategories", "tag", "Kategorien") + row("manageShops", "shop", "Händler") + row("modelPrefs", "Analysen", "Automatische Zuordnung", learning)
+    ) + group(
+      "Konten & Bank",
+      row("goto-konten", "Konten", "Konten", app.data.accounts.length) + row(
+        "bankSettings",
+        "sync",
+        "Bankabruf",
+        app.managed ? historyRanges[app.historyRange] : ""
+      )
+    ) + group("Sicherheit & Daten", security + row("dataPrefs", "download", "Daten & Backup")) + (app.managed ? btn("lock", icon("logout") + "Auf diesem Gerät abmelden", "sessionAction") : "") + "</div>"
+  );
+}
+function dataSettings() {
+  const status = app.managed ? "Synchronisiert mit deinem Server · Version " + app.version : app.demo ? "Du siehst Demodaten." : "Nur in diesem Browser gespeichert.";
+  const part = (title, text, button) => '<div class="prefPart"><h3>' + title + "</h3><p>" + text + "</p>" + button + "</div>";
+  modal(
+    "Daten & Backup",
+    backToSettings() + "<p>" + status + "</p>" + (app.managed ? part(
+      "Backup",
+      "Verschlüsselte Sicherung aller Daten. Zum Wiederherstellen brauchst du auch den FM_KEY aus deiner Serverkonfiguration.",
+      btn("backup", icon("download") + "Backup herunterladen")
+    ) : part(
+      "Mehrere Geräte",
+      "Passkeys, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.",
+      ""
+    )) + (app.demo ? "" : part(
+      "Buchungen exportieren",
+      "Tabelle mit allen Buchungen, zum Beispiel für Excel.",
+      btn("export", icon("download") + "CSV herunterladen")
+    )) + (app.managed && app.saved && app.version === 0 ? part(
+      "Ältere lokale Daten",
+      "In diesem Browser liegen noch Daten aus dem lokalen Betrieb.",
+      btn("migrate", "Lokale Daten übernehmen")
+    ) : "") + (!app.managed && !app.demo ? part(
+      "Daten löschen",
+      "Entfernt alle Buchungen und Regeln aus diesem Browser.",
+      btn("reset", "Lokale Daten löschen", "danger")
+    ) : "")
+  );
+}
+var pushSupported = () => "PushManager" in window && "Notification" in window && !!navigator.serviceWorker;
+async function pushSubscription() {
+  const registration = await navigator.serviceWorker.getRegistration();
+  return registration?.pushManager.getSubscription();
+}
+async function notificationSettings() {
+  const supported = pushSupported();
+  const active = supported && !!await pushSubscription();
+  modal(
+    "Benachrichtigungen",
+    backToSettings() + "<p>Piepen meldet sich bei höheren Vertragsabbuchungen und ungewöhnlichen Ausgaben.</p>" + (supported ? "<p>Auf diesem Gerät: <b>" + (active ? "Eingeschaltet" : "Ausgeschaltet") + "</b></p>" + (active ? btn("testpush", "Test senden") + btn("unpush", "Ausschalten", "danger") : btn("push", icon("bell") + "Einschalten", "primary")) : "<p>Dieser Browser unterstützt keine Benachrichtigungen. Auf dem iPhone füge die App zuerst über Safari zum Home-Bildschirm hinzu und öffne sie dort.</p>")
+  );
+}
+async function managePasskeys() {
+  const { passkeys } = await api("passkeys");
+  app.hasPasskey = passkeys.length > 0;
+  const title = (p, i) => p.name || "Passkey " + (i + 1);
+  const when = (d) => d ? date(d, { dateStyle: "medium" }) : "unbekannt";
+  modal(
+    "Passkeys & Anmeldung",
+    backToSettings() + btn("newPasskey", icon("plus") + "Passkey hinzufügen", "primary") + passkeys.map(
+      (p, i) => btn(
+        "passkey-" + i,
+        "<span>" + esc(title(p, i)) + "<small>Hinzugefügt: " + when(p.created) + " · Zuletzt verwendet: " + when(p.lastUsed) + "</small></span><b>Entfernen</b>",
+        "row acct"
+      )
+    ).join("") + (passkeys.length ? "" : "<p>Noch kein Passkey gespeichert.</p>") + '<div class="prefPart"><h3>Gerät verloren?</h3><p>Entferne seinen Passkey oder beende alle Anmeldungen, auch diese hier.</p>' + btn("lockAll", "Überall abmelden", "danger") + "</div>"
+  );
+  $("[data-act=newPasskey]").onclick = () => modal(
+    "Passkey hinzufügen",
+    field("Gerätename", "name", "", 'required maxlength="60" placeholder="z. B. iPhone"'),
+    async (f) => {
+      await passkey(true, f.name);
+      await managePasskeys();
+      notice("Passkey gespeichert");
+    },
+    "Hinzufügen"
+  );
+  passkeys.forEach(
+    (p, i) => $("[data-act=passkey-" + i + "]").onclick = () => modal(
+      "Passkey entfernen?",
+      "<p>„" + esc(title(p, i)) + "“ kann sich danach nicht mehr anmelden. Alle anderen Geräte werden sofort abgemeldet. Die Anmeldung mit dem Zugangscode bleibt möglich.</p>",
+      async () => {
+        await api("remove-passkey", { id: p.id });
+        await managePasskeys();
+        notice("Passkey entfernt");
+      },
+      "Entfernen"
+    )
+  );
+}
+async function changePush(action) {
+  const message = await pushAction(action);
+  await notificationSettings();
+  notice(message);
+}
+async function pushAction(action) {
+  if (!pushSupported())
+    throw Error("Web Push nicht verfügbar. Auf dem iPhone bitte über den Home-Bildschirm starten.");
+  if (action === "push" && await Notification.requestPermission() !== "granted")
+    throw Error("Benachrichtigungen wurden nicht erlaubt.");
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (action === "push") {
+    const key2 = Uint8Array.from(
+      atob(app.pushKey.replaceAll("-", "+").replaceAll("_", "/")),
+      (c) => c.charCodeAt(0)
+    );
+    sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key2 });
+    await api("subscribe", sub.toJSON());
+    return "Benachrichtigungen eingeschaltet";
+  }
+  if (!sub) throw Error("Bitte zuerst einschalten.");
+  if (action === "unpush") {
+    await api("unsubscribe", { endpoint: sub.endpoint });
+    await sub.unsubscribe();
+    return "Benachrichtigungen ausgeschaltet";
+  }
+  await api("test-push", { endpoint: sub.endpoint });
+  return "Test gesendet";
+}
+async function backup() {
+  const { name, content } = await api("backup");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([Uint8Array.from(atob(content), (c) => c.charCodeAt(0))])
+  );
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 3e4);
+  notice("Backup erstellt · FM_KEY separat aufbewahren");
+}
+
 // web/ui/actions.mjs
 function changeMonth(step) {
   app.monthOffset = Math.min(0, app.monthOffset + step);
@@ -5689,12 +5753,6 @@ function changeWeek(step) {
 function showTransactions() {
   location.hash = "buchungen";
   window.scrollTo(0, 0);
-}
-function devicesDialog() {
-  modal(
-    "Geräte & Sicherheit",
-    backToSettings() + '<div class="devicePrefs">' + devicePanel() + '</div><p class="settingsFeedback" aria-live="polite" hidden></p>'
-  );
 }
 function openReview() {
   app.scope = "";
@@ -5846,7 +5904,8 @@ var actions = {
   manageShops: () => manageShops(),
   newShop: () => shopForm(),
   newlabel: () => labelForm(),
-  devices: devicesDialog,
+  dataPrefs: () => dataSettings(),
+  notifications: () => notificationSettings(),
   review: openReview,
   unlock: () => unlock(),
   connect: () => connect(),
@@ -5854,9 +5913,9 @@ var actions = {
   lockAll: signOutEverywhere,
   passkeys: () => managePasskeys(),
   signin: () => passkey(false),
-  push: () => pushAction("push"),
-  testpush: () => pushAction("testpush"),
-  unpush: () => pushAction("unpush"),
+  push: () => changePush("push"),
+  testpush: () => changePush("testpush"),
+  unpush: () => changePush("unpush"),
   backup: () => backup(),
   migrate: migrateDialog,
   sync: () => synchronize(),

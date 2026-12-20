@@ -33,7 +33,7 @@ Use an HTTPS origin reachable from your phone. On an iPhone, `localhost` points 
 2. With an external reverse proxy, use the base Compose file and preserve the original Host header. A proxy on a different host or container needs access to a reachable backend address. The default loopback binding only works from the Docker host. Restrict any private network binding to the proxy. Never serve the project directory or log callback parameters.
 3. Alternatively, point DNS at your server, make ports 80 and 443 reachable and run the bundled Caddy service with `docker compose -f compose.yaml -f compose.https.yaml up -d --build`. Use both files for subsequent updates too.
 4. In Safari, use **Share → Add to Home Screen**. Launch the installed app, sign in and add a passkey. iOS handles device verification with Face ID, Touch ID or the device passcode. Piepen receives no biometric data.
-5. Under devices and security, enable push and send a test notification. See [WebKit's guide to Web Push for Home Screen apps on iOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
+5. In settings, open notifications, turn them on and send a test notification. See [WebKit's guide to Web Push for Home Screen apps on iOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
 The service worker caches static assets only. Sign-in and access to server data require a connection.
 
@@ -70,7 +70,7 @@ Open account management from the overview or settings. Savings accounts form a s
 Piepen encrypts payloads using AES-256-GCM and derives separate record and backup keys from `FM_KEY`. **Recovery requires the original `FM_KEY`.** Store it separately from your backups. Protect `.env` and private PEM files.
 
 - At startup and hourly, the server checks for a backup for the current UTC day. After the first personal dataset exists, it keeps 30 automatic daily backups in the data directory's `backups` folder.
-- Download a manual `.fmb` backup under devices and security. Manual backups also remain on the server until removed separately. Keep an off-server copy.
+- Download a manual `.fmb` backup in settings under data and backup. Manual backups also remain on the server until removed separately. Keep an off-server copy.
 - Backups include bank connections, passkey registrations and push subscriptions. They exclude `.env`, the bank PEM and active browser sessions. Renew expired bank consent after recovery.
 
 ### Native restore

@@ -145,7 +145,7 @@ export function showLogin() {
     '" alt=""><h1>Willkommen zurück</h1><p>Öffne deine Finanzübersicht auf diesem Gerät.</p>' +
     (app.hasPasskey ? btn('signin', 'Mit Passkey anmelden', 'primary') : '') +
     btn('unlock', 'Mit Zugangscode anmelden', app.hasPasskey ? '' : 'primary') +
-    '<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach unter Konten hinzufügen.</p></section>'
+    '<p>Beim ersten Mal den FM_TOKEN aus deiner Serverkonfiguration verwenden. Einen Passkey kannst du danach in den Einstellungen hinzufügen.</p></section>'
 }
 
 export async function signedIn() {
@@ -187,7 +187,6 @@ export async function passkey(register, name = '') {
   await api(type + '-finish', { id, response, name })
   if (register) {
     app.hasPasskey = true
-    notice('Passkey gespeichert')
   } else await signedIn()
 }
 

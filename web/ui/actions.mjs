@@ -9,15 +9,16 @@ import {
 } from './accounts.mjs'
 import { labelForm, manage, manageShops, shopForm } from './categories.mjs'
 import { manualForm, planForm } from './contracts.mjs'
-import { $, backToSettings, dialog, modal, notice } from './dom.mjs'
+import { $, dialog, modal, notice } from './dom.mjs'
 import { toggleAmounts } from './preferences.mjs'
 import { render } from './render.mjs'
 import {
   backup,
-  devicePanel,
+  changePush,
+  dataSettings,
   managePasskeys,
   modelSettings,
-  pushAction,
+  notificationSettings,
   settings,
   trainNow,
 } from './settings.mjs'
@@ -37,15 +38,6 @@ function changeWeek(step) {
 function showTransactions() {
   location.hash = 'buchungen'
   window.scrollTo(0, 0)
-}
-function devicesDialog() {
-  modal(
-    'Geräte & Sicherheit',
-    backToSettings() +
-      '<div class="devicePrefs">' +
-      devicePanel() +
-      '</div><p class="settingsFeedback" aria-live="polite" hidden></p>',
-  )
 }
 function openReview() {
   app.scope = ''
@@ -207,7 +199,8 @@ const actions = {
   manageShops: () => manageShops(),
   newShop: () => shopForm(),
   newlabel: () => labelForm(),
-  devices: devicesDialog,
+  dataPrefs: () => dataSettings(),
+  notifications: () => notificationSettings(),
   review: openReview,
   unlock: () => unlock(),
   connect: () => connect(),
@@ -215,9 +208,9 @@ const actions = {
   lockAll: signOutEverywhere,
   passkeys: () => managePasskeys(),
   signin: () => passkey(false),
-  push: () => pushAction('push'),
-  testpush: () => pushAction('testpush'),
-  unpush: () => pushAction('unpush'),
+  push: () => changePush('push'),
+  testpush: () => changePush('testpush'),
+  unpush: () => changePush('unpush'),
   backup: () => backup(),
   migrate: migrateDialog,
   sync: () => synchronize(),
