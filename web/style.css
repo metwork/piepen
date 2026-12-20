@@ -47,6 +47,7 @@ header img,
   --cat-leisure: #b8442c;
   --cat-tech: #4a93e0;
   --cat-finance: #6d3aa0;
+  --cat-savings: #b946b9;
   --cat-income: #5c9a2e;
   --cat-other: #7d8a84;
 }
@@ -80,6 +81,7 @@ header img,
   --cat-leisure: #c85434;
   --cat-tech: #5c9eea;
   --cat-finance: #8f58c8;
+  --cat-savings: #db70b8;
   --cat-income: #7fb54a;
   --cat-other: #8d9c95;
   --chrome: #1c1e20;

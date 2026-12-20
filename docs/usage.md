@@ -1,11 +1,11 @@
 # Using Piepen
 
-| Tab | What you can do |
-| --- | --- |
-| Overview | Check available income, open statistics and view transactions for a single account or an entire group. |
-| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers. |
-| Contracts | Review recurring income and expenses by frequency or check the next 90 days in the calendar. |
-| Analysis | Switch between overview, statistics and forecast. Explore balances and spending categories. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
+| Tab          | What you can do                                                                                                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview     | Check available income, open statistics and view transactions for a single account or an entire group.                                                                                                                          |
+| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.                                                                                                         |
+| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                                                                                                                    |
+| Analysis     | Switch between overview, statistics and forecast. Explore balances and spending categories. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
 
 The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, categories, merchants, automatic categorization, accounts, bank history, passkeys and notifications. Open data and backup to download a backup or export transactions to CSV with an account column.
 
@@ -25,7 +25,7 @@ Open **Einstellungen → Auswertung → Händler verwalten** to search the local
 
 The directory matches whole words and phrases in the payee and then the reference. This can identify a merchant behind PayPal, Klarna, Stripe or SumUp when the statement contains a recognizable name. A processor name alone cannot identify the merchant. Manual assignments take priority. For unknown merchants Piepen also accepts optional four-digit merchant category codes from bank data where supplied. It never interprets a bank transaction code as an MCC. See the [Visa merchant category reference](https://www.visa.com/vcom-assets/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf).
 
-Groceries and bakeries use **Lebensmittel**. Cafés, restaurants and food delivery use **Restaurants**. Music and video services share **Streaming**. AI services use **KI-Abos**. Existing assignments to the former combined AI and software category migrate to **KI-Abos** for recognized AI merchants and **Software** otherwise.
+Groceries and bakeries use **Lebensmittel**. Cafés, restaurants and food delivery use **Restaurants**. Music and video services share **Streaming**. AI services use **KI-Abos**. Electricity and other energy suppliers use **Wohnen**. Brokers and savings plans use the main category **Sparen & Anlegen**, which keeps them apart from everyday spending. Donations and party contributions use **Geschenke & Spenden**, taxes and the broadcasting fee use **Steuern & Abgaben**, and cash withdrawals use **Bargeld**. Existing assignments to the former combined AI and software category migrate to **KI-Abos** for recognized AI merchants and **Software** otherwise. The former categories **Geschenke** and **Domains** migrate to **Geschenke & Spenden** and **Hosting & Server**.
 
 The local SVG paths and brand colors in `web/logos.mjs` come from [Simple Icons v13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0) ([CC0](https://github.com/simple-icons/simple-icons/blob/13.21.0/LICENSE.md)). Brand marks belong to their respective owners. See the [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/13.21.0/DISCLAIMER.md). Other entries use initials. Displaying logos makes no third-party requests.
 

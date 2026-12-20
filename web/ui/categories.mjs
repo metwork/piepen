@@ -160,6 +160,7 @@ const familyColors = {
   'Freizeit & Kultur': ['leisure', '#b8442c'],
   'Technik & Internet': ['tech', '#4a93e0'],
   Finanzen: ['finance', '#6d3aa0'],
+  'Sparen & Anlegen': ['savings', '#b946b9'],
   Einkommen: ['income', '#5c9a2e'],
 }
 // Older versions stored this green even if no color had been chosen.

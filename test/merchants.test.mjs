@@ -127,3 +127,73 @@ test('Shortened food stand descriptors work without weakening short-word matchin
   assert.equal(paymentTitle(r.name), 'Test Asia Imbis')
   assert.equal(paymentTitle('VISA SUMUP *'), 'VISA SUMUP *')
 })
+
+test('Savings, donations, taxes, cash and energy have their own categories', () => {
+  const s = state()
+  for (const [name, expected] of [
+    ['Trade Republic Bank GmbH', 'Sparen & Anlegen'],
+    ['Musterbank ETF Sparplan', 'Sparen & Anlegen'],
+    ['Forderverein Musterhilfe - Arbeitsgem. fur Nachbarn', 'Geschenke & Spenden'],
+    ['NABU.Landesverband Musterland', 'Geschenke & Spenden'],
+    ['Förderverein Grundschule', 'Geschenke & Spenden'],
+    ['Finanzamt München', 'Steuern & Abgaben'],
+    ['Rundfunk ARD, ZDF, DRadio', 'Steuern & Abgaben'],
+    ['Geldautomat Sparkasse', 'Bargeld'],
+    ['Bargeldlose Zahlung', 'Sonstiges'],
+    ['YELLO STROM GMBH', 'Wohnen'],
+    ['Naturstrom AG', 'Wohnen'],
+    ['Stadtwerke Musterstadt', 'Wohnen'],
+    ['Muster Energie GmbH', 'Wohnen'],
+    ['Drogerie Muster', 'Haushalt'],
+    ['Namecheap', 'Hosting & Server'],
+  ])
+    assert.equal(category(debit(name), s), expected, name)
+  assert.equal(category({ ...debit('XYZ'), mcc: '6011' }, s), 'Bargeld')
+  for (const name of ['Tagesgeld Zinsen', 'Bargeldeinzahlung'])
+    assert.equal(category({ name, amount: 500 }, s), 'Einnahmen', name)
+})
+test('Merged built-ins keep assignments, colors and subcategories in older data', () => {
+  const s = prepare({
+    balance: 0,
+    shopSchema: 1,
+    tags: { a: 'Domains' },
+    cycles: {},
+    plans: { p: { cat: 'Geschenke' } },
+    shops: { '@x': { name: 'X', cat: 'Domains', aliases: [] } },
+    labels: {
+      Geschenke: { parent: '', color: '#112233' },
+      Kinder: { parent: 'Geschenke' },
+      Domains: { parent: '', color: '#445566' },
+      Projekte: { parent: 'Domains' },
+    },
+    rows: [
+      { ...debit('A'), cat: 'Geschenke' },
+      { ...debit('B'), cat: 'Haushalt' },
+      { ...debit('C'), ml: { cat: 'Domains', score: 0.9 } },
+    ],
+  })
+  assert.deepEqual(
+    [s.rows[0].cat, s.rows[1].cat, s.rows[2].ml.cat, s.tags.a, s.plans.p.cat, s.shops['@x'].cat],
+    [
+      'Geschenke & Spenden',
+      'Haushalt',
+      'Hosting & Server',
+      'Hosting & Server',
+      'Geschenke & Spenden',
+      'Hosting & Server',
+    ],
+  )
+  assert.deepEqual(
+    s.labels,
+    Object.assign(Object.create(null), {
+      'Geschenke & Spenden': { parent: '', color: '#112233' },
+      Kinder: { parent: 'Geschenke & Spenden' },
+      Projekte: { parent: 'Technik & Internet' },
+    }),
+  )
+  // A category created later under a former name is the user's own.
+  changeLabel(s, '', 'Domains', { parent: '' })
+  s.rows[0].cat = 'Domains'
+  prepare(s)
+  assert.equal(s.rows[0].cat, 'Domains')
+})

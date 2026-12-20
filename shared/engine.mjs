@@ -23,8 +23,7 @@ export const rules = {
   Software:
     /github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
   'Hosting & Server':
-    /hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com/i,
-  Domains: /namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
+    /hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com|namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
   'Digitale Dienste':
     /alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|icloud|google one|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
   Streaming:
@@ -36,12 +35,17 @@ export const rules = {
   Veranstaltungen: /eventim|ticketmaster|reservix|ticket\.io/i,
   Bankgebühren:
     /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
+  Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
-  Geschenke: /geschenk|geburtstag/i,
+  'Geschenke & Spenden': /geschenk|geburtstag|spende|f(?:ö|oe|o)rderverein/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
   Haustiere: /fressnapf|zooplus|futterhaus|tierarzt/i,
   Wohnen:
     /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
+  'Steuern & Abgaben':
+    /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|rundfunk ard|rundfunkbeitrag|beitragsservice|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
+  'Sparen & Anlegen':
+    /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
   Körperpflege:
     /fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
   Lebensmittel:
@@ -53,7 +57,7 @@ export const rules = {
   Freizeit: /kino|fitness|fitx|mcfit|gym|audible|prime video/i,
   Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
   Shopping: /amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
-  Haushalt: /stadtwerke|strom|energie|rossmann|dm drogerie|vattenfall/i,
+  Haushalt: /rossmann|dm drogerie/i,
   Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
   Versicherungen: /versicherung|allianz|huk|axa /i,
   Gesundheit: /apotheke|arzt|praxis|klinik/i,
@@ -83,7 +87,8 @@ const businessTypes = {
   Mobilität:
     'Tankstelle Tankautomat Autowerkstatt Parkhaus Parkplatz Parkgarage Mietwagen Carsharing Fahrradladen',
   Gesundheit: 'Apotheke Zahnarzt Arztpraxis Physiotherapie Krankenhaus Sanitätshaus',
-  Haushalt: 'Drogerie Drogeriemarkt Reinigung Waschsalon Wäscherei Stadtwerke',
+  Haushalt: 'Drogerie Drogeriemarkt Reinigung Waschsalon Wäscherei',
+  Wohnen: 'Stadtwerke',
   Shopping: 'Buchhandel Kaufhaus Schuhgeschäft Modehaus Bekleidung Sportgeschäft',
   Haustiere: 'Tierbedarf Tierarzt Tierklinik Zoohandlung',
   Freizeit: 'Fitnessstudio Schwimmbad Hallenbad Kletterhalle Bowlingcenter',
@@ -147,9 +152,13 @@ function businessMatch(text) {
   }
   return ambiguous ? null : guess
 }
-const categoryRules = Object.entries(rules).filter(
-  ([cat]) => cat !== 'Gehalt' && cat !== 'Erstattungen',
-)
+// Energy words are broad, so they must not precede the more specific rules above "Haushalt".
+const energy = /stadtwerke|strom|energie|vattenfall/i
+const categoryRules = Object.entries(rules)
+  .filter(([cat]) => cat !== 'Gehalt' && cat !== 'Erstattungen')
+  .flatMap((rule) => (rule[0] === 'Haushalt' ? [['Wohnen', energy], rule] : [rule]))
+// Interest, dividends and cash deposits are income, not savings or withdrawals.
+const spendingOnly = new Set(['Sparen & Anlegen', 'Bargeld'])
 const automaticMatches = new WeakMap()
 function classifyText(r) {
   const text = (r.name + ' ' + (r.note || '')).normalize('NFC')
@@ -160,6 +169,7 @@ function classifyText(r) {
     }
   }
   for (const [cat, pattern] of categoryRules) {
+    if (r.amount > 0 && spendingOnly.has(cat)) continue
     const hit = pattern.exec(text)
     if (hit) return { cat, match: hit[0] }
   }
@@ -268,7 +278,7 @@ const oldLabels = {
   'KI & Software': 'Software',
 }
 function migrateLabels(s) {
-  if (s.shopSchema === 1) return
+  if (s.shopSchema >= 1) return
   const rename = (name, r) => {
     if (name === 'KI & Software' && r && findShop(r, s)?.cat === 'KI-Abos') return 'KI-Abos'
     return Object.hasOwn(oldLabels, name) ? oldLabels[name] : name
@@ -285,6 +295,28 @@ function migrateLabels(s) {
   for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
   s.shopSchema = 1
 }
+// Later renames and merges of built-ins also cover merchant rules and model results.
+const mergedLabels = { Geschenke: 'Geschenke & Spenden', Domains: 'Hosting & Server' }
+function mergeLabels(s) {
+  if (s.shopSchema >= 2) return
+  const rename = (name) => (Object.hasOwn(mergedLabels, name) ? mergedLabels[name] : name)
+  for (const r of s.rows) {
+    if (r.cat) r.cat = rename(r.cat)
+    if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) }
+  }
+  for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k])
+  for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
+    if (item.cat) item.cat = rename(item.cat)
+  // A renamed category keeps its color and symbol, a merged one takes those of its target.
+  if (s.labels.Geschenke) s.labels['Geschenke & Spenden'] ??= s.labels.Geschenke
+  for (const from of Object.keys(mergedLabels)) delete s.labels[from]
+  for (const meta of Object.values(s.labels)) {
+    if (!Object.hasOwn(mergedLabels, meta.parent)) continue
+    const target = rename(meta.parent)
+    meta.parent = parentOf(s, target) || target
+  }
+  s.shopSchema = 2
+}
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
   s.balance = s.accounts.reduce((v, a) => v + a.balance, 0)
@@ -295,6 +327,7 @@ export function prepare(s) {
   Object.setPrototypeOf(s.labels, null)
   s.plans ??= {}
   migrateLabels(s)
+  mergeLabels(s)
   const pos = new Map()
   for (const r of s.rows) {
     r.account ??= 'main'
@@ -420,9 +453,14 @@ export function contracts(s, today, { includeEnded = false, includeToday = false
       if (
         !consistent &&
         last.amount < 0 &&
-        ['Lebensmittel', 'Shopping', 'Restaurants', 'Mobilität', 'Körperpflege'].includes(
-          category(last, s),
-        ) &&
+        [
+          'Lebensmittel',
+          'Shopping',
+          'Restaurants',
+          'Mobilität',
+          'Körperpflege',
+          'Bargeld',
+        ].includes(category(last, s)) &&
         !/abo|subscription|deutschlandticket/i.test(last.name + ' ' + (last.note || ''))
       )
         continue
@@ -797,14 +835,20 @@ export const families = {
     'KI-Abos',
     'Software',
     'Hosting & Server',
-    'Domains',
     'Digitale Dienste',
     'Kommunikation',
   ],
   'Freizeit & Kultur': ['Freizeit', 'Streaming', 'Gaming', 'Veranstaltungen', 'Reisen', 'Bildung'],
   Alltag: ['Lebensmittel', 'Shopping', 'Restaurants', 'Mobilität', 'Haustiere', 'Körperpflege'],
   'Haus & Wohnung': ['Wohnen', 'Haushalt', 'Baumarkt & Einrichtung'],
-  Finanzen: ['Umbuchung', 'Bankgebühren', 'Erstattungen', 'Versicherungen'],
+  Finanzen: [
+    'Umbuchung',
+    'Bankgebühren',
+    'Bargeld',
+    'Erstattungen',
+    'Steuern & Abgaben',
+    'Versicherungen',
+  ],
   Einkommen: ['Gehalt', 'Einnahmen'],
 }
 export function expenseGroups(s, today, n) {
@@ -895,10 +939,12 @@ export function irregular(s, today, active) {
   for (const [id, rows] of groups) {
     if (!rows || rows.length < 3) continue
     rows.sort((a, b) => b.date.localeCompare(a.date))
-    const last = rows[0]
+    const last = rows[0],
+      cat = category(last, s)
     if (
       last.date < day(today, -100) ||
-      ['Alltag', 'Einkommen'].includes(parentOf(s, category(last, s)))
+      cat === 'Bargeld' ||
+      ['Alltag', 'Einkommen'].includes(parentOf(s, cat))
     )
       continue
     const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / 86400000
