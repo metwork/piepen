@@ -53,6 +53,21 @@ test('Zwei getrennte HTTP-Sitzungen mit Versionierung und Abmeldung',{timeout:15
  assert.equal((await (await post('state',{},two)).json()).state.balance,10200)
  assert.equal((await post('save',{version:0,state},two)).status,409)
  assert.equal((await post('backup',{},two)).status,200)
+ await t.test('Local training requires authentication and publishes predictions across sessions',async()=>{
+  assert.equal((await post('train')).status,401)
+  assert.equal((await post('train',{version:0},one)).status,409)
+  state.rows=['Alpha','Bravo','Charlie','Delta','Echo','Foxtrot'].map((name,i)=>({
+   account:'one',amount:-250,date:'2026-03-01',name,cat:i%2?'Mobilität':'Lebensmittel'
+  }))
+  const {version}=await (await post('save',{version:1,state},one)).json()
+  assert.equal((await post('train',{version},one)).status,200)
+  const fresh=await (await post('state',{},two)).json()
+  assert.equal(fresh.state.mlStats.ready,true)
+  assert.equal(fresh.state.mlStats.merchants,6)
+  state.rows[0].cat='Mobilität'
+  assert.equal((await post('save',{version,state},two)).status,200)
+  assert.equal((await post('save',{version,state},one)).status,409)
+ })
  await post('logout',{},one)
  assert.equal((await post('state',{},one)).status,401)
  assert.equal((await post('state',{},two)).status,200)

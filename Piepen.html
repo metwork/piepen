@@ -425,6 +425,14 @@ dialog [role=alert]:empty,.labelbtn[hidden]{display:none}
 .expected summary{cursor:pointer}
 .expected .periodLine span{overflow-wrap:anywhere}
 button[data-act=clearEnd][hidden]{display:none}
+
+.modelStats{padding:5px 14px;border:1px solid var(--border);border-radius:14px;background:#f7f5ee;font-size:14px}
+.modelStats .periodLine b{text-align:right;white-space:normal;color:var(--accent)}
+.modelStats+div h3{margin:0 0 6px;font-size:15px}
+.modelStats+div strong{font-size:20px}
+.modelStats+div p,dialog details p{font-size:13px;margin-top:8px}
+dialog details summary{color:var(--accent);cursor:pointer}
+.acceptCategory{color:var(--accent);white-space:normal;overflow-wrap:anywhere;min-height:44px;height:auto;padding:8px}
 </style>
 
 
@@ -526,7 +534,7 @@ function businessMatch(text){
   // Common German compounds can have a local or regional prefix.
   const base=word.replace(/^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,'')
   const exact=compound||typeIndex.get(word)||typeIndex.get(base)
-  if(exact)return {cat:exact.cat,match:compound?parts[i]+' '+next:parts[i],term:exact.term}
+  if(exact)return {cat:exact.cat,match:compound?parts[i]+' '+next:parts[i],term:exact.term,exact:true}
   if(word.length<7)continue
   for(const entry of similarTypes.get(word.length)||[]){
    if(!oneTypo(word,entry.word))continue
@@ -558,6 +566,7 @@ function classifyText(r){
  if(station)return {cat:'Mobilität',match:station[0]}
  return {cat:r.amount>0?'Einnahmen':'Sonstiges'}
 }
+const modelThreshold=0.85
 function categoryInfo(r,s){
  if(r.transfer)return {cat:'Umbuchung',transfer:true}
  if(r.cat)return {cat:r.cat,manual:true}
@@ -565,10 +574,17 @@ function categoryInfo(r,s){
  if(learned)return {cat:learned,learned:true}
  // Only cache text matches. User corrections are evaluated on every call.
  const cached=automaticMatches.get(r)
- if(cached&&cached.name===r.name&&cached.note===r.note&&cached.amount===r.amount)return cached.result
- const result=classifyText(r)
- automaticMatches.set(r,{name:r.name,note:r.note,amount:r.amount,result})
- return result
+ let result
+ if(cached&&cached.name===r.name&&cached.note===r.note&&cached.amount===r.amount)result=cached.result
+ else{
+  result=classifyText(r)
+  automaticMatches.set(r,{name:r.name,note:r.note,amount:r.amount,result})
+ }
+ if(s.mlEnabled===false||!r.ml||result.match&&(!result.term||result.exact))return result
+ const {cat,score}=r.ml
+ if(!Object.hasOwn(rules,cat)&&!Object.hasOwn(families,cat)&&!Object.hasOwn(s.labels||{},cat))return result
+ if(score>=modelThreshold)return {cat,model:true,score}
+ return score>=.5?{...result,suggestion:cat,score}:result
 }
 function category(r,s){
  return categoryInfo(r,s).cat
@@ -909,7 +925,7 @@ function applyBank(s,accounts){
   s.rows=s.rows.filter(r=>r.account!==a.id)
   for(const r of rows){
    const prev=prior.get(r.bankId)
-   s.rows.push({...r,account:a.id,cat:prev?.cat,noTransfer:prev?.noTransfer})
+   s.rows.push({...r,account:a.id,cat:prev?.cat,noTransfer:prev?.noTransfer,noTraining:prev?.noTraining,ml:prev?.ml})
   }
  }
  return prepare(s)
@@ -1052,6 +1068,206 @@ function monthlyGroups(rows,active,start,end){
 }
 
 
+
+const correctionLimit=5
+const excludedLabels=new Set(['Umbuchung','Sonstiges','Einnahmen','Gehalt','Erstattungen'])
+
+// Only explicit assignments and user-created merchant rules supply training labels.
+function trainingLabel(r,s){
+ if(r.transfer||r.noTraining)return ''
+ const key=merchant(r)
+ const cat=r.cat||(Object.hasOwn(s.tags,key)&&s.tags[key])
+ return cat&&!excludedLabels.has(cat)?cat:''
+}
+function words(text){
+ return String(text||'').slice(0,240).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
+  .replace(/ß/g,'ss').replace(/([aou])e/g,'$1').replace(/\b[a-z]*\d[a-z\d]*\b/g,' ')
+  .replace(/\b(gmbh|mbh|ag|kg|sepa|lastschrift|kartenzahlung|zahlung|karte|visa|debit|mastercard|paypal|sumup|eur|pos|filiale|verwendungszweck|ref|mandat|kauf|danke)\b/g,' ')
+  .match(/[a-z]{3,}/g)||[]
+}
+function merchantGroup(r){
+ return words(merchant(r)).join(' ')||merchant(r).replace(/\d+/g,'#')
+}
+function trainingStats(s){
+ const groups=new Set(),labels=new Set()
+ let count=0
+ for(const r of s.rows){
+  const cat=trainingLabel(r,s)
+  if(!cat)continue
+  count++
+  groups.add(merchantGroup(r))
+  labels.add(cat)
+ }
+ return {count,merchants:groups.size,categories:labels.size}
+}
+function features(r,recurring){
+ const terms=new Set()
+ for(const word of words(r.name+' '+(r.note||''))){
+  terms.add('w:'+word)
+  for(let n=3;n<=5;n++)for(let i=0;i+n<=word.length;i++)terms.add(word.slice(i,i+n))
+ }
+ terms.add('#amount'+Math.floor(Math.log2(1+Math.abs(r.amount)/100)))
+ terms.add(r.amount>0?'#in':'#out')
+ if(recurring)terms.add('#recurring')
+ return terms
+}
+function examples(s){
+ const dates=new Map()
+ return s.rows.map((r,index)=>({r,index,group:merchantGroup(r),label:trainingLabel(r,s)}))
+  .sort((a,b)=>a.r.date.localeCompare(b.r.date)||a.index-b.index).map(({r,index,group,label})=>{
+   const id=group+'|'+Math.sign(r.amount)+'|'+r.account
+   const gap=(Date.parse(r.date)-dates.get(id))/86400000
+   if(!r.transfer)dates.set(id,Date.parse(r.date))
+   return {index,group,label,direction:Math.sign(r.amount),recurring:[30,60,91,182,365].some(d=>Math.abs(gap-d)<=5)}
+  })
+}
+
+// Group before splitting so no test merchant or its other transactions enter the fit.
+function merchantSplit(samples){
+ const groups=[...new Set(samples.map(x=>x.group))].sort()
+ const held=new Set(groups.filter((_,i)=>i%5===4))
+ return [samples.filter(x=>!held.has(x.group)),samples.filter(x=>held.has(x.group))]
+}
+function fit(samples){
+ const labels=[...new Set(samples.map(x=>x.label))]
+ if(labels.length<2)return null
+ const directions=new Map(labels.map(label=>[label,new Set()]))
+ for(const x of samples)directions.get(x.label).add(x.direction)
+ const counts=new Map()
+ for(const x of samples)for(const term of x.terms)counts.set(term,(counts.get(term)||0)+1)
+ // Keep the most widely supported terms and bound the dense weight matrix.
+ const limit=Math.min(12000,Math.floor(1500000/labels.length))
+ const vocab=new Map([...counts].sort((a,b)=>b[1]-a[1]).slice(0,limit)
+  .map(([term,n],i)=>[term,{i,idf:1+Math.log((1+samples.length)/(1+n))}]))
+ const weights=labels.map(()=>new Float32Array(vocab.size))
+ function vector(terms){
+  const ids=[],values=[]
+  let norm=0,known=0,text=0
+  for(const term of terms){
+   const f=vocab.get(term),meta=term.startsWith('#')
+   if(!meta)text++
+   if(!f)continue
+   if(!meta)known++
+   const value=f.idf*(meta?0.35:term.startsWith('w:')?1.5:1)
+   ids.push(f.i);values.push(value);norm+=value*value
+  }
+  norm=Math.sqrt(norm)||1
+  return {ids,values:values.map(v=>v/norm),evidence:known>=3&&known>=text*.2}
+ }
+ function probabilities({ids,values}){
+  const logits=weights.map(w=>{
+   let z=0
+   for(let j=0;j<ids.length;j++)z+=w[ids[j]]*values[j]
+   return z
+  })
+  const max=Math.max(...logits),exp=logits.map(z=>Math.exp(z-max))
+  const total=exp.reduce((a,b)=>a+b,0)
+  return exp.map(v=>v/total)
+ }
+ // Multinomial logistic regression with sparse SGD and a deterministic shuffle.
+ const data=samples.map(x=>({...vector(x.terms),target:labels.indexOf(x.label)}))
+ let seed=317
+ for(let epoch=0;epoch<16;epoch++){
+  for(let i=data.length-1;i>0;i--){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   const j=seed%(i+1),temp=data[j]
+   data[j]=data[i];data[i]=temp
+  }
+  for(const x of data){
+   const probs=probabilities(x)
+   for(let k=0;k<labels.length;k++){
+    const step=.9/(1+epoch*.08)*((k===x.target?1:0)-probs[k])
+    const w=weights[k]
+    for(let i=0;i<x.ids.length;i++)w[x.ids[i]]+=step*x.values[i]
+   }
+  }
+ }
+ return x=>{
+  const v=vector(x.terms)
+  if(!v.evidence)return null
+  const p=probabilities(v),score=Math.max(...p)
+  const cat=labels[p.indexOf(score)]
+  return directions.get(cat).has(x.direction)?{cat,score}:null
+ }
+}
+
+function trainClassifier(s){
+ const stats=trainingStats(s)
+ const result={stats:{...stats,trainedAt:new Date().toISOString(),ready:false,pending:0},predictions:[]}
+ if(stats.merchants<6||stats.categories<2)return result
+ const samples=examples(s)
+ // Repeated monthly payments must not dominate the training set.
+ let taken=0
+ const counts=new Map()
+ const training=samples.slice().reverse().filter(x=>{
+  if(!x.label)return false
+  const n=counts.get(x.group)||0
+  counts.set(x.group,n+1)
+  if(n>=8||taken>=4000)return false
+  taken++
+  x.terms=features(s.rows[x.index],x.recurring)
+  return true
+ })
+ result.stats.count=training.length
+ const [train,test]=merchantSplit(training)
+ const validation=fit(train)
+ if(validation&&test.length){
+  const hits=test.filter(x=>validation(x)?.cat===x.label).length
+  result.stats.validation={hits,total:test.length,merchants:new Set(test.map(x=>x.group)).size}
+ }
+ const predict=fit(training)
+ if(!predict)return result
+ result.stats.ready=true
+ for(const x of samples){
+  const r=s.rows[x.index]
+  if(x.label||r.transfer||r.cat||r.noTraining)continue
+  const info=categoryInfo({...r,ml:undefined},s)
+  if(info.learned||info.match&&(!info.term||info.exact))continue
+  const prediction=predict({direction:x.direction,terms:features(r,x.recurring)})
+  if(prediction)result.predictions.push([x.index,prediction])
+ }
+ return result
+}
+function installClassifier(s,result){
+ s.mlStats=result.stats
+ for(const r of s.rows)delete r.ml
+ for(const [i,p] of result.predictions)s.rows[i].ml=p
+}
+function needsDailyTraining(s,now=Date.now()){
+ return !!s?.rows.length&&s.mlEnabled!==false&&(!s.mlStats?.trainedAt||now-Date.parse(s.mlStats.trainedAt)>=86400000)
+}
+function needsReview(r,s){
+ if(r.transfer||r.cat||s.mlEnabled===false)return false
+ const info=categoryInfo(r,s)
+ return !info.learned&&!info.model&&(!info.match||!!info.suggestion)
+}
+
+// Compare saved assignments rather than counting changes to unrelated settings.
+function updateTraining(state,previous,imported=false){
+ if(state.mlEnabled===false||!state.rows.length){
+  delete state.mlStats
+  for(const r of state.rows)delete r.ml
+  return false
+ }
+ const stats=state.mlStats={...previous?.mlStats}
+ const corrections=new Map()
+ const count=(r,n)=>{
+  if(!r.cat||r.noTraining)return
+  const key=JSON.stringify([r.account,r.bankId||[r.date,r.name,r.amount],r.cat])
+  corrections.set(key,(corrections.get(key)||0)+n)
+ }
+ for(const r of previous?.rows||[])count(r,-1)
+ for(const r of state.rows)count(r,1)
+ let added=0,removed=0
+ for(const n of corrections.values())if(n>0)added+=n;else removed-=n
+ stats.pending=(stats.pending||0)+Math.max(added,removed)
+ const reset=removed>0||previous?.rows.length>state.rows.length||previous?.mlEnabled===false
+ if(reset)for(const r of state.rows)delete r.ml
+ return reset||imported||stats.pending>=correctionLimit||needsDailyTraining(state)
+}
+
+
+
 const $=q=>document.querySelector(q),dialog=$('dialog')
 function localDay(){
  const now=new Date()
@@ -1115,6 +1331,8 @@ async function save(msg){
   try{
    const result=await api('save',{version,state:prepare(s)})
    version=result.version
+   s.mlStats=result.mlStats
+   if(result.clearModel)for(const r of s.rows)delete r.ml
    dialog.close();render();notice(msg+' · Synchronisiert')
   }catch(e){
    dialog.close()
@@ -1130,8 +1348,12 @@ async function save(msg){
   return
  }
  prepare(s)
- if(!demo){
-  try{captureForecast(s,localDay());localStorage.setItem(storage,JSON.stringify(s));saved=s}
+ if(demo){
+  if(s.mlEnabled!==false&&(s.mlStats?.pending>=correctionLimit||needsDailyTraining(s)))installClassifier(s,trainClassifier(s))
+ }else{
+  try{
+   if(updateTraining(s,JSON.parse(localStorage.getItem(storage)||'null')))installClassifier(s,trainClassifier(s))
+   captureForecast(s,localDay());localStorage.setItem(storage,JSON.stringify(s));saved=s}
   catch{notice('Speichern fehlgeschlagen. Bitte Daten exportieren.');dialog.close();render();return}
  }
  dialog.close();render();notice(msg+(demo?' · Demo':''))
@@ -1234,6 +1456,7 @@ function donut(){
  return '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>'+pick('period',periodsShown,period)+'</div><div class="ring"><svg viewBox="0 0 100 100" fill="none" stroke-width="11" aria-hidden="true">'+segments+'</svg><div>Gesamt<strong>'+fmt(total)+'</strong></div></div><div class="legendList">'+(legend||'<p>Keine Ausgaben im Zeitraum.</p>')+'</div></section>'
 }
 function clearFilters(){
+ reviewOnly=false
  accountFilter=query=filter=expenseSelection=''
 }
 function openExpenses(index){
@@ -1477,10 +1700,10 @@ function savedAccuracy(){
 }
 function filtered(){
  const selected=expenseSelection?new Set(expenseGroups(s,today,[30,90,365][period]).find(g=>g.name===expenseSelection)?.rows):null
- const matches=s.rows.filter(r=>(!accountFilter||r.account===accountFilter||accountFilter===kindKey(account(r.account)))&&
+ const matches=s.rows.filter(r=>(!reviewOnly||needsReview(r,s))&&(!accountFilter||r.account===accountFilter||accountFilter===kindKey(account(r.account)))&&
   (selected?selected.has(r):!filter||category(r,s)===filter||parentOf(s,category(r,s))===filter)&&
   (r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase()))
- const summary=selected?'<div class="expenseFilter"><span>'+esc(expenseSelection)+' · '+periodsShown[period]+' · '+fmt(Math.abs(sum(matches)))+'</span>'+btn('clearFilters','Filter zurücksetzen','link')+'</div>':''
+ const summary=reviewOnly?'<div class="expenseFilter"><span>Zu prüfen · '+matches.length+'</span>'+btn('clearFilters','Filter zurücksetzen','link')+'</div>':selected?'<div class="expenseFilter"><span>'+esc(expenseSelection)+' · '+periodsShown[period]+' · '+fmt(Math.abs(sum(matches)))+'</span>'+btn('clearFilters','Filter zurücksetzen','link')+'</div>':''
  return summary+rows(matches)
 }
 let syncing=false
@@ -1681,6 +1904,8 @@ function accountsPage(){
 }
 function categoryHint(r){
  const info=categoryInfo(r,s)
+ if(info.model)return 'Lokales Modell · Modellwert '+Math.round(100*info.score)+' %'
+ if(info.suggestion)return 'Modellvorschlag · '+esc(info.suggestion)+' ('+Math.round(100*info.score)+' %)'
  if(info.manual)return 'Manuell zugeordnet'
  if(info.transfer)return 'Als Umbuchung markiert'
  if(info.learned)return 'Aus deiner Korrektur für diesen Zahlungspartner gelernt'
@@ -1692,15 +1917,25 @@ function edit(i){
  const r=s.rows[i]
  if(!r)return
  const k=cycleKey(r),c=active.find(c=>c.id===k)
+ const info=categoryInfo(r,s)
+ const proposal=info.suggestion||info.cat
+ const confirm=!r.cat&&!r.transfer&&s.mlEnabled!==false&&!['Sonstiges','Einnahmen','Gehalt','Erstattungen'].includes(proposal)
  modal('Buchung bearbeiten','<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+date(r.date,{dateStyle:'medium'})+' · '+esc(account(r.account).name)+'<br>'+esc(r.note||'')+'</p>'+
- '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><small>'+categoryHint(r)+'</small><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
+ '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><small>'+categoryHint(r)+'</small>'+
+ (confirm?btn('acceptCategory','„'+esc(proposal)+'“ übernehmen','acceptCategory'):'')+
+ '<label class="check"><input type="checkbox" name="remember" '+(r.noTraining?'':'checked')+'>Aus Kategorieänderung für diesen Partner lernen</label>'+
  '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
  (s.plans[k]?.source?btn('plan-'+active.indexOf(c),'Vertrag bearbeiten'):'<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'),
  f=>{
  const item={...r}
  item.cat=f.cat
  item.noTransfer=f.cat!=='Umbuchung'&&(!!f.noTransfer||!!(r.transfer&&f.cat))
- if(f.remember&&f.cat!==(r.cat||''))learn(s,item,f.cat)
+ if(f.cat!==(r.cat||'')){
+  item.noTraining=!f.remember
+  delete item.ml
+  if(f.remember)learn(s,item,f.cat)
+  if(demo&&f.remember){s.mlStats??={};s.mlStats.pending=(s.mlStats.pending||0)+1}
+ }
  const id=cycleKey(item)
  if(f.cycle!==undefined&&!s.plans[id]?.source){
   if(f.cycle===''||f.cycle==='0')delete s.plans[id]
@@ -1710,6 +1945,10 @@ function edit(i){
  s.rows[i]=item
  save('Buchung gespeichert')
  })
+ if(confirm)$('[data-act=acceptCategory]').onclick=()=>{
+  $('#cat').value=proposal
+  dialog.querySelector('form').requestSubmit()
+ }
 }
 let historyRange='1y'
 function bankSettings(){
@@ -1763,11 +2002,55 @@ function bankSettings(){
 function backToSettings(){
  return btn('settings',icon('back')+'Einstellungen','link settingsBack')
 }
+let trainingStatus='idle',reviewOnly=false
+function modelSettings(message=''){
+ const enabled=s.mlEnabled!==false
+ const live=trainingStats(s),stats=s.mlStats||{},evaluation=stats.validation
+ const count=s.rows.filter(r=>needsReview(r,s)).length
+ const classified=s.rows.filter(r=>categoryInfo(r,s).model).length
+ const metric=(label,value)=>'<div class="flex periodLine"><span>'+label+'</span><b>'+esc(value)+'</b></div>'
+ const ready=live.categories>=2&&live.merchants>=6
+ const status=!enabled?'Deaktiviert':trainingStatus==='running'?'Training läuft …':trainingStatus==='failed'?'Training fehlgeschlagen':stats.ready?'Aktiv':ready?'Bereit zum Trainieren':'Lernphase'
+ const check=evaluation?Math.round(100*evaluation.hits/evaluation.total)+' %':'Noch keine Messung'
+ const explanation=evaluation?evaluation.hits+' von '+evaluation.total+' Buchungen bei '+evaluation.merchants+' zurückgehaltenen Händlern richtig erkannt. Die Testhändler waren beim Training für diese Messung ausgeschlossen.':'Die Messung braucht Händler, die beim Testtraining nicht vorkommen.'
+ const training=stats.trainedAt?new Date(stats.trainedAt).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'Noch nie'
+ modal('Intelligente Kategorisierung',backToSettings()+
+  '<label class="check"><input type="checkbox" id="enableModel" '+(enabled?'checked':'')+'>Lokales Modell verwenden</label>'+
+  '<div class="modelStats">'+metric('Status',status)+metric('Verfügbare Beispiele',live.count)+metric('Verschiedene Händler',live.merchants||0)+
+  metric('Kategorien',live.categories||0)+metric('Trainingsbuchungen',stats.ready?stats.count:0)+metric('Vom Modell zugeordnet',classified)+
+  metric('Letztes Training',training)+metric('Neue Korrekturen',stats.pending||0)+'</div>'+
+  (enabled?'<div><h3>Trefferquote bei neuen Händlern</h3><strong>'+check+'</strong><p>'+explanation+'</p></div>'+
+  (!ready?'<p>Für den Start brauchst du mindestens sechs verschiedene Händler und zwei Kategorien. Öffne eine Buchung und bestätige oder ändere ihre Kategorie.</p>':'')+
+  '<p id="trainingMessage" aria-live="polite">'+esc(message)+'</p>'+
+  (count?btn('reviewModel',count+(count===1?' Buchung prüfen':' Buchungen prüfen'),'primary'):'<small>Keine offenen Buchungen zur Prüfung.</small>')+
+  (!managed||!demo?btn('trainModel','Jetzt trainieren'):'')+
+  '<details><summary>Wie lernt Piepen?</summary><p>Bestätigte Kategorien und deine Händlerregeln liefern die Beispiele. Eigene Vorhersagen lernt das Modell erst nach Bestätigung. Ab einem Modellwert von '+Math.round(modelThreshold*100)+' % übernimmt Piepen den Vorschlag. Der Wert ist keine garantierte Trefferquote.</p>'+
+  '<p>Das Training läuft nach Bankimporten, nach '+correctionLimit+' Korrekturen und täglich '+(managed?'auf deinem Server':'bei geöffneter App')+'. Piepen nutzt bis zu 4.000 Beispiele, höchstens acht pro Händler. Keine Daten gehen an externe KI-Dienste.</p></details>':'<p>Deine Regeln und manuellen Kategorien bleiben erhalten.</p>'))
+ if($('#trainingMessage')&&!message)$('#trainingMessage').hidden=true
+}
+async function trainNow(){
+ const button=$('[data-act=trainModel]'),hint=$('#trainingMessage')
+ button.disabled=true;hint.hidden=false;hint.textContent='Training läuft …'
+ try{
+  if(managed&&!demo){
+   const response=await loadBank('train',{version})
+   if(!response)throw Error('Bitte warte, bis die Synchronisierung beendet ist.')
+  }else{
+   await new Promise(resolve=>setTimeout(resolve,30))
+   if(!button.isConnected||!dialog.open)return
+   installClassifier(s,trainClassifier(s))
+   if(!demo)localStorage.setItem(storage,JSON.stringify(s))
+   render()
+  }
+  if(button.isConnected&&dialog.open)modelSettings(s.mlStats?.ready?'Training abgeschlossen.':'Noch nicht genug bestätigte Beispiele.')
+ }catch(error){hint.textContent=error.message}
+ finally{button.disabled=false}
+}
 function settings(){
  const row=(action,symbol,title,hint='')=>btn(action,icon(symbol)+'<span>'+title+(hint?'<small>'+hint+'</small>':'')+'</span>'+icon('right'),'prefRow')
  const group=(title,content)=>'<div class="prefGroup"><h3>'+title+'</h3><div>'+content+'</div></div>'
  const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
- const finance='<label class="periodPref">Verfügbare Einnahmen'+picker+'</label>'+row('prefCategories','list','Kategorien verwalten')
+ const finance='<label class="periodPref">Verfügbare Einnahmen'+picker+'</label>'+row('prefCategories','list','Kategorien verwalten')+row('modelPrefs','Analysen','Intelligente Kategorisierung','Training und Buchungen prüfen')
  const bank=row('goto-konten','Konten','Konten verwalten','Verbinden, sortieren und bearbeiten')+
   row('bankSettings','sync','Bankanbindung','Abrufzeitraum und historische Buchungen')
  const data=row('devices','shield','Geräte & Sicherheit',managed?'Passkeys, Push und Backups':'Geräte verbinden')+
@@ -1801,6 +2084,7 @@ async function loadBank(path='state',args={},quiet=false){
   const prior=version,result=await api('state',{version})
   if(!token||saving||prior!==version||quiet&&dialog.open)return
   const changed=bankReady!==result.bank||version!==result.version||JSON.stringify(links)!==JSON.stringify(result.links)
+  trainingStatus=result.training||'idle'
   historyRange=result.historyRange||'1y'
   links=result.links
   bankReady=result.bank
@@ -1934,6 +2218,14 @@ document.onclick=async e=>{
   for(const [k,p] of Object.entries(s.plans))if(p.source?.account===id){delete s.plans[k];delete s.cycles[k]}
   s.accounts=s.accounts.filter(x=>x.id!==id);s.rows=s.rows.filter(x=>x.account!==id);accountFilter='';save('Konto entfernt')
  },'Entfernen')
+ if(a==='modelPrefs')return modelSettings()
+ if(a==='trainModel')return trainNow()
+ if(a==='reviewModel'){
+  dialog.close();clearFilters();reviewOnly=true
+  if(page==='Buchungen')render()
+  else location.hash='buchungen'
+  window.scrollTo(0,0);return
+ }
  if(a==='settings')settings()
  if(a==='bankSettings')bankSettings()
  if(a==='eye'){hidden=!hidden;render()}
@@ -1948,6 +2240,12 @@ document.onclick=async e=>{
  }
 }
 document.onchange=({target:t})=>{
+ if(t.id==='enableModel'){
+  s.mlEnabled=t.checked
+  if(!t.checked){delete s.mlStats;for(const r of s.rows)delete r.ml}
+  save(t.checked?'Modell aktiviert':'Modell deaktiviert')
+  return
+ }
  if(t.id==='availableUntil'){s.availableUntil=t.value;save('Zeitraum gespeichert');return}
  if(t.id==='contractOrder')contractOrder=t.value
  else if(t.id==='contractFilter')contractFilter=t.value
@@ -1968,6 +2266,11 @@ if(['#connected','#error'].includes(location.hash)){
 window.onhashchange=()=>render()
 window.addEventListener('pageshow',e=>{if(e.persisted&&managed)location.reload()})
 const refreshBank=()=>{
+ if(!managed&&!demo&&!dialog.open&&!document.hidden&&needsDailyTraining(s)){
+  installClassifier(s,trainClassifier(s))
+  try{localStorage.setItem(storage,JSON.stringify(s))}catch{notice('Training konnte nicht gespeichert werden.')}
+  render()
+ }
  if(!dialog.open&&today!==localDay())render()
  if(token&&!dialog.open&&!document.hidden)loadBank('state',{},true).catch(e=>notice(e.message))
 }

@@ -1,0 +1,81 @@
+import {createTrainer} from './training.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {categoryInfo} from './engine.mjs'
+import {trainClassifier,installClassifier,merchantSplit,trainingStats,needsReview,needsDailyTraining,updateTraining} from './classifier.mjs'
+
+const row=(name,cat)=>({name,cat,date:'2026-03-01',account:'one',amount:-895})
+function fixture(){
+ const rows=[]
+ for(let i=0;i<15;i++){
+  const suffix=' '+String.fromCharCode(97+i).repeat(4)
+  rows.push(row('Naturkost'+suffix,'Lebensmittel'),row('Radstation'+suffix,'Mobilität'))
+ }
+ rows.push(row('Naturkost Nord'),row('Xyzzy'))
+ return {rows,tags:{},labels:{}}
+}
+test('Merchant holdout separates repeated names and scores unseen stores',()=>{
+ const s=fixture()
+ const [train,test]=merchantSplit(s.rows.flatMap(r=>[{group:r.name},{group:r.name}]))
+ assert.ok(test.length>0&&test.every(t=>train.every(x=>x.group!==t.group)))
+ s.rows.push({...row('Naturkost Nord'),amount:895})
+ const result=trainClassifier(s)
+ assert.ok(result.stats.ready&&result.stats.validation.hits>0)
+ installClassifier(s,result)
+ assert.ok(!s.rows.pop().ml)
+ const r=s.rows.at(-2)
+ assert.equal(categoryInfo(r,s).cat,'Lebensmittel')
+ assert.ok(categoryInfo(r,s).model)
+ assert.ok(!s.rows.at(-1).ml&&needsReview(s.rows.at(-1),s))
+ assert.equal(trainClassifier(s).stats.count,30)
+})
+test('Assignments, rules and opt-outs take priority over predictions',()=>{
+ const s=fixture(),r=s.rows.at(-2)
+ r.ml={cat:'Mobilität',score:.7}
+ assert.ok(needsReview(r,s))
+ assert.equal(categoryInfo(r,s).suggestion,'Mobilität')
+ r.ml.score=.98
+ r.name='Getränkemarkt'
+ assert.equal(categoryInfo(r,s).cat,'Lebensmittel')
+ r.cat='Test'
+ assert.equal(categoryInfo(r,s).cat,'Test')
+ r.noTraining=true
+ s.rows[0].transfer=true
+ assert.equal(trainingStats(s).count,29)
+ s.mlEnabled=false
+ assert.equal(updateTraining(s,null),false)
+ assert.ok(!r.ml&&!s.mlStats)
+})
+test('Imports, daily runs and five corrections trigger training',()=>{
+ const s=fixture()
+ s.mlStats={trainedAt:new Date().toISOString()}
+ assert.equal(needsDailyTraining(s),false)
+ assert.equal(needsDailyTraining(s,Date.now()+86400001),true)
+ assert.ok(updateTraining(s,structuredClone(s),true))
+ for(let i=1;i<=5;i++){
+  const before=structuredClone(s)
+  s.rows.push(row('ABC'+i,'Mobilität'))
+  assert.equal(updateTraining(s,before),i===5)
+ }
+ assert.equal(trainClassifier({rows:s.rows.slice(0,3),tags:{}}).stats.ready,false)
+})
+
+test('A concurrent edit discards the obsolete worker snapshot',async()=>{
+ let version=1,runs=0
+ const current={...fixture(),accounts:[{id:'one',balance:10000}],cycles:{}}
+ const db={version:()=>version,read:()=>structuredClone(current),publishTraining:s=>{
+  assert.equal(s.rows.at(-2).cat,'Mobilität')
+  assert.ok(!s.rows.at(-2).ml)
+  version++
+ }}
+ const trainer=createTrainer(db,async state=>{
+  if(!runs++){
+   current.rows.at(-2).cat='Mobilität'
+   version++
+  }
+  return trainClassifier(state)
+ })
+ await trainer.train()
+ assert.equal(runs,2)
+ assert.equal(version,3)
+})

@@ -1,3 +1,4 @@
+import {updateTraining} from './classifier.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {randomBytes,createCipheriv,createDecipheriv,hkdfSync} from 'node:crypto'
 import {mkdirSync,writeFileSync,readFileSync,readdirSync,renameSync,unlinkSync,existsSync} from 'node:fs'
@@ -21,7 +22,7 @@ export function changes(previous,next,today){
 }
 function identity(r){return JSON.stringify([r.account,r.bankId||[r.date,r.name,r.amount,r.note]])}
 
-export function openStore(dir,secret,notify=()=>{}){
+export function openStore(dir,secret,notify=()=>{},scheduleTraining=()=>{}){
  if(!/^[a-f0-9]{64}$/i.test(secret))throw Error('FM_KEY muss 64 Hexzeichen enthalten.')
  const folder=join(dir,'backups')
  mkdirSync(folder,{recursive:true,mode:0o700})
@@ -57,9 +58,16 @@ export function openStore(dir,secret,notify=()=>{}){
   captureForecast(prepare(state),today)
   put('finance',state)
  }
+ // Only derived predictions changed between these two revisions.
+ let trainingRevision=-1
+ function publishTraining(state){
+  put('finance',state)
+  trainingRevision=version()
+ }
  let excluded=new Set()
- function commit(value,expected){
-  if(version()!==expected)return false
+ function commit(value,expected,imported=false){
+  const refresh=version()!==expected
+  if(refresh&&(version()!==trainingRevision||expected!==trainingRevision-1))return false
   if(!Array.isArray(value.rows)||!Array.isArray(value.accounts)||!value.tags||!value.cycles)throw Error('Datenformat')
   if(value.accounts.some(a=>!Number.isSafeInteger(a.balance)||!/^[-a-zA-Z0-9]+$/.test(a.id)))throw Error('Konto')
   const ids=new Set(value.accounts.map(a=>a.id))
@@ -72,10 +80,13 @@ export function openStore(dir,secret,notify=()=>{}){
   for(const id of ids)ignored.delete(id)
   state.excludedBankIds=[...ignored]
   state.archive=previous?.archive||[]
+  if(refresh)for(const r of state.rows)delete r.ml
+  const retrain=updateTraining(state,previous,imported||refresh)
   const alerts=changes(previous,state,iso(new Date()))
   captureForecast(state,berlinDay())
   put('finance',state)
   excluded=ignored
+  if(retrain)queueMicrotask(scheduleTraining)
   if(alerts.length)queueMicrotask(()=>notify(alerts))
   return true
  }
@@ -104,7 +115,7 @@ export function openStore(dir,secret,notify=()=>{}){
     put('bank',data)
     const old=read('finance')||{accounts:[],rows:[],tags:{},cycles:{}}
     const changed=data.accounts.filter(a=>!old.accounts.some(o=>o.id===a.id&&o.updated===a.updated))
-    if(changed.length)commit(applyBank(old,changed),version())
+    if(changed.length)commit(applyBank(old,changed),version(),true)
     db.exec('COMMIT')
    }catch(e){db.exec('ROLLBACK');throw e}
   }}
@@ -134,5 +145,5 @@ export function openStore(dir,secret,notify=()=>{}){
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
  }
- return {read,put,version,capture,commit,bankStore,backup,restore,close:()=>db.close()}
+ return {read,put,publishTraining,version,capture,commit,bankStore,backup,restore,close:()=>db.close()}
 }

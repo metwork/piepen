@@ -1,4 +1,5 @@
-import {categoryInfo,monthlyGroups,expenseGroups,historyRanges,setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,iso,day,month,category,rules,sum,contracts,forecast,cents} from './engine.mjs'
+import {trainingStats,needsReview,correctionLimit,trainClassifier,installClassifier,needsDailyTraining,updateTraining} from './classifier.mjs'
+import {modelThreshold,categoryInfo,monthlyGroups,expenseGroups,historyRanges,setContract,accuracy,captureForecast,families,coverage,projected,irregular,changeLabel,labelNames,parentOf,review,prepare,cycleKey,learn,available,iso,day,month,category,rules,sum,contracts,forecast,cents} from './engine.mjs'
 const $=q=>document.querySelector(q),dialog=$('dialog')
 function localDay(){
  const now=new Date()
@@ -62,6 +63,8 @@ async function save(msg){
   try{
    const result=await api('save',{version,state:prepare(s)})
    version=result.version
+   s.mlStats=result.mlStats
+   if(result.clearModel)for(const r of s.rows)delete r.ml
    dialog.close();render();notice(msg+' · Synchronisiert')
   }catch(e){
    dialog.close()
@@ -77,8 +80,12 @@ async function save(msg){
   return
  }
  prepare(s)
- if(!demo){
-  try{captureForecast(s,localDay());localStorage.setItem(storage,JSON.stringify(s));saved=s}
+ if(demo){
+  if(s.mlEnabled!==false&&(s.mlStats?.pending>=correctionLimit||needsDailyTraining(s)))installClassifier(s,trainClassifier(s))
+ }else{
+  try{
+   if(updateTraining(s,JSON.parse(localStorage.getItem(storage)||'null')))installClassifier(s,trainClassifier(s))
+   captureForecast(s,localDay());localStorage.setItem(storage,JSON.stringify(s));saved=s}
   catch{notice('Speichern fehlgeschlagen. Bitte Daten exportieren.');dialog.close();render();return}
  }
  dialog.close();render();notice(msg+(demo?' · Demo':''))
@@ -181,6 +188,7 @@ function donut(){
  return '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>'+pick('period',periodsShown,period)+'</div><div class="ring"><svg viewBox="0 0 100 100" fill="none" stroke-width="11" aria-hidden="true">'+segments+'</svg><div>Gesamt<strong>'+fmt(total)+'</strong></div></div><div class="legendList">'+(legend||'<p>Keine Ausgaben im Zeitraum.</p>')+'</div></section>'
 }
 function clearFilters(){
+ reviewOnly=false
  accountFilter=query=filter=expenseSelection=''
 }
 function openExpenses(index){
@@ -424,10 +432,10 @@ function savedAccuracy(){
 }
 function filtered(){
  const selected=expenseSelection?new Set(expenseGroups(s,today,[30,90,365][period]).find(g=>g.name===expenseSelection)?.rows):null
- const matches=s.rows.filter(r=>(!accountFilter||r.account===accountFilter||accountFilter===kindKey(account(r.account)))&&
+ const matches=s.rows.filter(r=>(!reviewOnly||needsReview(r,s))&&(!accountFilter||r.account===accountFilter||accountFilter===kindKey(account(r.account)))&&
   (selected?selected.has(r):!filter||category(r,s)===filter||parentOf(s,category(r,s))===filter)&&
   (r.name+' '+(r.note||'')).toLowerCase().includes(query.toLowerCase()))
- const summary=selected?'<div class="expenseFilter"><span>'+esc(expenseSelection)+' · '+periodsShown[period]+' · '+fmt(Math.abs(sum(matches)))+'</span>'+btn('clearFilters','Filter zurücksetzen','link')+'</div>':''
+ const summary=reviewOnly?'<div class="expenseFilter"><span>Zu prüfen · '+matches.length+'</span>'+btn('clearFilters','Filter zurücksetzen','link')+'</div>':selected?'<div class="expenseFilter"><span>'+esc(expenseSelection)+' · '+periodsShown[period]+' · '+fmt(Math.abs(sum(matches)))+'</span>'+btn('clearFilters','Filter zurücksetzen','link')+'</div>':''
  return summary+rows(matches)
 }
 let syncing=false
@@ -628,6 +636,8 @@ function accountsPage(){
 }
 function categoryHint(r){
  const info=categoryInfo(r,s)
+ if(info.model)return 'Lokales Modell · Modellwert '+Math.round(100*info.score)+' %'
+ if(info.suggestion)return 'Modellvorschlag · '+esc(info.suggestion)+' ('+Math.round(100*info.score)+' %)'
  if(info.manual)return 'Manuell zugeordnet'
  if(info.transfer)return 'Als Umbuchung markiert'
  if(info.learned)return 'Aus deiner Korrektur für diesen Zahlungspartner gelernt'
@@ -639,15 +649,25 @@ function edit(i){
  const r=s.rows[i]
  if(!r)return
  const k=cycleKey(r),c=active.find(c=>c.id===k)
+ const info=categoryInfo(r,s)
+ const proposal=info.suggestion||info.cat
+ const confirm=!r.cat&&!r.transfer&&s.mlEnabled!==false&&!['Sonstiges','Einnahmen','Gehalt','Erstattungen'].includes(proposal)
  modal('Buchung bearbeiten','<p>'+esc(r.name)+' · '+fmt(r.amount)+'<br>'+date(r.date,{dateStyle:'medium'})+' · '+esc(account(r.account).name)+'<br>'+esc(r.note||'')+'</p>'+
- '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><small>'+categoryHint(r)+'</small><label class="check"><input type="checkbox" name="remember" checked>Aus Kategorieänderung für diesen Partner lernen</label>'+
+ '<label>Kategorie'+pick('cat',{'':'Automatisch · '+category({...r,cat:''},s),...categoryOptions()},r.cat||'')+'</label><small>'+categoryHint(r)+'</small>'+
+ (confirm?btn('acceptCategory','„'+esc(proposal)+'“ übernehmen','acceptCategory'):'')+
+ '<label class="check"><input type="checkbox" name="remember" '+(r.noTraining?'':'checked')+'>Aus Kategorieänderung für diesen Partner lernen</label>'+
  '<label class="check"><input type="checkbox" name="noTransfer" '+(r.noTransfer?'checked':'')+'>Automatische Umbuchung ausschließen</label>'+
  (s.plans[k]?.source?btn('plan-'+active.indexOf(c),'Vertrag bearbeiten'):'<label>Vertrag auf diesem Konto'+pick('cycle',{'':'Automatisch'+(c&&!c.manual?' · '+periods[c.interval]:''),0:'Kein Vertrag',...periods},s.cycles[k]??'')+'</label>'),
  f=>{
  const item={...r}
  item.cat=f.cat
  item.noTransfer=f.cat!=='Umbuchung'&&(!!f.noTransfer||!!(r.transfer&&f.cat))
- if(f.remember&&f.cat!==(r.cat||''))learn(s,item,f.cat)
+ if(f.cat!==(r.cat||'')){
+  item.noTraining=!f.remember
+  delete item.ml
+  if(f.remember)learn(s,item,f.cat)
+  if(demo&&f.remember){s.mlStats??={};s.mlStats.pending=(s.mlStats.pending||0)+1}
+ }
  const id=cycleKey(item)
  if(f.cycle!==undefined&&!s.plans[id]?.source){
   if(f.cycle===''||f.cycle==='0')delete s.plans[id]
@@ -657,6 +677,10 @@ function edit(i){
  s.rows[i]=item
  save('Buchung gespeichert')
  })
+ if(confirm)$('[data-act=acceptCategory]').onclick=()=>{
+  $('#cat').value=proposal
+  dialog.querySelector('form').requestSubmit()
+ }
 }
 let historyRange='1y'
 function bankSettings(){
@@ -710,11 +734,55 @@ function bankSettings(){
 function backToSettings(){
  return btn('settings',icon('back')+'Einstellungen','link settingsBack')
 }
+let trainingStatus='idle',reviewOnly=false
+function modelSettings(message=''){
+ const enabled=s.mlEnabled!==false
+ const live=trainingStats(s),stats=s.mlStats||{},evaluation=stats.validation
+ const count=s.rows.filter(r=>needsReview(r,s)).length
+ const classified=s.rows.filter(r=>categoryInfo(r,s).model).length
+ const metric=(label,value)=>'<div class="flex periodLine"><span>'+label+'</span><b>'+esc(value)+'</b></div>'
+ const ready=live.categories>=2&&live.merchants>=6
+ const status=!enabled?'Deaktiviert':trainingStatus==='running'?'Training läuft …':trainingStatus==='failed'?'Training fehlgeschlagen':stats.ready?'Aktiv':ready?'Bereit zum Trainieren':'Lernphase'
+ const check=evaluation?Math.round(100*evaluation.hits/evaluation.total)+' %':'Noch keine Messung'
+ const explanation=evaluation?evaluation.hits+' von '+evaluation.total+' Buchungen bei '+evaluation.merchants+' zurückgehaltenen Händlern richtig erkannt. Die Testhändler waren beim Training für diese Messung ausgeschlossen.':'Die Messung braucht Händler, die beim Testtraining nicht vorkommen.'
+ const training=stats.trainedAt?new Date(stats.trainedAt).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'Noch nie'
+ modal('Intelligente Kategorisierung',backToSettings()+
+  '<label class="check"><input type="checkbox" id="enableModel" '+(enabled?'checked':'')+'>Lokales Modell verwenden</label>'+
+  '<div class="modelStats">'+metric('Status',status)+metric('Verfügbare Beispiele',live.count)+metric('Verschiedene Händler',live.merchants||0)+
+  metric('Kategorien',live.categories||0)+metric('Trainingsbuchungen',stats.ready?stats.count:0)+metric('Vom Modell zugeordnet',classified)+
+  metric('Letztes Training',training)+metric('Neue Korrekturen',stats.pending||0)+'</div>'+
+  (enabled?'<div><h3>Trefferquote bei neuen Händlern</h3><strong>'+check+'</strong><p>'+explanation+'</p></div>'+
+  (!ready?'<p>Für den Start brauchst du mindestens sechs verschiedene Händler und zwei Kategorien. Öffne eine Buchung und bestätige oder ändere ihre Kategorie.</p>':'')+
+  '<p id="trainingMessage" aria-live="polite">'+esc(message)+'</p>'+
+  (count?btn('reviewModel',count+(count===1?' Buchung prüfen':' Buchungen prüfen'),'primary'):'<small>Keine offenen Buchungen zur Prüfung.</small>')+
+  (!managed||!demo?btn('trainModel','Jetzt trainieren'):'')+
+  '<details><summary>Wie lernt Piepen?</summary><p>Bestätigte Kategorien und deine Händlerregeln liefern die Beispiele. Eigene Vorhersagen lernt das Modell erst nach Bestätigung. Ab einem Modellwert von '+Math.round(modelThreshold*100)+' % übernimmt Piepen den Vorschlag. Der Wert ist keine garantierte Trefferquote.</p>'+
+  '<p>Das Training läuft nach Bankimporten, nach '+correctionLimit+' Korrekturen und täglich '+(managed?'auf deinem Server':'bei geöffneter App')+'. Piepen nutzt bis zu 4.000 Beispiele, höchstens acht pro Händler. Keine Daten gehen an externe KI-Dienste.</p></details>':'<p>Deine Regeln und manuellen Kategorien bleiben erhalten.</p>'))
+ if($('#trainingMessage')&&!message)$('#trainingMessage').hidden=true
+}
+async function trainNow(){
+ const button=$('[data-act=trainModel]'),hint=$('#trainingMessage')
+ button.disabled=true;hint.hidden=false;hint.textContent='Training läuft …'
+ try{
+  if(managed&&!demo){
+   const response=await loadBank('train',{version})
+   if(!response)throw Error('Bitte warte, bis die Synchronisierung beendet ist.')
+  }else{
+   await new Promise(resolve=>setTimeout(resolve,30))
+   if(!button.isConnected||!dialog.open)return
+   installClassifier(s,trainClassifier(s))
+   if(!demo)localStorage.setItem(storage,JSON.stringify(s))
+   render()
+  }
+  if(button.isConnected&&dialog.open)modelSettings(s.mlStats?.ready?'Training abgeschlossen.':'Noch nicht genug bestätigte Beispiele.')
+ }catch(error){hint.textContent=error.message}
+ finally{button.disabled=false}
+}
 function settings(){
  const row=(action,symbol,title,hint='')=>btn(action,icon(symbol)+'<span>'+title+(hint?'<small>'+hint+'</small>':'')+'</span>'+icon('right'),'prefRow')
  const group=(title,content)=>'<div class="prefGroup"><h3>'+title+'</h3><div>'+content+'</div></div>'
  const picker=pick('availableUntil',{salary:'Bis zur Gehaltszahlung',month:'Bis zum 1. des Monats'},s.availableUntil||'salary')
- const finance='<label class="periodPref">Verfügbare Einnahmen'+picker+'</label>'+row('prefCategories','list','Kategorien verwalten')
+ const finance='<label class="periodPref">Verfügbare Einnahmen'+picker+'</label>'+row('prefCategories','list','Kategorien verwalten')+row('modelPrefs','Analysen','Intelligente Kategorisierung','Training und Buchungen prüfen')
  const bank=row('goto-konten','Konten','Konten verwalten','Verbinden, sortieren und bearbeiten')+
   row('bankSettings','sync','Bankanbindung','Abrufzeitraum und historische Buchungen')
  const data=row('devices','shield','Geräte & Sicherheit',managed?'Passkeys, Push und Backups':'Geräte verbinden')+
@@ -748,6 +816,7 @@ async function loadBank(path='state',args={},quiet=false){
   const prior=version,result=await api('state',{version})
   if(!token||saving||prior!==version||quiet&&dialog.open)return
   const changed=bankReady!==result.bank||version!==result.version||JSON.stringify(links)!==JSON.stringify(result.links)
+  trainingStatus=result.training||'idle'
   historyRange=result.historyRange||'1y'
   links=result.links
   bankReady=result.bank
@@ -881,6 +950,14 @@ document.onclick=async e=>{
   for(const [k,p] of Object.entries(s.plans))if(p.source?.account===id){delete s.plans[k];delete s.cycles[k]}
   s.accounts=s.accounts.filter(x=>x.id!==id);s.rows=s.rows.filter(x=>x.account!==id);accountFilter='';save('Konto entfernt')
  },'Entfernen')
+ if(a==='modelPrefs')return modelSettings()
+ if(a==='trainModel')return trainNow()
+ if(a==='reviewModel'){
+  dialog.close();clearFilters();reviewOnly=true
+  if(page==='Buchungen')render()
+  else location.hash='buchungen'
+  window.scrollTo(0,0);return
+ }
  if(a==='settings')settings()
  if(a==='bankSettings')bankSettings()
  if(a==='eye'){hidden=!hidden;render()}
@@ -895,6 +972,12 @@ document.onclick=async e=>{
  }
 }
 document.onchange=({target:t})=>{
+ if(t.id==='enableModel'){
+  s.mlEnabled=t.checked
+  if(!t.checked){delete s.mlStats;for(const r of s.rows)delete r.ml}
+  save(t.checked?'Modell aktiviert':'Modell deaktiviert')
+  return
+ }
  if(t.id==='availableUntil'){s.availableUntil=t.value;save('Zeitraum gespeichert');return}
  if(t.id==='contractOrder')contractOrder=t.value
  else if(t.id==='contractFilter')contractFilter=t.value
@@ -915,6 +998,11 @@ if(['#connected','#error'].includes(location.hash)){
 window.onhashchange=()=>render()
 window.addEventListener('pageshow',e=>{if(e.persisted&&managed)location.reload()})
 const refreshBank=()=>{
+ if(!managed&&!demo&&!dialog.open&&!document.hidden&&needsDailyTraining(s)){
+  installClassifier(s,trainClassifier(s))
+  try{localStorage.setItem(storage,JSON.stringify(s))}catch{notice('Training konnte nicht gespeichert werden.')}
+  render()
+ }
  if(!dialog.open&&today!==localDay())render()
  if(token&&!dialog.open&&!document.hidden)loadBank('state',{},true).catch(e=>notice(e.message))
 }

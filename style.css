@@ -418,3 +418,11 @@ dialog [role=alert]:empty,.labelbtn[hidden]{display:none}
 .expected summary{cursor:pointer}
 .expected .periodLine span{overflow-wrap:anywhere}
 button[data-act=clearEnd][hidden]{display:none}
+
+.modelStats{padding:5px 14px;border:1px solid var(--border);border-radius:14px;background:#f7f5ee;font-size:14px}
+.modelStats .periodLine b{text-align:right;white-space:normal;color:var(--accent)}
+.modelStats+div h3{margin:0 0 6px;font-size:15px}
+.modelStats+div strong{font-size:20px}
+.modelStats+div p,dialog details p{font-size:13px;margin-top:8px}
+dialog details summary{color:var(--accent);cursor:pointer}
+.acceptCategory{color:var(--accent);white-space:normal;overflow-wrap:anywhere;min-height:44px;height:auto;padding:8px}

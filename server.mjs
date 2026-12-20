@@ -1,3 +1,4 @@
+import {createTrainer} from './training.mjs'
 import {historyRanges} from './engine.mjs'
 import {openStore} from './store.mjs'
 import {access,pushService} from './access.mjs'
@@ -11,11 +12,12 @@ const {EB_APP_ID,EB_KEY_FILE,FM_TOKEN,FM_KEY,FM_PORT='5173'}=process.env
 const origin=process.env.FM_ORIGIN||'http://127.0.0.1:'+FM_PORT
 const base=new URL(origin)
 if(base.origin!==origin||(!['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol!=='https:'))throw Error('Ungültiger FM_ORIGIN')
-let bank,db,auth,push
+let bank,db,auth,push,trainer
 const historyRange=()=>db.read('historyRange','1y')
 if(FM_TOKEN||FM_KEY||EB_APP_ID||EB_KEY_FILE){
  if(!FM_TOKEN||FM_TOKEN.length<32||!FM_KEY||FM_KEY===FM_TOKEN)throw Error('Bitte FM_KEY und FM_TOKEN separat konfigurieren.')
- db=openStore(process.env.FM_DATA||'data',FM_KEY,alerts=>push.notify(alerts).catch(()=>console.warn('Push fehlgeschlagen.')))
+ db=openStore(process.env.FM_DATA||'data',FM_KEY,alerts=>push.notify(alerts).catch(()=>console.warn('Push fehlgeschlagen.')),()=>trainer.queue())
+ trainer=createTrainer(db)
  auth=access(db,origin,FM_TOKEN)
  push=pushService(db,process.env.FM_CONTACT||'mailto:admin@example.org')
  if(EB_APP_ID&&EB_KEY_FILE){
@@ -28,6 +30,7 @@ if(FM_TOKEN||FM_KEY||EB_APP_ID||EB_KEY_FILE){
   setInterval(tick,15*60000).unref()
  }
  const daily=()=>{
+  try{trainer.daily()}catch{console.warn('Category training unavailable.')}
   try{db.capture()}catch{console.error('Prognose konnte nicht gespeichert werden.')}
   try{if(db.version())db.backup(true)}catch{console.error('Automatisches Backup fehlgeschlagen.')}
  }
@@ -67,7 +70,12 @@ http.createServer(async(req,res)=>{
    if(accessRoute)return json(await auth.route(action,args,req,res))
    if(action==='save'){
     if(!db.commit(args.state,args.version))return json({error:'Auf einem anderen Gerät wurden Daten geändert. Bitte Änderung erneut eingeben.'},409)
-    return json({version:db.version()})
+    return json({version:db.version(),mlStats:args.state.mlStats,clearModel:db.version()!==args.version+1||!args.state.rows.some(r=>r.ml)})
+   }
+   if(action==='train'){
+    if(args.version!==db.version())return json({error:'Daten wurden geändert. Bitte aktualisieren.'},409)
+    await trainer.train()
+    return json({ok:true})
    }
    if(action==='backup'){
     const {name,bytes}=db.backup()
@@ -79,7 +87,7 @@ http.createServer(async(req,res)=>{
    if(action==='state'){
     const {links=[],busy=false}=bank?.snapshot()||{}
     const version=db.version()
-    return json({version,historyRange:historyRange(),state:version===args.version?undefined:db.read('finance'),links,busy,bank:!!bank,publicKey:push.publicKey})
+    return json({version,training:trainer.status(),historyRange:historyRange(),state:version===args.version?undefined:db.read('finance'),links,busy,bank:!!bank,publicKey:push.publicKey})
    }
    if(action==='history-range'||action==='backfill'){
     if(typeof args.range!=='string'||!Object.hasOwn(historyRanges,args.range))return json({error:'Ungültiger Abrufzeitraum.'},400)
@@ -109,7 +117,7 @@ http.createServer(async(req,res)=>{
  }
 
  const file=req.url.split('?')[0].slice(1)||'index.html'
- if(!['passkeys.js','index.html','app.mjs','engine.mjs','style.css','app.webmanifest','piepen-48.png','piepen-180.png','piepen-192.png','icon.png','sw.js'].includes(file))return res.writeHead(404).end()
+ if(!['passkeys.js','index.html','app.mjs','classifier.mjs','engine.mjs','style.css','app.webmanifest','piepen-48.png','piepen-180.png','piepen-192.png','icon.png','sw.js'].includes(file))return res.writeHead(404).end()
  try{
   const data=await readFile(new URL(file==='passkeys.js'?'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js':file,import.meta.url))
   res.writeHead(200,{'Content-Type':types[file.split('.').pop()],'Cache-Control':'no-cache'}).end(data)

@@ -109,6 +109,16 @@ When correcting a category, Piepen learns the normalized counterparty name acros
 
 An internal transfer requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Ambiguous pairs appear for review. Each entry can belong to at most one pair. Exclude an incorrect match or set the transfer category manually.
 
+### Local category learning
+
+Open **Einstellungen → Intelligente Kategorisierung** to enable or disable the model, check training status, start a run or review unresolved transactions. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections and unconfirmed predictions are excluded. Existing merchant rules also supply labels.
+
+The server trains in a Node.js worker after bank imports (including historical data), after five new corrections and when the previous run is at least 24 hours old (checked on startup and hourly). Removing examples can trigger an earlier refresh. The standalone version trains locally while open. No external ML service, GPU or separate container is required. Each run rebuilds the model from up to 4,000 recent examples, capped at eight per merchant. Scores and statistics are saved alongside the transactions. Model weights are discarded after scoring.
+
+Multinomial logistic regression uses binary TF-IDF features from merchant names and payment notes (words and character sequences), amount ranges, direction and recurrence. Explicit assignments, learned merchant rules and exact text matches take precedence. With sufficient text overlap and matching direction, a score of at least 85% applies the prediction ahead of approximate spelling matches. Scores from 50% up to that threshold can be reviewed as suggestions.
+
+The displayed accuracy measures a separate test fit that excludes every fifth merchant in sorted order. It counts correct top predictions across held-out transactions, including abstentions as misses, before fitting on all selected examples. Small test sets can fluctuate substantially. A prediction score is not a measured success rate.
+
 ### Available income
 
 Choose the period in settings.

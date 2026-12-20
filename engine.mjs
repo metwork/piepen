@@ -92,7 +92,7 @@ function businessMatch(text){
   // Common German compounds can have a local or regional prefix.
   const base=word.replace(/^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,'')
   const exact=compound||typeIndex.get(word)||typeIndex.get(base)
-  if(exact)return {cat:exact.cat,match:compound?parts[i]+' '+next:parts[i],term:exact.term}
+  if(exact)return {cat:exact.cat,match:compound?parts[i]+' '+next:parts[i],term:exact.term,exact:true}
   if(word.length<7)continue
   for(const entry of similarTypes.get(word.length)||[]){
    if(!oneTypo(word,entry.word))continue
@@ -124,6 +124,7 @@ function classifyText(r){
  if(station)return {cat:'Mobilität',match:station[0]}
  return {cat:r.amount>0?'Einnahmen':'Sonstiges'}
 }
+export const modelThreshold=0.85
 export function categoryInfo(r,s){
  if(r.transfer)return {cat:'Umbuchung',transfer:true}
  if(r.cat)return {cat:r.cat,manual:true}
@@ -131,10 +132,17 @@ export function categoryInfo(r,s){
  if(learned)return {cat:learned,learned:true}
  // Only cache text matches. User corrections are evaluated on every call.
  const cached=automaticMatches.get(r)
- if(cached&&cached.name===r.name&&cached.note===r.note&&cached.amount===r.amount)return cached.result
- const result=classifyText(r)
- automaticMatches.set(r,{name:r.name,note:r.note,amount:r.amount,result})
- return result
+ let result
+ if(cached&&cached.name===r.name&&cached.note===r.note&&cached.amount===r.amount)result=cached.result
+ else{
+  result=classifyText(r)
+  automaticMatches.set(r,{name:r.name,note:r.note,amount:r.amount,result})
+ }
+ if(s.mlEnabled===false||!r.ml||result.match&&(!result.term||result.exact))return result
+ const {cat,score}=r.ml
+ if(!Object.hasOwn(rules,cat)&&!Object.hasOwn(families,cat)&&!Object.hasOwn(s.labels||{},cat))return result
+ if(score>=modelThreshold)return {cat,model:true,score}
+ return score>=.5?{...result,suggestion:cat,score}:result
 }
 export function category(r,s){
  return categoryInfo(r,s).cat
@@ -475,7 +483,7 @@ export function applyBank(s,accounts){
   s.rows=s.rows.filter(r=>r.account!==a.id)
   for(const r of rows){
    const prev=prior.get(r.bankId)
-   s.rows.push({...r,account:a.id,cat:prev?.cat,noTransfer:prev?.noTransfer})
+   s.rows.push({...r,account:a.id,cat:prev?.cat,noTransfer:prev?.noTransfer,noTraining:prev?.noTraining,ml:prev?.ml})
   }
  }
  return prepare(s)
