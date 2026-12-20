@@ -184,7 +184,6 @@ function openExpenses(index){
  const group=expenseList[index]
  if(!group)return
  clearFilters()
- originTab='Analysen'
  expenseSelection=group.name
  filter=group.name
  location.hash='buchungen'
@@ -253,8 +252,8 @@ function inspectPair(i){
  },'Bestätigen')
  $('[data-act="rejectPair"]').onclick=()=>{r.noTransfer=true;save('Vorschlag abgelehnt')}
 }
-const tabs=['Übersicht','Verträge','Analysen']
-const parents={Buchungen:'Übersicht',Konten:'Übersicht',Statistik:'Übersicht',Prognose:'Analysen',Kalender:'Verträge',Prüfen:'Verträge'}
+const tabs=['Übersicht','Buchungen','Verträge','Analysen']
+const parents={Konten:'Übersicht',Statistik:'Übersicht',Prognose:'Analysen',Kalender:'Verträge',Prüfen:'Verträge'}
 let contractOrder='interval',contractFilter='all',monthOffset=0,detail='',originTab='Übersicht'
 const byKind={'@daily':'Tägliche Konten','@saving':'Sparkonten'}
 const kindKey=a=>a.kind==='Sparkonto'?'@saving':'@daily'
@@ -280,11 +279,11 @@ function statistic(){
  const bar=(title,v,cl)=>'<div class="bar '+cl+'"><i style="width:'+(hidden?100:v/max*100)+'%"></i>'+title+'<b>'+fmt(Math.abs(v))+'</b></div>'
  const names=['Einnahmen','Verträge','Sonstige Ausgaben','Umbuchungen']
  const choice=btn('older','‹')+'<b>'+date(start,{month:'long',year:'numeric'})+'</b><button data-act="newer" '+(monthOffset===0?'disabled':'')+'>›</button>'
- return '<section><div class="flex calendarNav">'+choice+'</div>'+bar('Einnahmen',income,'green')+bar('Ausgaben',spent,'negative')+
+ return (monthOffset===0?summary(true):'')+'<section><div class="flex calendarNav">'+choice+'</div>'+bar('Einnahmen',income,'green')+bar('Ausgaben',spent,'negative')+
  '<div class="flex net">Monatssaldo<strong>'+fmt(income-spent)+'</strong></div></section><h2 class="subhead">Im Detail</h2><section>'+
  groups.map((list,i)=>btn('detail-'+i,names[i]+'<b>'+(i===3?list.length+' ausgeschlossen':fmt(sum(list)))+'</b>'+icon('right'),'row')).join('')+'</section>'+
  (detail!==''?'<section><h2>'+names[detail]+'</h2>'+rows(groups[detail])+'</section>':'')+
- '<p>Gebuchte Umsätze ohne interne Umbuchungen. Die verfügbaren Einnahmen berücksichtigen zusätzlich deinen Kontostand und erwartete Ausgaben.</p>'+summary(true)
+ '<p>Der Monatssaldo umfasst nur gebuchte Umsätze ohne interne Umbuchungen.</p>'
 }
 function contractLine(c){
  const index=[...active,...suggestions].indexOf(c)
@@ -443,11 +442,11 @@ function render(motion=""){
  if(page!=='Buchungen'&&expenseSelection)clearFilters()
  $('main').dataset.motion=motion
  $('nav').classList.toggle('arriving',motion==='page')
- const parent=page==='Buchungen'||page==='Statistik'?originTab:parents[page]
+ const parent=page==='Statistik'?originTab:parents[page]
  const selected=parent||page
  $('nav').innerHTML=tabs.map(t=>btn('goto-'+t,icon(t)+t,selected===t?'selected':'')).join('')
  $('nav .selected')?.setAttribute('aria-current','page')
- $('aside').innerHTML=(demo?btn('settings','Demo','demo'):'')+(page==='Verträge'?quick('goto-Kalender','Vertragskalender','calendar')+quick('order','Verträge filtern','sort'):quick('goto-Buchungen','Alle Buchungen','list'))+quick('settings','Einstellungen','profile')
+ $('aside').innerHTML=(demo?btn('settings','Demo','demo'):'')+(page==='Verträge'?quick('goto-Kalender','Vertragskalender','calendar')+quick('order','Verträge filtern','sort'):'')+quick('settings','Einstellungen','profile')
  let body=''
  if(page==='Übersicht'){
   body=overview()
@@ -495,13 +494,19 @@ function reviewPanel(){
 }
 function summary(expanded=false){
  const v=available(s,today)
- const days=v?Math.round((Date.parse(v.date)-Date.parse(today))/86400000):0
  const until=s.availableUntil==='month'?'Monatsende':'Gehalt'
- const content='<span class="flex"><b>Statistik</b><span>'+(v?days+' '+(days===1?'Tag':'Tage')+' bis '+until:'Aktueller Monat')+icon('right')+'</span></span>'+
+ const missing='Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.'
+ const remaining=!v?'Zeitraum wählen':!v.days?'Gehalt ausstehend':v.days+' '+(v.days===1?'Tag':'Tage')+' bis '+until
+ const content='<span class="flex"><b>Statistik</b><span>'+remaining+icon('right')+'</span></span>'+
  '<span class="freeValue"><strong>'+(v?fmt(v.free):'–')+'</strong> Verfügbare Einnahmen</span>'+
- (v?'<span class="meter"><i style="width:'+(hidden||s.balance<=0?0:Math.min(100,Math.max(0,v.free/s.balance*100)))+'%"></i></span>':'<small>Kein Gehalt erkannt. Zeitraum in den Einstellungen wählen.</small>')
+ (v?'<span class="meter"><i style="width:'+(hidden||!v.income?0:Math.max(0,v.free/v.income*100))+'%"></i></span>':'<small>'+missing+'</small>')
  if(!expanded)return btn('goto-Statistik',content,'summaryCard')
- return '<section><h2>Verfügbare Einnahmen</h2>'+(v?'<p>Gesamtsaldo '+fmt(s.balance)+' abzüglich '+fmt(v.fixed)+' für feste Zahlungen und ca. '+fmt(v.variable)+' für Alltag bis einschließlich '+date(day(v.date,-1))+'.</p><strong>'+fmt(v.free)+'</strong>':'<p>Kein Gehalt erkannt.</p>')+btn('settings','Zeitraum ändern','link')+'</section>'
+ const line=(label,amount)=>'<div class="flex periodLine"><span>'+label+'</span><b>'+fmt(amount||0)+'</b></div>'
+ return '<section><h2>Verfügbare Einnahmen</h2>'+(v?
+  '<p>'+date(v.start)+' – '+date(v.days?day(v.date,-1):today)+(until==='Gehalt'?(v.days?' · bis zum erwarteten Gehalt':' · Gehalt ausstehend'):'')+'</p>'+
+  line('Gebuchte Einnahmen',v.income)+line('Gebuchte Ausgaben',-v.spent)+
+  line('Offene Vertragszahlungen',-v.fixed)+line('Alltag (geschätzt)',-v.variable)+
+  '<div class="flex net">Verfügbar<strong>'+fmt(v.free)+'</strong></div>':'<p>'+missing+'</p>')+btn('settings','Zeitraum ändern','link')+'</section>'
 }
 function sortAccounts(){
  const groups=Object.entries(byKind).map(([id,title])=>({title,list:s.accounts.filter(a=>kindKey(a)===id)}))
@@ -719,12 +724,12 @@ document.onclick=async e=>{
  const a=e.target.closest('[data-act]')?.dataset.act
  if(!a)return
  if(a.startsWith('ledger-')){
-  clearFilters();originTab='Übersicht';accountFilter=a.slice(7);location.hash='buchungen';window.scrollTo(0,0);return
+  clearFilters();accountFilter=a.slice(7);location.hash='buchungen';window.scrollTo(0,0);return
  }
  if(a==='older'||a==='newer'){monthOffset=Math.min(0,monthOffset+(a==='older'?-1:1));detail='';render();return}
  if(a.startsWith('detail-')){detail=detail===a.slice(7)?'':a.slice(7);render();return}
  if(a==='order')return modal('Verträge filtern','<label>Anzeige'+pick('selection',{all:'Alle Verträge',confirmed:'Bestätigt',auto:'Automatisch erkannt',increase:'Preiserhöhungen'},contractFilter)+'</label>',f=>{contractFilter=f.selection;dialog.close();render()},'Anzeigen')
- if(a==='goto-Statistik'||a==='goto-Buchungen'){originTab=page==='Analysen'?'Analysen':'Übersicht';monthOffset=0;detail=''}
+ if(a==='goto-Statistik'){originTab=page==='Analysen'?'Analysen':'Übersicht';monthOffset=0;detail=''}
  if(a.startsWith('expense-'))return openExpenses(+a.slice(8))
  if(a==='clearFilters'){clearFilters();render();return}
  if(a.startsWith('mode-')){mode=a.slice(5);render('plot');return}

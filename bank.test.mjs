@@ -32,7 +32,8 @@ test('Verfügbare Einnahmen bis zur Gehaltszahlung ohne zukünftige sonstige Ein
  s.cycles={'gehalt|1':1,'strom|-1':1}
  const v=available(s,today)
  assert.equal(v.date,'2026-03-05')
- assert.equal(v.free,100000-4000-300)
+ assert.equal(v.start,'2026-02-05')
+ assert.equal(v.free,100000-2700-4000-300)
  assert.equal(available(make(),today),null)
 })
 test('Typische Wochen mit Ausreißer',()=>{

@@ -134,7 +134,7 @@ test('Zeitraum und manuelle Verträge bleiben ohne Buchung in SQLite erhalten',t
  assert.equal(loaded.rows.length,0)
  assert.equal(loaded.balance,11000)
  assert.equal(contracts(loaded,'2026-03-03')[0].name,'Demo')
- assert.equal(available(loaded,'2026-03-03').free,10655)
+ assert.equal(available(loaded,'2026-03-03').free,-345)
 })
 
 test('Bankabruf zählt Teilfehler und bewahrt Reihenfolge und ausgeschlossene Konten',async t=>{

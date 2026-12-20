@@ -12,7 +12,8 @@ Nach **Synchronisieren** zeigt Piepen die Zahl der erfolgreichen Abrufe im Verh�
 
 ## Navigation
 
-- **Übersicht** zeigt die verfügbaren Einnahmen und gruppiert tägliche Konten und Sparkonten. Tippe auf ein Konto oder auf „Alle Buchungen“ in einer Gruppe. Das Listensymbol oben öffnet alle Buchungen über alle Konten. Unter **Konten verwalten** findest du die Bankanbindung und die Geräteverwaltung. Das Profilsymbol öffnet die Einstellungen.
+- **Übersicht** zeigt die verfügbaren Einnahmen und gruppiert tägliche Konten und Sparkonten. Tippe auf ein Konto oder auf „Alle Buchungen“ in einer Gruppe. Unter **Konten verwalten** findest du die Bankanbindung und die Geräteverwaltung. Das Profilsymbol öffnet die Einstellungen.
+- **Buchungen** zeigt die Umsätze aller Konten mit Suche und Filtern.
 - **Verträge** gruppiert Ausgaben und Einnahmen nach Turnus. Öffne erkannte Verträge zur Prüfung oder nutze den Kalender für die nächsten 90 Tage.
 - **Analysen** enthält den Saldoverlauf, die Prognose und die Ausgabenkategorien. Die **Statistik** ist auch direkt auf der Übersicht erreichbar. Sie zeigt gebuchte Beträge pro Kalendermonat und weist interne Umbuchungen separat aus.
 
@@ -97,7 +98,9 @@ Unter **Analysen → Prognose** kannst du das Gesamtvermögen oder ein einzelnes
 
 ### Verfügbare Einnahmen
 
-Unter **Einstellungen → Verfügbare Einnahmen** wählst du, wie lange der aktuelle Gesamtsaldo reichen soll. Die Übersicht zeigt den Betrag und die verbleibenden Tage. Standard ist **Bis zur Gehaltszahlung**. Alternativ rechnet **Bis zum 1. des Monats** mit den Ausgaben bis zum Ende des laufenden Monats. Am Monatsersten beginnt der neue Zeitraum. Die Einstellung wird mit den Finanzdaten synchronisiert.
+Unter **Einstellungen → Verfügbare Einnahmen** bestimmst du den Zeitraum. **Bis zum 1. des Monats** beginnt am ersten Kalendertag des aktuellen Monats. **Bis zur Gehaltszahlung** beginnt am Tag des letzten gebuchten Gehaltseingangs und reicht bis zum Tag vor dem nächsten erwarteten Gehalt. Ohne erkannte Serie schätzt Piepen den nächsten Termin einen Monat nach dem Eingang. Fehlt der Eingang am erwarteten Termin, zeigt Piepen „Gehalt ausstehend“. Der Zeitraum wechselt erst mit der Buchung.
+
+Die Statistik schlüsselt den Betrag auf. Von den gebuchten Einnahmen des Zeitraums zieht Piepen die gebuchten Ausgaben, noch erwartete Vertragsausgaben und geschätzte Alltagsausgaben ab morgen ab. Interne Umbuchungen, frühere Guthaben und zukünftige Einnahmen zählen nicht mit. Die Schätzung kann negativ sein. Der separate Monatssaldo zeigt die gebuchten Umsätze des Kalendermonats.
 
 ### Verträge
 
@@ -127,7 +130,7 @@ Unter **Analysen → Prognose → Prognosevergleich → Rückrechnung** zeigt Pi
 - Interne Umbuchungen benötigen unterschiedlich zugeordnete Konten, entgegengesetzte identische Beträge, höchstens vier Tage Abstand und einen Hinweis wie Gegen-IBAN, Buchungstext oder gleichen Namen am selben Tag. Fehlt ein eindeutiger Hinweis, erscheint unter **Buchungen** ein Vorschlag zur Prüfung. Die App paart jede Seite höchstens einmal. Unter Buchungen kann die Zuordnung ausgeschlossen oder die Kategorie Umbuchung gewählt werden.
 - Pro Partner, Konto und Richtung erkennt die App Serien im Abstand von 1, 2, 3, 6 oder 12 Monaten mit vier Tagen Toleranz. Betragsabweichungen über 15 Prozent benötigen drei regelmäßige Termine oder eine manuelle Zuordnung. Erhöhungen sind Hinweise auf höhere Abbuchungen und können auch durch variable Kosten entstehen.
 - Unter **Verträge** lassen sich Serien bestätigen, ablehnen und bearbeiten. Unregelmäßige Vorschläge werden erst nach Bestätigung eingeplant. Die Prognose verwendet den letzten Betrag oder den eingetragenen Planbetrag. Ein optionaler Fälligkeitstag ändert nur die Planung. Erhöhungen ab einem Cent beziehen sich weiterhin auf die tatsächlichen Abbuchungen. Sonstige Ausgaben beziehen sich auf höchstens 90 Tage. Ab vier vollständigen Wochen werden außergewöhnliche Wochen auf das Doppelte des mittleren Wochenwerts begrenzt. Ist dieser null, werden dafür mindestens drei Wochen mit Ausgaben benötigt. Kurze Datenreihen können die Schätzung verzerren.
-- „Verfügbare Einnahmen“ rechnet mit dem Gesamtsaldo einschließlich Tagesgeld und Kreditkartenschulden. Abgezogen werden erwartete Ausgaben ab morgen bis einschließlich des Vortags des gewählten Stichtags. Weitere Einnahmen bleiben dabei außen vor. Es handelt sich um eine Schätzung über alle Konten. Die Deckung eines einzelnen Girokontos kann abweichen.
+- „Verfügbare Einnahmen“ ist eine Schätzung über alle Konten. Die Deckung eines einzelnen Girokontos kann abweichen.
 
 ## Lizenz
 

@@ -302,15 +302,42 @@ export function accuracy(s,today){
   return a?[{n,estimate:a.balances[n],error:s.balance-a.balances[n]}]:[]
  })
 }
+function incomePeriod(s,today){
+ if(s.availableUntil==='month')return {start:month(today,0,1),date:month(today,1,1)}
+ const salaries=contracts(s,today).filter(c=>c.amount>0&&category(c,s)==='Gehalt')
+ const byId=new Map(salaries.map(c=>[c.id,c]))
+ let last
+ for(const r of s.rows){
+  if(r.transfer||r.amount<=0||r.date>today||last&&r.date<=last.date)continue
+  const id=cycleKey(r)
+  if(s.cycles[id]!==0&&(byId.has(id)||category(r,s)==='Gehalt'))last=r
+ }
+ // A planned payment alone never starts a new period.
+ if(!last)return null
+ const series=byId.get(cycleKey(last))
+ const planned=salaries[0]?.next
+ let date=planned||month(last.date,1)
+ // Automatic series roll forward on the due date. Wait for the actual deposit
+ // instead of reserving a second month's expenses when payroll is late.
+ if(series){
+  const plan=s.plans?.[series.id]
+  const due=plan?.source?upcoming(plan.start,day(last.date,4),series.interval):day(month(last.date,series.interval,series.dom),series.shift)
+  if(due<date)date=due
+ }
+ return {start:last.date,date}
+}
 export function available(s,today){
- const monthly=s.availableUntil==='month'
- const {points,days}=forecast(s,today,monthly?31:370)
- const payday=points.find(p=>monthly?p.date.endsWith('-01'):p.events.some(c=>c.salary))
- if(!payday)return null
- const before=points.slice(0,points.indexOf(payday))
- const fixed=0-sum(before.flatMap(p=>p.events).filter(r=>r.amount<0))
- const variable=0-before.reduce((v,p)=>v+p.variable,0)
- return {date:payday.date,days,fixed,variable,free:s.balance-fixed-variable}
+ const period=incomePeriod(s,today)
+ if(!period)return null
+ const {start,date}=period
+ const booked=s.rows.filter(r=>!r.transfer&&r.date>=start&&r.date<=today)
+ const income=sum(booked.filter(r=>r.amount>0))
+ const spent=0-sum(booked.filter(r=>r.amount<0))
+ const days=Math.max(0,distance(date,today))
+ const points=days>1?forecast(s,today,days-1).points:[]
+ const fixed=0-sum(points.flatMap(p=>p.events).filter(r=>r.amount<0))
+ const variable=0-points.reduce((v,p)=>v+p.variable,0)
+ return {start,date,days,income,spent,fixed,variable,free:income-spent-fixed-variable}
 }
 export function review(s,today){
  const cutoff=day(today,-30)

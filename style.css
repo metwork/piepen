@@ -375,3 +375,7 @@ aside{gap:4px}
 .orderRow span{overflow-wrap:anywhere}
 .orderRow button{height:44px;font-size:21px;color:var(--accent)}
 .orderRow button:disabled{opacity:.3;cursor:default}
+
+.periodLine{margin:12px 0;gap:8px}
+.periodLine b{white-space:nowrap}
+@media(max-width:380px){nav button{font-size:11px;padding:0 2px}}

@@ -186,14 +186,17 @@ test('Verfügbare Einnahmen bis Monatsanfang oder Gehalt, ohne die Zahlung am St
  assert.equal(available(state,today),null)
  state.availableUntil='month'
  setContract(state,null,{...manualBill,name:'Miete',start:'2026-04-01'})
- assert.equal(available(state,today).free,101000)
- assert.equal(available(state,'2026-03-31').free,102000)
+ assert.equal(available(state,today).free,-1000)
+ assert.equal(available(state,'2026-03-31').free,0)
  assert.equal(available(state,'2026-12-31').date,'2027-01-01')
  setContract(state,null,{...manualBill,name:'Firma',amount:250000,cat:'Gehalt',start:'2026-03-15'})
  state.availableUntil='salary'
- assert.equal(available(state,today).date,'2026-03-15')
- assert.equal(available(state,today).free,102000)
- assert.equal(available(state,'2026-03-15').date,'2026-04-15')
+ assert.equal(available(state,today),null)
+ state.rows.push({name:'Firma',account:'one',date:'2026-03-15',amount:250000})
+ const v=available(state,'2026-03-15')
+ assert.equal(v.start,'2026-03-15')
+ assert.equal(v.date,'2026-04-15')
+ assert.equal(v.free,250000-1000-1000)
 })
 test('Manuelle Verträge bleiben reine Planung, laufen über Monatsenden und sind editierbar',()=>{
  const state=planState()
@@ -263,4 +266,59 @@ test('Monatsdetails trennen Vertragsausgaben, Einnahmen und Umbuchungen',()=>{
  const groups=monthlyGroups([...rows,{date:'2026-02-28',amount:-80}],[{rows:[rows[1]]}],'2026-03-01','2026-03-31')
  assert.deepEqual(groups.map(sum),[100,-40,-20,0])
  assert.equal(groups[3].length,2)
+})
+
+test('Monatswechsel ohne Übertrag, interne Umbuchung und künftige Zahlung',()=>{
+ const state=planState()
+ state.availableUntil='month'
+ state.rows=[
+  {name:'Alt',date:'2025-12-31',amount:500000},
+  {name:'Eingang',date:'2026-01-01',amount:90000},
+  {name:'Einkauf',date:'2026-01-31',amount:-10000},
+  {name:'Transfer',date:'2026-01-29',amount:-6000,transfer:true},
+  {name:'Neu',date:'2026-02-01',amount:200000}
+ ]
+ const v=available(state,'2026-01-31')
+ assert.equal(v.start,'2026-01-01')
+ assert.equal(v.income,90000)
+ assert.equal(v.spent,10000)
+ assert.equal(v.free,80000)
+ state.balance=9999999
+ assert.equal(available(state,'2026-01-31').free,80000)
+ assert.equal(available(state,'2026-02-01').income,200000)
+})
+test('Gehaltszeitraum folgt dem tatsächlichen Eingang, auch bei Verspätung',()=>{
+ const state=planState()
+ const pay=date=>({date,name:'Gehalt',amount:200000,account:'one'})
+ state.rows=[pay('2026-01-25'),pay('2026-02-25'),
+  {date:'2026-02-24',name:'Davor',amount:2000},
+  {date:'2026-02-25',name:'Miete',amount:-50000},
+  {date:'2026-03-02',name:'Erstattung',amount:3000}]
+ const v=available(state,'2026-03-24')
+ assert.equal(v.date,'2026-03-25')
+ assert.equal(v.free,153000)
+ assert.equal(available(state,'2026-03-25').days,0)
+ state.rows.push(pay('2026-03-26'))
+ const next=available(state,'2026-03-26')
+ assert.equal(next.start,'2026-03-26')
+ assert.equal(next.income,200000)
+ assert.equal(next.spent,0)
+})
+
+test('Umschalten vor Monatsende zählt nur Einnahmen des gewählten Zeitraums',()=>{
+ const state=planState()
+ state.rows=[
+  {name:'Gehalt',amount:250000,date:'2026-03-26'},
+  {name:'Bonus',amount:10000,date:'2026-03-02'},
+  {name:'Gehalt',amount:250000,date:'2026-02-26'}
+ ]
+ const pay=available(state,'2026-03-31')
+ assert.equal(pay.start,'2026-03-26')
+ assert.equal(pay.date,'2026-04-26')
+ assert.equal(pay.free,250000)
+ state.availableUntil='month'
+ const calendar=available(state,'2026-03-31')
+ assert.equal(calendar.start,'2026-03-01')
+ assert.equal(calendar.date,'2026-04-01')
+ assert.equal(calendar.free,260000)
 })
