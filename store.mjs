@@ -1,149 +1,242 @@
-import {updateTraining} from './classifier.mjs'
-import {DatabaseSync} from 'node:sqlite'
-import {randomBytes,createCipheriv,createDecipheriv,hkdfSync} from 'node:crypto'
-import {mkdirSync,writeFileSync,readFileSync,readdirSync,renameSync,unlinkSync,existsSync} from 'node:fs'
-import {join} from 'node:path'
-import {captureForecast,prepare,contracts,applyBank,day,iso} from './engine.mjs'
+import { updateTraining } from './classifier.mjs'
+import { DatabaseSync } from 'node:sqlite'
+import { randomBytes, createCipheriv, createDecipheriv, hkdfSync } from 'node:crypto'
+import {
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  unlinkSync,
+  existsSync,
+} from 'node:fs'
+import { join } from 'node:path'
+import { captureForecast, prepare, contracts, applyBank, day, iso } from './engine.mjs'
 
-export function changes(previous,next,today){
- if(!previous)return []
- const existing=new Set(previous.rows.map(identity))
- const fresh=next.rows.filter(r=>!existing.has(identity(r))&&!r.transfer&&r.amount<0&&r.date>=day(today,-7))
- const current=contracts(next,today)
- const fixed=new Set(current.flatMap(c=>c.rows))
- const prices=current.filter(c=>c.increase&&fresh.includes(c.rows[0]))
- const expenses=previous.rows.filter(r=>!r.transfer&&r.amount<0&&r.date>=day(today,-90))
- const unusual=fresh.filter(r=>{
-  if(fixed.has(r))return false
-  const amounts=expenses.filter(x=>x.name===r.name).map(x=>-x.amount).sort((a,b)=>a-b)
-  return -r.amount>=(amounts.length>=3?Math.max(5000,3*amounts[Math.floor(amounts.length/2)]):30000)
- })
- return [...(prices.length?['price']:[]),...(unusual.length?['expense']:[])]
+export function changes(previous, next, today) {
+  if (!previous) return []
+  const existing = new Set(previous.rows.map(identity))
+  const fresh = next.rows.filter(
+    (r) => !existing.has(identity(r)) && !r.transfer && r.amount < 0 && r.date >= day(today, -7),
+  )
+  const current = contracts(next, today)
+  const fixed = new Set(current.flatMap((c) => c.rows))
+  const prices = current.filter((c) => c.increase && fresh.includes(c.rows[0]))
+  const expenses = previous.rows.filter(
+    (r) => !r.transfer && r.amount < 0 && r.date >= day(today, -90),
+  )
+  const unusual = fresh.filter((r) => {
+    if (fixed.has(r)) return false
+    const amounts = expenses
+      .filter((x) => x.name === r.name)
+      .map((x) => -x.amount)
+      .sort((a, b) => a - b)
+    return (
+      -r.amount >=
+      (amounts.length >= 3 ? Math.max(5000, 3 * amounts[Math.floor(amounts.length / 2)]) : 30000)
+    )
+  })
+  return [...(prices.length ? ['price'] : []), ...(unusual.length ? ['expense'] : [])]
 }
-function identity(r){return JSON.stringify([r.account,r.bankId||[r.date,r.name,r.amount,r.note]])}
+function identity(r) {
+  return JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount, r.note]])
+}
 
-export function openStore(dir,secret,notify=()=>{},scheduleTraining=()=>{}){
- if(!/^[a-f0-9]{64}$/i.test(secret))throw Error('FM_KEY muss 64 Hexzeichen enthalten.')
- const folder=join(dir,'backups')
- mkdirSync(folder,{recursive:true,mode:0o700})
- const legacy=join(dir,'finanzmomo.sqlite')
- const db=new DatabaseSync(existsSync(legacy)?legacy:join(dir,'piepen.sqlite'))
- db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
+export function openStore(dir, secret, notify = () => {}, scheduleTraining = () => {}) {
+  if (!/^[a-f0-9]{64}$/i.test(secret)) throw Error('FM_KEY muss 64 Hexzeichen enthalten.')
+  const folder = join(dir, 'backups')
+  mkdirSync(folder, { recursive: true, mode: 0o700 })
+  const legacy = join(dir, 'finanzmomo.sqlite')
+  const db = new DatabaseSync(existsSync(legacy) ? legacy : join(dir, 'piepen.sqlite'))
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
  CREATE TABLE IF NOT EXISTS records(name TEXT PRIMARY KEY, version INTEGER NOT NULL, payload BLOB NOT NULL)`)
- const select=db.prepare('SELECT * FROM records WHERE name=?')
- const upsert=db.prepare('INSERT INTO records VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET version=excluded.version,payload=excluded.payload')
- // Keep the original format identifier for existing encrypted databases and backups.
- function key(name){return hkdfSync('sha256',Buffer.from(secret,'hex'),'FinanzMomo-v1',name,32)}
- function seal(name,value){
-  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key(name),iv)
-  const bytes=Buffer.concat([cipher.update(JSON.stringify(value)),cipher.final()])
-  return Buffer.concat([iv,cipher.getAuthTag(),bytes])
- }
- function unseal(name,bytes){
-  const dec=createDecipheriv('aes-256-gcm',key(name),bytes.subarray(0,12))
-  dec.setAuthTag(bytes.subarray(12,28))
-  return JSON.parse(Buffer.concat([dec.update(bytes.subarray(28)),dec.final()]))
- }
- function read(name,fallback=null){
-  const r=select.get(name)
-  return r?unseal(name,r.payload):fallback
- }
- function version(name='finance'){return select.get(name)?.version||0}
- function put(name,value){upsert.run(name,version(name)+1,seal(name,value))}
- try{if(!read('check'))put('check',true)}catch(e){db.close();throw e}
- const berlinDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date())
- function capture(today=berlinDay()){
-  const state=read('finance')
-  if(!state?.accounts.length||state.archive?.at(-1)?.date===today)return
-  captureForecast(prepare(state),today)
-  put('finance',state)
- }
- // Only derived predictions changed between these two revisions.
- let trainingRevision=-1
- function publishTraining(state){
-  put('finance',state)
-  trainingRevision=version()
- }
- let excluded=new Set()
- function commit(value,expected,imported=false){
-  const refresh=version()!==expected
-  if(refresh&&(version()!==trainingRevision||expected!==trainingRevision-1))return false
-  if(!Array.isArray(value.rows)||!Array.isArray(value.accounts)||!value.tags||!value.cycles)throw Error('Datenformat')
-  if(value.accounts.some(a=>!Number.isSafeInteger(a.balance)||!/^[-a-zA-Z0-9]+$/.test(a.id)))throw Error('Konto')
-  const ids=new Set(value.accounts.map(a=>a.id))
-  if(value.rows.some(r=>!ids.has(r.account)||!Number.isSafeInteger(r.amount)||typeof r.name!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.date)))throw Error('Buchung')
-  const state=prepare(value)
-  const previous=read('finance')
-  // A bank consent may still contain accounts explicitly removed on another device.
-  const ignored=new Set(state.excludedBankIds??previous?.excludedBankIds??[])
-  for(const a of previous?.accounts||[])if(a.bank&&!ids.has(a.id))ignored.add(a.id)
-  for(const id of ids)ignored.delete(id)
-  state.excludedBankIds=[...ignored]
-  state.archive=previous?.archive||[]
-  if(refresh)for(const r of state.rows)delete r.ml
-  const retrain=updateTraining(state,previous,imported||refresh)
-  const alerts=changes(previous,state,iso(new Date()))
-  captureForecast(state,berlinDay())
-  put('finance',state)
-  excluded=ignored
-  if(retrain)queueMicrotask(scheduleTraining)
-  if(alerts.length)queueMicrotask(()=>notify(alerts))
-  return true
- }
- function bankStore(initial){
-  const data=read('bank',initial||{accounts:[],links:[]})
-  const finance=read('finance')
-  // Older versions removed accounts from finance but left successful imports in the bank cache.
-  if(finance&&!finance.excludedBankIds&&version('bank')){
-   const present=new Set(finance.accounts.map(a=>a.id))
-   const missing=data.accounts.filter(a=>a.bank&&!present.has(a.id))
-   if(missing.length){
-    finance.excludedBankIds=missing.map(a=>a.id)
-    put('finance',finance)
-   }
+  const select = db.prepare('SELECT * FROM records WHERE name=?')
+  const upsert = db.prepare(
+    'INSERT INTO records VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET version=excluded.version,payload=excluded.payload',
+  )
+  // Keep the original format identifier for existing encrypted databases and backups.
+  function key(name) {
+    return hkdfSync('sha256', Buffer.from(secret, 'hex'), 'FinanzMomo-v1', name, 32)
   }
-  excluded=new Set(finance?.excludedBankIds||[])
-  function previousRows(id){
-   const state=read('finance')
-   return (state?.rows||[]).filter(r=>r.account===id&&r.bankId)
-    .map(({bankId,date,amount,name,note,peer,own})=>({bankId,date,amount,name,note,peer,own}))
+  function seal(name, value) {
+    const iv = randomBytes(12),
+      cipher = createCipheriv('aes-256-gcm', key(name), iv)
+    const bytes = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()])
+    return Buffer.concat([iv, cipher.getAuthTag(), bytes])
   }
-  return {data,previousRows,isExcluded:id=>excluded.has(id),save(){
-   db.exec('BEGIN IMMEDIATE')
-   try{
-    data.accounts=data.accounts.filter(a=>!excluded.has(a.id))
-    put('bank',data)
-    const old=read('finance')||{accounts:[],rows:[],tags:{},cycles:{}}
-    const changed=data.accounts.filter(a=>!old.accounts.some(o=>o.id===a.id&&o.updated===a.updated))
-    if(changed.length)commit(applyBank(old,changed),version(),true)
-    db.exec('COMMIT')
-   }catch(e){db.exec('ROLLBACK');throw e}
-  }}
- }
- function backup(auto=false){
-  const date=new Date().toISOString().replaceAll(':','-')
-  const name='piepen-'+(auto?date.slice(0,10):date)+'.fmb'
-  const path=join(folder,name)
-  if(auto&&existsSync(path))return
-  const records=db.prepare('SELECT name,version,payload FROM records').all().map(r=>[r.name,r.version,unseal(r.name,r.payload)])
-  const bytes=seal('backup-v1',{format:1,records})
-  writeFileSync(path+'.tmp',bytes,{mode:0o600})
-  renameSync(path+'.tmp',path)
-  if(auto){
-   const files=readdirSync(folder).filter(n=>/^(?:fm|piepen)-\d{4}-\d\d-\d\d\.fmb$/.test(n)).sort()
-   for(const n of files.slice(0,-30))unlinkSync(join(folder,n))
+  function unseal(name, bytes) {
+    const dec = createDecipheriv('aes-256-gcm', key(name), bytes.subarray(0, 12))
+    dec.setAuthTag(bytes.subarray(12, 28))
+    return JSON.parse(Buffer.concat([dec.update(bytes.subarray(28)), dec.final()]))
   }
-  return {name,bytes}
- }
- function restore(path){
-  const {format,records}=unseal('backup-v1',readFileSync(path))
-  if(format!==1||!records.some(([name])=>name==='check'))throw Error('Backup ungültig')
-  if(db.prepare('SELECT count(*) AS n FROM records').get().n>1)throw Error('Nur in ein leeres Verzeichnis wiederherstellen.')
-  db.exec('BEGIN IMMEDIATE')
-  try{
-   for(const [name,v,value] of records)upsert.run(name,v,seal(name,value))
-   db.exec('COMMIT')
-  }catch(e){db.exec('ROLLBACK');throw e}
- }
- return {read,put,publishTraining,version,capture,commit,bankStore,backup,restore,close:()=>db.close()}
+  function read(name, fallback = null) {
+    const r = select.get(name)
+    return r ? unseal(name, r.payload) : fallback
+  }
+  function version(name = 'finance') {
+    return select.get(name)?.version || 0
+  }
+  function put(name, value) {
+    upsert.run(name, version(name) + 1, seal(name, value))
+  }
+  try {
+    if (!read('check')) put('check', true)
+  } catch (e) {
+    db.close()
+    throw e
+  }
+  const berlinDay = () =>
+    new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
+  function capture(today = berlinDay()) {
+    const state = read('finance')
+    if (!state?.accounts.length || state.archive?.at(-1)?.date === today) return
+    captureForecast(prepare(state), today)
+    put('finance', state)
+  }
+  // Only derived predictions changed between these two revisions.
+  let trainingRevision = -1
+  function publishTraining(state) {
+    put('finance', state)
+    trainingRevision = version()
+  }
+  let excluded = new Set()
+  function commit(value, expected, imported = false) {
+    const refresh = version() !== expected
+    if (refresh && (version() !== trainingRevision || expected !== trainingRevision - 1))
+      return false
+    if (
+      !Array.isArray(value.rows) ||
+      !Array.isArray(value.accounts) ||
+      !value.tags ||
+      !value.cycles
+    )
+      throw Error('Datenformat')
+    if (
+      value.accounts.some((a) => !Number.isSafeInteger(a.balance) || !/^[-a-zA-Z0-9]+$/.test(a.id))
+    )
+      throw Error('Konto')
+    const ids = new Set(value.accounts.map((a) => a.id))
+    if (
+      value.rows.some(
+        (r) =>
+          !ids.has(r.account) ||
+          !Number.isSafeInteger(r.amount) ||
+          typeof r.name !== 'string' ||
+          !/^\d{4}-\d\d-\d\d$/.test(r.date),
+      )
+    )
+      throw Error('Buchung')
+    const state = prepare(value)
+    const previous = read('finance')
+    // A bank consent may still contain accounts explicitly removed on another device.
+    const ignored = new Set(state.excludedBankIds ?? previous?.excludedBankIds ?? [])
+    for (const a of previous?.accounts || []) if (a.bank && !ids.has(a.id)) ignored.add(a.id)
+    for (const id of ids) ignored.delete(id)
+    state.excludedBankIds = [...ignored]
+    state.archive = previous?.archive || []
+    if (refresh) for (const r of state.rows) delete r.ml
+    const retrain = updateTraining(state, previous, imported || refresh)
+    const alerts = changes(previous, state, iso(new Date()))
+    captureForecast(state, berlinDay())
+    put('finance', state)
+    excluded = ignored
+    if (retrain) queueMicrotask(scheduleTraining)
+    if (alerts.length) queueMicrotask(() => notify(alerts))
+    return true
+  }
+  function bankStore(initial) {
+    const data = read('bank', initial || { accounts: [], links: [] })
+    const finance = read('finance')
+    // Older versions removed accounts from finance but left successful imports in the bank cache.
+    if (finance && !finance.excludedBankIds && version('bank')) {
+      const present = new Set(finance.accounts.map((a) => a.id))
+      const missing = data.accounts.filter((a) => a.bank && !present.has(a.id))
+      if (missing.length) {
+        finance.excludedBankIds = missing.map((a) => a.id)
+        put('finance', finance)
+      }
+    }
+    excluded = new Set(finance?.excludedBankIds || [])
+    function previousRows(id) {
+      const state = read('finance')
+      return (state?.rows || [])
+        .filter((r) => r.account === id && r.bankId)
+        .map(({ bankId, date, amount, name, note, peer, own }) => ({
+          bankId,
+          date,
+          amount,
+          name,
+          note,
+          peer,
+          own,
+        }))
+    }
+    return {
+      data,
+      previousRows,
+      isExcluded: (id) => excluded.has(id),
+      save() {
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          data.accounts = data.accounts.filter((a) => !excluded.has(a.id))
+          put('bank', data)
+          const old = read('finance') || { accounts: [], rows: [], tags: {}, cycles: {} }
+          const changed = data.accounts.filter(
+            (a) => !old.accounts.some((o) => o.id === a.id && o.updated === a.updated),
+          )
+          if (changed.length) commit(applyBank(old, changed), version(), true)
+          db.exec('COMMIT')
+        } catch (e) {
+          db.exec('ROLLBACK')
+          throw e
+        }
+      },
+    }
+  }
+  function backup(auto = false) {
+    const date = new Date().toISOString().replaceAll(':', '-')
+    const name = 'piepen-' + (auto ? date.slice(0, 10) : date) + '.fmb'
+    const path = join(folder, name)
+    if (auto && existsSync(path)) return
+    const records = db
+      .prepare('SELECT name,version,payload FROM records')
+      .all()
+      .map((r) => [r.name, r.version, unseal(r.name, r.payload)])
+    const bytes = seal('backup-v1', { format: 1, records })
+    writeFileSync(path + '.tmp', bytes, { mode: 0o600 })
+    renameSync(path + '.tmp', path)
+    if (auto) {
+      const files = readdirSync(folder)
+        .filter((n) => /^(?:fm|piepen)-\d{4}-\d\d-\d\d\.fmb$/.test(n))
+        .sort()
+      for (const n of files.slice(0, -30)) unlinkSync(join(folder, n))
+    }
+    return { name, bytes }
+  }
+  function restore(path) {
+    const { format, records } = unseal('backup-v1', readFileSync(path))
+    if (format !== 1 || !records.some(([name]) => name === 'check')) throw Error('Backup ungültig')
+    if (db.prepare('SELECT count(*) AS n FROM records').get().n > 1)
+      throw Error('Nur in ein leeres Verzeichnis wiederherstellen.')
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      for (const [name, v, value] of records) upsert.run(name, v, seal(name, value))
+      db.exec('COMMIT')
+    } catch (e) {
+      db.exec('ROLLBACK')
+      throw e
+    }
+  }
+  return {
+    read,
+    put,
+    publishTraining,
+    version,
+    capture,
+    commit,
+    bankStore,
+    backup,
+    restore,
+    close: () => db.close(),
+  }
 }

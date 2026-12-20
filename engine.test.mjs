@@ -1,436 +1,642 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {categoryInfo,parseCSV,merge,contracts,forecast,category,month,cents} from './engine.mjs'
-const today='2026-03-01'
-const csv='Datum;Name;Betrag;Verwendungszweck\n31.01.2026;Spotify;-12,99;"A;B"\n28.02.2026;Spotify;-12,99;B\n01.03.2026;REWE;-30,00;C'
-const rows=parseCSV(csv,today)
-const s={rows,tags:{},cycles:{},balance:100000}
-test('CSV und Centbeträge',()=>{
- assert.equal(rows[0].note,'A;B')
- assert.equal(cents('1.234,56 €'),123456)
- assert.throws(()=>parseCSV(csv.replace('31.01','31.02'),today))
- assert.equal(merge(rows,rows).length,3)
- assert.equal(merge(rows,[...rows,rows[0]]).length,4)
+import { categoryInfo, contracts, forecast, category, month, cents } from './engine.mjs'
+const today = '2026-03-01'
+const rows = [
+  { date: '2026-01-31', name: 'Spotify', note: 'A', amount: -1299 },
+  { date: '2026-02-28', name: 'Spotify', note: 'B', amount: -1299 },
+  { date: '2026-03-01', name: 'REWE', note: 'C', amount: -3000 },
+]
+const s = { rows, tags: {}, cycles: {}, balance: 100000 }
+test('Centbeträge', () => {
+  assert.equal(cents('1.234,56 €'), 123456)
+  assert.throws(() => cents('zwölf'))
 })
-test('Kategorien und eigene Regeln',()=>{
- assert.equal(category(rows[2],s),'Lebensmittel')
- assert.equal(category(rows[2],{tags:{rewe:'Haushalt'}}),'Haushalt')
+test('Kategorien und eigene Regeln', () => {
+  assert.equal(category(rows[2], s), 'Lebensmittel')
+  assert.equal(category(rows[2], { tags: { rewe: 'Haushalt' } }), 'Haushalt')
 })
-test('Monatsende und Schaltjahr',()=>{
- assert.equal(month('2024-01-31',1),'2024-02-29')
- assert.equal(contracts(s,today)[0].next,'2026-03-31')
+test('Monatsende und Schaltjahr', () => {
+  assert.equal(month('2024-01-31', 1), '2024-02-29')
+  assert.equal(contracts(s, today)[0].next, '2026-03-31')
 })
-test('Prognose zählt Verträge nur einmal',()=>{
- const f=forecast(s,today,30)
- assert.equal(f.daily,-100)
- assert.equal(f.points.at(-1).balance,95701)
- assert.equal(contracts({...s,cycles:{'spotify|-1':0}},today).length,0)
+test('Prognose zählt Verträge nur einmal', () => {
+  const f = forecast(s, today, 30)
+  assert.equal(f.daily, -100)
+  assert.equal(f.points.at(-1).balance, 95701)
+  assert.equal(contracts({ ...s, cycles: { 'spotify|-1': 0 } }, today).length, 0)
 })
-test('Quartals- und Jahreszahlungen',()=>{
- for(const interval of [3,12]){
- const pair=[rows[1],{...rows[1],date:month(rows[1].date,-interval)}]
- assert.equal(contracts({...s,rows:pair},today)[0].interval,interval)
- }
-})
-import {review} from './engine.mjs'
-test('Kartenumsatz, Gehalt und Lieferdienst unterscheiden',()=>{
- for(const [name,note,amount,expected] of [['Uber *Eats','',-900,'Restaurants'],['Lidl','Gehalt',200000,'Gehalt'],['Mietwagen','',-5000,'Mobilität']]){
-  assert.equal(category({name,note,amount},s),expected)
- }
-})
-test('Zwei Supermarkteinkäufe sind kein Vertrag',()=>{
- const rows=['2026-01-03','2026-02-03'].map(date=>({date,name:'REWE',amount:-6000}))
- assert.equal(contracts({...s,rows},today).length,0)
- assert.equal(contracts({...s,rows,cycles:{'rewe|-1':1}},today).length,1)
-})
-test('Rückblick trennt historische Prognose und tatsächliche Zahlungen',()=>{
- const rows=['2026-01-12','2026-02-12','2026-03-14'].map(date=>({date,name:'Spotify',amount:-1200,account:'main'}))
- const data={...s,rows,accounts:[{id:'main',balance:s.balance}]}
- const base=review(data,'2026-03-31')
- assert.equal(base.comparison.hits,1)
- assert.equal(base.comparison.estimate,s.balance)
- const extra={date:'2026-03-28',name:'Beispiel',amount:-900,account:'main'}
- const result=review({...data,rows:[...rows,extra],balance:s.balance-900},'2026-03-31')
- assert.equal(result.comparison.estimate,base.comparison.estimate)
- assert.deepEqual(result.open,[extra])
- assert.equal(review({...data,rows:[extra]},'2026-03-31').comparison,null)
-})
-
-import {prepare,changeLabel,learn,parentOf,projected,coverage,irregular} from './engine.mjs'
-test('Händlerregeln gelten rückwirkend und behalten manuelle Ausnahmen',()=>{
- const state=prepare({...s,tags:{},rows:[{name:'Hetzner',amount:-100},{name:'Hetzner',amount:-200,cat:'Haushalt'}]})
- const [r,other]=state.rows
- assert.equal(category(r,state),'Hosting & Server')
- changeLabel(state,'','Hobby',{parent:''})
- changeLabel(state,'','Server',{parent:'Hobby'})
- learn(state,r,'Server')
- changeLabel(state,'Server','Cloud',{parent:'Hobby'})
- assert.equal(parentOf(state,category(r,state)),'Hobby')
- assert.equal(category(r,state),'Cloud')
- assert.equal(category(other,state),'Haushalt')
-})
-test('Variable Serie und Cent-Erhöhung bleiben vom Planbetrag unabhängig',()=>{
- const state=prepare({...s,rows:[-300,-800,-801].map((amount,i)=>({name:'Testdienst',date:month('2025-12-10',i),amount}))})
- const [c]=contracts(state,today)
- assert.ok(c.variable)
- state.plans[c.id]={amount:1200,dom:15}
- const [plan]=contracts(state,today)
- assert.equal(plan.increase,1)
- assert.equal(plan.rows[0].amount,-801)
- assert.equal(plan.next,'2026-03-15')
- assert.equal(forecast(state,today,15).points.at(-1).balance,98800)
- state.rows[2].date='2026-02-20'
- assert.equal(contracts(state,today).length,0)
- assert.equal(irregular(state,today,[]).length,1)
-})
-test('Kontodeckung und mögliche Umbuchungen sind getrennt auswertbar',()=>{
- const accounts=[{id:'a',balance:10,kind:'Tagesgeld'},{id:'b',balance:500,kind:'Kreditkarte'}]
- const state=prepare({...s,accounts,rows:[{account:'a',amount:-20,date:today,name:'X'},{account:'b',amount:20,date:today,name:'Y'}]})
- assert.deepEqual(accounts.map(a=>a.kind),['Sparkonto','Girokonto'])
- assert.equal(state.possible.length,1)
- assert.equal(JSON.parse(JSON.stringify(state)).possible,undefined)
- const a=projected(state,'a')
- assert.equal(coverage(a.balance,forecast(a,today,1).points).first.balance,-10)
- assert.equal(coverage(state.balance,forecast(state,today,1).points).first,undefined)
- for(const r of state.rows)r.cat='Umbuchung'
- prepare(state)
- assert.equal(state.possible.length,0)
- assert.equal(forecast(state,today,1).points[0].balance,state.balance)
-})
-
-import {captureForecast,accuracy,day,sum} from './engine.mjs'
-test('Fixkosten springen am Termin, auch bei Monatsende und Gegenbuchungen',()=>{
- const state=prepare({...s,cycles:{'miete|-1':1,'gehalt|1':1},rows:[
-  {date:'2026-01-31',name:'Miete',amount:-60000},
-  {date:'2026-02-28',name:'Miete',amount:-60000},
-  {date:'2026-02-28',name:'Gehalt',amount:90000},
-  {date:today,name:'REWE',amount:-700}
- ]})
- const {points}=forecast(state,today,60,'fixed')
- assert.equal(points[25].balance,s.balance)
- assert.equal(points[26].events[0].salary,true)
- assert.equal(points[28].balance,s.balance+90000)
- assert.equal(points[29].balance,s.balance+30000)
- assert.equal(points[29].events[0].date,'2026-03-31')
- assert.equal(points[59].events[0].date,'2026-04-30')
- assert.equal(points[59].balance,s.balance+60000)
- assert.ok(points.every(p=>!p.estimates.length&&p.high===p.low))
-})
-test('Einkaufsrhythmus, Szenarien und Tagesendsalden stimmen überein',()=>{
- for(const period of [7,14]){
-  const state=prepare({...s,rows:Array.from({length:6},(_,i)=>({date:day(today,-i*period),amount:-700,name:'REWE'}))})
-  const base=forecast(state,today,30),safe=forecast(state,today,30,'safe')
-  assert.deepEqual(base.points.filter(p=>p.variable).map(p=>p.date),Array.from({length:Math.floor(30/period)},(_,i)=>day(today,(i+1)*period)))
-  let balance=s.balance
-  for(const [i,p] of base.points.entries()){
-   balance+=sum(p.events)+sum(p.estimates)
-   assert.equal(p.balance,balance)
-   assert.equal(p.low,safe.points[i].balance)
-   assert.ok(p.low<=p.balance&&p.balance<=p.high)
+test('Quartals- und Jahreszahlungen', () => {
+  for (const interval of [3, 12]) {
+    const pair = [rows[1], { ...rows[1], date: month(rows[1].date, -interval) }]
+    assert.equal(contracts({ ...s, rows: pair }, today)[0].interval, interval)
   }
- }
 })
-test('Wochentage und neues Verhalten beeinflussen die Schätzung',()=>{
- const model=reverse=>prepare({...s,rows:[0,7,21,28,42,49,63,70,84].map((age,i)=>({
-  name:'REWE',date:day(today,-age),amount:(i<4)!==reverse?-2000:-200
- }))})
- const f=forecast(model(false),today,7)
- assert.ok(f.points[6].variable<f.points[0].variable)
- assert.ok(f.daily<forecast(model(true),today,7).daily)
-})
-test('Archiv vergleicht echte alte Schätzungen und verwirft geänderte Kontengruppen',()=>{
- const state=prepare({...s,rows:[]})
- captureForecast(state,today)
- captureForecast(state,today)
- assert.equal(state.archive.length,1)
- state.balance+=700
- assert.deepEqual(accuracy(state,day(today,30)),[{n:30,estimate:s.balance,error:700}])
- state.accounts.push({id:'extra',balance:700})
- assert.deepEqual(accuracy(state,day(today,30)),[])
-})
-test('Wiederholte Abweichungen korrigieren Kategorien und Termine, manuelle Vorgaben bleiben',()=>{
- const state=prepare({...s,rows:Array.from({length:60},(_,i)=>({date:day(today,-i),name:'REWE',amount:-100})).concat(
- ['2026-01-12','2026-02-12'].map(date=>({date,name:'Abo',amount:-200})))})
- const base=forecast(state,today,1).daily
- state.archive=Array.from({length:60},(_,i)=>{
-  const date=day(today,i-60)
-  return {date,ids:'["main"]',costs:{Lebensmittel:60},due:date.endsWith('-09')?['abo|-1']:[]}
- })
- assert.ok(forecast(state,today,1).daily<base)
- assert.equal(contracts(state,today)[0].next,'2026-03-12')
-state.rows.push({name:'Abo',amount:-200,date:'2026-03-14',account:'main'})
- assert.equal(contracts(state,'2026-03-15')[0].next,'2026-04-12')
- state.plans['abo|-1']={dom:11}
- assert.equal(contracts(state,'2026-03-15')[0].next,'2026-04-11')
-})
-
-test('Gehaltseingänge beeinflussen das Ausgabenprofil der folgenden Woche',()=>{
- const rows=['2025-12-03','2026-01-03','2026-02-03'].flatMap(date=>[
-  {name:'Gehalt',amount:250000,date},
-  ...[1,2,4,6].map(i=>({name:'Markt '+date+i,cat:'Lebensmittel',amount:-2000,date:day(date,i)}))
- ])
- const state=prepare({...s,rows})
- const f=forecast(state,today,20)
- assert.equal(f.points[1].events[0].salary,true)
- assert.ok(f.points[2].variable<f.points[9].variable)
- const predicted=forecast(state,today,20,'fixed')
- assert.equal(predicted.points[2].variable,0)
-})
-
-import {setContract,available,cycleKey} from './engine.mjs'
-const planState=()=>prepare({accounts:[{id:'one',balance:100000},{id:'two',balance:2000}],rows:[],tags:{},cycles:{}})
-const manualBill={name:'Dienst',account:'one',amount:-1000,interval:1,start:'2026-03-31',title:'Mein Abo',cat:'Freizeit'}
-test('Verfügbare Einnahmen bis Monatsanfang oder Gehalt, ohne die Zahlung am Stichtag',()=>{
- const state=planState()
- setContract(state,null,manualBill)
- assert.equal(available(state,today),null)
- state.availableUntil='month'
- setContract(state,null,{...manualBill,name:'Miete',start:'2026-04-01'})
- assert.equal(available(state,today).free,-1000)
- assert.equal(available(state,'2026-03-31').free,-1000)
- assert.equal(available(state,'2026-12-31').date,'2027-01-01')
- setContract(state,null,{...manualBill,name:'Firma',amount:250000,cat:'Gehalt',start:'2026-03-15'})
- state.availableUntil='salary'
- assert.equal(available(state,today),null)
- state.rows.push({name:'Firma',account:'one',date:'2026-03-15',amount:250000})
- const v=available(state,'2026-03-15')
- assert.equal(v.start,'2026-03-15')
- assert.equal(v.date,'2026-04-15')
- assert.equal(v.free,250000-1000-1000)
-})
-test('Manuelle Verträge bleiben reine Planung, laufen über Monatsenden und sind editierbar',()=>{
- const state=planState()
- const id=setContract(state,null,manualBill)
- assert.equal(contracts(state,'2026-04-01')[0].next,'2026-04-30')
- assert.equal(contracts(state,'2026-04-30')[0].next,'2026-05-31')
- assert.equal(forecast(projected(state,'two'),today,60).points.at(-1).balance,2000)
- assert.throws(()=>setContract(state,null,manualBill))
- assert.throws(()=>setContract(state,id,{...manualBill,start:'2026-02-31'}))
- setContract(state,id,{...manualBill,account:'two',amount:-1300,interval:3})
- assert.equal(contracts(state,today).length,1)
- assert.equal(forecast(projected(state,'two'),today,60).points.at(-1).balance,700)
- assert.equal(state.rows.length,0)
- assert.equal(state.balance,102000)
-})
-test('Echte Abbuchung und manuelle Planung mit gleichem Partner werden zusammengeführt',()=>{
- const state=planState()
- setContract(state,null,manualBill)
- state.rows.push({name:'DIENST',account:'one',date:'2026-03-30',amount:-1050})
- const f=forecast(state,'2026-03-30',31)
- assert.equal(f.points[0].events.length,0)
- assert.equal(f.points.at(-1).events[0].name,'Mein Abo')
- assert.equal(f.points.at(-1).balance,101000)
- assert.equal(state.rows[0].amount,-1050)
-})
-test('Anzeigename und Vertragskategorie verändern die ursprünglichen Buchungen nicht',()=>{
- const state=planState()
- state.rows=['2026-01-10','2026-02-10'].map(date=>({date,name:'Firma',amount:200000,account:'one'}))
- const id=cycleKey(state.rows[0])
- state.plans[id]={title:'Lohn',cat:'Gehalt',dom:12,amount:220000}
- const [c]=contracts(state,today)
- assert.equal(c.name,'Lohn')
- assert.equal(c.amount,220000)
- assert.equal(available(state,today).date,'2026-03-12')
- assert.equal(state.rows[0].name,'Firma')
- assert.equal(state.rows[0].amount,200000)
-})
-
-import {expenseGroups} from './engine.mjs'
-test('Ausgaben im Ring und zugehörige Buchungen verwenden dieselben Gruppen und Zeitgrenzen',()=>{
- const state=planState()
- const row=(cat,amount,age)=>({name:'Test',cat,amount,date:day(today,-age),account:'one'})
- const a=row('Hosting & Server',-100,29),b=row('Software',-200,0)
- state.rows=[a,b,row('Software',150,0),row('Software',-300,30),row('Software',-300,-1),row('Umbuchung',-50,1)]
- prepare(state)
- const [group]=expenseGroups(state,today,30)
- assert.equal(group.name,'Technik & Internet')
- assert.deepEqual(group.rows,[a,b])
- assert.equal(group.amount,300)
- assert.equal(expenseGroups(state,today,90)[0].amount,600)
- assert.equal(expenseGroups(state,today,30).length,1)
-})
-test('Weitere umfasst alle übrigen Kategorien genau einmal',()=>{
- const state=planState()
- state.rows=Array.from({length:8},(_,i)=>({date:today,name:'Shop',cat:'Test '+i,amount:-100-i}))
- const groups=expenseGroups(state,today,30)
- assert.equal(groups.length,5)
- assert.equal(groups[4].name,'Weitere')
- assert.equal(groups[4].amount,406)
- assert.equal(new Set(groups.flatMap(g=>g.rows)).size,8)
- assert.equal(sum(groups),-sum(state.rows))
-})
-
-import {monthlyGroups} from './engine.mjs'
-test('Monatsdetails trennen Vertragsausgaben, Einnahmen und Umbuchungen',()=>{
- const rows=[100,-40,-20,-10,10].map((amount,i)=>({date:'2026-03-01',amount,transfer:i>=3}))
- const groups=monthlyGroups([...rows,{date:'2026-02-28',amount:-80}],[{rows:[rows[1]]}],'2026-03-01','2026-03-31')
- assert.deepEqual(groups.map(sum),[100,-40,-20,0])
- assert.equal(groups[3].length,2)
-})
-
-test('Monatswechsel ohne Übertrag, interne Umbuchung und künftige Zahlung',()=>{
- const state=planState()
- state.availableUntil='month'
- state.rows=[
-  {name:'Alt',date:'2025-12-31',amount:500000},
-  {name:'Eingang',date:'2026-01-01',amount:90000},
-  {name:'Einkauf',date:'2026-01-31',amount:-10000},
-  {name:'Transfer',date:'2026-01-29',amount:-6000,transfer:true},
-  {name:'Neu',date:'2026-02-01',amount:200000}
- ]
- const v=available(state,'2026-01-31')
- assert.equal(v.start,'2026-01-01')
- assert.equal(v.income,90000)
- assert.equal(v.spent,10000)
- assert.equal(v.free,80000)
- state.balance=9999999
- assert.equal(available(state,'2026-01-31').free,80000)
- assert.equal(available(state,'2026-02-01').income,200000)
-})
-test('Gehaltszeitraum folgt dem tatsächlichen Eingang, auch bei Verspätung',()=>{
- const state=planState()
- const pay=date=>({date,name:'Gehalt',amount:200000,account:'one'})
- state.rows=[pay('2026-01-25'),pay('2026-02-25'),
-  {date:'2026-02-24',name:'Davor',amount:2000},
-  {date:'2026-02-25',name:'Miete',amount:-50000},
-  {date:'2026-03-02',name:'Erstattung',amount:3000}]
- const v=available(state,'2026-03-24')
- assert.equal(v.date,'2026-03-25')
- assert.equal(v.free,153000)
- assert.equal(available(state,'2026-03-25').days,0)
- state.rows.push(pay('2026-03-26'))
- const next=available(state,'2026-03-26')
- assert.equal(next.start,'2026-03-26')
- assert.equal(next.income,200000)
- assert.equal(next.spent,0)
-})
-
-test('Umschalten vor Monatsende zählt nur Einnahmen des gewählten Zeitraums',()=>{
- const state=planState()
- state.rows=[
-  {name:'Gehalt',amount:250000,date:'2026-03-26'},
-  {name:'Bonus',amount:10000,date:'2026-03-02'},
-  {name:'Gehalt',amount:250000,date:'2026-02-26'}
- ]
- const pay=available(state,'2026-03-31')
- assert.equal(pay.start,'2026-03-26')
- assert.equal(pay.date,'2026-04-26')
- assert.equal(pay.free,250000)
- state.availableUntil='month'
- const calendar=available(state,'2026-03-31')
- assert.equal(calendar.start,'2026-03-01')
- assert.equal(calendar.date,'2026-04-01')
- assert.equal(calendar.free,260000)
-})
-
-test('Alltag aus Zahlungspartner und Verwendungszweck mit Umlauten und Ersatzschreibweisen',()=>{
- const state=planState()
- for(const [expected,words] of [
-  ['Restaurants',['Imbiss','Asia-Imbiss am Bahnhof','Döner','DOENER','Gaststaette','Pizzeria']],
-  ['Lebensmittel',['Baeckerei','BÄCKEREI','BAECKER','Ba\u0308ckerei am Bahnhof','Backstube','Konditorei']],
-  ['Körperpflege',['Friseure','FRISEURSALON','Frisör','Frisoer','Barber Shop','Haarstudio']]
- ]){
-  assert.equal(parentOf(state,expected),'Alltag')
-  for(const word of words){
-   assert.equal(category({name:word,amount:-1200},state),expected,word)
-   assert.equal(category({name:'Kartenzahlung',note:'POS / '+word+' / Berlin',amount:-1200},state),expected,word)
+import { review } from './engine.mjs'
+test('Kartenumsatz, Gehalt und Lieferdienst unterscheiden', () => {
+  for (const [name, note, amount, expected] of [
+    ['Uber *Eats', '', -900, 'Restaurants'],
+    ['Lidl', 'Gehalt', 200000, 'Gehalt'],
+    ['Mietwagen', '', -5000, 'Mobilität'],
+  ]) {
+    assert.equal(category({ name, note, amount }, s), expected)
   }
- }
- assert.equal(category({name:'Taxi',note:'Baeckerstrasse 5',amount:-50},state),'Sonstiges')
- assert.equal(category({name:'Hamburger Hochbahn',amount:-50},state),'Mobilität')
 })
-test('Persönliche Regeln und Umbuchungen behalten Vorrang vor den neuen Begriffen',()=>{
- const state=planState(),r={name:'Imbiss',note:'Baeckerei',amount:-500}
- learn(state,r,'Freizeit')
- assert.equal(category(r,state),'Freizeit')
- assert.equal(category({...r,cat:'Shopping'},state),'Shopping')
- assert.equal(category({...r,transfer:true},state),'Umbuchung')
- assert.equal(category({name:'Lieferando',note:'Imbiss',amount:-500},state),'Restaurants')
+test('Zwei Supermarkteinkäufe sind kein Vertrag', () => {
+  const rows = ['2026-01-03', '2026-02-03'].map((date) => ({ date, name: 'REWE', amount: -6000 }))
+  assert.equal(contracts({ ...s, rows }, today).length, 0)
+  assert.equal(contracts({ ...s, rows, cycles: { 'rewe|-1': 1 } }, today).length, 1)
 })
-
-test('Vertragsende ist einschließlich, erhält die Historie und lässt sich aufheben',()=>{
- const state=planState()
- state.availableUntil='month'
- const id=setContract(state,null,{...manualBill,end:'2026-04-30'})
- assert.deepEqual(forecast(state,today,120).points.flatMap(p=>p.events.map(e=>e.date)),['2026-03-31','2026-04-30'])
- assert.equal(available(state,'2026-04-30').fixed,1000)
- assert.equal(available(state,'2026-05-01').fixed,0)
- assert.equal(contracts(state,'2026-05-01').length,0)
- assert.equal(contracts(state,'2026-05-01',{includeEnded:true})[0].end,'2026-04-30')
- assert.throws(()=>setContract(state,id,{...manualBill,end:'2026-02-31'}))
- setContract(state,id,manualBill)
- assert.equal(contracts(state,'2026-05-01')[0].next,'2026-05-31')
-})
-test('Beendete erkannte Serie wird weder Alltagsausgabe noch neuer Vorschlag',()=>{
- const state=planState()
- state.rows=['2025-12-10','2026-01-10','2026-02-10'].map(date=>({date,name:'Streaming',account:'one',amount:-1000}))
- const id=contracts(state,today)[0].id
- state.plans[id]={end:'2026-02-28'}
- state.cycles[id]=1
- assert.equal(forecast(state,today,90).points.at(-1).balance,state.balance)
- assert.equal(irregular(state,today,[]).length,0)
- assert.equal(contracts(state,today,{includeEnded:true})[0].rows.length,3)
-})
-test('Verfügbare Einnahmen berücksichtigen offene Gutschriften und Lastschriften genau einmal',()=>{
- const state=planState()
- state.availableUntil='month'
- setContract(state,null,{...manualBill,start:today})
- setContract(state,null,{...manualBill,name:'Mieter',start:'2026-03-20',amount:45000})
- setContract(state,null,{...manualBill,name:'Alt',end:'2026-03-30'})
- setContract(state,null,{...manualBill,name:'Neuer Monat',start:'2026-04-01',amount:25000})
- const v=available(state,today)
- assert.equal(v.incoming,45000)
- assert.equal(v.fixed,1000)
- assert.equal(v.free,44000)
- assert.deepEqual(v.expected.map(r=>r.date),[today,'2026-03-20'])
- state.rows.push({name:'Dienst',date:today,amount:-1000,account:'one'})
- const posted=available(state,today)
- assert.equal(posted.fixed,0)
- assert.equal(posted.spent,1000)
- assert.equal(posted.free,44000)
-})
-test('Zwischen Gehältern zählt nur die zusätzliche Gutschrift vor dem Gehalt',()=>{
- const state=planState()
- state.rows=['2026-01-25','2026-02-25'].map(date=>({date,name:'Gehalt',amount:250000,account:'one'}))
- setContract(state,null,{...manualBill,name:'Zusatz',amount:45000,start:'2026-03-24'})
- const v=available(state,today)
- assert.equal(v.date,'2026-03-25')
- assert.equal(v.incoming,45000)
- assert.equal(v.free,295000)
+test('Rückblick trennt historische Prognose und tatsächliche Zahlungen', () => {
+  const rows = ['2026-01-12', '2026-02-12', '2026-03-14'].map((date) => ({
+    date,
+    name: 'Spotify',
+    amount: -1200,
+    account: 'main',
+  }))
+  const data = { ...s, rows, accounts: [{ id: 'main', balance: s.balance }] }
+  const base = review(data, '2026-03-31')
+  assert.equal(base.comparison.hits, 1)
+  assert.equal(base.comparison.estimate, s.balance)
+  const extra = { date: '2026-03-28', name: 'Beispiel', amount: -900, account: 'main' }
+  const result = review({ ...data, rows: [...rows, extra], balance: s.balance - 900 }, '2026-03-31')
+  assert.equal(result.comparison.estimate, base.comparison.estimate)
+  assert.deepEqual(result.open, [extra])
+  assert.equal(review({ ...data, rows: [extra] }, '2026-03-31').comparison, null)
 })
 
-test('Normalize merchant names and payment references before matching business types',()=>{
- const state=planState()
- for(const name of ['Getraenkemark','Backerei','GETRAENKEMARKT','Getränkemarkt','Getränke-Markt','Getranke Markt','Getränkemärkte','Getraenkehandel','Getraenke Mark','Stadtbackerei','Backerei am Bahnhof','Baeckerei','Bäckerei']){
-  for(const r of [{name},{name:'Kartenzahlung',note:'POS / '+name+' 1042'}]){
-   assert.equal(category({...r,amount:-1200},state),'Lebensmittel',name)
+import { prepare, changeLabel, learn, parentOf, projected, coverage, irregular } from './engine.mjs'
+test('Händlerregeln gelten rückwirkend und behalten manuelle Ausnahmen', () => {
+  const state = prepare({
+    ...s,
+    tags: {},
+    rows: [
+      { name: 'Hetzner', amount: -100 },
+      { name: 'Hetzner', amount: -200, cat: 'Haushalt' },
+    ],
+  })
+  const [r, other] = state.rows
+  assert.equal(category(r, state), 'Hosting & Server')
+  changeLabel(state, '', 'Hobby', { parent: '' })
+  changeLabel(state, '', 'Server', { parent: 'Hobby' })
+  learn(state, r, 'Server')
+  changeLabel(state, 'Server', 'Cloud', { parent: 'Hobby' })
+  assert.equal(parentOf(state, category(r, state)), 'Hobby')
+  assert.equal(category(r, state), 'Cloud')
+  assert.equal(category(other, state), 'Haushalt')
+})
+test('Variable Serie und Cent-Erhöhung bleiben vom Planbetrag unabhängig', () => {
+  const state = prepare({
+    ...s,
+    rows: [-300, -800, -801].map((amount, i) => ({
+      name: 'Testdienst',
+      date: month('2025-12-10', i),
+      amount,
+    })),
+  })
+  const [c] = contracts(state, today)
+  assert.ok(c.variable)
+  state.plans[c.id] = { amount: 1200, dom: 15 }
+  const [plan] = contracts(state, today)
+  assert.equal(plan.increase, 1)
+  assert.equal(plan.rows[0].amount, -801)
+  assert.equal(plan.next, '2026-03-15')
+  assert.equal(forecast(state, today, 15).points.at(-1).balance, 98800)
+  state.rows[2].date = '2026-02-20'
+  assert.equal(contracts(state, today).length, 0)
+  assert.equal(irregular(state, today, []).length, 1)
+})
+test('Kontodeckung und mögliche Umbuchungen sind getrennt auswertbar', () => {
+  const accounts = [
+    { id: 'a', balance: 10, kind: 'Tagesgeld' },
+    { id: 'b', balance: 500, kind: 'Kreditkarte' },
+  ]
+  const state = prepare({
+    ...s,
+    accounts,
+    rows: [
+      { account: 'a', amount: -20, date: today, name: 'X' },
+      { account: 'b', amount: 20, date: today, name: 'Y' },
+    ],
+  })
+  assert.deepEqual(
+    accounts.map((a) => a.kind),
+    ['Sparkonto', 'Girokonto'],
+  )
+  assert.equal(state.possible.length, 1)
+  assert.equal(JSON.parse(JSON.stringify(state)).possible, undefined)
+  const a = projected(state, 'a')
+  assert.equal(coverage(a.balance, forecast(a, today, 1).points).first.balance, -10)
+  assert.equal(coverage(state.balance, forecast(state, today, 1).points).first, undefined)
+  for (const r of state.rows) r.cat = 'Umbuchung'
+  prepare(state)
+  assert.equal(state.possible.length, 0)
+  assert.equal(forecast(state, today, 1).points[0].balance, state.balance)
+})
+
+import { captureForecast, accuracy, day, sum } from './engine.mjs'
+test('Fixkosten springen am Termin, auch bei Monatsende und Gegenbuchungen', () => {
+  const state = prepare({
+    ...s,
+    cycles: { 'miete|-1': 1, 'gehalt|1': 1 },
+    rows: [
+      { date: '2026-01-31', name: 'Miete', amount: -60000 },
+      { date: '2026-02-28', name: 'Miete', amount: -60000 },
+      { date: '2026-02-28', name: 'Gehalt', amount: 90000 },
+      { date: today, name: 'REWE', amount: -700 },
+    ],
+  })
+  const { points } = forecast(state, today, 60, 'fixed')
+  assert.equal(points[25].balance, s.balance)
+  assert.equal(points[26].events[0].salary, true)
+  assert.equal(points[28].balance, s.balance + 90000)
+  assert.equal(points[29].balance, s.balance + 30000)
+  assert.equal(points[29].events[0].date, '2026-03-31')
+  assert.equal(points[59].events[0].date, '2026-04-30')
+  assert.equal(points[59].balance, s.balance + 60000)
+  assert.ok(points.every((p) => !p.estimates.length && p.high === p.low))
+})
+test('Einkaufsrhythmus, Szenarien und Tagesendsalden stimmen überein', () => {
+  for (const period of [7, 14]) {
+    const state = prepare({
+      ...s,
+      rows: Array.from({ length: 6 }, (_, i) => ({
+        date: day(today, -i * period),
+        amount: -700,
+        name: 'REWE',
+      })),
+    })
+    const base = forecast(state, today, 30),
+      safe = forecast(state, today, 30, 'safe')
+    assert.deepEqual(
+      base.points.filter((p) => p.variable).map((p) => p.date),
+      Array.from({ length: Math.floor(30 / period) }, (_, i) => day(today, (i + 1) * period)),
+    )
+    let balance = s.balance
+    for (const [i, p] of base.points.entries()) {
+      balance += sum(p.events) + sum(p.estimates)
+      assert.equal(p.balance, balance)
+      assert.equal(p.low, safe.points[i].balance)
+      assert.ok(p.low <= p.balance && p.balance <= p.high)
+    }
   }
- }
- assert.equal(categoryInfo({name:'Getraenkemark',amount:-100},state).term,'Getränkemarkt')
- assert.equal(categoryInfo({name:'Backerei',amount:-100},state).term,'Bäckerei')
 })
-test('Allow a single deletion, insertion, substitution or transposition in longer words',()=>{
- for(const [name,expected] of [['Apothke','Gesundheit'],['Apottheke','Gesundheit'],['Apothxke','Gesundheit'],['Apohtheke','Gesundheit'],['Restuarant','Restaurants'],['Tankstlle','Mobilität'],['Bucherei','Bildung']]){
-  assert.equal(category({name,amount:-100},s),expected,name)
- }
+test('Wochentage und neues Verhalten beeinflussen die Schätzung', () => {
+  const model = (reverse) =>
+    prepare({
+      ...s,
+      rows: [0, 7, 21, 28, 42, 49, 63, 70, 84].map((age, i) => ({
+        name: 'REWE',
+        date: day(today, -age),
+        amount: i < 4 !== reverse ? -2000 : -200,
+      })),
+    })
+  const f = forecast(model(false), today, 7)
+  assert.ok(f.points[6].variable < f.points[0].variable)
+  assert.ok(f.daily < forecast(model(true), today, 7).daily)
 })
-test('Skip short, ambiguous and unrelated matches and keep exact rules',()=>{
- for(const name of ['Becker','Druckerei','Backereiweg 7','Baeckerstrasse 5','Backerei Straße 9','Getraenkemark Apothke','Markt','Bachereiweg','Apohke']){
-  assert.equal(category({name,amount:-500},s),'Sonstiges',name)
- }
- assert.equal(category({name:'Getraenkemark',amount:500},s),'Einnahmen')
- assert.equal(category({name:'Lieferando',note:'Backerei',amount:-100},s),'Restaurants')
- assert.equal(category({name:'Gehalt',note:'Backerei',amount:100},s),'Gehalt')
+test('Archiv vergleicht echte alte Schätzungen und verwirft geänderte Kontengruppen', () => {
+  const state = prepare({ ...s, rows: [] })
+  captureForecast(state, today)
+  captureForecast(state, today)
+  assert.equal(state.archive.length, 1)
+  state.balance += 700
+  assert.deepEqual(accuracy(state, day(today, 30)), [{ n: 30, estimate: s.balance, error: 700 }])
+  state.accounts.push({ id: 'extra', balance: 700 })
+  assert.deepEqual(accuracy(state, day(today, 30)), [])
 })
-test('Learned and manual categories override cached text matches immediately',()=>{
- const state=planState(),r={name:'Kartenzahlung',note:'Backerei',amount:-500}
- assert.equal(category(r,state),'Lebensmittel')
- r.note='Apohtheke'
- assert.equal(category(r,state),'Gesundheit')
- learn(state,r,'Freizeit')
- assert.equal(category(r,state),'Freizeit')
- r.cat='Haushalt'
- assert.equal(category(r,state),'Haushalt')
- r.transfer=true
- assert.equal(category(r,state),'Umbuchung')
+test('Wiederholte Abweichungen korrigieren Kategorien und Termine, manuelle Vorgaben bleiben', () => {
+  const state = prepare({
+    ...s,
+    rows: Array.from({ length: 60 }, (_, i) => ({
+      date: day(today, -i),
+      name: 'REWE',
+      amount: -100,
+    })).concat(['2026-01-12', '2026-02-12'].map((date) => ({ date, name: 'Abo', amount: -200 }))),
+  })
+  const base = forecast(state, today, 1).daily
+  state.archive = Array.from({ length: 60 }, (_, i) => {
+    const date = day(today, i - 60)
+    return {
+      date,
+      ids: '["main"]',
+      costs: { Lebensmittel: 60 },
+      due: date.endsWith('-09') ? ['abo|-1'] : [],
+    }
+  })
+  assert.ok(forecast(state, today, 1).daily < base)
+  assert.equal(contracts(state, today)[0].next, '2026-03-12')
+  state.rows.push({ name: 'Abo', amount: -200, date: '2026-03-14', account: 'main' })
+  assert.equal(contracts(state, '2026-03-15')[0].next, '2026-04-12')
+  state.plans['abo|-1'] = { dom: 11 }
+  assert.equal(contracts(state, '2026-03-15')[0].next, '2026-04-11')
+})
+
+test('Gehaltseingänge beeinflussen das Ausgabenprofil der folgenden Woche', () => {
+  const rows = ['2025-12-03', '2026-01-03', '2026-02-03'].flatMap((date) => [
+    { name: 'Gehalt', amount: 250000, date },
+    ...[1, 2, 4, 6].map((i) => ({
+      name: 'Markt ' + date + i,
+      cat: 'Lebensmittel',
+      amount: -2000,
+      date: day(date, i),
+    })),
+  ])
+  const state = prepare({ ...s, rows })
+  const f = forecast(state, today, 20)
+  assert.equal(f.points[1].events[0].salary, true)
+  assert.ok(f.points[2].variable < f.points[9].variable)
+  const predicted = forecast(state, today, 20, 'fixed')
+  assert.equal(predicted.points[2].variable, 0)
+})
+
+import { setContract, available, cycleKey } from './engine.mjs'
+const planState = () =>
+  prepare({
+    accounts: [
+      { id: 'one', balance: 100000 },
+      { id: 'two', balance: 2000 },
+    ],
+    rows: [],
+    tags: {},
+    cycles: {},
+  })
+const manualBill = {
+  name: 'Dienst',
+  account: 'one',
+  amount: -1000,
+  interval: 1,
+  start: '2026-03-31',
+  title: 'Mein Abo',
+  cat: 'Freizeit',
+}
+test('Verfügbare Einnahmen bis Monatsanfang oder Gehalt, ohne die Zahlung am Stichtag', () => {
+  const state = planState()
+  setContract(state, null, manualBill)
+  assert.equal(available(state, today), null)
+  state.availableUntil = 'month'
+  setContract(state, null, { ...manualBill, name: 'Miete', start: '2026-04-01' })
+  assert.equal(available(state, today).free, -1000)
+  assert.equal(available(state, '2026-03-31').free, -1000)
+  assert.equal(available(state, '2026-12-31').date, '2027-01-01')
+  setContract(state, null, {
+    ...manualBill,
+    name: 'Firma',
+    amount: 250000,
+    cat: 'Gehalt',
+    start: '2026-03-15',
+  })
+  state.availableUntil = 'salary'
+  assert.equal(available(state, today), null)
+  state.rows.push({ name: 'Firma', account: 'one', date: '2026-03-15', amount: 250000 })
+  const v = available(state, '2026-03-15')
+  assert.equal(v.start, '2026-03-15')
+  assert.equal(v.date, '2026-04-15')
+  assert.equal(v.free, 250000 - 1000 - 1000)
+})
+test('Manuelle Verträge bleiben reine Planung, laufen über Monatsenden und sind editierbar', () => {
+  const state = planState()
+  const id = setContract(state, null, manualBill)
+  assert.equal(contracts(state, '2026-04-01')[0].next, '2026-04-30')
+  assert.equal(contracts(state, '2026-04-30')[0].next, '2026-05-31')
+  assert.equal(forecast(projected(state, 'two'), today, 60).points.at(-1).balance, 2000)
+  assert.throws(() => setContract(state, null, manualBill))
+  assert.throws(() => setContract(state, id, { ...manualBill, start: '2026-02-31' }))
+  setContract(state, id, { ...manualBill, account: 'two', amount: -1300, interval: 3 })
+  assert.equal(contracts(state, today).length, 1)
+  assert.equal(forecast(projected(state, 'two'), today, 60).points.at(-1).balance, 700)
+  assert.equal(state.rows.length, 0)
+  assert.equal(state.balance, 102000)
+})
+test('Echte Abbuchung und manuelle Planung mit gleichem Partner werden zusammengeführt', () => {
+  const state = planState()
+  setContract(state, null, manualBill)
+  state.rows.push({ name: 'DIENST', account: 'one', date: '2026-03-30', amount: -1050 })
+  const f = forecast(state, '2026-03-30', 31)
+  assert.equal(f.points[0].events.length, 0)
+  assert.equal(f.points.at(-1).events[0].name, 'Mein Abo')
+  assert.equal(f.points.at(-1).balance, 101000)
+  assert.equal(state.rows[0].amount, -1050)
+})
+test('Anzeigename und Vertragskategorie verändern die ursprünglichen Buchungen nicht', () => {
+  const state = planState()
+  state.rows = ['2026-01-10', '2026-02-10'].map((date) => ({
+    date,
+    name: 'Firma',
+    amount: 200000,
+    account: 'one',
+  }))
+  const id = cycleKey(state.rows[0])
+  state.plans[id] = { title: 'Lohn', cat: 'Gehalt', dom: 12, amount: 220000 }
+  const [c] = contracts(state, today)
+  assert.equal(c.name, 'Lohn')
+  assert.equal(c.amount, 220000)
+  assert.equal(available(state, today).date, '2026-03-12')
+  assert.equal(state.rows[0].name, 'Firma')
+  assert.equal(state.rows[0].amount, 200000)
+})
+
+import { expenseGroups } from './engine.mjs'
+test('Ausgaben im Ring und zugehörige Buchungen verwenden dieselben Gruppen und Zeitgrenzen', () => {
+  const state = planState()
+  const row = (cat, amount, age) => ({
+    name: 'Test',
+    cat,
+    amount,
+    date: day(today, -age),
+    account: 'one',
+  })
+  const a = row('Hosting & Server', -100, 29),
+    b = row('Software', -200, 0)
+  state.rows = [
+    a,
+    b,
+    row('Software', 150, 0),
+    row('Software', -300, 30),
+    row('Software', -300, -1),
+    row('Umbuchung', -50, 1),
+  ]
+  prepare(state)
+  const [group] = expenseGroups(state, today, 30)
+  assert.equal(group.name, 'Technik & Internet')
+  assert.deepEqual(group.rows, [a, b])
+  assert.equal(group.amount, 300)
+  assert.equal(expenseGroups(state, today, 90)[0].amount, 600)
+  assert.equal(expenseGroups(state, today, 30).length, 1)
+})
+test('Weitere umfasst alle übrigen Kategorien genau einmal', () => {
+  const state = planState()
+  state.rows = Array.from({ length: 8 }, (_, i) => ({
+    date: today,
+    name: 'Shop',
+    cat: 'Test ' + i,
+    amount: -100 - i,
+  }))
+  const groups = expenseGroups(state, today, 30)
+  assert.equal(groups.length, 5)
+  assert.equal(groups[4].name, 'Weitere')
+  assert.equal(groups[4].amount, 406)
+  assert.equal(new Set(groups.flatMap((g) => g.rows)).size, 8)
+  assert.equal(sum(groups), -sum(state.rows))
+})
+
+import { monthlyGroups } from './engine.mjs'
+test('Monatsdetails trennen Vertragsausgaben, Einnahmen und Umbuchungen', () => {
+  const rows = [100, -40, -20, -10, 10].map((amount, i) => ({
+    date: '2026-03-01',
+    amount,
+    transfer: i >= 3,
+  }))
+  const groups = monthlyGroups(
+    [...rows, { date: '2026-02-28', amount: -80 }],
+    [{ rows: [rows[1]] }],
+    '2026-03-01',
+    '2026-03-31',
+  )
+  assert.deepEqual(groups.map(sum), [100, -40, -20, 0])
+  assert.equal(groups[3].length, 2)
+})
+
+test('Monatswechsel ohne Übertrag, interne Umbuchung und künftige Zahlung', () => {
+  const state = planState()
+  state.availableUntil = 'month'
+  state.rows = [
+    { name: 'Alt', date: '2025-12-31', amount: 500000 },
+    { name: 'Eingang', date: '2026-01-01', amount: 90000 },
+    { name: 'Einkauf', date: '2026-01-31', amount: -10000 },
+    { name: 'Transfer', date: '2026-01-29', amount: -6000, transfer: true },
+    { name: 'Neu', date: '2026-02-01', amount: 200000 },
+  ]
+  const v = available(state, '2026-01-31')
+  assert.equal(v.start, '2026-01-01')
+  assert.equal(v.income, 90000)
+  assert.equal(v.spent, 10000)
+  assert.equal(v.free, 80000)
+  state.balance = 9999999
+  assert.equal(available(state, '2026-01-31').free, 80000)
+  assert.equal(available(state, '2026-02-01').income, 200000)
+})
+test('Gehaltszeitraum folgt dem tatsächlichen Eingang, auch bei Verspätung', () => {
+  const state = planState()
+  const pay = (date) => ({ date, name: 'Gehalt', amount: 200000, account: 'one' })
+  state.rows = [
+    pay('2026-01-25'),
+    pay('2026-02-25'),
+    { date: '2026-02-24', name: 'Davor', amount: 2000 },
+    { date: '2026-02-25', name: 'Miete', amount: -50000 },
+    { date: '2026-03-02', name: 'Erstattung', amount: 3000 },
+  ]
+  const v = available(state, '2026-03-24')
+  assert.equal(v.date, '2026-03-25')
+  assert.equal(v.free, 153000)
+  assert.equal(available(state, '2026-03-25').days, 0)
+  state.rows.push(pay('2026-03-26'))
+  const next = available(state, '2026-03-26')
+  assert.equal(next.start, '2026-03-26')
+  assert.equal(next.income, 200000)
+  assert.equal(next.spent, 0)
+})
+
+test('Umschalten vor Monatsende zählt nur Einnahmen des gewählten Zeitraums', () => {
+  const state = planState()
+  state.rows = [
+    { name: 'Gehalt', amount: 250000, date: '2026-03-26' },
+    { name: 'Bonus', amount: 10000, date: '2026-03-02' },
+    { name: 'Gehalt', amount: 250000, date: '2026-02-26' },
+  ]
+  const pay = available(state, '2026-03-31')
+  assert.equal(pay.start, '2026-03-26')
+  assert.equal(pay.date, '2026-04-26')
+  assert.equal(pay.free, 250000)
+  state.availableUntil = 'month'
+  const calendar = available(state, '2026-03-31')
+  assert.equal(calendar.start, '2026-03-01')
+  assert.equal(calendar.date, '2026-04-01')
+  assert.equal(calendar.free, 260000)
+})
+
+test('Alltag aus Zahlungspartner und Verwendungszweck mit Umlauten und Ersatzschreibweisen', () => {
+  const state = planState()
+  for (const [expected, words] of [
+    [
+      'Restaurants',
+      ['Imbiss', 'Asia-Imbiss am Bahnhof', 'Döner', 'DOENER', 'Gaststaette', 'Pizzeria'],
+    ],
+    [
+      'Lebensmittel',
+      ['Baeckerei', 'BÄCKEREI', 'BAECKER', 'Ba\u0308ckerei am Bahnhof', 'Backstube', 'Konditorei'],
+    ],
+    [
+      'Körperpflege',
+      ['Friseure', 'FRISEURSALON', 'Frisör', 'Frisoer', 'Barber Shop', 'Haarstudio'],
+    ],
+  ]) {
+    assert.equal(parentOf(state, expected), 'Alltag')
+    for (const word of words) {
+      assert.equal(category({ name: word, amount: -1200 }, state), expected, word)
+      assert.equal(
+        category(
+          { name: 'Kartenzahlung', note: 'POS / ' + word + ' / Berlin', amount: -1200 },
+          state,
+        ),
+        expected,
+        word,
+      )
+    }
+  }
+  assert.equal(
+    category({ name: 'Taxi', note: 'Baeckerstrasse 5', amount: -50 }, state),
+    'Sonstiges',
+  )
+  assert.equal(category({ name: 'Hamburger Hochbahn', amount: -50 }, state), 'Mobilität')
+})
+test('Persönliche Regeln und Umbuchungen behalten Vorrang vor den neuen Begriffen', () => {
+  const state = planState(),
+    r = { name: 'Imbiss', note: 'Baeckerei', amount: -500 }
+  learn(state, r, 'Freizeit')
+  assert.equal(category(r, state), 'Freizeit')
+  assert.equal(category({ ...r, cat: 'Shopping' }, state), 'Shopping')
+  assert.equal(category({ ...r, transfer: true }, state), 'Umbuchung')
+  assert.equal(category({ name: 'Lieferando', note: 'Imbiss', amount: -500 }, state), 'Restaurants')
+})
+
+test('Vertragsende ist einschließlich, erhält die Historie und lässt sich aufheben', () => {
+  const state = planState()
+  state.availableUntil = 'month'
+  const id = setContract(state, null, { ...manualBill, end: '2026-04-30' })
+  assert.deepEqual(
+    forecast(state, today, 120).points.flatMap((p) => p.events.map((e) => e.date)),
+    ['2026-03-31', '2026-04-30'],
+  )
+  assert.equal(available(state, '2026-04-30').fixed, 1000)
+  assert.equal(available(state, '2026-05-01').fixed, 0)
+  assert.equal(contracts(state, '2026-05-01').length, 0)
+  assert.equal(contracts(state, '2026-05-01', { includeEnded: true })[0].end, '2026-04-30')
+  assert.throws(() => setContract(state, id, { ...manualBill, end: '2026-02-31' }))
+  setContract(state, id, manualBill)
+  assert.equal(contracts(state, '2026-05-01')[0].next, '2026-05-31')
+})
+test('Beendete erkannte Serie wird weder Alltagsausgabe noch neuer Vorschlag', () => {
+  const state = planState()
+  state.rows = ['2025-12-10', '2026-01-10', '2026-02-10'].map((date) => ({
+    date,
+    name: 'Streaming',
+    account: 'one',
+    amount: -1000,
+  }))
+  const id = contracts(state, today)[0].id
+  state.plans[id] = { end: '2026-02-28' }
+  state.cycles[id] = 1
+  assert.equal(forecast(state, today, 90).points.at(-1).balance, state.balance)
+  assert.equal(irregular(state, today, []).length, 0)
+  assert.equal(contracts(state, today, { includeEnded: true })[0].rows.length, 3)
+})
+test('Verfügbare Einnahmen berücksichtigen offene Gutschriften und Lastschriften genau einmal', () => {
+  const state = planState()
+  state.availableUntil = 'month'
+  setContract(state, null, { ...manualBill, start: today })
+  setContract(state, null, { ...manualBill, name: 'Mieter', start: '2026-03-20', amount: 45000 })
+  setContract(state, null, { ...manualBill, name: 'Alt', end: '2026-03-30' })
+  setContract(state, null, {
+    ...manualBill,
+    name: 'Neuer Monat',
+    start: '2026-04-01',
+    amount: 25000,
+  })
+  const v = available(state, today)
+  assert.equal(v.incoming, 45000)
+  assert.equal(v.fixed, 1000)
+  assert.equal(v.free, 44000)
+  assert.deepEqual(
+    v.expected.map((r) => r.date),
+    [today, '2026-03-20'],
+  )
+  state.rows.push({ name: 'Dienst', date: today, amount: -1000, account: 'one' })
+  const posted = available(state, today)
+  assert.equal(posted.fixed, 0)
+  assert.equal(posted.spent, 1000)
+  assert.equal(posted.free, 44000)
+})
+test('Zwischen Gehältern zählt nur die zusätzliche Gutschrift vor dem Gehalt', () => {
+  const state = planState()
+  state.rows = ['2026-01-25', '2026-02-25'].map((date) => ({
+    date,
+    name: 'Gehalt',
+    amount: 250000,
+    account: 'one',
+  }))
+  setContract(state, null, { ...manualBill, name: 'Zusatz', amount: 45000, start: '2026-03-24' })
+  const v = available(state, today)
+  assert.equal(v.date, '2026-03-25')
+  assert.equal(v.incoming, 45000)
+  assert.equal(v.free, 295000)
+})
+
+test('Normalize merchant names and payment references before matching business types', () => {
+  const state = planState()
+  for (const name of [
+    'Getraenkemark',
+    'Backerei',
+    'GETRAENKEMARKT',
+    'Getränkemarkt',
+    'Getränke-Markt',
+    'Getranke Markt',
+    'Getränkemärkte',
+    'Getraenkehandel',
+    'Getraenke Mark',
+    'Stadtbackerei',
+    'Backerei am Bahnhof',
+    'Baeckerei',
+    'Bäckerei',
+  ]) {
+    for (const r of [{ name }, { name: 'Kartenzahlung', note: 'POS / ' + name + ' 1042' }]) {
+      assert.equal(category({ ...r, amount: -1200 }, state), 'Lebensmittel', name)
+    }
+  }
+  assert.equal(categoryInfo({ name: 'Getraenkemark', amount: -100 }, state).term, 'Getränkemarkt')
+  assert.equal(categoryInfo({ name: 'Backerei', amount: -100 }, state).term, 'Bäckerei')
+})
+test('Allow a single deletion, insertion, substitution or transposition in longer words', () => {
+  for (const [name, expected] of [
+    ['Apothke', 'Gesundheit'],
+    ['Apottheke', 'Gesundheit'],
+    ['Apothxke', 'Gesundheit'],
+    ['Apohtheke', 'Gesundheit'],
+    ['Restuarant', 'Restaurants'],
+    ['Tankstlle', 'Mobilität'],
+    ['Bucherei', 'Bildung'],
+  ]) {
+    assert.equal(category({ name, amount: -100 }, s), expected, name)
+  }
+})
+test('Skip short, ambiguous and unrelated matches and keep exact rules', () => {
+  for (const name of [
+    'Becker',
+    'Druckerei',
+    'Backereiweg 7',
+    'Baeckerstrasse 5',
+    'Backerei Straße 9',
+    'Getraenkemark Apothke',
+    'Markt',
+    'Bachereiweg',
+    'Apohke',
+  ]) {
+    assert.equal(category({ name, amount: -500 }, s), 'Sonstiges', name)
+  }
+  assert.equal(category({ name: 'Getraenkemark', amount: 500 }, s), 'Einnahmen')
+  assert.equal(category({ name: 'Lieferando', note: 'Backerei', amount: -100 }, s), 'Restaurants')
+  assert.equal(category({ name: 'Gehalt', note: 'Backerei', amount: 100 }, s), 'Gehalt')
+})
+test('Learned and manual categories override cached text matches immediately', () => {
+  const state = planState(),
+    r = { name: 'Kartenzahlung', note: 'Backerei', amount: -500 }
+  assert.equal(category(r, state), 'Lebensmittel')
+  r.note = 'Apohtheke'
+  assert.equal(category(r, state), 'Gesundheit')
+  learn(state, r, 'Freizeit')
+  assert.equal(category(r, state), 'Freizeit')
+  r.cat = 'Haushalt'
+  assert.equal(category(r, state), 'Haushalt')
+  r.transfer = true
+  assert.equal(category(r, state), 'Umbuchung')
 })

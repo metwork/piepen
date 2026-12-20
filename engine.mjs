@@ -1,663 +1,903 @@
-import {findShop,mccCategory} from './merchants.mjs'
-export const historyRanges={'90d':'90 Tage','180d':'180 Tage','1y':'1 Jahr','2y':'2 Jahre','3y':'3 Jahre','5y':'5 Jahre'}
-export const iso=d=>d.toISOString().slice(0,10)
-export const day=(date,n)=>iso(new Date(Date.parse(date)+86400000*n))
-export function month(date,n,dom=Number(date.slice(-2))){
- const t=new Date(date)
- t.setUTCDate(1)
- t.setUTCMonth(t.getUTCMonth()+n)
- const last=new Date(t)
- last.setUTCMonth(last.getUTCMonth()+1,0)
- t.setUTCDate(Math.min(dom,last.getUTCDate()))
- return iso(t)
+import { findShop, mccCategory } from './merchants.mjs'
+export const historyRanges = {
+  '90d': '90 Tage',
+  '180d': '180 Tage',
+  '1y': '1 Jahr',
+  '2y': '2 Jahre',
+  '3y': '3 Jahre',
+  '5y': '5 Jahre',
 }
-export const rules={
- 'KI-Abos':/anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai/i,
- Software:/github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
- 'Hosting & Server':/hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com/i,
- Domains:/namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
- 'Digitale Dienste':/alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|icloud|google one|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
- 'Streaming':/spotify|netflix|disney\+|prime video|audible|tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
- Gaming:/driffle|steamgames|steampowered|steam purchase|nintendo|xbox|playstation|epic games|gog\.com|humble bundle|battle\.net|twitch/i,
- 'Baumarkt & Einrichtung':/hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|jysk|mömax/i,
- Veranstaltungen:/eventim|ticketmaster|reservix|ticket\.io/i,
- 'Bankgebühren':/kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
- Erstattungen:/erstattung|refund|rückzahlung|retoure/i,
- Geschenke:/geschenk|geburtstag/i,
- Bildung:/udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
- Haustiere:/fressnapf|zooplus|futterhaus|tierarzt/i,
- Wohnen:/\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
- Körperpflege:/fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
- Lebensmittel:/\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
- 'Restaurants':/lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
- Mobilität:/bahn(?!hof)|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
- Freizeit:/kino|fitness|fitx|mcfit|gym|audible|prime video/i,
- Reisen:/hotel|airbnb|booking\.com|ferienwohnung/i,
- Shopping:/amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
- Haushalt:/stadtwerke|strom|energie|rossmann|dm drogerie|vattenfall/i,
- Kommunikation:/vodafone|telekom|o2 |telefonica|1&1/i,
- Versicherungen:/versicherung|allianz|huk|axa /i,
- Gesundheit:/apotheke|arzt|praxis|klinik/i,
- Gehalt:/gehalt|lohn|salary/i,
- Umbuchung:/$^/,Einnahmen:/$^/,Sonstiges:/$^/
+export const iso = (d) => d.toISOString().slice(0, 10)
+export const day = (date, n) => iso(new Date(Date.parse(date) + 86400000 * n))
+export function month(date, n, dom = Number(date.slice(-2))) {
+  const t = new Date(date)
+  t.setUTCDate(1)
+  t.setUTCMonth(t.getUTCMonth() + n)
+  const last = new Date(t)
+  last.setUTCMonth(last.getUTCMonth() + 1, 0)
+  t.setUTCDate(Math.min(dom, last.getUTCDate()))
+  return iso(t)
 }
-export const key=r=>r.name.trim().toLowerCase().replace(/\s+/g,' ')
+export const rules = {
+  'KI-Abos': /anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai/i,
+  Software:
+    /github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
+  'Hosting & Server':
+    /hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com/i,
+  Domains: /namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
+  'Digitale Dienste':
+    /alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|icloud|google one|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
+  Streaming:
+    /spotify|netflix|disney\+|prime video|audible|tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
+  Gaming:
+    /driffle|steamgames|steampowered|steam purchase|nintendo|xbox|playstation|epic games|gog\.com|humble bundle|battle\.net|twitch/i,
+  'Baumarkt & Einrichtung':
+    /hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|jysk|mömax/i,
+  Veranstaltungen: /eventim|ticketmaster|reservix|ticket\.io/i,
+  Bankgebühren:
+    /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
+  Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
+  Geschenke: /geschenk|geburtstag/i,
+  Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
+  Haustiere: /fressnapf|zooplus|futterhaus|tierarzt/i,
+  Wohnen:
+    /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
+  Körperpflege:
+    /fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
+  Lebensmittel:
+    /\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
+  Restaurants:
+    /lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
+  Mobilität:
+    /bahn(?!hof)|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
+  Freizeit: /kino|fitness|fitx|mcfit|gym|audible|prime video/i,
+  Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
+  Shopping: /amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
+  Haushalt: /stadtwerke|strom|energie|rossmann|dm drogerie|vattenfall/i,
+  Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
+  Versicherungen: /versicherung|allianz|huk|axa /i,
+  Gesundheit: /apotheke|arzt|praxis|klinik/i,
+  Gehalt: /gehalt|lohn|salary/i,
+  Umbuchung: /$^/,
+  Einnahmen: /$^/,
+  Sonstiges: /$^/,
+}
+export const key = (r) => r.name.trim().toLowerCase().replace(/\s+/g, ' ')
 // Fold bank-specific spellings only for classification. Keep merchant and contract IDs stable.
-function foldWord(word){
- return word.toLowerCase().replace(/ß/g,'ss').replace(/([aou])e/g,'$1').normalize('NFD').replace(/\p{M}/gu,'')
+function foldWord(word) {
+  return word
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/([aou])e/g, '$1')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
 }
-const businessTypes={
- Bildung:'Bücherei Buchhandlung',
- Lebensmittel:'Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt',
- 'Restaurants':'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
- Körperpflege:'Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio',
- Mobilität:'Tankstelle Tankautomat Autowerkstatt Parkhaus Parkplatz Parkgarage Mietwagen Carsharing Fahrradladen',
- Gesundheit:'Apotheke Zahnarzt Arztpraxis Physiotherapie Krankenhaus Sanitätshaus',
- Haushalt:'Drogerie Drogeriemarkt Reinigung Waschsalon Wäscherei Stadtwerke',
- Shopping:'Buchhandel Kaufhaus Schuhgeschäft Modehaus Bekleidung Sportgeschäft',
- Haustiere:'Tierbedarf Tierarzt Tierklinik Zoohandlung',
- Freizeit:'Fitnessstudio Schwimmbad Hallenbad Kletterhalle Bowlingcenter',
- Reisen:'Jugendherberge Ferienwohnung Campingplatz Reisebüro',
- 'Baumarkt & Einrichtung':'Baumarkt Möbelhaus Gartencenter'
+const businessTypes = {
+  Bildung: 'Bücherei Buchhandlung',
+  Lebensmittel:
+    'Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt',
+  Restaurants:
+    'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
+  Körperpflege:
+    'Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio',
+  Mobilität:
+    'Tankstelle Tankautomat Autowerkstatt Parkhaus Parkplatz Parkgarage Mietwagen Carsharing Fahrradladen',
+  Gesundheit: 'Apotheke Zahnarzt Arztpraxis Physiotherapie Krankenhaus Sanitätshaus',
+  Haushalt: 'Drogerie Drogeriemarkt Reinigung Waschsalon Wäscherei Stadtwerke',
+  Shopping: 'Buchhandel Kaufhaus Schuhgeschäft Modehaus Bekleidung Sportgeschäft',
+  Haustiere: 'Tierbedarf Tierarzt Tierklinik Zoohandlung',
+  Freizeit: 'Fitnessstudio Schwimmbad Hallenbad Kletterhalle Bowlingcenter',
+  Reisen: 'Jugendherberge Ferienwohnung Campingplatz Reisebüro',
+  'Baumarkt & Einrichtung': 'Baumarkt Möbelhaus Gartencenter',
 }
-const typeIndex=new Map(),similarTypes=new Map()
-for(const [cat,types] of Object.entries(businessTypes)){
- for(const term of types.split(' ')){
-  const word=foldWord(term),entry={word,term,cat}
-  typeIndex.set(word,entry)
-  if(word.length<7)continue
-  for(const size of [word.length-1,word.length,word.length+1]){
-   if(!similarTypes.has(size))similarTypes.set(size,[])
-   similarTypes.get(size).push(entry)
+const typeIndex = new Map(),
+  similarTypes = new Map()
+for (const [cat, types] of Object.entries(businessTypes)) {
+  for (const term of types.split(' ')) {
+    const word = foldWord(term),
+      entry = { word, term, cat }
+    typeIndex.set(word, entry)
+    if (word.length < 7) continue
+    for (const size of [word.length - 1, word.length, word.length + 1]) {
+      if (!similarTypes.has(size)) similarTypes.set(size, [])
+      similarTypes.get(size).push(entry)
+    }
   }
- }
 }
 // Candidates already differ in length by at most one. Accept one typo or adjacent swap.
-function oneTypo(a,b){
- if(a.length>b.length)return oneTypo(b,a)
- let i=0
- while(i<a.length&&a[i]===b[i])i++
- if(a.length<b.length)return a.slice(i)===b.slice(i+1)
- return a.slice(i+1)===b.slice(i+1)||
-  (a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
+function oneTypo(a, b) {
+  if (a.length > b.length) return oneTypo(b, a)
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1)
+  return (
+    a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
+  )
 }
-function businessMatch(text){
- const parts=text.match(/\p{L}+/gu)||[]
- let guess=null,ambiguous=false
- for(let i=0;i<parts.length;i++){
-  const word=foldWord(parts[i])
-  if(word.length<3||word.length>40)continue
-  const next=parts[i+1]||''
-  if(/^(str|strasse|straße|weg|platz)$/i.test(next))continue
-  const compound=next.length>=3&&next.length<=20&&typeIndex.get(word+foldWord(next))
-  // Common German compounds can have a local or regional prefix.
-  const base=word.replace(/^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,'')
-  const exact=compound||typeIndex.get(word)||typeIndex.get(base)
-  if(exact)return {cat:exact.cat,match:compound?parts[i]+' '+next:parts[i],term:exact.term,exact:true}
-  if(word.length<7)continue
-  for(const entry of similarTypes.get(word.length)||[]){
-   if(!oneTypo(word,entry.word))continue
-   if(guess&&guess.cat!==entry.cat)ambiguous=true
-   guess??={cat:entry.cat,match:parts[i],term:entry.term}
+function businessMatch(text) {
+  const parts = text.match(/\p{L}+/gu) || []
+  let guess = null,
+    ambiguous = false
+  for (let i = 0; i < parts.length; i++) {
+    const word = foldWord(parts[i])
+    if (word.length < 3 || word.length > 40) continue
+    const next = parts[i + 1] || ''
+    if (/^(str|strasse|straße|weg|platz)$/i.test(next)) continue
+    const compound = next.length >= 3 && next.length <= 20 && typeIndex.get(word + foldWord(next))
+    // Common German compounds can have a local or regional prefix.
+    const base = word.replace(
+      /^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,
+      '',
+    )
+    const exact = compound || typeIndex.get(word) || typeIndex.get(base)
+    if (exact)
+      return {
+        cat: exact.cat,
+        match: compound ? parts[i] + ' ' + next : parts[i],
+        term: exact.term,
+        exact: true,
+      }
+    if (word.length < 7) continue
+    for (const entry of similarTypes.get(word.length) || []) {
+      if (!oneTypo(word, entry.word)) continue
+      if (guess && guess.cat !== entry.cat) ambiguous = true
+      guess ??= { cat: entry.cat, match: parts[i], term: entry.term }
+    }
   }
- }
- return ambiguous?null:guess
+  return ambiguous ? null : guess
 }
-const categoryRules=Object.entries(rules).filter(([cat])=>cat!=='Gehalt'&&cat!=='Erstattungen')
-const automaticMatches=new WeakMap()
-function classifyText(r){
- const text=(r.name+' '+(r.note||'')).normalize('NFC')
- if(r.amount>0){
-  for(const cat of ['Gehalt','Erstattungen']){
-   const hit=rules[cat].exec(text)
-   if(hit)return {cat,match:hit[0]}
+const categoryRules = Object.entries(rules).filter(
+  ([cat]) => cat !== 'Gehalt' && cat !== 'Erstattungen',
+)
+const automaticMatches = new WeakMap()
+function classifyText(r) {
+  const text = (r.name + ' ' + (r.note || '')).normalize('NFC')
+  if (r.amount > 0) {
+    for (const cat of ['Gehalt', 'Erstattungen']) {
+      const hit = rules[cat].exec(text)
+      if (hit) return { cat, match: hit[0] }
+    }
   }
- }
- for(const [cat,pattern] of categoryRules){
-  const hit=pattern.exec(text)
-  if(hit)return {cat,match:hit[0]}
- }
- if(r.amount<0){
-  const hit=businessMatch(r.name.normalize('NFC'))||businessMatch((r.note||'').normalize('NFC'))
-  if(hit)return hit
- }
- const station=/bahnhof/i.exec(text)
- if(station)return {cat:'Mobilität',match:station[0]}
- return {cat:r.amount>0?'Einnahmen':'Sonstiges'}
+  for (const [cat, pattern] of categoryRules) {
+    const hit = pattern.exec(text)
+    if (hit) return { cat, match: hit[0] }
+  }
+  if (r.amount < 0) {
+    const hit =
+      businessMatch(r.name.normalize('NFC')) || businessMatch((r.note || '').normalize('NFC'))
+    if (hit) return hit
+  }
+  const station = /bahnhof/i.exec(text)
+  if (station) return { cat: 'Mobilität', match: station[0] }
+  return { cat: r.amount > 0 ? 'Einnahmen' : 'Sonstiges' }
 }
-export function learnedCategory(r,s){
- const shop=findShop(r,s)
- if(shop&&r.amount<0&&s.tags['shop:'+shop.id])return s.tags['shop:'+shop.id]
- if(shop?.edited&&r.amount<0)return ''
- // Do not apply a generic processor rule to unrelated payees.
- if(shop&&/^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(r.name)&&!findShop({name:r.name},s))return ''
- return s.tags[merchant(r)]||s.tags[key(r)]
+export function learnedCategory(r, s) {
+  const shop = findShop(r, s)
+  if (shop && r.amount < 0 && s.tags['shop:' + shop.id]) return s.tags['shop:' + shop.id]
+  if (shop?.edited && r.amount < 0) return ''
+  // Do not apply a generic processor rule to unrelated payees.
+  if (
+    shop &&
+    /^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(r.name) &&
+    !findShop({ name: r.name }, s)
+  )
+    return ''
+  return s.tags[merchant(r)] || s.tags[key(r)]
 }
-export const modelThreshold=0.85
-export function categoryInfo(r,s){
- if(r.transfer)return {cat:'Umbuchung',transfer:true}
- if(r.cat)return {cat:r.cat,manual:true}
- const learned=learnedCategory(r,s)
- if(learned)return {cat:learned,learned:true}
- if(r.amount<0){
-  const shop=findShop(r,s)
-  if(shop)return {cat:shop.cat,match:shop.name,shop:true}
-  const code=mccCategory(r.mcc)
-  if(code)return {cat:code,match:'MCC '+r.mcc,mcc:true}
- }
- // Only cache text matches. User corrections are evaluated on every call.
- const cached=automaticMatches.get(r)
- let result
- if(cached&&cached.name===r.name&&cached.note===r.note&&cached.amount===r.amount)result=cached.result
- else{
-  result=classifyText(r)
-  automaticMatches.set(r,{name:r.name,note:r.note,amount:r.amount,result})
- }
- if(s.mlEnabled===false||!r.ml||result.match&&(!result.term||result.exact))return result
- const {cat,score}=r.ml
- if(!Object.hasOwn(rules,cat)&&!Object.hasOwn(families,cat)&&!Object.hasOwn(s.labels||{},cat))return result
- if(score>=modelThreshold)return {cat,model:true,score}
- return score>=.5?{...result,suggestion:cat,score}:result
+export const modelThreshold = 0.85
+export function categoryInfo(r, s) {
+  if (r.transfer) return { cat: 'Umbuchung', transfer: true }
+  if (r.cat) return { cat: r.cat, manual: true }
+  const learned = learnedCategory(r, s)
+  if (learned) return { cat: learned, learned: true }
+  if (r.amount < 0) {
+    const shop = findShop(r, s)
+    if (shop) return { cat: shop.cat, match: shop.name, shop: true }
+    const code = mccCategory(r.mcc)
+    if (code) return { cat: code, match: 'MCC ' + r.mcc, mcc: true }
+  }
+  // Only cache text matches. User corrections are evaluated on every call.
+  const cached = automaticMatches.get(r)
+  let result
+  if (cached && cached.name === r.name && cached.note === r.note && cached.amount === r.amount)
+    result = cached.result
+  else {
+    result = classifyText(r)
+    automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result })
+  }
+  if (s.mlEnabled === false || !r.ml || (result.match && (!result.term || result.exact)))
+    return result
+  const { cat, score } = r.ml
+  if (
+    !Object.hasOwn(rules, cat) &&
+    !Object.hasOwn(families, cat) &&
+    !Object.hasOwn(s.labels || {}, cat)
+  )
+    return result
+  if (score >= modelThreshold) return { cat, model: true, score }
+  return score >= 0.5 ? { ...result, suggestion: cat, score } : result
 }
-export function category(r,s){
- return categoryInfo(r,s).cat
+export function category(r, s) {
+  return categoryInfo(r, s).cat
 }
-export const sum=rows=>rows.reduce((n,r)=>n+r.amount,0)
-export const merchant=r=>key(r).replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i,'').trim()||key(r)
-export const cycleKey=r=>(r.account&&r.account!=='main'?r.account+':':'')+merchant(r)+'|'+Math.sign(r.amount)
-export function learn(s,r,cat){
- const shop=findShop(r,s)
- const tag=shop&&r.amount<0?'shop:'+shop.id:merchant(r)
- if(cat&&cat!=='Umbuchung')s.tags[tag]=cat
- else if(!cat){delete s.tags[tag];delete s.tags[merchant(r)]}
+export const sum = (rows) => rows.reduce((n, r) => n + r.amount, 0)
+export const merchant = (r) =>
+  key(r)
+    .replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, '')
+    .trim() || key(r)
+export const cycleKey = (r) =>
+  (r.account && r.account !== 'main' ? r.account + ':' : '') +
+  merchant(r) +
+  '|' +
+  Math.sign(r.amount)
+export function learn(s, r, cat) {
+  const shop = findShop(r, s)
+  const tag = shop && r.amount < 0 ? 'shop:' + shop.id : merchant(r)
+  if (cat && cat !== 'Umbuchung') s.tags[tag] = cat
+  else if (!cat) {
+    delete s.tags[tag]
+    delete s.tags[merchant(r)]
+  }
 }
 // Migrate renamed built-ins once, retaining explicit assignments and custom metadata.
-const oldLabels={'Essen & Trinken':'Restaurants',Lieferdienste:'Restaurants','Musik & Streaming':'Streaming','KI & Software':'Software'}
-function migrateLabels(s){
- if(s.shopSchema===1)return
- const rename=(name,r)=>{
-  if(name==='KI & Software'&&r&&findShop(r,s)?.cat==='KI-Abos')return 'KI-Abos'
-  return Object.hasOwn(oldLabels,name)?oldLabels[name]:name
- }
- for(const r of s.rows)if(r.cat)r.cat=rename(r.cat,r)
- for(const k of Object.keys(s.tags))s.tags[k]=rename(s.tags[k],{name:k})
- for(const p of Object.values(s.plans))if(p.cat)p.cat=rename(p.cat,p.source||{name:p.title})
- for(const [from,to] of Object.entries(oldLabels))if(s.labels[from]&&!s.labels[to]){
-  s.labels[to]=s.labels[from]
-  delete s.labels[from]
- }
- for(const meta of Object.values(s.labels))if(meta.parent)meta.parent=rename(meta.parent)
- s.shopSchema=1
+const oldLabels = {
+  'Essen & Trinken': 'Restaurants',
+  Lieferdienste: 'Restaurants',
+  'Musik & Streaming': 'Streaming',
+  'KI & Software': 'Software',
 }
-export function prepare(s){
- s.accounts??=[{id:'main',name:'Girokonto',kind:'Girokonto',balance:s.balance}]
- s.balance=s.accounts.reduce((v,a)=>v+a.balance,0)
- Object.setPrototypeOf(s.tags,null)
- for(const a of s.accounts)a.kind=['Tagesgeld','Sparkonto'].includes(a.kind)?'Sparkonto':'Girokonto'
- s.labels??={}
- Object.setPrototypeOf(s.labels,null)
- s.plans??={}
- migrateLabels(s)
- const pos=new Map()
- for(const r of s.rows){
-  r.account??='main'
-  r.transfer=r.cat==='Umbuchung'
-  if(r.amount>0&&!r.noTransfer){
-   if(!pos.has(r.amount))pos.set(r.amount,[])
-   pos.get(r.amount).push(r)
+function migrateLabels(s) {
+  if (s.shopSchema === 1) return
+  const rename = (name, r) => {
+    if (name === 'KI & Software' && r && findShop(r, s)?.cat === 'KI-Abos') return 'KI-Abos'
+    return Object.hasOwn(oldLabels, name) ? oldLabels[name] : name
   }
- }
- const possible=[],pairs=[],seen=new Set()
- for(const r of s.rows){
-  if(r.amount>=0||r.noTransfer)continue
-  for(const p of pos.get(-r.amount)||[]){
-   if(p.account===r.account)continue
-   const gap=Math.abs(Date.parse(p.date)-Date.parse(r.date))/86400000
-   if(gap>4)continue
-   if(!r.transfer&&!p.transfer)possible.push({r,p,gap})
-   const linked=(r.peer&&r.peer===p.own)||(p.peer&&p.peer===r.own)
-   const hint=/umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test([r.name,r.note,p.name,p.note].join(' '))
-   if(linked||hint||r.transfer||p.transfer||key(r)===key(p)&&gap===0)pairs.push({r,p,score:(r.transfer&&p.transfer?40:linked?20:hint?10:5)-gap})
-  }
- }
- for(const {r,p} of pairs.sort((a,b)=>b.score-a.score)){
-  if(seen.has(p)||seen.has(r))continue
-  p.transfer=r.transfer=true
-  seen.add(p);seen.add(r)
- }
- // Derived references stay out of JSON and backups.
- Object.defineProperty(s,'possible',{configurable:true,value:possible.filter(({r,p})=>!seen.has(r)&&!seen.has(p)).sort((a,b)=>a.gap-b.gap)})
- return s
+  for (const r of s.rows) if (r.cat) r.cat = rename(r.cat, r)
+  for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k], { name: k })
+  for (const p of Object.values(s.plans))
+    if (p.cat) p.cat = rename(p.cat, p.source || { name: p.title })
+  for (const [from, to] of Object.entries(oldLabels))
+    if (s.labels[from] && !s.labels[to]) {
+      s.labels[to] = s.labels[from]
+      delete s.labels[from]
+    }
+  for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
+  s.shopSchema = 1
 }
-const validStart=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&iso(new Date(d))===d
-export function setContract(s,oldId,{name,account,amount,start,interval,cat,title,end}){
- name=name.trim()
- if(!name||!s.accounts.some(a=>a.id===account))throw Error('Bitte Zahlungspartner und Konto angeben.')
- if(!Number.isSafeInteger(amount)||!amount)throw Error('Bitte einen Betrag größer als null angeben.')
- if(!validStart(start)||![1,2,3,6,12].includes(interval))throw Error('Bitte Termin und Intervall prüfen.')
- if(end&&!validStart(end))throw Error('Bitte das Vertragsende prüfen.')
- const source={name,account,amount}
- const id=cycleKey(source)
- if(id!==oldId&&(s.plans[id]||s.cycles[id]))throw Error('Für diesen Partner gibt es auf dem Konto bereits einen Vertrag. Bearbeite ihn unter Verträge.')
- if(oldId&&oldId!==id){delete s.plans[oldId];delete s.cycles[oldId]}
- s.plans[id]={source,start,cat,title,amount:Math.abs(amount),...(end?{end}:{})}
- s.cycles[id]=interval
- return id
-}
-function upcoming(start,today,interval){
- if(start>today)return start
- const months=(Number(today.slice(0,4))-Number(start.slice(0,4)))*12+Number(today.slice(5,7))-Number(start.slice(5,7))
- const offset=Math.floor(months/interval)*interval
- const date=month(start,offset)
- return date>today?date:month(start,offset+interval)
-}
-export function contracts(s,today,{includeEnded=false,includeToday=false}={}){
- const cutoff=includeToday?day(today,-1):today
- const groups=new Map()
- for(const r of s.rows){
- if(r.transfer||r.date>today)continue
-  const k=cycleKey(r)
-  if(!groups.has(k))groups.set(k,[])
-  groups.get(k).push(r)
- }
- for(const [id,plan] of Object.entries(s.plans||{})){
-  if(plan.source&&s.accounts?.some(a=>a.id===plan.source.account)&&!groups.has(id))groups.set(id,[])
- }
- const list=[]
- for(const [id,rows] of groups){
-  rows.sort((a,b)=>b.date.localeCompare(a.date))
-  const plan=s.plans?.[id]||{}
-  const source=plan.source
-  const [last=source,prev]=rows
-  const manual=s.cycles[id]
-  if(manual===0)continue
-  let interval=[1,2,3,6,12].includes(manual)?manual:0,variable=false
-  if(!interval){
-   if(!prev)continue
-   interval=[1,2,3,6,12].find(n=>Math.abs(Date.parse(month(prev.date,n))-Date.parse(last.date))<=4*86400000)
-   if(!interval)continue
-   const older=rows[2]
-   const stable=older&&Math.abs(Date.parse(month(older.date,interval))-Date.parse(prev.date))<=6*86400000
-   variable=Math.abs(last.amount-prev.amount)>Math.abs(prev.amount)*.15
-   if(!stable&&variable)continue
-   const consistent=stable&&Math.abs(older.amount-prev.amount)<=Math.abs(prev.amount)*.15
-   if(!consistent&&last.amount<0&&['Lebensmittel','Shopping','Restaurants','Mobilität','Körperpflege'].includes(category(last,s))&&!/abo|subscription|deutschlandticket/i.test(last.name+' '+(last.note||'')))continue
+export function prepare(s) {
+  s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
+  s.balance = s.accounts.reduce((v, a) => v + a.balance, 0)
+  Object.setPrototypeOf(s.tags, null)
+  for (const a of s.accounts)
+    a.kind = ['Tagesgeld', 'Sparkonto'].includes(a.kind) ? 'Sparkonto' : 'Girokonto'
+  s.labels ??= {}
+  Object.setPrototypeOf(s.labels, null)
+  s.plans ??= {}
+  migrateLabels(s)
+  const pos = new Map()
+  for (const r of s.rows) {
+    r.account ??= 'main'
+    r.transfer = r.cat === 'Umbuchung'
+    if (r.amount > 0 && !r.noTransfer) {
+      if (!pos.has(r.amount)) pos.set(r.amount, [])
+      pos.get(r.amount).push(r)
+    }
   }
-  const dates=rows.slice(0,2).map(r=>+r.date.slice(-2))
-  const scheduled=source&&validStart(plan.start)
-  if(!last||(!scheduled&&!rows.length))continue
-  const dom=scheduled?Number(plan.start.slice(-2)):(Number.isInteger(plan.dom)&&plan.dom>0&&plan.dom<=31?plan.dom:0)|| (Math.abs(dates[0]-dates[1])>20?dates[0]:Math.max(...dates))
-  const shift=scheduled||plan.dom?0:dateBias(s,id,rows,today,dom)
-  let nominal=scheduled?upcoming(plan.start,cutoff,interval):month(last.date,interval,dom)
-  if(scheduled&&rows.some(r=>Math.abs(distance(r.date,nominal))<=4))nominal=month(nominal,interval,dom)
-  let next=day(nominal,shift)
-  if(!manual&&day(next,5)<today)continue
-  while(next<=cutoff){nominal=month(nominal,interval,dom);next=day(nominal,shift)}
-  const end=validStart(plan.end)?plan.end:null
-  if(end&&next>end){
-   if(!includeEnded)continue
-   next=null
+  const possible = [],
+    pairs = [],
+    seen = new Set()
+  for (const r of s.rows) {
+    if (r.amount >= 0 || r.noTransfer) continue
+    for (const p of pos.get(-r.amount) || []) {
+      if (p.account === r.account) continue
+      const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / 86400000
+      if (gap > 4) continue
+      if (!r.transfer && !p.transfer) possible.push({ r, p, gap })
+      const linked = (r.peer && r.peer === p.own) || (p.peer && p.peer === r.own)
+      const hint =
+        /umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test(
+          [r.name, r.note, p.name, p.note].join(' '),
+        )
+      if (linked || hint || r.transfer || p.transfer || (key(r) === key(p) && gap === 0))
+        pairs.push({
+          r,
+          p,
+          score: (r.transfer && p.transfer ? 40 : linked ? 20 : hint ? 10 : 5) - gap,
+        })
+    }
   }
-  const increase=prev&&last.amount<prev.amount&&last.amount<0?prev.amount-last.amount:0
-  const foreign=rows.slice(0,2).some(r=>/\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note||''))
-  const planned=Number.isSafeInteger(plan.amount)&&plan.amount>0?Math.sign(last.amount)*plan.amount:last.amount
-  list.push({...last,name:plan.title||source?.name||last.name,cat:plan.cat||category(last,s),amount:planned,foreign,variable:variable||rows.slice(1,4).some(r=>r.amount!==last.amount),increase,id,rows,next,end,nominal,shift,interval,dom,manual:!!manual})
- }
- return list.sort((a,b)=>(a.next||'9999').localeCompare(b.next||'9999'))
+  for (const { r, p } of pairs.sort((a, b) => b.score - a.score)) {
+    if (seen.has(p) || seen.has(r)) continue
+    p.transfer = r.transfer = true
+    seen.add(p)
+    seen.add(r)
+  }
+  // Derived references stay out of JSON and backups.
+  Object.defineProperty(s, 'possible', {
+    configurable: true,
+    value: possible
+      .filter(({ r, p }) => !seen.has(r) && !seen.has(p))
+      .sort((a, b) => a.gap - b.gap),
+  })
+  return s
+}
+const validStart = (d) =>
+  typeof d === 'string' &&
+  /^\d{4}-\d\d-\d\d$/.test(d) &&
+  Number.isFinite(Date.parse(d)) &&
+  iso(new Date(d)) === d
+export function setContract(s, oldId, { name, account, amount, start, interval, cat, title, end }) {
+  name = name.trim()
+  if (!name || !s.accounts.some((a) => a.id === account))
+    throw Error('Bitte Zahlungspartner und Konto angeben.')
+  if (!Number.isSafeInteger(amount) || !amount)
+    throw Error('Bitte einen Betrag größer als null angeben.')
+  if (!validStart(start) || ![1, 2, 3, 6, 12].includes(interval))
+    throw Error('Bitte Termin und Intervall prüfen.')
+  if (end && !validStart(end)) throw Error('Bitte das Vertragsende prüfen.')
+  const source = { name, account, amount }
+  const id = cycleKey(source)
+  if (id !== oldId && (s.plans[id] || s.cycles[id]))
+    throw Error(
+      'Für diesen Partner gibt es auf dem Konto bereits einen Vertrag. Bearbeite ihn unter Verträge.',
+    )
+  if (oldId && oldId !== id) {
+    delete s.plans[oldId]
+    delete s.cycles[oldId]
+  }
+  s.plans[id] = { source, start, cat, title, amount: Math.abs(amount), ...(end ? { end } : {}) }
+  s.cycles[id] = interval
+  return id
+}
+function upcoming(start, today, interval) {
+  if (start > today) return start
+  const months =
+    (Number(today.slice(0, 4)) - Number(start.slice(0, 4))) * 12 +
+    Number(today.slice(5, 7)) -
+    Number(start.slice(5, 7))
+  const offset = Math.floor(months / interval) * interval
+  const date = month(start, offset)
+  return date > today ? date : month(start, offset + interval)
+}
+export function contracts(s, today, { includeEnded = false, includeToday = false } = {}) {
+  const cutoff = includeToday ? day(today, -1) : today
+  const groups = new Map()
+  for (const r of s.rows) {
+    if (r.transfer || r.date > today) continue
+    const k = cycleKey(r)
+    if (!groups.has(k)) groups.set(k, [])
+    groups.get(k).push(r)
+  }
+  for (const [id, plan] of Object.entries(s.plans || {})) {
+    if (plan.source && s.accounts?.some((a) => a.id === plan.source.account) && !groups.has(id))
+      groups.set(id, [])
+  }
+  const list = []
+  for (const [id, rows] of groups) {
+    rows.sort((a, b) => b.date.localeCompare(a.date))
+    const plan = s.plans?.[id] || {}
+    const source = plan.source
+    const [last = source, prev] = rows
+    const manual = s.cycles[id]
+    if (manual === 0) continue
+    let interval = [1, 2, 3, 6, 12].includes(manual) ? manual : 0,
+      variable = false
+    if (!interval) {
+      if (!prev) continue
+      interval = [1, 2, 3, 6, 12].find(
+        (n) => Math.abs(Date.parse(month(prev.date, n)) - Date.parse(last.date)) <= 4 * 86400000,
+      )
+      if (!interval) continue
+      const older = rows[2]
+      const stable =
+        older &&
+        Math.abs(Date.parse(month(older.date, interval)) - Date.parse(prev.date)) <= 6 * 86400000
+      variable = Math.abs(last.amount - prev.amount) > Math.abs(prev.amount) * 0.15
+      if (!stable && variable) continue
+      const consistent =
+        stable && Math.abs(older.amount - prev.amount) <= Math.abs(prev.amount) * 0.15
+      if (
+        !consistent &&
+        last.amount < 0 &&
+        ['Lebensmittel', 'Shopping', 'Restaurants', 'Mobilität', 'Körperpflege'].includes(
+          category(last, s),
+        ) &&
+        !/abo|subscription|deutschlandticket/i.test(last.name + ' ' + (last.note || ''))
+      )
+        continue
+    }
+    const dates = rows.slice(0, 2).map((r) => +r.date.slice(-2))
+    const scheduled = source && validStart(plan.start)
+    if (!last || (!scheduled && !rows.length)) continue
+    const dom = scheduled
+      ? Number(plan.start.slice(-2))
+      : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) ||
+        (Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates))
+    const shift = scheduled || plan.dom ? 0 : dateBias(s, id, rows, today, dom)
+    let nominal = scheduled
+      ? upcoming(plan.start, cutoff, interval)
+      : month(last.date, interval, dom)
+    if (scheduled && rows.some((r) => Math.abs(distance(r.date, nominal)) <= 4))
+      nominal = month(nominal, interval, dom)
+    let next = day(nominal, shift)
+    if (!manual && day(next, 5) < today) continue
+    while (next <= cutoff) {
+      nominal = month(nominal, interval, dom)
+      next = day(nominal, shift)
+    }
+    const end = validStart(plan.end) ? plan.end : null
+    if (end && next > end) {
+      if (!includeEnded) continue
+      next = null
+    }
+    const increase =
+      prev && last.amount < prev.amount && last.amount < 0 ? prev.amount - last.amount : 0
+    const foreign = rows
+      .slice(0, 2)
+      .some((r) => /\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note || ''))
+    const planned =
+      Number.isSafeInteger(plan.amount) && plan.amount > 0
+        ? Math.sign(last.amount) * plan.amount
+        : last.amount
+    list.push({
+      ...last,
+      name: plan.title || source?.name || last.name,
+      cat: plan.cat || category(last, s),
+      amount: planned,
+      foreign,
+      variable: variable || rows.slice(1, 4).some((r) => r.amount !== last.amount),
+      increase,
+      id,
+      rows,
+      next,
+      end,
+      nominal,
+      shift,
+      interval,
+      dom,
+      manual: !!manual,
+    })
+  }
+  return list.sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999'))
 }
 // Use completed one-day forecasts only. A changed set of accounts starts a new series.
-function archiveFor(s,today){
- if(!s.archive?.length)return []
- const ids=JSON.stringify((s.accounts||[]).map(a=>a.id).sort())
- return (s.archive||[]).filter(a=>a.ids===ids&&a.date<today&&a.date>=day(today,-90))
+function archiveFor(s, today) {
+  if (!s.archive?.length) return []
+  const ids = JSON.stringify((s.accounts || []).map((a) => a.id).sort())
+  return (s.archive || []).filter(
+    (a) => a.ids === ids && a.date < today && a.date >= day(today, -90),
+  )
 }
-const distance=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000)
-function dateBias(s,id,rows,today,dom){
- const errors=[]
- for(const a of archiveFor(s,today)){
-  if(!a.due.includes(id)||distance(today,a.date)<6)continue
-  const hits=rows.map(r=>distance(r.date,a.date)-1).filter(d=>Math.abs(d)<=4)
-  if(hits.length===1){
-   // The inferred day may already have moved since that forecast.
-   const expected=day(a.date,1)
-   const residual=hits[0]-distance(month(expected,0,dom),expected)
-   if(Math.abs(residual)<=4)errors.push(residual)
-  }
- }
- if(errors.length<2)return 0
- errors.sort((a,b)=>a-b)
- const median=errors[Math.floor(errors.length/2)]
- return errors.filter(d=>d===median).length>errors.length/2?median:0
-}
-function dailyProfile(s,today,recent,fixed,days,active){
- const groups=new Map(),weeks=Array(Math.ceil(days/7)).fill(0)
- const spend=recent.filter(r=>r.amount<0&&!fixed.has(r))
- for(const r of spend)weeks[Math.floor(distance(today,r.date)/7)]-=r.amount
- const sorted=weeks.slice(0,Math.floor(days/7)).sort((a,b)=>a-b)
- const median=sorted[Math.floor(sorted.length/2)]
- const nonzero=sorted.filter(v=>v>0)
- const typical=median||(nonzero.length>=3?nonzero[Math.floor(nonzero.length/2)]:0)
- const cap=sorted.length>=4&&typical>0?typical*2:Infinity
- const weight=i=>days<42?1:Math.pow(.5,i/45)
- const history=Array.from({length:days},(_,i)=>day(today,-i))
- const salary=active.filter(c=>c.amount>0&&category(c,s)==='Gehalt')
- const paydays=salary.flatMap(c=>c.rows.map(r=>r.date).filter(d=>distance(today,d)<97))
- const limit=day(today,374)
- for(const c of salary)for(let d=c.nominal;d<=limit&&(!c.end||day(d,c.shift)<=c.end);d=month(d,c.interval,c.dom))paydays.push(day(d,c.shift))
- const afterPay=d=>paydays.some(p=>d>=p&&distance(d,p)<7)
- const phase=salary.some(c=>c.rows.length>=3)&&days>=56
- const weekday=d=>new Date(d).getUTCDay()
- let total=0,paid=0
- const exposure=Array(7).fill(0)
- for(const [i,d] of history.entries()){
-  total+=weight(i);exposure[weekday(d)]+=weight(i)
-  if(phase&&afterPay(d))paid+=weight(i)
- }
- const archive=archiveFor(s,today).filter(a=>distance(today,a.date)>1).slice(-35)
- const observed=new Set(archive.map(a=>day(a.date,1)))
- for(const r of spend){
-  const name=category(r,s)
-  if(!groups.has(name))groups.set(name,{name,dates:new Set(),week:Array(7).fill(0),paid:0,actual:0,total:0})
-  const g=groups.get(name),age=distance(today,r.date)
-  const amount=-r.amount*Math.min(1,cap/weeks[Math.floor(age/7)])
-  const w=amount*weight(age)
-  g.dates.add(r.date);g.total+=w;g.week[weekday(r.date)]+=w
-  if(phase&&afterPay(r.date))g.paid+=w
-  if(observed.has(r.date))g.actual+=amount
- }
- for(const g of groups.values()){
-  const dates=[...g.dates].sort().reverse()
-  const expected=archive.reduce((v,a)=>v+(Object.hasOwn(a.costs,g.name)?a.costs[g.name]:0),0)
-  const factor=observed.size>=21&&expected&&dates.length>=4?Math.max(.8,Math.min(1.2,1+.35*(g.actual/expected-1))):1
-  g.base=g.total/total*factor
-  g.period=dates.length>=4&&[7,14].find(n=>dates.slice(0,3).every((d,i)=>Math.abs(distance(d,dates[i+1])-n)<=1))
-  g.last=dates[0]
-  if(g.period&&distance(today,g.last)>g.period+2)g.period=0
-  g.pattern=days>=28&&dates.length>=4&&dates.length<days*.8
-  // Smooth sparse weekday samples toward the average, then normalize across the week.
-  const rates=g.week.map((v,i)=>(v+2*g.total/total)/(exposure[i]+2))
-  g.rates=rates.map(v=>v*7/rates.reduce((a,b)=>a+b,0))
- }
- const mean=sorted.reduce((a,b)=>a+Math.min(b,cap),0)/(sorted.length||1)
- const deviation=Math.sqrt(sorted.reduce((v,w)=>v+(Math.min(w,cap)-mean)**2,0)/(sorted.length||1))
- const spread=sorted.length<4||!mean?0.45:Math.min(.6,Math.max(.15,deviation/mean))
- function costs(date){
-  const items=[]
-  for(const g of groups.values()){
-   let value=g.base
-   if(g.period)value*=distance(date,g.last)%g.period===0?g.period:0
-   else if(g.pattern){
-    value*=g.rates[weekday(date)]
-    if(paid&&paid<total){
-     const share=paid/total
-     const bias=Math.max(-.15,Math.min(.15,.4*(g.paid/g.total-share)))
-     value*=afterPay(date)?1+bias/share:1-bias/(1-share)
+const distance = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000)
+function dateBias(s, id, rows, today, dom) {
+  const errors = []
+  for (const a of archiveFor(s, today)) {
+    if (!a.due.includes(id) || distance(today, a.date) < 6) continue
+    const hits = rows.map((r) => distance(r.date, a.date) - 1).filter((d) => Math.abs(d) <= 4)
+    if (hits.length === 1) {
+      // The inferred day may already have moved since that forecast.
+      const expected = day(a.date, 1)
+      const residual = hits[0] - distance(month(expected, 0, dom), expected)
+      if (Math.abs(residual) <= 4) errors.push(residual)
     }
-   }
-   if(value>0)items.push({name:g.name,value})
   }
-  return items
- }
- return {costs,spread}
+  if (errors.length < 2) return 0
+  errors.sort((a, b) => a - b)
+  const median = errors[Math.floor(errors.length / 2)]
+  return errors.filter((d) => d === median).length > errors.length / 2 ? median : 0
 }
-export function forecast(s,today,n,mode='real'){
- // Keep historical contract charges out of estimated daily spending even after cancellation.
- const series=contracts(s,today,{includeEnded:true})
- const active=series.filter(c=>c.next)
- const fixed=new Set(series.flatMap(c=>c.rows.filter(r=>!c.end||r.date<=c.end)))
- const start=day(today,-89)
- const recent=s.rows.filter(r=>!r.transfer&&r.date>=start&&r.date<=today)
- const first=recent.reduce((a,r)=>r.date<a?r.date:a,today)
- const days=Math.max(1,1+distance(today,first))
- const {costs,spread}=mode==='fixed'?{spread:0}:dailyProfile(s,today,recent,fixed,days,active)
- let balance=s.balance,low=balance,high=balance,total=0
- const points=[]
- for(let i=1;i<=n;i++){
-  const date=day(today,i),due=active.filter(c=>c.next===date&&(!c.end||date<=c.end))
-  const events=due.map(c=>({...c,date,salary:c.amount>0&&category(c,s)==='Gehalt'}))
-  const items=mode==='fixed'?[]:costs(date)
-  const estimates=items.map(({name,value})=>({name,amount:-Math.round(value*(mode==='safe'?1+spread:1))})).filter(r=>r.amount)
-  const variable=sum(estimates),known=sum(events)
-  total+=variable
-  balance+=known+variable
-  low+=known-items.reduce((v,r)=>v+Math.round(r.value*(1+spread)),0)
-  high+=known-items.reduce((v,r)=>v+Math.round(r.value*(1-spread)),0)
-  points.push({date,balance,events,estimates,variable,low,high})
-  for(const c of due){
-   c.nominal=month(c.nominal,c.interval,c.dom)
-   c.next=day(c.nominal,c.shift)
+function dailyProfile(s, today, recent, fixed, days, active) {
+  const groups = new Map(),
+    weeks = Array(Math.ceil(days / 7)).fill(0)
+  const spend = recent.filter((r) => r.amount < 0 && !fixed.has(r))
+  for (const r of spend) weeks[Math.floor(distance(today, r.date) / 7)] -= r.amount
+  const sorted = weeks.slice(0, Math.floor(days / 7)).sort((a, b) => a - b)
+  const median = sorted[Math.floor(sorted.length / 2)]
+  const nonzero = sorted.filter((v) => v > 0)
+  const typical = median || (nonzero.length >= 3 ? nonzero[Math.floor(nonzero.length / 2)] : 0)
+  const cap = sorted.length >= 4 && typical > 0 ? typical * 2 : Infinity
+  const weight = (i) => (days < 42 ? 1 : Math.pow(0.5, i / 45))
+  const history = Array.from({ length: days }, (_, i) => day(today, -i))
+  const salary = active.filter((c) => c.amount > 0 && category(c, s) === 'Gehalt')
+  const paydays = salary.flatMap((c) =>
+    c.rows.map((r) => r.date).filter((d) => distance(today, d) < 97),
+  )
+  const limit = day(today, 374)
+  for (const c of salary)
+    for (
+      let d = c.nominal;
+      d <= limit && (!c.end || day(d, c.shift) <= c.end);
+      d = month(d, c.interval, c.dom)
+    )
+      paydays.push(day(d, c.shift))
+  const afterPay = (d) => paydays.some((p) => d >= p && distance(d, p) < 7)
+  const phase = salary.some((c) => c.rows.length >= 3) && days >= 56
+  const weekday = (d) => new Date(d).getUTCDay()
+  let total = 0,
+    paid = 0
+  const exposure = Array(7).fill(0)
+  for (const [i, d] of history.entries()) {
+    total += weight(i)
+    exposure[weekday(d)] += weight(i)
+    if (phase && afterPay(d)) paid += weight(i)
   }
- }
- return {points,daily:Math.round(total/n),days,spread}
-}
-export function captureForecast(s,today){
- const archive=archiveFor(s,today)
- const {points}=forecast(s,today,90)
- const costs=Object.fromEntries(points[0].estimates.map(r=>[r.name,-r.amount]))
- const ids=JSON.stringify(s.accounts.map(a=>a.id).sort())
- const due=contracts(s,today).filter(c=>c.nominal===points[0].date).map(c=>c.id)
- const balances=Object.fromEntries([1,7,30,60,90].map(n=>[n,points[n-1].balance]))
- s.archive=[...archive,{date:today,ids,costs,due,balances}]
-}
-export function accuracy(s,today){
- const archive=archiveFor(s,today)
- return [1,7,30,60,90].flatMap(n=>{
-  const a=archive.find(a=>a.date===day(today,-n))
-  return a?[{n,estimate:a.balances[n],error:s.balance-a.balances[n]}]:[]
- })
-}
-function incomePeriod(s,today){
- if(s.availableUntil==='month')return {start:month(today,0,1),date:month(today,1,1)}
- const salaries=contracts(s,today).filter(c=>c.amount>0&&category(c,s)==='Gehalt')
- const byId=new Map(salaries.map(c=>[c.id,c]))
- let last
- for(const r of s.rows){
-  if(r.transfer||r.amount<=0||r.date>today||last&&r.date<=last.date)continue
-  const id=cycleKey(r)
-  if(s.plans?.[id]?.end&&!byId.has(id))continue
-  if(s.cycles[id]!==0&&(byId.has(id)||category(r,s)==='Gehalt'))last=r
- }
- // A planned payment alone never starts a new period.
- if(!last)return null
- const series=byId.get(cycleKey(last))
- const planned=salaries[0]?.next
- let date=planned||month(last.date,1)
- // Automatic series roll forward on the due date. Wait for the actual deposit
- // instead of reserving a second month's expenses when payroll is late.
- if(series){
-  const plan=s.plans?.[series.id]
-  const due=plan?.source?upcoming(plan.start,day(last.date,4),series.interval):day(month(last.date,series.interval,series.dom),series.shift)
-  if(due<date)date=due
- }
- return {start:last.date,date}
-}
-export function available(s,today){
- const period=incomePeriod(s,today)
- if(!period)return null
- const {start,date}=period
- const booked=s.rows.filter(r=>!r.transfer&&r.date>=start&&r.date<=today)
- const income=sum(booked.filter(r=>r.amount>0))
- const spent=0-sum(booked.filter(r=>r.amount<0))
- const days=Math.max(0,distance(date,today))
- const points=days>1?forecast(s,today,days-1).points:[]
- const dueToday=days?contracts(s,today,{includeToday:true}).filter(c=>c.next===today).map(c=>({...c,date:today})):[]
- const expected=[...dueToday,...points.flatMap(p=>p.events)]
- const incoming=sum(expected.filter(r=>r.amount>0))
- const fixed=0-sum(expected.filter(r=>r.amount<0))
- const variable=0-points.reduce((v,p)=>v+p.variable,0)
- return {start,date,days,income,spent,expected,incoming,fixed,variable,free:income+incoming-spent-fixed-variable}
-}
-export function review(s,today){
- const cutoff=day(today,-30)
- const recent=s.rows.filter(r=>r.date>cutoff&&r.date<=today)
- const spending=recent.filter(r=>!r.transfer&&r.amount<0)
- const open=spending.filter(r=>category(r,s)==='Sonstiges')
- const result={count:spending.length,open,comparison:null}
- const history=s.rows.filter(r=>r.date<=cutoff).map(r=>({...r}))
- if(!history.some(r=>r.date<=day(cutoff,-29)))return result
- const past=prepare({...s,rows:history})
- past.balance=s.balance-sum(recent)
- const {points,days}=forecast(past,cutoff,30)
- if(days<30)return result
- const due=points.slice(0,-4).flatMap(p=>p.events.map(c=>({...c,date:p.date})))
- const matched=new Set()
- for(const event of due){
-  const hit=recent.find(r=>!matched.has(r)&&!r.transfer&&cycleKey(r)===event.id&&Math.abs(Date.parse(event.date)-Date.parse(r.date))<=4*86400000)
-  if(hit)matched.add(hit)
- }
- result.comparison={estimate:points.at(-1).balance,due:due.length,hits:matched.size,days}
- return result
-}
-export function applyBank(s,accounts){
- for(const a of accounts){
-  const old=s.accounts.find(x=>x.id===a.id)
-  if(old?.updated===a.updated&&old)continue
-  const prior=new Map(s.rows.filter(r=>r.account===a.id).map(r=>[r.bankId,r]))
-  const {rows,...meta}=a
-  if(old)Object.assign(old,meta,{name:old.name,kind:old.kind})
-  else s.accounts.push(meta)
-  s.rows=s.rows.filter(r=>r.account!==a.id)
-  for(const r of rows){
-   const prev=prior.get(r.bankId)
-   s.rows.push({...r,account:a.id,cat:prev?.cat,noTransfer:prev?.noTransfer,noTraining:prev?.noTraining,ml:prev?.ml})
+  const archive = archiveFor(s, today)
+    .filter((a) => distance(today, a.date) > 1)
+    .slice(-35)
+  const observed = new Set(archive.map((a) => day(a.date, 1)))
+  for (const r of spend) {
+    const name = category(r, s)
+    if (!groups.has(name))
+      groups.set(name, {
+        name,
+        dates: new Set(),
+        week: Array(7).fill(0),
+        paid: 0,
+        actual: 0,
+        total: 0,
+      })
+    const g = groups.get(name),
+      age = distance(today, r.date)
+    const amount = -r.amount * Math.min(1, cap / weeks[Math.floor(age / 7)])
+    const w = amount * weight(age)
+    g.dates.add(r.date)
+    g.total += w
+    g.week[weekday(r.date)] += w
+    if (phase && afterPay(r.date)) g.paid += w
+    if (observed.has(r.date)) g.actual += amount
   }
- }
- return prepare(s)
-}
-export function cents(v){
- let a=String(v).replace(/[\s€]/g,'').replace(/EUR/gi,'')
- if(a.includes(','))a=a.replace(/\./g,'').replace(',','.')
- if(!/^[+-]?\d+(\.\d{1,2})?$/.test(a)||Math.abs(+a)>1e10)throw Error('Ungültiger Betrag')
- return Math.round(+a*100)
-}
-export function parseCSV(raw,today){
- const lines=raw.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim())
- const start=lines.findIndex(l=>/datum|buchungstag|date/i.test(l)&&/betrag|amount|umsatz/i.test(l))
- if(start<0)throw Error('Spalten für Datum und Betrag fehlen.')
- const sep=lines[start].includes(';')?';':lines[start].includes('\t')?'\t':','
- function split(l){
-  const cells=['']
-  let q=false
-  for(let i=0;i<l.length;i++){
-   if(l[i]==='"'){
-    if(q&&l[i+1]==='"'){cells[cells.length-1]+='"';i++}
-    else q=!q
-   }else if(!q&&l[i]===sep)cells.push('')
-   else cells[cells.length-1]+=l[i]
+  for (const g of groups.values()) {
+    const dates = [...g.dates].sort().reverse()
+    const expected = archive.reduce(
+      (v, a) => v + (Object.hasOwn(a.costs, g.name) ? a.costs[g.name] : 0),
+      0,
+    )
+    const factor =
+      observed.size >= 21 && expected && dates.length >= 4
+        ? Math.max(0.8, Math.min(1.2, 1 + 0.35 * (g.actual / expected - 1)))
+        : 1
+    g.base = (g.total / total) * factor
+    g.period =
+      dates.length >= 4 &&
+      [7, 14].find((n) =>
+        dates.slice(0, 3).every((d, i) => Math.abs(distance(d, dates[i + 1]) - n) <= 1),
+      )
+    g.last = dates[0]
+    if (g.period && distance(today, g.last) > g.period + 2) g.period = 0
+    g.pattern = days >= 28 && dates.length >= 4 && dates.length < days * 0.8
+    // Smooth sparse weekday samples toward the average, then normalize across the week.
+    const rates = g.week.map((v, i) => (v + (2 * g.total) / total) / (exposure[i] + 2))
+    g.rates = rates.map((v) => (v * 7) / rates.reduce((a, b) => a + b, 0))
   }
-  if(q)throw Error('Mehrzeilige Felder werden nicht unterstützt.')
-  return cells.map(v=>v.trim())
- }
- const h=split(lines[start]),idx=re=>h.findIndex(x=>re.test(x))
- const d=idx(/buchungsdatum|buchungstag|^datum$|^date$/i),a=idx(/^(betrag|amount|umsatz)/i),p=idx(/empfänger|auftraggeber|zahlungspflicht|partner|begünstig|^name$|payee|beteiligter/i),z=idx(/zweck|description|buchungstext|notiz/i)
- if(d<0||a<0||Math.max(p,z)<0)throw Error('Erwartet werden Datum, Name und Betrag.')
- const rows=lines.slice(start+1).map((l,i)=>{
-  try{
-   const f=split(l),note=f[z]||'',name=f[p]||note
-   const date=f[d].replace(/^(\d\d)\.(\d\d)\.(\d{2}|\d{4})$/,(_,t,m,y)=>(y.length===2?'20':'')+y+'-'+m+'-'+t)
-   if(!name||!/^\d{4}-\d\d-\d\d$/.test(date)||iso(new Date(date))!==date||date>today)throw Error()
-   return {date,name,note,amount:cents(f[a])}
-  }catch{throw Error('Bitte prüfe CSV-Zeile '+(start+i+2)+' (Datum, Name, Betrag).')}
- })
- if(!rows.length)throw Error('Keine Buchungen gefunden.')
- return rows
+  const mean = sorted.reduce((a, b) => a + Math.min(b, cap), 0) / (sorted.length || 1)
+  const deviation = Math.sqrt(
+    sorted.reduce((v, w) => v + (Math.min(w, cap) - mean) ** 2, 0) / (sorted.length || 1),
+  )
+  const spread = sorted.length < 4 || !mean ? 0.45 : Math.min(0.6, Math.max(0.15, deviation / mean))
+  function costs(date) {
+    const items = []
+    for (const g of groups.values()) {
+      let value = g.base
+      if (g.period) value *= distance(date, g.last) % g.period === 0 ? g.period : 0
+      else if (g.pattern) {
+        value *= g.rates[weekday(date)]
+        if (paid && paid < total) {
+          const share = paid / total
+          const bias = Math.max(-0.15, Math.min(0.15, 0.4 * (g.paid / g.total - share)))
+          value *= afterPay(date) ? 1 + bias / share : 1 - bias / (1 - share)
+        }
+      }
+      if (value > 0) items.push({ name: g.name, value })
+    }
+    return items
+  }
+  return { costs, spread }
 }
-export function merge(old,rows){
- const counts=new Map(),id=r=>JSON.stringify([r.account||"main",r.date,key(r),r.amount,r.note||''])
- for(const r of old)counts.set(id(r),(counts.get(id(r))||0)+1)
- return old.concat(rows.filter(r=>{
-  if(!counts.get(id(r)))return true
-  counts.set(id(r),counts.get(id(r))-1)
-  return false
- }))
+export function forecast(s, today, n, mode = 'real') {
+  // Keep historical contract charges out of estimated daily spending even after cancellation.
+  const series = contracts(s, today, { includeEnded: true })
+  const active = series.filter((c) => c.next)
+  const fixed = new Set(series.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end)))
+  const start = day(today, -89)
+  const recent = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= today)
+  const first = recent.reduce((a, r) => (r.date < a ? r.date : a), today)
+  const days = Math.max(1, 1 + distance(today, first))
+  const { costs, spread } =
+    mode === 'fixed' ? { spread: 0 } : dailyProfile(s, today, recent, fixed, days, active)
+  let balance = s.balance,
+    low = balance,
+    high = balance,
+    total = 0
+  const points = []
+  for (let i = 1; i <= n; i++) {
+    const date = day(today, i),
+      due = active.filter((c) => c.next === date && (!c.end || date <= c.end))
+    const events = due.map((c) => ({
+      ...c,
+      date,
+      salary: c.amount > 0 && category(c, s) === 'Gehalt',
+    }))
+    const items = mode === 'fixed' ? [] : costs(date)
+    const estimates = items
+      .map(({ name, value }) => ({
+        name,
+        amount: -Math.round(value * (mode === 'safe' ? 1 + spread : 1)),
+      }))
+      .filter((r) => r.amount)
+    const variable = sum(estimates),
+      known = sum(events)
+    total += variable
+    balance += known + variable
+    low += known - items.reduce((v, r) => v + Math.round(r.value * (1 + spread)), 0)
+    high += known - items.reduce((v, r) => v + Math.round(r.value * (1 - spread)), 0)
+    points.push({ date, balance, events, estimates, variable, low, high })
+    for (const c of due) {
+      c.nominal = month(c.nominal, c.interval, c.dom)
+      c.next = day(c.nominal, c.shift)
+    }
+  }
+  return { points, daily: Math.round(total / n), days, spread }
+}
+export function captureForecast(s, today) {
+  const archive = archiveFor(s, today)
+  const { points } = forecast(s, today, 90)
+  const costs = Object.fromEntries(points[0].estimates.map((r) => [r.name, -r.amount]))
+  const ids = JSON.stringify(s.accounts.map((a) => a.id).sort())
+  const due = contracts(s, today)
+    .filter((c) => c.nominal === points[0].date)
+    .map((c) => c.id)
+  const balances = Object.fromEntries([1, 7, 30, 60, 90].map((n) => [n, points[n - 1].balance]))
+  s.archive = [...archive, { date: today, ids, costs, due, balances }]
+}
+export function accuracy(s, today) {
+  const archive = archiveFor(s, today)
+  return [1, 7, 30, 60, 90].flatMap((n) => {
+    const a = archive.find((a) => a.date === day(today, -n))
+    return a ? [{ n, estimate: a.balances[n], error: s.balance - a.balances[n] }] : []
+  })
+}
+function incomePeriod(s, today) {
+  if (s.availableUntil === 'month') return { start: month(today, 0, 1), date: month(today, 1, 1) }
+  const salaries = contracts(s, today).filter((c) => c.amount > 0 && category(c, s) === 'Gehalt')
+  const byId = new Map(salaries.map((c) => [c.id, c]))
+  let last
+  for (const r of s.rows) {
+    if (r.transfer || r.amount <= 0 || r.date > today || (last && r.date <= last.date)) continue
+    const id = cycleKey(r)
+    if (s.plans?.[id]?.end && !byId.has(id)) continue
+    if (s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === 'Gehalt')) last = r
+  }
+  // A planned payment alone never starts a new period.
+  if (!last) return null
+  const series = byId.get(cycleKey(last))
+  const planned = salaries[0]?.next
+  let date = planned || month(last.date, 1)
+  // Automatic series roll forward on the due date. Wait for the actual deposit
+  // instead of reserving a second month's expenses when payroll is late.
+  if (series) {
+    const plan = s.plans?.[series.id]
+    const due = plan?.source
+      ? upcoming(plan.start, day(last.date, 4), series.interval)
+      : day(month(last.date, series.interval, series.dom), series.shift)
+    if (due < date) date = due
+  }
+  return { start: last.date, date }
+}
+export function available(s, today) {
+  const period = incomePeriod(s, today)
+  if (!period) return null
+  const { start, date } = period
+  const booked = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= today)
+  const income = sum(booked.filter((r) => r.amount > 0))
+  const spent = 0 - sum(booked.filter((r) => r.amount < 0))
+  const days = Math.max(0, distance(date, today))
+  const points = days > 1 ? forecast(s, today, days - 1).points : []
+  const dueToday = days
+    ? contracts(s, today, { includeToday: true })
+        .filter((c) => c.next === today)
+        .map((c) => ({ ...c, date: today }))
+    : []
+  const expected = [...dueToday, ...points.flatMap((p) => p.events)]
+  const incoming = sum(expected.filter((r) => r.amount > 0))
+  const fixed = 0 - sum(expected.filter((r) => r.amount < 0))
+  const variable = 0 - points.reduce((v, p) => v + p.variable, 0)
+  return {
+    start,
+    date,
+    days,
+    income,
+    spent,
+    expected,
+    incoming,
+    fixed,
+    variable,
+    free: income + incoming - spent - fixed - variable,
+  }
+}
+export function review(s, today) {
+  const cutoff = day(today, -30)
+  const recent = s.rows.filter((r) => r.date > cutoff && r.date <= today)
+  const spending = recent.filter((r) => !r.transfer && r.amount < 0)
+  const open = spending.filter((r) => category(r, s) === 'Sonstiges')
+  const result = { count: spending.length, open, comparison: null }
+  const history = s.rows.filter((r) => r.date <= cutoff).map((r) => ({ ...r }))
+  if (!history.some((r) => r.date <= day(cutoff, -29))) return result
+  const past = prepare({ ...s, rows: history })
+  past.balance = s.balance - sum(recent)
+  const { points, days } = forecast(past, cutoff, 30)
+  if (days < 30) return result
+  const due = points.slice(0, -4).flatMap((p) => p.events.map((c) => ({ ...c, date: p.date })))
+  const matched = new Set()
+  for (const event of due) {
+    const hit = recent.find(
+      (r) =>
+        !matched.has(r) &&
+        !r.transfer &&
+        cycleKey(r) === event.id &&
+        Math.abs(Date.parse(event.date) - Date.parse(r.date)) <= 4 * 86400000,
+    )
+    if (hit) matched.add(hit)
+  }
+  result.comparison = { estimate: points.at(-1).balance, due: due.length, hits: matched.size, days }
+  return result
+}
+export function applyBank(s, accounts) {
+  for (const a of accounts) {
+    const old = s.accounts.find((x) => x.id === a.id)
+    if (old?.updated === a.updated && old) continue
+    const prior = new Map(s.rows.filter((r) => r.account === a.id).map((r) => [r.bankId, r]))
+    const { rows, ...meta } = a
+    if (old) Object.assign(old, meta, { name: old.name, kind: old.kind })
+    else s.accounts.push(meta)
+    s.rows = s.rows.filter((r) => r.account !== a.id)
+    for (const r of rows) {
+      const prev = prior.get(r.bankId)
+      s.rows.push({
+        ...r,
+        account: a.id,
+        cat: prev?.cat,
+        noTransfer: prev?.noTransfer,
+        noTraining: prev?.noTraining,
+        ml: prev?.ml,
+      })
+    }
+  }
+  return prepare(s)
+}
+export function cents(v) {
+  let a = String(v).replace(/[\s€]/g, '').replace(/EUR/gi, '')
+  if (a.includes(',')) a = a.replace(/\./g, '').replace(',', '.')
+  if (!/^[+-]?\d+(\.\d{1,2})?$/.test(a) || Math.abs(+a) > 1e10) throw Error('Ungültiger Betrag')
+  return Math.round(+a * 100)
 }
 
-export const families={
- 'Technik & Internet':['KI-Abos','Software','Hosting & Server','Domains','Digitale Dienste','Kommunikation'],
- 'Freizeit & Kultur':['Freizeit','Streaming','Gaming','Veranstaltungen','Reisen','Bildung'],
- 'Alltag':['Lebensmittel','Shopping','Restaurants','Mobilität','Haustiere','Körperpflege'],
- 'Haus & Wohnung':['Wohnen','Haushalt','Baumarkt & Einrichtung'],
- 'Finanzen':['Umbuchung','Bankgebühren','Erstattungen','Versicherungen'],
- 'Einkommen':['Gehalt','Einnahmen']
+export const families = {
+  'Technik & Internet': [
+    'KI-Abos',
+    'Software',
+    'Hosting & Server',
+    'Domains',
+    'Digitale Dienste',
+    'Kommunikation',
+  ],
+  'Freizeit & Kultur': ['Freizeit', 'Streaming', 'Gaming', 'Veranstaltungen', 'Reisen', 'Bildung'],
+  Alltag: ['Lebensmittel', 'Shopping', 'Restaurants', 'Mobilität', 'Haustiere', 'Körperpflege'],
+  'Haus & Wohnung': ['Wohnen', 'Haushalt', 'Baumarkt & Einrichtung'],
+  Finanzen: ['Umbuchung', 'Bankgebühren', 'Erstattungen', 'Versicherungen'],
+  Einkommen: ['Gehalt', 'Einnahmen'],
 }
-export function expenseGroups(s,today,n){
- const start=day(today,-n),groups=new Map()
- for(const r of s.rows){
-  if(r.transfer||r.amount>=0||r.date<=start||r.date>today)continue
-  const cat=category(r,s),name=parentOf(s,cat)||cat
-  if(!groups.has(name))groups.set(name,{name,amount:0,rows:[]})
-  const group=groups.get(name)
-  group.rows.push(r)
-  group.amount-=r.amount
- }
- const list=[...groups.values()].sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name,'de'))
- if(list.length>5){
-  const rest=list.splice(4)
-  list.push({name:'Weitere',amount:sum(rest),rows:rest.flatMap(g=>g.rows)})
- }
- return list
+export function expenseGroups(s, today, n) {
+  const start = day(today, -n),
+    groups = new Map()
+  for (const r of s.rows) {
+    if (r.transfer || r.amount >= 0 || r.date <= start || r.date > today) continue
+    const cat = category(r, s),
+      name = parentOf(s, cat) || cat
+    if (!groups.has(name)) groups.set(name, { name, amount: 0, rows: [] })
+    const group = groups.get(name)
+    group.rows.push(r)
+    group.amount -= r.amount
+  }
+  const list = [...groups.values()].sort(
+    (a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'de'),
+  )
+  if (list.length > 5) {
+    const rest = list.splice(4)
+    list.push({ name: 'Weitere', amount: sum(rest), rows: rest.flatMap((g) => g.rows) })
+  }
+  return list
 }
-export function parentOf(s,name){
- const item=s.labels?.[name]
- return item?.parent??Object.keys(families).find(k=>families[k].includes(name))??''
+export function parentOf(s, name) {
+  const item = s.labels?.[name]
+  return item?.parent ?? Object.keys(families).find((k) => families[k].includes(name)) ?? ''
 }
-export function labelNames(s){
- return [...new Set([...Object.keys(families),...Object.keys(rules),...Object.keys(s.labels||{})])]
+export function labelNames(s) {
+  return [
+    ...new Set([...Object.keys(families), ...Object.keys(rules), ...Object.keys(s.labels || {})]),
+  ]
 }
-export function changeLabel(s,old,name,meta){
- const names=labelNames(s)
- if(!name||name==='Weitere'||name!==old&&names.includes(name))throw Error('Bitte einen eindeutigen Namen wählen.')
- if(meta.parent&&(!names.includes(meta.parent)||meta.parent===old||parentOf(s,meta.parent)||names.some(n=>old&&parentOf(s,n)===old)))throw Error('Es sind zwei Ebenen möglich.')
- if(old&&old!==name){
-  if(Object.hasOwn(rules,old)||Object.hasOwn(families,old))throw Error('Standardnamen bleiben erhalten.')
-  for(const r of s.rows)if(r.cat===old)r.cat=name
-  for(const plan of Object.values(s.plans))if(plan.cat===old)plan.cat=name
-  for(const k of Object.keys(s.tags))if(s.tags[k]===old)s.tags[k]=name
-  for(const shop of Object.values(s.shops||{}))if(shop.cat===old)shop.cat=name
-  for(const item of Object.values(s.labels))if(item.parent===old)item.parent=name
-  delete s.labels[old]
- }
- s.labels[name]=meta
+export function changeLabel(s, old, name, meta) {
+  const names = labelNames(s)
+  if (!name || name === 'Weitere' || (name !== old && names.includes(name)))
+    throw Error('Bitte einen eindeutigen Namen wählen.')
+  if (
+    meta.parent &&
+    (!names.includes(meta.parent) ||
+      meta.parent === old ||
+      parentOf(s, meta.parent) ||
+      names.some((n) => old && parentOf(s, n) === old))
+  )
+    throw Error('Es sind zwei Ebenen möglich.')
+  if (old && old !== name) {
+    if (Object.hasOwn(rules, old) || Object.hasOwn(families, old))
+      throw Error('Standardnamen bleiben erhalten.')
+    for (const r of s.rows) if (r.cat === old) r.cat = name
+    for (const plan of Object.values(s.plans)) if (plan.cat === old) plan.cat = name
+    for (const k of Object.keys(s.tags)) if (s.tags[k] === old) s.tags[k] = name
+    for (const shop of Object.values(s.shops || {})) if (shop.cat === old) shop.cat = name
+    for (const item of Object.values(s.labels)) if (item.parent === old) item.parent = name
+    delete s.labels[old]
+  }
+  s.labels[name] = meta
 }
-export function projected(s,id=''){
- if(!id)return s
- const account=s.accounts.find(a=>a.id===id)
- if(!account)return s
- return {...s,accounts:[account],balance:account.balance,rows:s.rows.filter(r=>r.account===id)}
+export function projected(s, id = '') {
+  if (!id) return s
+  const account = s.accounts.find((a) => a.id === id)
+  if (!account) return s
+  return {
+    ...s,
+    accounts: [account],
+    balance: account.balance,
+    rows: s.rows.filter((r) => r.account === id),
+  }
 }
-export function coverage(balance,points){
- const low=points.reduce((min,p)=>p.balance<min.balance?p:min,{balance})
- return {low,first:balance<0?{balance}:points.find(p=>p.balance<0)}
+export function coverage(balance, points) {
+  const low = points.reduce((min, p) => (p.balance < min.balance ? p : min), { balance })
+  return { low, first: balance < 0 ? { balance } : points.find((p) => p.balance < 0) }
 }
-export function irregular(s,today,active){
- const groups=new Map(active.map(c=>[c.id,null]))
- for(const r of s.rows){
-  const k=cycleKey(r)
-  if(r.transfer||s.plans?.[k]?.end||s.cycles[k]===0||groups.get(k)===null||r.date>today)continue
-  if(!groups.has(k))groups.set(k,[])
-  groups.get(k).push(r)
- }
- const possible=[]
- for(const [id,rows] of groups){
-  if(!rows||rows.length<3)continue
-  rows.sort((a,b)=>b.date.localeCompare(a.date))
-  const last=rows[0]
-  if(last.date<day(today,-100)||['Alltag','Einkommen'].includes(parentOf(s,category(last,s))))continue
-  const gap=(a,b)=>(Date.parse(a.date)-Date.parse(b.date))/86400000
-  const gaps=[gap(last,rows[1]),gap(rows[1],rows[2])]
-  if(gaps.some(n=>n<18||n>105))continue
-  const interval=[1,2,3].sort((a,b)=>Math.abs(a*30-gap(last,rows[1]))-Math.abs(b*30-gap(last,rows[1])))[0]
-  possible.push({...last,id,rows,interval,uncertain:true})
- }
- return possible
+export function irregular(s, today, active) {
+  const groups = new Map(active.map((c) => [c.id, null]))
+  for (const r of s.rows) {
+    const k = cycleKey(r)
+    if (
+      r.transfer ||
+      s.plans?.[k]?.end ||
+      s.cycles[k] === 0 ||
+      groups.get(k) === null ||
+      r.date > today
+    )
+      continue
+    if (!groups.has(k)) groups.set(k, [])
+    groups.get(k).push(r)
+  }
+  const possible = []
+  for (const [id, rows] of groups) {
+    if (!rows || rows.length < 3) continue
+    rows.sort((a, b) => b.date.localeCompare(a.date))
+    const last = rows[0]
+    if (
+      last.date < day(today, -100) ||
+      ['Alltag', 'Einkommen'].includes(parentOf(s, category(last, s)))
+    )
+      continue
+    const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / 86400000
+    const gaps = [gap(last, rows[1]), gap(rows[1], rows[2])]
+    if (gaps.some((n) => n < 18 || n > 105)) continue
+    const interval = [1, 2, 3].sort(
+      (a, b) => Math.abs(a * 30 - gap(last, rows[1])) - Math.abs(b * 30 - gap(last, rows[1])),
+    )[0]
+    possible.push({ ...last, id, rows, interval, uncertain: true })
+  }
+  return possible
 }
 
-export function monthlyGroups(rows,active,start,end){
- const fixed=new Set(active.flatMap(c=>c.rows))
- const groups=[[],[],[],[]]
- for(const r of rows){
-  if(r.date<start||r.date>end)continue
-  groups[r.transfer?3:r.amount>0?0:fixed.has(r)?1:2].push(r)
- }
- return groups
+export function monthlyGroups(rows, active, start, end) {
+  const fixed = new Set(active.flatMap((c) => c.rows))
+  const groups = [[], [], [], []]
+  for (const r of rows) {
+    if (r.date < start || r.date > end) continue
+    groups[r.transfer ? 3 : r.amount > 0 ? 0 : fixed.has(r) ? 1 : 2].push(r)
+  }
+  return groups
 }
