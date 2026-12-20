@@ -2728,3 +2728,41 @@ textarea[name='memo'] {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.bankSchedule {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.bankSchedule button {
+  flex-shrink: 0;
+}
+.bankSchedule small,
+.retryBank small {
+  display: block;
+  color: var(--dim);
+  margin-top: 5px;
+}
+.bankSchedule small.bankWarning {
+  color: var(--text);
+  background: var(--warm);
+  padding: 5px 9px;
+  border-radius: 8px;
+}
+.retryBank {
+  margin: 12px 0 18px;
+}
+.retryBank button {
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  padding: 10px 14px;
+}
+.retryBank button svg {
+  flex-shrink: 0;
+}

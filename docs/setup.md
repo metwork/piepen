@@ -51,7 +51,9 @@ The bank controls which accounts and cards are accessible, how much history it r
 
 ### Synchronization and history
 
-The server checks every 15 minutes whether eight hours have elapsed since the last attempt. It also checks at startup. Manual sync runs an additional request and reports successful accounts out of all active accounts. Expired consent counts as a failure. Excluded accounts do not count. Check account management for errors and reconnect after consent expires.
+The server checks each connection at startup and once a minute. Regular sync runs every eight hours. **Konten → Enable Banking** shows the next automatic fetch in device time. Manual sync can run earlier, but respects bank pauses. **Nur fehlgeschlagene erneut synchronisieren** retries only failed or deferred accounts on eligible connections. It skips healthy accounts, excluded accounts and expired consents. After upgrading, old failures without account-level details are retried at connection level.
+
+HTTP 429 stops further account requests to that bank. The server honors Retry-After (seconds or HTTP date, with a one-minute minimum). Without a usable value, consecutive limits pause requests for 8, 16 and then 24 hours. Pauses survive restarts and also apply to history downloads. After a pause Piepen resumes normal transaction sync automatically. Restart a failed history download separately. An expired consent requires reconnecting the bank.
 
 The initial request defaults to one year. Subsequent requests overlap by 14 days. In bank settings, choose 90 days, 180 days or 1, 2, 3 or 5 calendar years. Saving the default affects future connections across the installation, even before you connect the first bank. SQLite stores this setting encrypted.
 

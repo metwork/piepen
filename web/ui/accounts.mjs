@@ -59,42 +59,100 @@ export function syncAction() {
   )
 }
 
-export async function synchronize() {
+const retryLabel = 'Nur fehlgeschlagene erneut synchronisieren'
+function retryable() {
+  return app.links.some((l) => l.failedCount && !l.expired && !l.pausedUntil)
+}
+function retryAction() {
+  if (!app.links.some((l) => l.failedCount && !l.expired)) return ''
+  return (
+    '<div class="retryBank"><button type="button" data-act="retryFailed" ' +
+    (syncing || !retryable() ? 'disabled' : '') +
+    '>' +
+    icon('sync') +
+    retryLabel +
+    '</button>' +
+    (!retryable()
+      ? '<small>Alle betroffenen Banken pausieren. Piepen versucht es nach Ablauf der Wartezeit automatisch erneut.</small>'
+      : '') +
+    '</div>'
+  )
+}
+function bankSchedule(l) {
+  const time = (ms) =>
+    new Date(ms).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ' Uhr'
+  if (l.expired) return '<small>Freigabe abgelaufen · Bitte erneut verbinden</small>'
+  if (!l.accounts.some((a) => !excludedAccount(a))) return '<small>Keine aktiven Konten</small>'
+  const next =
+    l.nextSync == null
+      ? 'Freigabe vor dem nächsten Abruf erneuern'
+      : l.nextSync <= Date.now()
+        ? 'Abruf fällig'
+        : 'Nächster Abruf · ' + time(l.nextSync)
+  const limited = l.pausedUntil
+    ? l.pausedUntil === l.nextSync
+      ? 'Abruflimit erreicht · Pausiert'
+      : 'Abruflimit erreicht · Pause bis ' + time(l.pausedUntil)
+    : ''
+  const problem = l.error?.startsWith('Enable Banking HTTP 429') ? '' : l.error
+  const count = l.failedCount
+    ? l.failedCount === 1
+      ? '1 Konto ausstehend'
+      : l.failedCount + ' Konten ausstehend'
+    : ''
+  const status = [limited, problem, count].filter(Boolean).join(' · ')
+  return (
+    '<small>' +
+    next +
+    '</small>' +
+    (status ? '<small class="bankWarning">' + esc(status) + '</small>' : '')
+  )
+}
+
+export async function synchronize(failedOnly = false) {
   if (syncing || app.bankBusy || app.saving)
     return notice('Bitte warte, bis der laufende Vorgang beendet ist.')
   syncing = true
-  const button = $('[data-act="sync"]')
-  if (button) {
-    button.disabled = true
-    button.innerHTML = icon('sync') + 'Synchronisiere …'
-  }
-  try {
-    const result = await loadBank('sync')
-    if (result) {
-      const { successful, total } = result
-      notice(
-        total === 0
-          ? 'Keine aktiven Konten zum Synchronisieren.'
-          : successful +
-              ' von ' +
-              total +
-              (total === 1 ? ' Konto' : ' Konten') +
-              ' erfolgreich synchronisiert' +
-              (successful < total ? ' · Details unter Konten' : ''),
-      )
+  const update = () => {
+    for (const [action, label] of [
+      ['sync', 'Synchronisieren'],
+      ['retryFailed', retryLabel],
+    ]) {
+      const button = $('[data-act="' + action + '"]')
+      if (!button) continue
+      button.disabled = syncing || (action === 'retryFailed' && !retryable())
+      button.innerHTML = icon('sync') + (syncing ? 'Synchronisiere …' : label)
     }
+  }
+  update()
+  try {
+    const result = await loadBank('sync', { failedOnly })
+    if (!result) return
+    const { successful, total, paused = 0 } = result
+    const message = []
+    if (total)
+      message.push(
+        successful +
+          ' von ' +
+          total +
+          (total === 1 ? ' Konto' : ' Konten') +
+          ' erfolgreich synchronisiert',
+      )
+    if (paused) message.push(paused + (paused === 1 ? ' Konto pausiert' : ' Konten pausiert'))
+    if (successful < total || paused) message.push('Details unter Konten')
+    notice(
+      message.join(' · ') ||
+        (failedOnly
+          ? 'Keine fehlgeschlagenen Abrufe offen.'
+          : 'Keine aktiven Konten zum Synchronisieren.'),
+    )
   } catch (e) {
     notice(e.message)
   } finally {
     syncing = false
-    const current = $('[data-act="sync"]')
-    if (current) {
-      current.disabled = false
-      current.innerHTML = icon('sync') + 'Synchronisieren'
-    }
+    update()
   }
 }
-
 const kinds = { Girokonto: 'Girokonto', Sparkonto: 'Sparkonto' }
 export const account = (id) => app.data.accounts.find((a) => a.id === id)
 export function accountForm(a) {
@@ -376,18 +434,19 @@ export function accountsPage() {
           .join('') +
         '</section>'
       : '') +
-    '<section><h2>Enable Banking</h2><p>Automatischer Abruf alle acht Stunden bei laufendem Server. Nur Lesezugriff auf freigegebene Euro-Konten. </p>' +
+    '<section><h2>Enable Banking</h2><p>Regulärer Abruf alle acht Stunden. Pausierte Banken werden auch beim manuellen Abruf übersprungen. Nur Lesezugriff auf freigegebene Euro-Konten.</p>' +
+    retryAction() +
     app.links
       .map(
         (l) =>
-          '<div class="flex search"><p>' +
+          '<div class="bankSchedule"><div><strong>' +
           esc(l.name) +
-          ' · Freigabe bis ' +
+          '</strong>' +
+          bankSchedule(l) +
+          '<small>Freigabe bis ' +
           date(l.until.slice(0, 10), { dateStyle: 'medium' }) +
           (l.skipped ? ' · ' + l.skipped + ' Konten übersprungen' : '') +
-          '<br>' +
-          esc(l.error || '') +
-          '</p>' +
+          '</small></div>' +
           btn('disconnect-' + l.id, 'Trennen', 'danger') +
           '</div>',
       )

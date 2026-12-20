@@ -362,3 +362,138 @@ test('Historie pro Konto zusammenführen, Fehler und doppelte Abrufe ohne Datenv
   link.until = '2000-01-01'
   await assert.rejects(service.backfill('one', '1y'), /abgelaufen/)
 })
+
+const hour = 3600000
+function retryFixture(t) {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-03-01T10:00:00Z') })
+  const makeLink = (name, ids) => ({
+    name,
+    id: name,
+    until: '2099-01-01',
+    accounts: ids.map((id) => ({ id, uid: id, name: id })),
+  })
+  const data = { accounts: [], links: [makeLink('A', ['a', 'b', 'c']), makeLink('B', ['d'])] }
+  const calls = [],
+    errors = new Map()
+  const api = async (path) => {
+    const id = path.split('/')[2]
+    if (path.endsWith('/balances')) {
+      calls.push(id)
+      if (errors.has(id)) throw errors.get(id)
+      return {
+        balances: [{ balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: '1' } }],
+      }
+    }
+    return { transactions: [] }
+  }
+  const store = { data, save: async () => {} }
+  return { data, calls, errors, api, service: banking(api, store) }
+}
+const limit = (retryAfter) => Object.assign(Error('Enable Banking HTTP 429'), { retryAfter })
+
+test('Retry-After blocks all sync paths, survives reload and retries just outstanding accounts', async (t) => {
+  const { service, errors, calls, data, api } = retryFixture(t)
+  errors.set('b', limit('120'))
+  assert.deepEqual(await service.sync(true), { successful: 2, total: 3, paused: 1 })
+  assert.deepEqual(calls, ['a', 'b', 'd'])
+  const restart = banking(api, { data: structuredClone(data), save: async () => {} })
+  const [a, b] = restart.snapshot().links
+  assert.equal(a.nextSync, Date.now() + 120000)
+  assert.equal(a.pausedUntil, a.nextSync)
+  assert.equal(a.failedCount, 2)
+  assert.equal(b.nextSync, Date.now() + 8 * hour)
+  calls.length = 0
+  await restart.sync(true, true)
+  await assert.rejects(restart.backfill('b', '1y'), /429/)
+  assert.deepEqual(calls, [])
+  await restart.sync(true)
+  assert.deepEqual(calls, ['d'])
+  calls.length = 0
+  errors.clear()
+  t.mock.timers.tick(119999)
+  await restart.sync()
+  assert.deepEqual(calls, [])
+  t.mock.timers.tick(1)
+  await restart.sync()
+  assert.deepEqual(calls, ['b', 'c'])
+  assert.equal(restart.snapshot().links[0].failedCount, 0)
+  assert.equal(restart.snapshot().links[0].nextSync, b.nextSync)
+})
+test('Repeated limits back off, cap at a day, then reset on success', async (t) => {
+  const { service, errors } = retryFixture(t)
+  errors.set('a', limit())
+  for (const n of [8, 16, 24, 24]) {
+    await service.sync(true)
+    assert.equal(service.snapshot().links[0].pausedUntil, Date.now() + n * hour)
+    t.mock.timers.tick(n * hour)
+  }
+  errors.clear()
+  await service.sync(true, true)
+  errors.set('a', limit('invalid'))
+  await service.sync(true)
+  assert.equal(service.snapshot().links[0].pausedUntil, Date.now() + 8 * hour)
+})
+test('Manual retry skips healthy accounts, excluded accounts and expired links', async (t) => {
+  const { data, errors, calls, api } = retryFixture(t)
+  const ignored = new Set()
+  const service = banking(api, { data, save: async () => {}, isExcluded: (id) => ignored.has(id) })
+  errors.set('b', Error('offline'))
+  errors.set('c', Error('offline'))
+  data.links[1].until = '2000-01-01'
+  await service.sync(true)
+  ignored.add('c')
+  errors.clear()
+  calls.length = 0
+  assert.deepEqual(await service.sync(true, true), { successful: 1, total: 1 })
+  assert.deepEqual(calls, ['b'])
+  assert.equal(service.snapshot().links[1].nextSync, null)
+  assert.deepEqual(await service.sync(true, true), { successful: 0, total: 0 })
+})
+test('History throttling honors an HTTP date and pauses other connections to the same bank', async (t) => {
+  const { data, service, errors, calls } = retryFixture(t)
+  data.links[1].name = 'A'
+  const until = Date.now() + 2 * hour
+  errors.set('a', limit(new Date(until).toUTCString()))
+  await assert.rejects(service.backfill('a', '1y'), /429/)
+  await service.sync(true)
+  assert.deepEqual(calls, ['a'])
+  assert.ok(service.snapshot().links.every((l) => l.pausedUntil === until))
+})
+test('An existing 429 starts with the remaining part of the original eight hours', async (t) => {
+  const { data, api, calls } = retryFixture(t)
+  Object.assign(data.links[0], {
+    error: 'Enable Banking HTTP 429 · Account',
+    attempt: Date.now() - 3 * hour,
+  })
+  const service = banking(api, { data, save: async () => {} })
+  assert.equal(service.snapshot().links[0].nextSync, Date.now() + 5 * hour)
+  await service.sync(true, true)
+  assert.deepEqual(calls, [])
+})
+test('HTTP client forwards the provider cooldown without exposing the response body', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const api = client(
+    'app',
+    privateKey,
+    async () => new Response('private', { status: 429, headers: { 'retry-after': '90' } }),
+  )
+  await assert.rejects(api('/accounts/test'), {
+    message: 'Enable Banking HTTP 429',
+    retryAfter: '90',
+  })
+})
+
+test('A successful full retry near the scheduled tick prevents another immediate request', async (t) => {
+  const { service, calls, errors } = retryFixture(t)
+  errors.set('a', limit('120'))
+  await service.sync(true)
+  errors.clear()
+  calls.length = 0
+  t.mock.timers.tick(8 * hour)
+  await service.sync(true, true)
+  assert.deepEqual(calls, ['a', 'b', 'c'])
+  assert.equal(service.snapshot().links[0].nextSync, Date.now() + 8 * hour)
+  calls.length = 0
+  await service.sync()
+  assert.deepEqual(calls, ['d'])
+})

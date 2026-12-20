@@ -69,7 +69,7 @@ if (FM_TOKEN || FM_KEY || EB_APP_ID || EB_KEY_FILE) {
     )
     const tick = () => bank.sync().catch(() => console.warn('Bankabruf nicht abgeschlossen.'))
     tick()
-    setInterval(tick, 15 * 60000).unref()
+    setInterval(tick, 60000).unref()
   }
   const daily = () => {
     try {
@@ -242,8 +242,17 @@ http
           return json({ url })
         }
         if (path === '/api/disconnect') await bank.disconnect(args.id)
-        else if (path === '/api/sync') return json({ ok: true, ...(await bank.sync(true)) })
-        else if (path !== '/api/status') return json({}, 404)
+        else if (path === '/api/sync') {
+          if (args.failedOnly !== undefined && typeof args.failedOnly !== 'boolean')
+            return json({ error: 'Ungültiger Abrufmodus.' }, 400)
+          try {
+            return json({ ok: true, ...(await bank.sync(true, args.failedOnly === true)) })
+          } catch (e) {
+            if (e.message === 'Beschäftigt')
+              return json({ error: 'Ein Bankabruf läuft bereits.' }, 409)
+            throw e
+          }
+        } else if (path !== '/api/status') return json({}, 404)
         return json({ ok: true })
       } catch {
         return accessRoute

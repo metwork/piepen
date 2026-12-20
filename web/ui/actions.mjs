@@ -223,6 +223,7 @@ const actions = {
   backup: () => backup(),
   migrate: migrateDialog,
   sync: () => synchronize(),
+  retryFailed: () => synchronize(true),
   sortAccounts: () => sortAccounts(),
   modelPrefs: () => modelSettings(),
   trainModel: () => trainNow(),

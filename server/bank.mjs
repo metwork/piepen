@@ -27,7 +27,11 @@ export function client(appId, key, transport = fetch) {
       headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     })
-    if (!res.ok) throw Error('Enable Banking HTTP ' + res.status)
+    if (!res.ok) {
+      const error = Error('Enable Banking HTTP ' + res.status)
+      if (res.status === 429) error.retryAfter = res.headers?.get('Retry-After')
+      throw error
+    }
     return res.status === 204 ? {} : res.json()
   }
 }
@@ -207,6 +211,16 @@ export async function download(api, a, old, today, range = '1y', historical = fa
     updated,
   }
 }
+const hour = 3600000
+const interval = 8 * hour
+function retryDeadline(error, strikes) {
+  const now = Date.now()
+  const value = error.retryAfter?.trim()
+  const deadline = value && /^\d+$/.test(value) ? now + Number(value) * 1000 : Date.parse(value)
+  if (Number.isFinite(deadline) && deadline >= now && deadline <= 8640000000000000)
+    return Math.max(now + 60000, deadline)
+  return now + Math.min(24, 8 * 2 ** (strikes - 1)) * hour
+}
 export function banking(api, store, redirect, getRange = () => '1y') {
   const { data } = store
   let busy = false,
@@ -236,20 +250,70 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     }
   }
   const enabled = (a) => !store.isExcluded?.(a.id)
-  async function refresh(force) {
+  // Legacy links only retained the last error. Retry their active accounts once.
+  for (const link of data.links) {
+    if (link.error?.startsWith('Enable Banking HTTP 429') && !link.retryAt && link.attempt) {
+      link.retryAt = link.attempt + interval
+      link.strikes = 1
+    }
+  }
+  const failed = (link) =>
+    link.accounts.filter(
+      (a) => enabled(a) && (link.failedIds ? link.failedIds.includes(a.id) : !!link.error),
+    )
+  function pause(link, error, ids) {
+    link.strikes = (link.strikes || 0) + 1
+    const deadline = retryDeadline(error, link.strikes)
+    for (const other of data.links) {
+      if (other === link || (link.name && link.name === other.name)) other.retryAt = deadline
+    }
+    link.failedIds = [...new Set([...failed(link).map((a) => a.id), ...ids])]
+    link.error = 'Enable Banking HTTP 429'
+  }
+  function timing(link) {
+    const pausedUntil = link.retryAt > Date.now() ? link.retryAt : null
+    const expired = Date.parse(link.until) <= Date.now()
+    const active = link.accounts.some(enabled)
+    const failedCount = failed(link).length
+    const regular = (link.attempt || 0) + interval
+    const due = link.retryAt && failedCount ? link.retryAt : Math.max(regular, link.retryAt || 0)
+    return {
+      pausedUntil,
+      expired,
+      failedCount,
+      nextSync: active && !expired && due < Date.parse(link.until) ? due : null,
+    }
+  }
+  async function refresh(force, failedOnly) {
     let successful = 0,
-      total = 0
+      total = 0,
+      paused = 0
     const range = getRange()
     for (const link of data.links) {
-      if (!force && Date.now() - link.attempt < 8 * 3600000) continue
-      link.attempt = Date.now()
+      const { pausedUntil, expired, failedCount } = timing(link)
+      const regularDue = !link.attempt || link.attempt + interval <= Date.now()
+      const retry = failedOnly || (!force && !regularDue && link.retryAt && failedCount)
+      if (!force && !regularDue && !retry) continue
+      if (failedOnly && (expired || !failedCount)) continue
+      const accounts = retry ? failed(link) : link.accounts.filter(enabled)
+      if (!accounts.length) continue
+      if (pausedUntil) {
+        paused += accounts.length
+        continue
+      }
+      // A retry covering the entire connection starts a fresh eight-hour interval.
+      // Partial retries must not postpone the other accounts' scheduled fetch.
+      if (!retry || accounts.length === link.accounts.filter(enabled).length)
+        link.attempt = Date.now()
       link.error = ''
-      const accounts = link.accounts.filter(enabled)
+      link.failedIds = []
+      delete link.retryAt
       total += accounts.length
-      if (accounts.length && Date.parse(link.until) <= Date.now())
+      if (expired) {
         link.error = 'Zustimmung abgelaufen. Bitte erneut verbinden.'
-      else
-        for (const a of accounts) {
+        link.failedIds = accounts.map((a) => a.id)
+      } else {
+        for (const [index, a] of accounts.entries()) {
           if (!enabled(a)) {
             total--
             continue
@@ -265,6 +329,18 @@ export function banking(api, store, redirect, getRange = () => '1y') {
             if (i < 0) data.accounts.push(fresh)
             else data.accounts[i] = fresh
           } catch (e) {
+            if (e.message === 'Enable Banking HTTP 429') {
+              const remaining = accounts.slice(index).filter(enabled)
+              pause(
+                link,
+                e,
+                remaining.map((x) => x.id),
+              )
+              paused += Math.max(0, remaining.length - 1)
+              total -= accounts.length - index - 1
+              break
+            }
+            link.failedIds.push(a.id)
             link.error =
               (/^(Enable Banking HTTP \d+|Kein gebuchter Saldo|Keine EUR-Daten)$/.test(e.message)
                 ? e.message
@@ -273,12 +349,14 @@ export function banking(api, store, redirect, getRange = () => '1y') {
               a.name
           }
         }
+        if (!link.retryAt) link.strikes = 0
+      }
       await store.save()
     }
-    return { successful, total }
+    return { successful, total, ...(paused ? { paused } : {}) }
   }
   return {
-    sync: (force = false) => exclusive(() => refresh(force)),
+    sync: (force = false, failedOnly = false) => exclusive(() => refresh(force, failedOnly)),
     backfill: (id, range) =>
       exclusive(async () => {
         if (typeof range !== 'string' || !Object.hasOwn(historyRanges, range))
@@ -291,7 +369,17 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         const i = data.accounts.findIndex((x) => x.id === id)
         const old = data.accounts[i]
         const baseline = previous(a, i)
-        const fresh = await download(api, a, baseline, iso(new Date()), range, true)
+        if (timing(link).pausedUntil) throw Error('Enable Banking HTTP 429')
+        let fresh
+        try {
+          fresh = await download(api, a, baseline, iso(new Date()), range, true)
+        } catch (e) {
+          if (e.message === 'Enable Banking HTTP 429') {
+            pause(link, e, [a.id])
+            await store.save()
+          }
+          throw e
+        }
         if (!enabled(a)) throw Error('Konto nicht verbunden')
         if (old) data.accounts[i] = fresh
         else data.accounts.push(fresh)
@@ -307,14 +395,18 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       }),
     snapshot: () => ({
       accounts: data.accounts,
-      links: data.links.map(({ id, name, until, error, skipped, accounts }) => ({
-        id,
-        name,
-        until,
-        error,
-        skipped,
-        accounts: accounts.map(({ id, name }) => ({ id, name })),
-      })),
+      links: data.links.map((link) => {
+        const { id, name, until, error, skipped, accounts } = link
+        return {
+          ...timing(link),
+          id,
+          name,
+          until,
+          error,
+          skipped,
+          accounts: accounts.map(({ id, name }) => ({ id, name })),
+        }
+      }),
       busy,
     }),
     async list(country) {
