@@ -197,6 +197,8 @@ input[type=color]{height:46px;padding:4px}
 .row small,.legend{overflow:hidden;text-overflow:ellipsis}
 .legend{overflow-wrap:anywhere}
 dialog b{overflow-wrap:anywhere}
+dialog .acct{height:auto;padding:10px 0}
+dialog .acct span{min-width:0;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:620px){.search button{width:100%}}
 
 /* Daily forecast */
@@ -3041,7 +3043,7 @@ let hasPasskey=false,managed=false,token=false,version=-1,pushKey='',bankReady=f
 function devicePanel(){
  if(!managed)return '<section><h2>Geräte verbinden</h2><p>Lokaler Modus · Für Passkeys, Synchronisation und Benachrichtigungen den Server mit node init.mjs einrichten.</p></section>'
  return '<section><h2>Geräte & Sicherheit</h2><p class="syncLine">SQLite · Synchronisiert · Version '+version+'</p>'+
- '<div class="actions bank">'+btn('register','Passkey hinzufügen')+btn('backup','Backup herunterladen')+btn('lock','Abmelden')+'</div>'+
+ '<div class="actions bank">'+btn('passkeys','Passkeys verwalten')+btn('backup','Backup herunterladen')+btn('lock','Abmelden')+btn('lockAll','Überall abmelden')+'</div>'+
  '<p>Benachrichtigungen bei höheren Vertragsabbuchungen und ungewöhnlichen Ausgaben. Auf dem iPhone die App zuerst über Safari zum Home-Bildschirm hinzufügen.</p>'+
  '<div class="actions bank">'+btn('push','Push aktivieren','primary')+btn('testpush','Push testen')+btn('unpush','Deaktivieren')+'</div>'+
  (saved&&version===0?'<p>Auf diesem Gerät sind ältere lokale Daten vorhanden.</p>'+btn('migrate','Lokale Daten übernehmen'):'')+'</section>'
@@ -3057,10 +3059,13 @@ async function api(path,body={}){
 async function loadBank(path='state',args={},quiet=false){
  if(bankBusy||saving||!token)return
  bankBusy=true
+ const form=dialog.open?$('dialog form'):null
  try{
   const response=path==='state'?null:await api(path,args)
   const prior=version,result=await api('state',{version})
-  if(!token||saving||prior!==version||quiet&&dialog.open)return
+  if(!token||saving||prior!==version)return
+  // An open form refers to the current rows. The next refresh applies the new state after it closes.
+  if(dialog.open&&(quiet||$('dialog form')!==form))return response
   const changed=bankReady!==result.bank||version!==result.version||JSON.stringify(links)!==JSON.stringify(result.links)
   trainingStatus=result.training||'idle'
   historyRange=result.historyRange||'1y'
@@ -3094,15 +3099,35 @@ function unlock(){
   await signedIn()
  },'Anmelden')
 }
-async function passkey(register){
+async function passkey(register,name=''){
  if(!window.PublicKeyCredential||!window.SimpleWebAuthnBrowser)throw Error('Passkeys benötigen HTTPS oder localhost und ein kompatibles Gerät.')
  const type=register?'register':'authenticate'
  const {id,options}=await api(type+'-options')
  const method=register?'startRegistration':'startAuthentication'
  const response=await window.SimpleWebAuthnBrowser[method]({optionsJSON:options})
- await api(type+'-finish',{id,response})
+ await api(type+'-finish',{id,response,name})
  if(register){hasPasskey=true;notice('Passkey gespeichert')}
  else await signedIn()
+}
+async function managePasskeys(){
+ const {passkeys}=await api('passkeys')
+ hasPasskey=passkeys.length>0
+ const title=(p,i)=>p.name||'Passkey '+(i+1)
+ const when=d=>d?date(d,{dateStyle:'medium'}):'unbekannt'
+ modal('Passkeys',btn('devices',icon('back')+'Geräte & Sicherheit','link settingsBack')+
+  btn('newPasskey',icon('plus')+'Passkey hinzufügen','primary')+
+  passkeys.map((p,i)=>btn('passkey-'+i,'<span>'+esc(title(p,i))+'<small>Hinzugefügt: '+when(p.created)+' · Zuletzt verwendet: '+when(p.lastUsed)+'</small></span><b>Entfernen</b>','row acct')).join('')+
+  (passkeys.length?'':'<p>Noch kein Passkey gespeichert.</p>'))
+ $('[data-act=newPasskey]').onclick=()=>modal('Passkey hinzufügen',field('Gerätename','name','','required maxlength="60" placeholder="z. B. iPhone"'),async f=>{
+  await passkey(true,f.name)
+  await managePasskeys()
+ },'Hinzufügen')
+ passkeys.forEach((p,i)=>$('[data-act=passkey-'+i+']').onclick=()=>modal('Passkey entfernen?',
+  '<p>„'+esc(title(p,i))+'“ kann sich danach nicht mehr anmelden. Alle anderen Geräte werden sofort abgemeldet. Die Anmeldung mit dem Zugangscode bleibt möglich.</p>',async()=>{
+  await api('remove-passkey',{id:p.id})
+  await managePasskeys()
+  notice('Passkey entfernt')
+ },'Entfernen'))
 }
 async function pushAction(action){
  if(!('PushManager' in window)||!('Notification' in window)||!navigator.serviceWorker)throw Error('Web Push nicht verfügbar. Auf dem iPhone bitte über den Home-Bildschirm starten.')
@@ -3177,7 +3202,9 @@ document.onclick=async e=>{
  if(a==='connect')connect()
  try{
   if(a==='lock'){try{await api('logout')}finally{showLogin()}}
-  if(a==='register'||a==='signin')await passkey(a==='register')
+  if(a==='lockAll'){await api('logout-all');showLogin();notice('Alle Geräte abgemeldet')}
+  if(a==='passkeys')await managePasskeys()
+  if(a==='signin')await passkey(false)
   if(['push','testpush','unpush'].includes(a))await pushAction(a)
   if(a==='backup')await backup()
   if(a==='migrate'&&version===0&&saved)modal('Lokale Daten übernehmen?','<p>Konten, Umsätze und Regeln werden auf diesem Server gespeichert. Die bisherige lokale Kopie bleibt bestehen.</p>',async()=>{

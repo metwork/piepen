@@ -67,9 +67,9 @@ http.createServer(async(req,res)=>{
    req.setEncoding('utf8')
    for await(const part of req){raw+=part;if(raw.length>(action==='save'?25000000:65536))return json({error:'Datenmenge zu groß.'},413)}
    const args=JSON.parse(raw)
-   if(accessRoute)return json(await auth.route(action,args,req,res))
+   if(accessRoute||['passkeys','remove-passkey','logout-all'].includes(action))return json(await auth.route(action,args,req,res))
    if(action==='save'){
-    if(!db.commit(args.state,args.version))return json({error:'Auf einem anderen Gerät wurden Daten geändert. Bitte Änderung erneut eingeben.'},409)
+    if(!db.commit(args.state,args.version))return json({error:'Die Daten wurden inzwischen aktualisiert. Bitte Änderung erneut eingeben.'},409)
     return json({version:db.version(),mlStats:args.state.mlStats,clearModel:db.version()!==args.version+1||!args.state.rows.some(r=>r.ml)})
    }
    if(action==='train'){

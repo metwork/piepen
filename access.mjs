@@ -36,6 +36,20 @@ export function access(db,origin,code){
    res.setHeader('Set-Cookie',cookie+'='+attrs+'; Max-Age=0')
    return {ok:true}
   }
+  if(action==='passkeys'||action==='remove-passkey'||action==='logout-all'){
+   if(!sid)throw Error()
+   if(action==='passkeys')return {passkeys:keys().map(({id,name,created,lastUsed})=>({id,name,created,lastUsed}))}
+   if(action==='remove-passkey'){
+    if(!keys().some(k=>k.id===args.id))throw Error()
+    db.put('passkeys',keys().filter(k=>k.id!==args.id))
+    // The removed device may still be signed in.
+    for(const id of sessions.keys())if(id!==sid)sessions.delete(id)
+    return {ok:true}
+   }
+   sessions.clear()
+   res.setHeader('Set-Cookie',cookie+'='+attrs+'; Max-Age=0')
+   return {ok:true}
+  }
   const register=action.startsWith('register')
   if(register&&!sid)throw Error()
   if(action.endsWith('-options')){
@@ -55,17 +69,20 @@ export function access(db,origin,code){
   const check={expectedOrigin:origin,expectedRPID:rpID,expectedChallenge:c.challenge,requireUserVerification:true,response:args.response}
   if(register){
    const result=await verifyRegistrationResponse(check)
-   if(!result.verified)throw Error()
+   // The session may have been revoked while the response was being verified.
+   if(!result.verified||!session(req))throw Error()
    const key=result.registrationInfo.credential
    if(keys().some(x=>x.id===key.id))throw Error()
-   db.put('passkeys',[...keys(),{...key,publicKey:Buffer.from(key.publicKey).toString('base64url')}])
+   const name=String(args.name||'').trim().slice(0,60)
+   db.put('passkeys',[...keys(),{...key,name,created:new Date().toISOString(),publicKey:Buffer.from(key.publicKey).toString('base64url')}])
    return {ok:true}
   }
   const saved=keys().find(k=>k.id===args.response.id)
   if(!saved)throw Error()
   const result=await verifyAuthenticationResponse({...check,credential:{...saved,publicKey:Buffer.from(saved.publicKey,'base64url')}})
-  if(!result.verified)throw Error()
-  db.put('passkeys',keys().map(k=>k.id===saved.id?{...k,counter:Math.max(k.counter,result.authenticationInfo.newCounter)}:k))
+  // The passkey may have been removed while the response was being verified.
+  if(!result.verified||!keys().some(k=>k.id===saved.id))throw Error()
+  db.put('passkeys',keys().map(k=>k.id===saved.id?{...k,lastUsed:new Date().toISOString(),counter:Math.max(k.counter,result.authenticationInfo.newCounter)}:k))
   return login(res)
  }
  return {session,route}

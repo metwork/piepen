@@ -4,7 +4,7 @@ import {randomBytes,generateKeyPairSync,verify} from 'node:crypto'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {client,banking,vault,historyStart} from './bank.mjs'
+import {client,banking,vault,historyStart,download} from './bank.mjs'
 import {prepare,applyBank,available,category,learn,contracts,forecast,day} from './engine.mjs'
 
 const today='2026-03-01'
@@ -106,6 +106,28 @@ test('Enable Banking simuliert · Freigabe, Seiten, Karte, Aktualisierung und Wi
  await service.disconnect(links[0].id)
  assert.equal(service.snapshot().accounts.length,0)
  assert.ok(revoked)
+})
+
+test('Transactions without an entry reference stay stable when transaction_id changes',async()=>{
+ const tx=(id,extra={})=>({transaction_id:id,booking_date:today,credit_debit_indicator:'DBIT',transaction_amount:{currency:'EUR',amount:'4.50'},creditor:{name:'Cafe'},...extra})
+ let transactions=[tx('a1'),tx('a2')]
+ const api=async path=>path.endsWith('/balances')?
+  {balances:[{balance_type:'CLBD',balance_amount:{currency:'EUR',amount:'10.00'}}]}:{transactions}
+ const load=old=>download(api,{id:'one',uid:'1',name:'A'},old,today)
+ const first=await load()
+ assert.equal(first.rows.length,2)
+ transactions=[tx('b1'),tx('b2')]
+ assert.deepEqual((await load(first)).rows,first.rows)
+ // Rows imported by older versions carry a hash of the unstable transaction_id.
+ const legacy={...first,rows:first.rows.map((r,i)=>({...r,bankId:'legacy'+i}))}
+ assert.deepEqual((await load(legacy)).rows.map(r=>r.bankId),['legacy0','legacy1'])
+ transactions.push(tx('b3'))
+ assert.equal((await load(legacy)).rows.length,3)
+ // A referenced twin must keep its own row, regardless of the order in the response.
+ transactions=[tx('c1',{entry_reference:'ref'})]
+ const referenced=await load()
+ transactions=[tx('d1'),tx('d2',{entry_reference:'ref'})]
+ assert.equal((await load(referenced)).rows.length,2)
 })
 
 test('Alle Abrufzeiträume einschließlich Schaltjahr',()=>{

@@ -86,7 +86,7 @@ test('WebAuthn mit simuliertem Authenticator · Registrierung, Abmeldung und Log
  const authData=Buffer.concat([rp,Buffer.from([69,0,0,0,0]),Buffer.alloc(16),Buffer.from([0,32]),id,cose])
  const att=encodeCBOR(new Map([['fmt','none'],['attStmt',new Map()],['authData',new Uint8Array(authData)]]))
  const base={id:enc(id),rawId:enc(id),type:'public-key',clientExtensionResults:{}}
- await call('register-finish',{id:initial.id,response:{...base,response:{clientDataJSON:enc(client('webauthn.create',initial.options.challenge)),attestationObject:enc(att)}}})
+ await call('register-finish',{id:initial.id,name:' Test phone ',response:{...base,response:{clientDataJSON:enc(client('webauthn.create',initial.options.challenge)),attestationObject:enc(att)}}})
  await call('logout')
  assert.equal((await call('session')).authenticated,false)
  const challenge=await call('authenticate-options')
@@ -97,6 +97,25 @@ test('WebAuthn mit simuliertem Authenticator · Registrierung, Abmeldung und Log
  await call('authenticate-finish',answer)
  assert.ok((await call('session')).authenticated)
  await assert.rejects(call('authenticate-finish',answer))
+ const [passkey]=(await call('passkeys')).passkeys
+ assert.equal(passkey.id,enc(id))
+ assert.equal(passkey.name,'Test phone')
+ assert.ok(passkey.created&&passkey.lastUsed)
+ assert.equal('publicKey' in passkey,false)
+ // Removing a passkey also ends every other session, such as one on a lost device.
+ const owner=req.headers.cookie
+ await call('login',{code:secret})
+ const lost=req.headers.cookie
+ req.headers.cookie=owner
+ await assert.rejects(call('remove-passkey',{id:'unknown'}))
+ await call('remove-passkey',{id:passkey.id})
+ assert.ok((await call('session')).authenticated)
+ assert.equal((await call('session')).passkeys,0)
+ assert.equal(api.session({headers:{cookie:lost}}),undefined)
+ await assert.rejects(call('authenticate-options'))
+ await call('logout-all')
+ assert.equal(api.session({headers:{cookie:owner}}),undefined)
+ for(const name of ['passkeys','remove-passkey','logout-all'])await assert.rejects(call(name))
 })
 test('Compose · lokaler Dienst, persistenter Datenpfad und optionales HTTPS',()=>{
  const app=parse(readFileSync('compose.yaml','utf8')).services.piepen
