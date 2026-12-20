@@ -190,6 +190,8 @@ input[type=color]{height:46px;padding:4px}
 .row small,.legend{overflow:hidden;text-overflow:ellipsis}
 .legend{overflow-wrap:anywhere}
 dialog b{overflow-wrap:anywhere}
+dialog .acct{height:auto;padding:10px 0}
+dialog .acct span{min-width:0;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:620px){.search button{width:100%}}
 
 /* Daily forecast */

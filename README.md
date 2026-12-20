@@ -19,7 +19,9 @@ Open [Piepen](http://localhost:5173/). The initializer creates `.env` and a `sec
 1. Sign in with the value of `FM_TOKEN` from `.env`. Treat it as a password. Keep the separate encryption key `FM_KEY` for recovery.
 2. Open settings using the profile icon. Under devices and security, add a passkey and confirm on your device. If you change domains, use the access token to sign in on the new domain and register a new passkey.
 3. [Configure Enable Banking](#enable-banking), then open account management and connect your bank.
-4. Sign out from settings. Sessions use HTTP-only cookies and expire after at most 12 hours or when the server restarts.
+4. Sign out from settings. Sessions use HTTP-only cookies and expire after at most 12 hours or when the server restarts. **Überall abmelden** ends all sessions at once.
+
+**Lost device:** Open **Passkeys verwalten** under devices and security and remove its passkey. This also signs out all other devices. If the access token was stored on the device, replace `FM_TOKEN` in `.env` and restart the server.
 
 **Local demo mode:** The standalone `Piepen.html` file and an unconfigured server use unencrypted browser storage. They provide no authentication, device sync, bank access or push notifications.
 
@@ -78,7 +80,7 @@ The server checks every 15 minutes whether eight hours have elapsed since the la
 
 The initial request defaults to one year. Subsequent requests overlap by 14 days. In bank settings, choose 90 days, 180 days or 1, 2, 3 or 5 calendar years. Saving the default affects future connections across the installation, even before you connect the first bank. SQLite stores this setting encrypted.
 
-To fetch earlier transactions for an existing account, select the range and account and request a historical import. This one-time request leaves the default unchanged. Piepen merges pages by transaction identifier and reports the number of additions and the earliest stored date. Shorter ranges retain older data. A successful response does not guarantee complete history.
+To fetch earlier transactions for an existing account, select the range and account and request a historical import. This one-time request leaves the default unchanged. Piepen merges pages by the bank's entry reference, or by date, amount, counterparty and reference text if the bank supplies none. It reports the number of additions and the earliest stored date. Shorter ranges retain older data. A successful response does not guarantee complete history.
 
 ### Manage accounts
 
@@ -174,7 +176,7 @@ The 30-day backtest highlights uncategorized spending and reruns the current rul
 
 SQLite stores financial data, bank connections, passkey registrations and push subscriptions in separate encrypted records. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
 
-Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms stay intact during background refreshes. If two devices edit the same version, the first save wins. Piepen reloads the saved version and asks you to repeat the rejected change.
+Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms stay intact during background refreshes. If a bank sync changes the data while a form is open, saving is rejected and you need to repeat the change. If two devices edit the same version, the first save wins. Piepen reloads the saved version and asks you to repeat the rejected change.
 
 Push notifications cover higher contract debits and unusually large individual expenses from the past seven days. With at least three earlier payments to the same counterparty in 90 days, the threshold is three times the median with a €50 minimum. Otherwise it is €300. Transfers and recurring charges are excluded from the outlier check. The initial import sends no alerts. Messages omit merchant names and amounts. Subscriptions persist after sign-out. Disable push and sign out before handing a device to someone else.
 

@@ -45,6 +45,27 @@ export function historyStart(today,range){
  const n=parseInt(range,10)
  return range.endsWith('y')?month(today,-12*n):day(today,-n)
 }
+const fingerprint=r=>digest(JSON.stringify([r.date,r.amount,r.name,r.note]))
+// Only entry_reference is stable. The bank may issue a new transaction_id on every request,
+// so transactions without a reference are matched to stored rows by content.
+function bankIds(stored,transactions){
+ const used=new Set(transactions.filter(t=>t.entry_reference).map(t=>digest(String(t.entry_reference))))
+ const known=new Map()
+ for(const r of stored){
+  if(used.has(r.bankId))continue
+  const content=fingerprint(r)
+  if(!known.has(content))known.set(content,[])
+  known.get(content).push(r.bankId)
+ }
+ return (t,row)=>{
+  if(t.entry_reference)return digest(String(t.entry_reference))
+  const content=fingerprint(row)
+  let id=known.get(content)?.shift()
+  for(let i=0;!id||used.has(id);i++)id=content+'-'+i
+  used.add(id)
+  return id
+ }
+}
 export async function download(api,a,old,today,range='1y',historical=false){
  const from=old?.updated&&!historical?day((old.syncThrough||old.updated).slice(0,10),-14):historyStart(today,range)
  const url='/accounts/'+encodeURIComponent(a.uid)
@@ -56,33 +77,30 @@ export async function download(api,a,old,today,range='1y',historical=false){
  const prior=(old?.syncThrough||old?.updated)?.slice(0,10)
  const syncThrough=historical&&prior&&prior<from?prior:today
  const rows=new Map((old?.rows||[]).map(r=>[r.bankId,r]))
- const occurrences=new Map(),seen=new Set()
+ const transactions=[],seen=new Set()
  let cursor
  do{
   const q=new URLSearchParams({date_from:from,date_to:today,transaction_status:'BOOK'})
   if(cursor)q.set('continuation_key',cursor)
   const page=await api(url+'/transactions?'+q)
-  for(const t of page.transactions){
-   if(t.status&&t.status!=='BOOK')continue
-   const date=t.booking_date||t.value_date
-   if(!date||!['CRDT','DBIT'].includes(t.credit_debit_indicator))throw Error('Unvollständige Buchung')
-   const debit=t.credit_debit_indicator==='DBIT'
-   const amount=Math.abs(euro(t.transaction_amount))*(debit?-1:1)
-   const note=[t.remittance_information||''].flat().join(' ').trim()
-   const name=(debit?t.creditor:t.debtor)?.name?.trim()||note||'Bankbuchung'
-   const peer=iban((debit?t.creditor_account:t.debtor_account)?.iban)
-   const ref=t.entry_reference||t.transaction_id
-   const fp=digest(JSON.stringify([date,amount,name,note]))
-   const idx=occurrences.get(fp)||0
-   occurrences.set(fp,idx+1)
-   const bankId=ref?digest(String(ref)):fp+'-'+idx
-   const mcc=String(t.merchant_category_code??t.mcc??t.card_transaction?.merchant_category_code??rows.get(bankId)?.mcc??'')
-   rows.set(bankId,{bankId,date,amount,name,note,peer,own:a.own,...(/^\d{4}$/.test(mcc)?{mcc}:{})})
-  }
+  transactions.push(...page.transactions.filter(t=>!t.status||t.status==='BOOK'))
   cursor=page.continuation_key
   if(cursor&&seen.has(cursor))throw Error('Wiederholte Seite')
   seen.add(cursor)
  }while(cursor)
+ const nextId=bankIds(old?.rows||[],transactions)
+ for(const t of transactions){
+  const date=t.booking_date||t.value_date
+  if(!date||!['CRDT','DBIT'].includes(t.credit_debit_indicator))throw Error('Unvollständige Buchung')
+  const debit=t.credit_debit_indicator==='DBIT'
+  const amount=Math.abs(euro(t.transaction_amount))*(debit?-1:1)
+  const note=[t.remittance_information||''].flat().join(' ').trim()
+  const name=(debit?t.creditor:t.debtor)?.name?.trim()||note||'Bankbuchung'
+  const peer=iban((debit?t.creditor_account:t.debtor_account)?.iban)
+  const bankId=nextId(t,{date,amount,name,note})
+  const mcc=String(t.merchant_category_code??t.mcc??t.card_transaction?.merchant_category_code??rows.get(bankId)?.mcc??'')
+  rows.set(bankId,{bankId,date,amount,name,note,peer,own:a.own,...(/^\d{4}$/.test(mcc)?{mcc}:{})})
+ }
  return {id:a.id,name:a.name,kind:a.kind,bank:true,syncThrough,balance,balanceType:bal.balance_type,rows:[...rows.values()],updated:new Date().toISOString()}
 }
 export function banking(api,store,redirect,getRange=()=>'1y'){
