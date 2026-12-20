@@ -33,6 +33,7 @@ export const esc = (v) =>
     .replaceAll('"', '&quot;')
 const paths = {
   shield: 'M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-5',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 2',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
   logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
   Analysen: 'M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z',

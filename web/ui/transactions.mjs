@@ -485,24 +485,45 @@ function pendingAction(r) {
     )
   )
 }
+// Pending entries cannot be edited yet, so the dialog only shows what the bank reported.
+// It reuses the layout of the transaction dialog, which also wraps long references.
 export function pendingDialog(index) {
   const r = pendingRows(app.data)[index]
   if (!r) return
+  const title = shopTitle(r)
+  const brand = r.amount < 0 && findShop(r, app.data)?.brand
   modal(
     'Vorgemerkt',
-    '<h3>' +
-      esc(r.name) +
-      '</h3><strong>' +
-      fmt(r.amount) +
-      '</strong><p>' +
+    '<div class="txSummary">' +
+      shopBadge(title, brand) +
+      '<div><strong>' +
+      esc(title) +
+      '</strong><small>' +
+      date(r.date, { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' · ' +
       esc(account(r.account).name) +
-      ' · ' +
-      date(r.date, { dateStyle: 'medium' }) +
-      ' · ' +
+      '</small></div><b class="' +
+      (r.amount > 0 ? 'green' : '') +
+      '">' +
+      (app.hidden ? fmt(r.amount) : signed(r.amount)) +
+      '</b></div>' +
+      '<p class="pendingNote">' +
+      icon('clock') +
+      '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>' +
+      '<dl class="pendingFacts"><dt>Kategorie</dt><dd>' +
       esc(labelText(category(r, app.data))) +
-      '</p><p>' +
-      esc(r.note || '') +
-      '</p><p>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich ändern. Nach der Buchung kannst du ihn bearbeiten.</p>',
+      '</dd></dl>' +
+      '<details class="txBank"' +
+      (r.note ? ' open' : '') +
+      '><summary>' +
+      icon('list') +
+      'Bankdaten & Verwendungszweck' +
+      icon('down') +
+      '</summary><dl><dt>Originalname</dt><dd>' +
+      esc(r.name) +
+      '</dd>' +
+      (r.note ? '<dt>Verwendungszweck</dt><dd>' + esc(r.note) + '</dd>' : '') +
+      '</dl></details>',
   )
 }
 export function paymentRows(items, showDate = true) {

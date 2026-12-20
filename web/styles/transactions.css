@@ -314,3 +314,34 @@ form:has(.txSummary) > .primary {
     gap: 8px;
   }
 }
+.pendingNote {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--badge);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pendingNote svg {
+  flex: none;
+  margin-top: 1px;
+}
+.pendingFacts {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 14px;
+}
+.pendingFacts dt {
+  color: var(--dim);
+}
+.pendingFacts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

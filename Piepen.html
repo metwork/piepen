@@ -2187,6 +2187,37 @@ form:has(.txSummary) > .primary {
     gap: 8px;
   }
 }
+.pendingNote {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--badge);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pendingNote svg {
+  flex: none;
+  margin-top: 1px;
+}
+.pendingFacts {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 14px;
+}
+.pendingFacts dt {
+  color: var(--dim);
+}
+.pendingFacts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 
 /* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
 /* The dark theme stays neutral. Green only marks links, main buttons and income. */
@@ -4445,6 +4476,7 @@ var signed = (n) => (n > 0 ? "+" : "") + money(n);
 var esc = (v) => String(v).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 var paths = {
   shield: "M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-5",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 2",
   download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
   logout: "M10 4H4v16h6M9 12h12m-5-5 5 5-5 5",
   Analysen: "M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z",
@@ -6328,9 +6360,11 @@ function pendingAction(r) {
 function pendingDialog(index2) {
   const r = pendingRows(app.data)[index2];
   if (!r) return;
+  const title = shopTitle(r);
+  const brand = r.amount < 0 && findShop(r, app.data)?.brand;
   modal(
     "Vorgemerkt",
-    "<h3>" + esc(r.name) + "</h3><strong>" + fmt(r.amount) + "</strong><p>" + esc(account(r.account).name) + " · " + date(r.date, { dateStyle: "medium" }) + " · " + esc(labelText(category(r, app.data))) + "</p><p>" + esc(r.note || "") + "</p><p>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich ändern. Nach der Buchung kannst du ihn bearbeiten.</p>"
+    '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + '</b></div><p class="pendingNote">' + icon("clock") + '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p><dl class="pendingFacts"><dt>Kategorie</dt><dd>' + esc(labelText(category(r, app.data))) + '</dd></dl><details class="txBank"' + (r.note ? " open" : "") + "><summary>" + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + "</dl></details>"
   );
 }
 function paymentRows(items, showDate = true) {
