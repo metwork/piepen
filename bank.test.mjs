@@ -108,6 +108,37 @@ test('Enable Banking simuliert · Freigabe, Seiten, Karte, Aktualisierung und Wi
  assert.ok(revoked)
 })
 
+test('Reconnecting waits for a running sync and revokes the replaced consent',async()=>{
+ let state,release,session=0,failing=false
+ const revoked=[]
+ const gate=new Promise(resolve=>{release=resolve})
+ const store={data:{accounts:[],links:[]},save:async()=>{}}
+ const api=async(path,body,method)=>{
+  if(path.startsWith('/aspsps'))return {aspsps:[{name:'Test',country:'DE'}]}
+  if(path==='/auth'){state=body.state;return {url:'https://auth.enablebanking.com/test'}}
+  if(path==='/sessions')return {session_id:'s'+(++session),accounts:[{uid:'u'+session,currency:'EUR',account_id:{iban:'DE123'}}]}
+  if(method==='DELETE'){if(failing)throw Error('offline');revoked.push(path);return {}}
+  await gate
+  return path.endsWith('/balances')?{balances:[{balance_type:'CLBD',balance_amount:{currency:'EUR',amount:'1.00'}}]}:{transactions:[]}
+ }
+ const service=banking(api,store,'')
+ await service.list('DE')
+ const begin=async()=>{const {nonce}=await service.start('Test','DE');return [state,nonce,'code']}
+ await service.finish(...await begin())
+ const second=await begin()
+ const sync=service.sync(true)
+ const finish=service.finish(...second)
+ await assert.rejects(service.sync(true),/Beschäftigt/)
+ release()
+ assert.deepEqual(await sync,{successful:1,total:1})
+ await finish
+ assert.deepEqual(revoked,['/sessions/s1'])
+ assert.equal(service.snapshot().links.length,1)
+ failing=true
+ await service.finish(...await begin())
+ assert.equal(store.data.links[0].session,'s3')
+})
+
 test('Transactions without an entry reference stay stable when transaction_id changes',async()=>{
  const tx=(id,extra={})=>({transaction_id:id,booking_date:today,credit_debit_indicator:'DBIT',transaction_amount:{currency:'EUR',amount:'4.50'},creditor:{name:'Cafe'},...extra})
  let transactions=[tx('a1'),tx('a2')]

@@ -105,14 +105,20 @@ export async function download(api,a,old,today,range='1y',historical=false){
 }
 export function banking(api,store,redirect,getRange=()=>'1y'){
  const {data}=store
- let busy=false,banks=[]
+ let busy=false,running=null,banks=[]
  const pending=new Map()
  // After reconnecting, the bank cache can be empty while older imports still exist in SQLite.
  const previous=(a,i)=>data.accounts[i]||{rows:store.previousRows?.(a.id)||[]}
- async function exclusive(fn){
+ async function exclusive(fn,wait=false){
+  while(wait&&busy)await running.catch(()=>{})
   if(busy)throw Error('Beschäftigt')
   busy=true
-  try{return await fn()}finally{busy=false}
+  running=(async()=>{try{return await fn()}finally{busy=false}})()
+  return running
+ }
+ async function revoke(session){
+  try{await api('/sessions/'+encodeURIComponent(session),null,'DELETE')}
+  catch(e){if(!['Enable Banking HTTP 404','Enable Banking HTTP 410'].includes(e.message))throw e}
  }
  const enabled=a=>!store.isExcluded?.(a.id)
  async function refresh(force){
@@ -183,6 +189,7 @@ export function banking(api,store,redirect,getRange=()=>'1y'){
    pending.set(state,{nonce,name,country,until,exp:Date.now()+900000})
    return {url:res.url,nonce}
   },
+  // The bank redirect cannot be repeated without a new consent, so wait for a running sync.
   finish:(state,nonce,code)=>exclusive(async()=>{
    const p=pending.get(state)
    if(!p||p.exp<Date.now()||nonce!==p.nonce||!code)throw Error()
@@ -195,15 +202,17 @@ export function banking(api,store,redirect,getRange=()=>'1y'){
     return {id,uid:a.uid,own,name:(a.name||a.product||p.name)+' · '+(a.account_id?.iban?.slice(-4)||id.slice(0,4)),kind}
    })
    for(const link of data.links)link.accounts=link.accounts.filter(a=>!accounts.some(x=>x.id===a.id))
+   const replaced=data.links.filter(l=>!l.accounts.length&&l.session&&l.session!==res.session_id)
    data.links=data.links.filter(l=>l.accounts.length)
    data.links.push({id:randomUUID(),session:res.session_id,name:p.name,accounts,until:res.access?.valid_until||p.until,skipped:res.accounts.length-accounts.length})
    await store.save()
-  }),
+   // The new connection is already stored. A failed cleanup only leaves the old consent to expire.
+   await Promise.all(replaced.map(l=>revoke(l.session).catch(()=>console.warn('Alte Bankfreigabe konnte nicht beendet werden.'))))
+  },true),
   disconnect:id=>exclusive(async()=>{
    const link=data.links.find(l=>l.id===id)
    if(!link)throw Error()
-   try{await api('/sessions/'+encodeURIComponent(link.session),null,'DELETE')}
-   catch(e){if(!['Enable Banking HTTP 404','Enable Banking HTTP 410'].includes(e.message))throw e}
+   await revoke(link.session)
    data.links=data.links.filter(l=>l!==link)
    data.accounts=data.accounts.filter(a=>!link.accounts.some(x=>x.id===a.id))
    await store.save()

@@ -90,6 +90,9 @@ test('WebAuthn mit simuliertem Authenticator · Registrierung, Abmeldung und Log
  await call('logout')
  assert.equal((await call('session')).authenticated,false)
  const challenge=await call('authenticate-options')
+ // Anonymous requests must not block a sign-in that is already in progress.
+ for(let i=0;i<600;i++)await call('authenticate-options')
+ await assert.rejects(call('authenticate-finish',{id:challenge.id.replace(/^./,c=>c==='A'?'B':'A')}))
  const data=client('webauthn.get',challenge.options.challenge)
  const auth=Buffer.concat([rp,Buffer.from([5,0,0,0,1])])
  const signature=sign('sha256',Buffer.concat([auth,hash(data)]),privateKey)

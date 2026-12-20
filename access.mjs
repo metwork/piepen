@@ -1,10 +1,29 @@
 import {generateRegistrationOptions,verifyRegistrationResponse,generateAuthenticationOptions,verifyAuthenticationResponse} from '@simplewebauthn/server'
-import {randomBytes,timingSafeEqual} from 'node:crypto'
+import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto'
 import {generateVAPIDKeys,sendNotification} from 'web-push'
 const random=()=>randomBytes(32).toString('base64url')
 export function access(db,origin,code){
  const rpID=new URL(origin).hostname
- const challenges=new Map(),sessions=new Map()
+ const used=new Map(),sessions=new Map()
+ // Challenges are signed instead of stored, so anonymous requests cannot exhaust a shared limit.
+ const secret=randomBytes(32)
+ const sign=text=>createHmac('sha256',secret).update(text).digest()
+ const owner=sid=>sid?sign('session:'+sid).toString('base64url'):''
+ function issue(data){
+  const body=Buffer.from(JSON.stringify(data)).toString('base64url')
+  return body+'.'+sign('challenge:'+body).toString('base64url')
+ }
+ function redeem(id){
+  const [body,mac]=String(id).split('.')
+  const given=Buffer.from(mac||'','base64url'),expected=sign('challenge:'+body)
+  if(given.length!==expected.length||!timingSafeEqual(given,expected))throw Error()
+  return JSON.parse(Buffer.from(body,'base64url'))
+ }
+ // Only verified responses are recorded. Each challenge works once.
+ function consume(c){
+  if(used.has(c.challenge))throw Error()
+  used.set(c.challenge,c.until)
+ }
  const cookie=origin.startsWith('https:')?'__Host-fm_session':'fm_session'
  const attrs='; Path=/; HttpOnly; SameSite=Lax'+(origin.startsWith('https:')?'; Secure':'')
  function session(req){
@@ -19,7 +38,7 @@ export function access(db,origin,code){
  }
  const clean=setInterval(()=>{
   for(const [id,t] of sessions)if(t<Date.now())sessions.delete(id)
-  for(const [id,c] of challenges)if(c.until<Date.now())challenges.delete(id)
+  for(const [id,t] of used)if(t<Date.now())used.delete(id)
  },60000)
  clean.unref()
  const keys=()=>db.read('passkeys',[])
@@ -54,23 +73,21 @@ export function access(db,origin,code){
   if(register&&!sid)throw Error()
   if(action.endsWith('-options')){
    const credentials=keys().map(({id,transports})=>({id,transports}))
-   if(challenges.size>=500||!register&&!credentials.length)throw Error()
+   if(!register&&!credentials.length)throw Error()
    const options=register?await generateRegistrationOptions({
     rpID,rpName:'Piepen',userName:'Piepen',userID:Buffer.from('owner'),
     excludeCredentials:credentials,authenticatorSelection:{residentKey:'required',userVerification:'required'}
    }):await generateAuthenticationOptions({rpID,userVerification:'required',allowCredentials:credentials})
-   const id=random()
-   challenges.set(id,{challenge:options.challenge,until:Date.now()+120000,register,sid})
-   return {id,options}
+   return {id:issue({challenge:options.challenge,until:Date.now()+120000,register,owner:register?owner(sid):''}),options}
   }
-  const c=challenges.get(args.id)
-  challenges.delete(args.id)
-  if(!c||c.register!==register||c.until<Date.now()||register&&c.sid!==sid)throw Error()
+  const c=redeem(args.id)
+  if(c.register!==register||c.until<Date.now()||register&&c.owner!==owner(sid))throw Error()
   const check={expectedOrigin:origin,expectedRPID:rpID,expectedChallenge:c.challenge,requireUserVerification:true,response:args.response}
   if(register){
    const result=await verifyRegistrationResponse(check)
    // The session may have been revoked while the response was being verified.
    if(!result.verified||!session(req))throw Error()
+   consume(c)
    const key=result.registrationInfo.credential
    if(keys().some(x=>x.id===key.id))throw Error()
    const name=String(args.name||'').trim().slice(0,60)
@@ -82,6 +99,7 @@ export function access(db,origin,code){
   const result=await verifyAuthenticationResponse({...check,credential:{...saved,publicKey:Buffer.from(saved.publicKey,'base64url')}})
   // The passkey may have been removed while the response was being verified.
   if(!result.verified||!keys().some(k=>k.id===saved.id))throw Error()
+  consume(c)
   db.put('passkeys',keys().map(k=>k.id===saved.id?{...k,lastUsed:new Date().toISOString(),counter:Math.max(k.counter,result.authenticationInfo.newCounter)}:k))
   return login(res)
  }
