@@ -1,0 +1,128 @@
+import { app } from './ui-state.mjs'
+
+export const $ = (q) => document.querySelector(q)
+export const dialog = $('dialog')
+export const date = (d, opts = { day: 'numeric', month: 'short' }) =>
+  new Date(d).toLocaleDateString('de-DE', { ...opts, timeZone: 'UTC' })
+const money = (n) => (n / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
+export const signed = (n) => (n > 0 ? '+' : '') + money(n)
+export const esc = (v) =>
+  String(v)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+const paths = {
+  shield: 'M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-5',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+  Analysen: 'M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z',
+  list: 'M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12',
+  calendar: 'M4 5h16v16H4z M4 10h16 M8 3v4M16 3v4',
+  profile:
+    'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 19q7-10 14 0',
+  sort: 'M3 5h18M6 12h12M10 19h4',
+  back: 'M15 5l-7 7 7 7',
+  Übersicht: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  Buchungen: 'M3 7h17l-4-4M21 17H4l4 4',
+  Verträge: 'M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4',
+  Prognose: 'M2 18l7-8 5 4 8-10m-7 0h7v7',
+  plus: 'M12 5v14M5 12h14',
+  sync: 'M20 5v5h-5M4 19v-5h5M20 10a8.2 8.2 0 0 0-15-2M4 14a8.2 8.2 0 0 0 15 2',
+  settings:
+    'M9 5l1-3h4l1 3 3 1 2-.4 2 3.5-2 2v2l2 2-2 3.5-3-.6-2 1-1 3h-4l-1-3-2-1-3 .6-2-3.5 2-2v-2l-2-2L4 5.6 6 6z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+  down: 'M6 9l6 6 6-6',
+  right: 'M5 12h14m-6-6 6 6-6 6',
+  in: 'M18 6 6 18M6 7v11h11',
+  out: 'M6 18 18 6M7 6h11v11',
+  close: 'M6 6l12 12M6 18 18 6',
+  eye: 'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  repeat: 'M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3',
+}
+export const icon = (k) =>
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+  paths[k] +
+  '"/></svg>'
+export const btn = (a, t, cl = '') =>
+  '<button type="button" class="' + cl + '" data-act="' + a + '">' + t + '</button>'
+export const pick = (id, items, val) =>
+  '<span class="pick"><select id="' +
+  id +
+  '" name="' +
+  id +
+  '">' +
+  Object.entries(items)
+    .map(
+      ([v, t]) =>
+        '<option value="' +
+        esc(v) +
+        '" ' +
+        (v == val ? 'selected' : '') +
+        '>' +
+        esc(t) +
+        '</option>',
+    )
+    .join('') +
+  '</select>' +
+  icon('down') +
+  '</span>'
+let timer
+paths.Konten = 'M2 5h20v14H2zM2 10h20M6 15h4'
+
+export function notice(t) {
+  const el = $('dialog[open] .settingsFeedback') || $('[role=status]')
+  el.textContent = t
+  el.hidden = false
+  clearTimeout(timer)
+  timer = setTimeout(() => (el.hidden = true), 3200)
+}
+
+export const fmt = (n) => (app.hidden ? '•••• €' : money(n))
+export const panel = (title, tab, content) =>
+  '<section><div class="flex"><h2>' +
+  title +
+  '</h2>' +
+  btn('goto-' + tab, 'Alle anzeigen ' + icon('right'), 'link') +
+  '</div>' +
+  content +
+  '</section>'
+export const quick = (act, title, symbol) =>
+  '<button type="button" class="gear" data-act="' +
+  act +
+  '" aria-label="' +
+  title +
+  '" title="' +
+  title +
+  '">' +
+  icon(symbol) +
+  '</button>'
+export function modal(title, html, submit, label = 'Speichern') {
+  dialog.innerHTML =
+    '<form><div class="flex"><h2>' +
+    title +
+    '</h2>' +
+    quick('close', 'Schließen', 'close') +
+    '</div>' +
+    html +
+    '<div role="alert"></div>' +
+    (submit ? '<button class="primary">' + label + '</button>' : '') +
+    '</form>'
+  dialog.scrollTop = 0
+  if (!dialog.open) dialog.showModal()
+  $('form').onsubmit = async (e) => {
+    e.preventDefault()
+    if (!submit) return
+    try {
+      await submit(Object.fromEntries(new FormData(e.target)))
+    } catch (err) {
+      $('[role=alert]').textContent = err.message
+    }
+  }
+}
+
+export const field = (label, name, value = '', extra = 'required') =>
+  '<label>' + label + '<input name="' + name + '" value="' + esc(value) + '" ' + extra + '></label>'
+export const options = (list) => Object.fromEntries(list.map((a) => [a.id, a.name]))
+export function backToSettings() {
+  return btn('settings', icon('back') + 'Einstellungen', 'link settingsBack')
+}

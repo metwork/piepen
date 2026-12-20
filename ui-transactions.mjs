@@ -1,0 +1,328 @@
+import { needsReview } from './classifier.mjs'
+import { category, categoryInfo, cycleKey, expenseGroups, learn, parentOf, sum } from './engine.mjs'
+import { findShop } from './merchants.mjs'
+import { account } from './ui-accounts.mjs'
+import {
+  categoryOptions,
+  labelText,
+  paint,
+  shopBadge,
+  shopLine,
+  shopTitle,
+} from './ui-categories.mjs'
+import { periodsShown } from './ui-chart.mjs'
+import { periods } from './ui-contracts.mjs'
+import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './ui-dom.mjs'
+import { app } from './ui-state.mjs'
+import { save } from './ui-sync.mjs'
+
+export function clearFilters() {
+  app.reviewOnly = false
+  app.accountFilter = app.query = app.filter = app.expenseSelection = ''
+}
+
+export function openExpenses(index) {
+  const group = app.expenseList[index]
+  if (!group) return
+  clearFilters()
+  app.expenseSelection = group.name
+  app.filter = group.name
+  location.hash = 'buchungen'
+  window.scrollTo(0, 0)
+}
+
+export function rows(list, up = false) {
+  return (
+    list
+      .map((r) => {
+        const c = app.active.find((c) => c.rows.includes(r))
+        const sub =
+          (up
+            ? periods[r.interval]
+            : '<i class="catdot" style="background:' +
+              paint(category(r, app.data)) +
+              '"></i>' +
+              esc(labelText(category(r, app.data)))) +
+          (app.page === 'Buchungen' ? ' · ' + esc(account(r.account).name) : '') +
+          (up && r.increase && app.page === 'Verträge' ? ' · Erhöhung um ' + fmt(r.increase) : '')
+        return btn(
+          up
+            ? 'plan-' + app.active.findIndex((item) => item.id === r.id)
+            : 'edit-' + app.data.rows.indexOf(r),
+          shopLine(r) +
+            (c ? icon('repeat') : '') +
+            '<small>' +
+            sub +
+            '</small></span><time>' +
+            (!up && r.date === app.today
+              ? 'Heute'
+              : date(up && app.page !== 'Kalender' ? r.next : r.date)) +
+            '</time><b class="' +
+            (r.amount > 0 ? 'green' : '') +
+            '">' +
+            (app.hidden ? fmt(0) : signed(r.amount)) +
+            '</b>',
+          'row' + (up ? ' upcoming' : ''),
+        )
+      })
+      .join('') || '<p>Keine passenden Buchungen.</p>'
+  )
+}
+
+export function transferPanel() {
+  if (!app.data.possible.length) return ''
+  return (
+    '<section><details><summary>Mögliche Umbuchungen (' +
+    app.data.possible.length +
+    ')</summary><p>Gleicher Betrag auf zwei Konten innerhalb von vier Tagen. Erst nach Bestätigung aus Einnahmen und Ausgaben ausgenommen.</p>' +
+    app.data.possible
+      .map(({ r, p }, i) =>
+        btn(
+          'pair-' + i,
+          esc(account(r.account).name) +
+            ' → ' +
+            esc(account(p.account).name) +
+            ' · ' +
+            date(r.date) +
+            ' · ' +
+            fmt(p.amount),
+          'labelbtn',
+        ),
+      )
+      .join('') +
+    '</details></section>'
+  )
+}
+
+export function inspectPair(i) {
+  const { r, p } = app.data.possible[i]
+  modal(
+    'Umbuchung prüfen',
+    [r, p]
+      .map(
+        (t) =>
+          '<p>' +
+          esc(account(t.account).name) +
+          ' · ' +
+          date(t.date) +
+          '<br>' +
+          esc(t.name) +
+          ' · ' +
+          signed(t.amount) +
+          '</p>',
+      )
+      .join('') +
+      '<p>Bestätigen setzt beide Kategorien auf Umbuchung. Ablehnen schließt diese Abbuchung von der automatischen Erkennung aus.</p>' +
+      btn('rejectPair', 'Ablehnen', 'danger'),
+    () => {
+      for (const t of [r, p]) {
+        t.cat = 'Umbuchung'
+        t.noTransfer = false
+      }
+      save('Umbuchung bestätigt')
+    },
+    'Bestätigen',
+  )
+  $('[data-act="rejectPair"]').onclick = () => {
+    r.noTransfer = true
+    save('Vorschlag abgelehnt')
+  }
+}
+
+export const byKind = { '@daily': 'Tägliche Konten', '@saving': 'Sparkonten' }
+export const kindKey = (a) => (a.kind === 'Sparkonto' ? '@saving' : '@daily')
+export function filtered() {
+  const selected = app.expenseSelection
+    ? new Set(
+        expenseGroups(app.data, app.today, [30, 90, 365][app.period]).find(
+          (g) => g.name === app.expenseSelection,
+        )?.rows,
+      )
+    : null
+  const matches = app.data.rows.filter(
+    (r) =>
+      (!app.reviewOnly || needsReview(r, app.data)) &&
+      (!app.accountFilter ||
+        r.account === app.accountFilter ||
+        app.accountFilter === kindKey(account(r.account))) &&
+      (selected
+        ? selected.has(r)
+        : !app.filter ||
+          category(r, app.data) === app.filter ||
+          parentOf(app.data, category(r, app.data)) === app.filter) &&
+      (shopTitle(r) + ' ' + r.name + ' ' + (r.note || ''))
+        .toLowerCase()
+        .includes(app.query.toLowerCase()),
+  )
+  const summary = app.reviewOnly
+    ? '<div class="expenseFilter"><span>Zu prüfen · ' +
+      matches.length +
+      '</span>' +
+      btn('clearFilters', 'Filter zurücksetzen', 'link') +
+      '</div>'
+    : selected
+      ? '<div class="expenseFilter"><span>' +
+        esc(app.expenseSelection) +
+        ' · ' +
+        periodsShown[app.period] +
+        ' · ' +
+        fmt(Math.abs(sum(matches))) +
+        '</span>' +
+        btn('clearFilters', 'Filter zurücksetzen', 'link') +
+        '</div>'
+      : ''
+  return summary + rows(matches)
+}
+
+function categoryHint(r) {
+  const info = categoryInfo(r, app.data)
+  if (info.shop) return 'Händler erkannt · ' + esc(info.match)
+  if (info.mcc) return 'Händlercode der Bank · ' + esc(info.match)
+  if (info.model) return 'Lokales Modell · Modellwert ' + Math.round(100 * info.score) + ' %'
+  if (info.suggestion)
+    return 'Modellvorschlag · ' + esc(info.suggestion) + ' (' + Math.round(100 * info.score) + ' %)'
+  if (info.manual) return 'Manuell zugeordnet'
+  if (info.transfer) return 'Als Umbuchung markiert'
+  if (info.learned) return 'Aus deiner Korrektur für diesen Zahlungspartner gelernt'
+  if (!info.match) return 'Keine passende Regel gefunden'
+  const term =
+    info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? ' → ' + esc(info.term) : ''
+  return 'Erkannt an „' + esc(info.match) + '“' + term
+}
+
+export function edit(i) {
+  const r = app.data.rows[i]
+  if (!r) return
+  const k = cycleKey(r),
+    c = app.active.find((c) => c.id === k)
+  const info = categoryInfo(r, app.data)
+  const options = categoryOptions()
+  const assigned = options[info.cat] || labelText(info.cat)
+  const automatic = r.cat ? category({ ...r, cat: '' }, app.data) : info.cat
+  const proposal = info.suggestion || info.cat
+  const confirm =
+    !r.cat &&
+    !r.transfer &&
+    app.data.mlEnabled !== false &&
+    !['Sonstiges', 'Einnahmen', 'Gehalt', 'Erstattungen'].includes(proposal)
+  const title = shopTitle(r)
+  const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand
+  const header =
+    '<div class="txSummary">' +
+    shopBadge(title, brand) +
+    '<div><strong>' +
+    esc(title) +
+    '</strong><small>' +
+    date(r.date, { day: 'numeric', month: 'short', year: 'numeric' }) +
+    ' · ' +
+    esc(account(r.account).name) +
+    '</small></div>' +
+    '<b class="' +
+    (r.amount > 0 ? 'green' : '') +
+    '">' +
+    (app.hidden ? fmt(r.amount) : signed(r.amount)) +
+    '</b></div>'
+  const details =
+    '<details class="txBank"><summary>' +
+    icon('list') +
+    'Bankdaten & Verwendungszweck' +
+    icon('down') +
+    '</summary>' +
+    '<dl><dt>Originalname</dt><dd>' +
+    esc(r.name) +
+    '</dd>' +
+    (r.note ? '<dt>Verwendungszweck</dt><dd>' + esc(r.note) + '</dd>' : '') +
+    (r.mcc ? '<dt>Händlercode (MCC)</dt><dd>' + esc(r.mcc) + '</dd>' : '') +
+    '</dl></details>'
+  const categoryPanel =
+    '<div class="txCategory"><label for="cat"><span>Zugeordnete Kategorie</span>' +
+    '<strong id="txAssigned">' +
+    esc(assigned) +
+    '</strong>' +
+    icon('down') +
+    pick('cat', { '': labelText(automatic) + ' (automatisch)', ...options }, r.cat || '') +
+    '</label>' +
+    '<div class="txHint"><small id="txSource" aria-live="polite">' +
+    categoryHint(r) +
+    '</small>' +
+    (confirm
+      ? btn(
+          'acceptCategory',
+          info.suggestion ? 'Vorschlag übernehmen' : 'Bestätigen',
+          'acceptCategory',
+        )
+      : '') +
+    '</div></div>'
+  const toggle = (name, on, text) =>
+    '<label class="check txToggle">' +
+    text +
+    '<input type="checkbox" name="' +
+    name +
+    '" ' +
+    (on ? 'checked' : '') +
+    '></label>'
+  const contract = app.data.plans[k]?.source
+    ? btn('plan-' + app.active.indexOf(c), icon('Verträge') + 'Vertrag bearbeiten')
+    : '<label class="txContract"><span>' +
+      icon('Verträge') +
+      'Vertrag</span>' +
+      pick(
+        'cycle',
+        {
+          '': 'Automatisch' + (c && !c.manual ? ' · ' + periods[c.interval] : ''),
+          0: 'Kein Vertrag',
+          ...periods,
+        },
+        app.data.cycles[k] ?? '',
+      ) +
+      '</label>'
+  modal(
+    'Buchung bearbeiten',
+    header +
+      details +
+      categoryPanel +
+      '<div class="txOptions">' +
+      toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
+      toggle('noTransfer', r.noTransfer, 'Automatische Umbuchung ausschließen') +
+      contract +
+      '</div>',
+    (f) => {
+      const item = { ...r }
+      item.cat = f.cat
+      item.noTransfer = f.cat !== 'Umbuchung' && (!!f.noTransfer || !!(r.transfer && f.cat))
+      if (f.cat !== (r.cat || '')) {
+        item.noTraining = !f.remember
+        delete item.ml
+        if (f.remember) learn(app.data, item, f.cat)
+        if (app.demo && f.remember) {
+          app.data.mlStats ??= {}
+          app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1
+        }
+      }
+      const id = cycleKey(item)
+      if (f.cycle !== undefined && !app.data.plans[id]?.source) {
+        if (f.cycle === '' || f.cycle === '0') delete app.data.plans[id]
+        if (f.cycle === '') delete app.data.cycles[id]
+        else app.data.cycles[id] = +f.cycle
+      }
+      app.data.rows[i] = item
+      save('Buchung gespeichert')
+    },
+  )
+  $('#cat').onchange = ({ target }) => {
+    const changed = target.value !== (r.cat || '')
+    $('#txAssigned').textContent =
+      options[target.value || automatic] || labelText(target.value || automatic)
+    $('#txSource').innerHTML = changed
+      ? target.value
+        ? 'Manuell ausgewählt'
+        : 'Automatische Zuordnung'
+      : categoryHint(r)
+    if (confirm) $('[data-act=acceptCategory]').hidden = changed
+  }
+  if (confirm)
+    $('[data-act=acceptCategory]').onclick = () => {
+      $('#cat').value = proposal
+      dialog.querySelector('form').requestSubmit()
+    }
+}

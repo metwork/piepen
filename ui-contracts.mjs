@@ -1,0 +1,330 @@
+import { category, cents, cycleKey, day, forecast, irregular, setContract, sum } from './engine.mjs'
+import { account } from './ui-accounts.mjs'
+import { categoryOptions, shopLine } from './ui-categories.mjs'
+import { $, btn, date, esc, field, fmt, icon, modal, notice, options, pick } from './ui-dom.mjs'
+import { app } from './ui-state.mjs'
+import { save } from './ui-sync.mjs'
+import { edit, rows } from './ui-transactions.mjs'
+
+export const periods = {
+  1: 'Monatlich',
+  2: 'Alle zwei Monate',
+  3: 'Vierteljährlich',
+  6: 'Halbjährlich',
+  12: 'Jährlich',
+}
+function contractLine(c) {
+  const index = [...app.active, ...app.suggestions].indexOf(c)
+  const status = c.end
+    ? '<small class="endDate">' +
+      (c.end < app.today ? 'Beendet am ' : 'Gekündigt zum ') +
+      date(c.end, { dateStyle: 'medium' }) +
+      '</small>'
+    : ''
+  return btn(
+    'plan-' + index,
+    shopLine(c) +
+      '<small>' +
+      esc(category(c, app.data)) +
+      (c.uncertain ? ' · Vorschlag' : c.next ? ' · ' + date(c.next) : '') +
+      (c.variable ? ' · variabel' : '') +
+      '</small>' +
+      status +
+      (c.next && c.increase
+        ? '<small class="increase">↗ Um ' +
+          fmt(c.increase) +
+          ' erhöht' +
+          (c.foreign ? ' · Fremdwährung' : '') +
+          '</small>'
+        : '') +
+      '</span><b class="' +
+      (c.amount > 0 ? 'green' : '') +
+      '">' +
+      fmt(c.amount) +
+      '</b>',
+    'row contract',
+  )
+}
+
+export const contractFilters = {
+  all: 'Alle Verträge',
+  confirmed: 'Bestätigt',
+  auto: 'Automatisch erkannt',
+  increase: 'Preiserhöhungen',
+  cancelled: 'Gekündigt',
+}
+export function contractPanel() {
+  app.suggestions = irregular(app.data, app.today, app.active)
+  const pending = [...app.active.filter((c) => !c.manual), ...app.suggestions]
+  if (app.page === 'Prüfen')
+    return (
+      '<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>' +
+      (pending.map(contractLine).join('') || '<p>Alle Verträge geprüft.</p>') +
+      '</section>'
+    )
+  if (app.page === 'Kalender') {
+    const days = forecast(app.data, app.today, 90, 'fixed').points.filter((p) => p.events.length)
+    return (
+      '<section><h2>Nächste 90 Tage</h2>' +
+      (days
+        .map(
+          (p) =>
+            '<h3>' +
+            date(p.date, { weekday: 'long', day: 'numeric', month: 'long' }) +
+            '</h3>' +
+            rows(p.events, true),
+        )
+        .join('') || '<p>Keine Termine.</p>') +
+      '</section>'
+    )
+  }
+  const costs = app.active
+    .filter((c) => c.next && c.amount < 0)
+    .reduce((v, c) => v - c.amount / c.interval, 0)
+  const review = pending.length
+    ? '<section class="checkPlans"><h2>' +
+      pending.length +
+      ' ' +
+      (pending.length === 1 ? 'Vertrag' : 'Verträge') +
+      ' zu prüfen</h2><p>' +
+      pending
+        .slice(0, 3)
+        .map((c) => esc(c.name))
+        .join(' · ') +
+      '</p>' +
+      btn('goto-Prüfen', 'Verträge prüfen', 'primary') +
+      '</section>'
+    : ''
+  const shown = app.active.filter(
+    (c) =>
+      app.contractFilter === 'all' ||
+      (app.contractFilter === 'cancelled'
+        ? c.end
+        : app.contractFilter === 'confirmed'
+          ? c.manual
+          : app.contractFilter === 'increase'
+            ? c.next && c.increase
+            : !c.manual),
+  )
+  const items = shown.filter((c) => c.next)
+  const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end))
+  const archive = archived.length
+    ? '<h2 class="subhead">Keine weiteren Zahlungen</h2><section>' +
+      archived.map(contractLine).join('') +
+      '</section>'
+    : ''
+  const groups = [-1, 1]
+    .map((sign) => {
+      const list = items.filter((c) => Math.sign(c.amount) === sign)
+      if (!list.length) return ''
+      const group = (title, part) =>
+        '<div class="flex groupTitle"><b>' +
+        title +
+        ' (' +
+        part.length +
+        ')</b>' +
+        (app.contractOrder === 'interval' ? '<b>' + fmt(Math.abs(sum(part))) + '</b>' : '') +
+        '</div><section>' +
+        part.map(contractLine).join('') +
+        '</section>'
+      if (app.contractOrder !== 'date')
+        list.sort((a, b) =>
+          app.contractOrder === 'name'
+            ? a.name.localeCompare(b.name, 'de')
+            : Math.abs(b.amount) - Math.abs(a.amount),
+        )
+      return (
+        '<h2 class="subhead">' +
+        (sign === 1 ? 'Einnahmen' : 'Ausgaben') +
+        '</h2>' +
+        (app.contractOrder === 'interval'
+          ? Object.entries(periods)
+              .map(([n, t]) => {
+                const part = list.filter((c) => c.interval === +n)
+                return part.length ? group(t, part) : ''
+              })
+              .join('')
+          : group('Verträge', list))
+      )
+    })
+    .join('')
+  return (
+    review +
+    '<section>' +
+    btn(
+      'goto-Analysen',
+      'Ausgaben für Verträge<b>Ø ' + fmt(Math.round(costs)) + ' / Monat</b>' + icon('right'),
+      'row',
+    ) +
+    '</section>' +
+    '<div class="flex search sort">' +
+    pick(
+      'contractOrder',
+      { interval: 'Nach Turnus', date: 'Nach Termin', name: 'Nach Name', amount: 'Nach Betrag' },
+      app.contractOrder,
+    ) +
+    pick('contractFilter', contractFilters, app.contractFilter) +
+    '</div>' +
+    (groups + archive || '<section>Keine passenden Verträge.</section>')
+  )
+}
+
+function contractCategory(cat) {
+  const items = categoryOptions()
+  delete items.Umbuchung
+  return (
+    '<label>Vertragskategorie' +
+    pick('planCat', { '': 'Automatisch', ...items }, cat || '') +
+    '</label>'
+  )
+}
+
+function endField(plan) {
+  return (
+    field(
+      'Vertragsende (optional)',
+      'end',
+      plan.end || '',
+      'type="date" min="1900-01-01" max="9998-12-31"',
+    ) +
+    '<small>Letzter Vertragstag einschließlich. Auch ein vergangenes Datum ist möglich. Ohne Datum läuft der Vertrag weiter.</small>' +
+    (plan.end ? btn('clearEnd', 'Kündigung zurücknehmen', 'link') : '')
+  )
+}
+
+export function manualForm(c) {
+  if (!app.data.accounts.length) return notice('Bitte zuerst unter Konten eine Bank verbinden.')
+  const plan = c ? app.data.plans[c.id] : {},
+    source = plan.source
+  modal(
+    c ? 'Vertrag bearbeiten' : 'Vertrag hinzufügen',
+    field('Zahlungspartner', 'partner', source?.name || '', 'required maxlength="120"') +
+      field('Anzeigename (optional)', 'title', plan.title || '', 'maxlength="120"') +
+      '<label>Konto' +
+      pick('account', options(app.data.accounts), source?.account) +
+      '</label>' +
+      '<label>Zahlungsrichtung' +
+      pick('direction', { out: 'Ausgabe', in: 'Einnahme' }, source?.amount > 0 ? 'in' : 'out') +
+      '</label>' +
+      field(
+        'Betrag in €',
+        'planned',
+        source ? (plan.amount / 100).toFixed(2).replace('.', ',') : '',
+        'required inputmode="decimal"',
+      ) +
+      field(
+        'Erster Zahlungstermin',
+        'start',
+        plan.start || day(app.today, 1),
+        'required type="date" min="1900-01-01" max="9998-12-31"',
+      ) +
+      '<label>Intervall' +
+      pick('interval', periods, c?.interval || 1) +
+      '</label>' +
+      contractCategory(plan.cat) +
+      endField(plan) +
+      '<p>Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu dieser Serie. Der Kontostand bleibt unverändert.</p>' +
+      (c ? btn('removePlan', 'Vertrag löschen', 'danger') : ''),
+    (f) => {
+      const amount = cents(f.planned)
+      if (amount <= 0) throw Error('Bitte einen positiven Betrag angeben.')
+      const record = {
+        name: f.partner,
+        account: f.account,
+        amount: f.direction === 'in' ? amount : -amount,
+        start: f.start,
+        end: f.end,
+        interval: +f.interval,
+        cat: f.planCat,
+        title: f.title.trim(),
+      }
+      const existing = app.active.find((item) => item.id === cycleKey(record) && item.id !== c?.id)
+      if (existing)
+        throw Error('Für diesen Partner gibt es bereits einen Vertrag. Öffne ihn unter Verträge.')
+      setContract(app.data, c?.id, record)
+      save('Vertrag gespeichert')
+    },
+  )
+  if (c)
+    $('[data-act="removePlan"]').onclick = () =>
+      modal(
+        'Vertrag löschen?',
+        '<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>',
+        () => {
+          delete app.data.plans[c.id]
+          if (c.rows.length) app.data.cycles[c.id] = 0
+          else delete app.data.cycles[c.id]
+          save('Vertrag gelöscht')
+        },
+        'Löschen',
+      )
+}
+
+export function planForm(c) {
+  const plan = app.data.plans[c.id] || {}
+  if (plan.source) return manualForm(c)
+  modal(
+    c.uncertain ? 'Vertrag prüfen' : 'Vertrag bearbeiten',
+    '<p>' +
+      esc(c.rows[0].name) +
+      ' · ' +
+      esc(account(c.account).name) +
+      ' · ' +
+      c.rows.length +
+      ' Buchungen</p>' +
+      c.rows
+        .slice(0, 4)
+        .map(
+          (r) =>
+            '<div class="flex">' +
+            date(r.date, { dateStyle: 'medium' }) +
+            '<b>' +
+            fmt(r.amount) +
+            '</b></div>',
+        )
+        .join('') +
+      field('Anzeigename', 'title', c.name, 'required maxlength="200"') +
+      contractCategory(plan.cat) +
+      '<label>Intervall' +
+      pick('interval', periods, c.interval) +
+      '</label>' +
+      field(
+        'Tag im Monat (leer = automatisch)',
+        'dom',
+        plan.dom || '',
+        'type="number" min="1" max="31"',
+      ) +
+      field(
+        'Planbetrag in € (leer = letzter Betrag)',
+        'planned',
+        plan.amount ? (plan.amount / 100).toFixed(2).replace('.', ',') : '',
+        'inputmode="decimal"',
+      ) +
+      endField(plan) +
+      '<p>Änderungen gelten für die Planung. Gebuchte Umsätze bleiben unverändert.</p>' +
+      btn('rejectPlan', 'Kein Vertrag', 'danger') +
+      btn('showRow', 'Letzte Buchung bearbeiten'),
+    (f) => {
+      const amount = f.planned ? Math.abs(cents(f.planned)) : 0
+      if (f.planned && !amount)
+        throw Error('Bitte einen Betrag größer als null angeben oder das Feld leeren.')
+      if (!f.title.trim()) throw Error('Bitte einen Anzeigenamen angeben.')
+      app.data.plans[c.id] = {
+        amount,
+        end: f.end,
+        dom: +f.dom,
+        title: f.title.trim(),
+        cat: f.planCat,
+      }
+      app.data.cycles[c.id] = +f.interval
+      save('Vertrag gespeichert')
+    },
+    c.manual ? 'Speichern' : 'Speichern und bestätigen',
+  )
+  $('[data-act="rejectPlan"]').onclick = () => {
+    app.data.cycles[c.id] = 0
+    delete app.data.plans[c.id]
+    save('Vertrag ausgeschlossen')
+  }
+  $('[data-act="showRow"]').onclick = () => edit(app.data.rows.indexOf(c.rows[0]))
+}

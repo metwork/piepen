@@ -1,0 +1,258 @@
+import { changeLabel, families, labelNames, parentOf, rules } from './engine.mjs'
+import { brandLogos } from './logos.mjs'
+import {
+  changeShop,
+  findShop,
+  normalizeShop,
+  paymentTitle,
+  removeShop,
+  shopIndex,
+} from './merchants.mjs'
+import { $, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './ui-dom.mjs'
+import { app } from './ui-state.mjs'
+import { save } from './ui-sync.mjs'
+
+export function shopBadge(name, brand) {
+  const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand]
+  if (logo) {
+    const [hex, path] = logo
+    const [r, g, b] = hex.match(/../g).map((x) => parseInt(x, 16))
+    const bg = 0.299 * r + 0.587 * g + 0.114 * b > 170 ? '#172e30' : '#fff'
+    return (
+      '<span class="logo shopLogo" aria-hidden="true" style="background:' +
+      bg +
+      '"><svg viewBox="0 0 24 24" fill="#' +
+      hex +
+      '"><path d="' +
+      path +
+      '"/></svg></span>'
+    )
+  }
+  const letters = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((x) => x[0])
+    .join('')
+    .toUpperCase()
+  return '<span class="logo initials" aria-hidden="true">' + esc(letters || '?') + '</span>'
+}
+
+export function shopTitle(r) {
+  const shop = findShop(r, app.data)
+  if (r.transfer || app.data.plans?.[r.id]?.title || r.amount >= 0) return r.name
+  return shop?.name || paymentTitle(r.name)
+}
+
+export function shopLine(r) {
+  const name = shopTitle(r)
+  return (
+    shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand) +
+    '<span>' +
+    esc(name)
+  )
+}
+
+export function manageShops() {
+  const list = shopIndex(app.data)
+    .list.slice()
+    .sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, 'de'))
+  const counts = new Map()
+  for (const r of app.data.rows) {
+    const shop = r.amount < 0 && !r.transfer && findShop(r, app.data)
+    if (shop) counts.set(shop.id, (counts.get(shop.id) || 0) + 1)
+  }
+  const assigned = (item) => app.data.tags['shop:' + item.id] || item.cat
+  modal(
+    'Händler verwalten',
+    backToSettings() +
+      btn('newShop', icon('plus') + 'Händler hinzufügen', 'primary') +
+      '<input type="search" id="shopQuery" placeholder="Händler oder Kategorie suchen" aria-label="Händler oder Kategorie suchen">' +
+      '<label class="check"><input type="checkbox" id="myShops">Nur Händler aus meinen Buchungen</label>' +
+      '<small id="shopCount" aria-live="polite"></small><div class="shopList"></div>',
+  )
+  const box = $('.shopList')
+  function refresh() {
+    const q = normalizeShop($('#shopQuery').value)
+    const items = list.filter(
+      (item) =>
+        (!$('#myShops').checked || counts.has(item.id)) &&
+        normalizeShop([item.name, ...item.aliases, assigned(item)].join(' ')).includes(q),
+    )
+    $('#shopCount').textContent = items.length + ' von ' + list.length + ' Händlern'
+    box.innerHTML =
+      items
+        .map((item, i) =>
+          btn(
+            'shopItem-' + i,
+            shopBadge(item.name, item.brand) +
+              '<span>' +
+              esc(item.name) +
+              '<small>' +
+              esc(assigned(item)) +
+              (item.edited ? ' · Eigene Regel' : '') +
+              '</small></span>' +
+              icon('right'),
+            'shopItem',
+          ),
+        )
+        .join('') || '<p>Kein passender Händler.</p>'
+    box.onclick = (e) => {
+      const action = e.target.closest('button')?.dataset.act
+      if (action) shopForm(items[Number(action.slice(9))])
+    }
+  }
+  $('#shopQuery').oninput = refresh
+  $('#myShops').onchange = refresh
+  refresh()
+}
+
+export function shopForm(item) {
+  const options = categoryOptions()
+  delete options.Umbuchung
+  const tag = 'shop:' + item?.id
+  const reset = item?.edited || app.data.tags[tag]
+  const action = item?.brand ? 'Standard wiederherstellen' : 'Händler entfernen'
+  modal(
+    item ? 'Händler bearbeiten' : 'Neuer Händler',
+    btn('manageShops', icon('back') + 'Händler', 'link settingsBack') +
+      field('Anzeigename', 'shopName', item?.name || '', 'required maxlength="90"') +
+      '<label>Kategorie' +
+      pick(
+        'shopCat',
+        { '': 'Bitte auswählen', ...options },
+        app.data.tags[tag] || item?.cat || '',
+      ) +
+      '</label>' +
+      field(
+        'Weitere Schreibweisen (mit Komma trennen)',
+        'aliases',
+        item?.aliases.join(', ') || '',
+        'maxlength="1000" placeholder="z. B. Muster Markt, Mustermarkt"',
+      ) +
+      '<p>Gilt auch für frühere Abbuchungen. Manuelle Zuordnungen bleiben erhalten. Namen von Zahlungsdiensten allein sind zu allgemein.</p>' +
+      (reset ? btn('resetShop', action, 'danger') : ''),
+    (f) => {
+      changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(','))
+      if (item) delete app.data.tags[tag]
+      return save('Händler gespeichert')
+    },
+  )
+  if (reset)
+    $('[data-act=resetShop]').onclick = () =>
+      modal(
+        action + '?',
+        '<p>Die eigene Händlerregel für ' +
+          esc(item.name) +
+          ' wird entfernt. Deine Buchungen bleiben erhalten.</p>',
+        () => {
+          removeShop(app.data, item.id)
+          return save('Händlerregel entfernt')
+        },
+        action,
+      )
+}
+
+export function paint(name, fallback = '#126354') {
+  const color = app.data.labels[name]?.color
+  return /^#[a-f0-9]{6}$/i.test(color) ? color : fallback
+}
+
+export function labelText(name) {
+  const symbol = app.data.labels[name]?.symbol
+  return (symbol ? symbol + ' ' : '') + name
+}
+
+export function categoryOptions() {
+  return Object.fromEntries(
+    labelNames(app.data)
+      .map((k) => [
+        k,
+        (parentOf(app.data, k) ? labelText(parentOf(app.data, k)) + ' › ' : '') + labelText(k),
+      ])
+      .sort((a, b) => a[1].localeCompare(b[1], 'de')),
+  )
+}
+
+export function manage(fromSettings = false) {
+  const options = categoryOptions()
+  app.categoryList = Object.keys(options)
+  modal(
+    'Kategorien',
+    (fromSettings ? backToSettings() : '') +
+      btn('newlabel', icon('plus') + 'Kategorie erstellen', 'primary') +
+      '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p>' +
+      '<input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen">' +
+      '<div class="labelList">' +
+      app.categoryList
+        .map((k, i) =>
+          btn(
+            'label-' + i,
+            '<i style="background:' + paint(k) + '"></i>' + esc(options[k]),
+            'labelbtn',
+          ),
+        )
+        .join('') +
+      '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>',
+  )
+  $('#findCategory').oninput = (e) => {
+    const term = e.target.value.trim().toLowerCase()
+    let found = false
+    for (const button of dialog.querySelectorAll('.labelbtn')) {
+      button.hidden = !button.textContent.toLowerCase().includes(term)
+      if (!button.hidden) found = true
+    }
+    $('#noCategories').hidden = found
+  }
+}
+
+export function labelForm(old = '') {
+  const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old)
+  const parents = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old)
+  const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old)
+  modal(
+    old ? 'Kategorie bearbeiten' : 'Neue Kategorie',
+    field('Name', 'labelName', old, 'maxlength="40" required ' + (builtin ? 'readonly' : '')) +
+      (children
+        ? '<p>Hauptkategorie mit Unterkategorien</p>'
+        : '<label>Gehört zu' +
+          pick(
+            'parent',
+            { '': 'Eigene Hauptkategorie', ...Object.fromEntries(parents.map((k) => [k, k])) },
+            parentOf(app.data, old),
+          ) +
+          '</label>') +
+      field('Farbe', 'color', paint(old), 'type="color"') +
+      field('Symbol oder Emoji', 'symbol', app.data.labels[old]?.symbol || '', 'maxlength="8"') +
+      (old && !builtin ? btn('delLabel', 'Kategorie löschen', 'danger') : ''),
+    (f) => {
+      changeLabel(app.data, old, f.labelName.trim(), {
+        parent: f.parent || '',
+        color: f.color,
+        symbol: f.symbol.trim(),
+      })
+      app.filter = app.expenseSelection = ''
+      save('Kategorie gespeichert')
+    },
+  )
+  if (old && !builtin)
+    $('[data-act="delLabel"]').onclick = () =>
+      modal(
+        'Kategorie löschen?',
+        '<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>',
+        () => {
+          for (const r of app.data.rows) if (r.cat === old) delete r.cat
+          for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat
+          for (const k of Object.keys(app.data.tags))
+            if (app.data.tags[k] === old) delete app.data.tags[k]
+          for (const item of Object.values(app.data.labels))
+            if (item.parent === old) item.parent = ''
+          for (const [id, shop] of Object.entries(app.data.shops || {}))
+            if (shop.cat === old) removeShop(app.data, id)
+          delete app.data.labels[old]
+          app.filter = app.expenseSelection = ''
+          save('Kategorie gelöscht')
+        },
+        'Löschen',
+      )
+}

@@ -56,6 +56,22 @@ test(
         assert.equal(png.readUInt32BE(16) + 'x' + png.readUInt32BE(20), sizes)
       }
     })
+    await t.test('Every frontend module is served and cached by the service worker', async () => {
+      const worker = await (await fetch(origin + '/sw.js')).text()
+      const pending = ['app.mjs'],
+        seen = new Set()
+      while (pending.length) {
+        const file = pending.pop()
+        if (seen.has(file)) continue
+        seen.add(file)
+        const res = await fetch(origin + '/' + file)
+        assert.equal(res.status, 200, file)
+        assert.ok(worker.includes("'./" + file + "'"), file)
+        for (const [, name] of (await res.text()).matchAll(/from '\.\/([^']+)'/g))
+          pending.push(name)
+      }
+      assert.ok(seen.has('ui-state.mjs'))
+    })
     async function post(name, body = {}, cookie = '') {
       return fetch(origin + '/api/' + name, {
         method: 'POST',

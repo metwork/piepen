@@ -210,7 +210,9 @@ docker compose up -d
 
 ## Development
 
-Run `node --test` for tests using temporary data and simulated services. Run `node build.mjs` to regenerate the standalone `Piepen.html` after frontend changes. Write code comments, commit messages and README updates in English. Keep the interface in German.
+Run `npm ci` to install the development tools. Run `npm test` for tests using temporary data and simulated services. Run `npm run format` to format the code and `npm run build` to regenerate the standalone `Piepen.html` after frontend changes. GitHub Actions checks all three on every push to `main` and on pull requests.
+
+The frontend starts in `app.mjs`. Views and dialogs live in `ui-*.mjs`, with shared state in `ui-state.mjs` and button actions in `ui-actions.mjs`. Add new modules to the file lists in `server.mjs` and `sw.js`. `engine.mjs`, `classifier.mjs` and `merchants.mjs` run in both the browser and the server. Write code comments, commit messages and README updates in English. Keep the interface in German.
 
 ## License
 

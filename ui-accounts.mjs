@@ -1,0 +1,417 @@
+import { historyRanges } from './engine.mjs'
+import {
+  $,
+  backToSettings,
+  btn,
+  date,
+  esc,
+  field,
+  fmt,
+  icon,
+  modal,
+  notice,
+  pick,
+} from './ui-dom.mjs'
+import { app } from './ui-state.mjs'
+import { api, loadBank, save } from './ui-sync.mjs'
+import { byKind, kindKey } from './ui-transactions.mjs'
+
+let syncing = false
+export function syncAction() {
+  if (!app.bankReady) return ''
+  if (!app.links.length)
+    return app.page === 'Konten' ? '' : btn('connect', 'Bank verbinden', 'primary')
+  return (
+    '<button type="button" class="primary" data-act="sync" ' +
+    (syncing ? 'disabled' : '') +
+    '>' +
+    icon('sync') +
+    (syncing ? 'Synchronisiere …' : 'Synchronisieren') +
+    '</button>'
+  )
+}
+
+export async function synchronize() {
+  if (syncing || app.bankBusy || app.saving)
+    return notice('Bitte warte, bis der laufende Vorgang beendet ist.')
+  syncing = true
+  const button = $('[data-act="sync"]')
+  if (button) {
+    button.disabled = true
+    button.innerHTML = icon('sync') + 'Synchronisiere …'
+  }
+  try {
+    const result = await loadBank('sync')
+    if (result) {
+      const { successful, total } = result
+      notice(
+        total === 0
+          ? 'Keine aktiven Konten zum Synchronisieren.'
+          : successful +
+              ' von ' +
+              total +
+              (total === 1 ? ' Konto' : ' Konten') +
+              ' erfolgreich synchronisiert' +
+              (successful < total ? ' · Details unter Konten' : ''),
+      )
+    }
+  } catch (e) {
+    notice(e.message)
+  } finally {
+    syncing = false
+    const current = $('[data-act="sync"]')
+    if (current) {
+      current.disabled = false
+      current.innerHTML = icon('sync') + 'Synchronisieren'
+    }
+  }
+}
+
+const kinds = { Girokonto: 'Girokonto', Sparkonto: 'Sparkonto' }
+export const account = (id) => app.data.accounts.find((a) => a.id === id)
+export function accountForm(a) {
+  if (!a) return
+  modal(
+    'Konto bearbeiten',
+    field('Kontoname', 'name', a.name) +
+      '<label>Kontoart' +
+      pick('kind', kinds, a.kind) +
+      '</label>' +
+      btn('remove-' + a.id, 'Konto entfernen', 'danger'),
+    (f) => {
+      if (!f.name.trim()) throw Error('Bitte Kontoname eintragen.')
+      a.name = f.name.trim()
+      a.kind = f.kind
+      save('Konto gespeichert')
+    },
+  )
+}
+
+export function sortAccounts() {
+  const groups = Object.entries(byKind)
+    .map(([id, title]) => ({ title, list: app.data.accounts.filter((a) => kindKey(a) === id) }))
+    .filter((g) => g.list.length)
+  const content = groups
+    .map(({ title, list }) => {
+      const positions = list.map((_, i) => '<option>' + (i + 1) + '</option>').join('')
+      return (
+        '<h3>' +
+        title +
+        '</h3><div class="orderGroup">' +
+        list
+          .map(
+            (a) =>
+              '<div class="orderRow"><select aria-label="Position für ' +
+              esc(a.name) +
+              '" ' +
+              (list.length === 1 ? 'disabled' : '') +
+              '>' +
+              positions +
+              '</select>' +
+              '<span>' +
+              esc(a.name) +
+              '</span>' +
+              (list.length === 1
+                ? ''
+                : '<div class="grip" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>') +
+              '</div>',
+          )
+          .join('') +
+        '</div>'
+      )
+    })
+    .join('')
+  modal(
+    'Konten sortieren',
+    '<p>Am Griff ziehen oder links die Position auswählen.</p><div id="accountOrder">' +
+      content +
+      '</div>',
+    () => {
+      app.data.accounts = groups.flatMap((g) => g.list)
+      save('Reihenfolge gespeichert')
+    },
+  )
+  const box = $('#accountOrder')
+  box.querySelectorAll('.orderGroup').forEach((group, g) => {
+    const list = groups[g].list
+    const renumber = () =>
+      group.querySelectorAll('select').forEach((select, i) => (select.selectedIndex = i))
+    function move(from, to) {
+      if (from === to) return
+      const row = group.children[from]
+      group.insertBefore(row, group.children[to + (from < to ? 1 : 0)] || null)
+      list.splice(to, 0, ...list.splice(from, 1))
+      renumber()
+    }
+    renumber()
+    group.onchange = (e) => {
+      move([...group.children].indexOf(e.target.parentElement), e.target.selectedIndex)
+      e.target.focus({ preventScroll: true })
+      e.target.scrollIntoView({ block: 'nearest' })
+    }
+    group.onpointerdown = (e) => {
+      const handle = e.target.closest('.grip')
+      if (!handle || !e.isPrimary || e.button !== 0 || box.classList.contains('sorting')) return
+      e.preventDefault()
+      const row = handle.parentElement,
+        rows = [...group.children],
+        from = rows.indexOf(row)
+      const height = row.getBoundingClientRect().height,
+        start = e.clientY + box.scrollTop
+      let y = e.clientY,
+        to = from,
+        frame
+      handle.setPointerCapture(e.pointerId)
+      row.classList.add('lifted')
+      box.classList.add('sorting')
+      function preview() {
+        const offset = Math.max(
+          -from * height,
+          Math.min((rows.length - 1 - from) * height, y + box.scrollTop - start),
+        )
+        to = from + Math.round(offset / height)
+        rows.forEach((item, i) => {
+          const shift = i > from && i <= to ? -height : i < from && i >= to ? height : 0
+          item.style.transform = 'translateY(' + (item === row ? offset : shift) + 'px)'
+        })
+        row.querySelector('select').selectedIndex = to
+      }
+      function scroll() {
+        const rect = box.getBoundingClientRect()
+        const speed = Math.max(
+          -12,
+          Math.min(12, Math.min(0, y - rect.top - 40) + Math.max(0, y - rect.bottom + 40)),
+        )
+        const before = box.scrollTop
+        if (speed) box.scrollTop += speed
+        if (box.scrollTop !== before) {
+          preview()
+          frame = requestAnimationFrame(scroll)
+        }
+      }
+      handle.onpointermove = (event) => {
+        if (event.pointerId !== e.pointerId) return
+        y = event.clientY
+        preview()
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(scroll)
+      }
+      function finish(event) {
+        if (event.pointerId !== e.pointerId) return
+        cancelAnimationFrame(frame)
+        handle.onpointermove =
+          handle.onpointerup =
+          handle.onpointercancel =
+          handle.onlostpointercapture =
+            null
+        if (event.type === 'pointerup') {
+          y = event.clientY
+          preview()
+          move(from, to)
+        }
+        box.classList.remove('sorting')
+        row.classList.remove('lifted')
+        rows.forEach((item) => (item.style.transform = ''))
+        renumber()
+      }
+      handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = finish
+    }
+  })
+}
+
+function excludedAccount(a) {
+  return app.data.excludedBankIds?.includes(a.id)
+}
+
+export function accountsPage() {
+  const removed = app.links.flatMap((l) => l.accounts || []).filter(excludedAccount)
+  return (
+    '<section><div class="flex"><h2>Konten</h2>' +
+    (app.data.accounts.length > 1 ? btn('sortAccounts', 'Sortieren', 'link') : '') +
+    '</div>' +
+    app.data.accounts
+      .map((a) =>
+        btn(
+          'account-' + a.id,
+          '<span>' +
+            esc(a.name) +
+            '<small>' +
+            esc(a.kind) +
+            ' · ' +
+            (a.bank
+              ? 'Bankabruf ' +
+                new Date(a.updated).toLocaleString('de-DE') +
+                (['ITBD', 'CLBD'].includes(a.balanceType) ? '' : ' · Ersatzsaldo')
+              : app.demo
+                ? 'Demo'
+                : 'Lokaler Bestand') +
+            '</small></span><b>' +
+            fmt(a.balance) +
+            '</b>' +
+            icon('right'),
+          'row acct',
+        ),
+      )
+      .join('') +
+    '<div class="flex"><h2>Gesamtsaldo</h2><strong>' +
+    fmt(app.data.balance) +
+    '</strong></div></section>' +
+    (removed.length
+      ? '<section><h2>Vom Abruf ausgeschlossen</h2>' +
+        removed
+          .map((a) =>
+            btn(
+              'restoreAccount-' + a.id,
+              '<span>' + esc(a.name) + '</span><b>Aktivieren</b>',
+              'row acct',
+            ),
+          )
+          .join('') +
+        '</section>'
+      : '') +
+    '<section><h2>Enable Banking</h2><p>Automatischer Abruf alle acht Stunden bei laufendem Server. Nur Lesezugriff auf freigegebene Euro-Konten. </p>' +
+    app.links
+      .map(
+        (l) =>
+          '<div class="flex search"><p>' +
+          esc(l.name) +
+          ' · Freigabe bis ' +
+          date(l.until.slice(0, 10), { dateStyle: 'medium' }) +
+          (l.skipped ? ' · ' + l.skipped + ' Konten übersprungen' : '') +
+          '<br>' +
+          esc(l.error || '') +
+          '</p>' +
+          btn('disconnect-' + l.id, 'Trennen', 'danger') +
+          '</div>',
+      )
+      .join('') +
+    '<div class="actions bank">' +
+    (app.bankReady
+      ? btn('connect', 'Bank verbinden', 'primary')
+      : '<p>Bankzugang nicht eingerichtet. Siehe README.md.</p>') +
+    '</div></section>'
+  )
+}
+
+export function bankSettings() {
+  const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !excludedAccount(a))
+  const names = Object.fromEntries(
+    linked.map((a) => [a.id, (!app.demo && account(a.id)?.name) || a.name]),
+  )
+  const select = pick('historyRange', historyRanges, app.historyRange)
+  const info =
+    'Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.'
+  const reload = linked.length
+    ? '<label>Konto zum Nachladen' +
+      pick('historyAccount', names, linked[0].id) +
+      '</label>' +
+      '<p id="oldest"></p><p>Einmaliger Abruf für dieses Konto mit dem oben gewählten Zeitraum. Der gespeicherte Standard bleibt dabei unverändert.</p>' +
+      btn('backfill', 'Historische Buchungen nachladen') +
+      '<p id="historyResult" aria-live="polite"></p>'
+    : '<p>' +
+      (app.bankReady
+        ? 'Verbinde zuerst eine Bank unter Konten.'
+        : 'Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.') +
+      '</p>'
+  modal(
+    'Bankanbindung',
+    backToSettings() +
+      '<label>Abrufzeitraum' +
+      select +
+      '</label><p>' +
+      info +
+      '</p>' +
+      (app.managed
+        ? btn('saveRange', 'Als Standard speichern', 'primary') +
+          '<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · ' +
+          historyRanges[app.historyRange] +
+          '</p>'
+        : '<p>Speichern ist nur im Serverbetrieb verfügbar.</p>') +
+      '<hr>' +
+      reload +
+      btn('goto-konten', 'Zu den Konten', 'link'),
+  )
+  const form = $('dialog form')
+  const range = form.elements.historyRange
+  const accountSelect = form.elements.historyAccount
+  const hint = form.querySelector('#historyResult')
+  const error = form.querySelector('[role=alert]')
+  async function run(work) {
+    if (app.bankBusy || app.saving) {
+      error.textContent = 'Ein Abruf läuft bereits. Bitte erneut versuchen.'
+      return
+    }
+    error.textContent = ''
+    const controls = form.querySelectorAll('button:not([data-act=close]),select')
+    controls.forEach((el) => (el.disabled = true))
+    try {
+      await work()
+    } catch (e) {
+      if (hint) hint.textContent = ''
+      error.textContent = e.message
+    } finally {
+      controls.forEach((el) => (el.disabled = false))
+    }
+  }
+  if (app.managed)
+    form.querySelector('[data-act=saveRange]').onclick = () =>
+      run(async () => {
+        await api('history-range', { range: range.value })
+        if (!app.token) return
+        app.historyRange = range.value
+        form.querySelector('#rangeInfo').textContent =
+          'Gespeichert · Erstabruf neuer Konten · ' + historyRanges[app.historyRange]
+      })
+  if (!accountSelect) return
+  function showEarliest() {
+    const oldest = app.demo
+      ? null
+      : app.data.rows.findLast((r) => r.account === accountSelect.value)
+    form.querySelector('#oldest').textContent = oldest
+      ? 'Älteste gespeicherte Buchung · ' + date(oldest.date, { dateStyle: 'medium' })
+      : 'Noch keine Buchungen gespeichert.'
+    hint.textContent = ''
+  }
+  showEarliest()
+  accountSelect.onchange = showEarliest
+  range.onchange = () => {
+    hint.textContent = ''
+  }
+  form.querySelector('[data-act=backfill]').onclick = () =>
+    run(async () => {
+      hint.textContent = 'Historische Buchungen werden abgerufen …'
+      const result = await loadBank('backfill', { id: accountSelect.value, range: range.value })
+      if (!result || !app.token) return
+      showEarliest()
+      hint.textContent =
+        result.added === 0
+          ? 'Keine neuen Buchungen geliefert.'
+          : result.added === 1
+            ? 'Eine neue Buchung übernommen.'
+            : result.added + ' neue Buchungen übernommen.'
+    })
+}
+
+export function connect() {
+  modal(
+    'Bank verbinden',
+    field('Ländercode', 'country', 'DE', 'required pattern="[A-Za-z]{2}"'),
+    async (f) => {
+      const country = f.country.toUpperCase(),
+        names = await api('banks', { country })
+      if (!names.length) throw Error('Keine Banken gefunden.')
+      modal(
+        'Bank auswählen',
+        '<label>Bank' +
+          pick('institution', Object.fromEntries(names.map((n) => [n, n]))) +
+          '</label><p>Du wirst zu Enable Banking weitergeleitet. Wähle dort die Konten aus und bestätige den Lesezugriff. Zugangsdaten nur bei deiner Bank eingeben.</p>',
+        async (g) => {
+          const { url } = await api('connect', { country, name: g.institution })
+          location.assign(url)
+        },
+        'Weiter zu Enable Banking',
+      )
+    },
+    'Banken laden',
+  )
+}

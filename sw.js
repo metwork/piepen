@@ -1,9 +1,21 @@
-const cache = 'piepen-v25'
+const cache = 'piepen-v26'
 const files = [
   './',
   './index.html',
   './style.css',
   './app.mjs',
+  './ui-accounts.mjs',
+  './ui-actions.mjs',
+  './ui-analysis.mjs',
+  './ui-categories.mjs',
+  './ui-chart.mjs',
+  './ui-contracts.mjs',
+  './ui-dom.mjs',
+  './ui-render.mjs',
+  './ui-settings.mjs',
+  './ui-state.mjs',
+  './ui-sync.mjs',
+  './ui-transactions.mjs',
   './engine.mjs',
   './classifier.mjs',
   './logos.mjs',
