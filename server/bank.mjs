@@ -8,6 +8,7 @@ import {
 } from 'node:crypto'
 import { readFile, writeFile, rename } from 'node:fs/promises'
 import { historyRanges, month, day, iso, cents } from '../shared/engine.mjs'
+import { logError } from './log.mjs'
 
 const digest = (v) => createHash('sha256').update(v).digest('hex')
 const pack = (v) => Buffer.from(JSON.stringify(v)).toString('base64url')
@@ -479,8 +480,8 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         // The new connection is already stored. A failed cleanup only leaves the old consent to expire.
         await Promise.all(
           replaced.map((l) =>
-            revoke(l.session).catch(() =>
-              console.warn('Alte Bankfreigabe konnte nicht beendet werden.'),
+            revoke(l.session).catch((e) =>
+              logError('Alte Bankfreigabe konnte nicht beendet werden', e, 'warn'),
             ),
           ),
         )

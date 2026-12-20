@@ -6,6 +6,7 @@ import {
 } from '@simplewebauthn/server'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { generateVAPIDKeys, sendNotification } from 'web-push'
+import { logError } from './log.mjs'
 const random = () => randomBytes(32).toString('base64url')
 export function access(db, origin, code) {
   const rpID = new URL(origin).hostname
@@ -227,7 +228,7 @@ export function pushService(db, subject, send = sendNotification) {
             if (!endpoint) return
           }
           if (endpoint) throw e
-          console.warn('Push-Zustellung fehlgeschlagen.')
+          logError('Push-Zustellung fehlgeschlagen', e, 'warn')
         }
       }),
     )

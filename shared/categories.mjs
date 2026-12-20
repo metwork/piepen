@@ -1,0 +1,307 @@
+// Built-in categories, their hierarchy and the automatic categorization.
+import { findShop, mccCategory } from './merchants.mjs'
+import { key, merchant } from './rows.mjs'
+
+export const rules = {
+  'KI-Abos': /anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai/i,
+  Software:
+    /github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
+  'Hosting & Server':
+    /hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com|namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
+  'Digitale Dienste':
+    /alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|icloud|google one|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
+  Streaming:
+    /spotify|netflix|disney\+|prime video|audible|tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
+  Gaming:
+    /driffle|steamgames|steampowered|steam purchase|nintendo|xbox|playstation|epic games|gog\.com|humble bundle|battle\.net|twitch/i,
+  'Baumarkt & Einrichtung':
+    /hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|jysk|mömax/i,
+  Veranstaltungen: /eventim|ticketmaster|reservix|ticket\.io/i,
+  Bankgebühren:
+    /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
+  Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
+  Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
+  'Geschenke & Spenden': /geschenk|geburtstag|spende|f(?:ö|oe|o)rderverein/i,
+  Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
+  Haustiere: /fressnapf|zooplus|futterhaus|tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
+  Kinder:
+    /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|schulranzen/i,
+  Wohnen:
+    /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
+  'Steuern & Abgaben':
+    /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|rundfunk ard|rundfunkbeitrag|beitragsservice|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
+  Sparen: /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
+  Körperpflege:
+    /fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
+  Lebensmittel:
+    /\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
+  Restaurants:
+    /lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
+  Mobilität:
+    /bahn(?!hof)|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
+  Freizeit: /kino|fitness|fitx|mcfit|gym|audible|prime video/i,
+  Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
+  Shopping: /amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
+  Haushalt: /$^/,
+  Drogerie: /rossmann|dm drogerie/i,
+  Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
+  Versicherungen: /versicherung|allianz|huk|axa /i,
+  Gesundheit: /apotheke|(?:a|ä|ae)rzt|praxis|klinik/i,
+  Gehalt: /gehalt|lohn|salary/i,
+  Umbuchung: /$^/,
+  Einnahmen: /$^/,
+  Sonstiges: /$^/,
+}
+// Fold bank-specific spellings only for classification. Keep merchant and contract IDs stable.
+function foldWord(word) {
+  return word
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/([aou])e/g, '$1')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+}
+const businessTypes = {
+  Bildung: 'Bücherei Buchhandlung',
+  Lebensmittel:
+    'Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt',
+  Restaurants:
+    'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
+  Körperpflege:
+    'Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio',
+  Mobilität:
+    'Tankstelle Tankautomat Autowerkstatt Parkhaus Parkplatz Parkgarage Mietwagen Carsharing Fahrradladen',
+  Gesundheit: 'Apotheke Zahnarzt Arztpraxis Physiotherapie Krankenhaus Sanitätshaus',
+  Drogerie: 'Drogerie Drogeriemarkt',
+  Haushalt: 'Reinigung Waschsalon Wäscherei',
+  Wohnen: 'Stadtwerke',
+  Shopping: 'Buchhandel Kaufhaus Schuhgeschäft Modehaus Bekleidung Sportgeschäft',
+  Haustiere: 'Tierbedarf Tierarzt Tierklinik Zoohandlung',
+  Freizeit: 'Fitnessstudio Schwimmbad Hallenbad Kletterhalle Bowlingcenter',
+  Reisen: 'Jugendherberge Ferienwohnung Campingplatz Reisebüro',
+  'Baumarkt & Einrichtung': 'Baumarkt Möbelhaus Gartencenter',
+}
+const typeIndex = new Map(),
+  similarTypes = new Map()
+for (const [cat, types] of Object.entries(businessTypes)) {
+  for (const term of types.split(' ')) {
+    const word = foldWord(term),
+      entry = { word, term, cat }
+    typeIndex.set(word, entry)
+    if (word.length < 7) continue
+    for (const size of [word.length - 1, word.length, word.length + 1]) {
+      if (!similarTypes.has(size)) similarTypes.set(size, [])
+      similarTypes.get(size).push(entry)
+    }
+  }
+}
+// Candidates already differ in length by at most one. Accept one typo or adjacent swap.
+function oneTypo(a, b) {
+  if (a.length > b.length) return oneTypo(b, a)
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1)
+  return (
+    a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
+  )
+}
+function businessMatch(text) {
+  const parts = text.match(/\p{L}+/gu) || []
+  let guess = null,
+    ambiguous = false
+  for (let i = 0; i < parts.length; i++) {
+    const word = foldWord(parts[i])
+    if (word.length < 3 || word.length > 40) continue
+    const next = parts[i + 1] || ''
+    if (/^(str|strasse|straße|weg|platz)$/i.test(next)) continue
+    const compound = next.length >= 3 && next.length <= 20 && typeIndex.get(word + foldWord(next))
+    // Common German compounds can have a local or regional prefix.
+    const base = word.replace(
+      /^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,
+      '',
+    )
+    const exact = compound || typeIndex.get(word) || typeIndex.get(base)
+    if (exact)
+      return {
+        cat: exact.cat,
+        match: compound ? parts[i] + ' ' + next : parts[i],
+        term: exact.term,
+        exact: true,
+      }
+    if (word.length < 7) continue
+    for (const entry of similarTypes.get(word.length) || []) {
+      if (!oneTypo(word, entry.word)) continue
+      if (guess && guess.cat !== entry.cat) ambiguous = true
+      guess ??= { cat: entry.cat, match: parts[i], term: entry.term }
+    }
+  }
+  return ambiguous ? null : guess
+}
+// Energy words are broad, so they must not precede the more specific rules above "Haushalt".
+const energy = /stadtwerke|strom|energie|vattenfall/i
+const categoryRules = Object.entries(rules)
+  .filter(([cat]) => cat !== 'Gehalt' && cat !== 'Erstattungen')
+  .flatMap((rule) => (rule[0] === 'Haushalt' ? [['Wohnen', energy], rule] : [rule]))
+// Interest, dividends and cash deposits are income, not savings or withdrawals.
+const spendingOnly = new Set(['Sparen', 'Bargeld'])
+const automaticMatches = new WeakMap()
+function classifyText(r) {
+  const text = (r.name + ' ' + (r.note || '')).normalize('NFC')
+  if (r.amount > 0) {
+    for (const cat of ['Gehalt', 'Erstattungen']) {
+      const hit = rules[cat].exec(text)
+      if (hit) return { cat, match: hit[0] }
+    }
+  }
+  for (const [cat, pattern] of categoryRules) {
+    if (r.amount > 0 && spendingOnly.has(cat)) continue
+    const hit = pattern.exec(text)
+    if (hit) return { cat, match: hit[0] }
+  }
+  if (r.amount < 0) {
+    const hit =
+      businessMatch(r.name.normalize('NFC')) || businessMatch((r.note || '').normalize('NFC'))
+    if (hit) return hit
+  }
+  const station = /bahnhof/i.exec(text)
+  if (station) return { cat: 'Mobilität', match: station[0] }
+  return { cat: r.amount > 0 ? 'Einnahmen' : 'Sonstiges' }
+}
+export function learnedCategory(r, s) {
+  const shop = findShop(r, s)
+  if (shop && r.amount < 0 && s.tags['shop:' + shop.id]) return s.tags['shop:' + shop.id]
+  if (shop?.edited && r.amount < 0) return ''
+  // Do not apply a generic processor rule to unrelated payees.
+  if (
+    shop &&
+    /^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(r.name) &&
+    !findShop({ name: r.name }, s)
+  )
+    return ''
+  return s.tags[merchant(r)] || s.tags[key(r)]
+}
+export const modelThreshold = 0.85
+export function categoryInfo(r, s) {
+  if (r.transfer) return { cat: 'Umbuchung', transfer: true }
+  if (r.cat) return { cat: r.cat, manual: true }
+  const learned = learnedCategory(r, s)
+  if (learned) return { cat: learned, learned: true }
+  if (r.amount < 0) {
+    const shop = findShop(r, s)
+    if (shop) return { cat: shop.cat, match: shop.name, shop: true }
+    const code = mccCategory(r.mcc)
+    if (code) return { cat: code, match: 'MCC ' + r.mcc, mcc: true }
+  }
+  // Only cache text matches. User corrections are evaluated on every call.
+  const cached = automaticMatches.get(r)
+  let result
+  if (cached && cached.name === r.name && cached.note === r.note && cached.amount === r.amount)
+    result = cached.result
+  else {
+    result = classifyText(r)
+    automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result })
+  }
+  if (s.mlEnabled === false || !r.ml || (result.match && (!result.term || result.exact)))
+    return result
+  const { cat, score } = r.ml
+  if (
+    !Object.hasOwn(rules, cat) &&
+    !Object.hasOwn(families, cat) &&
+    !Object.hasOwn(s.labels || {}, cat)
+  )
+    return result
+  if (score >= modelThreshold) return { cat, model: true, score }
+  return score >= 0.5 ? { ...result, suggestion: cat, score } : result
+}
+export function category(r, s) {
+  return categoryInfo(r, s).cat
+}
+export function learn(s, r, cat) {
+  const shop = findShop(r, s)
+  const tag = shop && r.amount < 0 ? 'shop:' + shop.id : merchant(r)
+  if (cat && cat !== 'Umbuchung') s.tags[tag] = cat
+  else if (!cat) {
+    delete s.tags[tag]
+    delete s.tags[merchant(r)]
+  }
+}
+// Main categories can be assigned directly, with or without subcategories.
+export const families = {
+  Drogerie: ['Körperpflege'],
+  Einnahmen: ['Gehalt', 'Erstattungen'],
+  'Essen & Trinken': ['Lebensmittel', 'Restaurants'],
+  Finanzen: ['Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben'],
+  Freizeit: ['Streaming', 'Gaming', 'Veranstaltungen', 'Reisen', 'Bildung'],
+  Gesundheit: [],
+  Haustiere: [],
+  Kinder: [],
+  Lifestyle: [
+    'Shopping',
+    'Geschenke & Spenden',
+    'KI-Abos',
+    'Software',
+    'Hosting & Server',
+    'Digitale Dienste',
+  ],
+  Mobilität: [],
+  Sonstiges: [],
+  Sparen: [],
+  Versicherungen: [],
+  Wohnen: ['Haushalt', 'Baumarkt & Einrichtung', 'Kommunikation'],
+}
+// Regular payments in these categories are everyday spending or income, not likely contracts.
+export const everyday = new Set([
+  'Drogerie',
+  'Einnahmen',
+  'Essen & Trinken',
+  'Haustiere',
+  'Mobilität',
+  'Shopping',
+  'Bargeld',
+])
+// Bought often at varying amounts. Repeated equal charges there are no separate contracts.
+export const frequentShops = ['Restaurants', 'Lebensmittel', 'Körperpflege']
+// Spending that only counts as a contract when the amounts stay consistent.
+export const variableSpending = [
+  'Lebensmittel',
+  'Shopping',
+  'Restaurants',
+  'Mobilität',
+  'Körperpflege',
+  'Drogerie',
+  'Bargeld',
+]
+export function parentOf(s, name) {
+  const item = s.labels?.[name]
+  return item?.parent ?? Object.keys(families).find((k) => families[k].includes(name)) ?? ''
+}
+export function labelNames(s) {
+  return [
+    ...new Set([...Object.keys(families), ...Object.keys(rules), ...Object.keys(s.labels || {})]),
+  ]
+}
+export function changeLabel(s, old, name, meta) {
+  const names = labelNames(s)
+  if (!name || name === 'Weitere' || (name !== old && names.includes(name)))
+    throw Error('Bitte einen eindeutigen Namen wählen.')
+  if (
+    meta.parent &&
+    (!names.includes(meta.parent) ||
+      meta.parent === old ||
+      parentOf(s, meta.parent) ||
+      names.some((n) => old && parentOf(s, n) === old))
+  )
+    throw Error('Es sind zwei Ebenen möglich.')
+  if (old && old !== name) {
+    if (Object.hasOwn(rules, old) || Object.hasOwn(families, old))
+      throw Error('Standardnamen bleiben erhalten.')
+    for (const r of s.rows) if (r.cat === old) r.cat = name
+    for (const plan of Object.values(s.plans)) if (plan.cat === old) plan.cat = name
+    for (const k of Object.keys(s.tags)) if (s.tags[k] === old) s.tags[k] = name
+    for (const shop of Object.values(s.shops || {})) if (shop.cat === old) shop.cat = name
+    for (const item of Object.values(s.labels)) if (item.parent === old) item.parent = name
+    delete s.labels[old]
+  }
+  s.labels[name] = meta
+}

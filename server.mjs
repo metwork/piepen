@@ -3,6 +3,7 @@ import { historyRanges } from './shared/engine.mjs'
 import { openStore } from './server/store.mjs'
 import { access, pushService } from './server/access.mjs'
 import { banking, client, vault } from './server/bank.mjs'
+import { logError } from './server/log.mjs'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -48,7 +49,7 @@ if (FM_TOKEN || FM_KEY || EB_APP_ID || EB_KEY_FILE) {
   db = openStore(
     process.env.FM_DATA || 'data',
     FM_KEY,
-    (alerts) => push.notify(alerts).catch(() => console.warn('Push fehlgeschlagen.')),
+    (alerts) => push.notify(alerts).catch((e) => logError('Push fehlgeschlagen', e, 'warn')),
     () => trainer.queue(),
   )
   trainer = createTrainer(db)
@@ -67,25 +68,26 @@ if (FM_TOKEN || FM_KEY || EB_APP_ID || EB_KEY_FILE) {
       origin + '/callback',
       historyRange,
     )
-    const tick = () => bank.sync().catch(() => console.warn('Bankabruf nicht abgeschlossen.'))
+    const tick = () =>
+      bank.sync().catch((e) => logError('Bankabruf nicht abgeschlossen', e, 'warn'))
     tick()
     setInterval(tick, 60000).unref()
   }
   const daily = () => {
     try {
       trainer.daily()
-    } catch {
-      console.warn('Category training unavailable.')
+    } catch (e) {
+      logError('Category training unavailable', e, 'warn')
     }
     try {
       db.capture()
-    } catch {
-      console.error('Prognose konnte nicht gespeichert werden.')
+    } catch (e) {
+      logError('Prognose konnte nicht gespeichert werden', e)
     }
     try {
       if (db.version()) db.backup(true)
-    } catch {
-      console.error('Automatisches Backup fehlgeschlagen.')
+    } catch (e) {
+      logError('Automatisches Backup fehlgeschlagen', e)
     }
   }
   daily()
@@ -109,8 +111,10 @@ http
         const nonce = req.headers.cookie?.match(/(?:^|; *)fm_state=([^;]+)/)?.[1]
         await bank.finish(q.get('state'), nonce, q.get('code'))
         result = 'connected'
-        bank.sync().catch(() => {})
-      } catch {}
+        bank.sync().catch((e) => logError('Bankabruf nach Freigabe fehlgeschlagen', e, 'warn'))
+      } catch (e) {
+        logError('Bankfreigabe nicht abgeschlossen', e, 'warn')
+      }
       return res
         .writeHead(303, {
           Location: '/#' + result,
@@ -210,6 +214,7 @@ http
           try {
             return json(await bank.backfill(args.id, args.range))
           } catch (e) {
+            logError('Nachladen fehlgeschlagen', e, 'warn')
             const errors = {
               Beschäftigt: 'Ein Bankabruf läuft bereits. Bitte später erneut versuchen.',
               'Konto nicht verbunden': 'Dieses Konto ist nicht mehr verbunden.',
@@ -254,7 +259,11 @@ http
           }
         } else if (path !== '/api/status') return json({}, 404)
         return json({ ok: true })
-      } catch {
+      } catch (e) {
+        // The name comes from the URL, so only harmless characters reach the log.
+        const name = action.replace(/[^\w-]/g, '?').slice(0, 40)
+        if (accessRoute) logError('Anmeldung abgelehnt (' + name + ')', e, 'warn')
+        else logError('Anfrage ' + name + ' fehlgeschlagen', e)
         return accessRoute
           ? json({ error: 'Anmeldung oder Passkey-Prüfung fehlgeschlagen.' }, 403)
           : json({ error: 'Anfrage fehlgeschlagen. Bitte Server und Konfiguration prüfen.' }, 502)
@@ -271,7 +280,8 @@ http
           'Cache-Control': 'no-cache',
         })
         .end(data)
-    } catch {
+    } catch (e) {
+      logError('Statische Datei nicht lesbar', e)
       res.writeHead(404).end()
     }
   })

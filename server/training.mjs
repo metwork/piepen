@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import { installClassifier, needsDailyTraining } from '../shared/classifier.mjs'
 import { prepare, captureForecast } from '../shared/engine.mjs'
+import { logError } from './log.mjs'
 
 function backgroundFit({ rows, tags, labels, shops }) {
   return new Promise((resolve, reject) => {
@@ -53,7 +54,10 @@ export function createTrainer(db, fit = backgroundFit) {
   }
   function queue() {
     clearTimeout(timer)
-    timer = setTimeout(() => train().catch(() => console.warn('Category training failed.')), 800)
+    timer = setTimeout(
+      () => train().catch((e) => logError('Category training failed', e, 'warn')),
+      800,
+    )
     timer.unref()
   }
   function daily() {

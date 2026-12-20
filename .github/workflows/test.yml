@@ -19,7 +19,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run format:check
+      # The runner image includes Firefox, so the UI tests must not be skipped here.
       - run: npm test
+        env:
+          PIEPEN_UI_TESTS: required
       - name: Check that Piepen.html is up to date
         run: |
           npm run build

@@ -153,3 +153,18 @@ test(
     assert.equal((await post('state', {}, three)).status, 401)
   },
 )
+
+test('Error log keeps the cause but never quotes parsed input', async () => {
+  const { describe } = await import('../server/log.mjs')
+  let parse
+  try {
+    JSON.parse('{"iban":"DE00 1234"')
+  } catch (e) {
+    parse = e
+  }
+  assert.equal(describe(parse), 'SyntaxError')
+  const fetchError = Object.assign(Error('fetch failed'), { cause: { code: 'ECONNRESET' } })
+  assert.equal(describe(fetchError), 'Error: ECONNRESET: fetch failed')
+  assert.equal(describe(Error('Enable Banking HTTP 429')), 'Error: Enable Banking HTTP 429')
+  assert.equal(describe('text'), 'string')
+})

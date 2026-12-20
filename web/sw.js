@@ -1,4 +1,4 @@
-const cache = 'piepen-v45'
+const cache = 'piepen-v46'
 const files = [
   './',
   './index.html',
@@ -20,6 +20,13 @@ const files = [
   './ui/sync.mjs',
   './ui/transactions.mjs',
   './shared/engine.mjs',
+  './shared/categories.mjs',
+  './shared/contracts.mjs',
+  './shared/dates.mjs',
+  './shared/forecast.mjs',
+  './shared/ledger.mjs',
+  './shared/migrations.mjs',
+  './shared/rows.mjs',
   './shared/classifier.mjs',
   './logos.mjs',
   './shared/merchants.mjs',

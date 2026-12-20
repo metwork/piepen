@@ -1,0 +1,420 @@
+// Balance forecasts, available income and statistics derived from contracts.
+import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
+import { category, parentOf } from './categories.mjs'
+import {
+  archiveFor,
+  contracts,
+  incomePeriod,
+  partnerName,
+  paymentStart,
+  purpose,
+} from './contracts.mjs'
+import { prepare } from './ledger.mjs'
+
+function dailyProfile(s, today, recent, fixed, days, active) {
+  const groups = new Map(),
+    weeks = Array(Math.ceil(days / 7)).fill(0)
+  const spend = recent.filter((r) => r.amount < 0 && !fixed.has(r))
+  for (const r of spend) weeks[Math.floor(distance(today, r.date) / 7)] -= r.amount
+  const sorted = weeks.slice(0, Math.floor(days / 7)).sort((a, b) => a - b)
+  const median = sorted[Math.floor(sorted.length / 2)]
+  const nonzero = sorted.filter((v) => v > 0)
+  const typical = median || (nonzero.length >= 3 ? nonzero[Math.floor(nonzero.length / 2)] : 0)
+  const cap = sorted.length >= 4 && typical > 0 ? typical * 2 : Infinity
+  const weight = (i) => (days < 42 ? 1 : Math.pow(0.5, i / 45))
+  const history = Array.from({ length: days }, (_, i) => day(today, -i))
+  const salary = active.filter((c) => c.amount > 0 && category(c, s) === 'Gehalt')
+  const paydays = salary.flatMap((c) =>
+    c.rows.map((r) => r.date).filter((d) => distance(today, d) < 97),
+  )
+  const limit = day(today, 374)
+  for (const c of salary)
+    for (
+      let d = c.nominal;
+      d <= limit && (!c.end || day(d, c.shift) <= c.end);
+      d = month(d, c.interval, c.dom)
+    )
+      paydays.push(day(d, c.shift))
+  const afterPay = (d) => paydays.some((p) => d >= p && distance(d, p) < 7)
+  const phase = salary.some((c) => c.rows.length >= 3) && days >= 56
+  const weekday = (d) => new Date(d).getUTCDay()
+  let total = 0,
+    paid = 0
+  const exposure = Array(7).fill(0)
+  for (const [i, d] of history.entries()) {
+    total += weight(i)
+    exposure[weekday(d)] += weight(i)
+    if (phase && afterPay(d)) paid += weight(i)
+  }
+  const archive = archiveFor(s, today)
+    .filter((a) => distance(today, a.date) > 1)
+    .slice(-35)
+  const observed = new Set(archive.map((a) => day(a.date, 1)))
+  for (const r of spend) {
+    const name = category(r, s)
+    if (!groups.has(name))
+      groups.set(name, {
+        name,
+        dates: new Set(),
+        week: Array(7).fill(0),
+        paid: 0,
+        actual: 0,
+        total: 0,
+      })
+    const g = groups.get(name),
+      age = distance(today, r.date)
+    const amount = -r.amount * Math.min(1, cap / weeks[Math.floor(age / 7)])
+    const w = amount * weight(age)
+    g.dates.add(r.date)
+    g.total += w
+    g.week[weekday(r.date)] += w
+    if (phase && afterPay(r.date)) g.paid += w
+    if (observed.has(r.date)) g.actual += amount
+  }
+  for (const g of groups.values()) {
+    const dates = [...g.dates].sort().reverse()
+    const expected = archive.reduce(
+      (v, a) => v + (Object.hasOwn(a.costs, g.name) ? a.costs[g.name] : 0),
+      0,
+    )
+    const factor =
+      observed.size >= 21 && expected && dates.length >= 4
+        ? Math.max(0.8, Math.min(1.2, 1 + 0.35 * (g.actual / expected - 1)))
+        : 1
+    g.base = (g.total / total) * factor
+    g.period =
+      dates.length >= 4 &&
+      [7, 14].find((n) =>
+        dates.slice(0, 3).every((d, i) => Math.abs(distance(d, dates[i + 1]) - n) <= 1),
+      )
+    g.last = dates[0]
+    if (g.period && distance(today, g.last) > g.period + 2) g.period = 0
+    g.pattern = days >= 28 && dates.length >= 4 && dates.length < days * 0.8
+    // Smooth sparse weekday samples toward the average, then normalize across the week.
+    const rates = g.week.map((v, i) => (v + (2 * g.total) / total) / (exposure[i] + 2))
+    g.rates = rates.map((v) => (v * 7) / rates.reduce((a, b) => a + b, 0))
+  }
+  const mean = sorted.reduce((a, b) => a + Math.min(b, cap), 0) / (sorted.length || 1)
+  const deviation = Math.sqrt(
+    sorted.reduce((v, w) => v + (Math.min(w, cap) - mean) ** 2, 0) / (sorted.length || 1),
+  )
+  const spread = sorted.length < 4 || !mean ? 0.45 : Math.min(0.6, Math.max(0.15, deviation / mean))
+  function costs(date) {
+    const items = []
+    for (const g of groups.values()) {
+      let value = g.base
+      if (g.period) value *= distance(date, g.last) % g.period === 0 ? g.period : 0
+      else if (g.pattern) {
+        value *= g.rates[weekday(date)]
+        if (paid && paid < total) {
+          const share = paid / total
+          const bias = Math.max(-0.15, Math.min(0.15, 0.4 * (g.paid / g.total - share)))
+          value *= afterPay(date) ? 1 + bias / share : 1 - bias / (1 - share)
+        }
+      }
+      if (value > 0) items.push({ name: g.name, value })
+    }
+    return items
+  }
+  return { costs, spread }
+}
+export function paymentContracts(s, today, start = paymentStart(s, today)) {
+  return contracts(s, today, { includeEnded: true, includeToday: true, retainFrom: start })
+}
+export function paymentKey(c, date = c.next) {
+  return JSON.stringify([c.id, date])
+}
+export function setPaymentExcluded(s, c, excluded) {
+  const keys = new Set(s.excludedPayments || [])
+  if (excluded) keys.add(paymentKey(c))
+  else keys.delete(paymentKey(c))
+  s.excludedPayments = [...keys]
+}
+// Expand each series without modifying the contract objects used by the editor.
+export function payments(s, today, end, series = paymentContracts(s, today)) {
+  const excluded = new Set(s.excludedPayments || [])
+  const events = []
+  for (const c of series) {
+    let { next, nominal } = c
+    while (next && next <= end && (!c.end || next <= c.end)) {
+      const following = month(nominal, c.interval, c.dom)
+      // Manual due dates are anchored to the plan. A late posting settles the
+      // occurrence until the next early-payment window opens.
+      const paid =
+        s.plans?.[c.id]?.source &&
+        c.rows.some((r) => r.date >= day(next, -4) && r.date < day(following, -4))
+      if (!paid)
+        events.push({
+          ...c,
+          nominal,
+          next,
+          date: next,
+          salary: c.amount > 0 && category(c, s) === 'Gehalt',
+          overdue: next < today,
+          excluded: excluded.has(paymentKey(c, next)),
+        })
+      nominal = following
+      next = dueDate(nominal, c.shift, c.direction)
+    }
+  }
+  return events.sort((a, b) => a.date.localeCompare(b.date))
+}
+export function pendingRows(s) {
+  return (s.accounts || [])
+    .flatMap((a) => a.pending || [])
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+// Reserve each occurrence at most once, even for parallel equal subscriptions.
+export function scheduledPayments(s, today, end, series = paymentContracts(s, today)) {
+  const events = payments(s, today, end, series)
+  const matched = new Set()
+  const pending = []
+  for (const r of pendingRows(s)) {
+    const date = r.date < today ? today : r.date
+    if (date > end) continue
+    const name = partnerName(r, s)
+    const match = events
+      .filter((e) => {
+        if (
+          matched.has(e) ||
+          e.account !== r.account ||
+          e.amount !== r.amount ||
+          Math.abs(distance(date, e.date)) > 4
+        )
+          return false
+        const source = e.rows[0] || s.plans?.[e.id]?.source || e
+        return (
+          name &&
+          r.name !== 'Bankbuchung' &&
+          name === partnerName(source, s) &&
+          (!purpose(source) || !purpose(r) || purpose(source) === purpose(r))
+        )
+      })
+      .sort((a, b) => Math.abs(distance(date, a.date)) - Math.abs(distance(date, b.date)))[0]
+    if (match) matched.add(match)
+    pending.push({
+      ...r,
+      date,
+      originalDate: r.date,
+      matchedContract: match?.id,
+      cat: match?.cat || category(r, s),
+    })
+  }
+  return [...events.filter((e) => !matched.has(e)), ...pending].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  )
+}
+export function forecast(s, today, n, mode = 'real', startOfPeriod = paymentStart(s, today)) {
+  // Keep historical contract charges out of estimated daily spending even after cancellation.
+  const series = paymentContracts(s, today, startOfPeriod)
+  const schedule = new Map()
+  const included = new Set(
+    (s.accounts || [])
+      .filter((a) => ['ITAV', 'CLAV', 'XPCD'].includes(a.balanceType))
+      .map((a) => a.id),
+  )
+  for (const event of scheduledPayments(s, today, day(today, n), series)) {
+    // Available/expected balances may already include holds.
+    if (event.pending && included.has(event.account)) continue
+    if (event.excluded) continue
+    const bucket = event.date <= today ? day(today, 1) : event.date
+    if (!schedule.has(bucket)) schedule.set(bucket, [])
+    schedule.get(bucket).push(event)
+  }
+  const active = series.filter((c) => c.next)
+  const fixed = new Set(series.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end)))
+  const start = day(today, -89)
+  const recent = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= today)
+  const first = recent.reduce((a, r) => (r.date < a ? r.date : a), today)
+  const days = Math.max(1, 1 + distance(today, first))
+  const { costs, spread } =
+    mode === 'fixed' ? { spread: 0 } : dailyProfile(s, today, recent, fixed, days, active)
+  let balance = s.balance,
+    low = balance,
+    high = balance,
+    total = 0
+  const points = []
+  for (let i = 1; i <= n; i++) {
+    const date = day(today, i)
+    // The first projected balance includes unpaid amounts already due.
+    const events = schedule.get(date) || []
+    const items = mode === 'fixed' ? [] : costs(date)
+    const estimates = items
+      .map(({ name, value }) => ({
+        name,
+        amount: -Math.round(value * (mode === 'safe' ? 1 + spread : 1)),
+      }))
+      .filter((r) => r.amount)
+    const variable = sum(estimates),
+      known = sum(events)
+    total += variable
+    balance += known + variable
+    low += known - items.reduce((v, r) => v + Math.round(r.value * (1 + spread)), 0)
+    high += known - items.reduce((v, r) => v + Math.round(r.value * (1 - spread)), 0)
+    points.push({ date, balance, events, estimates, variable, low, high })
+  }
+  return { points, daily: Math.round(total / n), days, spread }
+}
+export function captureForecast(s, today) {
+  const archive = archiveFor(s, today)
+  const { points } = forecast(s, today, 90)
+  const costs = Object.fromEntries(points[0].estimates.map((r) => [r.name, -r.amount]))
+  const ids = JSON.stringify(s.accounts.map((a) => a.id).sort())
+  const due = contracts(s, today)
+    .filter((c) => c.nominal === points[0].date)
+    .map((c) => c.id)
+  const balances = Object.fromEntries([1, 7, 30, 60, 90].map((n) => [n, points[n - 1].balance]))
+  s.archive = [...archive, { date: today, ids, costs, due, balances }]
+}
+export function accuracy(s, today) {
+  const archive = archiveFor(s, today)
+  return [1, 7, 30, 60, 90].flatMap((n) => {
+    const a = archive.find((a) => a.date === day(today, -n))
+    return a ? [{ n, estimate: a.balances[n], error: s.balance - a.balances[n] }] : []
+  })
+}
+export function available(s, today) {
+  const period = incomePeriod(s, today)
+  if (!period) return null
+  const { start, date } = period
+  const booked = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= today)
+  const income = sum(booked.filter((r) => r.amount > 0))
+  const spent = 0 - sum(booked.filter((r) => r.amount < 0))
+  const days = Math.max(0, distance(date, today))
+  const scheduled = scheduledPayments(s, today, day(date, -1), paymentContracts(s, today, start))
+  const expected = scheduled.filter((r) => !r.excluded)
+  const excluded = scheduled.filter((r) => r.excluded)
+  const incoming = sum(expected.filter((r) => r.amount > 0))
+  const fixed = 0 - sum(expected.filter((r) => r.amount < 0))
+
+  return {
+    start,
+    date,
+    days,
+    income,
+    spent,
+    expected,
+    incoming,
+    fixed,
+    booked,
+    excluded,
+    free: income + incoming - spent - fixed,
+  }
+}
+export function review(s, today) {
+  const cutoff = day(today, -30)
+  const recent = s.rows.filter((r) => r.date > cutoff && r.date <= today)
+  const spending = recent.filter((r) => !r.transfer && r.amount < 0)
+  const open = spending.filter((r) => category(r, s) === 'Sonstiges')
+  const result = { count: spending.length, open, comparison: null }
+  const history = s.rows.filter((r) => r.date <= cutoff).map((r) => ({ ...r }))
+  if (!history.some((r) => r.date <= day(cutoff, -29))) return result
+  const past = prepare({
+    ...s,
+    accounts: s.accounts.map((a) => ({ ...a, pending: [] })),
+    rows: history,
+  })
+  past.balance = s.balance - sum(recent)
+  const { points, days } = forecast(past, cutoff, 30)
+  if (days < 30) return result
+  const due = points.slice(0, -4).flatMap((p) => p.events.map((c) => ({ ...c, date: p.date })))
+  const matched = new Set()
+  let amountError = 0
+  for (const event of due) {
+    const hit = recent
+      .filter(
+        (r) =>
+          !matched.has(r) &&
+          !r.transfer &&
+          (r.contractId
+            ? r.contractId === event.id
+            : r.account === event.account &&
+              Math.sign(r.amount) === Math.sign(event.amount) &&
+              partnerName(r, s) === partnerName(event.rows[0] || event, s)) &&
+          Math.abs(Date.parse(event.date) - Date.parse(r.date)) <= 4 * dayMs,
+      )
+      .sort((a, b) => Math.abs(a.amount - event.amount) - Math.abs(b.amount - event.amount))[0]
+    if (hit) {
+      matched.add(hit)
+      amountError += Math.abs(hit.amount - event.amount)
+    }
+  }
+  result.comparison = {
+    estimate: points.at(-1).balance,
+    due: due.length,
+    hits: matched.size,
+    amountError,
+    days,
+  }
+  return result
+}
+export function expenseGroups(s, today, n) {
+  const start = day(today, -n),
+    groups = new Map()
+  for (const r of s.rows) {
+    if (r.transfer || r.amount >= 0 || r.date <= start || r.date > today) continue
+    const cat = category(r, s),
+      name = parentOf(s, cat) || cat
+    if (!groups.has(name)) groups.set(name, { name, amount: 0, rows: [] })
+    const group = groups.get(name)
+    group.rows.push(r)
+    group.amount -= r.amount
+  }
+  const list = [...groups.values()].sort(
+    (a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'de'),
+  )
+  if (list.length > 5) {
+    const rest = list.splice(4)
+    list.push({ name: 'Weitere', amount: sum(rest), rows: rest.flatMap((g) => g.rows) })
+  }
+  return list
+}
+export function coverage(balance, points) {
+  const low = points.reduce((min, p) => (p.balance < min.balance ? p : min), { balance })
+  return { low, first: balance < 0 ? { balance } : points.find((p) => p.balance < 0) }
+}
+export function monthlyGroups(rows, active, start, end) {
+  const fixed = new Set(active.flatMap((c) => c.rows))
+  const groups = [[], [], [], []]
+  for (const r of rows) {
+    if (r.date < start || r.date > end) continue
+    groups[r.transfer ? 3 : r.amount > 0 ? 0 : fixed.has(r) ? 1 : 2].push(r)
+  }
+  return groups
+}
+// Recurring income that is still due between today and the given day.
+export function expectedIncome(active, today, end) {
+  return active.filter((c) => c.amount > 0 && c.next && c.next >= today && c.next <= end)
+}
+export function statementGroups(s, active, posted, expected, excluded) {
+  const fixed = new Map(
+    active.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end).map((r) => [r, c])),
+  )
+  const groups = [
+    'Einnahmen',
+    'Verträge',
+    'Sparen & Anlegen',
+    'Sonstige Ausgaben',
+    'Nicht berücksichtigt',
+  ].map((name) => ({ name, booked: [], pending: [], expected: [] }))
+  for (const r of posted) {
+    const c = fixed.get(r)
+    const index = r.transfer
+      ? 4
+      : r.amount > 0
+        ? 0
+        : category(r, s) === 'Sparen' || c?.cat === 'Sparen'
+          ? 2
+          : c
+            ? 1
+            : 3
+    groups[index].booked.push(r)
+  }
+  for (const r of expected) {
+    const index =
+      r.amount > 0 ? 0 : r.cat === 'Sparen' ? 2 : r.pending && !r.matchedContract ? 3 : 1
+    groups[index][r.pending ? 'pending' : 'expected'].push(r)
+  }
+  groups[4].expected.push(...excluded)
+  return groups
+}

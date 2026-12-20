@@ -1,0 +1,154 @@
+// Normalizes stored data and detects internal transfers between own accounts.
+import { dayMs } from './dates.mjs'
+import { key } from './rows.mjs'
+import { mergeLabels, migrateLabels } from './migrations.mjs'
+
+function personKey(name) {
+  const words =
+    String(name || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .match(/\p{L}+/gu) || []
+  return words.length >= 2 &&
+    !words.some((w) =>
+      [
+        'bank',
+        'gmbh',
+        'ag',
+        'paypal',
+        'visa',
+        'se',
+        'revolut',
+        'top',
+        'transfer',
+        'umbuchung',
+      ].includes(w),
+    )
+    ? words.sort().join(' ')
+    : ''
+}
+export function ownerEvidence(s) {
+  const names = new Set((s.ownerNames || []).map(personKey).filter(Boolean))
+  const ids = new Map()
+  for (const a of s.accounts || []) if (a.own) ids.set(a.own, a.id)
+  for (const r of s.rows) if (r.own) ids.set(r.own, r.account)
+  const linked = (r) => r.peer && ids.has(r.peer) && ids.get(r.peer) !== r.account
+  for (const r of s.rows)
+    if (linked(r) && !r.noTransfer && personKey(r.name)) names.add(personKey(r.name))
+  const matches = (r) => !r.noTransfer && (linked(r) || names.has(personKey(r.name)))
+  return { matches, names }
+}
+export function prepare(s) {
+  s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
+  s.balance = s.accounts.reduce((v, a) => v + a.balance, 0)
+  Object.setPrototypeOf(s.tags, null)
+  for (const a of s.accounts)
+    a.kind = ['Tagesgeld', 'Sparkonto'].includes(a.kind) ? 'Sparkonto' : 'Girokonto'
+  s.labels ??= {}
+  Object.setPrototypeOf(s.labels, null)
+  s.plans ??= {}
+  migrateLabels(s)
+  mergeLabels(s)
+  const pos = new Map()
+  for (const r of s.rows) {
+    r.account ??= 'main'
+    r.transfer = r.cat === 'Umbuchung'
+    if (r.amount > 0 && !r.noTransfer) {
+      if (!pos.has(r.amount)) pos.set(r.amount, [])
+      pos.get(r.amount).push(r)
+    }
+  }
+  const owner = ownerEvidence(s)
+  const possible = [],
+    pairs = [],
+    seen = new Set()
+  for (const r of s.rows) {
+    if (r.amount >= 0 || r.noTransfer) continue
+    for (const p of pos.get(-r.amount) || []) {
+      if (p.account === r.account) continue
+      const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs
+      if (gap > 4) continue
+      if (!r.transfer && !p.transfer) possible.push({ r, p, gap })
+      const linked = (r.peer && r.peer === p.own) || (p.peer && p.peer === r.own)
+      const hint =
+        (/\brevolut\b/i.test(r.name) &&
+          /top[ -]?up/i.test(p.name) &&
+          s.accounts.some((a) => a.id === p.account && /revolut/i.test(a.name))) ||
+        /umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test(
+          [r.name, r.note, p.name, p.note].join(' '),
+        )
+      if (
+        linked ||
+        (owner.matches(r) && owner.matches(p)) ||
+        hint ||
+        r.transfer ||
+        p.transfer ||
+        (key(r) === key(p) && gap === 0)
+      )
+        pairs.push({
+          r,
+          p,
+          score: (r.transfer && p.transfer ? 40 : linked ? 20 : hint ? 10 : 5) - gap,
+        })
+    }
+  }
+  for (const { r, p } of pairs.sort((a, b) => b.score - a.score)) {
+    if (seen.has(p) || seen.has(r)) continue
+    p.transfer = r.transfer = true
+    seen.add(p)
+    seen.add(r)
+    // Only selected transfer pairs supply aliases. Never infer ownership from a surname alone.
+    const name = personKey(r.name)
+    if (name && name === personKey(p.name)) owner.names.add(name)
+    if ((r.peer && r.peer === p.own) || (p.peer && p.peer === r.own)) {
+      for (const item of [r, p]) if (personKey(item.name)) owner.names.add(personKey(item.name))
+    }
+  }
+  Object.defineProperty(s, 'ownerMatch', { configurable: true, value: owner.matches })
+  // Derived references stay out of JSON and backups.
+  Object.defineProperty(s, 'possible', {
+    configurable: true,
+    value: possible
+      .filter(({ r, p }) => !seen.has(r) && !seen.has(p))
+      .sort((a, b) => a.gap - b.gap),
+  })
+  return s
+}
+export function applyBank(s, accounts) {
+  for (const a of accounts) {
+    const old = s.accounts.find((x) => x.id === a.id)
+    if (old?.updated === a.updated && old) continue
+    const prior = new Map(s.rows.filter((r) => r.account === a.id).map((r) => [r.bankId, r]))
+    const { rows, ...meta } = a
+    if (old) Object.assign(old, meta, { name: old.name, kind: old.kind })
+    else s.accounts.push(meta)
+    s.rows = s.rows.filter((r) => r.account !== a.id)
+    for (const r of rows) {
+      const prev = prior.get(r.bankId)
+      s.rows.push({
+        ...r,
+        account: a.id,
+        cat: prev?.cat,
+        noTransfer: prev?.noTransfer,
+        noTraining: prev?.noTraining,
+        memo: prev?.memo,
+        contractId: prev?.contractId,
+        ml: prev?.ml,
+      })
+    }
+  }
+  return prepare(s)
+}
+export function projected(s, id = '') {
+  if (!id) return s
+  const account = s.accounts.find((a) => a.id === id)
+  if (!account) return s
+  return {
+    ...s,
+    accounts: [account],
+    ownerMatch: s.ownerMatch,
+    balance: account.balance,
+    rows: s.rows.filter((r) => r.account === id),
+  }
+}

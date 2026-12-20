@@ -1,0 +1,318 @@
+// Real clicks in headless Firefox through WebDriver BiDi. Pages, dialogs and the
+// category picker broke in Firefox before while every unit test still passed.
+// Skipped when no Firefox is installed, unless PIEPEN_UI_TESTS=required.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn, execFileSync } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const firefox = [
+  process.env.FIREFOX,
+  'C:/Program Files/Mozilla Firefox/firefox.exe',
+  '/usr/bin/firefox',
+  '/Applications/Firefox.app/Contents/MacOS/firefox',
+].find((path) => path && existsSync(path))
+const required = process.env.PIEPEN_UI_TESTS === 'required'
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// Names the step that hangs instead of waiting for the overall test timeout.
+function within(promise, label, ms = 20000) {
+  let timer
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Error('Timed out: ' + label)), ms)
+  })
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer))
+}
+
+function stop(child) {
+  if (child.exitCode !== null) return
+  if (process.platform === 'win32')
+    try {
+      execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+    } catch {}
+  else child.kill('SIGKILL')
+}
+
+function output(child, pattern) {
+  const found = new Promise((resolve, reject) => {
+    let text = ''
+    const read = (chunk) => {
+      text += chunk
+      const match = pattern.exec(text)
+      if (match) resolve(match)
+    }
+    child.stdout.on('data', read)
+    child.stderr.on('data', read)
+    child.once('exit', () => reject(Error('Process ended early:\n' + text.slice(-2000))))
+  })
+  return within(found, 'output ' + pattern)
+}
+
+// Headless Firefox on Windows sometimes never answers the first command, so a
+// stuck start is retried with a fresh process and profile.
+class BrowserUnavailable extends Error {}
+const prefs = [
+  'browser.shell.checkDefaultBrowser", false',
+  'datareporting.policy.dataSubmissionEnabled", false',
+  'toolkit.telemetry.reportingpolicy.firstRun", false',
+  'app.update.disabledForTesting", true',
+]
+async function launch(t) {
+  for (let attempt = 1; ; attempt++) {
+    const profile = mkdtempSync(join(tmpdir(), 'piepen-firefox-'))
+    writeFileSync(join(profile, 'user.js'), prefs.map((p) => 'user_pref("' + p + ');\n').join(''))
+    const fox = spawn(
+      firefox,
+      [
+        '--headless',
+        '--no-remote',
+        '--profile',
+        profile,
+        '--remote-debugging-port',
+        '0',
+        'about:blank',
+      ],
+      { windowsHide: true, env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' } },
+    )
+    t.after(async () => {
+      stop(fox)
+      for (let i = 0; i < 20; i++)
+        try {
+          rmSync(profile, { recursive: true, force: true })
+          break
+        } catch {
+          await sleep(250)
+        }
+    })
+    const [, address] = await output(fox, /WebDriver BiDi listening on (ws:\/\/\S+)\s/)
+    const socket = new WebSocket(address + '/session')
+    await within(once(socket, 'open'), 'WebSocket')
+    t.after(() => socket.close())
+    let id = 0
+    const pending = new Map(),
+      errors = []
+    socket.onmessage = (event) => {
+      const message = JSON.parse(event.data)
+      if (message.method === 'log.entryAdded' && message.params.level === 'error')
+        errors.push(message.params.text)
+      if (!message.id || !pending.has(message.id)) return
+      const [resolve, reject] = pending.get(message.id)
+      pending.delete(message.id)
+      if (message.type === 'error') reject(Error(message.error + ': ' + message.message))
+      else resolve(message.result)
+    }
+    const send = (method, params, ms) =>
+      within(
+        new Promise((resolve, reject) => {
+          pending.set(++id, [resolve, reject])
+          socket.send(JSON.stringify({ id, method, params }))
+        }),
+        method,
+        ms,
+      )
+    try {
+      await send('session.new', { capabilities: {} }, 8000)
+      return { send, errors }
+    } catch (error) {
+      socket.close()
+      stop(fox)
+      if (attempt === 3) throw new BrowserUnavailable(error.message)
+      await sleep(3000)
+    }
+  }
+}
+
+async function browser(t) {
+  const port = 55190 + Math.floor(Math.random() * 400)
+  const server = spawn(process.execPath, ['server.mjs'], {
+    env: {
+      ...process.env,
+      FM_ORIGIN: 'http://localhost:' + port,
+      FM_PORT: String(port),
+      FM_BIND: '127.0.0.1',
+      FM_KEY: '',
+      FM_TOKEN: '',
+      EB_APP_ID: '',
+      EB_KEY_FILE: '',
+    },
+    windowsHide: true,
+  })
+  t.after(() => stop(server))
+  await output(server, /localhost:\d+\s/)
+
+  const { send, errors } = await launch(t)
+  await send('session.subscribe', { events: ['log.entryAdded'] })
+  const context = (await send('browsingContext.getTree', {})).contexts[0].context
+  await send('browsingContext.setViewport', { context, viewport: { width: 1000, height: 900 } })
+
+  // Runs an async function body in the page and returns its JSON result.
+  const page = async (body) => {
+    const result = await send('script.evaluate', {
+      expression: '(async () => JSON.stringify(await (async () => {' + body + '})()))()',
+      target: { context },
+      awaitPromise: true,
+    })
+    if (result.type === 'exception') throw Error(result.exceptionDetails.text)
+    return JSON.parse(result.result.value ?? 'null')
+  }
+  const settle = () => page('await new Promise((r) => setTimeout(r, 300))')
+  const pointer = async (x, y) => {
+    await send('input.performActions', {
+      context,
+      actions: [
+        {
+          type: 'pointer',
+          id: 'mouse',
+          parameters: { pointerType: 'mouse' },
+          actions: [
+            { type: 'pointerMove', x, y },
+            { type: 'pointerDown', button: 0 },
+            { type: 'pointerUp', button: 0 },
+          ],
+        },
+      ],
+    })
+    await settle()
+  }
+  const click = async (selector) => {
+    const box = await page(
+      'const el = document.querySelector(' +
+        JSON.stringify(selector) +
+        ');' +
+        'if (!el) return null; el.scrollIntoView({ block: "nearest" });' +
+        'await new Promise((r) => setTimeout(r, 200)); const b = el.getBoundingClientRect();' +
+        'return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]',
+    )
+    assert.ok(box, 'Element not found: ' + selector)
+    await pointer(...box)
+  }
+  const keys = async (text) => {
+    await send('input.performActions', {
+      context,
+      actions: [
+        {
+          type: 'key',
+          id: 'keyboard',
+          actions: [...text].flatMap((value) => [
+            { type: 'keyDown', value },
+            { type: 'keyUp', value },
+          ]),
+        },
+      ],
+    })
+    await settle()
+  }
+  const open = async (hash) => {
+    await send('browsingContext.navigate', {
+      context,
+      url: 'http://localhost:' + port + '/#' + hash,
+      wait: 'complete',
+    })
+    await page(
+      'for (let i = 0; i < 100 && !document.querySelector("main")?.children.length; i++)' +
+        ' await new Promise((r) => setTimeout(r, 50))',
+    )
+  }
+  return { page, click, pointer, keys, open, errors }
+}
+
+test(
+  'Firefox: pages, dialogs and the category picker work with real clicks',
+  { skip: !firefox && !required && 'Firefox not installed', timeout: 90000 },
+  async (t) => {
+    assert.ok(firefox, 'Firefox is required for the UI tests')
+    let session
+    try {
+      session = await browser(t)
+    } catch (error) {
+      // Only CI must run these tests. Locally a stuck browser is no app failure.
+      if (!(error instanceof BrowserUnavailable) || required) throw error
+      return t.skip('Firefox did not start: ' + error.message)
+    }
+    const { page, click, pointer, keys, open, errors } = session
+    const mainDialog = 'dialog:not(.catPicker)'
+
+    await t.test('every page renders', async () => {
+      for (const name of [
+        'übersicht',
+        'buchungen',
+        'verträge',
+        'analysen',
+        'statistik',
+        'prognose',
+        'konten',
+        'kalender',
+      ]) {
+        await open(encodeURI(name))
+        const state = await page(
+          'const { app } = await import("/ui/state.mjs");' +
+            'return { page: app.page.toLowerCase(), text: document.querySelector("main").innerText.length,' +
+            ' selected: document.querySelector("nav [aria-current=page]")?.innerText.trim() }',
+        )
+        assert.equal(state.page, name)
+        assert.ok(state.text > 20, name + ' is empty')
+        assert.ok(state.selected, name + ' has no selected tab')
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    await t.test('a transaction dialog opens and closes on a backdrop click', async () => {
+      await open('buchungen')
+      await click('main [data-act^="edit-"]')
+      assert.equal(
+        await page('return document.querySelector(' + JSON.stringify(mainDialog) + ').open'),
+        true,
+      )
+      // Firefox does not open a select if its mousedown is cancelled.
+      await page(
+        'window.pressed = 0; document.querySelector("[name=assignment]")' +
+          '.addEventListener("mousedown", (e) => { if (!e.defaultPrevented) window.pressed++ })',
+      )
+      // Escape would close the whole dialog. A second click closes the open list.
+      await click('[name=assignment]')
+      await click('[name=assignment]')
+      assert.equal(await page('return window.pressed'), 2)
+      assert.equal(
+        await page('return document.querySelector(' + JSON.stringify(mainDialog) + ').open'),
+        true,
+      )
+      await pointer(10, 10)
+      assert.equal(
+        await page('return document.querySelector(' + JSON.stringify(mainDialog) + ').open'),
+        false,
+      )
+    })
+
+    await t.test('the category picker searches, selects and saves', async () => {
+      await open('buchungen')
+      const index = await page(
+        'const button = document.querySelector("main [data-act^=edit-]");' +
+          'return Number(button.dataset.act.slice(5))',
+      )
+      await click('main [data-act="edit-' + index + '"]')
+      await click('.txCategory .catPick button')
+      assert.equal(await page('return document.querySelector(".catPicker").open'), true)
+      await keys('restaurants\uE007')
+      const chosen = await page(
+        'return { picker: document.querySelector(".catPicker").open,' +
+          ' value: document.querySelector("#cat").value,' +
+          ' label: document.querySelector(".txCategory .catPick button").innerText }',
+      )
+      assert.deepEqual([chosen.picker, chosen.value], [false, 'Restaurants'])
+      assert.match(chosen.label, /Restaurants/)
+      await click(mainDialog + ' form > .primary')
+      const saved = await page(
+        'const { app } = await import("/ui/state.mjs");' +
+          'return { cat: app.data.rows[' +
+          index +
+          '].cat, open: document.querySelector(' +
+          JSON.stringify(mainDialog) +
+          ').open }',
+      )
+      assert.deepEqual(saved, { cat: 'Restaurants', open: false })
+      assert.deepEqual(errors, [])
+    })
+  },
+)

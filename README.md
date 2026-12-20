@@ -43,12 +43,12 @@ npm run format
 npm run build
 ```
 
-`npm run build` regenerates `Piepen.html`. Run it after frontend changes. GitHub Actions checks formatting, tests, the build and the Docker container.
+`npm run build` regenerates `Piepen.html`. Run it after frontend changes. `test/ui.test.mjs` clicks through the app in headless Firefox and is skipped when Firefox is not installed. Set `FIREFOX` to its path if it is not found. GitHub Actions checks formatting, tests, the build and the Docker container.
 
 | Path | Contents |
 | --- | --- |
 | `server.mjs`, `server/` | HTTP server, sign-in, bank access, storage and training |
-| `shared/` | Calculations and categorization for browser and server |
+| `shared/` | Calculations and categorization for browser and server. `engine.mjs` re-exports the topic modules. |
 | `web/` | Frontend, with views and dialogs in `web/ui/` |
 | `scripts/` | Setup, restore and build commands |
 | `test/` | Automated tests |
