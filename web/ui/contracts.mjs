@@ -1,3 +1,4 @@
+import { duplicateContracts, decidePair, missingDebits } from '../../shared/forecast.mjs'
 import { special } from '../../shared/engine.mjs'
 import {
   category,
@@ -75,7 +76,173 @@ export const contractFilters = {
   increase: 'Preiserhöhungen',
   cancelled: 'Gekündigt',
 }
+const fullDate = (value) => date(value, { dateStyle: 'medium' })
+function seriesLabel(c) {
+  return esc(account(c.account).name) + ' · ' + periods[c.interval] + ' · ' + fullDate(c.next)
+}
+function alerts() {
+  const pairs = app.contractPairs
+    .map(([a, b], i) =>
+      btn(
+        'compare-' + i,
+        '<span><strong>' +
+          esc(a.name) +
+          '</strong><small>' +
+          seriesLabel(a) +
+          '</small><small>' +
+          seriesLabel(b) +
+          '</small></span><b>' +
+          fmt(a.amount) +
+          '</b>' +
+          icon('right'),
+        'row',
+      ),
+    )
+    .join('')
+  const missed = app.missing
+    .map((c, i) =>
+      btn(
+        'missed-' + i,
+        '<span><strong>' +
+          esc(c.name) +
+          '</strong><small>' +
+          esc(account(c.account).name) +
+          ' · erwartet am ' +
+          fullDate(c.date) +
+          '</small></span><b>' +
+          fmt(c.amount) +
+          '</b>' +
+          icon('right'),
+        'row',
+      ),
+    )
+    .join('')
+  return (
+    (pairs
+      ? '<section><h2>Mögliche Doppelverträge</h2><p>Gleicher Anbieter und Betrag. Vergleiche die Zahlungsreihen vor einer Änderung.</p>' +
+        pairs +
+        '</section>'
+      : '') +
+    (missed
+      ? '<section><h2>Abbuchung ausgeblieben?</h2><p>Seit mindestens sieben Tagen fehlt eine passende Buchung. Prüfe den letzten Bankabruf und eine mögliche Kündigung.</p>' +
+        missed +
+        '</section>'
+      : '')
+  )
+}
+
+function endDialog(c) {
+  modal(
+    'Vertrag beendet',
+    '<p>' +
+      esc(c.name) +
+      ' · ' +
+      esc(account(c.account).name) +
+      ' · ' +
+      fmt(c.amount) +
+      '</p>' +
+      field(
+        'Letzter Vertragstag einschließlich',
+        'until',
+        c.rows[0]?.date || app.today,
+        'type="date" required max="' + app.today + '"',
+      ) +
+      '<p>Spätere Termine entfallen. Alle Buchungen bleiben erhalten.</p>',
+    (f) => {
+      app.data.plans[c.id] = { ...app.data.plans[c.id], end: f.until }
+      app.data.cycles[c.id] = c.interval
+      return save('Vertragsende gespeichert')
+    },
+    'Vertragsende speichern',
+  )
+}
+export function missedDialog(index) {
+  const c = app.missing[index]
+  modal(
+    'Abbuchung prüfen',
+    '<p>' +
+      esc(c.name) +
+      ' · ' +
+      esc(account(c.account).name) +
+      ' · ' +
+      fmt(c.amount) +
+      '</p><p>Erwartet am ' +
+      fullDate(c.date) +
+      (c.rows.length ? ' · Zuletzt gebucht am ' + fullDate(c.rows[0].date) : '') +
+      '</p>' +
+      '<p>Der Hinweis allein ändert deine Planung nicht.</p>' +
+      btn('checkPlan', 'Vertrag bearbeiten') +
+      btn('finishPlan', 'Vertrag beendet') +
+      btn('dismissDue', 'Hinweis für diesen Termin ausblenden'),
+  )
+  $('[data-act="checkPlan"]').onclick = () => planForm(c)
+  $('[data-act="finishPlan"]').onclick = () => endDialog(c)
+  $('[data-act="dismissDue"]').onclick = () => {
+    app.data.dismissedDebits ??= []
+    app.data.dismissedDebits.push(paymentKey(c))
+    save('Hinweis ausgeblendet')
+  }
+}
+export function compareDialog(index) {
+  const pair = app.contractPairs[index]
+  modal(
+    'Verträge vergleichen',
+    '<p>' +
+      esc(pair[0].name) +
+      ' · je ' +
+      fmt(pair[0].amount) +
+      '</p><div class="seriesCompare">' +
+      pair
+        .map(
+          (c, i) =>
+            '<div><strong>Reihe ' +
+            (i + 1) +
+            '</strong><small>' +
+            esc(account(c.account).name) +
+            ' · ' +
+            periods[c.interval] +
+            '</small><small>Nächster Termin<br>' +
+            fullDate(c.next) +
+            '</small>' +
+            '<b>' +
+            c.rows.length +
+            ' Buchungen</b>' +
+            c.rows
+              .slice(0, 6)
+              .map((r) => '<small>' + fullDate(r.date) + '<br>' + fmt(r.amount) + '</small>')
+              .join('') +
+            '</div>',
+        )
+        .join('') +
+      '</div>' +
+      '<label>Zahlungsreihe' +
+      pick(
+        'chosen',
+        Object.fromEntries(pair.map((c, i) => [i, 'Reihe ' + (i + 1) + ' · ' + fullDate(c.next)])),
+        0,
+      ) +
+      '</label>' +
+      '<p>Beim Zusammenführen gilt nur der Terminplan der gewählten Reihe. „Vertrag beendet“ betrifft nur die gewählte Reihe. Alle Buchungen bleiben erhalten.</p>' +
+      btn('keepSeparate', 'Getrennte Verträge') +
+      btn('finishPlan', 'Vertrag beendet'),
+    (f) => {
+      const i = +f.chosen
+      decidePair(app.data, pair[i], pair[1 - i], true)
+      return save('Verträge zusammengeführt')
+    },
+    'Zusammenführen',
+  )
+  $('[data-act="finishPlan"]').onclick = () => endDialog(pair[+$('#chosen').value])
+  $('[data-act="keepSeparate"]').onclick = () => {
+    decidePair(app.data, ...pair, false)
+    save('Als getrennte Verträge gespeichert')
+  }
+}
+
 export function contractPanel() {
+  app.contractPairs = duplicateContracts(app.data, app.active)
+  app.missing = missingDebits(app.data, app.today)
+  const warnings = app.contractPairs.length + app.missing.length
   app.suggestions = irregular(app.data, app.today, app.active)
   const automatic = app.active.filter((c) => !c.manual)
   const pending = [
@@ -85,6 +252,7 @@ export function contractPanel() {
   ]
   if (app.page === 'Prüfen')
     return (
+      alerts() +
       '<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>' +
       (app.suggestions.length
         ? '<h3>Vorschläge · noch nicht eingeplant</h3>' + app.suggestions.map(contractLine).join('')
@@ -93,7 +261,7 @@ export function contractPanel() {
         ? '<h3>Automatisch erkannt · bereits berücksichtigt</h3>' +
           automatic.map(contractLine).join('')
         : '') +
-      (!pending.length ? '<p>Alle Verträge geprüft.</p>' : '') +
+      (!pending.length && !warnings ? '<p>Alle Verträge geprüft.</p>' : '') +
       '</section>'
     )
   if (app.page === 'Kalender') {
@@ -134,17 +302,27 @@ export function contractPanel() {
         icon('right'),
       'row',
     )
-  const review = pending.length
-    ? summaryRow(
-        'Prüfen',
-        'shield',
-        pending.length + (pending.length === 1 ? ' Vertrag' : ' Verträge') + ' zu prüfen',
-        pending
-          .slice(0, 3)
-          .map((c) => esc(c.name))
-          .join(' · '),
-      )
-    : ''
+  const review =
+    pending.length || warnings
+      ? summaryRow(
+          'Prüfen',
+          'shield',
+          warnings
+            ? warnings + (warnings === 1 ? ' Hinweis prüfen' : ' Hinweise prüfen')
+            : pending.length + (pending.length === 1 ? ' Vertrag' : ' Verträge') + ' zu prüfen',
+          warnings
+            ? [
+                app.contractPairs.length && 'Mögliche Doppelverträge',
+                app.missing.length && 'Ausbleibende Abbuchungen',
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : pending
+                .slice(0, 3)
+                .map((c) => esc(c.name))
+                .join(' · '),
+        )
+      : ''
   const upcoming = scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
     .filter((c) => !c.excluded)
     .map((c) => c.date)

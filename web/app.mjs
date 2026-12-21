@@ -42,6 +42,12 @@ document.onchange = ({ target: t }) => {
     setTheme(t.value)
     return
   }
+  if (t.id === 'noticeFilter') {
+    app.noticeFilter = t.value
+    app.rowLimit = 50
+    render()
+    return
+  }
   if (t.id === 'accountFilter' || t.id === 'filter') app.rowLimit = 50
   if (t.id === 'contractOrder') app.contractOrder = t.value
   else if (t.id === 'contractFilter') app.contractFilter = t.value

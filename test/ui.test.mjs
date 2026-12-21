@@ -433,6 +433,65 @@ test(
       )
     })
 
+    await t.test('Review a parallel subscription and filter bank notices', async () => {
+      await open('buchungen')
+      await page(`
+        const { app }=await import('/ui/state.mjs')
+        const { render }=await import('/ui/render.mjs')
+        const { month }=await import('/shared/engine.mjs')
+        const account=app.data.accounts[0].id
+        app.data.rows.push({name:'Testbank',amount:0,note:'Pflichtinformation',date:app.today,account})
+        for(const n of [-3,-2,-1])for(const dom of [6,21])
+          app.data.rows.push({name:'PayPal Europe',note:'Apple Services',account,date:month(app.today,n,dom),amount:-249})
+        render()`)
+      assert.equal(
+        await page('return document.querySelector("#results").innerText.includes("Testbank")'),
+        false,
+      )
+      await page(
+        'const el=document.querySelector("#noticeFilter");el.value="only";el.dispatchEvent(new Event("change",{bubbles:true}))',
+      )
+      assert.equal(
+        await page('return document.querySelector("#results").innerText.includes("Testbank")'),
+        true,
+      )
+      await page(
+        'const el=document.querySelector("#noticeFilter");el.value="";el.dispatchEvent(new Event("change",{bubbles:true}))',
+      )
+      await open(encodeURI('prüfen'))
+      await click('main [data-act^="compare-"]')
+      assert.match(
+        await page('return document.querySelector(".seriesCompare").innerText'),
+        /Reihe 2/,
+      )
+      const snapshot = await page("const {app}=await import('/ui/state.mjs');return app.data")
+      const restore = async () => {
+        await page(
+          `const {app}=await import('/ui/state.mjs');const {render}=await import('/ui/render.mjs');app.data=${JSON.stringify(snapshot)};render()`,
+        )
+        await click('main [data-act^="compare-"]')
+      }
+      const result = () =>
+        page(
+          "const {app}=await import('/ui/state.mjs');return app.active.filter(c=>c.name==='Apple Services').map(c=>[c.dom,c.rows.length,!!c.end])",
+        )
+      await page('document.querySelector("#chosen").value="1"')
+      await click('dialog[open] button.primary')
+      assert.deepEqual(await result(), [[21, 6, false]])
+      await restore()
+      await click('[data-act=finishPlan]')
+      await click('dialog[open] button.primary')
+      assert.deepEqual(await result(), [
+        [21, 3, false],
+        [6, 3, true],
+      ])
+      await restore()
+      await click('[data-act=keepSeparate]')
+      assert.equal(
+        await page('return document.querySelectorAll("main [data-act^=compare-]").length'),
+        0,
+      )
+    })
     await t.test('markup in bank and user text is shown as text everywhere', async () => {
       await open('übersicht')
       // Bank names, purposes, notes, account and category names are all foreign text.

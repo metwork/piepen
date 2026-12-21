@@ -168,7 +168,14 @@ export function pendingRows(s, today) {
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 // Reserve each occurrence at most once, even for parallel equal subscriptions.
-export function scheduledPayments(s, today, end, series = paymentContracts(s, today), budgetStart) {
+export function scheduledPayments(
+  s,
+  today,
+  end,
+  series = paymentContracts(s, today),
+  budgetStart,
+  matchOriginalDate = false,
+) {
   const events = payments(s, today, end, series)
   const matched = new Set()
   const pending = []
@@ -177,6 +184,7 @@ export function scheduledPayments(s, today, end, series = paymentContracts(s, to
     if (budgetStart && (r.purchaseDate || r.reservedOn) && effective < budgetStart) continue
     const date = effective < today ? today : effective
     if (date > end) continue
+    const matchDate = matchOriginalDate ? effective : date
     const name = partnerName(r, s)
     const match = events
       .filter((e) => {
@@ -184,7 +192,7 @@ export function scheduledPayments(s, today, end, series = paymentContracts(s, to
           matched.has(e) ||
           e.account !== r.account ||
           e.amount !== r.amount ||
-          Math.abs(distance(date, e.date)) > 4
+          Math.abs(distance(matchDate, e.date)) > 4
         )
           return false
         const source = e.rows[0] || s.plans?.[e.id]?.source || e
@@ -195,7 +203,9 @@ export function scheduledPayments(s, today, end, series = paymentContracts(s, to
           (!purpose(source) || !purpose(r) || purpose(source) === purpose(r))
         )
       })
-      .sort((a, b) => Math.abs(distance(date, a.date)) - Math.abs(distance(date, b.date)))[0]
+      .sort(
+        (a, b) => Math.abs(distance(matchDate, a.date)) - Math.abs(distance(matchDate, b.date)),
+      )[0]
     if (match) matched.add(match)
     pending.push({
       ...r,
@@ -208,6 +218,63 @@ export function scheduledPayments(s, today, end, series = paymentContracts(s, to
   return [...events.filter((e) => !matched.has(e)), ...pending].sort((a, b) =>
     a.date.localeCompare(b.date),
   )
+}
+// A pair is a review hint, never permission to discard a schedule.
+export function duplicateContracts(s, active) {
+  const buckets = new Map(),
+    pairs = []
+  for (const c of active) {
+    if (!c.next || c.end || c.amount >= 0) continue
+    const name = partnerName(c.rows[0] || s.plans?.[c.id]?.source || c, s)
+      .trim()
+      .toLowerCase()
+    if (!name || /^(paypal|klarna|stripe|sumup)\b/.test(name)) continue
+    const key = JSON.stringify([name, c.amount])
+    const others = buckets.get(key) || []
+    for (const other of others) {
+      if (!s.separateContracts?.some((pair) => pair.includes(other.id) && pair.includes(c.id)))
+        pairs.push([other, c])
+    }
+    others.push(c)
+    buckets.set(key, others)
+  }
+  return pairs
+}
+
+export function decidePair(s, keep, other, merge) {
+  if (!duplicateContracts(s, [keep, other]).length || keep.id === other.id)
+    throw Error('Bitte die Verträge erneut prüfen.')
+  if (!merge) {
+    s.separateContracts ??= []
+    s.separateContracts.push([keep.id, other.id])
+    return
+  }
+  s.mergedContracts ??= {}
+  for (const [id, target] of Object.entries(s.mergedContracts))
+    if (target === other.id) s.mergedContracts[id] = keep.id
+  s.mergedContracts[other.id] = keep.id
+  s.cycles[keep.id] = keep.interval
+}
+
+// Look across month boundaries without extending the actual budget or reviving stale series.
+export function missingDebits(s, today) {
+  const start = day(today, -45)
+  const series = paymentContracts(s, today, start).filter((c) => c.amount < 0 && !c.end)
+  const events = scheduledPayments(s, today, today, series, undefined, true)
+  const missing = new Map()
+  for (const e of events) {
+    if (
+      !e.rows ||
+      e.excluded ||
+      e.date < start ||
+      day(e.date, 7) > today ||
+      e.rows.some((r) => r.date >= e.date)
+    )
+      continue
+    if (s.dismissedDebits?.includes(paymentKey(e))) continue
+    missing.set(e.id, e)
+  }
+  return [...missing.values()]
 }
 export function forecast(s, today, n, mode = 'real', startOfPeriod = paymentStart(s, today)) {
   // Keep historical contract charges out of estimated daily spending even after cancellation.

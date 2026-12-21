@@ -214,3 +214,77 @@ test('Overlapping subscriptions stay separate and non-overlapping switches use t
   assert.equal(list[0].account, 'other')
   assert.equal(available(s, today).fixed, 1000)
 })
+
+import { bankNotice } from '../shared/contracts.mjs'
+import {
+  duplicateContracts,
+  decidePair,
+  missingDebits,
+  setPaymentExcluded,
+} from '../shared/forecast.mjs'
+test('Zero postings cannot create schedules and only informational statements are hidden', () => {
+  const s = state()
+  for (const d of ['08-01', '10-01', '12-01'])
+    s.rows.push(row('DKB AG', 0, d, 'Pflichtinformation siehe Anlage'))
+  assert.equal(bankNotice(s.rows[0]), true)
+  assert.equal(bankNotice({ ...s.rows[0], amount: 417 }), false)
+  assert.equal(bankNotice(row('Test', 0, '12-01')), false)
+  assert.deepEqual(paymentContracts(s, today), [])
+  assert.deepEqual(irregular(s, today, []), [])
+  assert.equal(s.rows.length, 3)
+})
+function appleState() {
+  const s = state()
+  for (const d of ['09-07', '09-21', '10-07', '10-21', '11-09', '11-23', '12-07'])
+    s.rows.push(
+      row('PayPal Europe', -249, d, 'PP.1234.PP/. Apple Services, Ihr Einkauf bei Apple Services'),
+    )
+  return s
+}
+test('Parallel Apple debits require a decision and separate schedules survive reload', () => {
+  const s = appleState()
+  const active = paymentContracts(s, today)
+  const pairs = duplicateContracts(s, active)
+  assert.equal(pairs.length, 1)
+  assert.equal(available(s, today).fixed, 249)
+  decidePair(s, ...pairs[0], false)
+  const loaded = prepare(JSON.parse(JSON.stringify(s)))
+  assert.equal(paymentContracts(loaded, today).length, 2)
+  assert.deepEqual(duplicateContracts(loaded, paymentContracts(loaded, today)), [])
+})
+test('Merging keeps the selected schedule and all actual charges, even after importing history', () => {
+  const s = appleState()
+  const [old, current] = duplicateContracts(s, paymentContracts(s, today))[0]
+  const spent = available(s, today).spent
+  decidePair(s, current, old, true)
+  assert.equal(available(s, today).fixed, 0)
+  assert.equal(available(s, today).spent, spent)
+  s.rows.push(row('PayPal Europe', -249, '08-21', 'Apple Services'))
+  const active = paymentContracts(s, today)
+  assert.equal(active.length, 1)
+  assert.equal(active[0].rows.length, 8)
+  assert.equal(active[0].next, current.next)
+  assert.equal(s.rows.length, 8)
+})
+test('Missing debit warnings respect grace, exclusions, dismissal, late bookings and cancellation', () => {
+  const s = state()
+  s.rows = ['09-10', '10-10', '11-10'].map((d) => row('Provider', -249, d))
+  assert.equal(missingDebits(s, '2026-12-16').length, 0)
+  const [c] = missingDebits(s, '2026-12-17')
+  assert.equal(c.date, '2026-12-10')
+  assert.equal(missingDebits(s, '2027-01-02').length, 1)
+  s.accounts[0].pending = [{ ...row('Provider', -249, '12-10'), pending: true }]
+  assert.equal(missingDebits(s, today).length, 0)
+  s.accounts[0].pending = []
+  setPaymentExcluded(s, c, true)
+  assert.equal(missingDebits(s, today).length, 0)
+  s.dismissedDebits = s.excludedPayments
+  s.excludedPayments = []
+  assert.equal(missingDebits(s, today).length, 0)
+  s.dismissedDebits = []
+  s.plans[c.id] = { end: '2026-11-30' }
+  assert.equal(missingDebits(s, today).length, 0)
+  delete s.plans[c.id]
+  s.rows.push(row('Provider', -249, '12-18'))
+  assert.equal(missingDebits(s, today).length, 0)
+})

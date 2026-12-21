@@ -2229,6 +2229,40 @@ form:has(.txSummary) > .primary {
   text-align: right;
 }
 
+.seriesCompare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.seriesCompare > div {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.seriesCompare small {
+  display: block;
+  margin: 0;
+}
+.noticeFilter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+@media (max-width: 1100px) {
+  .ledgerTools {
+    flex-wrap: wrap;
+  }
+  .noticeFilter {
+    justify-content: space-between;
+  }
+}
+
 /* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
 /* The dark theme stays neutral. Green only marks links, main buttons and income. */
 :root[data-theme='dark'] {
@@ -3805,6 +3839,11 @@ function contractGroups(s, today) {
   if (!byDay.has(today)) byDay.set(today, groupRows(s, today));
   return new Map([...byDay.get(today)].map(([id, rows2]) => [id, rows2.slice()]));
 }
+function bankNotice(r) {
+  return r.amount === 0 && /pflichtinformation|rechnungsabschluss|information zur abrechnung|kontoabschluss|abrechnungszeitraum/i.test(
+    r.name + " " + (r.note || "")
+  );
+}
 function groupRows(s, today) {
   const buckets = /* @__PURE__ */ new Map(), groups = /* @__PURE__ */ new Map();
   const add = (id, r) => {
@@ -3823,7 +3862,7 @@ function groupRows(s, today) {
     }
   }
   for (const r of s.rows) {
-    if (r.transfer || r.date > today) continue;
+    if (!r.amount || r.transfer || r.date > today) continue;
     if (r.contractId) {
       if (r.contractId !== "none") add(r.contractId, r);
       continue;
@@ -3877,6 +3916,9 @@ function groupRows(s, today) {
     }
     const savedIds = /* @__PURE__ */ new Set([
       ...Object.keys(s.cycles),
+      ...Object.keys(s.mergedContracts || {}),
+      ...Object.values(s.mergedContracts || {}),
+      ...(s.separateContracts || []).flat(),
       ...Object.keys(s.plans || {}),
       ...(s.excludedPayments || []).flatMap((value) => {
         try {
@@ -3985,6 +4027,13 @@ function contracts(s, today, { includeEnded = false, includeToday = false, retai
   const ownerMatch = s.ownerMatch || ownerEvidence(s).matches;
   const groups = contractGroups(s, today);
   const list = [];
+  const history2 = /* @__PURE__ */ new Map();
+  for (const [from, to] of Object.entries(s.mergedContracts || {})) {
+    if (!groups.has(to) || !groups.has(from) || from === to) continue;
+    if (!history2.has(to)) history2.set(to, []);
+    history2.get(to).push(...groups.get(from));
+    groups.delete(from);
+  }
   for (const [id, rows2] of groups) {
     rows2.sort((a, b) => b.date.localeCompare(a.date));
     const plan = s.plans?.[id] || {};
@@ -4072,7 +4121,7 @@ function contracts(s, today, { includeEnded = false, includeToday = false, retai
       variable: variable || rows2.slice(1, 4).some((r) => r.amount !== last.amount),
       increase,
       id,
-      rows: rows2,
+      rows: history2.has(id) ? [...rows2, ...history2.get(id)] : rows2,
       next,
       end,
       nominal,
@@ -4141,7 +4190,7 @@ function irregular(s, today, active) {
   const covered = new Set([...active, ...review2].flatMap((c) => c.rows));
   const groups = new Map(active.map((c) => [c.id, null]));
   for (const r of s.rows) {
-    if (covered.has(r) || r.contractId || r.transfer || r.date > today) continue;
+    if (!r.amount || covered.has(r) || r.contractId || r.transfer || r.date > today) continue;
     const k = cycleKey(r);
     if (s.cycles[cycleKey({ ...r, name: partnerName(r, s) })] === 0 || s.plans?.[k]?.end || s.cycles[k] === 0 || groups.get(k) === null)
       continue;
@@ -4342,7 +4391,7 @@ function payments(s, today, end, series = paymentContracts(s, today)) {
 function pendingRows(s, today) {
   return (s.accounts || []).flatMap((a) => a.pending || []).map((r) => today ? { ...r, ...cardDates(r, today) } : r).sort((a, b) => a.date.localeCompare(b.date));
 }
-function scheduledPayments(s, today, end, series = paymentContracts(s, today), budgetStart) {
+function scheduledPayments(s, today, end, series = paymentContracts(s, today), budgetStart, matchOriginalDate = false) {
   const events = payments(s, today, end, series);
   const matched = /* @__PURE__ */ new Set();
   const pending = [];
@@ -4351,13 +4400,16 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
     if (budgetStart && (r.purchaseDate || r.reservedOn) && effective < budgetStart) continue;
     const date2 = effective < today ? today : effective;
     if (date2 > end) continue;
+    const matchDate = matchOriginalDate ? effective : date2;
     const name = partnerName(r, s);
     const match = events.filter((e) => {
-      if (matched.has(e) || e.account !== r.account || e.amount !== r.amount || Math.abs(distance(date2, e.date)) > 4)
+      if (matched.has(e) || e.account !== r.account || e.amount !== r.amount || Math.abs(distance(matchDate, e.date)) > 4)
         return false;
       const source = e.rows[0] || s.plans?.[e.id]?.source || e;
       return name && r.name !== "Bankbuchung" && name === partnerName(source, s) && (!purpose(source) || !purpose(r) || purpose(source) === purpose(r));
-    }).sort((a, b) => Math.abs(distance(date2, a.date)) - Math.abs(distance(date2, b.date)))[0];
+    }).sort(
+      (a, b) => Math.abs(distance(matchDate, a.date)) - Math.abs(distance(matchDate, b.date))
+    )[0];
     if (match) matched.add(match);
     pending.push({
       ...r,
@@ -4370,6 +4422,50 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
   return [...events.filter((e) => !matched.has(e)), ...pending].sort(
     (a, b) => a.date.localeCompare(b.date)
   );
+}
+function duplicateContracts(s, active) {
+  const buckets = /* @__PURE__ */ new Map(), pairs = [];
+  for (const c of active) {
+    if (!c.next || c.end || c.amount >= 0) continue;
+    const name = partnerName(c.rows[0] || s.plans?.[c.id]?.source || c, s).trim().toLowerCase();
+    if (!name || /^(paypal|klarna|stripe|sumup)\b/.test(name)) continue;
+    const key2 = JSON.stringify([name, c.amount]);
+    const others = buckets.get(key2) || [];
+    for (const other of others) {
+      if (!s.separateContracts?.some((pair) => pair.includes(other.id) && pair.includes(c.id)))
+        pairs.push([other, c]);
+    }
+    others.push(c);
+    buckets.set(key2, others);
+  }
+  return pairs;
+}
+function decidePair(s, keep, other, merge) {
+  if (!duplicateContracts(s, [keep, other]).length || keep.id === other.id)
+    throw Error("Bitte die Verträge erneut prüfen.");
+  if (!merge) {
+    s.separateContracts ??= [];
+    s.separateContracts.push([keep.id, other.id]);
+    return;
+  }
+  s.mergedContracts ??= {};
+  for (const [id, target] of Object.entries(s.mergedContracts))
+    if (target === other.id) s.mergedContracts[id] = keep.id;
+  s.mergedContracts[other.id] = keep.id;
+  s.cycles[keep.id] = keep.interval;
+}
+function missingDebits(s, today) {
+  const start = day(today, -45);
+  const series = paymentContracts(s, today, start).filter((c) => c.amount < 0 && !c.end);
+  const events = scheduledPayments(s, today, today, series, void 0, true);
+  const missing = /* @__PURE__ */ new Map();
+  for (const e of events) {
+    if (!e.rows || e.excluded || e.date < start || day(e.date, 7) > today || e.rows.some((r) => r.date >= e.date))
+      continue;
+    if (s.dismissedDebits?.includes(paymentKey(e))) continue;
+    missing.set(e.id, e);
+  }
+  return [...missing.values()];
 }
 function forecast(s, today, n, mode = "real", startOfPeriod = paymentStart(s, today)) {
   const series = paymentContracts(s, today, startOfPeriod);
@@ -6181,7 +6277,86 @@ var contractFilters = {
   increase: "Preiserhöhungen",
   cancelled: "Gekündigt"
 };
+var fullDate = (value) => date(value, { dateStyle: "medium" });
+function seriesLabel(c) {
+  return esc(account(c.account).name) + " · " + periods[c.interval] + " · " + fullDate(c.next);
+}
+function alerts() {
+  const pairs = app.contractPairs.map(
+    ([a, b], i) => btn(
+      "compare-" + i,
+      "<span><strong>" + esc(a.name) + "</strong><small>" + seriesLabel(a) + "</small><small>" + seriesLabel(b) + "</small></span><b>" + fmt(a.amount) + "</b>" + icon("right"),
+      "row"
+    )
+  ).join("");
+  const missed = app.missing.map(
+    (c, i) => btn(
+      "missed-" + i,
+      "<span><strong>" + esc(c.name) + "</strong><small>" + esc(account(c.account).name) + " · erwartet am " + fullDate(c.date) + "</small></span><b>" + fmt(c.amount) + "</b>" + icon("right"),
+      "row"
+    )
+  ).join("");
+  return (pairs ? "<section><h2>Mögliche Doppelverträge</h2><p>Gleicher Anbieter und Betrag. Vergleiche die Zahlungsreihen vor einer Änderung.</p>" + pairs + "</section>" : "") + (missed ? "<section><h2>Abbuchung ausgeblieben?</h2><p>Seit mindestens sieben Tagen fehlt eine passende Buchung. Prüfe den letzten Bankabruf und eine mögliche Kündigung.</p>" + missed + "</section>" : "");
+}
+function endDialog(c) {
+  modal(
+    "Vertrag beendet",
+    "<p>" + esc(c.name) + " · " + esc(account(c.account).name) + " · " + fmt(c.amount) + "</p>" + field(
+      "Letzter Vertragstag einschließlich",
+      "until",
+      c.rows[0]?.date || app.today,
+      'type="date" required max="' + app.today + '"'
+    ) + "<p>Spätere Termine entfallen. Alle Buchungen bleiben erhalten.</p>",
+    (f) => {
+      app.data.plans[c.id] = { ...app.data.plans[c.id], end: f.until };
+      app.data.cycles[c.id] = c.interval;
+      return save("Vertragsende gespeichert");
+    },
+    "Vertragsende speichern"
+  );
+}
+function missedDialog(index2) {
+  const c = app.missing[index2];
+  modal(
+    "Abbuchung prüfen",
+    "<p>" + esc(c.name) + " · " + esc(account(c.account).name) + " · " + fmt(c.amount) + "</p><p>Erwartet am " + fullDate(c.date) + (c.rows.length ? " · Zuletzt gebucht am " + fullDate(c.rows[0].date) : "") + "</p><p>Der Hinweis allein ändert deine Planung nicht.</p>" + btn("checkPlan", "Vertrag bearbeiten") + btn("finishPlan", "Vertrag beendet") + btn("dismissDue", "Hinweis für diesen Termin ausblenden")
+  );
+  $('[data-act="checkPlan"]').onclick = () => planForm(c);
+  $('[data-act="finishPlan"]').onclick = () => endDialog(c);
+  $('[data-act="dismissDue"]').onclick = () => {
+    app.data.dismissedDebits ??= [];
+    app.data.dismissedDebits.push(paymentKey(c));
+    save("Hinweis ausgeblendet");
+  };
+}
+function compareDialog(index2) {
+  const pair = app.contractPairs[index2];
+  modal(
+    "Verträge vergleichen",
+    "<p>" + esc(pair[0].name) + " · je " + fmt(pair[0].amount) + '</p><div class="seriesCompare">' + pair.map(
+      (c, i) => "<div><strong>Reihe " + (i + 1) + "</strong><small>" + esc(account(c.account).name) + " · " + periods[c.interval] + "</small><small>Nächster Termin<br>" + fullDate(c.next) + "</small><b>" + c.rows.length + " Buchungen</b>" + c.rows.slice(0, 6).map((r) => "<small>" + fullDate(r.date) + "<br>" + fmt(r.amount) + "</small>").join("") + "</div>"
+    ).join("") + "</div><label>Zahlungsreihe" + pick(
+      "chosen",
+      Object.fromEntries(pair.map((c, i) => [i, "Reihe " + (i + 1) + " · " + fullDate(c.next)])),
+      0
+    ) + "</label><p>Beim Zusammenführen gilt nur der Terminplan der gewählten Reihe. „Vertrag beendet“ betrifft nur die gewählte Reihe. Alle Buchungen bleiben erhalten.</p>" + btn("keepSeparate", "Getrennte Verträge") + btn("finishPlan", "Vertrag beendet"),
+    (f) => {
+      const i = +f.chosen;
+      decidePair(app.data, pair[i], pair[1 - i], true);
+      return save("Verträge zusammengeführt");
+    },
+    "Zusammenführen"
+  );
+  $('[data-act="finishPlan"]').onclick = () => endDialog(pair[+$("#chosen").value]);
+  $('[data-act="keepSeparate"]').onclick = () => {
+    decidePair(app.data, ...pair, false);
+    save("Als getrennte Verträge gespeichert");
+  };
+}
 function contractPanel() {
+  app.contractPairs = duplicateContracts(app.data, app.active);
+  app.missing = missingDebits(app.data, app.today);
+  const warnings = app.contractPairs.length + app.missing.length;
   app.suggestions = irregular(app.data, app.today, app.active);
   const automatic = app.active.filter((c) => !c.manual);
   const pending = [
@@ -6190,7 +6365,7 @@ function contractPanel() {
     ...automatic
   ];
   if (app.page === "Prüfen")
-    return "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (app.suggestions.length ? "<h3>Vorschläge · noch nicht eingeplant</h3>" + app.suggestions.map(contractLine).join("") : "") + (automatic.length ? "<h3>Automatisch erkannt · bereits berücksichtigt</h3>" + automatic.map(contractLine).join("") : "") + (!pending.length ? "<p>Alle Verträge geprüft.</p>" : "") + "</section>";
+    return alerts() + "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (app.suggestions.length ? "<h3>Vorschläge · noch nicht eingeplant</h3>" + app.suggestions.map(contractLine).join("") : "") + (automatic.length ? "<h3>Automatisch erkannt · bereits berücksichtigt</h3>" + automatic.map(contractLine).join("") : "") + (!pending.length && !warnings ? "<p>Alle Verträge geprüft.</p>" : "") + "</section>";
   if (app.page === "Kalender") {
     const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active);
     const days = /* @__PURE__ */ new Map();
@@ -6208,11 +6383,14 @@ function contractPanel() {
     '<span class="badge">' + icon(symbol) + "</span><span>" + title + "<small>" + hint + "</small></span>" + value + icon("right"),
     "row"
   );
-  const review2 = pending.length ? summaryRow(
+  const review2 = pending.length || warnings ? summaryRow(
     "Prüfen",
     "shield",
-    pending.length + (pending.length === 1 ? " Vertrag" : " Verträge") + " zu prüfen",
-    pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
+    warnings ? warnings + (warnings === 1 ? " Hinweis prüfen" : " Hinweise prüfen") : pending.length + (pending.length === 1 ? " Vertrag" : " Verträge") + " zu prüfen",
+    warnings ? [
+      app.contractPairs.length && "Mögliche Doppelverträge",
+      app.missing.length && "Ausbleibende Abbuchungen"
+    ].filter(Boolean).join(" · ") : pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
   ) : "";
   const upcoming2 = scheduledPayments(app.data, app.today, day(app.today, 90), app.active).filter((c) => !c.excluded).map((c) => c.date);
   const calendar = upcoming2.length || app.active.some((c) => c.next) ? summaryRow(
@@ -6360,6 +6538,7 @@ function planForm(c) {
 // web/ui/transactions.mjs
 function clearFilters() {
   app.merchantFilter = "";
+  app.noticeFilter = "";
   app.reviewOnly = false;
   app.filtersOpen = null;
   app.rowLimit = 50;
@@ -6438,7 +6617,7 @@ function filtered() {
     )?.rows
   ) : null;
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
-    (r) => (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && (shopTitle(r) + " " + r.name + " " + (r.note || "")).toLowerCase().includes(app.query.toLowerCase())
+    (r) => (app.noticeFilter === "all" || bankNotice(r) === (app.noticeFilter === "only")) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && (shopTitle(r) + " " + r.name + " " + (r.note || "")).toLowerCase().includes(app.query.toLowerCase())
   );
   const summary2 = app.merchantFilter ? '<div class="expenseFilter"><span>' + esc(app.merchantFilter) + " · " + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(app.expenseSelection) + " · " + periodsShown[app.period] + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : "";
   const holds = matches.filter((r) => r.pending);
@@ -6806,13 +6985,17 @@ function renderPage(motion) {
   } else if (app.page === "Analysen") {
     body = analysisTabs() + '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo</div><div class="amount">' + fmt(app.data.balance) + "</div></div>" + pick("span", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.span) + '</div><div class="keys">Verlauf <span></span> Prognose</div>' + chart(app.span) + stats(app.span) + "</section>" + donut() + '</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' + btn("review", "30 Tage prüfen " + icon("right"), "link") + "</div></section>";
   } else if (app.page === pages[1]) {
-    const active = [app.accountFilter, app.filter].filter(Boolean).length;
+    const active = [app.accountFilter, app.filter, app.noticeFilter].filter(Boolean).length;
     const open = app.filtersOpen ?? active > 0;
     body = (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search ledgerTools"><input type="search" id="query" aria-label="Buchungen suchen" placeholder="Buchungen suchen …" value="' + esc(app.query) + '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' + open + '">' + icon("sort") + "Filter" + (active ? " (" + active + ")" : "") + '</button><div id="filters" class="filters' + (open ? " open" : "") + '">' + pick(
       "accountFilter",
       { "": "Alle Konten", ...byKind, ...options(app.data.accounts) },
       app.accountFilter
-    ) + categoryField("filter", app.filter, "Alle Kategorien", { transfer: true, filter: true }) + '</div></div><div id="results">' + filtered() + "</div></section>";
+    ) + '<label class="noticeFilter">Bankhinweise' + pick(
+      "noticeFilter",
+      { "": "Ausblenden", all: "Mit anzeigen", only: "Nur Hinweise" },
+      app.noticeFilter || ""
+    ) + "</label>" + categoryField("filter", app.filter, "Alle Kategorien", { transfer: true, filter: true }) + '</div></div><div id="results">' + filtered() + "</div></section>";
   } else if (["Verträge", "Kalender", "Prüfen"].includes(app.page)) {
     body = contractPanel();
   } else if (app.page === pages[4]) body = accountsPage();
@@ -7981,6 +8164,8 @@ var actions = {
   export: exportTransactions
 };
 var actionsWithArgument = {
+  compare: compareDialog,
+  missed: missedDialog,
   ledger(id) {
     clearFilters();
     app.accountFilter = id;
@@ -8050,6 +8235,12 @@ document.onchange = ({ target: t }) => {
   }
   if (t.id === "theme") {
     setTheme(t.value);
+    return;
+  }
+  if (t.id === "noticeFilter") {
+    app.noticeFilter = t.value;
+    app.rowLimit = 50;
+    render();
     return;
   }
   if (t.id === "accountFilter" || t.id === "filter") app.rowLimit = 50;

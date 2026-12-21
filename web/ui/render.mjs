@@ -78,7 +78,7 @@ function renderPage(motion) {
       btn('review', '30 Tage prüfen ' + icon('right'), 'link') +
       '</div></section>'
   } else if (app.page === pages[1]) {
-    const active = [app.accountFilter, app.filter].filter(Boolean).length
+    const active = [app.accountFilter, app.filter, app.noticeFilter].filter(Boolean).length
     const open = app.filtersOpen ?? active > 0
     body =
       (app.expenseSelection ? '' : transferPanel()) +
@@ -99,6 +99,13 @@ function renderPage(motion) {
         { '': 'Alle Konten', ...byKind, ...options(app.data.accounts) },
         app.accountFilter,
       ) +
+      '<label class="noticeFilter">Bankhinweise' +
+      pick(
+        'noticeFilter',
+        { '': 'Ausblenden', all: 'Mit anzeigen', only: 'Nur Hinweise' },
+        app.noticeFilter || '',
+      ) +
+      '</label>' +
       categoryField('filter', app.filter, 'Alle Kategorien', { transfer: true, filter: true }) +
       '</div></div><div id="results">' +
       filtered() +

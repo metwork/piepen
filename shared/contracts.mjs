@@ -138,6 +138,15 @@ export function contractGroups(s, today) {
   // Callers sort and keep these lists, so each gets its own copies.
   return new Map([...byDay.get(today)].map(([id, rows]) => [id, rows.slice()]))
 }
+// Statements with actual fees or interest are still monetary transactions.
+export function bankNotice(r) {
+  return (
+    r.amount === 0 &&
+    /pflichtinformation|rechnungsabschluss|information zur abrechnung|kontoabschluss|abrechnungszeitraum/i.test(
+      r.name + ' ' + (r.note || ''),
+    )
+  )
+}
 function groupRows(s, today) {
   const buckets = new Map(),
     groups = new Map()
@@ -157,7 +166,7 @@ function groupRows(s, today) {
     }
   }
   for (const r of s.rows) {
-    if (r.transfer || r.date > today) continue
+    if (!r.amount || r.transfer || r.date > today) continue
     if (r.contractId) {
       if (r.contractId !== 'none') add(r.contractId, r)
       continue
@@ -233,6 +242,9 @@ function groupRows(s, today) {
     // Reuse a saved track identifier when older history is imported.
     const savedIds = new Set([
       ...Object.keys(s.cycles),
+      ...Object.keys(s.mergedContracts || {}),
+      ...Object.values(s.mergedContracts || {}),
+      ...(s.separateContracts || []).flat(),
       ...Object.keys(s.plans || {}),
       ...(s.excludedPayments || []).flatMap((value) => {
         try {
@@ -396,6 +408,14 @@ export function contracts(
   const ownerMatch = s.ownerMatch || ownerEvidence(s).matches
   const groups = contractGroups(s, today)
   const list = []
+  // Only the chosen series determines the cadence. Attach the other history afterwards.
+  const history = new Map()
+  for (const [from, to] of Object.entries(s.mergedContracts || {})) {
+    if (!groups.has(to) || !groups.has(from) || from === to) continue
+    if (!history.has(to)) history.set(to, [])
+    history.get(to).push(...groups.get(from))
+    groups.delete(from)
+  }
   for (const [id, rows] of groups) {
     rows.sort((a, b) => b.date.localeCompare(a.date))
     const plan = s.plans?.[id] || {}
@@ -538,7 +558,7 @@ export function contracts(
       variable: variable || rows.slice(1, 4).some((r) => r.amount !== last.amount),
       increase,
       id,
-      rows,
+      rows: history.has(id) ? [...rows, ...history.get(id)] : rows,
       next,
       end,
       nominal,
@@ -615,7 +635,7 @@ export function irregular(s, today, active) {
   const covered = new Set([...active, ...review].flatMap((c) => c.rows))
   const groups = new Map(active.map((c) => [c.id, null]))
   for (const r of s.rows) {
-    if (covered.has(r) || r.contractId || r.transfer || r.date > today) continue
+    if (!r.amount || covered.has(r) || r.contractId || r.transfer || r.date > today) continue
     const k = cycleKey(r)
     if (
       s.cycles[cycleKey({ ...r, name: partnerName(r, s) })] === 0 ||

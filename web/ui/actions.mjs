@@ -10,7 +10,7 @@ import {
 } from './accounts.mjs'
 import { pickCategory } from './category-picker.mjs'
 import { labelForm, manage, manageShops, shopForm } from './categories.mjs'
-import { manualForm, planForm } from './contracts.mjs'
+import { manualForm, planForm, compareDialog, missedDialog } from './contracts.mjs'
 import { $, dialog, modal, notice } from './dom.mjs'
 import { toggleAmounts } from './preferences.mjs'
 import { render } from './render.mjs'
@@ -244,6 +244,8 @@ const actions = {
   export: exportTransactions,
 }
 const actionsWithArgument = {
+  compare: compareDialog,
+  missed: missedDialog,
   ledger(id) {
     clearFilters()
     app.accountFilter = id
