@@ -314,6 +314,52 @@ test(
       assert.deepEqual(errors, [])
     })
 
+    await t.test(
+      'transaction purpose and monthly scale appear above and below the category',
+      async () => {
+        await open('buchungen')
+        const result = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { edit } = await import('/ui/transactions.mjs')
+        const i = app.data.rows.push({name:'Test Cafe',date:app.today,account:app.data.accounts[0].id,amount:-1640,note:'mandatereference:,creditorid:,remittanceinformation:Kauf <Test>'})-1
+        edit(i)
+        const bars = document.querySelector('.txBars')
+        const purpose = document.querySelector('.txSummary + .txPurpose')
+        const ok = purpose.nextElementSibling.matches('.txCategory') && purpose.textContent.endsWith('Kauf <Test>')
+        const labels = Array.from(bars.querySelectorAll(':scope > div > span'), s=>s.textContent)
+        bars.closest('dialog').close()
+        app.hidden = true
+        edit(i)
+        const masked = !document.querySelector('.txBars')
+        document.querySelector('.txSummary').closest('dialog').close()
+        app.hidden = false
+        app.data.rows.pop()
+        return {ok,labels,masked}`)
+        assert.deepEqual(result, {
+          ok: true,
+          labels: ['0 €', '5 €', '10 €', '15 €', '20 €'],
+          masked: true,
+        })
+      },
+    )
+
+    await t.test(
+      'bank summary uses the successful update even after a failed attempt',
+      async () => {
+        await open('konten')
+        const summary = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { accountsPage } = await import('/ui/accounts.mjs')
+        const a = app.data.accounts[0]
+        a.updated = '2025-01-02T12:30:00'
+        app.links = [{id:'test',name:'Testbank',accounts:[a],failedCount:1,attempt:Date.now(),nextSync:Date.now()+3600000,until:'2099-12-31'}]
+        const box = document.createElement('div')
+        box.innerHTML = accountsPage()
+        return box.querySelector('.bankSchedule summary').textContent`)
+        assert.match(summary, /Letzter erfolgreicher Abruf .*02\.01\..*12:30.*Nächster Abruf/)
+      },
+    )
+
     await t.test('markup in bank and user text is shown as text everywhere', async () => {
       await open('übersicht')
       // Bank names, purposes, notes, account and category names are all foreign text.

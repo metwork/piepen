@@ -256,6 +256,63 @@ function categoryHint(r) {
   return 'Erkannt an „' + esc(info.match) + '“' + term
 }
 
+function paymentPurpose(note) {
+  const purpose = note
+    ?.replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, '')
+    .trim()
+  return purpose
+    ? '<div class="txPurpose"><small>Verwendungszweck</small>' + esc(purpose) + '</div>'
+    : ''
+}
+
+function spendingChart(data, first) {
+  const average = data.reduce((n, m) => n + m.total, 0) / (data.length - first)
+  const max = Math.max(...data.map((m) => m.total))
+  const unit = 10 ** Math.max(0, Math.floor(Math.log10(max / 4)))
+  const step = [1, 2, 2.5, 5, 10]
+    .map((n) => unit * n)
+    .find((n) => Number.isInteger(n) && n * 4 >= max)
+  const ticks = Math.ceil(max / step)
+  const height = (n) => (100 * n) / (ticks * step) + '%'
+  const grid = Array.from(
+    { length: ticks + 1 },
+    (_, i) =>
+      '<div style="bottom:' +
+      height(i * step) +
+      '"><span>' +
+      ((i * step) / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 }) +
+      ' €</span></div>',
+  ).join('')
+  const columns = data
+    .map(({ d, total }) => {
+      const title = date(d, { month: 'long', year: 'numeric' }) + ' · ' + fmt(total)
+      return (
+        '<span title="' +
+        title +
+        '" aria-label="' +
+        title +
+        '" role="img"><i style="height:' +
+        height(total) +
+        '"></i><small>' +
+        date(d, { month: 'short' }).slice(0, 1) +
+        (d.slice(5, 7) === '01' ? '<br>' + d.slice(0, 4) : '') +
+        '</small></span>'
+      )
+    })
+    .join('')
+  return (
+    '<div class="txBars">' +
+    grid +
+    '<div class="txAverage" style="bottom:' +
+    height(average) +
+    '"></div>' +
+    columns +
+    '</div><p>Ø ' +
+    fmt(Math.round(average)) +
+    ' pro Monat seit der ersten Ausgabe im Diagramm</p>'
+  )
+}
+
 function merchantHistory(r) {
   const name = partnerName(r, app.data)
   const matches = app.data.rows.filter(
@@ -266,29 +323,8 @@ function merchantHistory(r) {
     const items = matches.filter((item) => item.date.startsWith(d.slice(0, 7)) && item.amount < 0)
     return { d, total: -sum(items) }
   })
-  const max = Math.max(1, ...data.map((m) => m.total))
   const first = data.findIndex((m) => m.total)
-  const bars =
-    first < 0
-      ? ''
-      : '<div class="txBars">' +
-        data
-          .map(
-            ({ d, total }) =>
-              '<span title="' +
-              date(d, { month: 'long', year: 'numeric' }) +
-              ' · ' +
-              fmt(total) +
-              '"><i style="height:' +
-              (app.hidden ? 0 : (total / max) * 75) +
-              '%"></i>' +
-              date(d, { month: 'short' }).slice(0, 1) +
-              '</span>',
-          )
-          .join('') +
-        '</div><p>Ø ' +
-        fmt(Math.round(data.reduce((n, m) => n + m.total, 0) / (12 - first))) +
-        ' pro Monat seit der ersten Ausgabe im Diagramm</p>'
+  const bars = first < 0 || app.hidden ? '' : spendingChart(data, first)
   return (
     '<div class="merchantTrend"><b>' +
     esc(name) +
@@ -393,6 +429,7 @@ export function edit(i) {
   modal(
     'Buchung bearbeiten',
     header +
+      paymentPurpose(r.note) +
       categoryPanel +
       '<div class="txOptions">' +
       toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
@@ -507,15 +544,14 @@ export function pendingDialog(index) {
       '">' +
       (app.hidden ? fmt(r.amount) : signed(r.amount)) +
       '</b></div>' +
+      paymentPurpose(r.note) +
       '<p class="pendingNote">' +
       icon('clock') +
       '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>' +
       '<dl class="pendingFacts"><dt>Kategorie</dt><dd>' +
       esc(labelText(category(r, app.data))) +
       '</dd></dl>' +
-      '<details class="txBank"' +
-      (r.note ? ' open' : '') +
-      '><summary>' +
+      '<details class="txBank"><summary>' +
       icon('list') +
       'Bankdaten & Verwendungszweck' +
       icon('down') +

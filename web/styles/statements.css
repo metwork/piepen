@@ -347,27 +347,60 @@
   padding: 14px;
   overflow-wrap: anywhere;
 }
-.txBars {
-  display: flex;
-  gap: 5px;
-  height: 104px;
-  margin-top: 8px;
+.txPurpose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
-.txBars span {
-  flex: 1;
+.txPurpose small,
+.merchantTrend > b {
+  display: block;
+  margin-bottom: 4px;
+}
+.txBars {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: end;
-  gap: 4px;
+  height: 112px;
+  margin: 20px 5.7em 50px 0;
   color: var(--dim);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-right: 1px dashed var(--border);
+}
+.txBars > div {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid var(--border);
+}
+.txBars > div span {
+  position: absolute;
+  left: 100%;
+  padding-left: 6px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.txBars > .txAverage {
+  border-top: 2px dashed currentColor;
+}
+.txBars > span {
+  flex: 1;
+  position: relative;
+  border-left: 1px dashed var(--border);
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.txBars small {
+  position: absolute;
+  top: calc(100% + 4px);
+  text-align: center;
+  font-size: inherit;
+  line-height: 1.5;
 }
 .txBars i {
-  width: 85%;
-  border-radius: 5px 5px 1px 1px;
+  width: 75%;
+  border-radius: 4px 4px 0 0;
   background: var(--accent);
-  min-height: 2px;
 }
 textarea[name='memo'] {
   font: inherit;

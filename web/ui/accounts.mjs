@@ -104,14 +104,36 @@ function retryAction() {
   )
 }
 function bankSchedule(l) {
-  const active = l.accounts.some((a) => !excludedAccount(a))
   const time = (ms) =>
     new Date(ms).toLocaleString('de-DE', {
       day: '2-digit',
       month: '2-digit',
+      year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
       hour: '2-digit',
       minute: '2-digit',
     }) + ' Uhr'
+  const accounts = l.accounts
+    .filter((a) => !excludedAccount(a))
+    .map((a) => {
+      const current = account(a.id)
+      const stamp = Date.parse(current?.updated)
+      return {
+        stamp,
+        name: current?.name || a.name,
+        updatedLabel: Number.isFinite(stamp) ? time(stamp) : 'Noch kein erfolgreicher Abruf',
+      }
+    })
+  const different = new Set(accounts.map((a) => a.updatedLabel)).size > 1
+  const stamps = accounts.map((a) => a.stamp).filter(Number.isFinite)
+  const last = stamps.length
+    ? 'Letzter erfolgreicher Abruf · ' +
+      time(Math.max(...stamps)) +
+      (different ? ' (teilweise)' : '')
+    : 'Noch kein erfolgreicher Abruf'
+  const details = different
+    ? accounts.map((a) => '<small>' + esc(a.name) + ' · ' + a.updatedLabel + '</small>').join('')
+    : ''
+  const active = accounts.length > 0
   const next = !active
     ? 'Keine aktiven Konten'
     : l.expired
@@ -144,11 +166,13 @@ function bankSchedule(l) {
     '<details class="bankSchedule"><summary><span><b>' +
     esc(l.name) +
     '</b><small>' +
+    (active ? last + '<br>' : '') +
     next +
     '</small></span>' +
     (status ? '<span class="bankFlag">' + status + '</span>' : '') +
     icon('down') +
     '</summary><div>' +
+    details +
     (problem ? '<p>' + esc(problem) + '</p>' : '') +
     (count ? '<small>' + esc(count) + '</small>' : '') +
     '<small>Freigabe bis ' +
