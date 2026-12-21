@@ -528,6 +528,35 @@ test(
         await page(`const {app}=await import('/ui/state.mjs');app.data=${JSON.stringify(before)}`)
       },
     )
+    await t.test('Confidence badges distinguish three levels in both themes', async () => {
+      await open(encodeURI('prüfen'))
+      const results = await page(`
+        const {app}=await import('/ui/state.mjs')
+        const {render}=await import('/ui/render.mjs')
+        const {month}=await import('/shared/engine.mjs')
+        const saved=app.data
+        const root=document.documentElement
+        const theme=root.dataset.theme
+        const rows=(name,months)=>months.map(n=>({name,amount:-1200,account:saved.accounts[0].id,date:month(app.today,n,1)}))
+        app.data={...saved,plans:{},cycles:{},availableUntil:'month',rows:[
+          ...rows('Ollama',[-4,-3,-1,0]),...rows('Netflix',[-2,-1,0]),...rows('Testdienst',[-3,-1,0])
+        ]}
+        render()
+        const badges=[...document.querySelectorAll('main .contract .confidenceLevel')]
+        const values=['light','dark'].map(mode=>{
+          root.dataset.theme=mode
+          return badges.map(el=>[el.textContent,getComputedStyle(el).color])
+        })
+        if(theme) root.dataset.theme=theme
+        else delete root.dataset.theme
+        app.data=saved
+        render()
+        return values`)
+      for (const badges of results) {
+        assert.deepEqual(badges.map(([level]) => level).sort(), ['Hoch', 'Mittel', 'Niedrig'])
+        assert.equal(new Set(badges.map(([, color]) => color)).size, 3)
+      }
+    })
     await t.test('markup in bank and user text is shown as text everywhere', async () => {
       await open('übersicht')
       // Bank names, purposes, notes, account and category names are all foreign text.

@@ -433,3 +433,25 @@ form:has(.txSummary) > .primary {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.confidenceLevel {
+  display: inline-block;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 1em;
+  padding: 1px 8px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.confidenceLevel[data-level='Hoch'] {
+  color: var(--green);
+}
+.confidenceLevel[data-level='Mittel'] {
+  color: var(--rise);
+}
+.confidenceLevel[data-level='Niedrig'] {
+  color: var(--negative);
+}
+.confidenceLevel[data-level='Bestätigt'] {
+  color: var(--mark-low);
+}

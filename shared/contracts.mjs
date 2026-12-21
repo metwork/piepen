@@ -373,11 +373,77 @@ function joinAccountChanges(groups, s) {
   return groups
 }
 
+// One missing occurrence is credible only alongside regular single intervals.
+// Month-end payments use the last valid day in shorter months.
+function singleGap(rows, known) {
+  const recent = rows.slice(0, 6)
+  if (recent.length < (known ? 3 : 4)) return
+  const [last] = recent
+  const tolerance = known ? 4 : 2
+  const dom = Math.max(...recent.map((r) => Number(r.date.slice(-2))))
+  if (
+    !recent.every(
+      (r) =>
+        Math.abs(distance(month(r.date, 0, dom), r.date)) <= tolerance &&
+        (closePrice(r, last) ||
+          (known && Math.abs(r.amount - last.amount) <= Math.abs(last.amount) * 0.35)),
+    )
+  )
+    return
+  const gaps = recent.slice(1).map((older, i) => {
+    const newer = recent[i]
+    return (
+      12 * (Number(newer.date.slice(0, 4)) - Number(older.date.slice(0, 4))) +
+      Number(newer.date.slice(5, 7)) -
+      Number(older.date.slice(5, 7))
+    )
+  })
+  const n = Math.min(...gaps)
+  if (
+    intervals.includes(n) &&
+    gaps.every((g) => g === n || g === 2 * n) &&
+    gaps.filter((g) => g === 2 * n).length === 1
+  )
+    return n
+}
+
+// A retail purchase needs stronger evidence than a matching price.
+function casualPurchase(rows, s) {
+  const last = rows[0]
+  if (last.amount >= 0) return false
+  const cat = category(last, s)
+  if (
+    !frequentShops.includes(cat) &&
+    !['Shopping', 'Drogerie', 'Haustiere', 'Bargeld'].includes(cat) &&
+    parentOf(s, cat) !== 'Essen & Trinken'
+  )
+    return false
+  const recent = rows.slice(0, 6)
+  if (
+    recent.some((r) =>
+      /\b(?:abo|abonnement|subscription|mitgliedschaft|sparabo|dauerauftrag)\b/i.test(
+        r.name + ' ' + (r.note || ''),
+      ),
+    )
+  )
+    return false
+  return (
+    recent.length < 4 ||
+    !intervals.some((n) =>
+      recent
+        .slice(1)
+        .every((older, i) => older.amount === last.amount && offset(older, recent[i], n) <= 2),
+    )
+  )
+}
+
 // A single displaced debit is credible when surrounded by a stable cadence.
 function cadence(rows, known) {
   const [last, prev, older, prior] = rows
   const exact = intervals.find((n) => offset(prev, last, n) <= 4)
   if (!older || last.amount >= 0) return { interval: exact }
+  const skipped = singleGap(rows, known)
+  if (skipped) return { interval: skipped, stable: true, skipped: true }
   const plausibleGap = (a, b) =>
     distance(a.date, b.date) >= 18 ||
     (known && distance(a.date, b.date) >= 14 && a.date.slice(0, 7) !== b.date.slice(0, 7))
@@ -418,7 +484,15 @@ export function recognitionInfo(c) {
           ? 'Mögliche Zahlung zwischen eigenen Konten.'
           : 'Unregelmäßige Zahlungsabstände.'),
     }
+  if (c.skipped)
+    return {
+      level: 'Mittel',
+      reason:
+        'Eine Abbuchung fehlt. Die übrigen Termine liegen regelmäßig am gleichen oder einem ähnlichen Kalendertag.',
+    }
   const recent = c.rows.slice(0, 6)
+  const sameDay =
+    recent.length >= 3 && recent.every((r) => r.date.slice(-2) === recent[0].date.slice(-2))
   const regular = recent.slice(1).every((older, i) => offset(older, recent[i], c.interval) <= 6)
   const similar = recent.every((r) => closePrice(r, recent[0]))
   const reason =
@@ -426,9 +500,13 @@ export function recognitionInfo(c) {
       ? 'Erst zwei Buchungen mit passendem Abstand.'
       : !regular
         ? 'Die Zahlungstermine haben sich verschoben.'
-        : similar
-          ? 'Regelmäßige Abstände und ähnliche Beträge.'
-          : 'Regelmäßige Abstände bei wechselnden Beträgen.'
+        : sameDay && similar
+          ? 'Regelmäßig am ' +
+            Number(recent[0].date.slice(-2)) +
+            '. des Monats mit ähnlichen Beträgen.'
+          : similar
+            ? 'Regelmäßige Abstände und ähnliche Beträge.'
+            : 'Regelmäßige Abstände bei wechselnden Beträgen.'
   return { level: recent.length >= 3 && regular && similar ? 'Hoch' : 'Mittel', reason }
 }
 
@@ -487,9 +565,10 @@ export function contracts(
     let interval = intervals.includes(manual) ? manual : 0,
       variable = false,
       moved = false,
+      skipped = false,
       recognition = ''
     if (!interval) {
-      if (!prev) continue
+      if (!prev || casualPurchase(rows, s)) continue
       const known = subscription(last, s)
       const pattern =
         last.amount < 0 &&
@@ -498,7 +577,8 @@ export function contracts(
           : cadence(rows, known)
       interval = pattern.interval
       if (!interval) continue
-      if (last.amount < 0 && !pattern.moved && erratic(rows, interval)) {
+      skipped = !!pattern.skipped
+      if (last.amount < 0 && !skipped && !pattern.moved && erratic(rows, interval)) {
         if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
           ownerReview?.push({
             ...last,
@@ -617,6 +697,7 @@ export function contracts(
             ? 'Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung'
             : 'Letztes Gehalt · Schätzung'
           : 'Letzte Zahlung',
+      skipped,
       recognition: [
         recognition,
         moved && 'Abbuchungstag verschoben',
@@ -734,7 +815,12 @@ export function irregular(s, today, active) {
     rows.sort((a, b) => b.date.localeCompare(a.date))
     const last = rows[0],
       cat = category(last, s)
-    if (last.date < day(today, -100) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
+    if (
+      last.date < day(today, -100) ||
+      casualPurchase(rows, s) ||
+      everyday.has(cat) ||
+      everyday.has(parentOf(s, cat))
+    )
       continue
     const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs
     const gaps = [gap(last, rows[1]), gap(rows[1], rows[2])]

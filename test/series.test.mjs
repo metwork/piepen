@@ -341,3 +341,48 @@ test('Confidence reflects the evidence and a rejected track stays separate on ba
   )
   assert.deepEqual(irregular(loaded, today, active), [])
 })
+
+test('Known subscriptions keep their cadence through one gap without charging twice', () => {
+  for (const provider of ['Ollama', 'Anthropic', 'Netflix', 'Spotify']) {
+    const s = state()
+    s.rows = ['08-05', '09-05', '11-05', '12-05'].map((d, i) => row(provider, -1500 - i * 20, d))
+    const list = paymentContracts(s, today)
+    assert.equal(list.length, 1)
+    const [c] = list
+    assert.equal(c.interval, 1)
+    assert.equal(c.next, '2027-01-05')
+    assert.equal(recognitionInfo(c).level, 'Mittel')
+    assert.match(recognitionInfo(c).reason, /fehlt/)
+    assert.equal(available(s, today).fixed, 0)
+    assert.equal(available(s, '2027-01-01').fixed, 1560)
+    assert.deepEqual(irregular(s, today, list), [])
+    s.cycles[c.id] = 0
+    assert.equal(paymentContracts(s, today).length, 0)
+  }
+})
+test('Calendar evidence distinguishes one missed cycle from a longer cadence', () => {
+  const s = state()
+  const series = (dates, name = 'Supplier') => dates.map((d) => row(name, -1200, d))
+  s.rows = series(['08-05', '09-05', '10-05', '12-05'])
+  assert.equal(contracts(s, today)[0].interval, 1)
+  s.rows = series(['06-05', '08-05', '10-05', '12-05'], 'Netflix')
+  assert.equal(contracts(s, today)[0].interval, 2)
+  s.rows = series(['09-05', '11-05', '12-05'])
+  assert.equal(contracts(s, today).length, 0)
+  s.rows = series(['09-05', '11-05', '12-05'], 'Netflix')
+  assert.equal(contracts(s, today)[0].interval, 1)
+  s.rows = series(['07-05', '09-05', '11-05', '12-05'], 'Netflix')
+  assert.equal(contracts(s, today).length, 0)
+  s.rows = series(['08-05', '09-05', '11-19', '12-19'], 'Netflix')
+  assert.equal(contracts(s, today).length, 0)
+})
+test('Retail spending stays out of review unless there is strong subscription evidence', () => {
+  for (const name of ["Yorma's", 'eBay', 'REWE']) {
+    const s = state()
+    s.rows = ['08-05', '10-19', '11-19'].map((d) => row(name, -450, d))
+    assert.deepEqual(contracts(s, today), [])
+    assert.deepEqual(irregular(s, today, []), [])
+    s.rows = ['09-05', '10-05', '11-05', '12-05'].map((d) => row(name, -450, d))
+    assert.equal(contracts(s, today).length, 1)
+  }
+})

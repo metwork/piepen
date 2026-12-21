@@ -2307,6 +2307,28 @@ form:has(.txSummary) > .primary {
   overflow-wrap: anywhere;
 }
 
+.confidenceLevel {
+  display: inline-block;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 1em;
+  padding: 1px 8px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.confidenceLevel[data-level='Hoch'] {
+  color: var(--green);
+}
+.confidenceLevel[data-level='Mittel'] {
+  color: var(--rise);
+}
+.confidenceLevel[data-level='Niedrig'] {
+  color: var(--negative);
+}
+.confidenceLevel[data-level='Bestätigt'] {
+  color: var(--mark-low);
+}
+
 /* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
 /* The dark theme stays neutral. Green only marks links, main buttons and income. */
 :root[data-theme='dark'] {
@@ -4050,10 +4072,47 @@ function joinAccountChanges(groups, s) {
   }
   return groups;
 }
+function singleGap(rows2, known) {
+  const recent = rows2.slice(0, 6);
+  if (recent.length < (known ? 3 : 4)) return;
+  const [last] = recent;
+  const tolerance = known ? 4 : 2;
+  const dom = Math.max(...recent.map((r) => Number(r.date.slice(-2))));
+  if (!recent.every(
+    (r) => Math.abs(distance(month(r.date, 0, dom), r.date)) <= tolerance && (closePrice(r, last) || known && Math.abs(r.amount - last.amount) <= Math.abs(last.amount) * 0.35)
+  ))
+    return;
+  const gaps = recent.slice(1).map((older, i) => {
+    const newer = recent[i];
+    return 12 * (Number(newer.date.slice(0, 4)) - Number(older.date.slice(0, 4))) + Number(newer.date.slice(5, 7)) - Number(older.date.slice(5, 7));
+  });
+  const n = Math.min(...gaps);
+  if (intervals.includes(n) && gaps.every((g) => g === n || g === 2 * n) && gaps.filter((g) => g === 2 * n).length === 1)
+    return n;
+}
+function casualPurchase(rows2, s) {
+  const last = rows2[0];
+  if (last.amount >= 0) return false;
+  const cat = category(last, s);
+  if (!frequentShops.includes(cat) && !["Shopping", "Drogerie", "Haustiere", "Bargeld"].includes(cat) && parentOf(s, cat) !== "Essen & Trinken")
+    return false;
+  const recent = rows2.slice(0, 6);
+  if (recent.some(
+    (r) => /\b(?:abo|abonnement|subscription|mitgliedschaft|sparabo|dauerauftrag)\b/i.test(
+      r.name + " " + (r.note || "")
+    )
+  ))
+    return false;
+  return recent.length < 4 || !intervals.some(
+    (n) => recent.slice(1).every((older, i) => older.amount === last.amount && offset(older, recent[i], n) <= 2)
+  );
+}
 function cadence(rows2, known) {
   const [last, prev, older, prior] = rows2;
   const exact = intervals.find((n) => offset(prev, last, n) <= 4);
   if (!older || last.amount >= 0) return { interval: exact };
+  const skipped = singleGap(rows2, known);
+  if (skipped) return { interval: skipped, stable: true, skipped: true };
   const plausibleGap = (a, b) => distance(a.date, b.date) >= 18 || known && distance(a.date, b.date) >= 14 && a.date.slice(0, 7) !== b.date.slice(0, 7);
   for (const n of intervals) {
     const gap = offset(prev, last, n);
@@ -4079,10 +4138,16 @@ function recognitionInfo(c) {
       level: "Niedrig",
       reason: c.reviewReason || (c.possibleOwner ? "Mögliche Zahlung zwischen eigenen Konten." : "Unregelmäßige Zahlungsabstände.")
     };
+  if (c.skipped)
+    return {
+      level: "Mittel",
+      reason: "Eine Abbuchung fehlt. Die übrigen Termine liegen regelmäßig am gleichen oder einem ähnlichen Kalendertag."
+    };
   const recent = c.rows.slice(0, 6);
+  const sameDay = recent.length >= 3 && recent.every((r) => r.date.slice(-2) === recent[0].date.slice(-2));
   const regular = recent.slice(1).every((older, i) => offset(older, recent[i], c.interval) <= 6);
   const similar = recent.every((r) => closePrice(r, recent[0]));
-  const reason = recent.length < 3 ? "Erst zwei Buchungen mit passendem Abstand." : !regular ? "Die Zahlungstermine haben sich verschoben." : similar ? "Regelmäßige Abstände und ähnliche Beträge." : "Regelmäßige Abstände bei wechselnden Beträgen.";
+  const reason = recent.length < 3 ? "Erst zwei Buchungen mit passendem Abstand." : !regular ? "Die Zahlungstermine haben sich verschoben." : sameDay && similar ? "Regelmäßig am " + Number(recent[0].date.slice(-2)) + ". des Monats mit ähnlichen Beträgen." : similar ? "Regelmäßige Abstände und ähnliche Beträge." : "Regelmäßige Abstände bei wechselnden Beträgen.";
   return { level: recent.length >= 3 && regular && similar ? "Hoch" : "Mittel", reason };
 }
 function salaryEstimate(rows2) {
@@ -4126,14 +4191,15 @@ function contracts(s, today, {
       if (rejectedRows) for (const row of rows2) rejectedRows.add(row);
       continue;
     }
-    let interval = intervals.includes(manual) ? manual : 0, variable = false, moved = false, recognition = "";
+    let interval = intervals.includes(manual) ? manual : 0, variable = false, moved = false, skipped = false, recognition = "";
     if (!interval) {
-      if (!prev) continue;
+      if (!prev || casualPurchase(rows2, s)) continue;
       const known = subscription(last, s);
       const pattern = last.amount < 0 && (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s)))) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
       interval = pattern.interval;
       if (!interval) continue;
-      if (last.amount < 0 && !pattern.moved && erratic(rows2, interval)) {
+      skipped = !!pattern.skipped;
+      if (last.amount < 0 && !skipped && !pattern.moved && erratic(rows2, interval)) {
         if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
           ownerReview?.push({
             ...last,
@@ -4207,6 +4273,7 @@ function contracts(s, today, {
       cat,
       direction,
       reason: plan.amount ? "Manueller Planbetrag" : salary ? planned !== last.amount ? "Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung" : "Letztes Gehalt · Schätzung" : "Letzte Zahlung",
+      skipped,
       recognition: [
         recognition,
         moved && "Abbuchungstag verschoben",
@@ -4305,7 +4372,7 @@ function irregular(s, today, active) {
     if (!rows2 || rows2.length < 3) continue;
     rows2.sort((a, b) => b.date.localeCompare(a.date));
     const last = rows2[0], cat = category(last, s);
-    if (last.date < day(today, -100) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
+    if (last.date < day(today, -100) || casualPurchase(rows2, s) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
       continue;
     const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs;
     const gaps = [gap(last, rows2[1]), gap(rows2[1], rows2[2])];
@@ -6365,7 +6432,7 @@ var periods = {
 };
 function confidence(c, detail = false) {
   const { level, reason } = recognitionInfo(c);
-  return '<small class="confidence">' + (c.manual ? "" : "Erkennungssicherheit · ") + level + (detail ? " · " + esc(reason) : "") + "</small>";
+  return '<small class="confidence">' + (c.manual ? "" : "Erkennungssicherheit · ") + '<strong class="confidenceLevel" data-level="' + level + '">' + level + "</strong>" + (detail ? " · " + esc(reason) : "") + "</small>";
 }
 function rejectContract(c) {
   if (!c || app.data.plans[c.id]?.source) return;
@@ -6388,7 +6455,7 @@ function contractLine(c) {
   const status = c.end ? '<small class="endDate">' + (c.end < app.today ? "Beendet am " : "Gekündigt zum ") + date(c.end, { dateStyle: "medium" }) + "</small>" : "";
   return btn(
     "plan-" + index2,
-    shopLine(c) + "<small>" + esc(category(c, app.data)) + (c.possibleOwner ? " · Mögliche Eigenzahlung" : c.uncertain ? " · Vorschlag" : c.next ? (omitted ? " · Ausgeschlossen am " : c.next < app.today ? " · Überfällig seit " : " · ") + date(c.next) : "") + (c.variable ? " · variabel" : "") + "</small>" + (app.page === "Prüfen" ? confidence(c, true) : "") + status + (c.next && c.increase ? '<small class="increase">↗ Um ' + fmt(c.increase) + " erhöht" + (c.foreign ? " · Fremdwährung" : "") + "</small>" : "") + '</span><b class="' + (c.amount > 0 ? "green" : "") + '">' + fmt(c.amount) + "</b>",
+    shopLine(c) + "<small>" + esc(category(c, app.data)) + (c.possibleOwner ? " · Mögliche Eigenzahlung" : c.uncertain ? " · Vorschlag" : c.next ? (omitted ? " · Ausgeschlossen am " : c.next < app.today ? " · Überfällig seit " : " · ") + date(c.next) : "") + (c.variable ? " · variabel" : "") + "</small>" + confidence(c, app.page === "Prüfen") + status + (c.next && c.increase ? '<small class="increase">↗ Um ' + fmt(c.increase) + " erhöht" + (c.foreign ? " · Fremdwährung" : "") + "</small>" : "") + '</span><b class="' + (c.amount > 0 ? "green" : "") + '">' + fmt(c.amount) + "</b>",
     "row contract"
   );
 }

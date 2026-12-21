@@ -31,7 +31,11 @@ function confidence(c, detail = false) {
   return (
     '<small class="confidence">' +
     (c.manual ? '' : 'Erkennungssicherheit · ') +
+    '<strong class="confidenceLevel" data-level="' +
     level +
+    '">' +
+    level +
+    '</strong>' +
     (detail ? ' · ' + esc(reason) : '') +
     '</small>'
   )
@@ -83,7 +87,7 @@ function contractLine(c) {
             : '') +
       (c.variable ? ' · variabel' : '') +
       '</small>' +
-      (app.page === 'Prüfen' ? confidence(c, true) : '') +
+      confidence(c, app.page === 'Prüfen') +
       status +
       (c.next && c.increase
         ? '<small class="increase">↗ Um ' +
