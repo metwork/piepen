@@ -486,12 +486,48 @@ test(
         [6, 3, true],
       ])
       await restore()
+      assert.match(
+        await page('return document.querySelector(".seriesCompare").innerText'),
+        /Erkennungssicherheit/,
+      )
+      await click('[data-act=rejectPair0]')
+      assert.deepEqual(await result(), [[21, 3, false]])
+      await restore()
       await click('[data-act=keepSeparate]')
       assert.equal(
         await page('return document.querySelectorAll("main [data-act^=compare-]").length'),
         0,
       )
     })
+    await t.test(
+      'Reject a missing debit from its alert without removing transactions',
+      async () => {
+        await open(encodeURI('prüfen'))
+        const before = await page("const {app}=await import('/ui/state.mjs');return app.data")
+        await page(`
+        const { app }=await import('/ui/state.mjs')
+        const { render }=await import('/ui/render.mjs')
+        const { month,day }=await import('/shared/engine.mjs')
+        const account=app.data.accounts[0].id
+        const due=day(app.today,-12)
+        app.data.rows=[-2,-1].map(n=>({name:'Testdienst',account,date:month(due,n),amount:-750}))
+        app.data.plans={}
+        app.data.cycles={}
+        render()`)
+        assert.match(
+          await page("return document.querySelector('.reviewEntry').innerText"),
+          /Mittel/,
+        )
+        await click('[data-act=rejectMissing-0]')
+        assert.deepEqual(
+          await page(
+            "const {app}=await import('/ui/state.mjs');return [app.missing.length,app.data.rows.length,Object.values(app.data.cycles)[0]]",
+          ),
+          [0, 2, 0],
+        )
+        await page(`const {app}=await import('/ui/state.mjs');app.data=${JSON.stringify(before)}`)
+      },
+    )
     await t.test('markup in bank and user text is shown as text everywhere', async () => {
       await open('übersicht')
       // Bank names, purposes, notes, account and category names are all foreign text.

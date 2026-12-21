@@ -1,4 +1,4 @@
-import { bankNotice } from '../../shared/contracts.mjs'
+import { bankNotice, isTopUp } from '../../shared/contracts.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
 import { special } from '../../shared/engine.mjs'
 import { needsReview } from '../../shared/classifier.mjs'
@@ -464,6 +464,7 @@ export function edit(i) {
       pick('assignment', assignments, r.contractId || '') +
       '</label>' +
       contract +
+      (!c && isTopUp(r) ? '<small>Guthabenaufladung · kein automatischer Vertrag</small>' : '') +
       '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' +
       esc(r.memo || '') +
       '</textarea></label>' +

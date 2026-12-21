@@ -2263,6 +2263,50 @@ form:has(.txSummary) > .primary {
   }
 }
 
+.reviewEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.reviewEntry .row {
+  border: 0;
+}
+.reviewEntry .link {
+  justify-self: end;
+}
+.row small.confidence,
+.confidence {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  margin-top: 5px;
+  color: var(--dim);
+}
+@media (max-width: 620px) {
+  .reviewEntry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .reviewEntry .link {
+    margin-bottom: 6px;
+  }
+}
+
+.reviewEntry .row,
+.row.contract:has(.confidence) {
+  height: auto;
+  min-height: 70px;
+  padding-block: 12px;
+}
+.reviewEntry .row > span:first-child {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
 /* The dark theme stays neutral. Green only marks links, main buttons and income. */
 :root[data-theme='dark'] {
@@ -3844,6 +3888,15 @@ function bankNotice(r) {
     r.name + " " + (r.note || "")
   );
 }
+function isTopUp(r) {
+  if (r.amount >= 0) return false;
+  const text = (r.name + " " + (r.note || "")).toLowerCase().replace(/[-_./*]+/g, " ");
+  return /\b(?:top\s*up|aufladung|aufladen|guthabenaufladung|guthabenaufladen|kartenaufladung|baraufladung|prepaidaufladung|walletaufladung|mensakartenaufladung)\b/.test(
+    text
+  ) || /\b(?:mensakarte|prepaid|wallet|guthaben)\b.{0,30}\b(?:reload|recharge|aufgeladen|nachladen)\b/.test(
+    text
+  ) || /\b(?:reload|recharge|add funds|load)\b.{0,30}\b(?:wallet|prepaid|balance)\b/.test(text);
+}
 function groupRows(s, today) {
   const buckets = /* @__PURE__ */ new Map(), groups = /* @__PURE__ */ new Map();
   const add = (id, r) => {
@@ -3870,7 +3923,7 @@ function groupRows(s, today) {
     bucket(r).rows.push(r);
   }
   for (const [canonical, { rows: rows2, manual }] of buckets) {
-    const rest = [];
+    let rest = [];
     for (const r of rows2) {
       let match, best = Infinity;
       for (const [id, p] of manual) {
@@ -3899,6 +3952,11 @@ function groupRows(s, today) {
     }
     const base = pinned[0] || canonical;
     if (s.cycles[base] === 0) continue;
+    if (!s.cycles[base] && !rest.some((r) => s.cycles[base + "|" + r.date + "|" + r.amount])) {
+      const payments2 = rest.filter((r) => !isTopUp(r));
+      if (!payments2.length) continue;
+      if (payments2.length !== rest.length) rest = payments2;
+    }
     const generic = /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0]);
     const cat = category(rest[0], s);
     const canSplit = rest[0].amount > 0 || !everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat);
@@ -4009,6 +4067,24 @@ function cadence(rows2, known) {
   }
   return { interval: exact };
 }
+function erratic(rows2, interval) {
+  const recent = rows2.slice(0, 6);
+  const deviations = recent.slice(1).map((older, i) => offset(older, recent[i], interval) > 6);
+  return deviations.length >= 2 && (deviations[1] || deviations.filter(Boolean).length >= 2);
+}
+function recognitionInfo(c) {
+  if (c.manual) return { level: "Bestätigt", reason: "Der Turnus wurde manuell festgelegt." };
+  if (c.uncertain)
+    return {
+      level: "Niedrig",
+      reason: c.reviewReason || (c.possibleOwner ? "Mögliche Zahlung zwischen eigenen Konten." : "Unregelmäßige Zahlungsabstände.")
+    };
+  const recent = c.rows.slice(0, 6);
+  const regular = recent.slice(1).every((older, i) => offset(older, recent[i], c.interval) <= 6);
+  const similar = recent.every((r) => closePrice(r, recent[0]));
+  const reason = recent.length < 3 ? "Erst zwei Buchungen mit passendem Abstand." : !regular ? "Die Zahlungstermine haben sich verschoben." : similar ? "Regelmäßige Abstände und ähnliche Beträge." : "Regelmäßige Abstände bei wechselnden Beträgen.";
+  return { level: recent.length >= 3 && regular && similar ? "Hoch" : "Mittel", reason };
+}
 function salaryEstimate(rows2) {
   const values = rows2.slice(0, 12).map((r) => r.amount);
   for (let i = 0; i <= 2 && i + 3 <= values.length; i++) {
@@ -4022,7 +4098,13 @@ function salaryEstimate(rows2) {
   if (count >= 3 && count >= values.length / 3) return mode;
   return values.length >= 5 ? values.sort((a, b) => a - b)[Math.floor(values.length / 2)] : values[0];
 }
-function contracts(s, today, { includeEnded = false, includeToday = false, retainFrom = null, ownerReview = null } = {}) {
+function contracts(s, today, {
+  includeEnded = false,
+  includeToday = false,
+  retainFrom = null,
+  ownerReview = null,
+  rejectedRows = null
+} = {}) {
   const cutoff = retainFrom ? day(retainFrom, -1) : includeToday ? day(today, -1) : today;
   const ownerMatch = s.ownerMatch || ownerEvidence(s).matches;
   const groups = contractGroups(s, today);
@@ -4040,7 +4122,10 @@ function contracts(s, today, { includeEnded = false, includeToday = false, retai
     const source = plan.source;
     const [last = source, prev] = rows2;
     const manual = s.cycles[id];
-    if (manual === 0) continue;
+    if (manual === 0) {
+      if (rejectedRows) for (const row of rows2) rejectedRows.add(row);
+      continue;
+    }
     let interval = intervals.includes(manual) ? manual : 0, variable = false, moved = false, recognition = "";
     if (!interval) {
       if (!prev) continue;
@@ -4048,6 +4133,18 @@ function contracts(s, today, { includeEnded = false, includeToday = false, retai
       const pattern = last.amount < 0 && (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s)))) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
       interval = pattern.interval;
       if (!interval) continue;
+      if (last.amount < 0 && !pattern.moved && erratic(rows2, interval)) {
+        if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
+          ownerReview?.push({
+            ...last,
+            id,
+            rows: rows2,
+            interval,
+            uncertain: true,
+            reviewReason: "Die Zahlungsabstände schwanken. Möglicherweise zahlst du nur bei Bedarf."
+          });
+        continue;
+      }
       moved = pattern.moved;
       const stable = pattern.stable || rows2[2] && offset(rows2[2], prev, interval) <= 6;
       variable = !closePrice(last, prev);
@@ -4186,11 +4283,17 @@ function incomePeriod(s, today) {
 }
 function irregular(s, today, active) {
   const review2 = [];
-  contracts(s, today, { ownerReview: review2, retainFrom: paymentStart(s, today) });
-  const covered = new Set([...active, ...review2].flatMap((c) => c.rows));
+  const covered = new Set(active.flatMap((c) => c.rows));
+  contracts(s, today, {
+    ownerReview: review2,
+    retainFrom: paymentStart(s, today),
+    rejectedRows: covered
+  });
+  for (const c of review2) for (const row of c.rows) covered.add(row);
   const groups = new Map(active.map((c) => [c.id, null]));
   for (const r of s.rows) {
-    if (!r.amount || covered.has(r) || r.contractId || r.transfer || r.date > today) continue;
+    if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer || r.date > today)
+      continue;
     const k = cycleKey(r);
     if (s.cycles[cycleKey({ ...r, name: partnerName(r, s) })] === 0 || s.plans?.[k]?.end || s.cycles[k] === 0 || groups.get(k) === null)
       continue;
@@ -6260,13 +6363,32 @@ var periods = {
   6: "Halbjährlich",
   12: "Jährlich"
 };
+function confidence(c, detail = false) {
+  const { level, reason } = recognitionInfo(c);
+  return '<small class="confidence">' + (c.manual ? "" : "Erkennungssicherheit · ") + level + (detail ? " · " + esc(reason) : "") + "</small>";
+}
+function rejectContract(c) {
+  if (!c || app.data.plans[c.id]?.source) return;
+  app.data.cycles[c.id] = 0;
+  delete app.data.plans[c.id];
+  return save("Kein Vertrag · Buchungen bleiben erhalten");
+}
+function rejectMissing(index2) {
+  return rejectContract(app.missing[index2]);
+}
+function rejectSuggestion(index2) {
+  return rejectContract(app.suggestions[index2]);
+}
+function reviewSuggestion(c, i) {
+  return '<div class="reviewEntry">' + contractLine(c) + btn("rejectSuggestion-" + i, "Kein Vertrag", "link") + "</div>";
+}
 function contractLine(c) {
   const index2 = [...app.active, ...app.suggestions].indexOf(c);
   const omitted = app.data.excludedPayments?.includes(paymentKey(c));
   const status = c.end ? '<small class="endDate">' + (c.end < app.today ? "Beendet am " : "Gekündigt zum ") + date(c.end, { dateStyle: "medium" }) + "</small>" : "";
   return btn(
     "plan-" + index2,
-    shopLine(c) + "<small>" + esc(category(c, app.data)) + (c.possibleOwner ? " · Mögliche Eigenzahlung" : c.uncertain ? " · Vorschlag" : c.next ? (omitted ? " · Ausgeschlossen am " : c.next < app.today ? " · Überfällig seit " : " · ") + date(c.next) : "") + (c.variable ? " · variabel" : "") + "</small>" + status + (c.next && c.increase ? '<small class="increase">↗ Um ' + fmt(c.increase) + " erhöht" + (c.foreign ? " · Fremdwährung" : "") + "</small>" : "") + '</span><b class="' + (c.amount > 0 ? "green" : "") + '">' + fmt(c.amount) + "</b>",
+    shopLine(c) + "<small>" + esc(category(c, app.data)) + (c.possibleOwner ? " · Mögliche Eigenzahlung" : c.uncertain ? " · Vorschlag" : c.next ? (omitted ? " · Ausgeschlossen am " : c.next < app.today ? " · Überfällig seit " : " · ") + date(c.next) : "") + (c.variable ? " · variabel" : "") + "</small>" + (app.page === "Prüfen" ? confidence(c, true) : "") + status + (c.next && c.increase ? '<small class="increase">↗ Um ' + fmt(c.increase) + " erhöht" + (c.foreign ? " · Fremdwährung" : "") + "</small>" : "") + '</span><b class="' + (c.amount > 0 ? "green" : "") + '">' + fmt(c.amount) + "</b>",
     "row contract"
   );
 }
@@ -6290,11 +6412,11 @@ function alerts() {
     )
   ).join("");
   const missed = app.missing.map(
-    (c, i) => btn(
+    (c, i) => '<div class="reviewEntry">' + btn(
       "missed-" + i,
-      "<span><strong>" + esc(c.name) + "</strong><small>" + esc(account(c.account).name) + " · erwartet am " + fullDate(c.date) + "</small></span><b>" + fmt(c.amount) + "</b>" + icon("right"),
+      "<span><strong>" + esc(c.name) + "</strong><small>" + esc(account(c.account).name) + " · erwartet am " + fullDate(c.date) + "</small>" + confidence(c, true) + "</span><b>" + fmt(c.amount) + "</b>" + icon("right"),
       "row"
-    )
+    ) + (!c.manual ? btn("rejectMissing-" + i, "Kein Vertrag", "link") : "") + "</div>"
   ).join("");
   return (pairs ? "<section><h2>Mögliche Doppelverträge</h2><p>Gleicher Anbieter und Betrag. Vergleiche die Zahlungsreihen vor einer Änderung.</p>" + pairs + "</section>" : "") + (missed ? "<section><h2>Abbuchung ausgeblieben?</h2><p>Seit mindestens sieben Tagen fehlt eine passende Buchung. Prüfe den letzten Bankabruf und eine mögliche Kündigung.</p>" + missed + "</section>" : "");
 }
@@ -6319,7 +6441,7 @@ function missedDialog(index2) {
   const c = app.missing[index2];
   modal(
     "Abbuchung prüfen",
-    "<p>" + esc(c.name) + " · " + esc(account(c.account).name) + " · " + fmt(c.amount) + "</p><p>Erwartet am " + fullDate(c.date) + (c.rows.length ? " · Zuletzt gebucht am " + fullDate(c.rows[0].date) : "") + "</p><p>Der Hinweis allein ändert deine Planung nicht.</p>" + btn("checkPlan", "Vertrag bearbeiten") + btn("finishPlan", "Vertrag beendet") + btn("dismissDue", "Hinweis für diesen Termin ausblenden")
+    "<p>" + esc(c.name) + " · " + esc(account(c.account).name) + " · " + fmt(c.amount) + "</p><p>Erwartet am " + fullDate(c.date) + (c.rows.length ? " · Zuletzt gebucht am " + fullDate(c.rows[0].date) : "") + "</p>" + confidence(c, true) + (!c.manual ? btn("rejectMissing-" + index2, "Kein Vertrag", "danger") : "") + "<p>Der Hinweis allein ändert deine Planung nicht.</p>" + btn("checkPlan", "Vertrag bearbeiten") + btn("finishPlan", "Vertrag beendet") + btn("dismissDue", "Hinweis für diesen Termin ausblenden")
   );
   $('[data-act="checkPlan"]').onclick = () => planForm(c);
   $('[data-act="finishPlan"]').onclick = () => endDialog(c);
@@ -6334,12 +6456,14 @@ function compareDialog(index2) {
   modal(
     "Verträge vergleichen",
     "<p>" + esc(pair[0].name) + " · je " + fmt(pair[0].amount) + '</p><div class="seriesCompare">' + pair.map(
-      (c, i) => "<div><strong>Reihe " + (i + 1) + "</strong><small>" + esc(account(c.account).name) + " · " + periods[c.interval] + "</small><small>Nächster Termin<br>" + fullDate(c.next) + "</small><b>" + c.rows.length + " Buchungen</b>" + c.rows.slice(0, 6).map((r) => "<small>" + fullDate(r.date) + "<br>" + fmt(r.amount) + "</small>").join("") + "</div>"
+      (c, i) => "<div><strong>Reihe " + (i + 1) + "</strong><small>" + esc(account(c.account).name) + " · " + periods[c.interval] + "</small><small>Nächster Termin<br>" + fullDate(c.next) + "</small>" + confidence(c, true) + "<b>" + c.rows.length + " Buchungen</b>" + c.rows.slice(0, 6).map((r) => "<small>" + fullDate(r.date) + "<br>" + fmt(r.amount) + "</small>").join("") + "</div>"
     ).join("") + "</div><label>Zahlungsreihe" + pick(
       "chosen",
       Object.fromEntries(pair.map((c, i) => [i, "Reihe " + (i + 1) + " · " + fullDate(c.next)])),
       0
-    ) + "</label><p>Beim Zusammenführen gilt nur der Terminplan der gewählten Reihe. „Vertrag beendet“ betrifft nur die gewählte Reihe. Alle Buchungen bleiben erhalten.</p>" + btn("keepSeparate", "Getrennte Verträge") + btn("finishPlan", "Vertrag beendet"),
+    ) + "</label><p>Beim Zusammenführen gilt nur der Terminplan der gewählten Reihe. „Vertrag beendet“ betrifft nur die gewählte Reihe. Alle Buchungen bleiben erhalten.</p>" + pair.map(
+      (c, i) => c.manual ? "" : btn("rejectPair" + i, "Reihe " + (i + 1) + " · Kein Vertrag", "danger")
+    ).join("") + btn("keepSeparate", "Getrennte Verträge") + btn("finishPlan", "Vertrag beendet"),
     (f) => {
       const i = +f.chosen;
       decidePair(app.data, pair[i], pair[1 - i], true);
@@ -6347,6 +6471,9 @@ function compareDialog(index2) {
     },
     "Zusammenführen"
   );
+  pair.forEach((c, i) => {
+    if (!c.manual) $('[data-act="rejectPair' + i + '"]').onclick = () => rejectContract(c);
+  });
   $('[data-act="finishPlan"]').onclick = () => endDialog(pair[+$("#chosen").value]);
   $('[data-act="keepSeparate"]').onclick = () => {
     decidePair(app.data, ...pair, false);
@@ -6365,7 +6492,7 @@ function contractPanel() {
     ...automatic
   ];
   if (app.page === "Prüfen")
-    return alerts() + "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (app.suggestions.length ? "<h3>Vorschläge · noch nicht eingeplant</h3>" + app.suggestions.map(contractLine).join("") : "") + (automatic.length ? "<h3>Automatisch erkannt · bereits berücksichtigt</h3>" + automatic.map(contractLine).join("") : "") + (!pending.length && !warnings ? "<p>Alle Verträge geprüft.</p>" : "") + "</section>";
+    return alerts() + "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (app.suggestions.length ? "<h3>Vorschläge · noch nicht eingeplant</h3>" + app.suggestions.map(reviewSuggestion).join("") : "") + (automatic.length ? "<h3>Automatisch erkannt · bereits berücksichtigt</h3>" + automatic.map(contractLine).join("") : "") + (!pending.length && !warnings ? "<p>Alle Verträge geprüft.</p>" : "") + "</section>";
   if (app.page === "Kalender") {
     const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active);
     const days = /* @__PURE__ */ new Map();
@@ -6497,7 +6624,7 @@ function planForm(c) {
   if (plan.source) return manualForm(c);
   modal(
     c.uncertain ? "Vertrag prüfen" : "Vertrag bearbeiten",
-    (c.reviewReason ? "<p>" + esc(c.reviewReason) + " Erst nach Bestätigung eingeplant.</p>" : c.recognition ? "<p>" + esc(c.recognition) + "</p>" : "") + (c.possibleOwner ? "<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>" : "") + "<p>" + esc(c.rows[0].name) + " · " + esc(account(c.account).name) + " · " + c.rows.length + " Buchungen</p>" + c.rows.slice(0, 4).map(
+    confidence(c, true) + (c.uncertain ? "<p>Erst nach Bestätigung eingeplant.</p>" : "") + (c.recognition ? "<p>" + esc(c.recognition) + "</p>" : "") + (c.possibleOwner ? "<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>" : "") + "<p>" + esc(c.rows[0].name) + " · " + esc(account(c.account).name) + " · " + c.rows.length + " Buchungen</p>" + c.rows.slice(0, 4).map(
       (r) => '<div class="flex">' + date(r.date, { dateStyle: "medium" }) + (c.rows.some((item) => item.account !== c.account) ? " · " + esc(account(r.account).name) : "") + "<b>" + fmt(r.amount) + "</b></div>"
     ).join("") + field("Anzeigename", "title", c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0]) + "<label>Intervall" + pick("interval", periods, c.interval) + "</label>" + field(
       "Tag im Monat (leer = automatisch)",
@@ -6527,11 +6654,7 @@ function planForm(c) {
     },
     c.manual ? "Speichern" : "Speichern und bestätigen"
   );
-  $('[data-act="rejectPlan"]').onclick = () => {
-    app.data.cycles[c.id] = 0;
-    delete app.data.plans[c.id];
-    save("Vertrag ausgeschlossen");
-  };
+  $('[data-act="rejectPlan"]').onclick = () => rejectContract(c);
   $('[data-act="showRow"]').onclick = () => edit(app.data.rows.indexOf(c.rows[0]));
 }
 
@@ -6717,7 +6840,7 @@ function edit(i) {
   ) + "</label>";
   modal(
     "Buchung bearbeiten",
-    header + paymentPurpose(r.note) + paymentDates(r) + categoryPanel + '<div class="txOptions">' + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + "<label>Vertrag zuordnen" + pick("assignment", assignments, r.contractId || "") + "</label>" + contract + '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>" + merchantHistory(r) + details,
+    header + paymentPurpose(r.note) + paymentDates(r) + categoryPanel + '<div class="txOptions">' + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + "<label>Vertrag zuordnen" + pick("assignment", assignments, r.contractId || "") + "</label>" + contract + (!c && isTopUp(r) ? "<small>Guthabenaufladung · kein automatischer Vertrag</small>" : "") + '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>" + merchantHistory(r) + details,
     (f) => {
       const item = { ...r };
       item.memo = f.memo.trim();
@@ -8166,6 +8289,8 @@ var actions = {
 var actionsWithArgument = {
   compare: compareDialog,
   missed: missedDialog,
+  rejectMissing,
+  rejectSuggestion,
   ledger(id) {
     clearFilters();
     app.accountFilter = id;

@@ -288,3 +288,56 @@ test('Missing debit warnings respect grace, exclusions, dismissal, late bookings
   s.rows.push(row('Provider', -249, '12-18'))
   assert.equal(missingDebits(s, today).length, 0)
 })
+
+import { isTopUp, recognitionInfo } from '../shared/contracts.mjs'
+test('Top-ups stay in the ledger without suggesting a recurring plan or a missed debit', () => {
+  for (const title of [
+    'KANTINE AUFLADUNG GUTHABENKARTE',
+    'Prepaid-Aufladung',
+    'Wallet Top-Up',
+    'Guthaben aufladen',
+    'Wallet Recharge',
+  ]) {
+    const s = state()
+    s.rows = ['05-11', '07-14', '09-08'].map((d) => row(title, -1500, d))
+    assert.equal(isTopUp(s.rows[0]), true)
+    assert.deepEqual(paymentContracts(s, '2026-10-25'), [])
+    assert.deepEqual(irregular(s, '2026-10-25', []), [])
+    assert.deepEqual(missingDebits(s, today), [])
+    assert.equal(s.rows.length, 3)
+  }
+  const s = state()
+  s.rows = ['10-10', '11-10', '12-10'].map((d) => row('Mobile', -2000, d, 'Prepaid Aufladung'))
+  assert.equal(available(s, today).spent, 2000)
+  assert.equal(isTopUp(row('Prepaid Tarif', -2000, '12-10')), false)
+  assert.equal(isTopUp(row('Wallet', -2000, '12-10', 'Apple Pay')), false)
+  s.cycles['mobile|-1'] = 1
+  assert.equal(paymentContracts(s, today)[0].manual, true)
+})
+test('Irregular equal charges are review-only until confirmed, with a reason', () => {
+  const s = state()
+  s.rows = ['08-10', '10-22', '11-22'].map((d) => row('Club', -900, d))
+  assert.equal(available(s, today).fixed, 0)
+  const [p] = irregular(s, today, [])
+  assert.equal(recognitionInfo(p).level, 'Niedrig')
+  assert.match(recognitionInfo(p).reason, /Bedarf/)
+  s.cycles[p.id] = p.interval
+  assert.equal(available(s, today).fixed, 900)
+  s.cycles[p.id] = 0
+  assert.deepEqual(irregular(s, today, []), [])
+})
+test('Confidence reflects the evidence and a rejected track stays separate on backfill', () => {
+  const s = appleState()
+  const [a, b] = paymentContracts(s, today)
+  assert.equal(recognitionInfo(a).level, 'Hoch')
+  assert.equal(recognitionInfo({ ...b, rows: b.rows.slice(0, 2) }).level, 'Mittel')
+  s.cycles[a.id] = 0
+  s.rows.push(row('PayPal Europe', -249, '08-21', 'Apple Services'))
+  const loaded = prepare(JSON.parse(JSON.stringify(s)))
+  const active = paymentContracts(loaded, today)
+  assert.deepEqual(
+    active.map((c) => c.id),
+    [b.id],
+  )
+  assert.deepEqual(irregular(loaded, today, active), [])
+})

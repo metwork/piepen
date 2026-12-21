@@ -147,6 +147,20 @@ export function bankNotice(r) {
     )
   )
 }
+// A top-up funds a balance. Card purchases and prepaid plans alone are not evidence.
+export function isTopUp(r) {
+  if (r.amount >= 0) return false
+  const text = (r.name + ' ' + (r.note || '')).toLowerCase().replace(/[-_./*]+/g, ' ')
+  return (
+    /\b(?:top\s*up|aufladung|aufladen|guthabenaufladung|guthabenaufladen|kartenaufladung|baraufladung|prepaidaufladung|walletaufladung|mensakartenaufladung)\b/.test(
+      text,
+    ) ||
+    /\b(?:mensakarte|prepaid|wallet|guthaben)\b.{0,30}\b(?:reload|recharge|aufgeladen|nachladen)\b/.test(
+      text,
+    ) ||
+    /\b(?:reload|recharge|add funds|load)\b.{0,30}\b(?:wallet|prepaid|balance)\b/.test(text)
+  )
+}
 function groupRows(s, today) {
   const buckets = new Map(),
     groups = new Map()
@@ -174,7 +188,7 @@ function groupRows(s, today) {
     bucket(r).rows.push(r)
   }
   for (const [canonical, { rows, manual }] of buckets) {
-    const rest = []
+    let rest = []
     for (const r of rows) {
       let match,
         best = Infinity
@@ -204,6 +218,12 @@ function groupRows(s, today) {
     }
     const base = pinned[0] || canonical
     if (s.cycles[base] === 0) continue
+    // Preserve user-defined schedules and assignments, including split tracks.
+    if (!s.cycles[base] && !rest.some((r) => s.cycles[base + '|' + r.date + '|' + r.amount])) {
+      const payments = rest.filter((r) => !isTopUp(r))
+      if (!payments.length) continue
+      if (payments.length !== rest.length) rest = payments
+    }
     const generic =
       /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0])
     const cat = category(rest[0], s)
@@ -380,6 +400,38 @@ function cadence(rows, known) {
   }
   return { interval: exact }
 }
+// Check calendar offsets rather than comparing month lengths in days.
+function erratic(rows, interval) {
+  const recent = rows.slice(0, 6)
+  const deviations = recent.slice(1).map((older, i) => offset(older, recent[i], interval) > 6)
+  return deviations.length >= 2 && (deviations[1] || deviations.filter(Boolean).length >= 2)
+}
+
+export function recognitionInfo(c) {
+  if (c.manual) return { level: 'Bestätigt', reason: 'Der Turnus wurde manuell festgelegt.' }
+  if (c.uncertain)
+    return {
+      level: 'Niedrig',
+      reason:
+        c.reviewReason ||
+        (c.possibleOwner
+          ? 'Mögliche Zahlung zwischen eigenen Konten.'
+          : 'Unregelmäßige Zahlungsabstände.'),
+    }
+  const recent = c.rows.slice(0, 6)
+  const regular = recent.slice(1).every((older, i) => offset(older, recent[i], c.interval) <= 6)
+  const similar = recent.every((r) => closePrice(r, recent[0]))
+  const reason =
+    recent.length < 3
+      ? 'Erst zwei Buchungen mit passendem Abstand.'
+      : !regular
+        ? 'Die Zahlungstermine haben sich verschoben.'
+        : similar
+          ? 'Regelmäßige Abstände und ähnliche Beträge.'
+          : 'Regelmäßige Abstände bei wechselnden Beträgen.'
+  return { level: recent.length >= 3 && regular && similar ? 'Hoch' : 'Mittel', reason }
+}
+
 function salaryEstimate(rows) {
   const values = rows.slice(0, 12).map((r) => r.amount)
   // Up to two higher deposits may include bonuses. Never skip a lower paycheck.
@@ -402,7 +454,13 @@ function salaryEstimate(rows) {
 export function contracts(
   s,
   today,
-  { includeEnded = false, includeToday = false, retainFrom = null, ownerReview = null } = {},
+  {
+    includeEnded = false,
+    includeToday = false,
+    retainFrom = null,
+    ownerReview = null,
+    rejectedRows = null,
+  } = {},
 ) {
   const cutoff = retainFrom ? day(retainFrom, -1) : includeToday ? day(today, -1) : today
   const ownerMatch = s.ownerMatch || ownerEvidence(s).matches
@@ -422,7 +480,10 @@ export function contracts(
     const source = plan.source
     const [last = source, prev] = rows
     const manual = s.cycles[id]
-    if (manual === 0) continue
+    if (manual === 0) {
+      if (rejectedRows) for (const row of rows) rejectedRows.add(row)
+      continue
+    }
     let interval = intervals.includes(manual) ? manual : 0,
       variable = false,
       moved = false,
@@ -437,6 +498,19 @@ export function contracts(
           : cadence(rows, known)
       interval = pattern.interval
       if (!interval) continue
+      if (last.amount < 0 && !pattern.moved && erratic(rows, interval)) {
+        if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
+          ownerReview?.push({
+            ...last,
+            id,
+            rows,
+            interval,
+            uncertain: true,
+            reviewReason:
+              'Die Zahlungsabstände schwanken. Möglicherweise zahlst du nur bei Bedarf.',
+          })
+        continue
+      }
       moved = pattern.moved
       const stable = pattern.stable || (rows[2] && offset(rows[2], prev, interval) <= 6)
       variable = !closePrice(last, prev)
@@ -631,11 +705,18 @@ export function incomePeriod(s, today) {
 }
 export function irregular(s, today, active) {
   const review = []
-  contracts(s, today, { ownerReview: review, retainFrom: paymentStart(s, today) })
-  const covered = new Set([...active, ...review].flatMap((c) => c.rows))
+  // A rejected track must not come back as a generic merchant suggestion.
+  const covered = new Set(active.flatMap((c) => c.rows))
+  contracts(s, today, {
+    ownerReview: review,
+    retainFrom: paymentStart(s, today),
+    rejectedRows: covered,
+  })
+  for (const c of review) for (const row of c.rows) covered.add(row)
   const groups = new Map(active.map((c) => [c.id, null]))
   for (const r of s.rows) {
-    if (!r.amount || covered.has(r) || r.contractId || r.transfer || r.date > today) continue
+    if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer || r.date > today)
+      continue
     const k = cycleKey(r)
     if (
       s.cycles[cycleKey({ ...r, name: partnerName(r, s) })] === 0 ||

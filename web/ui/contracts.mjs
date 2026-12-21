@@ -1,3 +1,4 @@
+import { recognitionInfo } from '../../shared/contracts.mjs'
 import { duplicateContracts, decidePair, missingDebits } from '../../shared/forecast.mjs'
 import { special } from '../../shared/engine.mjs'
 import {
@@ -24,6 +25,36 @@ export const periods = {
   3: 'Vierteljährlich',
   6: 'Halbjährlich',
   12: 'Jährlich',
+}
+function confidence(c, detail = false) {
+  const { level, reason } = recognitionInfo(c)
+  return (
+    '<small class="confidence">' +
+    (c.manual ? '' : 'Erkennungssicherheit · ') +
+    level +
+    (detail ? ' · ' + esc(reason) : '') +
+    '</small>'
+  )
+}
+function rejectContract(c) {
+  if (!c || app.data.plans[c.id]?.source) return
+  app.data.cycles[c.id] = 0
+  delete app.data.plans[c.id]
+  return save('Kein Vertrag · Buchungen bleiben erhalten')
+}
+export function rejectMissing(index) {
+  return rejectContract(app.missing[index])
+}
+export function rejectSuggestion(index) {
+  return rejectContract(app.suggestions[index])
+}
+function reviewSuggestion(c, i) {
+  return (
+    '<div class="reviewEntry">' +
+    contractLine(c) +
+    btn('rejectSuggestion-' + i, 'Kein Vertrag', 'link') +
+    '</div>'
+  )
 }
 function contractLine(c) {
   const index = [...app.active, ...app.suggestions].indexOf(c)
@@ -52,6 +83,7 @@ function contractLine(c) {
             : '') +
       (c.variable ? ' · variabel' : '') +
       '</small>' +
+      (app.page === 'Prüfen' ? confidence(c, true) : '') +
       status +
       (c.next && c.increase
         ? '<small class="increase">↗ Um ' +
@@ -100,21 +132,27 @@ function alerts() {
     )
     .join('')
   const missed = app.missing
-    .map((c, i) =>
-      btn(
-        'missed-' + i,
-        '<span><strong>' +
-          esc(c.name) +
-          '</strong><small>' +
-          esc(account(c.account).name) +
-          ' · erwartet am ' +
-          fullDate(c.date) +
-          '</small></span><b>' +
-          fmt(c.amount) +
-          '</b>' +
-          icon('right'),
-        'row',
-      ),
+    .map(
+      (c, i) =>
+        '<div class="reviewEntry">' +
+        btn(
+          'missed-' + i,
+          '<span><strong>' +
+            esc(c.name) +
+            '</strong><small>' +
+            esc(account(c.account).name) +
+            ' · erwartet am ' +
+            fullDate(c.date) +
+            '</small>' +
+            confidence(c, true) +
+            '</span><b>' +
+            fmt(c.amount) +
+            '</b>' +
+            icon('right'),
+          'row',
+        ) +
+        (!c.manual ? btn('rejectMissing-' + i, 'Kein Vertrag', 'link') : '') +
+        '</div>',
     )
     .join('')
   return (
@@ -170,6 +208,8 @@ export function missedDialog(index) {
       fullDate(c.date) +
       (c.rows.length ? ' · Zuletzt gebucht am ' + fullDate(c.rows[0].date) : '') +
       '</p>' +
+      confidence(c, true) +
+      (!c.manual ? btn('rejectMissing-' + index, 'Kein Vertrag', 'danger') : '') +
       '<p>Der Hinweis allein ändert deine Planung nicht.</p>' +
       btn('checkPlan', 'Vertrag bearbeiten') +
       btn('finishPlan', 'Vertrag beendet') +
@@ -204,6 +244,7 @@ export function compareDialog(index) {
             '</small><small>Nächster Termin<br>' +
             fullDate(c.next) +
             '</small>' +
+            confidence(c, true) +
             '<b>' +
             c.rows.length +
             ' Buchungen</b>' +
@@ -223,6 +264,11 @@ export function compareDialog(index) {
       ) +
       '</label>' +
       '<p>Beim Zusammenführen gilt nur der Terminplan der gewählten Reihe. „Vertrag beendet“ betrifft nur die gewählte Reihe. Alle Buchungen bleiben erhalten.</p>' +
+      pair
+        .map((c, i) =>
+          c.manual ? '' : btn('rejectPair' + i, 'Reihe ' + (i + 1) + ' · Kein Vertrag', 'danger'),
+        )
+        .join('') +
       btn('keepSeparate', 'Getrennte Verträge') +
       btn('finishPlan', 'Vertrag beendet'),
     (f) => {
@@ -232,6 +278,9 @@ export function compareDialog(index) {
     },
     'Zusammenführen',
   )
+  pair.forEach((c, i) => {
+    if (!c.manual) $('[data-act="rejectPair' + i + '"]').onclick = () => rejectContract(c)
+  })
   $('[data-act="finishPlan"]').onclick = () => endDialog(pair[+$('#chosen').value])
   $('[data-act="keepSeparate"]').onclick = () => {
     decidePair(app.data, ...pair, false)
@@ -255,7 +304,8 @@ export function contractPanel() {
       alerts() +
       '<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>' +
       (app.suggestions.length
-        ? '<h3>Vorschläge · noch nicht eingeplant</h3>' + app.suggestions.map(contractLine).join('')
+        ? '<h3>Vorschläge · noch nicht eingeplant</h3>' +
+          app.suggestions.map(reviewSuggestion).join('')
         : '') +
       (automatic.length
         ? '<h3>Automatisch erkannt · bereits berücksichtigt</h3>' +
@@ -508,11 +558,9 @@ export function planForm(c) {
   if (plan.source) return manualForm(c)
   modal(
     c.uncertain ? 'Vertrag prüfen' : 'Vertrag bearbeiten',
-    (c.reviewReason
-      ? '<p>' + esc(c.reviewReason) + ' Erst nach Bestätigung eingeplant.</p>'
-      : c.recognition
-        ? '<p>' + esc(c.recognition) + '</p>'
-        : '') +
+    confidence(c, true) +
+      (c.uncertain ? '<p>Erst nach Bestätigung eingeplant.</p>' : '') +
+      (c.recognition ? '<p>' + esc(c.recognition) + '</p>' : '') +
       (c.possibleOwner
         ? '<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>'
         : '') +
@@ -575,10 +623,6 @@ export function planForm(c) {
     },
     c.manual ? 'Speichern' : 'Speichern und bestätigen',
   )
-  $('[data-act="rejectPlan"]').onclick = () => {
-    app.data.cycles[c.id] = 0
-    delete app.data.plans[c.id]
-    save('Vertrag ausgeschlossen')
-  }
+  $('[data-act="rejectPlan"]').onclick = () => rejectContract(c)
   $('[data-act="showRow"]').onclick = () => edit(app.data.rows.indexOf(c.rows[0]))
 }

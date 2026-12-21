@@ -389,3 +389,47 @@ form:has(.txSummary) > .primary {
     justify-content: space-between;
   }
 }
+
+.reviewEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.reviewEntry .row {
+  border: 0;
+}
+.reviewEntry .link {
+  justify-self: end;
+}
+.row small.confidence,
+.confidence {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  margin-top: 5px;
+  color: var(--dim);
+}
+@media (max-width: 620px) {
+  .reviewEntry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .reviewEntry .link {
+    margin-bottom: 6px;
+  }
+}
+
+.reviewEntry .row,
+.row.contract:has(.confidence) {
+  height: auto;
+  min-height: 70px;
+  padding-block: 12px;
+}
+.reviewEntry .row > span:first-child {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
