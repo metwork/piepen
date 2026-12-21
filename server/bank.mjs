@@ -1,3 +1,4 @@
+import { cardDates } from '../shared/purchases.mjs'
 import {
   sign,
   createHash,
@@ -140,6 +141,67 @@ export async function download(api, a, old, today, range = '1y', historical = fa
   const bookings = await readTransactions(api, a, old, today, range, historical)
   return combine(a, old, balance, bookings)
 }
+// Reconcile within this account only. Consume each posting at most once.
+function settleCards(rows, previous, pending, today) {
+  const claimed = new Set()
+  const merchant = (r) =>
+    r.name
+      .toLowerCase()
+      .replace(/^visa\s+/, '')
+      .trim()
+  const old = previous.map((r) => ({ ...r, ...cardDates(r, today) }))
+  const priorById = new Map(old.filter((r) => r.bankId).map((r) => [r.bankId, r]))
+  if (!old.length && !pending.length) return pending
+  // Reserve exact references first, even if a similar hold appears earlier in the response.
+  for (const hold of [...old, ...pending]) {
+    const posted = hold.bankId && rows.get(hold.bankId)
+    if (posted) claimed.add(posted)
+  }
+  const time = (r) => /Zeit\s*[: ]?\s*(\d{2}:\d{2})/i.exec(r.note || '')?.[1]
+  const cards = new Map()
+  for (const r of rows.values()) {
+    if (r.amount >= 0) continue
+    const key = merchant(r)
+    if (!cards.has(key)) cards.set(key, [])
+    cards.get(key).push(r)
+  }
+  function match(hold, allowMissingDate) {
+    if (hold.bankId && rows.has(hold.bankId)) return rows.get(hold.bankId)
+    if (!hold.purchaseDate || !merchant(hold) || hold.name === 'Bankbuchung') return
+    const candidates = (cards.get(merchant(hold)) || []).filter(
+      (r) =>
+        !claimed.has(r) &&
+        r.amount === hold.amount &&
+        (!time(r) || !time(hold) || time(r) === time(hold)) &&
+        (r.purchaseDate
+          ? r.purchaseDate === hold.purchaseDate
+          : allowMissingDate &&
+            r.date >= hold.purchaseDate &&
+            r.date <= day(hold.purchaseDate, 21)),
+    )
+    if (candidates.length === 1) return candidates[0]
+  }
+  function settle(hold, posted) {
+    claimed.add(posted)
+    if (hold.purchaseDate) posted.purchaseDate = hold.purchaseDate
+    else if (!posted.purchaseDate && hold.reservedOn) posted.reservedOn = hold.reservedOn
+  }
+  const remaining = []
+  for (const hold of pending) {
+    const prior = hold.bankId && priorById.get(hold.bankId)
+    if (prior?.purchaseDate) hold.purchaseDate = prior.purchaseDate
+    if (prior?.reservedOn && !hold.purchaseDate) hold.reservedOn = prior.reservedOn
+    const posted = match(hold, false)
+    if (posted) settle(hold, posted)
+    else remaining.push(hold)
+  }
+  for (const hold of old) {
+    if (hold.bankId && remaining.some((r) => r.bankId === hold.bankId)) continue
+    const posted = match(hold, true)
+    if (posted) settle(hold, posted)
+  }
+  return remaining
+}
 async function readTransactions(api, a, old, today, range, historical = false, shortDays = 0) {
   const all = historical && range === longest
   const prior = (old?.syncThrough || transactionStamp(old))?.slice(0, 10)
@@ -153,7 +215,7 @@ async function readTransactions(api, a, old, today, range, historical = false, s
   const url = '/accounts/' + encodeURIComponent(a.uid)
   // A short manual request must not create a gap after a long offline period.
   const syncThrough = historical && prior && from && prior < from ? prior : today
-  const rows = new Map((old?.rows || []).map((r) => [r.bankId, r]))
+  const rows = new Map((old?.rows || []).map((r) => [r.bankId, { ...r }]))
   const transactions = [],
     reservations = [],
     seen = new Set()
@@ -201,7 +263,7 @@ async function readTransactions(api, a, old, today, range, historical = false, s
         rows.get(bankId)?.mcc ??
         '',
     )
-    return {
+    const row = {
       bankId,
       date,
       amount,
@@ -211,6 +273,12 @@ async function readTransactions(api, a, old, today, range, historical = false, s
       own: a.own,
       ...(/^\d{4}$/.test(mcc) ? { mcc } : {}),
     }
+    const oldRow = rows.get(bankId)
+    if (pending && !t.booking_date && !t.value_date) row.noBookingEstimate = true
+    const dates = cardDates({ ...row, pending }, today, t.transaction_date, !!t.card_transaction)
+    if (oldRow?.purchaseDate) dates.purchaseDate = oldRow.purchaseDate
+    else if (oldRow?.reservedOn && !dates.purchaseDate) dates.reservedOn = oldRow.reservedOn
+    return { ...row, ...dates }
   }
   let delivered = null
   for (const t of transactions) {
@@ -223,7 +291,7 @@ async function readTransactions(api, a, old, today, range, historical = false, s
     references = new Set()
   let skipped = 0
   if (historical)
-    pending.push(...(old?.pending || []).filter((r) => !r.bankId || !rows.has(r.bankId)))
+    pending.push(...(old?.pending || []).map((r) => ({ ...r, ...cardDates(r, today) })))
   for (const t of reservations) {
     let row
     try {
@@ -232,7 +300,7 @@ async function readTransactions(api, a, old, today, range, historical = false, s
       skipped++
       continue
     }
-    if (row.bankId && (rows.has(row.bankId) || references.has(row.bankId))) continue
+    if (row.bankId && references.has(row.bankId)) continue
     references.add(row.bankId)
     pending.push({ ...row, account: a.id, pending: true, status: t.status })
   }
@@ -247,7 +315,7 @@ async function readTransactions(api, a, old, today, range, historical = false, s
         skipped,
       }
   return {
-    pending,
+    pending: settleCards(rows, old?.pending || [], pending, today),
     pendingReport,
     syncThrough,
     rows: [...rows.values()],

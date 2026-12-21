@@ -345,3 +345,13 @@ form:has(.txSummary) > .primary {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+.pendingFacts.paymentDates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  margin: 0 0 14px;
+}
+.paymentDates dd {
+  text-align: right;
+}

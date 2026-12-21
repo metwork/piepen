@@ -315,6 +315,24 @@ test(
     })
 
     await t.test(
+      'Pending card details distinguish the purchase from the projected posting',
+      async () => {
+        await open('buchungen')
+        const facts = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { pendingDialog } = await import('/ui/transactions.mjs')
+        const a=app.data.accounts[0], saved=a.pending
+        a.pending=[{account:a.id,name:'Test',date:'2027-01-04',purchaseDate:'2026-12-10',pending:true,amount:-1500}]
+        pendingDialog(0)
+        const box=document.querySelector('.paymentDates')
+        const result=box.textContent
+        box.closest('dialog').close()
+        a.pending=saved
+        return result`)
+        assert.match(facts, /Kaufdatum10.12.2026Voraussichtliche Buchung04.01.2027/)
+      },
+    )
+    await t.test(
       'transaction purpose and monthly scale appear above and below the category',
       async () => {
         await open('buchungen')
@@ -325,7 +343,7 @@ test(
         edit(i)
         const bars = document.querySelector('.txBars')
         const purpose = document.querySelector('.txSummary + .txPurpose')
-        const ok = purpose.nextElementSibling.matches('.txCategory') && purpose.textContent.endsWith('Kauf <Test>')
+        const ok = purpose.nextElementSibling.matches('.paymentDates') && purpose.nextElementSibling.textContent.includes('Buchungsdatum') && purpose.nextElementSibling.nextElementSibling.matches('.txCategory') && purpose.textContent.endsWith('Kauf <Test>')
         const labels = Array.from(bars.querySelectorAll(':scope > div > span'), s=>s.textContent)
         bars.closest('dialog').close()
         app.hidden = true

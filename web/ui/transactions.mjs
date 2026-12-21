@@ -1,3 +1,4 @@
+import { budgetDate } from '../../shared/purchases.mjs'
 import { special } from '../../shared/engine.mjs'
 import { needsReview } from '../../shared/classifier.mjs'
 import {
@@ -77,7 +78,9 @@ export function rows(list, up = false, showDate = true) {
               ? '<time>' +
                 (!up && r.date === app.today
                   ? 'Heute'
-                  : date(up && app.page !== 'Kalender' ? r.next : r.date)) +
+                  : date(
+                      up && app.page !== 'Kalender' ? r.next : r.pending ? budgetDate(r) : r.date,
+                    )) +
                 '</time>'
               : '') +
             '<b class="' +
@@ -190,7 +193,7 @@ export function filtered() {
         )?.rows,
       )
     : null
-  const matches = [...pendingRows(app.data), ...app.data.rows].filter(
+  const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
     (r) =>
       (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) &&
       (!app.reviewOnly || (!r.pending && needsReview(r, app.data))) &&
@@ -256,6 +259,25 @@ function categoryHint(r) {
   return 'Erkannt an „' + esc(info.match) + '“' + term
 }
 
+function paymentDates(r) {
+  const field = (label, d) =>
+    '<dt>' + label + '</dt><dd>' + date(d, { dateStyle: 'medium' }) + '</dd>'
+  const purchase = r.purchaseDate
+    ? field('Kaufdatum', r.purchaseDate)
+    : r.reservedOn
+      ? field('Im Budget seit', r.reservedOn)
+      : ''
+  return (
+    '<dl class="pendingFacts paymentDates">' +
+    purchase +
+    (r.pending
+      ? r.noBookingEstimate
+        ? '<dt>Voraussichtliche Buchung</dt><dd>Noch offen</dd>'
+        : field('Voraussichtliche Buchung', r.date)
+      : field('Buchungsdatum', r.date)) +
+    '</dl>'
+  )
+}
 function paymentPurpose(note) {
   const purpose = note
     ?.replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, '')
@@ -430,6 +452,7 @@ export function edit(i) {
     'Buchung bearbeiten',
     header +
       paymentPurpose(r.note) +
+      paymentDates(r) +
       categoryPanel +
       '<div class="txOptions">' +
       toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
@@ -511,7 +534,7 @@ export function edit(i) {
 function pendingAction(r) {
   return (
     'hold-' +
-    pendingRows(app.data).findIndex(
+    pendingRows(app.data, app.today).findIndex(
       (p) =>
         p.account === r.account &&
         p.bankId === r.bankId &&
@@ -525,7 +548,7 @@ function pendingAction(r) {
 // Pending entries cannot be edited yet, so the dialog only shows what the bank reported.
 // It reuses the layout of the transaction dialog, which also wraps long references.
 export function pendingDialog(index) {
-  const r = pendingRows(app.data)[index]
+  const r = pendingRows(app.data, app.today)[index]
   if (!r) return
   const title = shopTitle(r)
   const brand = r.amount < 0 && findShop(r, app.data)?.brand
@@ -536,7 +559,7 @@ export function pendingDialog(index) {
       '<div><strong>' +
       esc(title) +
       '</strong><small>' +
-      date(r.date, { day: 'numeric', month: 'short', year: 'numeric' }) +
+      date(budgetDate(r), { day: 'numeric', month: 'short', year: 'numeric' }) +
       ' · ' +
       esc(account(r.account).name) +
       '</small></div><b class="' +
@@ -545,6 +568,7 @@ export function pendingDialog(index) {
       (app.hidden ? fmt(r.amount) : signed(r.amount)) +
       '</b></div>' +
       paymentPurpose(r.note) +
+      paymentDates(r) +
       '<p class="pendingNote">' +
       icon('clock') +
       '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>' +
@@ -584,7 +608,7 @@ export function paymentRows(items, showDate = true) {
             (r.overdue && !r.excluded ? 'latePayment' : '') +
             '">' +
             status +
-            (showDate ? ' · ' + date(r.date) : '') +
+            (showDate ? ' · ' + date(r.pending ? budgetDate(r) : r.date) : '') +
             '</small></span><b class="' +
             (r.amount > 0 ? 'green' : '') +
             '">' +

@@ -1,9 +1,11 @@
+import { budgetDate } from '../../shared/purchases.mjs'
 import {
   accuracy,
   available,
   coverage,
   day,
   scheduledPayments,
+  pendingRows,
   paymentStart,
   forecast,
   month,
@@ -96,11 +98,13 @@ export function statistic() {
   const v = current ? available(s, app.today) : null
   const start = v?.start || month(app.today, app.monthOffset, 1)
   const end = v ? (v.days ? day(v.date, -1) : app.today) : day(month(start, 1), -1)
-  const posted = s.rows.filter((r) => r.date >= start && r.date <= end && r.date <= app.today)
+  const posted = s.rows.filter(
+    (r) => budgetDate(r) >= start && budgetDate(r) <= end && budgetDate(r) <= app.today,
+  )
   const history = Array.from({ length: 6 }, (_, i) => {
     const d = month(app.today, app.monthOffset + i - 5, 1)
     const items = s.rows.filter(
-      (r) => !r.transfer && r.date.startsWith(d.slice(0, 7)) && r.date <= app.today,
+      (r) => !r.transfer && budgetDate(r).startsWith(d.slice(0, 7)) && budgetDate(r) <= app.today,
     )
     const n = sum(items)
     return (
@@ -123,7 +127,12 @@ export function statistic() {
     '</b><button data-act="newer" ' +
     (current ? 'disabled' : '') +
     '>›</button></div>'
-  const groups = statementGroups(s, app.active, posted, v?.expected || [], v?.excluded || [])
+  const pastHolds = current
+    ? []
+    : pendingRows(s, app.today).filter(
+        (r) => (r.purchaseDate || r.reservedOn) && budgetDate(r) >= start && budgetDate(r) <= end,
+      )
+  const groups = statementGroups(s, app.active, posted, v?.expected || pastHolds, v?.excluded || [])
   const income = sum(groups[0].booked) + sum(groups[0].expected) + sum(groups[0].pending)
   const spent = groups
     .slice(1, 4)
@@ -179,7 +188,7 @@ export function statistic() {
     bar('Einnahmen', income, 'green') +
     bar('Ausgaben', spent, 'negative') +
     '<div class="flex net">' +
-    (v ? 'Frei verfügbar' : 'Gebuchter Saldo') +
+    (v ? 'Frei verfügbar' : pastHolds.length ? 'Saldo inkl. Vormerkungen' : 'Gebuchter Saldo') +
     '<strong class="' +
     (income < spent ? 'negative' : 'green') +
     '">' +

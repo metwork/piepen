@@ -128,3 +128,100 @@ test('Known account IDs identify own names but an unmatched payment stays booked
   assert.ok(s.rows.slice(0, 4).every((r) => r.transfer))
   assert.equal(available(s, today).spent, 200)
 })
+test('Existing ING holds use the purchase period even before another sync', () => {
+  const s = state([row('2026-12-01', 60000)])
+  s.accounts[0].pending = [
+    {
+      ...row('2027-01-04', -1500, 'Bistro'),
+      pending: true,
+      note: 'Bistro MusterstadtDatum 10.12.2026 Zeit 12:00Kaufumsatz VISA Card',
+    },
+    {
+      ...row('2026-12-30', -900, 'Kiosk'),
+      pending: true,
+      note: 'MusterstadtDatum 11.12.2026 Zeit 18:00Kaufumsatz VISA Card',
+    },
+  ]
+  const v = available(s, '2026-12-21')
+  assert.equal(v.free, 57600)
+  assert.equal(v.fixed, 2400)
+  assert.equal(available(s, '2027-01-01').free, 0)
+  assert.equal(s.accounts[0].pending[0].date, '2027-01-04')
+})
+test('A card settles across months at its final amount and retains its purchase date on reimport', async () => {
+  const pending = {
+    ...tx('PDNG', 'card'),
+    transaction_date: '2026-04-12',
+    booking_date: '2026-05-01',
+    remittance_information: ['Kaufumsatz VISA Datum 11.04.2026'],
+  }
+  const first = await sync([pending])
+  assert.equal(first.pending[0].purchaseDate, '2026-04-12')
+  const posted = {
+    ...tx('BOOK', 'card', '8.30'),
+    booking_date: '2026-05-02',
+    transaction_date: undefined,
+  }
+  const next = await sync([posted, pending], first)
+  assert.equal(next.pending.length, 0)
+  const final = await sync([posted], next)
+  assert.equal(final.rows[0].date, '2026-05-02')
+  assert.equal(final.rows[0].purchaseDate, '2026-04-12')
+  const s = applyBank(state(), [final])
+  assert.equal(available(s, '2026-05-04').spent, 0)
+  assert.equal(available(s, '2026-04-30').spent, 830)
+})
+test('Changed references reconcile only one matching authorization and preserve other holds', async () => {
+  const card = {
+    ...tx('PDNG', 'a'),
+    remittance_information: ['VISA Card'],
+    booking_date: '2026-05-01',
+  }
+  const final = await sync([
+    card,
+    { ...card, entry_reference: 'b' },
+    { ...card, status: 'BOOK', entry_reference: 'c' },
+  ])
+  assert.equal(final.rows.length, 1)
+  assert.equal(final.pending.length, 1)
+  const later = await sync(
+    [{ ...tx('BOOK', 'new'), transaction_date: undefined, booking_date: '2026-05-02' }],
+    await sync([card]),
+  )
+  assert.equal(later.rows[0].purchaseDate, today)
+})
+test('Invalid purchase dates, non-card transactions and future bank dates remain distinct', async () => {
+  const first = await sync([
+    {
+      ...tx('PDNG', 'a'),
+      transaction_date: undefined,
+      value_date: '2026-05-01',
+      remittance_information: ['Kaufumsatz VISA Datum 31.02.2026'],
+    },
+    {
+      ...tx('PDNG', 'b'),
+      booking_date: '2026-05-01',
+      remittance_information: ['Rechnung Datum 01.04.2026'],
+    },
+  ])
+  assert.equal(first.pending[0].purchaseDate, undefined)
+  assert.equal(first.pending[0].reservedOn, today)
+  assert.equal(first.pending[1].reservedOn, undefined)
+  assert.equal(available(applyBank(state(), [first]), today).free, -810)
+})
+
+test('An exact reference takes precedence over another equal purchase regardless of order', async () => {
+  const card = { ...tx('PDNG', 'a'), remittance_information: ['VISA Card'] }
+  const other = { ...card, entry_reference: 'b' }
+  const first = await sync([card, other])
+  const next = await sync([card, other, { ...other, status: 'BOOK' }], first)
+  assert.deepEqual(
+    next.pending.map((r) => r.bankId),
+    [first.pending[0].bankId],
+  )
+  const distinct = await sync([
+    { ...card, remittance_information: ['VISA Zeit 13:15'] },
+    { ...other, status: 'BOOK', remittance_information: ['VISA Zeit 15:10'] },
+  ])
+  assert.equal(distinct.pending.length, 1)
+})

@@ -2219,6 +2219,16 @@ form:has(.txSummary) > .primary {
   overflow-wrap: anywhere;
 }
 
+.pendingFacts.paymentDates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  margin: 0 0 14px;
+}
+.paymentDates dd {
+  text-align: right;
+}
+
 /* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
 /* The dark theme stays neutral. Green only marks links, main buttons and income. */
 :root[data-theme='dark'] {
@@ -4074,6 +4084,43 @@ function irregular(s, today, active) {
   return possible;
 }
 
+// shared/purchases.mjs
+var valid = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && iso(new Date(d)) === d;
+var card = /kaufumsatz|kartenzahlung|karteneinsatz|kartenumsatz|card payment|visa\b|mastercard|apple pay|google pay/i;
+function purchaseDate(r, today, transactionDate, cardDetails = false) {
+  if (r.amount >= 0 || r.transfer) return;
+  if (valid(r.purchaseDate)) return r.purchaseDate;
+  const text = (r.name || "") + " " + (r.note || "");
+  if (!cardDetails && !r.mcc && !card.test(text)) return;
+  const plausible = (d) => valid(d) && d <= today && (!valid(r.date) || Math.abs(distance(r.date, d)) <= 45);
+  if (plausible(transactionDate)) return transactionDate;
+  const match = /(?:datum|kauf(?:umsatz)?(?: am)?|kartenumsatz vom|kartenzahlung am|vom)\s*:?\s*(\d\d)\.(\d\d)\.(\d{4})(?!\d)/i.exec(
+    r.note || ""
+  );
+  if (match) {
+    const d = match[3] + "-" + match[2] + "-" + match[1];
+    if (plausible(d)) return d;
+  }
+  const short = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || "");
+  if (short && valid(r.date)) {
+    const year = +r.date.slice(0, 4);
+    for (const y of [year, year - 1]) {
+      const d = y + "-" + short[2] + "-" + short[1];
+      if (plausible(d)) return d;
+    }
+  }
+}
+function budgetDate(r) {
+  return r.transfer ? r.date : r.purchaseDate || r.reservedOn || r.date;
+}
+function cardDates(r, today, transactionDate, cardDetails) {
+  const purchase = purchaseDate(r, today, transactionDate, cardDetails);
+  if (purchase) return { purchaseDate: purchase };
+  if (r.pending && r.amount < 0 && (cardDetails || r.mcc || card.test(r.name + " " + r.note)))
+    return { reservedOn: r.reservedOn || (r.date < today ? r.date : today) };
+  return {};
+}
+
 // shared/forecast.mjs
 function dailyProfile(s, today, recent, fixed, days, active) {
   const groups = /* @__PURE__ */ new Map(), weeks = Array(Math.ceil(days / 7)).fill(0);
@@ -4203,15 +4250,17 @@ function payments(s, today, end, series = paymentContracts(s, today)) {
   }
   return events.sort((a, b) => a.date.localeCompare(b.date));
 }
-function pendingRows(s) {
-  return (s.accounts || []).flatMap((a) => a.pending || []).sort((a, b) => a.date.localeCompare(b.date));
+function pendingRows(s, today) {
+  return (s.accounts || []).flatMap((a) => a.pending || []).map((r) => today ? { ...r, ...cardDates(r, today) } : r).sort((a, b) => a.date.localeCompare(b.date));
 }
-function scheduledPayments(s, today, end, series = paymentContracts(s, today)) {
+function scheduledPayments(s, today, end, series = paymentContracts(s, today), budgetStart) {
   const events = payments(s, today, end, series);
   const matched = /* @__PURE__ */ new Set();
   const pending = [];
-  for (const r of pendingRows(s)) {
-    const date2 = r.date < today ? today : r.date;
+  for (const r of pendingRows(s, today)) {
+    const effective = budgetDate(r);
+    if (budgetStart && (r.purchaseDate || r.reservedOn) && effective < budgetStart) continue;
+    const date2 = effective < today ? today : effective;
     if (date2 > end) continue;
     const name = partnerName(r, s);
     const match = events.filter((e) => {
@@ -4292,11 +4341,19 @@ function available(s, today) {
   const period = incomePeriod(s, today);
   if (!period) return null;
   const { start, date: date2 } = period;
-  const booked = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= today);
+  const booked = s.rows.filter(
+    (r) => !r.transfer && budgetDate(r) >= start && budgetDate(r) <= today
+  );
   const income = sum(booked.filter((r) => r.amount > 0));
   const spent = 0 - sum(booked.filter((r) => r.amount < 0));
   const days = Math.max(0, distance(date2, today));
-  const scheduled = scheduledPayments(s, today, day(date2, -1), paymentContracts(s, today, start));
+  const scheduled = scheduledPayments(
+    s,
+    today,
+    day(date2, -1),
+    paymentContracts(s, today, start),
+    start
+  );
   const expected = scheduled.filter((r) => !r.excluded);
   const excluded = scheduled.filter((r) => r.excluded);
   const incoming = sum(expected.filter((r) => r.amount > 0));
@@ -6233,7 +6290,9 @@ function rows(list, up = false, showDate = true) {
     const sub = (up ? periods[r.interval] : '<i class="catdot" style="background:' + paint(category(r, app.data)) + '"></i>' + esc(labelText(category(r, app.data)))) + (r.pending ? " · Vorgemerkt" : "") + (app.page === "Buchungen" ? " · " + esc(account(r.account).name) : "") + (up && r.increase && app.page === "Verträge" ? " · Erhöhung um " + fmt(r.increase) : "");
     return btn(
       r.pending ? pendingAction(r) : up ? "plan-" + app.active.findIndex((item) => item.id === r.id) : "edit-" + app.data.rows.indexOf(r),
-      shopLine(r) + (c ? icon("repeat") : "") + "<small>" + sub + "</small></span>" + (showDate ? "<time>" + (!up && r.date === app.today ? "Heute" : date(up && app.page !== "Kalender" ? r.next : r.date)) + "</time>" : "") + '<b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b>",
+      shopLine(r) + (c ? icon("repeat") : "") + "<small>" + sub + "</small></span>" + (showDate ? "<time>" + (!up && r.date === app.today ? "Heute" : date(
+        up && app.page !== "Kalender" ? r.next : r.pending ? budgetDate(r) : r.date
+      )) + "</time>" : "") + '<b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b>",
       "row" + (up ? " upcoming" : "")
     );
   }).join("") || "<p>Keine passenden Buchungen.</p>";
@@ -6288,7 +6347,7 @@ function filtered() {
       (g) => g.name === app.expenseSelection
     )?.rows
   ) : null;
-  const matches = [...pendingRows(app.data), ...app.data.rows].filter(
+  const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
     (r) => (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && (shopTitle(r) + " " + r.name + " " + (r.note || "")).toLowerCase().includes(app.query.toLowerCase())
   );
   const summary2 = app.merchantFilter ? '<div class="expenseFilter"><span>' + esc(app.merchantFilter) + " · " + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(app.expenseSelection) + " · " + periodsShown[app.period] + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : "";
@@ -6309,6 +6368,11 @@ function categoryHint(r) {
   if (!info.match) return "Keine passende Regel gefunden";
   const term = info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? " → " + esc(info.term) : "";
   return "Erkannt an „" + esc(info.match) + "“" + term;
+}
+function paymentDates(r) {
+  const field2 = (label, d) => "<dt>" + label + "</dt><dd>" + date(d, { dateStyle: "medium" }) + "</dd>";
+  const purchase = r.purchaseDate ? field2("Kaufdatum", r.purchaseDate) : r.reservedOn ? field2("Im Budget seit", r.reservedOn) : "";
+  return '<dl class="pendingFacts paymentDates">' + purchase + (r.pending ? r.noBookingEstimate ? "<dt>Voraussichtliche Buchung</dt><dd>Noch offen</dd>" : field2("Voraussichtliche Buchung", r.date) : field2("Buchungsdatum", r.date)) + "</dl>";
 }
 function paymentPurpose(note) {
   const purpose2 = note?.replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim();
@@ -6384,7 +6448,7 @@ function edit(i) {
   ) + "</label>";
   modal(
     "Buchung bearbeiten",
-    header + paymentPurpose(r.note) + categoryPanel + '<div class="txOptions">' + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + "<label>Vertrag zuordnen" + pick("assignment", assignments, r.contractId || "") + "</label>" + contract + '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>" + merchantHistory(r) + details,
+    header + paymentPurpose(r.note) + paymentDates(r) + categoryPanel + '<div class="txOptions">' + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + "<label>Vertrag zuordnen" + pick("assignment", assignments, r.contractId || "") + "</label>" + contract + '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>" + merchantHistory(r) + details,
     (f) => {
       const item = { ...r };
       item.memo = f.memo.trim();
@@ -6440,18 +6504,18 @@ function edit(i) {
     };
 }
 function pendingAction(r) {
-  return "hold-" + pendingRows(app.data).findIndex(
+  return "hold-" + pendingRows(app.data, app.today).findIndex(
     (p) => p.account === r.account && p.bankId === r.bankId && p.date === (r.originalDate || r.date) && p.amount === r.amount && p.name === r.name && p.note === r.note
   );
 }
 function pendingDialog(index2) {
-  const r = pendingRows(app.data)[index2];
+  const r = pendingRows(app.data, app.today)[index2];
   if (!r) return;
   const title = shopTitle(r);
   const brand = r.amount < 0 && findShop(r, app.data)?.brand;
   modal(
     "Vorgemerkt",
-    '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>" + paymentPurpose(r.note) + '<p class="pendingNote">' + icon("clock") + '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p><dl class="pendingFacts"><dt>Kategorie</dt><dd>' + esc(labelText(category(r, app.data))) + '</dd></dl><details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + "</dl></details>"
+    '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(budgetDate(r), { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>" + paymentPurpose(r.note) + paymentDates(r) + '<p class="pendingNote">' + icon("clock") + '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p><dl class="pendingFacts"><dt>Kategorie</dt><dd>' + esc(labelText(category(r, app.data))) + '</dd></dl><details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + "</dl></details>"
   );
 }
 function paymentRows(items, showDate = true) {
@@ -6460,7 +6524,7 @@ function paymentRows(items, showDate = true) {
     const status = r.pending ? "Vorgemerkt" : r.excluded ? "Ausgeschlossen" : r.overdue ? "Überfällig" : r.date === app.today ? "Heute fällig" : "Ausstehend";
     return '<div class="paymentItem">' + btn(
       r.pending ? pendingAction(r) : "payment-" + index2 + "-" + r.date,
-      shopLine(r) + '<small class="' + (r.overdue && !r.excluded ? "latePayment" : "") + '">' + status + (showDate ? " · " + date(r.date) : "") + '</small></span><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b>" + icon("right"),
+      shopLine(r) + '<small class="' + (r.overdue && !r.excluded ? "latePayment" : "") + '">' + status + (showDate ? " · " + date(r.pending ? budgetDate(r) : r.date) : "") + '</small></span><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b>" + icon("right"),
       "row paymentLink"
     ) + "</div>";
   }).join("");
@@ -6518,17 +6582,22 @@ function statistic() {
   const v = current ? available(s, app.today) : null;
   const start = v?.start || month(app.today, app.monthOffset, 1);
   const end = v ? v.days ? day(v.date, -1) : app.today : day(month(start, 1), -1);
-  const posted = s.rows.filter((r) => r.date >= start && r.date <= end && r.date <= app.today);
+  const posted = s.rows.filter(
+    (r) => budgetDate(r) >= start && budgetDate(r) <= end && budgetDate(r) <= app.today
+  );
   const history2 = Array.from({ length: 6 }, (_, i) => {
     const d = month(app.today, app.monthOffset + i - 5, 1);
     const items = s.rows.filter(
-      (r) => !r.transfer && r.date.startsWith(d.slice(0, 7)) && r.date <= app.today
+      (r) => !r.transfer && budgetDate(r).startsWith(d.slice(0, 7)) && budgetDate(r) <= app.today
     );
     const n = sum(items);
     return '<button data-act="historyMonth-' + (5 - i) + '" class="' + (n < 0 ? "negative" : "green") + '"><small>' + date(d, { month: "short" }) + "</small><b>" + (items.length ? fmt(n) : "–") + "</b></button>";
   }).join("");
   const nav = '<div class="flex calendarNav">' + btn("older", "‹") + "<b>" + date(start, { month: "long", year: "numeric" }) + '</b><button data-act="newer" ' + (current ? "disabled" : "") + ">›</button></div>";
-  const groups = statementGroups(s, app.active, posted, v?.expected || [], v?.excluded || []);
+  const pastHolds = current ? [] : pendingRows(s, app.today).filter(
+    (r) => (r.purchaseDate || r.reservedOn) && budgetDate(r) >= start && budgetDate(r) <= end
+  );
+  const groups = statementGroups(s, app.active, posted, v?.expected || pastHolds, v?.excluded || []);
   const income = sum(groups[0].booked) + sum(groups[0].expected) + sum(groups[0].pending);
   const spent = groups.slice(1, 4).reduce((n, g) => n - sum(g.booked) - sum(g.expected) - sum(g.pending), 0);
   const bar = (label, n, cl) => '<div class="bar ' + cl + '"><i style="width:' + (app.hidden ? 100 : 100 * n / Math.max(1, income, spent)) + '%"></i>' + label + "<b>" + fmt(n) + "</b></div>";
@@ -6540,7 +6609,7 @@ function statistic() {
     if (!count) return '<div class="periodEmpty">' + title + "</div>";
     return '<details class="periodBreakdown"><summary>' + title + icon("down") + "</summary>" + section(i === 4 ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + section("Vorgemerkt", pending, true) + section(i === 4 ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
   }).join("");
-  return (current && !v ? summary(true) : "") + "<section>" + nav + (v ? "<p>" + date(start) + " – " + date(end) + (v.days ? "" : " · Gehalt ausstehend") + "</p>" : "") + bar("Einnahmen", income, "green") + bar("Ausgaben", spent, "negative") + '<div class="flex net">' + (v ? "Frei verfügbar" : "Gebuchter Saldo") + '<strong class="' + (income < spent ? "negative" : "green") + '">' + fmt(income - spent) + "</strong></div>" + (v?.days ? "<p>Ø " + fmt(Math.round(v.free / v.days)) + " pro Tag · " + v.days + " Tage einschließlich heute</p>" : "") + (v ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + '</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je Kalendermonat ohne Umbuchungen</p><div class="monthTrail">' + history2 + "</div></section>";
+  return (current && !v ? summary(true) : "") + "<section>" + nav + (v ? "<p>" + date(start) + " – " + date(end) + (v.days ? "" : " · Gehalt ausstehend") + "</p>" : "") + bar("Einnahmen", income, "green") + bar("Ausgaben", spent, "negative") + '<div class="flex net">' + (v ? "Frei verfügbar" : pastHolds.length ? "Saldo inkl. Vormerkungen" : "Gebuchter Saldo") + '<strong class="' + (income < spent ? "negative" : "green") + '">' + fmt(income - spent) + "</strong></div>" + (v?.days ? "<p>Ø " + fmt(Math.round(v.free / v.days)) + " pro Tag · " + v.days + " Tage einschließlich heute</p>" : "") + (v ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + '</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je Kalendermonat ohne Umbuchungen</p><div class="monthTrail">' + history2 + "</div></section>";
 }
 function projection() {
   const data = projected(app.data, app.scope);

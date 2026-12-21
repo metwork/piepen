@@ -1,3 +1,4 @@
+import { budgetDate, cardDates } from './purchases.mjs'
 // Balance forecasts, available income and statistics derived from contracts.
 import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
@@ -160,18 +161,21 @@ export function payments(s, today, end, series = paymentContracts(s, today)) {
   }
   return events.sort((a, b) => a.date.localeCompare(b.date))
 }
-export function pendingRows(s) {
+export function pendingRows(s, today) {
   return (s.accounts || [])
     .flatMap((a) => a.pending || [])
+    .map((r) => (today ? { ...r, ...cardDates(r, today) } : r))
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 // Reserve each occurrence at most once, even for parallel equal subscriptions.
-export function scheduledPayments(s, today, end, series = paymentContracts(s, today)) {
+export function scheduledPayments(s, today, end, series = paymentContracts(s, today), budgetStart) {
   const events = payments(s, today, end, series)
   const matched = new Set()
   const pending = []
-  for (const r of pendingRows(s)) {
-    const date = r.date < today ? today : r.date
+  for (const r of pendingRows(s, today)) {
+    const effective = budgetDate(r)
+    if (budgetStart && (r.purchaseDate || r.reservedOn) && effective < budgetStart) continue
+    const date = effective < today ? today : effective
     if (date > end) continue
     const name = partnerName(r, s)
     const match = events
@@ -278,11 +282,19 @@ export function available(s, today) {
   const period = incomePeriod(s, today)
   if (!period) return null
   const { start, date } = period
-  const booked = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= today)
+  const booked = s.rows.filter(
+    (r) => !r.transfer && budgetDate(r) >= start && budgetDate(r) <= today,
+  )
   const income = sum(booked.filter((r) => r.amount > 0))
   const spent = 0 - sum(booked.filter((r) => r.amount < 0))
   const days = Math.max(0, distance(date, today))
-  const scheduled = scheduledPayments(s, today, day(date, -1), paymentContracts(s, today, start))
+  const scheduled = scheduledPayments(
+    s,
+    today,
+    day(date, -1),
+    paymentContracts(s, today, start),
+    start,
+  )
   const expected = scheduled.filter((r) => !r.excluded)
   const excluded = scheduled.filter((r) => r.excluded)
   const incoming = sum(expected.filter((r) => r.amount > 0))

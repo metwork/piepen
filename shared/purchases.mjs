@@ -1,0 +1,50 @@
+import { iso, distance } from './dates.mjs'
+
+const valid = (d) =>
+  typeof d === 'string' &&
+  /^\d{4}-\d\d-\d\d$/.test(d) &&
+  Number.isFinite(Date.parse(d)) &&
+  iso(new Date(d)) === d
+const card =
+  /kaufumsatz|kartenzahlung|karteneinsatz|kartenumsatz|card payment|visa\b|mastercard|apple pay|google pay/i
+
+// Only use a labelled purchase date. Invoice dates and transfer references are not purchases.
+export function purchaseDate(r, today, transactionDate, cardDetails = false) {
+  if (r.amount >= 0 || r.transfer) return
+  if (valid(r.purchaseDate)) return r.purchaseDate
+  const text = (r.name || '') + ' ' + (r.note || '')
+  if (!cardDetails && !r.mcc && !card.test(text)) return
+  const plausible = (d) =>
+    valid(d) && d <= today && (!valid(r.date) || Math.abs(distance(r.date, d)) <= 45)
+  if (plausible(transactionDate)) return transactionDate
+  const match =
+    /(?:datum|kauf(?:umsatz)?(?: am)?|kartenumsatz vom|kartenzahlung am|vom)\s*:?\s*(\d\d)\.(\d\d)\.(\d{4})(?!\d)/i.exec(
+      r.note || '',
+    )
+  if (match) {
+    const d = match[3] + '-' + match[2] + '-' + match[1]
+    if (plausible(d)) return d
+  }
+  // Some card descriptions only include a day and month, even across New Year.
+  const short = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || '')
+  if (short && valid(r.date)) {
+    const year = +r.date.slice(0, 4)
+    for (const y of [year, year - 1]) {
+      const d = y + '-' + short[2] + '-' + short[1]
+      if (plausible(d)) return d
+    }
+  }
+}
+
+export function budgetDate(r) {
+  return r.transfer ? r.date : r.purchaseDate || r.reservedOn || r.date
+}
+
+// Keep the first observation as a budget fallback, never as a claimed purchase date.
+export function cardDates(r, today, transactionDate, cardDetails) {
+  const purchase = purchaseDate(r, today, transactionDate, cardDetails)
+  if (purchase) return { purchaseDate: purchase }
+  if (r.pending && r.amount < 0 && (cardDetails || r.mcc || card.test(r.name + ' ' + r.note)))
+    return { reservedOn: r.reservedOn || (r.date < today ? r.date : today) }
+  return {}
+}

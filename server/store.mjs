@@ -162,7 +162,9 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
       const saved = state?.accounts?.find((a) => a.id === id && a.bank)
       const rows = (state?.rows || [])
         .filter((r) => r.account === id && r.bankId)
-        .map(({ bankId, date, amount, name, note, peer, own, mcc }) => ({
+        .map(({ bankId, date, amount, name, note, peer, own, mcc, purchaseDate, reservedOn }) => ({
+          purchaseDate,
+          reservedOn,
           mcc,
           bankId,
           date,
