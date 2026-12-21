@@ -23,17 +23,18 @@ export function overview() {
     .map(([id, title]) => {
       const list = app.data.accounts.filter((a) => kindKey(a) === id)
       if (!list.length) return ''
-      const line = (key, name, balance, symbol) =>
+      const line = (key, name, balance, symbol, item) =>
         btn(
           'ledger-' + key,
           '<span class="badge">' +
             icon(symbol) +
             '</span><span>' +
             esc(name) +
+            (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : '') +
             '</span><b class="' +
             (balance >= 0 ? 'green' : 'negative') +
             '">' +
-            fmt(balance) +
+            (item?.balanceAt === null ? '–' : fmt(balance)) +
             '</b>',
           'row',
         )
@@ -50,7 +51,7 @@ export function overview() {
               'list',
             )
           : '') +
-        list.map((a) => line(a.id, a.name, a.balance, 'Konten')).join('') +
+        list.map((a) => line(a.id, a.name, a.balance, 'Konten', a)).join('') +
         '</section></details>'
       )
     })

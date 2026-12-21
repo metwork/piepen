@@ -6,6 +6,11 @@
 const serverOwned = new Set([
   'archive',
   'balance',
+  'balanceType',
+  'balanceAt',
+  'transactionsAt',
+  'partial',
+  'shortDays',
   'ml',
   'mlStats',
   'pending',

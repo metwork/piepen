@@ -157,11 +157,13 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
       }
     }
     excluded = new Set(finance?.excludedBankIds || [])
-    function previousRows(id) {
+    function previousAccount(id) {
       const state = read('finance')
-      return (state?.rows || [])
+      const saved = state?.accounts?.find((a) => a.id === id && a.bank)
+      const rows = (state?.rows || [])
         .filter((r) => r.account === id && r.bankId)
-        .map(({ bankId, date, amount, name, note, peer, own }) => ({
+        .map(({ bankId, date, amount, name, note, peer, own, mcc }) => ({
+          mcc,
           bankId,
           date,
           amount,
@@ -170,10 +172,36 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
           peer,
           own,
         }))
+      if (!saved) return { rows }
+      const {
+        balance,
+        balanceAt,
+        balanceType,
+        transactionsAt,
+        updated,
+        pending,
+        pendingReport,
+        syncThrough,
+        history,
+        shortDays,
+      } = saved
+      return {
+        rows,
+        balance,
+        balanceAt,
+        balanceType,
+        transactionsAt,
+        updated,
+        pending,
+        pendingReport,
+        syncThrough,
+        history,
+        shortDays,
+      }
     }
     return {
       data,
-      previousRows,
+      previousAccount,
       isExcluded: (id) => excluded.has(id),
       save() {
         db.exec('BEGIN IMMEDIATE')

@@ -388,6 +388,25 @@ test(
       },
     )
 
+    await t.test('partial accounts show separate dates and no invented zero balance', async () => {
+      await open('konten')
+      const result = await page(`
+        const { app }=await import('/ui/state.mjs')
+        const { render }=await import('/ui/render.mjs')
+        const a=app.data.accounts[0]
+        Object.assign(a,{bank:true,updated:'2026-03-01T10:00:00',balanceAt:null,transactionsAt:'2026-03-01T10:00:00',partial:'balance',balance:0})
+        app.links=[{name:'Testbank',id:'bank',until:'2099-12-31',failedCount:1,accounts:[a]}]
+        render()
+        return document.querySelector('.accountEntry').innerText`)
+      assert.match(result, /Teilweise synchronisiert/)
+      assert.doesNotMatch(result, /0,00/)
+      await click('.bankSchedule > summary')
+      assert.match(
+        await page("return document.querySelector('.bankAccountStatus').innerText"),
+        /Saldo · noch nicht abgerufen.*Buchungen · 01.03./s,
+      )
+    })
+
     await t.test('markup in bank and user text is shown as text everywhere', async () => {
       await open('übersicht')
       // Bank names, purposes, notes, account and category names are all foreign text.

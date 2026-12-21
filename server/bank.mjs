@@ -100,22 +100,58 @@ function bankIds(stored, transactions) {
     return id
   }
 }
-export async function download(api, a, old, today, range = '1y', historical = false) {
-  const all = historical && range === longest
-  const from = all
-    ? null
-    : old?.updated && !historical
-      ? day((old.syncThrough || old.updated).slice(0, 10), -14)
-      : historyStart(today, range)
-  const url = '/accounts/' + encodeURIComponent(a.uid)
-  const { balances } = await api(url + '/balances')
+// Legacy snapshots used a single timestamp. Null means this part has never succeeded.
+function transactionStamp(old) {
+  return old?.transactionsAt === undefined ? old?.updated : old.transactionsAt
+}
+async function readBalance(api, a) {
+  const { balances } = await api('/accounts/' + encodeURIComponent(a.uid) + '/balances')
   const bal = ['ITBD', 'CLBD', 'XPCD', 'ITAV', 'CLAV']
     .map((k) => balances.find((b) => b.balance_type === k))
     .find(Boolean)
   if (!bal) throw Error('No booked balance')
-  const balance = euro(bal.balance_amount)
+  return {
+    balance: euro(bal.balance_amount),
+    balanceType: bal.balance_type,
+    balanceAt: new Date().toISOString(),
+  }
+}
+function combine(a, old, balance, bookings) {
+  // A monotonic revision also distinguishes consecutive updates within one millisecond.
+  const updated = new Date(Math.max(Date.now(), (Date.parse(old?.updated) || 0) + 1)).toISOString()
+  return {
+    ...old,
+    id: a.id,
+    own: a.own,
+    name: a.name,
+    kind: a.kind,
+    bank: true,
+    updated,
+    balance: old?.balance ?? 0,
+    balanceAt: old?.balanceAt === undefined ? (old?.updated ?? null) : old.balanceAt,
+    transactionsAt: transactionStamp(old) ?? null,
+    partial: !balance ? 'balance' : !bookings ? 'transactions' : null,
+    ...balance,
+    ...bookings,
+  }
+}
+export async function download(api, a, old, today, range = '1y', historical = false) {
+  const balance = await readBalance(api, a)
+  const bookings = await readTransactions(api, a, old, today, range, historical)
+  return combine(a, old, balance, bookings)
+}
+async function readTransactions(api, a, old, today, range, historical = false, shortDays = 0) {
+  const all = historical && range === longest
+  const prior = (old?.syncThrough || transactionStamp(old))?.slice(0, 10)
+  const from = all
+    ? null
+    : shortDays
+      ? day(today, -shortDays)
+      : prior && !historical
+        ? day(prior, -14)
+        : historyStart(today, range)
+  const url = '/accounts/' + encodeURIComponent(a.uid)
   // A short manual request must not create a gap after a long offline period.
-  const prior = (old?.syncThrough || old?.updated)?.slice(0, 10)
   const syncThrough = historical && prior && from && prior < from ? prior : today
   const rows = new Map((old?.rows || []).map((r) => [r.bankId, r]))
   const transactions = [],
@@ -211,18 +247,11 @@ export async function download(api, a, old, today, range = '1y', historical = fa
         skipped,
       }
   return {
-    id: a.id,
-    own: a.own,
     pending,
     pendingReport,
-    name: a.name,
-    kind: a.kind,
-    bank: true,
     syncThrough,
-    balance,
-    balanceType: bal.balance_type,
     rows: [...rows.values()],
-    updated,
+    transactionsAt: updated,
     // What the last one-time import asked for and how far back the bank actually went.
     history: historical ? { requested: from, delivered, checked: updated } : old?.history,
   }
@@ -244,7 +273,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     banks = []
   const pending = new Map()
   // After reconnecting, the bank cache can be empty while older imports still exist in SQLite.
-  const previous = (a, i) => data.accounts[i] || { rows: store.previousRows?.(a.id) || [] }
+  const previous = (a, i) => data.accounts[i] || store.previousAccount?.(a.id) || { rows: [] }
   async function exclusive(fn, wait = false) {
     while (wait && busy) await running.catch(() => {})
     if (busy) throw Error('busy')
@@ -293,33 +322,82 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     link.failedIds = [...new Set([...failed(link).map((a) => a.id), ...ids])]
     link.error = maintenance ? 'Enable Banking HTTP 503' : 'Enable Banking HTTP 429'
   }
-  async function fetchAccount(a, previousData, range, mode) {
+  async function liveBookings(a, old, today, range, mode) {
+    let firstPage = true
+    const request = async (path) => {
+      const result = await api(path)
+      firstPage = false
+      return result
+    }
+    try {
+      return await readTransactions(request, a, old, today, range)
+    } catch (e) {
+      if (
+        !firstPage ||
+        transactionStamp(old) ||
+        a.shortAttempted ||
+        e.message !== 'Enable Banking HTTP 422' ||
+        e.providerCode ||
+        !enabled(a)
+      )
+        throw e
+      // Only the first live import may try a shorter window. Never truncate a continuation or backfill.
+      a.shortAttempted = true
+      const days = range === '90d' ? 30 : 90
+      recordAttempt(a, mode, 'transactions', e)
+      const bookings = await readTransactions(api, a, old, today, range, false, days)
+      return { ...bookings, shortDays: days }
+    }
+  }
+  async function syncAccount(a, old, range, mode) {
+    const today = iso(new Date())
+    let balance, bookings
+    const failures = []
+    try {
+      balance = await readBalance(api, a)
+    } catch (error) {
+      failures.push({ stage: 'balance', error })
+    }
+    const blocked = failures.some(
+      ({ error }) =>
+        limited(error) ||
+        /^Enable Banking HTTP (401|403|410)$/.test(error.message) ||
+        /SESSION|PSU_ACTION_REQUIRED/.test(error.providerCode),
+    )
+    if (!blocked && enabled(a)) {
+      try {
+        bookings = await liveBookings(a, old, today, range, mode)
+      } catch (error) {
+        failures.push({ stage: 'transactions', error })
+      }
+    }
+    if (!failures.length) recordAttempt(a, mode, 'complete')
+    else {
+      const events = failures.map(({ stage, error }) => recordAttempt(a, mode, stage, error))
+      if (
+        !blocked &&
+        events.some(transient) &&
+        (!a.lastRetry || Date.now() - a.lastRetry >= 24 * hour)
+      )
+        a.retryDue = Date.now() + 15 * 60000
+    }
+    return {
+      fresh: balance || bookings ? combine(a, old, balance, bookings) : null,
+      error: failures.at(-1)?.error,
+    }
+  }
+  async function fetchHistory(a, previousData, range) {
     let stage = 'balance'
     const request = (path) => {
       if (path.includes('/transactions?')) stage = 'transactions'
       return api(path)
     }
     try {
-      const fresh = await download(
-        request,
-        a,
-        previousData,
-        iso(new Date()),
-        range,
-        mode === 'history',
-      )
-      recordAttempt(a, mode, 'complete')
+      const fresh = await download(request, a, previousData, iso(new Date()), range, true)
+      recordAttempt(a, 'history', 'complete')
       return fresh
     } catch (e) {
-      const result = recordAttempt(a, mode, stage, e)
-      // Reserve at most one extra scheduled fetch per account in a rolling day.
-      if (
-        mode !== 'history' &&
-        transient(result) &&
-        (!a.lastRetry || Date.now() - a.lastRetry >= 24 * hour)
-      ) {
-        a.retryDue = Date.now() + 15 * 60000
-      }
+      recordAttempt(a, 'history', stage, e)
       throw e
     }
   }
@@ -345,6 +423,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
   }
   async function refresh(force, failedOnly) {
     let successful = 0,
+      partial = 0,
       total = 0,
       paused = 0
     const range = getRange()
@@ -383,41 +462,40 @@ export function banking(api, store, redirect, getRange = () => '1y') {
             continue
           }
           const i = data.accounts.findIndex((x) => x.id === a.id)
-          try {
-            if (scheduled) a.lastRetry = Date.now()
-            const fresh = await fetchAccount(
-              a,
-              previous(a, i),
-              range,
-              scheduled ? 'retry' : force ? 'manual' : 'regular',
-            )
-            if (!enabled(a)) {
-              total--
-              continue
-            }
-            successful++
+          if (scheduled) a.lastRetry = Date.now()
+          const { fresh, error } = await syncAccount(
+            a,
+            previous(a, i),
+            range,
+            scheduled ? 'retry' : force ? 'manual' : 'regular',
+          )
+          if (!enabled(a)) {
+            total--
+            continue
+          }
+          if (fresh) {
             if (i < 0) data.accounts.push(fresh)
             else data.accounts[i] = fresh
-          } catch (e) {
-            if (limited(e)) {
-              const remaining = accounts.slice(index).filter(enabled)
-              pause(
-                link,
-                e,
-                remaining.map((x) => x.id),
-              )
-              paused += Math.max(0, remaining.length - 1)
-              total -= accounts.length - index - 1
-              break
-            }
-            link.failedIds.push(a.id)
+            if (fresh.partial) partial++
           }
+          if (!error) successful++
+          else if (limited(error)) {
+            const remaining = accounts.slice(index).filter(enabled)
+            pause(
+              link,
+              error,
+              remaining.map((x) => x.id),
+            )
+            paused += Math.max(0, remaining.length - 1)
+            total -= accounts.length - index - 1
+            break
+          } else link.failedIds.push(a.id)
         }
         if (!link.retryAt) link.strikes = 0
       }
       await store.save()
     }
-    return { successful, total, ...(paused ? { paused } : {}) }
+    return { successful, total, ...(partial ? { partial } : {}), ...(paused ? { paused } : {}) }
   }
   return {
     sync: (force = false, failedOnly = false) => exclusive(() => refresh(force, failedOnly)),
@@ -436,7 +514,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
           throw Error(link.maintenance ? 'Enable Banking HTTP 503' : 'Enable Banking HTTP 429')
         let fresh
         try {
-          fresh = await fetchAccount(a, baseline, range, 'history')
+          fresh = await fetchHistory(a, baseline, range)
         } catch (e) {
           if (limited(e)) pause(link, e, [a.id])
           await store.save()

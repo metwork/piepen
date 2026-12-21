@@ -175,10 +175,14 @@ test('Simulated Enable Banking · consent, pages, card, refresh and revocation',
     s.rows.find((r) => r.bankId === corrected.bankId && r.account === corrected.account).cat,
     'Shopping',
   )
-  const snapshot = JSON.stringify(accounts)
+  const snapshot = structuredClone(accounts)
   broken = true
   await service.sync(true)
-  assert.equal(JSON.stringify(service.snapshot().accounts), snapshot)
+  for (const [i, a] of service.snapshot().accounts.entries()) {
+    assert.deepEqual(a.rows, snapshot[i].rows)
+    assert.equal(a.transactionsAt, snapshot[i].transactionsAt)
+    assert.equal(a.partial, 'transactions')
+  }
   assert.ok(service.snapshot().links[0].error)
   await service.disconnect(links[0].id)
   assert.equal(service.snapshot().accounts.length, 0)
@@ -301,8 +305,9 @@ test('History merges per account without data loss on errors and repeated fetche
     failSave = false
   const store = {
     data: { accounts: [], links: [link] },
-    previousRows: (id) =>
-      id === 'one' ? [{ bankId: 'old', date: '2018-01-01', amount: 100, name: 'Alt' }] : [],
+    previousAccount: (id) => ({
+      rows: id === 'one' ? [{ bankId: 'old', date: '2018-01-01', amount: 100, name: 'Alt' }] : [],
+    }),
     save: () => {
       if (failSave) throw Error('Speicherfehler')
       saves++
@@ -632,4 +637,80 @@ test('A provider maintenance window overrides the regular clock and manual retri
   errors.clear()
   await restarted.sync()
   assert.deepEqual(calls, ['d', 'a', 'b', 'c'])
+})
+
+test('An initial 422 shortens only the transaction window once, without refetching balances', async (t) => {
+  const { data, api, calls } = retryFixture(t)
+  data.links = data.links.slice(0, 1)
+  data.links[0].accounts.length = 1
+  const dates = []
+  const service = banking(
+    async (path) => {
+      if (path.endsWith('/balances')) return api(path)
+      dates.push(new URL(path, 'https://test.invalid').searchParams.get('date_from'))
+      if (dates.length === 1 || dates.length > 2) throw Error('Enable Banking HTTP 422')
+      return { transactions: [] }
+    },
+    { data, save: async () => {} },
+  )
+  assert.deepEqual(await service.sync(), { successful: 1, total: 1 })
+  assert.deepEqual(dates, ['2025-03-01', day('2026-03-01', -90)])
+  assert.equal(calls.length, 1)
+  const a = service.snapshot().accounts[0]
+  assert.equal(a.shortDays, 90)
+  assert.equal(a.partial, null)
+  assert.equal(service.snapshot().links[0].failedCount, 0)
+  assert.equal(service.snapshot().links[0].accounts[0].diagnostics[1].status, 422)
+  await service.sync(true)
+  assert.equal(dates.length, 3)
+  assert.equal(dates[2], day('2026-03-01', -14))
+})
+test('A balance-only import keeps the initial history range and never loops on 422', async (t) => {
+  const { data, api } = retryFixture(t)
+  data.links = data.links.slice(0, 1)
+  data.links[0].accounts.length = 1
+  const dates = []
+  const service = banking(
+    async (path) => {
+      if (path.endsWith('/balances')) return api(path)
+      dates.push(new URL(path, 'https://test.invalid').searchParams.get('date_from'))
+      throw Error('Enable Banking HTTP 422')
+    },
+    { data, save: async () => {} },
+    '',
+    () => '90d',
+  )
+  assert.deepEqual(await service.sync(), { successful: 0, total: 1, partial: 1 })
+  const a = data.accounts[0]
+  assert.equal(a.balance, 100)
+  assert.equal(a.transactionsAt, null)
+  assert.equal(a.partial, 'transactions')
+  assert.equal(a.syncThrough, undefined)
+  await service.sync(true, true)
+  assert.deepEqual(
+    dates,
+    [90, 30, 90].map((n) => day('2026-03-01', -n)),
+  )
+  assert.equal(service.snapshot().links[0].nextSync, Date.now() + 8 * hour)
+})
+test('ASPSP errors schedule only one extra attempt per day and recover independently', async (t) => {
+  const { data, api, calls, errors, service } = retryFixture(t)
+  const error = Object.assign(Error('Enable Banking HTTP 400'), { providerCode: 'ASPSP_ERROR' })
+  errors.set('b', error)
+  await service.sync()
+  const b = data.accounts.find((a) => a.id === 'b')
+  assert.equal(b.balanceAt, null)
+  assert.ok(b.transactionsAt)
+  assert.equal(b.partial, 'balance')
+  const restarted = banking(api, { data, save: async () => {} })
+  assert.equal(restarted.snapshot().links[0].nextSync, Date.now() + 900000)
+  calls.length = 0
+  t.mock.timers.tick(900000)
+  await restarted.sync()
+  assert.deepEqual(calls, ['b'])
+  assert.equal(restarted.snapshot().links[0].nextSync, Date.now() + 8 * hour - 900000)
+  errors.clear()
+  await restarted.sync(true, true)
+  assert.equal(data.accounts.find((a) => a.id === 'b').partial, null)
+  assert.equal(restarted.snapshot().links[0].failedCount, 0)
 })

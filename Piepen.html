@@ -4825,6 +4825,11 @@ function updateTraining(state, previous, imported = false) {
 var serverOwned = /* @__PURE__ */ new Set([
   "archive",
   "balance",
+  "balanceType",
+  "balanceAt",
+  "transactionsAt",
+  "partial",
+  "shortDays",
   "ml",
   "mlStats",
   "pending",
@@ -6484,9 +6489,9 @@ function overview() {
   const groups = Object.entries(byKind).map(([id, title]) => {
     const list = app.data.accounts.filter((a) => kindKey(a) === id);
     if (!list.length) return "";
-    const line = (key2, name, balance, symbol) => btn(
+    const line = (key2, name, balance, symbol, item) => btn(
       "ledger-" + key2,
-      '<span class="badge">' + icon(symbol) + "</span><span>" + esc(name) + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + fmt(balance) + "</b>",
+      '<span class="badge">' + icon(symbol) + "</span><span>" + esc(name) + (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
       "row"
     );
     return '<details class="accounts" open><summary>' + title + icon("down") + "</summary><section>" + (list.length > 1 ? line(
@@ -6494,7 +6499,7 @@ function overview() {
       id === "@saving" ? "Alle Sparkonten" : "Alle täglichen Konten",
       list.reduce((v, a) => v + a.balance, 0),
       "list"
-    ) : "") + list.map((a) => line(a.id, a.name, a.balance, "Konten")).join("") + "</section></details>";
+    ) : "") + list.map((a) => line(a.id, a.name, a.balance, "Konten", a)).join("") + "</section></details>";
   }).join("");
   return summary() + '<div class="homeGrid"><div>' + groups + (kinds2.size > 1 ? '<section class="totals">' + btn(
     "goto-Buchungen",
@@ -6653,7 +6658,7 @@ function renderPage(motion) {
     body = contractPanel();
   } else if (app.page === pages[4]) body = accountsPage();
   else body = analysisTabs() + projection();
-  $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, "Zurück zu " + parent, "back") : "") + "<h1>" + section + '</h1><div class="muted">' + date(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (app.page === "Verträge" ? btn("newPlan", icon("plus") + "Vertrag hinzufügen", "primary") : syncAction()) + "</div></div>" + body;
+  $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, "Zurück zu " + parent, "back") : "") + "<h1>" + section + '</h1><div class="muted">' + date(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (app.page === "Verträge" ? btn("newPlan", icon("plus") + "Vertrag hinzufügen", "primary") : syncAction()) + "</div></div>" + (app.data.accounts.some((a) => a.balanceAt === null) ? '<p role="status">Für mindestens ein Konto fehlt der Saldo. Summen und Prognosen sind unvollständig.</p>' : "") + body;
   const g = $(".graph");
   if (g) bindChart(g);
 }
@@ -6955,9 +6960,17 @@ function ownerSettings() {
     }
   );
 }
+function partLabel(a) {
+  return a.partial === "balance" ? "Saldo ausstehend" : "Buchungen ausstehend";
+}
+function dataStand(a, time) {
+  if (!a?.updated) return "Noch kein erfolgreicher Abruf";
+  if (!a.partial) return "Letzter erfolgreicher Abruf · " + time(a.updated);
+  return "Teilweise synchronisiert<br>Saldo · " + (a.balanceAt ? time(a.balanceAt) : "noch nicht abgerufen") + "<br>Buchungen · " + (a.transactionsAt ? time(a.transactionsAt) : "noch nicht abgerufen");
+}
 function balanceDetails(a) {
   const info = balanceInfo(a.balanceType);
-  return '<div class="balanceInfo"><strong>' + info.label + "</strong><b>" + fmt(a.balance) + "</b><p>" + info.hint + "</p>" + (a.updated ? "<small>Letzter erfolgreicher Abruf · " + new Date(a.updated).toLocaleString("de-DE") + "</small>" : "") + "</div>";
+  return '<div class="balanceInfo"><strong>' + info.label + "</strong><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b><p>" + info.hint + "</p><small>" + dataStand(a, (stamp) => new Date(stamp).toLocaleString("de-DE")) + "</small>" + (a.shortDays ? "<small>Der erste Buchungsabruf wurde auf " + a.shortDays + " Tage verkürzt. Ältere Buchungen kannst du unter Einstellungen nachladen.</small>" : "") + "</div>";
 }
 function reservationDetails(a) {
   const report = a.pendingReport;
@@ -7015,19 +7028,20 @@ function bankSchedule(l) {
       imported: !!current,
       stamp,
       name: current?.name || a.name,
-      updatedLabel: Number.isFinite(stamp) ? time(stamp) : "Noch kein erfolgreicher Abruf"
+      partial: current?.partial,
+      updatedLabel: dataStand(current, time)
     };
   });
-  const different = new Set(accounts.map((a) => a.updatedLabel)).size > 1;
+  const different = accounts.some((a) => a.partial) || new Set(accounts.map((a) => a.updatedLabel)).size > 1;
   const stamps = accounts.map((a) => a.stamp).filter(Number.isFinite);
-  const last = stamps.length ? "Letzter erfolgreicher Abruf · " + time(Math.max(...stamps)) + (different ? " (teilweise)" : "") : "Noch kein erfolgreicher Abruf";
+  const last = stamps.length ? (accounts.some((a) => a.partial) ? "Letzter Datenstand · " : "Letzter erfolgreicher Abruf · ") + time(Math.max(...stamps)) + (different ? " (teilweise)" : "") : "Noch kein erfolgreicher Abruf";
   const stages = { balance: "Saldo", transactions: "Buchungen", consent: "Freigabe" };
   const details = accounts.map(
     (a) => '<div class="bankAccountStatus"><b>' + esc(a.name) + "</b><small>" + a.updatedLabel + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + "</small>" : "") + (!a.imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>"
   ).join("") + bankDiagnostics(accounts, time);
   const active = accounts.length > 0;
   const next = !active ? "Keine aktiven Konten" : l.expired ? "Bitte erneut verbinden" : l.nextSync == null ? "Freigabe vor dem nächsten Abruf erneuern" : l.nextSync <= Date.now() ? "Abruf fällig" : "Nächster Abruf · " + time(l.nextSync);
-  const status = !active ? "Inaktiv" : l.expired ? "Abgelaufen" : l.pausedUntil ? "Pausiert" : l.failedCount || l.error ? "Fehler" : l.nextSync == null ? "Erneuern" : "";
+  const status = !active ? "Inaktiv" : l.expired ? "Abgelaufen" : l.pausedUntil ? "Pausiert" : l.failedCount || l.error ? accounts.some((a) => a.partial) ? "Teilweise" : "Fehler" : l.nextSync == null ? "Erneuern" : "";
   const problem = l.pausedUntil ? (l.maintenance ? "Bankdienst vorübergehend nicht verfügbar. Pause bis " : "Abruflimit erreicht. Pause bis ") + time(l.pausedUntil) + "." : accounts.some((a) => a.failure) ? "" : l.error;
   const count = l.failedCount ? l.failedCount === 1 ? "1 Konto ausstehend" : l.failedCount + " Konten ausstehend" : "";
   return '<details class="bankSchedule"><summary><span><b>' + esc(l.name) + "</b><small>" + (active ? last + "<br>" : "") + next + "</small></span>" + (status ? '<span class="bankFlag">' + status + "</span>" : "") + icon("down") + "</summary><div>" + details + (problem ? "<p>" + esc(problem) + "</p>" : "") + (count ? "<small>" + esc(count) + "</small>" : "") + "<small>Freigabe bis " + date(l.until.slice(0, 10), { dateStyle: "medium" }) + (l.skipped ? " · " + l.skipped + " Konten übersprungen" : "") + "</small>" + btn("disconnect-" + l.id, "Verbindung trennen", "danger") + "</div></details>";
@@ -7051,12 +7065,13 @@ async function synchronize(failedOnly = false) {
   try {
     const result = await loadBank("sync", { failedOnly });
     if (!result) return;
-    const { successful, total, paused = 0 } = result;
+    const { successful, total, partial = 0, paused = 0 } = result;
     const message = [];
     if (total)
       message.push(
         successful + " von " + total + (total === 1 ? " Konto" : " Konten") + " erfolgreich synchronisiert"
       );
+    if (partial) message.push(partial + " teilweise synchronisiert");
     if (paused) message.push(paused + (paused === 1 ? " Konto pausiert" : " Konten pausiert"));
     if (successful < total || paused) message.push("Details unter Konten");
     notice(
@@ -7203,7 +7218,7 @@ function accountLine(a, i, list) {
   const hint = pending ? pending === 1 ? "1 Vormerkung" : pending + " Vormerkungen" : !a.bank ? app.demo ? "Demo" : "Lokaler Bestand" : "";
   return '<div class="accountEntry">' + btn(
     "account-" + a.id,
-    "<span>" + esc(a.name) + (hint ? "<small>" + hint + "</small>" : "") + "</span><b>" + fmt(a.balance) + "</b>" + icon("right"),
+    "<span>" + esc(a.name) + (a.partial ? "<small>Teilweise synchronisiert · " + partLabel(a) + "</small>" : "") + (hint ? "<small>" + hint + "</small>" : "") + "</span><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b>" + icon("right"),
     "row acct"
   ) + (app.arrangeAccounts ? placementControls(a, i, list) : "") + "</div>";
 }

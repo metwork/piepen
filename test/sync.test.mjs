@@ -242,3 +242,58 @@ test('An excluded first import survives SQLite reopen and can be reactivated', a
     reopened.close()
   }
 })
+
+test('Independent balance and transaction snapshots preserve the other half in SQLite', async (t) => {
+  const { db } = fixture(t)
+  const store = db.bankStore({
+    accounts: [],
+    links: [{ accounts: [{ id: 'one', uid: 'one', name: 'Test' }], until: '2099-01-01' }],
+  })
+  let phase = 1
+  const bank = banking(async (path) => {
+    if (path.endsWith('/balances')) {
+      if (phase === 3)
+        throw Object.assign(Error('Enable Banking HTTP 400'), { providerCode: 'ASPSP_ERROR' })
+      return {
+        balances: [
+          { balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: String(phase) } },
+        ],
+      }
+    }
+    if (phase === 2) throw Error('fetch failed')
+    return {
+      transactions: [
+        {
+          status: phase === 1 ? 'PDNG' : 'BOOK',
+          entry_reference: 'ref',
+          booking_date: '2026-03-01',
+          credit_debit_indicator: 'DBIT',
+          transaction_amount: { currency: 'EUR', amount: '1' },
+        },
+      ],
+    }
+  }, store)
+  await bank.sync(true)
+  const first = db.read('finance').accounts[0]
+  assert.equal(first.pending.length, 1)
+  phase = 2
+  assert.deepEqual(await bank.sync(true), { successful: 0, total: 1, partial: 1 })
+  const second = db.read('finance').accounts[0]
+  assert.equal(second.balance, 200)
+  assert.equal(second.transactionsAt, first.transactionsAt)
+  assert.deepEqual(second.pending, first.pending)
+  assert.equal(second.partial, 'transactions')
+  // A new consent can have an empty cache even when finance has a valid last balance.
+  store.data.accounts = []
+  phase = 3
+  await bank.sync(true)
+  const next = db.read('finance')
+  assert.equal(next.balance, 200)
+  assert.equal(next.accounts[0].balanceAt, second.balanceAt)
+  assert.equal(next.accounts[0].partial, 'balance')
+  assert.equal(next.accounts[0].pending.length, 0)
+  assert.equal(next.rows.length, 1)
+  phase = 4
+  await bank.sync(true)
+  assert.equal(db.read('finance').accounts[0].partial, null)
+})

@@ -119,6 +119,9 @@ function renderPage(motion) {
       ? btn('newPlan', icon('plus') + 'Vertrag hinzufügen', 'primary')
       : syncAction()) +
     '</div></div>' +
+    (app.data.accounts.some((a) => a.balanceAt === null)
+      ? '<p role="status">Für mindestens ein Konto fehlt der Saldo. Summen und Prognosen sind unvollständig.</p>'
+      : '') +
     body
   const g = $('.graph')
   if (g) bindChart(g)

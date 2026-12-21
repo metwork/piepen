@@ -101,7 +101,7 @@ export function recordAttempt(account, mode, stage, error) {
 }
 export function transient({ status, code }) {
   return code
-    ? ['TIMEOUT', 'NETWORK', 'ASPSP_TIMEOUT'].includes(code)
+    ? ['TIMEOUT', 'NETWORK', 'ASPSP_TIMEOUT', 'ASPSP_ERROR'].includes(code)
     : [408, 502, 503, 504].includes(status)
 }
 export function explain(event) {

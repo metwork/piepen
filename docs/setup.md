@@ -59,9 +59,13 @@ The server checks each connection at startup and once a minute. Regular sync run
 
 Expand a connection under **Konten → Bankverbindungen** to see failures per account and open **Diagnoseprotokoll**. The encrypted bank record retains up to 12 attempts per account, including one-time history requests. Entries contain a timestamp, request mode, stage and recognized error codes. Raw responses, provider messages, account identifiers, amounts and credentials are omitted from the event. Older failures cannot be reconstructed. If an account has never been imported, select **Vom Abruf ausschließen** to skip it without disconnecting the other accounts. Restore it under **Vom Abruf ausgeschlossen**.
 
-For network failures, timeouts and temporary gateway errors, Piepen schedules one additional attempt after 15 minutes, at most once per account in 24 hours. A partial retry leaves the normal eight-hour schedule intact. No automatic history backfill is scheduled.
+For network failures, timeouts, ASPSP_ERROR and temporary gateway errors, Piepen schedules one additional attempt after 15 minutes, at most once per account in 24 hours. A partial retry leaves the normal eight-hour schedule intact. No automatic history backfill is scheduled.
 
 HTTP 429 stops further account requests to that bank. The server honors Retry-After (seconds or HTTP date, with a one-minute minimum). Without a usable value, consecutive limits pause requests for 8, 16 and then 24 hours. Pauses survive restarts and also apply to history downloads. After a pause Piepen resumes normal transaction sync automatically. Restart a failed history download separately. An expired consent requires reconnecting the bank.
+
+Live sync saves balances and complete transaction pages independently. A partial account stays eligible for retries. A failed transaction fetch keeps the previous bookings, holds and transaction cursor. If no balance has ever arrived, the account shows a dash and contributes nothing to the total until a balance arrives. Check the separate timestamps in the account details before relying on projections.
+
+On the first transaction page of an initial live import, an HTTP 422 without a recognized provider code allows one shorter request per connected account (90 days, or 30 when 90 was requested). This does not change your default. Use manual history backfill for earlier records. This fallback never applies to subsequent pages, incremental updates or manual backfills.
 
 The initial request defaults to one year. Subsequent requests overlap by 14 days. In bank settings, choose 90 days, 180 days or 1, 2, 3 or 5 calendar years. Saving the default affects future connections across the installation, even before you connect the first bank. SQLite stores this setting encrypted.
 

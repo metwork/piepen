@@ -28,20 +28,36 @@ export function ownerSettings() {
     },
   )
 }
+function partLabel(a) {
+  return a.partial === 'balance' ? 'Saldo ausstehend' : 'Buchungen ausstehend'
+}
+function dataStand(a, time) {
+  if (!a?.updated) return 'Noch kein erfolgreicher Abruf'
+  if (!a.partial) return 'Letzter erfolgreicher Abruf · ' + time(a.updated)
+  return (
+    'Teilweise synchronisiert<br>Saldo · ' +
+    (a.balanceAt ? time(a.balanceAt) : 'noch nicht abgerufen') +
+    '<br>Buchungen · ' +
+    (a.transactionsAt ? time(a.transactionsAt) : 'noch nicht abgerufen')
+  )
+}
 function balanceDetails(a) {
   const info = balanceInfo(a.balanceType)
   return (
     '<div class="balanceInfo"><strong>' +
     info.label +
     '</strong><b>' +
-    fmt(a.balance) +
+    (a.balanceAt === null ? '–' : fmt(a.balance)) +
     '</b><p>' +
     info.hint +
     '</p>' +
-    (a.updated
-      ? '<small>Letzter erfolgreicher Abruf · ' +
-        new Date(a.updated).toLocaleString('de-DE') +
-        '</small>'
+    '<small>' +
+    dataStand(a, (stamp) => new Date(stamp).toLocaleString('de-DE')) +
+    '</small>' +
+    (a.shortDays
+      ? '<small>Der erste Buchungsabruf wurde auf ' +
+        a.shortDays +
+        ' Tage verkürzt. Ältere Buchungen kannst du unter Einstellungen nachladen.</small>'
       : '') +
     '</div>'
   )
@@ -163,13 +179,17 @@ function bankSchedule(l) {
         imported: !!current,
         stamp,
         name: current?.name || a.name,
-        updatedLabel: Number.isFinite(stamp) ? time(stamp) : 'Noch kein erfolgreicher Abruf',
+        partial: current?.partial,
+        updatedLabel: dataStand(current, time),
       }
     })
-  const different = new Set(accounts.map((a) => a.updatedLabel)).size > 1
+  const different =
+    accounts.some((a) => a.partial) || new Set(accounts.map((a) => a.updatedLabel)).size > 1
   const stamps = accounts.map((a) => a.stamp).filter(Number.isFinite)
   const last = stamps.length
-    ? 'Letzter erfolgreicher Abruf · ' +
+    ? (accounts.some((a) => a.partial)
+        ? 'Letzter Datenstand · '
+        : 'Letzter erfolgreicher Abruf · ') +
       time(Math.max(...stamps)) +
       (different ? ' (teilweise)' : '')
     : 'Noch kein erfolgreicher Abruf'
@@ -210,7 +230,9 @@ function bankSchedule(l) {
       : l.pausedUntil
         ? 'Pausiert'
         : l.failedCount || l.error
-          ? 'Fehler'
+          ? accounts.some((a) => a.partial)
+            ? 'Teilweise'
+            : 'Fehler'
           : l.nextSync == null
             ? 'Erneuern'
             : ''
@@ -268,7 +290,7 @@ export async function synchronize(failedOnly = false) {
   try {
     const result = await loadBank('sync', { failedOnly })
     if (!result) return
-    const { successful, total, paused = 0 } = result
+    const { successful, total, partial = 0, paused = 0 } = result
     const message = []
     if (total)
       message.push(
@@ -278,6 +300,7 @@ export async function synchronize(failedOnly = false) {
           (total === 1 ? ' Konto' : ' Konten') +
           ' erfolgreich synchronisiert',
       )
+    if (partial) message.push(partial + ' teilweise synchronisiert')
     if (paused) message.push(paused + (paused === 1 ? ' Konto pausiert' : ' Konten pausiert'))
     if (successful < total || paused) message.push('Details unter Konten')
     notice(
@@ -514,9 +537,10 @@ function accountLine(a, i, list) {
       'account-' + a.id,
       '<span>' +
         esc(a.name) +
+        (a.partial ? '<small>Teilweise synchronisiert · ' + partLabel(a) + '</small>' : '') +
         (hint ? '<small>' + hint + '</small>' : '') +
         '</span><b>' +
-        fmt(a.balance) +
+        (a.balanceAt === null ? '–' : fmt(a.balance)) +
         '</b>' +
         icon('right'),
       'row acct',
