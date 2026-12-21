@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   prepare,
+  irregular,
   month,
   contracts,
   available,
@@ -143,4 +144,73 @@ test('Backtesting assigns each actual payment once and reports amount error', ()
   const result = review(s, today).comparison
   assert.equal(result.hits, 1)
   assert.equal(result.amountError, 50)
+})
+
+test('Hosting history remains one two-month subscription after a bank switch, new date and price change', () => {
+  const s = state()
+  s.accounts.push({ id: 'other', balance: 0 })
+  s.rows = [
+    ['03-01', 300],
+    ['05-11', 1200],
+    ['07-01', 1200],
+    ['09-01', 1200],
+    ['10-15', 600],
+    ['12-15', 1200],
+  ].map(([date, amount], i) => ({
+    ...row(i < 2 ? 'OVHcloud' : 'OVH', -amount, date),
+    account: i < 2 ? 'main' : 'other',
+  }))
+  const list = contracts(s, today)
+  assert.equal(list.length, 1)
+  const [c] = list
+  assert.equal(c.rows.length, 6)
+  assert.equal(c.interval, 2)
+  assert.equal(c.next, '2027-02-15')
+  assert.equal(c.account, 'other')
+  assert.equal(c.increase, 600)
+  assert.equal(c.amount, -1200)
+  assert.match(c.recognition, /Konto gewechselt/)
+  assert.equal(available(s, today).free, -1200)
+  assert.equal(available(s, today).fixed, 0)
+  assert.equal(statementGroups(s, list, available(s, today).booked, [], [])[1].booked.length, 1)
+})
+test('Known subscriptions tolerate moderate changes and a shifted billing day', () => {
+  const s = state()
+  s.rows = [row('Netflix', -1000, '10-20'), row('Netflix', -1300, '11-20')]
+  assert.equal(contracts(s, today)[0].amount, -1300)
+  s.rows.push(row('Netflix', -1300, '12-06'))
+  assert.equal(contracts(s, today)[0].next, '2027-01-06')
+  s.rows = s.rows.map((r) => ({ ...r, name: 'REWE' }))
+  assert.equal(contracts(s, today).length, 0)
+})
+test('A large change with only two charges requires confirmation and respects rejection', () => {
+  const s = state()
+  s.rows = [row('Anthropic', -1000, '10-25'), row('Anthropic', -3000, '11-25')]
+  assert.equal(available(s, today).fixed, 0)
+  const suggestions = irregular(s, today, [])
+  assert.equal(suggestions.length, 1)
+  const [p] = suggestions
+  assert.ok(p.reviewReason)
+  s.cycles[p.id] = p.interval
+  assert.equal(available(s, today).fixed, 3000)
+  s.cycles[p.id] = 0
+  assert.equal(irregular(s, today, []).length, 0)
+  assert.equal(available(s, today).fixed, 0)
+})
+test('Overlapping subscriptions stay separate and non-overlapping switches use the latest account', () => {
+  const s = state()
+  s.accounts.push({ id: 'other', balance: 0 })
+  const second = (date) => ({ ...row('Spotify', -1000, date), account: 'other' })
+  s.rows = [
+    row('Spotify', -1000, '10-23'),
+    row('Spotify', -1000, '11-23'),
+    second('10-24'),
+    second('11-24'),
+  ]
+  assert.equal(contracts(s, today).length, 2)
+  s.rows = [row('Spotify', -1000, '09-23'), row('Spotify', -1000, '10-23'), second('11-24')]
+  const list = contracts(s, today)
+  assert.equal(list.length, 1)
+  assert.equal(list[0].account, 'other')
+  assert.equal(available(s, today).fixed, 1000)
 })

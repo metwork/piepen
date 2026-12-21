@@ -265,7 +265,108 @@ function groupRows(s, today) {
       for (const r of t) add(id, r)
     }
   }
+  return joinAccountChanges(groups, s)
+}
+// Merchant recognition is supporting evidence, never a schedule on its own.
+const subscriptionCategories = new Set(['Streaming', 'KI-Abos', 'Hosting & Server'])
+function subscription(r, s) {
+  const shop = r.amount < 0 && findShop(r, s)
+  return shop && subscriptionCategories.has(shop.cat) ? shop.id : null
+}
+const offset = (older, newer, n) => Math.abs(distance(month(older.date, n), newer.date))
+const closePrice = (a, b) => Math.abs(a.amount - b.amount) <= Math.abs(b.amount) * sameAmount
+
+// A switch requires disjoint histories and evidence of the same cadence or price.
+// Keep the latest account's key so edits, exclusions and future payments stay on that account.
+function joinAccountChanges(groups, s) {
+  const byPartner = new Map()
+  for (const [id, rows] of groups) {
+    if (
+      !rows.length ||
+      rows[0].amount >= 0 ||
+      id.includes('|-1|') ||
+      s.plans?.[id]?.source ||
+      s.plans?.[id]?.end ||
+      rows.some((r) => r.contractId)
+    )
+      continue
+    const name = partnerName(rows[0], s)
+    const known = subscription(rows[0], s)
+    const cat = category(rows[0], s)
+    if (
+      !name ||
+      (!known &&
+        (everyday.has(cat) ||
+          everyday.has(parentOf(s, cat)) ||
+          frequentShops.includes(cat) ||
+          /^(paypal|klarna|stripe|sumup)\b/i.test(name)))
+    )
+      continue
+    const key = JSON.stringify([known, name, known ? null : purpose(rows[0])])
+    if (!byPartner.has(key)) byPartner.set(key, [])
+    byPartner.get(key).push({ id, rows, known })
+  }
+  for (const parts of byPartner.values()) {
+    if (parts.length < 2) continue
+    for (const p of parts) p.rows.sort((a, b) => a.date.localeCompare(b.date))
+    parts.sort((a, b) => a.rows[0].date.localeCompare(b.rows[0].date))
+    for (let i = 1; i < parts.length; i++) {
+      const before = parts[i - 1],
+        after = parts[i]
+      const prev = before.rows.at(-1),
+        first = after.rows[0]
+      if (
+        prev.account === first.account ||
+        distance(first.date, prev.date) < 18 ||
+        s.cycles[before.id] != null ||
+        s.plans?.[before.id]
+      )
+        continue
+      const same = closePrice(first, prev)
+      const compatible = intervals.some((n) => {
+        const prior = before.rows.length > 1 && offset(before.rows.at(-2), prev, n) <= 5
+        const later = after.rows.length > 1 && offset(first, after.rows[1], n) <= 5
+        const delta = offset(prev, first, n)
+        if (!prior && !later) return false
+        if (!after.known) return same && delta <= 4 && prior
+        return (
+          (same && delta <= 16) || (delta <= 4 && ((prior && later) || after.rows.length === 1))
+        )
+      })
+      if (!compatible || before.rows.length + after.rows.length < 3) continue
+      after.rows.unshift(...before.rows)
+      groups.delete(before.id)
+    }
+  }
   return groups
+}
+
+// A single displaced debit is credible when surrounded by a stable cadence.
+function cadence(rows, known) {
+  const [last, prev, older, prior] = rows
+  const exact = intervals.find((n) => offset(prev, last, n) <= 4)
+  if (!older || last.amount >= 0) return { interval: exact }
+  const plausibleGap = (a, b) =>
+    distance(a.date, b.date) >= 18 ||
+    (known && distance(a.date, b.date) >= 14 && a.date.slice(0, 7) !== b.date.slice(0, 7))
+  for (const n of intervals) {
+    const gap = offset(prev, last, n)
+    const earlier = offset(older, prev, n)
+    const established = prior && offset(prior, older, n) <= 5
+    if (gap <= 4 && earlier <= 6) return { interval: n, stable: true }
+    if (gap <= 4 && earlier <= 18 && established && plausibleGap(prev, older))
+      return { interval: n, stable: true, moved: true }
+    if (
+      gap > 4 &&
+      gap <= 18 &&
+      earlier <= 5 &&
+      plausibleGap(last, prev) &&
+      (known || established) &&
+      closePrice(last, prev)
+    )
+      return { interval: n, moved: true }
+  }
+  return { interval: exact }
 }
 function salaryEstimate(rows) {
   const values = rows.slice(0, 12).map((r) => r.amount)
@@ -303,21 +404,44 @@ export function contracts(
     const manual = s.cycles[id]
     if (manual === 0) continue
     let interval = intervals.includes(manual) ? manual : 0,
-      variable = false
+      variable = false,
+      moved = false,
+      recognition = ''
     if (!interval) {
       if (!prev) continue
-      interval = intervals.find(
-        (n) => Math.abs(Date.parse(month(prev.date, n)) - Date.parse(last.date)) <= 4 * dayMs,
-      )
+      const known = subscription(last, s)
+      const pattern =
+        last.amount < 0 &&
+        (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s))))
+          ? cadence(rows.slice(0, 2), false)
+          : cadence(rows, known)
+      interval = pattern.interval
       if (!interval) continue
-      const older = rows[2]
-      const stable =
-        older &&
-        Math.abs(Date.parse(month(older.date, interval)) - Date.parse(prev.date)) <= 6 * dayMs
-      variable = Math.abs(last.amount - prev.amount) > Math.abs(prev.amount) * sameAmount
-      if (!stable && variable) continue
-      const consistent =
-        stable && Math.abs(older.amount - prev.amount) <= Math.abs(prev.amount) * sameAmount
+      moved = pattern.moved
+      const stable = pattern.stable || (rows[2] && offset(rows[2], prev, interval) <= 6)
+      variable = !closePrice(last, prev)
+      const consistent = stable && closePrice(rows[2], prev)
+      const plausibleChange =
+        known &&
+        !stable &&
+        variable &&
+        Math.abs(last.amount - prev.amount) <= Math.abs(prev.amount) * 0.35
+      if (!stable && variable && !plausibleChange) {
+        if (known && !plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
+          ownerReview?.push({
+            ...last,
+            id,
+            rows,
+            interval,
+            uncertain: true,
+            reviewReason:
+              'Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Planbetrag.',
+          })
+        continue
+      }
+      if (known)
+        recognition =
+          'Bekannter Abo-Anbieter · ' + (variable ? 'wechselnde Beträge' : 'regelmäßige Zahlungen')
       if (
         !consistent &&
         last.amount < 0 &&
@@ -332,8 +456,8 @@ export function contracts(
     const dom = scheduled
       ? Number(plan.start.slice(-2))
       : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) ||
-        (Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates))
-    const shift = scheduled || plan.dom ? 0 : dateBias(s, id, rows, today, dom)
+        (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates))
+    const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows, today, dom)
     let nominal = scheduled
       ? upcoming(plan.start, cutoff, interval)
       : month(last.date, interval, dom)
@@ -399,6 +523,13 @@ export function contracts(
             ? 'Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung'
             : 'Letztes Gehalt · Schätzung'
           : 'Letzte Zahlung',
+      recognition: [
+        recognition,
+        moved && 'Abbuchungstag verschoben',
+        rows.some((r) => r.account !== last.account) && 'Konto gewechselt',
+      ]
+        .filter(Boolean)
+        .join(' · '),
       uncertainty:
         !plan.amount &&
         (variable || rows.length < 3 || (salary && rows.some((r) => r.amount !== planned))),
@@ -484,14 +615,13 @@ export function irregular(s, today, active) {
   const covered = new Set([...active, ...review].flatMap((c) => c.rows))
   const groups = new Map(active.map((c) => [c.id, null]))
   for (const r of s.rows) {
-    if (covered.has(r) || r.contractId) continue
+    if (covered.has(r) || r.contractId || r.transfer || r.date > today) continue
     const k = cycleKey(r)
     if (
-      r.transfer ||
+      s.cycles[cycleKey({ ...r, name: partnerName(r, s) })] === 0 ||
       s.plans?.[k]?.end ||
       s.cycles[k] === 0 ||
-      groups.get(k) === null ||
-      r.date > today
+      groups.get(k) === null
     )
       continue
     if (!groups.has(k)) groups.set(k, [])
@@ -511,7 +641,14 @@ export function irregular(s, today, active) {
     const interval = [1, 2, 3].sort(
       (a, b) => Math.abs(a * 30 - gap(last, rows[1])) - Math.abs(b * 30 - gap(last, rows[1])),
     )[0]
-    possible.push({ ...last, id, rows, interval, uncertain: true })
+    possible.push({
+      ...last,
+      id,
+      rows,
+      interval,
+      uncertain: true,
+      reviewReason: 'Die Abstände der Zahlungen schwanken. Bitte prüfe den vorgeschlagenen Turnus.',
+    })
   }
   return possible
 }

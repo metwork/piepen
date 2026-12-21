@@ -77,15 +77,23 @@ export const contractFilters = {
 }
 export function contractPanel() {
   app.suggestions = irregular(app.data, app.today, app.active)
+  const automatic = app.active.filter((c) => !c.manual)
   const pending = [
     ...app.suggestions.filter((c) => c.possibleOwner),
-    ...app.active.filter((c) => !c.manual),
     ...app.suggestions.filter((c) => !c.possibleOwner),
+    ...automatic,
   ]
   if (app.page === 'Prüfen')
     return (
       '<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>' +
-      (pending.map(contractLine).join('') || '<p>Alle Verträge geprüft.</p>') +
+      (app.suggestions.length
+        ? '<h3>Vorschläge · noch nicht eingeplant</h3>' + app.suggestions.map(contractLine).join('')
+        : '') +
+      (automatic.length
+        ? '<h3>Automatisch erkannt · bereits berücksichtigt</h3>' +
+          automatic.map(contractLine).join('')
+        : '') +
+      (!pending.length ? '<p>Alle Verträge geprüft.</p>' : '') +
       '</section>'
     )
   if (app.page === 'Kalender') {
@@ -322,9 +330,14 @@ export function planForm(c) {
   if (plan.source) return manualForm(c)
   modal(
     c.uncertain ? 'Vertrag prüfen' : 'Vertrag bearbeiten',
-    (c.possibleOwner
-      ? '<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>'
-      : '') +
+    (c.reviewReason
+      ? '<p>' + esc(c.reviewReason) + ' Erst nach Bestätigung eingeplant.</p>'
+      : c.recognition
+        ? '<p>' + esc(c.recognition) + '</p>'
+        : '') +
+      (c.possibleOwner
+        ? '<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>'
+        : '') +
       '<p>' +
       esc(c.rows[0].name) +
       ' · ' +
@@ -338,6 +351,9 @@ export function planForm(c) {
           (r) =>
             '<div class="flex">' +
             date(r.date, { dateStyle: 'medium' }) +
+            (c.rows.some((item) => item.account !== c.account)
+              ? ' · ' + esc(account(r.account).name)
+              : '') +
             '<b>' +
             fmt(r.amount) +
             '</b></div>',

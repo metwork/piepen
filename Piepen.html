@@ -3743,9 +3743,9 @@ function setContract(s, oldId, { name, account: account2, amount, start, interva
 function upcoming(start, today, interval) {
   if (start > today) return start;
   const months = (Number(today.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(today.slice(5, 7)) - Number(start.slice(5, 7));
-  const offset = Math.floor(months / interval) * interval;
-  const date2 = month(start, offset);
-  return date2 > today ? date2 : month(start, offset + interval);
+  const offset2 = Math.floor(months / interval) * interval;
+  const date2 = month(start, offset2);
+  return date2 > today ? date2 : month(start, offset2 + interval);
 }
 function partnerName(r, s) {
   const name = merchant(r);
@@ -3902,7 +3902,70 @@ function groupRows(s, today) {
       for (const r of t) add(id, r);
     }
   }
+  return joinAccountChanges(groups, s);
+}
+var subscriptionCategories = /* @__PURE__ */ new Set(["Streaming", "KI-Abos", "Hosting & Server"]);
+function subscription(r, s) {
+  const shop = r.amount < 0 && findShop(r, s);
+  return shop && subscriptionCategories.has(shop.cat) ? shop.id : null;
+}
+var offset = (older, newer, n) => Math.abs(distance(month(older.date, n), newer.date));
+var closePrice = (a, b) => Math.abs(a.amount - b.amount) <= Math.abs(b.amount) * sameAmount;
+function joinAccountChanges(groups, s) {
+  const byPartner = /* @__PURE__ */ new Map();
+  for (const [id, rows2] of groups) {
+    if (!rows2.length || rows2[0].amount >= 0 || id.includes("|-1|") || s.plans?.[id]?.source || s.plans?.[id]?.end || rows2.some((r) => r.contractId))
+      continue;
+    const name = partnerName(rows2[0], s);
+    const known = subscription(rows2[0], s);
+    const cat = category(rows2[0], s);
+    if (!name || !known && (everyday.has(cat) || everyday.has(parentOf(s, cat)) || frequentShops.includes(cat) || /^(paypal|klarna|stripe|sumup)\b/i.test(name)))
+      continue;
+    const key2 = JSON.stringify([known, name, known ? null : purpose(rows2[0])]);
+    if (!byPartner.has(key2)) byPartner.set(key2, []);
+    byPartner.get(key2).push({ id, rows: rows2, known });
+  }
+  for (const parts of byPartner.values()) {
+    if (parts.length < 2) continue;
+    for (const p of parts) p.rows.sort((a, b) => a.date.localeCompare(b.date));
+    parts.sort((a, b) => a.rows[0].date.localeCompare(b.rows[0].date));
+    for (let i = 1; i < parts.length; i++) {
+      const before = parts[i - 1], after = parts[i];
+      const prev = before.rows.at(-1), first = after.rows[0];
+      if (prev.account === first.account || distance(first.date, prev.date) < 18 || s.cycles[before.id] != null || s.plans?.[before.id])
+        continue;
+      const same = closePrice(first, prev);
+      const compatible = intervals.some((n) => {
+        const prior = before.rows.length > 1 && offset(before.rows.at(-2), prev, n) <= 5;
+        const later = after.rows.length > 1 && offset(first, after.rows[1], n) <= 5;
+        const delta = offset(prev, first, n);
+        if (!prior && !later) return false;
+        if (!after.known) return same && delta <= 4 && prior;
+        return same && delta <= 16 || delta <= 4 && (prior && later || after.rows.length === 1);
+      });
+      if (!compatible || before.rows.length + after.rows.length < 3) continue;
+      after.rows.unshift(...before.rows);
+      groups.delete(before.id);
+    }
+  }
   return groups;
+}
+function cadence(rows2, known) {
+  const [last, prev, older, prior] = rows2;
+  const exact = intervals.find((n) => offset(prev, last, n) <= 4);
+  if (!older || last.amount >= 0) return { interval: exact };
+  const plausibleGap = (a, b) => distance(a.date, b.date) >= 18 || known && distance(a.date, b.date) >= 14 && a.date.slice(0, 7) !== b.date.slice(0, 7);
+  for (const n of intervals) {
+    const gap = offset(prev, last, n);
+    const earlier = offset(older, prev, n);
+    const established = prior && offset(prior, older, n) <= 5;
+    if (gap <= 4 && earlier <= 6) return { interval: n, stable: true };
+    if (gap <= 4 && earlier <= 18 && established && plausibleGap(prev, older))
+      return { interval: n, stable: true, moved: true };
+    if (gap > 4 && gap <= 18 && earlier <= 5 && plausibleGap(last, prev) && (known || established) && closePrice(last, prev))
+      return { interval: n, moved: true };
+  }
+  return { interval: exact };
 }
 function salaryEstimate(rows2) {
   const values = rows2.slice(0, 12).map((r) => r.amount);
@@ -3929,26 +3992,40 @@ function contracts(s, today, { includeEnded = false, includeToday = false, retai
     const [last = source, prev] = rows2;
     const manual = s.cycles[id];
     if (manual === 0) continue;
-    let interval = intervals.includes(manual) ? manual : 0, variable = false;
+    let interval = intervals.includes(manual) ? manual : 0, variable = false, moved = false, recognition = "";
     if (!interval) {
       if (!prev) continue;
-      interval = intervals.find(
-        (n) => Math.abs(Date.parse(month(prev.date, n)) - Date.parse(last.date)) <= 4 * dayMs
-      );
+      const known = subscription(last, s);
+      const pattern = last.amount < 0 && (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s)))) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
+      interval = pattern.interval;
       if (!interval) continue;
-      const older = rows2[2];
-      const stable = older && Math.abs(Date.parse(month(older.date, interval)) - Date.parse(prev.date)) <= 6 * dayMs;
-      variable = Math.abs(last.amount - prev.amount) > Math.abs(prev.amount) * sameAmount;
-      if (!stable && variable) continue;
-      const consistent = stable && Math.abs(older.amount - prev.amount) <= Math.abs(prev.amount) * sameAmount;
+      moved = pattern.moved;
+      const stable = pattern.stable || rows2[2] && offset(rows2[2], prev, interval) <= 6;
+      variable = !closePrice(last, prev);
+      const consistent = stable && closePrice(rows2[2], prev);
+      const plausibleChange = known && !stable && variable && Math.abs(last.amount - prev.amount) <= Math.abs(prev.amount) * 0.35;
+      if (!stable && variable && !plausibleChange) {
+        if (known && !plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
+          ownerReview?.push({
+            ...last,
+            id,
+            rows: rows2,
+            interval,
+            uncertain: true,
+            reviewReason: "Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Planbetrag."
+          });
+        continue;
+      }
+      if (known)
+        recognition = "Bekannter Abo-Anbieter · " + (variable ? "wechselnde Beträge" : "regelmäßige Zahlungen");
       if (!consistent && last.amount < 0 && variableSpending.includes(category(last, s)) && !/abo|subscription|deutschlandticket/i.test(last.name + " " + (last.note || "")))
         continue;
     }
     const dates = rows2.slice(0, 2).map((r) => +r.date.slice(-2));
     const scheduled = source && validStart(plan.start);
     if (!last || !scheduled && !rows2.length) continue;
-    const dom = scheduled ? Number(plan.start.slice(-2)) : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) || (Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates));
-    const shift = scheduled || plan.dom ? 0 : dateBias(s, id, rows2, today, dom);
+    const dom = scheduled ? Number(plan.start.slice(-2)) : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) || (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates));
+    const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows2, today, dom);
     let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom);
     if (scheduled) {
       while (nominal <= day(today, 4)) {
@@ -3984,6 +4061,11 @@ function contracts(s, today, { includeEnded = false, includeToday = false, retai
       cat,
       direction,
       reason: plan.amount ? "Manueller Planbetrag" : salary ? planned !== last.amount ? "Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung" : "Letztes Gehalt · Schätzung" : "Letzte Zahlung",
+      recognition: [
+        recognition,
+        moved && "Abbuchungstag verschoben",
+        rows2.some((r) => r.account !== last.account) && "Konto gewechselt"
+      ].filter(Boolean).join(" · "),
       uncertainty: !plan.amount && (variable || rows2.length < 3 || salary && rows2.some((r) => r.amount !== planned)),
       amount: planned,
       foreign,
@@ -4059,9 +4141,9 @@ function irregular(s, today, active) {
   const covered = new Set([...active, ...review2].flatMap((c) => c.rows));
   const groups = new Map(active.map((c) => [c.id, null]));
   for (const r of s.rows) {
-    if (covered.has(r) || r.contractId) continue;
+    if (covered.has(r) || r.contractId || r.transfer || r.date > today) continue;
     const k = cycleKey(r);
-    if (r.transfer || s.plans?.[k]?.end || s.cycles[k] === 0 || groups.get(k) === null || r.date > today)
+    if (s.cycles[cycleKey({ ...r, name: partnerName(r, s) })] === 0 || s.plans?.[k]?.end || s.cycles[k] === 0 || groups.get(k) === null)
       continue;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(r);
@@ -4079,7 +4161,14 @@ function irregular(s, today, active) {
     const interval = [1, 2, 3].sort(
       (a, b) => Math.abs(a * 30 - gap(last, rows2[1])) - Math.abs(b * 30 - gap(last, rows2[1]))
     )[0];
-    possible.push({ ...last, id, rows: rows2, interval, uncertain: true });
+    possible.push({
+      ...last,
+      id,
+      rows: rows2,
+      interval,
+      uncertain: true,
+      reviewReason: "Die Abstände der Zahlungen schwanken. Bitte prüfe den vorgeschlagenen Turnus."
+    });
   }
   return possible;
 }
@@ -4466,7 +4555,7 @@ function example() {
   const s = empty(), today = localDay();
   s.balance = 482635;
   const add = (name, amt, d) => s.rows.push({ name, amount: amt, date: d });
-  for (const [name, amt, offset] of [
+  for (const [name, amt, offset2] of [
     ["Spotify Premium", -1299, 2],
     ["Vodafone", -3999, 4],
     ["Netflix", -1399, 6],
@@ -4476,7 +4565,7 @@ function example() {
     ["Wohnungsmiete", -108e3, 17],
     ["FitX", -2490, 19]
   ]) {
-    for (let i = 1; i <= 5; i++) add(name, amt, month(day(today, offset), -i));
+    for (let i = 1; i <= 5; i++) add(name, amt, month(day(today, offset2), -i));
   }
   for (const [n, a, i] of [
     ["REWE", -5462, 0],
@@ -6006,13 +6095,13 @@ var periodsShown = { 0: "30 Tage", 1: "90 Tage", 2: "1 Jahr" };
 function donut() {
   app.expenseList = expenseGroups(app.data, app.today, [30, 90, 365][app.period]);
   const total = sum(app.expenseList);
-  let offset = 0;
+  let offset2 = 0;
   const point = (t) => [50 + 43 * Math.cos(t * 2 * Math.PI), 50 + 43 * Math.sin(t * 2 * Math.PI)].join(" ");
   const segments = app.expenseList.map(({ name, amount }, i) => {
     const fraction = amount / total;
     const length = fraction - Math.min(6e-3, fraction * 0.12);
-    const d = "M" + point(offset) + " A43 43 0 " + (length > 0.5 ? 1 : 0) + " 1 " + point(offset + length);
-    offset += fraction;
+    const d = "M" + point(offset2) + " A43 43 0 " + (length > 0.5 ? 1 : 0) + " 1 " + point(offset2 + length);
+    offset2 += fraction;
     const shape = app.expenseList.length === 1 ? 'circle cx="50" cy="50" r="43"' : 'path d="' + d + '"';
     return "<" + shape + ' data-act="expense-' + i + '" stroke="' + paint(name) + '" pathLength="100" />';
   }).join("");
@@ -6094,13 +6183,14 @@ var contractFilters = {
 };
 function contractPanel() {
   app.suggestions = irregular(app.data, app.today, app.active);
+  const automatic = app.active.filter((c) => !c.manual);
   const pending = [
     ...app.suggestions.filter((c) => c.possibleOwner),
-    ...app.active.filter((c) => !c.manual),
-    ...app.suggestions.filter((c) => !c.possibleOwner)
+    ...app.suggestions.filter((c) => !c.possibleOwner),
+    ...automatic
   ];
   if (app.page === "Prüfen")
-    return "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (pending.map(contractLine).join("") || "<p>Alle Verträge geprüft.</p>") + "</section>";
+    return "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (app.suggestions.length ? "<h3>Vorschläge · noch nicht eingeplant</h3>" + app.suggestions.map(contractLine).join("") : "") + (automatic.length ? "<h3>Automatisch erkannt · bereits berücksichtigt</h3>" + automatic.map(contractLine).join("") : "") + (!pending.length ? "<p>Alle Verträge geprüft.</p>" : "") + "</section>";
   if (app.page === "Kalender") {
     const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active);
     const days = /* @__PURE__ */ new Map();
@@ -6229,8 +6319,8 @@ function planForm(c) {
   if (plan.source) return manualForm(c);
   modal(
     c.uncertain ? "Vertrag prüfen" : "Vertrag bearbeiten",
-    (c.possibleOwner ? "<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>" : "") + "<p>" + esc(c.rows[0].name) + " · " + esc(account(c.account).name) + " · " + c.rows.length + " Buchungen</p>" + c.rows.slice(0, 4).map(
-      (r) => '<div class="flex">' + date(r.date, { dateStyle: "medium" }) + "<b>" + fmt(r.amount) + "</b></div>"
+    (c.reviewReason ? "<p>" + esc(c.reviewReason) + " Erst nach Bestätigung eingeplant.</p>" : c.recognition ? "<p>" + esc(c.recognition) + "</p>" : "") + (c.possibleOwner ? "<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>" : "") + "<p>" + esc(c.rows[0].name) + " · " + esc(account(c.account).name) + " · " + c.rows.length + " Buchungen</p>" + c.rows.slice(0, 4).map(
+      (r) => '<div class="flex">' + date(r.date, { dateStyle: "medium" }) + (c.rows.some((item) => item.account !== c.account) ? " · " + esc(account(r.account).name) : "") + "<b>" + fmt(r.amount) + "</b></div>"
     ).join("") + field("Anzeigename", "title", c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0]) + "<label>Intervall" + pick("interval", periods, c.interval) + "</label>" + field(
       "Tag im Monat (leer = automatisch)",
       "dom",
@@ -7217,14 +7307,14 @@ function sortAccounts() {
       row.classList.add("lifted");
       box.classList.add("sorting");
       function preview() {
-        const offset = Math.max(
+        const offset2 = Math.max(
           -from * height,
           Math.min((rows2.length - 1 - from) * height, y + box.scrollTop - start)
         );
-        to = from + Math.round(offset / height);
+        to = from + Math.round(offset2 / height);
         rows2.forEach((item, i) => {
           const shift = i > from && i <= to ? -height : i < from && i >= to ? height : 0;
-          item.style.transform = "translateY(" + (item === row ? offset : shift) + "px)";
+          item.style.transform = "translateY(" + (item === row ? offset2 : shift) + "px)";
         });
         row.querySelector("select").selectedIndex = to;
       }
