@@ -502,7 +502,8 @@ test('An existing 429 starts with the remaining part of the original eight hours
   await service.sync(true, true)
   assert.deepEqual(calls, [])
 })
-test('HTTP client forwards the provider cooldown without exposing the response body', async () => {
+test('HTTP client forwards the provider cooldown without exposing the response body', async (t) => {
+  const timeout = t.mock.method(AbortSignal, 'timeout')
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const api = client(
     'app',
@@ -513,6 +514,7 @@ test('HTTP client forwards the provider cooldown without exposing the response b
     message: 'Enable Banking HTTP 429',
     retryAfter: '90',
   })
+  assert.equal(timeout.mock.calls[0].arguments[0], 60000)
 })
 
 test('A successful full retry near the scheduled tick prevents another immediate request', async (t) => {
@@ -560,7 +562,14 @@ test('Per-account diagnostics keep only safe codes, stage and time across restar
   assert.equal(c.failure.code, undefined)
   assert.equal(c.failure.status, 422)
   assert.ok(!JSON.stringify(data.links).includes('private'))
-  assert.deepEqual(Object.keys(a.diagnostics[0]).sort(), ['at', 'code', 'message', 'mode', 'stage'])
+  assert.deepEqual(Object.keys(a.diagnostics.find((e) => e.stage === 'balance')).sort(), [
+    'at',
+    'code',
+    'durationMs',
+    'message',
+    'mode',
+    'stage',
+  ])
   errors.clear()
   for (let i = 0; i < 14; i++) await restored.sync(true)
   const fixed = restored.snapshot().links[0].accounts[0]
@@ -713,4 +722,132 @@ test('ASPSP errors schedule only one extra attempt per day and recover independe
   await restarted.sync(true, true)
   assert.equal(data.accounts.find((a) => a.id === 'b').partial, null)
   assert.equal(restarted.snapshot().links[0].failedCount, 0)
+})
+
+test('Staggered retries keep the successful part across restarts and only repeat transient calls', async (t) => {
+  const { data, api, errors } = retryFixture(t)
+  const timeout = Object.assign(Error('private'), { name: 'TimeoutError' })
+  errors.set('a', timeout)
+  errors.set('c', Error('Enable Banking HTTP 422'))
+  errors.set('d', timeout)
+  const requests = []
+  let first = true
+  const provider = async (path) => {
+    const id = path.split('/')[2]
+    const balance = path.endsWith('/balances')
+    requests.push(id + (balance ? '-balance' : '-bookings'))
+    if (first && !balance) {
+      t.mock.timers.tick(1000)
+      if (id !== 'a') throw timeout
+    }
+    return api(path)
+  }
+  const bank = banking(provider, { data, save: async () => {} })
+  const start = Date.now()
+  await bank.sync()
+  const [a, b, c] = bank.snapshot().links[0].accounts
+  assert.deepEqual(
+    [a.retryDue, b.retryDue, c.retryDue],
+    [901000, 902000, 903000].map((delay) => start + delay),
+  )
+  const saved = structuredClone(data)
+  const restarted = banking(provider, { data: saved, save: async () => {} })
+  first = false
+  errors.clear()
+  requests.length = 0
+  t.mock.timers.tick(897000)
+  assert.deepEqual(await restarted.sync(), { successful: 1, total: 1 })
+  assert.deepEqual(requests, ['a-balance'])
+  t.mock.timers.tick(3000)
+  assert.deepEqual(await restarted.sync(), { successful: 2, total: 3, partial: 1 })
+  assert.deepEqual(requests, ['a-balance', 'b-bookings', 'c-bookings', 'd-balance', 'd-bookings'])
+  const get = (id) => saved.accounts.find((a) => a.id === id)
+  assert.equal(get('a').transactionsAt, data.accounts[0].transactionsAt)
+  assert.equal(get('b').balanceAt, data.accounts[1].balanceAt)
+  assert.equal(get('a').partial, null)
+  assert.equal(get('b').partial, null)
+  assert.equal(get('c').partial, 'balance')
+  assert.equal(restarted.snapshot().links[0].accounts[2].failure.status, 422)
+  assert.equal(get('d').partial, null)
+})
+test('Diagnostics time every page and balance including failed pages and backfills', async (t) => {
+  const { data, api } = retryFixture(t)
+  data.links.length = 1
+  data.links[0].accounts.length = 1
+  const bank = banking(
+    async (path) => {
+      if (path.endsWith('/balances')) return api(path)
+      if (path.includes('continuation_key')) throw Error('fetch failed')
+      return { transactions: [], continuation_key: 'private' }
+    },
+    { data, save: async () => {} },
+  )
+  await bank.sync()
+  await assert.rejects(bank.backfill('a', '1y'), /fetch failed/)
+  const { diagnostics, failure } = bank.snapshot().links[0].accounts[0]
+  assert.equal(failure.mode, 'regular')
+  assert.equal(diagnostics.length, 6)
+  for (const mode of ['regular', 'history']) {
+    const entries = diagnostics.filter((e) => e.mode === mode)
+    assert.deepEqual(
+      entries.map((e) => [e.stage, e.page, e.code]),
+      [
+        ['transactions', 2, 'NETWORK'],
+        ['transactions', 1, undefined],
+        ['balance', undefined, undefined],
+      ],
+    )
+    assert.ok(entries.every((e) => Number.isInteger(e.durationMs) && e.durationMs >= 0))
+  }
+  assert.ok(!JSON.stringify(diagnostics).includes('private'))
+})
+test('A provider pause on transactions resumes without another balance call', async (t) => {
+  const { data, api, calls } = retryFixture(t)
+  data.links.length = 1
+  data.links[0].accounts.length = 1
+  let paused = true
+  const service = banking(
+    async (path) => {
+      if (paused && path.includes('/transactions?')) throw limit('120')
+      return api(path)
+    },
+    { data, save: async () => {} },
+  )
+  await service.sync()
+  const a = service.snapshot().links[0].accounts[0]
+  assert.equal(a.retryDue, Date.now() + 120000)
+  assert.deepEqual(a.retryStages, ['transactions'])
+  paused = false
+  t.mock.timers.tick(120000)
+  assert.deepEqual(await service.sync(), { successful: 1, total: 1 })
+  assert.deepEqual(calls, ['a'])
+  assert.equal(data.accounts[0].partial, null)
+  assert.equal(service.snapshot().links[0].accounts[0].retryDue, undefined)
+})
+test('A scheduled retry skips the successful stage of an older partial import', async (t) => {
+  const { data, api, calls } = retryFixture(t)
+  data.links.length = 1
+  const link = data.links[0]
+  link.accounts.length = 1
+  link.attempt = Date.now() - 900000
+  link.failedIds = ['a']
+  Object.assign(link.accounts[0], {
+    retryDue: Date.now(),
+    failure: { stage: 'transactions', code: 'TIMEOUT', at: link.attempt },
+  })
+  const stamp = new Date(link.attempt).toISOString()
+  data.accounts.push({
+    id: 'a',
+    balance: 123,
+    balanceAt: stamp,
+    updated: stamp,
+    partial: 'transactions',
+    transactionsAt: null,
+    rows: [],
+  })
+  const service = banking(api, { data, save: async () => {} })
+  assert.deepEqual(await service.sync(), { successful: 1, total: 1 })
+  assert.deepEqual(calls, [])
+  assert.equal(data.accounts[0].balance, 123)
+  assert.equal(data.accounts[0].partial, null)
 })

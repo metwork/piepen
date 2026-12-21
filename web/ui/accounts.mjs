@@ -33,9 +33,14 @@ function partLabel(a) {
 }
 function dataStand(a, time) {
   if (!a?.updated) return 'Noch kein erfolgreicher Abruf'
-  if (!a.partial) return 'Letzter erfolgreicher Abruf · ' + time(a.updated)
+  if (
+    !a.partial &&
+    (!a.balanceAt || !a.transactionsAt || time(a.balanceAt) === time(a.transactionsAt))
+  )
+    return 'Letzter erfolgreicher Abruf · ' + time(a.updated)
   return (
-    'Teilweise synchronisiert<br>Saldo · ' +
+    (a.partial ? 'Teilweise synchronisiert<br>' : '') +
+    'Saldo · ' +
     (a.balanceAt ? time(a.balanceAt) : 'noch nicht abgerufen') +
     '<br>Buchungen · ' +
     (a.transactionsAt ? time(a.transactionsAt) : 'noch nicht abgerufen')
@@ -132,6 +137,13 @@ function bankDiagnostics(accounts, time) {
     consent: 'Freigabe',
     complete: 'Abgeschlossen',
   }
+  const duration = (ms) =>
+    ms < 1000
+      ? ms + ' ms'
+      : (ms / 1000).toLocaleString('de-DE', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }) + ' s'
   const entries = accounts
     .flatMap((a, index) => (a.diagnostics || []).map((event) => ({ ...event, number: index + 1 })))
     .sort((a, b) => b.at - a.at)
@@ -149,8 +161,10 @@ function bankDiagnostics(accounts, time) {
           e.number +
           ' · ' +
           modes[e.mode] +
+          (Number.isFinite(e.durationMs) ? ' · ' + duration(e.durationMs) : '') +
           '</small>' +
           stages[e.stage] +
+          (e.page > 1 ? ' (Seite ' + e.page + ')' : '') +
           ' · ' +
           esc(e.message) +
           (e.code ? '<small>' + esc(e.code) + '</small>' : '') +
@@ -208,7 +222,14 @@ function bankSchedule(l) {
             : a.failed
               ? '<p>Abruf ausstehend</p>'
               : '') +
-          (a.retryDue ? '<small>Automatischer Neuversuch · ' + time(a.retryDue) + '</small>' : '') +
+          (a.retryDue
+            ? '<small>Automatischer Neuversuch · ' +
+              time(a.retryDue) +
+              (a.retryStages?.length
+                ? ' · ' + a.retryStages.map((stage) => stages[stage]).join(' und ')
+                : '') +
+              '</small>'
+            : '') +
           (!a.imported ? btn('excludeBank-' + esc(a.id), 'Vom Abruf ausschließen', 'link') : '') +
           '</div>',
       )

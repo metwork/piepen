@@ -367,14 +367,22 @@ test(
         const result = await page(`
         const { app } = await import('/ui/state.mjs')
         const { render } = await import('/ui/render.mjs')
-        const error={stage:'transactions',mode:'regular',status:422,code:'PSU_HEADER_INVALID',at:Date.now(),message:'HTTP 422 · Test'}
+        const error={stage:'transactions',mode:'regular',durationMs:1250,page:2,status:422,code:'PSU_HEADER_INVALID',at:Date.now(),message:'HTTP 422 · Test'}
         app.links=[{name:'Testbank',id:'bank',until:'2099-12-31',failedCount:1,
-          accounts:[app.data.accounts[0],{id:'missing',name:'Zweitkonto',failed:true,failure:error,diagnostics:[error]}]}]
+          accounts:[app.data.accounts[0],{id:'missing',name:'Zweitkonto',failed:true,retryStages:['transactions'],retryDue:Date.now()+900000,failure:error,diagnostics:[error]}]}]
         render()
         return document.querySelectorAll('[data-act^="excludeBank-"]').length`)
         assert.equal(result, 1)
         await click('.bankSchedule > summary')
         await click('.bankDiagnostics summary')
+        assert.match(
+          await page("return document.querySelector('.bankDiagnostics ol').innerText"),
+          /1,25 s[\s\S]*Buchungen \(Seite 2\)/,
+        )
+        assert.match(
+          await page("return document.querySelector('.bankSchedule').innerText"),
+          /Automatischer Neuversuch .*Buchungen/,
+        )
         assert.equal(
           await page(
             "return document.querySelector('.bankDiagnostics ol').innerText.includes('PSU_HEADER_INVALID')",

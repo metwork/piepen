@@ -25,7 +25,7 @@ export function client(appId, key, transport = fetch) {
     const res = await transport('https://api.enablebanking.com' + path, {
       method,
       redirect: 'error',
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(60000),
       headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     })
@@ -322,18 +322,39 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     link.failedIds = [...new Set([...failed(link).map((a) => a.id), ...ids])]
     link.error = maintenance ? 'Enable Banking HTTP 503' : 'Enable Banking HTTP 429'
   }
-  async function liveBookings(a, old, today, range, mode) {
-    let firstPage = true
+  // Keep the last request open for validation so a malformed response produces just one event.
+  async function measured(a, mode, stage, read) {
+    let page = 0,
+      metrics
     const request = async (path) => {
-      const result = await api(path)
-      firstPage = false
-      return result
+      if (metrics) recordAttempt(a, mode, stage, null, metrics)
+      const start = performance.now()
+      try {
+        return await api(path)
+      } finally {
+        metrics = { durationMs: Math.round(performance.now() - start), at: Date.now() }
+        if (stage === 'transactions') metrics.page = ++page
+      }
     }
     try {
-      return await readTransactions(request, a, old, today, range)
+      const result = await read(request)
+      recordAttempt(a, mode, stage, null, metrics)
+      return result
+    } catch (error) {
+      recordAttempt(a, mode, stage, error, metrics)
+      throw error
+    }
+  }
+  async function liveBookings(a, old, today, range, mode) {
+    const fetchPages = (days) =>
+      measured(a, mode, 'transactions', (request) =>
+        readTransactions(request, a, old, today, range, false, days),
+      )
+    try {
+      return await fetchPages(0)
     } catch (e) {
       if (
-        !firstPage ||
+        a.events[0].page !== 1 ||
         transactionStamp(old) ||
         a.shortAttempted ||
         e.message !== 'Enable Banking HTTP 422' ||
@@ -344,67 +365,81 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       // Only the first live import may try a shorter window. Never truncate a continuation or backfill.
       a.shortAttempted = true
       const days = range === '90d' ? 30 : 90
-      recordAttempt(a, mode, 'transactions', e)
-      const bookings = await readTransactions(api, a, old, today, range, false, days)
-      return { ...bookings, shortDays: days }
+      return { ...(await fetchPages(days)), shortDays: days }
     }
   }
-  async function syncAccount(a, old, range, mode) {
+  async function syncAccount(a, old, range, mode, resume) {
     const today = iso(new Date())
-    let balance, bookings
-    const failures = []
-    try {
-      balance = await readBalance(api, a)
-    } catch (error) {
-      failures.push({ stage: 'balance', error })
-    }
-    const blocked = failures.some(
-      ({ error }) =>
-        limited(error) ||
-        /^Enable Banking HTTP (401|403|410)$/.test(error.message) ||
-        /SESSION|PSU_ACTION_REQUIRED/.test(error.providerCode),
-    )
-    if (!blocked && enabled(a)) {
+    let balance, bookings, error
+    // Older versions only stored the last error. Skip a stage only with evidence of a partial import.
+    const legacy =
+      old.partial && old.partial === a.failure?.stage && Date.parse(old.updated) >= a.failure.at
+        ? { [old.partial]: a.failure }
+        : {}
+    const failures = resume ? { ...(a.failures || legacy) } : {}
+    const full = !Object.keys(failures).length
+    const needed = (stage) =>
+      full || (failures[stage] && (mode !== 'retry' || transient(failures[stage])))
+    delete a.retryDue
+    if (needed('balance')) {
       try {
-        bookings = await liveBookings(a, old, today, range, mode)
-      } catch (error) {
-        failures.push({ stage: 'transactions', error })
+        balance = await measured(a, mode, 'balance', (request) => readBalance(request, a))
+        delete failures.balance
+      } catch (e) {
+        error = e
+        failures.balance = a.events[0]
       }
     }
-    if (!failures.length) recordAttempt(a, mode, 'complete')
-    else {
-      const events = failures.map(({ stage, error }) => recordAttempt(a, mode, stage, error))
-      if (
-        !blocked &&
-        events.some(transient) &&
-        (!a.lastRetry || Date.now() - a.lastRetry >= 24 * hour)
-      )
-        a.retryDue = Date.now() + 15 * 60000
+    const blocked =
+      error &&
+      (limited(error) ||
+        /^Enable Banking HTTP (401|403|410)$/.test(error.message) ||
+        /SESSION|PSU_ACTION_REQUIRED/.test(error.providerCode))
+    if (!blocked && enabled(a) && needed('transactions')) {
+      try {
+        bookings = await liveBookings(a, old, today, range, mode)
+        delete failures.transactions
+      } catch (e) {
+        error = e
+        failures.transactions = a.events[0]
+      }
     }
-    return {
-      fresh: balance || bookings ? combine(a, old, balance, bookings) : null,
-      error: failures.at(-1)?.error,
-    }
+    // A blocked first step also defers the second step of a full import.
+    a.failures = blocked && full ? {} : failures
+    const outstanding = Object.values(failures)
+    a.failure = outstanding.sort((x, y) => y.at - x.at)[0]
+    if (
+      !blocked &&
+      !(error && limited(error)) &&
+      outstanding.some(transient) &&
+      (!a.lastRetry || Date.now() - a.lastRetry >= 24 * hour)
+    )
+      a.retryDue = Date.now() + 15 * 60000
+    const fresh = balance || bookings ? combine(a, old, balance, bookings) : null
+    if (fresh && !a.failure) fresh.partial = null
+    return { fresh, error }
   }
-  async function fetchHistory(a, previousData, range) {
-    let stage = 'balance'
-    const request = (path) => {
-      if (path.includes('/transactions?')) stage = 'transactions'
-      return api(path)
-    }
-    try {
-      const fresh = await download(request, a, previousData, iso(new Date()), range, true)
-      recordAttempt(a, 'history', 'complete')
-      return fresh
-    } catch (e) {
-      recordAttempt(a, 'history', stage, e)
-      throw e
-    }
+  async function fetchHistory(a, old, range) {
+    const today = iso(new Date())
+    const balance = await measured(a, 'history', 'balance', (request) => readBalance(request, a))
+    const bookings = await measured(a, 'history', 'transactions', (request) =>
+      readTransactions(request, a, old, today, range, true),
+    )
+    return combine(a, old, balance, bookings)
   }
   const limited = (e) =>
     e.message === 'Enable Banking HTTP 429' ||
     (e.message === 'Enable Banking HTTP 503' && e.retryAfter) ||
     e.providerCode === 'ASPSP_RATE_LIMIT_EXCEEDED'
+  function retryPlan(link, a) {
+    const due = link.retryAt || a.retryDue
+    if (!due || due >= Date.parse(link.until) || (!link.retryAt && due >= link.attempt + interval))
+      return {}
+    const retryStages = Object.keys(a.failures || {}).filter(
+      (stage) => link.retryAt || transient(a.failures[stage]),
+    )
+    return { retryDue: due, retryStages }
+  }
   function timing(link) {
     const pausedUntil = link.retryAt > Date.now() ? link.retryAt : null
     const expired = Date.parse(link.until) <= Date.now()
@@ -454,7 +489,10 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       if (expired) {
         link.error = 'Zustimmung abgelaufen. Bitte erneut verbinden.'
         link.failedIds = accounts.map((a) => a.id)
-        for (const a of accounts) recordAttempt(a, 'regular', 'consent', Error('consent expired'))
+        for (const a of accounts) {
+          delete a.retryDue
+          a.failure = recordAttempt(a, 'regular', 'consent', Error('consent expired'))
+        }
       } else {
         for (const [index, a] of accounts.entries()) {
           if (!enabled(a)) {
@@ -468,6 +506,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
             previous(a, i),
             range,
             scheduled ? 'retry' : force ? 'manual' : 'regular',
+            !force && retry,
           )
           if (!enabled(a)) {
             total--
@@ -478,8 +517,8 @@ export function banking(api, store, redirect, getRange = () => '1y') {
             else data.accounts[i] = fresh
             if (fresh.partial) partial++
           }
-          if (!error) successful++
-          else if (limited(error)) {
+          if (!a.failure) successful++
+          else if (error && limited(error)) {
             const remaining = accounts.slice(index).filter(enabled)
             pause(
               link,
@@ -552,10 +591,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
             failed: failures.includes(a),
             failure: failures.includes(a) && a.failure ? explain(a.failure) : undefined,
             diagnostics: (a.events || []).map(explain),
-            retryDue:
-              enabled(a) && a.retryDue && !link.retryAt && a.retryDue === schedule.nextSync
-                ? a.retryDue
-                : undefined,
+            ...(failures.includes(a) ? retryPlan(link, a) : {}),
             history: data.accounts.find((x) => x.id === a.id)?.history,
           })),
         }

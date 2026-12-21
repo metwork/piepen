@@ -6965,8 +6965,9 @@ function partLabel(a) {
 }
 function dataStand(a, time) {
   if (!a?.updated) return "Noch kein erfolgreicher Abruf";
-  if (!a.partial) return "Letzter erfolgreicher Abruf · " + time(a.updated);
-  return "Teilweise synchronisiert<br>Saldo · " + (a.balanceAt ? time(a.balanceAt) : "noch nicht abgerufen") + "<br>Buchungen · " + (a.transactionsAt ? time(a.transactionsAt) : "noch nicht abgerufen");
+  if (!a.partial && (!a.balanceAt || !a.transactionsAt || time(a.balanceAt) === time(a.transactionsAt)))
+    return "Letzter erfolgreicher Abruf · " + time(a.updated);
+  return (a.partial ? "Teilweise synchronisiert<br>" : "") + "Saldo · " + (a.balanceAt ? time(a.balanceAt) : "noch nicht abgerufen") + "<br>Buchungen · " + (a.transactionsAt ? time(a.transactionsAt) : "noch nicht abgerufen");
 }
 function balanceDetails(a) {
   const info = balanceInfo(a.balanceType);
@@ -7006,10 +7007,14 @@ function bankDiagnostics(accounts, time) {
     consent: "Freigabe",
     complete: "Abgeschlossen"
   };
+  const duration = (ms) => ms < 1e3 ? ms + " ms" : (ms / 1e3).toLocaleString("de-DE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }) + " s";
   const entries = accounts.flatMap((a, index2) => (a.diagnostics || []).map((event) => ({ ...event, number: index2 + 1 }))).sort((a, b) => b.at - a.at);
   if (!entries.length) return "";
   return '<details class="bankDiagnostics"><summary>Diagnoseprotokoll' + icon("down") + "</summary><small>Bis zu 12 Abrufe pro Konto. Die Nummern entsprechen der Reihenfolge oben.</small><ol>" + entries.map(
-    (e) => "<li><small>" + time(e.at) + " · Konto " + e.number + " · " + modes[e.mode] + "</small>" + stages[e.stage] + " · " + esc(e.message) + (e.code ? "<small>" + esc(e.code) + "</small>" : "") + "</li>"
+    (e) => "<li><small>" + time(e.at) + " · Konto " + e.number + " · " + modes[e.mode] + (Number.isFinite(e.durationMs) ? " · " + duration(e.durationMs) : "") + "</small>" + stages[e.stage] + (e.page > 1 ? " (Seite " + e.page + ")" : "") + " · " + esc(e.message) + (e.code ? "<small>" + esc(e.code) + "</small>" : "") + "</li>"
   ).join("") + "</ol></details>";
 }
 function bankSchedule(l) {
@@ -7037,7 +7042,7 @@ function bankSchedule(l) {
   const last = stamps.length ? (accounts.some((a) => a.partial) ? "Letzter Datenstand · " : "Letzter erfolgreicher Abruf · ") + time(Math.max(...stamps)) + (different ? " (teilweise)" : "") : "Noch kein erfolgreicher Abruf";
   const stages = { balance: "Saldo", transactions: "Buchungen", consent: "Freigabe" };
   const details = accounts.map(
-    (a) => '<div class="bankAccountStatus"><b>' + esc(a.name) + "</b><small>" + a.updatedLabel + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + "</small>" : "") + (!a.imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>"
+    (a) => '<div class="bankAccountStatus"><b>' + esc(a.name) + "</b><small>" + a.updatedLabel + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + (a.retryStages?.length ? " · " + a.retryStages.map((stage) => stages[stage]).join(" und ") : "") + "</small>" : "") + (!a.imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>"
   ).join("") + bankDiagnostics(accounts, time);
   const active = accounts.length > 0;
   const next = !active ? "Keine aktiven Konten" : l.expired ? "Bitte erneut verbinden" : l.nextSync == null ? "Freigabe vor dem nächsten Abruf erneuern" : l.nextSync <= Date.now() ? "Abruf fällig" : "Nächster Abruf · " + time(l.nextSync);

@@ -89,14 +89,9 @@ function classify(e) {
     code: e instanceof SyntaxError ? 'INVALID_RESPONSE' : dataErrors.get(e.message) || 'UNKNOWN',
   }
 }
-export function recordAttempt(account, mode, stage, error) {
-  const result = { at: Date.now(), mode, stage, ...(error ? classify(error) : {}) }
+export function recordAttempt(account, mode, stage, error, metrics) {
+  const result = { at: Date.now(), mode, stage, ...metrics, ...(error ? classify(error) : {}) }
   account.events = [result, ...(account.events || [])].slice(0, 12)
-  if (mode !== 'history') {
-    delete account.retryDue
-    if (error) account.failure = result
-    else delete account.failure
-  }
   return result
 }
 export function transient({ status, code }) {
