@@ -1,6 +1,7 @@
 import { day, historyRanges } from '../../shared/engine.mjs'
 import { $, backToSettings, btn, date, esc, field, fmt, icon, modal, notice, pick } from './dom.mjs'
 import { app } from './state.mjs'
+import { accountBadge, bankBadge } from './bank-icons.mjs'
 import { api, loadBank, save } from './sync.mjs'
 import { accountGroups, placeAccount, balanceInfo } from './account-order.mjs'
 
@@ -272,7 +273,9 @@ function bankSchedule(l) {
       : l.failedCount + ' Konten ausstehend'
     : ''
   return (
-    '<details class="bankSchedule"><summary><span><b>' +
+    '<details class="bankSchedule"><summary>' +
+    bankBadge(l) +
+    '<span class="bankName"><b>' +
     esc(l.name) +
     '</b><small>' +
     (active ? last + '<br>' : '') +
@@ -556,7 +559,8 @@ function accountLine(a, i, list) {
     '<div class="accountEntry">' +
     btn(
       'account-' + a.id,
-      '<span>' +
+      (accountBadge(a.id) || '<span class="badge">' + icon('Konten') + '</span>') +
+        '<span>' +
         esc(a.name) +
         (a.partial ? '<small>Teilweise synchronisiert · ' + partLabel(a) + '</small>' : '') +
         (hint ? '<small>' + hint + '</small>' : '') +

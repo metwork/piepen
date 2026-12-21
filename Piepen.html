@@ -2780,6 +2780,26 @@ label .catPick > button {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+.accountEntry .acct .logo,
+.accountEntry .acct .badge {
+  flex: none;
+}
+:is(.accounts, .accountEntry, .bankSchedule > summary) .logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+/* Bank logos are made for light backgrounds, also in dark mode. */
+.bankLogo {
+  background: #fff;
+  padding: 4px;
+}
+.bankLogo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .accountEntry .acct small {
   color: var(--accent);
 }
@@ -2850,7 +2870,7 @@ label .catPick > button {
   max-height: 18rem;
   overflow: auto;
 }
-.bankSchedule > summary > span:first-child {
+.bankSchedule > summary > .bankName {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -2867,7 +2887,7 @@ label .catPick > button {
   margin-top: 4px;
   line-height: 1.45;
 }
-.bankSchedule > summary svg,
+.bankSchedule > summary > svg,
 .bankDiagnostics summary svg,
 .inactiveBanks summary svg,
 .holdInfo summary svg {
@@ -2875,7 +2895,7 @@ label .catPick > button {
   color: var(--accent);
   width: 16px;
 }
-:is(.bankSchedule, .bankDiagnostics, .inactiveBanks, .holdInfo)[open] > summary svg {
+:is(.bankSchedule, .bankDiagnostics, .inactiveBanks, .holdInfo)[open] > summary > svg {
   transform: rotate(180deg);
 }
 .bankSchedule > div {
@@ -2944,19 +2964,23 @@ label .catPick > button {
 @media (max-width: 480px) {
   .bankSchedule > summary {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: auto 1fr auto auto;
     gap: 4px 8px;
   }
-  .bankSchedule > summary > span:first-child {
+  .bankSchedule > summary > .bankName {
     display: contents;
   }
   .bankSchedule > summary small {
-    grid-column: 1/-1;
+    grid-column: 2/-1;
     grid-row: 2;
     margin: 0;
   }
-  .bankSchedule > summary svg {
-    grid-column: 3;
+  .bankSchedule > summary > .logo {
+    grid-row: 1/3;
+    align-self: start;
+  }
+  .bankSchedule > summary > svg {
+    grid-column: 4;
     grid-row: 1;
   }
   .bankSchedule > summary b {
@@ -5019,323 +5043,6 @@ function backToSettings() {
   return btn("settings", icon("back") + "Einstellungen", "link settingsBack");
 }
 
-// shared/classifier.mjs
-var correctionLimit = 5;
-var excludedLabels = /* @__PURE__ */ new Set([
-  special.transfer,
-  special.other,
-  special.income,
-  special.salary,
-  special.refunds
-]);
-function trainingLabel(r, s) {
-  if (r.transfer || r.noTraining) return "";
-  const cat = r.cat || learnedCategory(r, s);
-  return cat && !excludedLabels.has(cat) ? cat : "";
-}
-function words(text) {
-  return String(text || "").slice(0, 240).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/([aou])e/g, "$1").replace(/\b[a-z]*\d[a-z\d]*\b/g, " ").replace(
-    /\b(gmbh|mbh|ag|kg|sepa|lastschrift|kartenzahlung|zahlung|karte|visa|debit|mastercard|paypal|sumup|eur|pos|filiale|verwendungszweck|ref|mandat|kauf|danke)\b/g,
-    " "
-  ).match(/[a-z]{3,}/g) || [];
-}
-function merchantGroup(r, s) {
-  const shop = findShop(r, s);
-  if (shop) return "shop:" + shop.id;
-  return words(merchant(r)).join(" ") || merchant(r).replace(/\d+/g, "#");
-}
-function trainingStats(s) {
-  const groups = /* @__PURE__ */ new Set(), labels = /* @__PURE__ */ new Set();
-  let count = 0;
-  for (const r of s.rows) {
-    const cat = trainingLabel(r, s);
-    if (!cat) continue;
-    count++;
-    groups.add(merchantGroup(r, s));
-    labels.add(cat);
-  }
-  return { count, merchants: groups.size, categories: labels.size };
-}
-function features(r, recurring) {
-  const terms = /* @__PURE__ */ new Set();
-  for (const word of words(r.name + " " + (r.note || ""))) {
-    terms.add("w:" + word);
-    for (let n = 3; n <= 5; n++)
-      for (let i = 0; i + n <= word.length; i++) terms.add(word.slice(i, i + n));
-  }
-  terms.add("#amount" + Math.floor(Math.log2(1 + Math.abs(r.amount) / 100)));
-  terms.add(r.amount > 0 ? "#in" : "#out");
-  if (recurring) terms.add("#recurring");
-  return terms;
-}
-function examples(s) {
-  const dates = /* @__PURE__ */ new Map();
-  return s.rows.map((r, index2) => ({ r, index: index2, group: merchantGroup(r, s), label: trainingLabel(r, s) })).sort((a, b) => a.r.date.localeCompare(b.r.date) || a.index - b.index).map(({ r, index: index2, group, label }) => {
-    const id = group + "|" + Math.sign(r.amount) + "|" + r.account;
-    const gap = (Date.parse(r.date) - dates.get(id)) / 864e5;
-    if (!r.transfer) dates.set(id, Date.parse(r.date));
-    return {
-      index: index2,
-      group,
-      label,
-      direction: Math.sign(r.amount),
-      recurring: [30, 60, 91, 182, 365].some((d) => Math.abs(gap - d) <= 5)
-    };
-  });
-}
-function merchantSplit(samples) {
-  const groups = [...new Set(samples.map((x) => x.group))].sort();
-  const held = new Set(groups.filter((_, i) => i % 5 === 4));
-  return [samples.filter((x) => !held.has(x.group)), samples.filter((x) => held.has(x.group))];
-}
-function fit(samples) {
-  const labels = [...new Set(samples.map((x) => x.label))];
-  if (labels.length < 2) return null;
-  const directions = new Map(labels.map((label) => [label, /* @__PURE__ */ new Set()]));
-  for (const x of samples) directions.get(x.label).add(x.direction);
-  const counts = /* @__PURE__ */ new Map();
-  for (const x of samples) for (const term of x.terms) counts.set(term, (counts.get(term) || 0) + 1);
-  const limit = Math.min(12e3, Math.floor(15e5 / labels.length));
-  const vocab = new Map(
-    [...counts].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([term, n], i) => [term, { i, idf: 1 + Math.log((1 + samples.length) / (1 + n)) }])
-  );
-  const weights = labels.map(() => new Float32Array(vocab.size));
-  function vector(terms) {
-    const ids = [], values = [];
-    let norm = 0, known = 0, text = 0;
-    for (const term of terms) {
-      const f = vocab.get(term), meta = term.startsWith("#");
-      if (!meta) text++;
-      if (!f) continue;
-      if (!meta) known++;
-      const value = f.idf * (meta ? 0.35 : term.startsWith("w:") ? 1.5 : 1);
-      ids.push(f.i);
-      values.push(value);
-      norm += value * value;
-    }
-    norm = Math.sqrt(norm) || 1;
-    return { ids, values: values.map((v) => v / norm), evidence: known >= 3 && known >= text * 0.2 };
-  }
-  function probabilities({ ids, values }) {
-    const logits = weights.map((w) => {
-      let z = 0;
-      for (let j = 0; j < ids.length; j++) z += w[ids[j]] * values[j];
-      return z;
-    });
-    const max = Math.max(...logits), exp = logits.map((z) => Math.exp(z - max));
-    const total = exp.reduce((a, b) => a + b, 0);
-    return exp.map((v) => v / total);
-  }
-  const data = samples.map((x) => ({ ...vector(x.terms), target: labels.indexOf(x.label) }));
-  let seed = 317;
-  for (let epoch = 0; epoch < 16; epoch++) {
-    for (let i = data.length - 1; i > 0; i--) {
-      seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
-      const j = seed % (i + 1), temp = data[j];
-      data[j] = data[i];
-      data[i] = temp;
-    }
-    for (const x of data) {
-      const probs = probabilities(x);
-      for (let k = 0; k < labels.length; k++) {
-        const step = 0.9 / (1 + epoch * 0.08) * ((k === x.target ? 1 : 0) - probs[k]);
-        const w = weights[k];
-        for (let i = 0; i < x.ids.length; i++) w[x.ids[i]] += step * x.values[i];
-      }
-    }
-  }
-  return (x) => {
-    const v = vector(x.terms);
-    if (!v.evidence) return null;
-    const p = probabilities(v), score = Math.max(...p);
-    const cat = labels[p.indexOf(score)];
-    return directions.get(cat).has(x.direction) ? { cat, score } : null;
-  };
-}
-function trainClassifier(s) {
-  const stats2 = trainingStats(s);
-  const result = {
-    stats: { ...stats2, trainedAt: (/* @__PURE__ */ new Date()).toISOString(), ready: false, pending: 0 },
-    predictions: []
-  };
-  if (stats2.merchants < 6 || stats2.categories < 2) return result;
-  const samples = examples(s);
-  let taken = 0;
-  const counts = /* @__PURE__ */ new Map();
-  const training = samples.slice().reverse().filter((x) => {
-    if (!x.label) return false;
-    const n = counts.get(x.group) || 0;
-    counts.set(x.group, n + 1);
-    if (n >= 8 || taken >= 4e3) return false;
-    taken++;
-    x.terms = features(s.rows[x.index], x.recurring);
-    return true;
-  });
-  result.stats.count = training.length;
-  const [train, test] = merchantSplit(training);
-  const validation = fit(train);
-  if (validation && test.length) {
-    const hits = test.filter((x) => validation(x)?.cat === x.label).length;
-    result.stats.validation = {
-      hits,
-      total: test.length,
-      merchants: new Set(test.map((x) => x.group)).size
-    };
-  }
-  const predict = fit(training);
-  if (!predict) return result;
-  result.stats.ready = true;
-  for (const x of samples) {
-    const r = s.rows[x.index];
-    if (x.label || r.transfer || r.cat || r.noTraining) continue;
-    const info = categoryInfo({ ...r, ml: void 0 }, s);
-    if (info.learned || info.match && (!info.term || info.exact)) continue;
-    const prediction = predict({ direction: x.direction, terms: features(r, x.recurring) });
-    if (prediction) result.predictions.push([x.index, prediction]);
-  }
-  return result;
-}
-function installClassifier(s, result) {
-  s.mlStats = result.stats;
-  for (const r of s.rows) delete r.ml;
-  for (const [i, p] of result.predictions) s.rows[i].ml = p;
-}
-function needsDailyTraining(s, now = Date.now()) {
-  return !!s?.rows.length && s.mlEnabled !== false && (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 864e5);
-}
-function needsReview(r, s) {
-  if (r.transfer || r.cat || s.mlEnabled === false) return false;
-  const info = categoryInfo(r, s);
-  return !info.learned && !info.model && (!info.match || !!info.suggestion);
-}
-function updateTraining(state, previous, imported = false) {
-  if (state.mlEnabled === false || !state.rows.length) {
-    delete state.mlStats;
-    for (const r of state.rows) delete r.ml;
-    return false;
-  }
-  const stats2 = state.mlStats = { ...previous?.mlStats };
-  const corrections = /* @__PURE__ */ new Map();
-  const count = (r, n) => {
-    if (!r.cat || r.noTraining) return;
-    const key2 = JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount], r.cat]);
-    corrections.set(key2, (corrections.get(key2) || 0) + n);
-  };
-  for (const r of previous?.rows || []) count(r, -1);
-  for (const r of state.rows) count(r, 1);
-  let added = 0, removed = 0;
-  for (const n of corrections.values())
-    if (n > 0) added += n;
-    else removed -= n;
-  stats2.pending = (stats2.pending || 0) + Math.max(added, removed);
-  const reset = JSON.stringify(previous?.shops) !== JSON.stringify(state.shops) || removed > 0 || previous?.rows.length > state.rows.length || previous?.mlEnabled === false;
-  if (reset) for (const r of state.rows) delete r.ml;
-  return reset || imported || stats2.pending >= correctionLimit || needsDailyTraining(state);
-}
-
-// shared/merge.mjs
-var serverOwned = /* @__PURE__ */ new Set([
-  "archive",
-  "balance",
-  "balanceType",
-  "balanceAt",
-  "transactionsAt",
-  "partial",
-  "shortDays",
-  "ml",
-  "mlStats",
-  "pending",
-  "pendingReport",
-  "syncThrough",
-  "updated"
-]);
-var MergeConflict = class extends Error {
-  constructor(path) {
-    super("Conflicting changes at " + path);
-    this.path = path;
-  }
-};
-var isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-function equal(a, b) {
-  if (a === b) return true;
-  if (Array.isArray(a))
-    return Array.isArray(b) && a.length === b.length && a.every((v, i) => equal(v, b[i]));
-  if (!isObject(a) || !isObject(b)) return false;
-  const keys = Object.keys(a).filter((k) => a[k] !== void 0);
-  return keys.length === Object.keys(b).filter((k) => b[k] !== void 0).length && keys.every((k) => equal(a[k], b[k]));
-}
-function identity(item) {
-  if (!isObject(item)) return JSON.stringify(item);
-  if (typeof item.id === "string") return "id:" + item.id;
-  if (typeof item.account === "string" && typeof item.date === "string")
-    return JSON.stringify(
-      item.bankId ? [item.account, item.bankId] : [item.account, item.date, item.name, item.amount, item.note ?? ""]
-    );
-  return JSON.stringify(item);
-}
-function index(list) {
-  const seen = /* @__PURE__ */ new Map(), items = /* @__PURE__ */ new Map();
-  for (const item of list) {
-    const key2 = identity(item);
-    const n = (seen.get(key2) || 0) + 1;
-    seen.set(key2, n);
-    items.set(key2 + "#" + n, item);
-  }
-  return items;
-}
-function mergeArrays(base, mine, theirs, path) {
-  const [b, m, t] = [base, mine, theirs].map(index);
-  const reordered = !equal(
-    [...m.keys()].filter((k) => b.has(k)),
-    [...b.keys()].filter((k) => m.has(k))
-  );
-  const order = [.../* @__PURE__ */ new Set([...(reordered ? m : t).keys(), ...t.keys(), ...m.keys()])];
-  const result = [];
-  for (const key2 of order) {
-    const value = mergeValue(b.get(key2), m.get(key2), t.get(key2), path + "[" + key2 + "]", "");
-    if (value !== void 0) result.push(value);
-  }
-  return result;
-}
-function mergeValue(base, mine, theirs, path, key2) {
-  if (equal(mine, theirs) || equal(base, mine)) return theirs;
-  if (equal(base, theirs)) return mine;
-  if (serverOwned.has(key2)) return theirs;
-  if (isObject(mine) && isObject(theirs)) {
-    const from = isObject(base) ? base : {};
-    const result = {};
-    for (const k of /* @__PURE__ */ new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
-      const value = mergeValue(from[k], mine[k], theirs[k], path + "." + k, k);
-      if (value !== void 0) result[k] = value;
-    }
-    return result;
-  }
-  if (Array.isArray(mine) && Array.isArray(theirs))
-    return mergeArrays(Array.isArray(base) ? base : [], mine, theirs, path);
-  throw new MergeConflict(path);
-}
-function mergeStates(base, mine, theirs) {
-  return mergeValue(base, mine, theirs, "state", "");
-}
-
-// shared/password-rule.mjs
-var passwordLength = { min: 16, max: 200 };
-var passwordHint = "Mindestens " + passwordLength.min + " Zeichen mit Buchstaben, Zahlen und Sonderzeichen.";
-function passwordProblem(password) {
-  if (typeof password !== "string") return "Bitte ein Passwort eingeben.";
-  const length = [...password].length;
-  if (length > passwordLength.max)
-    return "Das Passwort darf höchstens " + passwordLength.max + " Zeichen lang sein.";
-  const missing = [];
-  if (length < passwordLength.min) missing.push("mindestens " + passwordLength.min + " Zeichen");
-  if (!/\p{L}/u.test(password)) missing.push("Buchstaben");
-  if (!/\p{N}/u.test(password)) missing.push("Zahlen");
-  if (!/[^\p{L}\p{N}\s]/u.test(password)) missing.push("Sonderzeichen");
-  if (!missing.length) return "";
-  const list = missing.length === 1 ? missing[0] : missing.slice(0, -1).join(", ") + " und " + missing.at(-1);
-  return "Das Passwort braucht " + list + ".";
-}
-
 // web/logos.mjs
 var brandLogos = {
   "1&1": [
@@ -5989,6 +5696,50 @@ var brandLogos = {
   "Zoom.us": [
     "0B5CFF",
     "M5.033 14.649H.743a.74.74 0 0 1-.686-.458.74.74 0 0 1 .16-.808L3.19 10.41H1.06A1.06 1.06 0 0 1 0 9.35h3.957c.301 0 .57.18.686.458a.74.74 0 0 1-.161.808L1.51 13.59h2.464c.585 0 1.06.475 1.06 1.06zM24 11.338c0-1.14-.927-2.066-2.066-2.066-.61 0-1.158.265-1.537.686a2.061 2.061 0 0 0-1.536-.686c-1.14 0-2.066.926-2.066 2.066v3.311a1.06 1.06 0 0 0 1.06-1.06v-2.251a1.004 1.004 0 0 1 2.013 0v2.251c0 .586.474 1.06 1.06 1.06v-3.311a1.004 1.004 0 0 1 2.012 0v2.251c0 .586.475 1.06 1.06 1.06zM16.265 12a2.728 2.728 0 1 1-5.457 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0zm-4.82 0a2.728 2.728 0 1 1-5.458 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0z"
+  ],
+  "American Express": [
+    "2E77BC",
+    "M16.015 14.378c0-.32-.135-.496-.344-.622-.21-.12-.464-.135-.81-.135h-1.543v2.82h.675v-1.027h.72c.24 0 .39.024.478.125.12.13.104.38.104.55v.35h.66v-.555c-.002-.25-.017-.376-.108-.516-.06-.08-.18-.18-.33-.234l.02-.008c.18-.072.48-.297.48-.747zm-.87.407l-.028-.002c-.09.053-.195.058-.33.058h-.81v-.63h.824c.12 0 .24 0 .33.05.098.048.156.147.15.255 0 .12-.045.215-.134.27zM20.297 15.837H19v.6h1.304c.676 0 1.05-.278 1.05-.884 0-.28-.066-.448-.187-.582-.153-.133-.392-.193-.73-.207l-.376-.015c-.104 0-.18 0-.255-.03-.09-.03-.15-.105-.15-.21 0-.09.017-.166.09-.21.083-.046.177-.066.272-.06h1.23v-.602h-1.35c-.704 0-.958.437-.958.84 0 .9.776.855 1.407.87.104 0 .18.015.225.06.046.03.082.106.082.18 0 .077-.035.15-.08.18-.06.053-.15.07-.277.07zM0 0v10.096L.81 8.22h1.75l.225.464V8.22h2.043l.45 1.02.437-1.013h6.502c.295 0 .56.057.756.236v-.23h1.787v.23c.307-.17.686-.23 1.12-.23h2.606l.24.466v-.466h1.918l.254.465v-.466h1.858v3.948H20.87l-.36-.6v.585h-2.353l-.256-.63h-.583l-.27.614h-1.213c-.48 0-.84-.104-1.08-.24v.24h-2.89v-.884c0-.12-.03-.12-.105-.135h-.105v1.036H6.067v-.48l-.21.48H4.69l-.202-.48v.465H2.235l-.256-.624H1.4l-.256.624H0V24h23.786v-7.108c-.27.135-.613.18-.973.18H21.09v-.255c-.21.165-.57.255-.914.255H14.71v-.9c0-.12-.018-.12-.12-.12h-.075v1.022h-1.8v-1.066c-.298.136-.643.15-.928.136h-.214v.915h-2.18l-.54-.617-.57.6H4.742v-3.93h3.61l.518.602.554-.6h2.412c.28 0 .74.03.942.225v-.24h2.177c.202 0 .644.045.903.225v-.24h3.265v.24c.163-.164.508-.24.803-.24h1.89v.24c.194-.15.464-.24.84-.24h1.176V0H0zM21.156 14.955c.004.005.006.012.01.016.01.01.024.01.032.02l-.042-.035zM23.828 13.082h.065v.555h-.065zM23.865 15.03v-.005c-.03-.025-.046-.048-.075-.07-.15-.153-.39-.215-.764-.225l-.36-.012c-.12 0-.194-.007-.27-.03-.09-.03-.15-.105-.15-.21 0-.09.03-.16.09-.204.076-.045.15-.05.27-.05h1.223v-.588h-1.283c-.69 0-.96.437-.96.84 0 .9.78.855 1.41.87.104 0 .18.015.224.06.046.03.076.106.076.18 0 .07-.034.138-.09.18-.045.056-.136.07-.27.07h-1.288v.605h1.287c.42 0 .734-.118.9-.36h.03c.09-.134.135-.3.135-.523 0-.24-.045-.39-.135-.526zM18.597 14.208v-.583h-2.235V16.458h2.235v-.585h-1.57v-.57h1.533v-.584h-1.532v-.51M13.51 8.787h.685V11.6h-.684zM13.126 9.543l-.007.006c0-.314-.13-.5-.34-.624-.217-.125-.47-.135-.81-.135H10.43v2.82h.674v-1.034h.72c.24 0 .39.03.487.12.122.136.107.378.107.548v.354h.677v-.553c0-.25-.016-.375-.11-.516-.09-.107-.202-.19-.33-.237.172-.07.472-.3.472-.75zm-.855.396h-.015c-.09.054-.195.056-.33.056H11.1v-.623h.825c.12 0 .24.004.33.05.09.04.15.128.15.25s-.047.22-.134.266zM15.92 9.373h.632v-.6h-.644c-.464 0-.804.105-1.02.33-.286.3-.362.69-.362 1.11 0 .512.123.833.36 1.074.232.238.645.31.97.31h.78l.255-.627h1.39l.262.627h1.36v-2.11l1.272 2.11h.95l.002.002V8.786h-.684v1.963l-1.18-1.96h-1.02V11.4L18.11 8.744h-1.004l-.943 2.22h-.3c-.177 0-.362-.03-.468-.134-.125-.15-.186-.36-.186-.662 0-.285.08-.51.194-.63.133-.135.272-.165.516-.165zm1.668-.108l.464 1.118v.002h-.93l.466-1.12zM2.38 10.97l.254.628H4V9.393l.972 2.205h.584l.973-2.202.015 2.202h.69v-2.81H6.118l-.807 1.904-.876-1.905H3.343v2.663L2.205 8.787h-.997L.01 11.597h.72l.26-.626h1.39zm-.688-1.705l.46 1.118-.003.002h-.915l.457-1.12zM11.856 13.62H9.714l-.85.923-.825-.922H5.346v2.82H8l.855-.932.824.93h1.302v-.94h.838c.6 0 1.17-.164 1.17-.945l-.006-.003c0-.78-.598-.93-1.128-.93zM7.67 15.853l-.014-.002H6.02v-.557h1.47v-.574H6.02v-.51H7.7l.733.82-.764.824zm2.642.33l-1.03-1.147 1.03-1.108v2.253zm1.553-1.258h-.885v-.717h.885c.24 0 .42.098.42.344 0 .243-.15.372-.42.372zM9.967 9.373v-.586H7.73V11.6h2.237v-.58H8.4v-.564h1.527V9.88H8.4v-.507"
+  ],
+  "Barclays": [
+    "00AEEF",
+    "M21.043 3.629a3.235 3.235 0 0 0-1.048-.54 3.076 3.076 0 0 0-.937-.144h-.046c-.413.006-1.184.105-1.701.71a1.138 1.138 0 0 0-.226 1.023.9.9 0 0 0 .555.63s.088.032.228.058c-.04.078-.136.214-.136.214-.179.265-.576.612-1.668.612h-.063c-.578-.038-1.056-.189-1.616-.915-.347-.45-.523-1.207-.549-2.452-.022-.624-.107-1.165-.256-1.6-.1-.29-.333-.596-.557-.742a2.55 2.55 0 0 0-.694-.336c-.373-.12-.848-.14-1.204-.146-.462-.01-.717.096-.878.292-.027.033-.032.05-.068.046-.084-.006-.272-.006-.328-.006-.264 0-.498.043-.721.09-.47.1-.761.295-1.019.503-.12.095-.347.365-.399.653a.76.76 0 0 0 .097.578c.14-.148.374-.264.816-.266.493-.002 1.169.224 1.406.608.336.547.27.99.199 1.517-.183 1.347-.68 2.048-1.783 2.203-.191.026-.38.04-.56.04-.776 0-1.34-.248-1.63-.716a.71.71 0 0 1-.088-.168s.087-.021.163-.056c.294-.14.514-.344.594-.661.09-.353.004-.728-.23-1.007-.415-.47-.991-.708-1.713-.708-.4 0-.755.076-.982.14-.908.256-1.633.947-2.214 2.112-.412.824-.7 1.912-.81 3.067-.11 1.13-.056 2.085.019 2.949.124 1.437.363 2.298.708 3.22a15.68 15.68 0 0 0 1.609 3.19c.09-.094.15-.161.308-.318.188-.19.724-.893.876-1.11.19-.27.51-.779.664-1.147l.15.119c.16.127.252.348.249.592-.003.215-.053.464-.184.922a8.703 8.703 0 0 1-.784 1.818c-.189.341-.27.508-.199.584.015.015.038.03.06.026.116 0 .34-.117.585-.304.222-.17.813-.672 1.527-1.675a15.449 15.449 0 0 0 1.452-2.521c.12.046.255.101.317.226a.92.92 0 0 1 .08.563c-.065.539-.379 1.353-.63 1.94-.425.998-1.208 2.115-1.788 2.877-.022.03-.163.197-.186.227.9.792 1.944 1.555 3.007 2.136.725.408 2.203 1.162 3.183 1.424.98-.262 2.458-1.016 3.184-1.424a17.063 17.063 0 0 0 3.003-2.134c-.05-.076-.13-.158-.183-.23-.582-.763-1.365-1.881-1.79-2.875-.25-.59-.563-1.405-.628-1.94-.028-.221-.002-.417.08-.565.033-.098.274-.218.317-.226.405.884.887 1.73 1.452 2.522.715 1.003 1.306 1.506 1.527 1.674.248.191.467.304.586.304a.07.07 0 0 0 .044-.012c.094-.069.017-.234-.183-.594a9.003 9.003 0 0 1-.786-1.822c-.13-.456-.18-.706-.182-.92-.004-.246.088-.466.248-.594l.15-.118c.155.373.5.919.665 1.147.15.216.685.919.876 1.11.156.158.22.222.308.32a15.672 15.672 0 0 0 1.609-3.19c.343-.923.583-1.784.707-3.222.075-.86.128-1.81.02-2.948-.101-1.116-.404-2.264-.81-3.068-.249-.49-.605-1.112-1.171-1.566z"
+  ],
+  "bunq": [
+    "3394D7",
+    "M16.414 14.62h1.103v-2.896a2.484 2.484 0 0 0-2.483-2.483 2.484 2.484 0 0 0-2.482 2.483v2.897h1.103v-2.897c0-.837.618-1.517 1.38-1.517.76 0 1.379.68 1.379 1.517zm-6.07-5.24h1.104v2.896a2.484 2.484 0 0 1-2.482 2.483 2.484 2.484 0 0 1-2.483-2.483V9.379h1.103v2.897c0 .837.618 1.517 1.38 1.517.76 0 1.379-.68 1.379-1.517zM0 7.034V12c0 .046.001.093.004.139H0v2.482h.965l.055-.48A2.76 2.76 0 0 0 5.518 12a2.76 2.76 0 0 0-4.414-2.208V7.035zm2.69 3.172c.951 0 1.724.803 1.724 1.793 0 .99-.773 1.793-1.725 1.793-.951 0-1.724-.803-1.724-1.793 0-.99.773-1.793 1.724-1.793zm18.552-.965A2.76 2.76 0 0 0 18.482 12a2.76 2.76 0 0 0 4.414 2.207v2.758H24V12a2.15 2.15 0 0 0-.004-.139H24V9.38h-.965l-.055.48a2.741 2.741 0 0 0-1.738-.617zm.069.965c.951 0 1.724.803 1.724 1.793 0 .99-.773 1.793-1.724 1.793-.952 0-1.725-.803-1.725-1.793 0-.99.773-1.793 1.725-1.793Z"
+  ],
+  "Commerzbank": [
+    "FFCC33",
+    "M6.277 1.538a.018.018 0 0 0-.012.007l-4.74 8.21-1.398 2.418c.446.774.794 1.353 1.22 2.09.671 1.164 1.548 1.597 3.13 1.889a12.9 12.9 0 0 1 .697-1.392l2.783-4.824 2.786-4.826c.404-.702 1.296-2.143 2.57-2.965-.04.025-.07.059-.109.085.07-.047.137-.094.209-.136.46-.278.98-.467 1.413-.515.339-.038 1.465-.041 2.74-.041zm11.59.505c-1.048-.008-1.462.007-2.545.008-1.39 0-2.381.887-3.083 1.773.372.493.68.971.863 1.288a13357.605 13357.605 0 0 0 5.571 9.648c.404.7 1.209 2.196 1.284 3.71.029.574-.079 1.165-.265 1.592-.131.3-.652 1.207-1.256 2.253L24 12.678v-.008a.013.013 0 0 0-.002-.005zM.001 8.163l.095 4.946L0 8.163zm.093 4.946 1.132 1.964 4.264 7.384a.015.015 0 0 0 .012.005h12.265c.446-.779.664-1.147 1.311-2.282.709-1.242.278-2.681-.037-3.472-.618.076-1.18.093-1.547.093H6.35c-.809 0-2.505-.05-3.853-.741-.513-.263-.972-.65-1.248-1.027-.176-.238-.625-1.003-1.156-1.924z"
+  ],
+  "Deutsche Bank": [
+    "0018A8",
+    "M3.375 3.375v17.25h17.25V3.375H3.375zM0 0h24v24H0V0zm5.25 18.225 9.15-12.45h4.35L9.6 18.225H5.25z"
+  ],
+  "HSBC": [
+    "DB0011",
+    "m24 12.007-5.996 5.997V5.996L24 12.007zm-5.996-6.01H6.01l5.996 6.01 5.997-6.01zM0 12.006l6.01 5.997V5.996L0 12.007zm6.01 5.997h11.994l-5.997-5.997-5.996 5.997z"
+  ],
+  "N26": [
+    "48AC98",
+    "M0 3.803v1.195h7.436V3.803H0zM12.69 7.29c-2.034 0-3.038 1.252-3.038 2.684 0 .234.027.468.092.728l1.393.135a3.697 3.697 0 0 1-.09-.793c0-1.072.71-1.586 1.598-1.586.866 0 1.507.485 1.507 1.652 0 1.186-.58 1.995-1.464 2.88-.925.923-2.4 2.027-3.112 2.534v1.092h6.135v-1.195h-4.168c.695-.48 1.69-1.279 2.133-1.72.502-.503 1.931-1.794 1.931-3.636 0-1.903-1.24-2.775-2.918-2.775zm8.34 0c-1.976 0-3.454 1.517-3.454 4.916 0 3.017 1.233 4.508 3.356 4.508 1.754 0 3.068-1.198 3.068-3.172 0-1.542-.823-3.066-2.793-3.066-1.1 0-1.884.51-2.281 1.263 0-1.78.62-3.33 2.094-3.33.937 0 1.309.538 1.507 1.422l1.366-.271c-.321-1.527-1.292-2.27-2.864-2.27zM.075 7.389v9.228h1.33v-6.312c0-.56-.013-.898-.039-1.223h.026c.136.372.298.699.539 1.123l3.732 6.412h1.69V7.39H6.04v6.31c0 .56.013.898.04 1.223h-.028a7.252 7.252 0 0 0-.537-1.123L1.783 7.389H.076zm20.817 4.185c1.114 0 1.744.822 1.744 1.992 0 1.256-.717 2.034-1.701 2.034-1.09 0-1.843-1.001-1.973-2.329.33-1.133 1.063-1.697 1.93-1.697zM0 19.008v1.19h7.436v-1.19H0z"
+  ],
+  "PayPal": [
+    "003087",
+    "M7.016 19.198h-4.2a.562.562 0 0 1-.555-.65L5.093.584A.692.692 0 0 1 5.776 0h7.222c3.417 0 5.904 2.488 5.846 5.5-.006.25-.027.5-.066.747A6.794 6.794 0 0 1 12.071 12H8.743a.69.69 0 0 0-.682.583l-.325 2.056-.013.083-.692 4.39-.015.087zM19.79 6.142c-.01.087-.01.175-.023.261a7.76 7.76 0 0 1-7.695 6.598H9.007l-.283 1.795-.013.083-.692 4.39-.134.843-.014.088H6.86l-.497 3.15a.562.562 0 0 0 .555.65h3.612c.34 0 .63-.249.683-.585l.952-6.031a.692.692 0 0 1 .683-.584h2.126a6.793 6.793 0 0 0 6.707-5.752c.306-1.95-.466-3.744-1.89-4.906z"
+  ],
+  "Revolut": [
+    "191C1F",
+    "M20.9133 6.9566C20.9133 3.1208 17.7898 0 13.9503 0H2.424v3.8605h10.9782c1.7376 0 3.177 1.3651 3.2087 3.043.016.84-.2994 1.633-.8878 2.2324-.5886.5998-1.375.9303-2.2144.9303H9.2322a.2756.2756 0 0 0-.2755.2752v3.431c0 .0585.018.1142.052.1612L16.2646 24h5.3114l-7.2727-10.094c3.6625-.1838 6.61-3.2612 6.61-6.9494zM6.8943 5.9229H2.424V24h4.4704z"
+  ],
+  "Sparkasse": [
+    "FF0000",
+    "M7.0602 12.3061v1.8455h14.175v6.7773c.0296 1.6615-1.4064 3.1066-3.0705 3.0705H5.8352c-1.6582.0306-3.1011-1.4121-3.0705-3.0705v-1.225H16.908v-1.8455H2.7648v-6.7773c-.0307-1.6579 1.4123-3.1012 3.0704-3.0704h12.3295c1.6641-.0363 3.1 1.4095 3.0705 3.0705v1.225H7.0602zm4.9241-6.1486c1.7003 0 3.0787-1.3784 3.0787-3.0787S13.6847 0 11.9843 0 8.9055 1.3784 8.9055 3.0788s1.3785 3.0787 3.0788 3.0787z"
+  ],
+  "Wise": [
+    "9FE870",
+    "M6.488 7.469 0 15.05h11.585l1.301-3.576H7.922l3.033-3.507.01-.092L8.993 4.48h8.873l-6.878 18.925h4.706L24 .595H2.543l3.945 6.874Z"
   ]
 };
 
@@ -6064,197 +5815,321 @@ function pickCategory(button) {
   if (matchMedia("(pointer: fine)").matches) search.focus();
 }
 
-// web/ui/categories.mjs
-function shopBadge(name, brand) {
-  const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand];
-  if (logo) {
-    const [hex, path] = logo;
-    const [r, g, b] = hex.match(/../g).map((x) => parseInt(x, 16));
-    const bg = 0.299 * r + 0.587 * g + 0.114 * b > 170 ? "#172e30" : "#fff";
-    return '<span class="logo shopLogo" aria-hidden="true" style="background:' + bg + '"><svg viewBox="0 0 24 24" fill="#' + hex + '"><path d="' + path + '"/></svg></span>';
-  }
-  const letters = name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
-  return '<span class="logo initials" aria-hidden="true">' + esc(letters || "?") + "</span>";
+// shared/classifier.mjs
+var correctionLimit = 5;
+var excludedLabels = /* @__PURE__ */ new Set([
+  special.transfer,
+  special.other,
+  special.income,
+  special.salary,
+  special.refunds
+]);
+function trainingLabel(r, s) {
+  if (r.transfer || r.noTraining) return "";
+  const cat = r.cat || learnedCategory(r, s);
+  return cat && !excludedLabels.has(cat) ? cat : "";
 }
-function shopTitle(r) {
-  if (!r.transfer && r.amount < 0 && !app.data.plans?.[r.id]?.title) {
-    if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name)) return "Kontoführung";
-    if (/^paypal/i.test(r.name) && /apple services/i.test(r.note || "")) return "Apple Services";
-  }
-  const shop = findShop(r, app.data);
-  if (r.transfer || app.data.plans?.[r.id]?.title || r.amount >= 0) return r.name;
-  return shop?.name || paymentTitle(r.name);
+function words(text) {
+  return String(text || "").slice(0, 240).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/([aou])e/g, "$1").replace(/\b[a-z]*\d[a-z\d]*\b/g, " ").replace(
+    /\b(gmbh|mbh|ag|kg|sepa|lastschrift|kartenzahlung|zahlung|karte|visa|debit|mastercard|paypal|sumup|eur|pos|filiale|verwendungszweck|ref|mandat|kauf|danke)\b/g,
+    " "
+  ).match(/[a-z]{3,}/g) || [];
 }
-function shopLine(r) {
-  const name = shopTitle(r);
-  return shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand) + "<span>" + esc(name);
+function merchantGroup(r, s) {
+  const shop = findShop(r, s);
+  if (shop) return "shop:" + shop.id;
+  return words(merchant(r)).join(" ") || merchant(r).replace(/\d+/g, "#");
 }
-function manageShops() {
-  const list = shopIndex(app.data).list.slice().sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, "de"));
-  const counts = /* @__PURE__ */ new Map();
-  for (const r of app.data.rows) {
-    const shop = r.amount < 0 && !r.transfer && findShop(r, app.data);
-    if (shop) counts.set(shop.id, (counts.get(shop.id) || 0) + 1);
+function trainingStats(s) {
+  const groups = /* @__PURE__ */ new Set(), labels = /* @__PURE__ */ new Set();
+  let count = 0;
+  for (const r of s.rows) {
+    const cat = trainingLabel(r, s);
+    if (!cat) continue;
+    count++;
+    groups.add(merchantGroup(r, s));
+    labels.add(cat);
   }
-  const assigned = (item) => app.data.tags["shop:" + item.id] || item.cat;
-  modal(
-    "Händler verwalten",
-    backToSettings() + btn("newShop", icon("plus") + "Händler hinzufügen", "primary") + '<input type="search" id="shopQuery" placeholder="Händler oder Kategorie suchen" aria-label="Händler oder Kategorie suchen"><label class="check"><input type="checkbox" id="myShops">Nur Händler aus meinen Buchungen</label><small id="shopCount" aria-live="polite"></small><div class="shopList"></div>'
-  );
-  const box = $(".shopList");
-  function refresh() {
-    const q = normalizeShop($("#shopQuery").value);
-    const items = list.filter(
-      (item) => (!$("#myShops").checked || counts.has(item.id)) && normalizeShop([item.name, ...item.aliases, assigned(item)].join(" ")).includes(q)
-    );
-    $("#shopCount").textContent = items.length + " von " + list.length + " Händlern";
-    box.innerHTML = items.map(
-      (item, i) => btn(
-        "shopItem-" + i,
-        shopBadge(item.name, item.brand) + "<span>" + esc(item.name) + "<small>" + esc(assigned(item)) + (item.edited ? " · Eigene Regel" : "") + "</small></span>" + icon("right"),
-        "shopItem"
-      )
-    ).join("") || "<p>Kein passender Händler.</p>";
-    box.onclick = (e) => {
-      const action = e.target.closest("button")?.dataset.act;
-      if (action) shopForm(items[Number(action.slice(9))]);
+  return { count, merchants: groups.size, categories: labels.size };
+}
+function features(r, recurring) {
+  const terms = /* @__PURE__ */ new Set();
+  for (const word of words(r.name + " " + (r.note || ""))) {
+    terms.add("w:" + word);
+    for (let n = 3; n <= 5; n++)
+      for (let i = 0; i + n <= word.length; i++) terms.add(word.slice(i, i + n));
+  }
+  terms.add("#amount" + Math.floor(Math.log2(1 + Math.abs(r.amount) / 100)));
+  terms.add(r.amount > 0 ? "#in" : "#out");
+  if (recurring) terms.add("#recurring");
+  return terms;
+}
+function examples(s) {
+  const dates = /* @__PURE__ */ new Map();
+  return s.rows.map((r, index2) => ({ r, index: index2, group: merchantGroup(r, s), label: trainingLabel(r, s) })).sort((a, b) => a.r.date.localeCompare(b.r.date) || a.index - b.index).map(({ r, index: index2, group, label }) => {
+    const id = group + "|" + Math.sign(r.amount) + "|" + r.account;
+    const gap = (Date.parse(r.date) - dates.get(id)) / 864e5;
+    if (!r.transfer) dates.set(id, Date.parse(r.date));
+    return {
+      index: index2,
+      group,
+      label,
+      direction: Math.sign(r.amount),
+      recurring: [30, 60, 91, 182, 365].some((d) => Math.abs(gap - d) <= 5)
     };
+  });
+}
+function merchantSplit(samples) {
+  const groups = [...new Set(samples.map((x) => x.group))].sort();
+  const held = new Set(groups.filter((_, i) => i % 5 === 4));
+  return [samples.filter((x) => !held.has(x.group)), samples.filter((x) => held.has(x.group))];
+}
+function fit(samples) {
+  const labels = [...new Set(samples.map((x) => x.label))];
+  if (labels.length < 2) return null;
+  const directions = new Map(labels.map((label) => [label, /* @__PURE__ */ new Set()]));
+  for (const x of samples) directions.get(x.label).add(x.direction);
+  const counts = /* @__PURE__ */ new Map();
+  for (const x of samples) for (const term of x.terms) counts.set(term, (counts.get(term) || 0) + 1);
+  const limit = Math.min(12e3, Math.floor(15e5 / labels.length));
+  const vocab = new Map(
+    [...counts].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([term, n], i) => [term, { i, idf: 1 + Math.log((1 + samples.length) / (1 + n)) }])
+  );
+  const weights = labels.map(() => new Float32Array(vocab.size));
+  function vector(terms) {
+    const ids = [], values = [];
+    let norm = 0, known = 0, text = 0;
+    for (const term of terms) {
+      const f = vocab.get(term), meta = term.startsWith("#");
+      if (!meta) text++;
+      if (!f) continue;
+      if (!meta) known++;
+      const value = f.idf * (meta ? 0.35 : term.startsWith("w:") ? 1.5 : 1);
+      ids.push(f.i);
+      values.push(value);
+      norm += value * value;
+    }
+    norm = Math.sqrt(norm) || 1;
+    return { ids, values: values.map((v) => v / norm), evidence: known >= 3 && known >= text * 0.2 };
   }
-  $("#shopQuery").oninput = refresh;
-  $("#myShops").onchange = refresh;
-  refresh();
-}
-function shopForm(item) {
-  const tag = "shop:" + item?.id;
-  const reset = item?.edited || app.data.tags[tag];
-  const action = item?.brand ? "Standard wiederherstellen" : "Händler entfernen";
-  modal(
-    item ? "Händler bearbeiten" : "Neuer Händler",
-    btn("manageShops", icon("back") + "Händler", "link settingsBack") + field("Anzeigename", "shopName", item?.name || "", 'required maxlength="90"') + "<label>Kategorie" + categoryField("shopCat", app.data.tags[tag] || item?.cat || "", "Bitte auswählen") + "</label>" + field(
-      "Weitere Schreibweisen (mit Komma trennen)",
-      "aliases",
-      item?.aliases.join(", ") || "",
-      'maxlength="1000" placeholder="z. B. Muster Markt, Mustermarkt"'
-    ) + "<p>Gilt auch für frühere Abbuchungen. Manuelle Zuordnungen bleiben erhalten. Namen von Zahlungsdiensten allein sind zu allgemein.</p>" + (reset ? btn("resetShop", action, "danger") : ""),
-    (f) => {
-      changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(","));
-      if (item) delete app.data.tags[tag];
-      return save("Händler gespeichert");
+  function probabilities({ ids, values }) {
+    const logits = weights.map((w) => {
+      let z = 0;
+      for (let j = 0; j < ids.length; j++) z += w[ids[j]] * values[j];
+      return z;
+    });
+    const max = Math.max(...logits), exp = logits.map((z) => Math.exp(z - max));
+    const total = exp.reduce((a, b) => a + b, 0);
+    return exp.map((v) => v / total);
+  }
+  const data = samples.map((x) => ({ ...vector(x.terms), target: labels.indexOf(x.label) }));
+  let seed = 317;
+  for (let epoch = 0; epoch < 16; epoch++) {
+    for (let i = data.length - 1; i > 0; i--) {
+      seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
+      const j = seed % (i + 1), temp = data[j];
+      data[j] = data[i];
+      data[i] = temp;
     }
-  );
-  if (reset)
-    $("[data-act=resetShop]").onclick = () => modal(
-      action + "?",
-      "<p>Die eigene Händlerregel für " + esc(item.name) + " wird entfernt. Deine Buchungen bleiben erhalten.</p>",
-      () => {
-        removeShop(app.data, item.id);
-        return save("Händlerregel entfernt");
-      },
-      action
-    );
-}
-var familyColors = {
-  Wohnen: ["home", "#0b7f63"],
-  "Essen & Trinken": ["food", "#e3a51e"],
-  Freizeit: ["leisure", "#b8442c"],
-  Mobilität: ["mobility", "#4a93e0"],
-  Finanzen: ["finance", "#6d3aa0"],
-  Sparen: ["savings", "#b946b9"],
-  Einnahmen: ["income", "#5c9a2e"],
-  Lifestyle: ["lifestyle", "#3346d3"],
-  Versicherungen: ["insurance", "#0b5484"],
-  Drogerie: ["drugstore", "#25b5a8"],
-  Gesundheit: ["health", "#f15574"],
-  Haustiere: ["pets", "#75691a"],
-  Kinder: ["kids", "#ed97ca"]
-};
-var legacyColor = "#126354";
-function customColor(name) {
-  const color = app.data.labels[name]?.color;
-  return /^#[a-f0-9]{6}$/i.test(color) && color.toLowerCase() !== legacyColor ? color : "";
-}
-function familyColor(name, parent = parentOf(app.data, name)) {
-  return familyColors[parent || name] || ["other", "#7d8a84"];
-}
-function paint(name) {
-  return customColor(name) || customColor(parentOf(app.data, name)) || "var(--cat-" + familyColor(name)[0] + ")";
-}
-function labelText(name) {
-  const symbol = app.data.labels[name]?.symbol;
-  return (symbol ? symbol + " " : "") + name;
-}
-function categoryOptions() {
-  return Object.fromEntries(
-    labelNames(app.data).map((k) => [
-      k,
-      (parentOf(app.data, k) ? labelText(parentOf(app.data, k)) + " › " : "") + labelText(k)
-    ]).sort((a, b) => a[1].localeCompare(b[1], "de"))
-  );
-}
-function manage() {
-  const options2 = categoryOptions();
-  app.categoryList = Object.keys(options2);
-  modal(
-    "Kategorien",
-    backToSettings() + btn("newlabel", icon("plus") + "Kategorie erstellen", "primary") + '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen"><div class="labelList">' + app.categoryList.map(
-      (k, i) => btn(
-        "label-" + i,
-        '<i style="background:' + paint(k) + '"></i>' + esc(options2[k]),
-        "labelbtn"
-      )
-    ).join("") + '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>'
-  );
-  $("#findCategory").oninput = (e) => {
-    const term = e.target.value.trim().toLowerCase();
-    let found = false;
-    for (const button of dialog.querySelectorAll(".labelbtn")) {
-      button.hidden = !button.textContent.toLowerCase().includes(term);
-      if (!button.hidden) found = true;
+    for (const x of data) {
+      const probs = probabilities(x);
+      for (let k = 0; k < labels.length; k++) {
+        const step = 0.9 / (1 + epoch * 0.08) * ((k === x.target ? 1 : 0) - probs[k]);
+        const w = weights[k];
+        for (let i = 0; i < x.ids.length; i++) w[x.ids[i]] += step * x.values[i];
+      }
     }
-    $("#noCategories").hidden = found;
+  }
+  return (x) => {
+    const v = vector(x.terms);
+    if (!v.evidence) return null;
+    const p = probabilities(v), score = Math.max(...p);
+    const cat = labels[p.indexOf(score)];
+    return directions.get(cat).has(x.direction) ? { cat, score } : null;
   };
 }
-function labelForm(old = "") {
-  const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
-  const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
-  const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
-  const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1];
-  modal(
-    old ? "Kategorie bearbeiten" : "Neue Kategorie",
-    field("Name", "labelName", old, 'maxlength="40" required ' + (builtin ? "readonly" : "")) + (children ? "<p>Hauptkategorie mit Unterkategorien</p>" : "<label>Gehört zu" + pick(
-      "parent",
-      { "": "Eigene Hauptkategorie", ...Object.fromEntries(parents2.map((k) => [k, k])) },
-      parentOf(app.data, old)
-    ) + "</label>") + field("Farbe", "color", color, 'type="color"') + field("Symbol oder Emoji", "symbol", app.data.labels[old]?.symbol || "", 'maxlength="8"') + (old && !builtin ? btn("delLabel", "Kategorie löschen", "danger") : ""),
-    (f) => {
-      changeLabel(app.data, old, f.labelName.trim(), {
-        parent: f.parent || "",
-        color: f.color === color ? app.data.labels[old]?.color || "" : f.color,
-        symbol: f.symbol.trim()
-      });
-      app.filter = app.expenseSelection = "";
-      save("Kategorie gespeichert");
-    }
-  );
-  if (old && !builtin)
-    $('[data-act="delLabel"]').onclick = () => modal(
-      "Kategorie löschen?",
-      "<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>",
-      () => {
-        for (const r of app.data.rows) if (r.cat === old) delete r.cat;
-        for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat;
-        for (const k of Object.keys(app.data.tags))
-          if (app.data.tags[k] === old) delete app.data.tags[k];
-        for (const item of Object.values(app.data.labels))
-          if (item.parent === old) item.parent = "";
-        for (const [id, shop] of Object.entries(app.data.shops || {}))
-          if (shop.cat === old) removeShop(app.data, id);
-        delete app.data.labels[old];
-        app.filter = app.expenseSelection = "";
-        save("Kategorie gelöscht");
-      },
-      "Löschen"
+function trainClassifier(s) {
+  const stats2 = trainingStats(s);
+  const result = {
+    stats: { ...stats2, trainedAt: (/* @__PURE__ */ new Date()).toISOString(), ready: false, pending: 0 },
+    predictions: []
+  };
+  if (stats2.merchants < 6 || stats2.categories < 2) return result;
+  const samples = examples(s);
+  let taken = 0;
+  const counts = /* @__PURE__ */ new Map();
+  const training = samples.slice().reverse().filter((x) => {
+    if (!x.label) return false;
+    const n = counts.get(x.group) || 0;
+    counts.set(x.group, n + 1);
+    if (n >= 8 || taken >= 4e3) return false;
+    taken++;
+    x.terms = features(s.rows[x.index], x.recurring);
+    return true;
+  });
+  result.stats.count = training.length;
+  const [train, test] = merchantSplit(training);
+  const validation = fit(train);
+  if (validation && test.length) {
+    const hits = test.filter((x) => validation(x)?.cat === x.label).length;
+    result.stats.validation = {
+      hits,
+      total: test.length,
+      merchants: new Set(test.map((x) => x.group)).size
+    };
+  }
+  const predict = fit(training);
+  if (!predict) return result;
+  result.stats.ready = true;
+  for (const x of samples) {
+    const r = s.rows[x.index];
+    if (x.label || r.transfer || r.cat || r.noTraining) continue;
+    const info = categoryInfo({ ...r, ml: void 0 }, s);
+    if (info.learned || info.match && (!info.term || info.exact)) continue;
+    const prediction = predict({ direction: x.direction, terms: features(r, x.recurring) });
+    if (prediction) result.predictions.push([x.index, prediction]);
+  }
+  return result;
+}
+function installClassifier(s, result) {
+  s.mlStats = result.stats;
+  for (const r of s.rows) delete r.ml;
+  for (const [i, p] of result.predictions) s.rows[i].ml = p;
+}
+function needsDailyTraining(s, now = Date.now()) {
+  return !!s?.rows.length && s.mlEnabled !== false && (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 864e5);
+}
+function needsReview(r, s) {
+  if (r.transfer || r.cat || s.mlEnabled === false) return false;
+  const info = categoryInfo(r, s);
+  return !info.learned && !info.model && (!info.match || !!info.suggestion);
+}
+function updateTraining(state, previous, imported = false) {
+  if (state.mlEnabled === false || !state.rows.length) {
+    delete state.mlStats;
+    for (const r of state.rows) delete r.ml;
+    return false;
+  }
+  const stats2 = state.mlStats = { ...previous?.mlStats };
+  const corrections = /* @__PURE__ */ new Map();
+  const count = (r, n) => {
+    if (!r.cat || r.noTraining) return;
+    const key2 = JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount], r.cat]);
+    corrections.set(key2, (corrections.get(key2) || 0) + n);
+  };
+  for (const r of previous?.rows || []) count(r, -1);
+  for (const r of state.rows) count(r, 1);
+  let added = 0, removed = 0;
+  for (const n of corrections.values())
+    if (n > 0) added += n;
+    else removed -= n;
+  stats2.pending = (stats2.pending || 0) + Math.max(added, removed);
+  const reset = JSON.stringify(previous?.shops) !== JSON.stringify(state.shops) || removed > 0 || previous?.rows.length > state.rows.length || previous?.mlEnabled === false;
+  if (reset) for (const r of state.rows) delete r.ml;
+  return reset || imported || stats2.pending >= correctionLimit || needsDailyTraining(state);
+}
+
+// shared/merge.mjs
+var serverOwned = /* @__PURE__ */ new Set([
+  "archive",
+  "balance",
+  "balanceType",
+  "balanceAt",
+  "transactionsAt",
+  "partial",
+  "shortDays",
+  "ml",
+  "mlStats",
+  "pending",
+  "pendingReport",
+  "syncThrough",
+  "updated"
+]);
+var MergeConflict = class extends Error {
+  constructor(path) {
+    super("Conflicting changes at " + path);
+    this.path = path;
+  }
+};
+var isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+function equal(a, b) {
+  if (a === b) return true;
+  if (Array.isArray(a))
+    return Array.isArray(b) && a.length === b.length && a.every((v, i) => equal(v, b[i]));
+  if (!isObject(a) || !isObject(b)) return false;
+  const keys = Object.keys(a).filter((k) => a[k] !== void 0);
+  return keys.length === Object.keys(b).filter((k) => b[k] !== void 0).length && keys.every((k) => equal(a[k], b[k]));
+}
+function identity(item) {
+  if (!isObject(item)) return JSON.stringify(item);
+  if (typeof item.id === "string") return "id:" + item.id;
+  if (typeof item.account === "string" && typeof item.date === "string")
+    return JSON.stringify(
+      item.bankId ? [item.account, item.bankId] : [item.account, item.date, item.name, item.amount, item.note ?? ""]
     );
+  return JSON.stringify(item);
+}
+function index(list) {
+  const seen = /* @__PURE__ */ new Map(), items = /* @__PURE__ */ new Map();
+  for (const item of list) {
+    const key2 = identity(item);
+    const n = (seen.get(key2) || 0) + 1;
+    seen.set(key2, n);
+    items.set(key2 + "#" + n, item);
+  }
+  return items;
+}
+function mergeArrays(base, mine, theirs, path) {
+  const [b, m, t] = [base, mine, theirs].map(index);
+  const reordered = !equal(
+    [...m.keys()].filter((k) => b.has(k)),
+    [...b.keys()].filter((k) => m.has(k))
+  );
+  const order = [.../* @__PURE__ */ new Set([...(reordered ? m : t).keys(), ...t.keys(), ...m.keys()])];
+  const result = [];
+  for (const key2 of order) {
+    const value = mergeValue(b.get(key2), m.get(key2), t.get(key2), path + "[" + key2 + "]", "");
+    if (value !== void 0) result.push(value);
+  }
+  return result;
+}
+function mergeValue(base, mine, theirs, path, key2) {
+  if (equal(mine, theirs) || equal(base, mine)) return theirs;
+  if (equal(base, theirs)) return mine;
+  if (serverOwned.has(key2)) return theirs;
+  if (isObject(mine) && isObject(theirs)) {
+    const from = isObject(base) ? base : {};
+    const result = {};
+    for (const k of /* @__PURE__ */ new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const value = mergeValue(from[k], mine[k], theirs[k], path + "." + k, k);
+      if (value !== void 0) result[k] = value;
+    }
+    return result;
+  }
+  if (Array.isArray(mine) && Array.isArray(theirs))
+    return mergeArrays(Array.isArray(base) ? base : [], mine, theirs, path);
+  throw new MergeConflict(path);
+}
+function mergeStates(base, mine, theirs) {
+  return mergeValue(base, mine, theirs, "state", "");
+}
+
+// shared/password-rule.mjs
+var passwordLength = { min: 16, max: 200 };
+var passwordHint = "Mindestens " + passwordLength.min + " Zeichen mit Buchstaben, Zahlen und Sonderzeichen.";
+function passwordProblem(password) {
+  if (typeof password !== "string") return "Bitte ein Passwort eingeben.";
+  const length = [...password].length;
+  if (length > passwordLength.max)
+    return "Das Passwort darf höchstens " + passwordLength.max + " Zeichen lang sein.";
+  const missing = [];
+  if (length < passwordLength.min) missing.push("mindestens " + passwordLength.min + " Zeichen");
+  if (!/\p{L}/u.test(password)) missing.push("Buchstaben");
+  if (!/\p{N}/u.test(password)) missing.push("Zahlen");
+  if (!/[^\p{L}\p{N}\s]/u.test(password)) missing.push("Sonderzeichen");
+  if (!missing.length) return "";
+  const list = missing.length === 1 ? missing[0] : missing.slice(0, -1).join(", ") + " und " + missing.at(-1);
+  return "Das Passwort braucht " + list + ".";
 }
 
 // web/ui/chart.mjs
@@ -7014,7 +6889,7 @@ function overview() {
     if (!list.length) return "";
     const line = (key2, name, balance, symbol, item) => btn(
       "ledger-" + key2,
-      '<span class="badge">' + icon(symbol) + "</span><span>" + esc(name) + (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
+      (item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>") + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
       "row"
     );
     return '<details class="accounts" open><summary>' + title + icon("down") + "</summary><section>" + (list.length > 1 ? line(
@@ -7472,6 +7347,225 @@ var refreshBank = () => {
     loadBank("state", {}, true).catch((e) => notice(e.message));
 };
 
+// web/ui/categories.mjs
+function shopBadge(name, brand) {
+  const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand];
+  if (logo) {
+    const [hex, path] = logo;
+    const [r, g, b] = hex.match(/../g).map((x) => parseInt(x, 16));
+    const bg = 0.299 * r + 0.587 * g + 0.114 * b > 170 ? "#172e30" : "#fff";
+    return '<span class="logo shopLogo" aria-hidden="true" style="background:' + bg + '"><svg viewBox="0 0 24 24" fill="#' + hex + '"><path d="' + path + '"/></svg></span>';
+  }
+  const letters = name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+  return '<span class="logo initials" aria-hidden="true">' + esc(letters || "?") + "</span>";
+}
+function shopTitle(r) {
+  if (!r.transfer && r.amount < 0 && !app.data.plans?.[r.id]?.title) {
+    if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name)) return "Kontoführung";
+    if (/^paypal/i.test(r.name) && /apple services/i.test(r.note || "")) return "Apple Services";
+  }
+  const shop = findShop(r, app.data);
+  if (r.transfer || app.data.plans?.[r.id]?.title || r.amount >= 0) return r.name;
+  return shop?.name || paymentTitle(r.name);
+}
+function shopLine(r) {
+  const name = shopTitle(r);
+  return shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand) + "<span>" + esc(name);
+}
+function manageShops() {
+  const list = shopIndex(app.data).list.slice().sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, "de"));
+  const counts = /* @__PURE__ */ new Map();
+  for (const r of app.data.rows) {
+    const shop = r.amount < 0 && !r.transfer && findShop(r, app.data);
+    if (shop) counts.set(shop.id, (counts.get(shop.id) || 0) + 1);
+  }
+  const assigned = (item) => app.data.tags["shop:" + item.id] || item.cat;
+  modal(
+    "Händler verwalten",
+    backToSettings() + btn("newShop", icon("plus") + "Händler hinzufügen", "primary") + '<input type="search" id="shopQuery" placeholder="Händler oder Kategorie suchen" aria-label="Händler oder Kategorie suchen"><label class="check"><input type="checkbox" id="myShops">Nur Händler aus meinen Buchungen</label><small id="shopCount" aria-live="polite"></small><div class="shopList"></div>'
+  );
+  const box = $(".shopList");
+  function refresh() {
+    const q = normalizeShop($("#shopQuery").value);
+    const items = list.filter(
+      (item) => (!$("#myShops").checked || counts.has(item.id)) && normalizeShop([item.name, ...item.aliases, assigned(item)].join(" ")).includes(q)
+    );
+    $("#shopCount").textContent = items.length + " von " + list.length + " Händlern";
+    box.innerHTML = items.map(
+      (item, i) => btn(
+        "shopItem-" + i,
+        shopBadge(item.name, item.brand) + "<span>" + esc(item.name) + "<small>" + esc(assigned(item)) + (item.edited ? " · Eigene Regel" : "") + "</small></span>" + icon("right"),
+        "shopItem"
+      )
+    ).join("") || "<p>Kein passender Händler.</p>";
+    box.onclick = (e) => {
+      const action = e.target.closest("button")?.dataset.act;
+      if (action) shopForm(items[Number(action.slice(9))]);
+    };
+  }
+  $("#shopQuery").oninput = refresh;
+  $("#myShops").onchange = refresh;
+  refresh();
+}
+function shopForm(item) {
+  const tag = "shop:" + item?.id;
+  const reset = item?.edited || app.data.tags[tag];
+  const action = item?.brand ? "Standard wiederherstellen" : "Händler entfernen";
+  modal(
+    item ? "Händler bearbeiten" : "Neuer Händler",
+    btn("manageShops", icon("back") + "Händler", "link settingsBack") + field("Anzeigename", "shopName", item?.name || "", 'required maxlength="90"') + "<label>Kategorie" + categoryField("shopCat", app.data.tags[tag] || item?.cat || "", "Bitte auswählen") + "</label>" + field(
+      "Weitere Schreibweisen (mit Komma trennen)",
+      "aliases",
+      item?.aliases.join(", ") || "",
+      'maxlength="1000" placeholder="z. B. Muster Markt, Mustermarkt"'
+    ) + "<p>Gilt auch für frühere Abbuchungen. Manuelle Zuordnungen bleiben erhalten. Namen von Zahlungsdiensten allein sind zu allgemein.</p>" + (reset ? btn("resetShop", action, "danger") : ""),
+    (f) => {
+      changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(","));
+      if (item) delete app.data.tags[tag];
+      return save("Händler gespeichert");
+    }
+  );
+  if (reset)
+    $("[data-act=resetShop]").onclick = () => modal(
+      action + "?",
+      "<p>Die eigene Händlerregel für " + esc(item.name) + " wird entfernt. Deine Buchungen bleiben erhalten.</p>",
+      () => {
+        removeShop(app.data, item.id);
+        return save("Händlerregel entfernt");
+      },
+      action
+    );
+}
+var familyColors = {
+  Wohnen: ["home", "#0b7f63"],
+  "Essen & Trinken": ["food", "#e3a51e"],
+  Freizeit: ["leisure", "#b8442c"],
+  Mobilität: ["mobility", "#4a93e0"],
+  Finanzen: ["finance", "#6d3aa0"],
+  Sparen: ["savings", "#b946b9"],
+  Einnahmen: ["income", "#5c9a2e"],
+  Lifestyle: ["lifestyle", "#3346d3"],
+  Versicherungen: ["insurance", "#0b5484"],
+  Drogerie: ["drugstore", "#25b5a8"],
+  Gesundheit: ["health", "#f15574"],
+  Haustiere: ["pets", "#75691a"],
+  Kinder: ["kids", "#ed97ca"]
+};
+var legacyColor = "#126354";
+function customColor(name) {
+  const color = app.data.labels[name]?.color;
+  return /^#[a-f0-9]{6}$/i.test(color) && color.toLowerCase() !== legacyColor ? color : "";
+}
+function familyColor(name, parent = parentOf(app.data, name)) {
+  return familyColors[parent || name] || ["other", "#7d8a84"];
+}
+function paint(name) {
+  return customColor(name) || customColor(parentOf(app.data, name)) || "var(--cat-" + familyColor(name)[0] + ")";
+}
+function labelText(name) {
+  const symbol = app.data.labels[name]?.symbol;
+  return (symbol ? symbol + " " : "") + name;
+}
+function categoryOptions() {
+  return Object.fromEntries(
+    labelNames(app.data).map((k) => [
+      k,
+      (parentOf(app.data, k) ? labelText(parentOf(app.data, k)) + " › " : "") + labelText(k)
+    ]).sort((a, b) => a[1].localeCompare(b[1], "de"))
+  );
+}
+function manage() {
+  const options2 = categoryOptions();
+  app.categoryList = Object.keys(options2);
+  modal(
+    "Kategorien",
+    backToSettings() + btn("newlabel", icon("plus") + "Kategorie erstellen", "primary") + '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen"><div class="labelList">' + app.categoryList.map(
+      (k, i) => btn(
+        "label-" + i,
+        '<i style="background:' + paint(k) + '"></i>' + esc(options2[k]),
+        "labelbtn"
+      )
+    ).join("") + '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>'
+  );
+  $("#findCategory").oninput = (e) => {
+    const term = e.target.value.trim().toLowerCase();
+    let found = false;
+    for (const button of dialog.querySelectorAll(".labelbtn")) {
+      button.hidden = !button.textContent.toLowerCase().includes(term);
+      if (!button.hidden) found = true;
+    }
+    $("#noCategories").hidden = found;
+  };
+}
+function labelForm(old = "") {
+  const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
+  const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
+  const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
+  const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1];
+  modal(
+    old ? "Kategorie bearbeiten" : "Neue Kategorie",
+    field("Name", "labelName", old, 'maxlength="40" required ' + (builtin ? "readonly" : "")) + (children ? "<p>Hauptkategorie mit Unterkategorien</p>" : "<label>Gehört zu" + pick(
+      "parent",
+      { "": "Eigene Hauptkategorie", ...Object.fromEntries(parents2.map((k) => [k, k])) },
+      parentOf(app.data, old)
+    ) + "</label>") + field("Farbe", "color", color, 'type="color"') + field("Symbol oder Emoji", "symbol", app.data.labels[old]?.symbol || "", 'maxlength="8"') + (old && !builtin ? btn("delLabel", "Kategorie löschen", "danger") : ""),
+    (f) => {
+      changeLabel(app.data, old, f.labelName.trim(), {
+        parent: f.parent || "",
+        color: f.color === color ? app.data.labels[old]?.color || "" : f.color,
+        symbol: f.symbol.trim()
+      });
+      app.filter = app.expenseSelection = "";
+      save("Kategorie gespeichert");
+    }
+  );
+  if (old && !builtin)
+    $('[data-act="delLabel"]').onclick = () => modal(
+      "Kategorie löschen?",
+      "<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>",
+      () => {
+        for (const r of app.data.rows) if (r.cat === old) delete r.cat;
+        for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat;
+        for (const k of Object.keys(app.data.tags))
+          if (app.data.tags[k] === old) delete app.data.tags[k];
+        for (const item of Object.values(app.data.labels))
+          if (item.parent === old) item.parent = "";
+        for (const [id, shop] of Object.entries(app.data.shops || {}))
+          if (shop.cat === old) removeShop(app.data, id);
+        delete app.data.labels[old];
+        app.filter = app.expenseSelection = "";
+        save("Kategorie gelöscht");
+      },
+      "Löschen"
+    );
+}
+
+// web/ui/bank-icons.mjs
+var symbols = [
+  [/sparkasse/i, "Sparkasse"],
+  [/^commerzbank/i, "Commerzbank"],
+  [/^deutsche bank/i, "Deutsche Bank"],
+  [/^n26\b/i, "N26"],
+  [/^revolut\b/i, "Revolut"],
+  [/^bunq\b/i, "bunq"],
+  [/^wise\b/i, "Wise"],
+  [/^paypal\b/i, "PayPal"],
+  [/^american express\b/i, "American Express"],
+  [/^hsbc\b/i, "HSBC"],
+  [/^barclays\b/i, "Barclays"]
+];
+var bankSymbol = (name) => symbols.find(([pattern]) => pattern.test(name))?.[1];
+function bankBadge(link) {
+  const symbol = bankSymbol(link.name);
+  if (!symbol && link.logo)
+    return '<span class="logo bankLogo" aria-hidden="true"><img src="/bank-logo/' + encodeURIComponent(link.id) + '" alt=""></span>';
+  return shopBadge(link.name, symbol);
+}
+function accountBadge(id) {
+  const link = app.links.find((l) => l.accounts?.some((a) => a.id === id));
+  return link ? bankBadge(link) : "";
+}
+
 // web/ui/accounts.mjs
 function ownerSettings() {
   modal(
@@ -7581,7 +7675,7 @@ function bankSchedule(l) {
   const status = !active ? "Inaktiv" : l.expired ? "Abgelaufen" : l.pausedUntil ? "Pausiert" : l.failedCount || l.error ? accounts.some((a) => a.partial) ? "Teilweise" : "Fehler" : l.nextSync == null ? "Erneuern" : "";
   const problem = l.pausedUntil ? (l.maintenance ? "Bankdienst vorübergehend nicht verfügbar. Pause bis " : "Abruflimit erreicht. Pause bis ") + time(l.pausedUntil) + "." : accounts.some((a) => a.failure) ? "" : l.error;
   const count = l.failedCount ? l.failedCount === 1 ? "1 Konto ausstehend" : l.failedCount + " Konten ausstehend" : "";
-  return '<details class="bankSchedule"><summary><span><b>' + esc(l.name) + "</b><small>" + (active ? last + "<br>" : "") + next + "</small></span>" + (status ? '<span class="bankFlag">' + status + "</span>" : "") + icon("down") + "</summary><div>" + details + (problem ? "<p>" + esc(problem) + "</p>" : "") + (count ? "<small>" + esc(count) + "</small>" : "") + "<small>Freigabe bis " + date(l.until.slice(0, 10), { dateStyle: "medium" }) + (l.skipped ? " · " + l.skipped + " Konten übersprungen" : "") + "</small>" + btn("disconnect-" + l.id, "Verbindung trennen", "danger") + "</div></details>";
+  return '<details class="bankSchedule"><summary>' + bankBadge(l) + '<span class="bankName"><b>' + esc(l.name) + "</b><small>" + (active ? last + "<br>" : "") + next + "</small></span>" + (status ? '<span class="bankFlag">' + status + "</span>" : "") + icon("down") + "</summary><div>" + details + (problem ? "<p>" + esc(problem) + "</p>" : "") + (count ? "<small>" + esc(count) + "</small>" : "") + "<small>Freigabe bis " + date(l.until.slice(0, 10), { dateStyle: "medium" }) + (l.skipped ? " · " + l.skipped + " Konten übersprungen" : "") + "</small>" + btn("disconnect-" + l.id, "Verbindung trennen", "danger") + "</div></details>";
 }
 async function synchronize(failedOnly = false) {
   if (syncing || app.bankBusy || app.saving)
@@ -7755,7 +7849,7 @@ function accountLine(a, i, list) {
   const hint = pending ? pending === 1 ? "1 Vormerkung" : pending + " Vormerkungen" : !a.bank ? app.demo ? "Demo" : "Lokaler Bestand" : "";
   return '<div class="accountEntry">' + btn(
     "account-" + a.id,
-    "<span>" + esc(a.name) + (a.partial ? "<small>Teilweise synchronisiert · " + partLabel(a) + "</small>" : "") + (hint ? "<small>" + hint + "</small>" : "") + "</span><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b>" + icon("right"),
+    (accountBadge(a.id) || '<span class="badge">' + icon("Konten") + "</span>") + "<span>" + esc(a.name) + (a.partial ? "<small>Teilweise synchronisiert · " + partLabel(a) + "</small>" : "") + (hint ? "<small>" + hint + "</small>" : "") + "</span><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b>" + icon("right"),
     "row acct"
   ) + (app.arrangeAccounts ? placementControls(a, i, list) : "") + "</div>";
 }

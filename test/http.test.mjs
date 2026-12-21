@@ -54,6 +54,9 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
   )
   const link = /(\S+#setup=(\S+))/.exec(output)
   assert.ok(link[1].startsWith(origin + '/#setup='), 'the server prints a setup link')
+  await t.test('Bank logos need a session', async () => {
+    assert.equal((await fetch(origin + '/bank-logo/any')).status, 404)
+  })
   await t.test('App icons are served in their declared sizes', async () => {
     const manifest = await (await fetch(origin + '/app.webmanifest')).json()
     const html = await (await fetch(origin)).text()

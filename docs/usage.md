@@ -37,6 +37,8 @@ There are 14 main categories: Drogerie, Einnahmen, Essen & Trinken, Finanzen, Fr
 
 The local SVG paths and brand colors in `web/logos.mjs` come from [Simple Icons v13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0) ([CC0](https://github.com/simple-icons/simple-icons/blob/13.21.0/LICENSE.md)). Brand marks belong to their respective owners. See the [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/13.21.0/DISCLAIMER.md). Other entries use initials. Displaying logos makes no third-party requests.
 
+Bank accounts and connections show an icon too. Common banks use Simple Icons. For the others the server downloads the logo that Enable Banking lists for the bank, stores it in the encrypted database and serves it only to signed-in devices. A bank without a logo shows initials.
+
 ## Local category learning
 
 Open **Einstellungen → Intelligente Kategorisierung** to enable or disable the model, check training status, start a run or review unresolved transactions. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections and unconfirmed predictions are excluded. Existing merchant rules also supply labels.

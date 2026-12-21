@@ -17,6 +17,7 @@ import {
 import { chart, dayItems } from './chart.mjs'
 import { btn, date, esc, fmt, icon, options, panel, pick, signed } from './dom.mjs'
 import { app } from './state.mjs'
+import { accountBadge } from './bank-icons.mjs'
 import { byKind, kindKey, rows, paymentRows } from './transactions.mjs'
 
 export function overview() {
@@ -28,9 +29,8 @@ export function overview() {
       const line = (key, name, balance, symbol, item) =>
         btn(
           'ledger-' + key,
-          '<span class="badge">' +
-            icon(symbol) +
-            '</span><span>' +
+          ((item && accountBadge(item.id)) || '<span class="badge">' + icon(symbol) + '</span>') +
+            '<span>' +
             esc(name) +
             (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : '') +
             '</span><b class="' +

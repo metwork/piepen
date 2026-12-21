@@ -640,6 +640,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         const earliest = fresh.rows.reduce((d, r) => (!d || r.date < d ? r.date : d), null)
         return { added: fresh.rows.length - baseline.rows.length, earliest, history: fresh.history }
       }),
+    links: () => data.links,
     snapshot: () => ({
       accounts: data.accounts,
       links: data.links.map((link) => {
@@ -728,6 +729,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
           id: randomUUID(),
           session: res.session_id,
           name: p.name,
+          country: p.country,
           accounts,
           until: res.access?.valid_until || p.until,
           skipped: res.accounts.length - accounts.length,

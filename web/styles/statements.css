@@ -161,6 +161,26 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+.accountEntry .acct .logo,
+.accountEntry .acct .badge {
+  flex: none;
+}
+:is(.accounts, .accountEntry, .bankSchedule > summary) .logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+/* Bank logos are made for light backgrounds, also in dark mode. */
+.bankLogo {
+  background: #fff;
+  padding: 4px;
+}
+.bankLogo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .accountEntry .acct small {
   color: var(--accent);
 }
@@ -231,7 +251,7 @@
   max-height: 18rem;
   overflow: auto;
 }
-.bankSchedule > summary > span:first-child {
+.bankSchedule > summary > .bankName {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -248,7 +268,7 @@
   margin-top: 4px;
   line-height: 1.45;
 }
-.bankSchedule > summary svg,
+.bankSchedule > summary > svg,
 .bankDiagnostics summary svg,
 .inactiveBanks summary svg,
 .holdInfo summary svg {
@@ -256,7 +276,7 @@
   color: var(--accent);
   width: 16px;
 }
-:is(.bankSchedule, .bankDiagnostics, .inactiveBanks, .holdInfo)[open] > summary svg {
+:is(.bankSchedule, .bankDiagnostics, .inactiveBanks, .holdInfo)[open] > summary > svg {
   transform: rotate(180deg);
 }
 .bankSchedule > div {
@@ -325,19 +345,23 @@
 @media (max-width: 480px) {
   .bankSchedule > summary {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: auto 1fr auto auto;
     gap: 4px 8px;
   }
-  .bankSchedule > summary > span:first-child {
+  .bankSchedule > summary > .bankName {
     display: contents;
   }
   .bankSchedule > summary small {
-    grid-column: 1/-1;
+    grid-column: 2/-1;
     grid-row: 2;
     margin: 0;
   }
-  .bankSchedule > summary svg {
-    grid-column: 3;
+  .bankSchedule > summary > .logo {
+    grid-row: 1/3;
+    align-self: start;
+  }
+  .bankSchedule > summary > svg {
+    grid-column: 4;
     grid-row: 1;
   }
   .bankSchedule > summary b {
