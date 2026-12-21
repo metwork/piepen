@@ -103,6 +103,47 @@ function retryAction() {
     '</div>'
   )
 }
+function bankDiagnostics(accounts, time) {
+  const modes = {
+    regular: 'Automatisch',
+    manual: 'Manuell',
+    retry: 'Wiederholung',
+    history: 'Historie',
+  }
+  const stages = {
+    balance: 'Saldo',
+    transactions: 'Buchungen',
+    consent: 'Freigabe',
+    complete: 'Abgeschlossen',
+  }
+  const entries = accounts
+    .flatMap((a, index) => (a.diagnostics || []).map((event) => ({ ...event, number: index + 1 })))
+    .sort((a, b) => b.at - a.at)
+  if (!entries.length) return ''
+  return (
+    '<details class="bankDiagnostics"><summary>Diagnoseprotokoll' +
+    icon('down') +
+    '</summary><small>Bis zu 12 Abrufe pro Konto. Die Nummern entsprechen der Reihenfolge oben.</small><ol>' +
+    entries
+      .map(
+        (e) =>
+          '<li><small>' +
+          time(e.at) +
+          ' · Konto ' +
+          e.number +
+          ' · ' +
+          modes[e.mode] +
+          '</small>' +
+          stages[e.stage] +
+          ' · ' +
+          esc(e.message) +
+          (e.code ? '<small>' + esc(e.code) + '</small>' : '') +
+          '</li>',
+      )
+      .join('') +
+    '</ol></details>'
+  )
+}
 function bankSchedule(l) {
   const time = (ms) =>
     new Date(ms).toLocaleString('de-DE', {
@@ -118,6 +159,8 @@ function bankSchedule(l) {
       const current = account(a.id)
       const stamp = Date.parse(current?.updated)
       return {
+        ...a,
+        imported: !!current,
         stamp,
         name: current?.name || a.name,
         updatedLabel: Number.isFinite(stamp) ? time(stamp) : 'Noch kein erfolgreicher Abruf',
@@ -130,9 +173,26 @@ function bankSchedule(l) {
       time(Math.max(...stamps)) +
       (different ? ' (teilweise)' : '')
     : 'Noch kein erfolgreicher Abruf'
-  const details = different
-    ? accounts.map((a) => '<small>' + esc(a.name) + ' · ' + a.updatedLabel + '</small>').join('')
-    : ''
+  const stages = { balance: 'Saldo', transactions: 'Buchungen', consent: 'Freigabe' }
+  const details =
+    accounts
+      .map(
+        (a) =>
+          '<div class="bankAccountStatus"><b>' +
+          esc(a.name) +
+          '</b><small>' +
+          a.updatedLabel +
+          '</small>' +
+          (a.failure
+            ? '<p>' + stages[a.failure.stage] + ' · ' + esc(a.failure.message) + '</p>'
+            : a.failed
+              ? '<p>Abruf ausstehend</p>'
+              : '') +
+          (a.retryDue ? '<small>Automatischer Neuversuch · ' + time(a.retryDue) + '</small>' : '') +
+          (!a.imported ? btn('excludeBank-' + esc(a.id), 'Vom Abruf ausschließen', 'link') : '') +
+          '</div>',
+      )
+      .join('') + bankDiagnostics(accounts, time)
   const active = accounts.length > 0
   const next = !active
     ? 'Keine aktiven Konten'
@@ -155,8 +215,14 @@ function bankSchedule(l) {
             ? 'Erneuern'
             : ''
   const problem = l.pausedUntil
-    ? 'Abruflimit erreicht. Pause bis ' + time(l.pausedUntil) + '.'
-    : l.error
+    ? (l.maintenance
+        ? 'Bankdienst vorübergehend nicht verfügbar. Pause bis '
+        : 'Abruflimit erreicht. Pause bis ') +
+      time(l.pausedUntil) +
+      '.'
+    : accounts.some((a) => a.failure)
+      ? ''
+      : l.error
   const count = l.failedCount
     ? l.failedCount === 1
       ? '1 Konto ausstehend'

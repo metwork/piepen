@@ -96,12 +96,13 @@ class Reply {
   }
 }
 const failure = (error, status) => new Reply({ error }, status)
-const bankActions = new Set(['banks', 'connect', 'disconnect', 'sync', 'status'])
+const bankActions = new Set(['banks', 'connect', 'disconnect', 'sync', 'status', 'excludeBank'])
 const validRange = (range) => typeof range === 'string' && Object.hasOwn(historyRanges, range)
 const backfillErrors = {
   busy: 'Ein Bankabruf läuft bereits. Bitte später erneut versuchen.',
   'not connected': 'Dieses Konto ist nicht mehr verbunden.',
   'consent expired': 'Die Freigabe ist abgelaufen. Bitte die Bank erneut verbinden.',
+  'Enable Banking HTTP 503': 'Der Bankdienst ist vorübergehend nicht verfügbar.',
   'Enable Banking HTTP 429': 'Das Abruflimit ist erreicht. Bitte später erneut versuchen.',
 }
 // API actions after sign-in. Each receives the parsed request body.
@@ -165,7 +166,11 @@ const handlers = {
     try {
       return await bank.backfill(args.id, args.range)
     } catch (e) {
-      logError('Backfill failed', e, 'warn')
+      logError(
+        'Backfill failed',
+        Error(Object.hasOwn(backfillErrors, e.message) ? e.message : 'Bank download failed'),
+        'warn',
+      )
       return failure(
         Object.hasOwn(backfillErrors, e.message)
           ? backfillErrors[e.message]
@@ -185,6 +190,20 @@ const handlers = {
         (base.protocol === 'https:' ? '; Secure' : ''),
     )
     return { url }
+  },
+  excludeBank(args) {
+    const { links, busy } = bank.snapshot()
+    if (busy) return failure('Ein Bankabruf läuft. Versuche es danach erneut.', 409)
+    const state = db.read('finance') || { accounts: [], rows: [], tags: {}, cycles: {} }
+    if (
+      !links.some((l) => l.accounts.some((a) => a.id === args.id)) ||
+      state.accounts.some((a) => a.id === args.id)
+    )
+      return failure('Das Konto ist bereits importiert oder nicht mehr verbunden.', 409)
+    state.excludedBankIds = [...new Set([...(state.excludedBankIds || []), args.id])]
+    if (!db.commit(state, args.version))
+      return failure('Die Daten haben sich geändert. Bitte aktualisieren.', 409)
+    return { ok: true }
   },
   async disconnect(args) {
     await bank.disconnect(args.id)

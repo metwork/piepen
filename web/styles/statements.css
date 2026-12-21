@@ -93,7 +93,8 @@
 }
 .balanceHeader,
 .placementHint,
-.bankSchedule summary,
+.bankSchedule > summary,
+.bankDiagnostics summary,
 .inactiveBanks summary,
 .holdInfo summary {
   display: flex;
@@ -188,7 +189,8 @@
   font-size: 13px;
   color: var(--dim);
 }
-.bankSchedule summary,
+.bankSchedule > summary,
+.bankDiagnostics summary,
 .inactiveBanks summary,
 .holdInfo summary {
   cursor: pointer;
@@ -196,17 +198,45 @@
   padding: 12px 0;
   list-style: none;
 }
-.bankSchedule summary::-webkit-details-marker,
+.bankSchedule > summary::-webkit-details-marker,
+.bankDiagnostics summary::-webkit-details-marker,
 .inactiveBanks summary::-webkit-details-marker,
 .holdInfo summary::-webkit-details-marker {
   display: none;
 }
-.bankSchedule summary > span:first-child {
+.bankAccountStatus,
+.bankDiagnostics li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.bankAccountStatus .link {
+  margin-top: 8px;
+}
+.bankSchedule .bankAccountStatus p {
+  margin: 6px 0;
+  color: var(--text);
+}
+.bankDiagnostics {
+  margin: 8px 0;
+}
+.bankDiagnostics summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.bankDiagnostics ol {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow: auto;
+}
+.bankSchedule > summary > span:first-child {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.bankSchedule summary b {
+.bankSchedule > summary b {
   font-weight: 600;
 }
 .bankSchedule small,
@@ -218,14 +248,15 @@
   margin-top: 4px;
   line-height: 1.45;
 }
-.bankSchedule summary svg,
+.bankSchedule > summary svg,
+.bankDiagnostics summary svg,
 .inactiveBanks summary svg,
 .holdInfo summary svg {
   flex-shrink: 0;
   color: var(--accent);
   width: 16px;
 }
-:is(.bankSchedule, .inactiveBanks, .holdInfo)[open] > summary svg {
+:is(.bankSchedule, .bankDiagnostics, .inactiveBanks, .holdInfo)[open] > summary svg {
   transform: rotate(180deg);
 }
 .bankSchedule > div {
@@ -292,24 +323,24 @@
   }
 }
 @media (max-width: 480px) {
-  .bankSchedule summary {
+  .bankSchedule > summary {
     display: grid;
     grid-template-columns: 1fr auto auto;
     gap: 4px 8px;
   }
-  .bankSchedule summary > span:first-child {
+  .bankSchedule > summary > span:first-child {
     display: contents;
   }
-  .bankSchedule summary small {
+  .bankSchedule > summary small {
     grid-column: 1/-1;
     grid-row: 2;
     margin: 0;
   }
-  .bankSchedule summary svg {
+  .bankSchedule > summary svg {
     grid-column: 3;
     grid-row: 1;
   }
-  .bankSchedule summary b {
+  .bankSchedule > summary b {
     overflow-wrap: anywhere;
   }
   .bankFlag {

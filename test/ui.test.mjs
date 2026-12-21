@@ -360,6 +360,34 @@ test(
       },
     )
 
+    await t.test(
+      'bank details separate diagnostics and allow excluding only missing accounts',
+      async () => {
+        await open('konten')
+        const result = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { render } = await import('/ui/render.mjs')
+        const error={stage:'transactions',mode:'regular',status:422,code:'PSU_HEADER_INVALID',at:Date.now(),message:'HTTP 422 · Test'}
+        app.links=[{name:'Testbank',id:'bank',until:'2099-12-31',failedCount:1,
+          accounts:[app.data.accounts[0],{id:'missing',name:'Zweitkonto',failed:true,failure:error,diagnostics:[error]}]}]
+        render()
+        return document.querySelectorAll('[data-act^="excludeBank-"]').length`)
+        assert.equal(result, 1)
+        await click('.bankSchedule > summary')
+        await click('.bankDiagnostics summary')
+        assert.equal(
+          await page(
+            "return document.querySelector('.bankDiagnostics ol').innerText.includes('PSU_HEADER_INVALID')",
+          ),
+          true,
+        )
+        assert.equal(
+          await page("return document.querySelector('[data-act=excludeBank-missing]').innerText"),
+          'Vom Abruf ausschließen',
+        )
+      },
+    )
+
     await t.test('markup in bank and user text is shown as text everywhere', async () => {
       await open('übersicht')
       // Bank names, purposes, notes, account and category names are all foreign text.

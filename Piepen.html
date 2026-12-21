@@ -2602,7 +2602,8 @@ label .catPick > button {
 }
 .balanceHeader,
 .placementHint,
-.bankSchedule summary,
+.bankSchedule > summary,
+.bankDiagnostics summary,
 .inactiveBanks summary,
 .holdInfo summary {
   display: flex;
@@ -2697,7 +2698,8 @@ label .catPick > button {
   font-size: 13px;
   color: var(--dim);
 }
-.bankSchedule summary,
+.bankSchedule > summary,
+.bankDiagnostics summary,
 .inactiveBanks summary,
 .holdInfo summary {
   cursor: pointer;
@@ -2705,17 +2707,45 @@ label .catPick > button {
   padding: 12px 0;
   list-style: none;
 }
-.bankSchedule summary::-webkit-details-marker,
+.bankSchedule > summary::-webkit-details-marker,
+.bankDiagnostics summary::-webkit-details-marker,
 .inactiveBanks summary::-webkit-details-marker,
 .holdInfo summary::-webkit-details-marker {
   display: none;
 }
-.bankSchedule summary > span:first-child {
+.bankAccountStatus,
+.bankDiagnostics li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.bankAccountStatus .link {
+  margin-top: 8px;
+}
+.bankSchedule .bankAccountStatus p {
+  margin: 6px 0;
+  color: var(--text);
+}
+.bankDiagnostics {
+  margin: 8px 0;
+}
+.bankDiagnostics summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.bankDiagnostics ol {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow: auto;
+}
+.bankSchedule > summary > span:first-child {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.bankSchedule summary b {
+.bankSchedule > summary b {
   font-weight: 600;
 }
 .bankSchedule small,
@@ -2727,14 +2757,15 @@ label .catPick > button {
   margin-top: 4px;
   line-height: 1.45;
 }
-.bankSchedule summary svg,
+.bankSchedule > summary svg,
+.bankDiagnostics summary svg,
 .inactiveBanks summary svg,
 .holdInfo summary svg {
   flex-shrink: 0;
   color: var(--accent);
   width: 16px;
 }
-:is(.bankSchedule, .inactiveBanks, .holdInfo)[open] > summary svg {
+:is(.bankSchedule, .bankDiagnostics, .inactiveBanks, .holdInfo)[open] > summary svg {
   transform: rotate(180deg);
 }
 .bankSchedule > div {
@@ -2801,24 +2832,24 @@ label .catPick > button {
   }
 }
 @media (max-width: 480px) {
-  .bankSchedule summary {
+  .bankSchedule > summary {
     display: grid;
     grid-template-columns: 1fr auto auto;
     gap: 4px 8px;
   }
-  .bankSchedule summary > span:first-child {
+  .bankSchedule > summary > span:first-child {
     display: contents;
   }
-  .bankSchedule summary small {
+  .bankSchedule > summary small {
     grid-column: 1/-1;
     grid-row: 2;
     margin: 0;
   }
-  .bankSchedule summary svg {
+  .bankSchedule > summary svg {
     grid-column: 3;
     grid-row: 1;
   }
-  .bankSchedule summary b {
+  .bankSchedule > summary b {
     overflow-wrap: anywhere;
   }
   .bankFlag {
@@ -6949,6 +6980,25 @@ function retryAction() {
   if (!app.links.some((l) => l.failedCount && !l.expired)) return "";
   return '<div class="retryBank"><button type="button" data-act="retryFailed" ' + (syncing || !retryable() ? "disabled" : "") + ">" + icon("sync") + retryLabel + "</button>" + (!retryable() ? "<small>Alle betroffenen Banken pausieren. Piepen versucht es nach Ablauf der Wartezeit automatisch erneut.</small>" : "") + "</div>";
 }
+function bankDiagnostics(accounts, time) {
+  const modes = {
+    regular: "Automatisch",
+    manual: "Manuell",
+    retry: "Wiederholung",
+    history: "Historie"
+  };
+  const stages = {
+    balance: "Saldo",
+    transactions: "Buchungen",
+    consent: "Freigabe",
+    complete: "Abgeschlossen"
+  };
+  const entries = accounts.flatMap((a, index2) => (a.diagnostics || []).map((event) => ({ ...event, number: index2 + 1 }))).sort((a, b) => b.at - a.at);
+  if (!entries.length) return "";
+  return '<details class="bankDiagnostics"><summary>Diagnoseprotokoll' + icon("down") + "</summary><small>Bis zu 12 Abrufe pro Konto. Die Nummern entsprechen der Reihenfolge oben.</small><ol>" + entries.map(
+    (e) => "<li><small>" + time(e.at) + " · Konto " + e.number + " · " + modes[e.mode] + "</small>" + stages[e.stage] + " · " + esc(e.message) + (e.code ? "<small>" + esc(e.code) + "</small>" : "") + "</li>"
+  ).join("") + "</ol></details>";
+}
 function bankSchedule(l) {
   const time = (ms) => new Date(ms).toLocaleString("de-DE", {
     day: "2-digit",
@@ -6961,6 +7011,8 @@ function bankSchedule(l) {
     const current = account(a.id);
     const stamp = Date.parse(current?.updated);
     return {
+      ...a,
+      imported: !!current,
       stamp,
       name: current?.name || a.name,
       updatedLabel: Number.isFinite(stamp) ? time(stamp) : "Noch kein erfolgreicher Abruf"
@@ -6969,11 +7021,14 @@ function bankSchedule(l) {
   const different = new Set(accounts.map((a) => a.updatedLabel)).size > 1;
   const stamps = accounts.map((a) => a.stamp).filter(Number.isFinite);
   const last = stamps.length ? "Letzter erfolgreicher Abruf · " + time(Math.max(...stamps)) + (different ? " (teilweise)" : "") : "Noch kein erfolgreicher Abruf";
-  const details = different ? accounts.map((a) => "<small>" + esc(a.name) + " · " + a.updatedLabel + "</small>").join("") : "";
+  const stages = { balance: "Saldo", transactions: "Buchungen", consent: "Freigabe" };
+  const details = accounts.map(
+    (a) => '<div class="bankAccountStatus"><b>' + esc(a.name) + "</b><small>" + a.updatedLabel + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + "</small>" : "") + (!a.imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>"
+  ).join("") + bankDiagnostics(accounts, time);
   const active = accounts.length > 0;
   const next = !active ? "Keine aktiven Konten" : l.expired ? "Bitte erneut verbinden" : l.nextSync == null ? "Freigabe vor dem nächsten Abruf erneuern" : l.nextSync <= Date.now() ? "Abruf fällig" : "Nächster Abruf · " + time(l.nextSync);
   const status = !active ? "Inaktiv" : l.expired ? "Abgelaufen" : l.pausedUntil ? "Pausiert" : l.failedCount || l.error ? "Fehler" : l.nextSync == null ? "Erneuern" : "";
-  const problem = l.pausedUntil ? "Abruflimit erreicht. Pause bis " + time(l.pausedUntil) + "." : l.error;
+  const problem = l.pausedUntil ? (l.maintenance ? "Bankdienst vorübergehend nicht verfügbar. Pause bis " : "Abruflimit erreicht. Pause bis ") + time(l.pausedUntil) + "." : accounts.some((a) => a.failure) ? "" : l.error;
   const count = l.failedCount ? l.failedCount === 1 ? "1 Konto ausstehend" : l.failedCount + " Konten ausstehend" : "";
   return '<details class="bankSchedule"><summary><span><b>' + esc(l.name) + "</b><small>" + (active ? last + "<br>" : "") + next + "</small></span>" + (status ? '<span class="bankFlag">' + status + "</span>" : "") + icon("down") + "</summary><div>" + details + (problem ? "<p>" + esc(problem) + "</p>" : "") + (count ? "<small>" + esc(count) + "</small>" : "") + "<small>Freigabe bis " + date(l.until.slice(0, 10), { dateStyle: "medium" }) + (l.skipped ? " · " + l.skipped + " Konten übersprungen" : "") + "</small>" + btn("disconnect-" + l.id, "Verbindung trennen", "danger") + "</div></details>";
 }
@@ -7644,9 +7699,10 @@ function removeAccountDialog(id) {
     "Entfernen"
   );
 }
-function restoreAccount(id) {
+async function restoreAccount(id) {
   app.data.excludedBankIds = app.data.excludedBankIds.filter((item) => item !== id);
-  return save("Konto aktiviert. Beim nächsten Bankabruf wird es erneut geladen.");
+  await save("Konto aktiviert. Beim nächsten Bankabruf wird es erneut geladen.");
+  await loadBank();
 }
 function resetDialog() {
   modal(
@@ -7768,6 +7824,13 @@ var actionsWithArgument = {
   disconnect: disconnectDialog,
   account: (id) => accountForm(account(id)),
   remove: removeAccountDialog,
+  excludeBank: async (id) => {
+    if (app.bankBusy || app.saving)
+      return notice("Bitte warte, bis der laufende Vorgang beendet ist.");
+    await loadBank("excludeBank", { id, version: app.version });
+    if (app.data.excludedBankIds?.includes(id))
+      notice("Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.");
+  },
   restoreAccount,
   edit: (index2) => edit(+index2)
 };

@@ -136,9 +136,10 @@ function removeAccountDialog(id) {
     'Entfernen',
   )
 }
-function restoreAccount(id) {
+async function restoreAccount(id) {
   app.data.excludedBankIds = app.data.excludedBankIds.filter((item) => item !== id)
-  return save('Konto aktiviert. Beim nächsten Bankabruf wird es erneut geladen.')
+  await save('Konto aktiviert. Beim nächsten Bankabruf wird es erneut geladen.')
+  await loadBank()
 }
 function resetDialog() {
   modal(
@@ -266,6 +267,13 @@ const actionsWithArgument = {
   disconnect: disconnectDialog,
   account: (id) => accountForm(account(id)),
   remove: removeAccountDialog,
+  excludeBank: async (id) => {
+    if (app.bankBusy || app.saving)
+      return notice('Bitte warte, bis der laufende Vorgang beendet ist.')
+    await loadBank('excludeBank', { id, version: app.version })
+    if (app.data.excludedBankIds?.includes(id))
+      notice('Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.')
+  },
   restoreAccount,
   edit: (index) => edit(+index),
 }

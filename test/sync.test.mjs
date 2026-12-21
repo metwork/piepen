@@ -206,3 +206,39 @@ test('An account removed before the update stays excluded despite the bank cache
   )
   assert.deepEqual(db.read('finance').excludedBankIds, ['removed'])
 })
+
+test('An excluded first import survives SQLite reopen and can be reactivated', async (t) => {
+  const { dir, db } = fixture(t)
+  const id = 'missing'
+  const store = db.bankStore({
+    accounts: [],
+    links: [{ accounts: [{ id, uid: id, name: 'Test' }], until: '2099-01-01' }],
+  })
+  const service = banking(async () => {
+    throw Error('fetch failed')
+  }, store)
+  await service.sync(true)
+  assert.equal(db.read('bank').links[0].accounts[0].events[0].code, 'NETWORK')
+  assert.ok(
+    db.commit(
+      { accounts: [], rows: [], tags: {}, cycles: {}, excludedBankIds: [id] },
+      db.version(),
+    ),
+  )
+  const reopened = openStore(dir, secret)
+  try {
+    const bank = reopened.bankStore()
+    assert.ok(bank.isExcluded(id))
+    const blocked = banking(async () => {
+      throw Error('Unexpected request')
+    }, bank)
+    assert.deepEqual(await blocked.sync(true), { successful: 0, total: 0 })
+    assert.equal(blocked.snapshot().links[0].failedCount, 0)
+    const state = reopened.read('finance')
+    state.excludedBankIds = []
+    assert.ok(reopened.commit(state, reopened.version()))
+    assert.equal(bank.isExcluded(id), false)
+  } finally {
+    reopened.close()
+  }
+})

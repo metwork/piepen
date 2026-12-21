@@ -377,7 +377,8 @@ test('History merges per account without data loss on errors and repeated fetche
   assert.equal(store.data.accounts[0].rows.length, 3)
   assert.equal(store.data.accounts[1], other)
   assert.ok(requests.slice(2).every((u) => u.pathname.includes('private1')))
-  assert.equal(saves, 5)
+  // A failed history request persists its diagnostic event without changing the ledger.
+  assert.equal(saves, 6)
   await service.sync(true)
   // A regular sync keeps what the last import found out.
   assert.equal(store.data.accounts[0].history.delivered, '2023-01-01')
@@ -522,4 +523,113 @@ test('A successful full retry near the scheduled tick prevents another immediate
   calls.length = 0
   await service.sync()
   assert.deepEqual(calls, ['d'])
+})
+
+test('Per-account diagnostics keep only safe codes, stage and time across restarts', async (t) => {
+  const { data, api, errors } = retryFixture(t)
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const request = client('app', privateKey, async (path) =>
+    Response.json(
+      {
+        error: path.includes('/b/') ? 'PSU_HEADER_NOT_PROVIDED' : 'private',
+        message: 'private',
+        detail: { iban: 'private' },
+      },
+      { status: 422 },
+    ),
+  )
+  errors.set('a', Object.assign(Error('private'), { cause: { code: 'ECONNRESET' } }))
+  const service = banking(
+    (path) => (/^\/accounts\/[bc]\/transactions/.test(path) ? request(path) : api(path)),
+    { data, save: async () => {} },
+  )
+  await service.sync()
+  const restored = banking(api, { data: structuredClone(data), save: async () => {} })
+  const [a, b, c] = restored.snapshot().links[0].accounts
+  assert.equal(a.failure.stage, 'balance')
+  assert.equal(a.failure.code, 'NETWORK')
+  assert.equal(b.failure.stage, 'transactions')
+  assert.equal(b.failure.status, 422)
+  assert.equal(b.failure.code, 'PSU_HEADER_NOT_PROVIDED')
+  assert.match(b.failure.message, /Nutzung/)
+  assert.equal(c.failure.code, undefined)
+  assert.equal(c.failure.status, 422)
+  assert.ok(!JSON.stringify(data.links).includes('private'))
+  assert.deepEqual(Object.keys(a.diagnostics[0]).sort(), ['at', 'code', 'message', 'mode', 'stage'])
+  errors.clear()
+  for (let i = 0; i < 14; i++) await restored.sync(true)
+  const fixed = restored.snapshot().links[0].accounts[0]
+  assert.equal(fixed.diagnostics.length, 12)
+  assert.equal(fixed.failure, undefined)
+})
+test('Automatic retries only touch transient failures and preserve other failures and the regular clock', async (t) => {
+  const { service, errors, data, api, calls } = retryFixture(t)
+  errors.set('a', Object.assign(Error('private'), { name: 'TimeoutError' }))
+  errors.set('b', Error('Enable Banking HTTP 422'))
+  errors.set('c', Error('Enable Banking HTTP 503'))
+  const start = Date.now()
+  await service.sync()
+  const restarted = banking(api, { data, save: async () => {} })
+  assert.equal(restarted.snapshot().links[0].nextSync, start + 900000)
+  calls.length = 0
+  errors.delete('a')
+  t.mock.timers.tick(899999)
+  await restarted.sync()
+  assert.deepEqual(calls, [])
+  t.mock.timers.tick(1)
+  await restarted.sync()
+  assert.deepEqual(calls, ['a', 'c'])
+  const link = restarted.snapshot().links[0]
+  assert.equal(link.nextSync, start + 8 * hour)
+  assert.equal(link.failedCount, 2)
+  assert.equal(link.accounts[0].diagnostics[0].mode, 'retry')
+  assert.equal(link.accounts[1].failure.status, 422)
+  t.mock.timers.tick(8 * hour)
+  await restarted.sync()
+  assert.equal(restarted.snapshot().links[0].nextSync, Date.now() + 8 * hour)
+})
+test('A never imported account can be excluded from all sync paths and restored', async (t) => {
+  const { data, api, errors, calls } = retryFixture(t)
+  let excluded = false
+  const service = banking(api, {
+    data,
+    isExcluded: (id) => excluded && id === 'b',
+    save: async () => {},
+  })
+  errors.set('b', Error('fetch failed'))
+  await service.sync()
+  excluded = true
+  calls.length = 0
+  assert.equal(service.snapshot().links[0].failedCount, 0)
+  assert.equal(service.snapshot().links[0].error, '')
+  await assert.rejects(service.backfill('b', '90d'), /not connected/)
+  t.mock.timers.tick(hour)
+  await service.sync()
+  await service.sync(true, true)
+  await service.sync(true)
+  assert.ok(!calls.includes('b'))
+  excluded = false
+  errors.clear()
+  await service.sync(true)
+  assert.ok(service.snapshot().accounts.some((a) => a.id === 'b'))
+})
+
+test('A provider maintenance window overrides the regular clock and manual retries', async (t) => {
+  const { service, calls, errors, data, api } = retryFixture(t)
+  errors.set('b', Object.assign(Error('Enable Banking HTTP 503'), { retryAfter: '36000' }))
+  await service.sync()
+  const restarted = banking(api, { data, save: async () => {} })
+  const link = restarted.snapshot().links[0]
+  assert.equal(link.nextSync, Date.now() + 10 * hour)
+  assert.equal(link.pausedUntil, link.nextSync)
+  calls.length = 0
+  t.mock.timers.tick(8 * hour)
+  await restarted.sync(true, true)
+  await restarted.sync()
+  await assert.rejects(restarted.backfill('b', '1y'), /503/)
+  assert.deepEqual(calls, ['d'])
+  t.mock.timers.tick(2 * hour)
+  errors.clear()
+  await restarted.sync()
+  assert.deepEqual(calls, ['d', 'a', 'b', 'c'])
 })
