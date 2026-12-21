@@ -6,7 +6,6 @@ const symbols = [
   [/sparkasse/i, 'Sparkasse'],
   [/^commerzbank/i, 'Commerzbank'],
   [/^deutsche bank/i, 'Deutsche Bank'],
-  [/^n26\b/i, 'N26'],
   [/^revolut\b/i, 'Revolut'],
   [/^bunq\b/i, 'bunq'],
   [/^wise\b/i, 'Wise'],

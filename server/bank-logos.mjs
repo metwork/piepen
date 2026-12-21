@@ -4,20 +4,28 @@ const retryDelay = 3600000
 const maxBytes = 200000
 const imageTypes = ['image/webp', 'image/png', 'image/jpeg']
 const cooperative = 'Volksbanken Raiffeisenbanken'
+// Raise this when the choice of logo or crop changes, so stored logos are fetched again.
+const format = 2
 
-// Most logos are wide wordmarks. Two common German ones contain a symbol that also works
-// in a small square, so only that part is requested.
+// Most logos are wide wordmarks. Some common German ones contain a symbol or letter that
+// also works in a small square, so only that part is requested.
 function source(bank) {
   if (bank.group?.name === cooperative && bank.group.logo)
     return [bank.group.logo, '-/crop/27%25x100%25/0%25,50%25/']
   if (/^ING\b/.test(bank.name)) return [bank.logo, '-/crop/36%25x100%25/100%25,50%25/']
+  // The "S" of the Sparda-Bank banner. The next letter follows closely on the right.
+  if (/^Sparda-Bank\b/.test(bank.name)) return [bank.logo, '-/crop/14%25x100%25/7%25,0%25/']
   return [bank.logo, '']
 }
 const keyOf = (link) => (link.country || '') + '|' + link.name
 
 // Downloads each bank's logo once and keeps it, so browsers never contact Enable Banking.
 export function bankLogos(api, db, transport = fetch) {
-  const stored = db.read('bankLogos', {})
+  const saved = db.read('bankLogos', {})
+  const current = saved.format === format
+  const stored = current ? saved.logos : saved
+  // Logos from an older format stay visible until their replacement arrives.
+  const stale = new Set(current ? [] : Object.keys(stored))
   const retry = new Map()
   let running = false
 
@@ -48,7 +56,7 @@ export function bankLogos(api, db, transport = fetch) {
       if (running) return
       const missing = new Map(
         links
-          .filter((l) => !Object.hasOwn(stored, keyOf(l)))
+          .filter((l) => !Object.hasOwn(stored, keyOf(l)) || stale.has(keyOf(l)))
           .filter((l) => !(retry.get(keyOf(l)) > Date.now()))
           .map((l) => [keyOf(l), l]),
       )
@@ -74,9 +82,13 @@ export function bankLogos(api, db, transport = fetch) {
               )
             const found = lists.get(country).filter((b) => b.name === link.name)
             const bank = found.find((b) => b.country === 'DE') || found[0]
-            if (!bank) continue
+            if (!bank) {
+              stale.delete(key)
+              continue
+            }
             stored[key] = await download(bank)
-            db.put('bankLogos', stored)
+            stale.delete(key)
+            db.put('bankLogos', { format, logos: stored })
           } catch (e) {
             logError('Bank logo unavailable', e, 'warn')
           }

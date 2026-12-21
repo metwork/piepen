@@ -20,6 +20,7 @@ function setup(t, respond) {
         { name: 'DKB', country: 'AT', logo: 'https://enablebanking.com/brands/AT/DKB/' },
         { name: 'DKB', country: 'DE', logo: brands + 'DKB/' },
         { name: 'ING', country: 'DE', logo: brands + 'ING/' },
+        { name: 'Sparda-Bank Berlin', country: 'DE', logo: brands + 'Sparda/' },
         {
           name: 'Volksbank Test',
           country: 'DE',
@@ -55,6 +56,18 @@ test('Bank logos are downloaded once and survive a restart', async (t) => {
   await open().refresh(links)
   assert.equal(downloads.length, 3)
   assert.equal(open().has(dkb), true)
+})
+test('Logos stored in an older format stay until their replacement arrives', async (t) => {
+  const { db, downloads, open } = setup(t)
+  const sparda = { name: 'Sparda-Bank Berlin', country: 'DE' }
+  db.put('bankLogos', { 'DE|Sparda-Bank Berlin': { type: 'image/png', data: 'b2xk' } })
+  const logos = open()
+  assert.equal(logos.get(sparda).bytes.toString(), 'old')
+  await logos.refresh([sparda])
+  assert.match(downloads[0], /\/Sparda\/-\/crop\//)
+  assert.equal(logos.get(sparda).bytes.toString(), 'image')
+  await open().refresh([sparda])
+  assert.equal(downloads.length, 1, 'the new format is kept after a restart')
 })
 test('Unusable logos are skipped and tried again after an hour', async (t) => {
   const { lists, downloads, open } = setup(
