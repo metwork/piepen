@@ -218,6 +218,7 @@ test('Overlapping subscriptions stay separate and non-overlapping switches use t
 import { bankNotice } from '../shared/contracts.mjs'
 import {
   duplicateContracts,
+  distinctBillingDays,
   decidePair,
   missingDebits,
   setPaymentExcluded,
@@ -241,6 +242,38 @@ function appleState() {
     )
   return s
 }
+test('Separate subscriptions keep their own names, categories and dates after a backfill', () => {
+  const s = appleState()
+  const [a, b] = duplicateContracts(s, paymentContracts(s, today))[0]
+  assert.equal(distinctBillingDays(a, b), true)
+  assert.equal(distinctBillingDays(a, a), false)
+  assert.equal(distinctBillingDays(a, { ...b, rows: b.rows.slice(0, 2) }), false)
+  const details = [
+    { title: 'Cloudspeicher', cat: 'Cloud-Dienste' },
+    { title: 'Budget-App', cat: 'Finanz-Apps' },
+  ]
+  const before = JSON.stringify(s)
+  assert.throws(() => decidePair(s, a, b, false, [details[0], { title: ' ' }]))
+  assert.equal(JSON.stringify(s), before)
+  decidePair(s, a, b, false, details)
+  const loaded = prepare(JSON.parse(JSON.stringify(s)))
+  loaded.rows.push(
+    row('PayPal Europe', -249, '08-07', 'Apple Services'),
+    row('PayPal Europe', -249, '08-21', 'Apple Services'),
+  )
+  const active = paymentContracts(loaded, today)
+  assert.equal(active.length, 2)
+  assert.deepEqual(duplicateContracts(loaded, active), [])
+  for (const [i, c] of [a, b].entries()) {
+    const found = active.find((item) => item.id === c.id)
+    assert.deepEqual(
+      [found.name, found.cat, found.next, found.amount],
+      [details[i].title, details[i].cat, c.next, -249],
+    )
+  }
+  assert.equal(available(loaded, today).fixed, 249)
+  assert.ok(loaded.rows.every((r) => r.name === 'PayPal Europe' && !r.cat))
+})
 test('Parallel Apple debits require a decision and separate schedules survive reload', () => {
   const s = appleState()
   const active = paymentContracts(s, today)

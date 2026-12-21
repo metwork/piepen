@@ -219,6 +219,29 @@ export function scheduledPayments(
     a.date.localeCompare(b.date),
   )
 }
+// Compare actual debits in common months, not the next date alone.
+export function distinctBillingDays(a, b) {
+  if (a.interval !== 1 || b.interval !== 1) return false
+  const recent = (c) => new Map(c.rows.slice(0, 6).map((r) => [r.date.slice(0, 7), r.date]))
+  const left = recent(a),
+    right = recent(b)
+  const months = [...left.keys()].filter((m) => right.has(m))
+  if (months.length < 3) return false
+  const stable = (dates) => {
+    const days = months.map((m) => Number(dates.get(m).slice(-2)))
+    return Math.max(...days) - Math.min(...days) <= 4
+  }
+  return (
+    stable(left) &&
+    stable(right) &&
+    months.every((m) => {
+      const gap = Math.abs(distance(left.get(m), right.get(m)))
+      const length = distance(m + '-01', month(m + '-01', 1))
+      return Math.min(gap, Math.abs(length) - gap) >= 7
+    })
+  )
+}
+
 // A pair is a review hint, never permission to discard a schedule.
 export function duplicateContracts(s, active) {
   const buckets = new Map(),
@@ -241,10 +264,22 @@ export function duplicateContracts(s, active) {
   return pairs
 }
 
-export function decidePair(s, keep, other, merge) {
+export function decidePair(s, keep, other, merge, details) {
   if (!duplicateContracts(s, [keep, other]).length || keep.id === other.id)
     throw Error('Bitte die Verträge erneut prüfen.')
   if (!merge) {
+    if (details) {
+      const pair = [keep, other]
+      const plans = pair.map((c, i) => {
+        const title = details[i]?.title?.trim()
+        if (!title || title.length > 200)
+          throw Error('Bitte für beide Verträge einen Namen mit höchstens 200 Zeichen angeben.')
+        return { ...s.plans[c.id], title, cat: details[i].cat || '' }
+      })
+      pair.forEach((c, i) => {
+        s.plans[c.id] = plans[i]
+      })
+    }
     s.separateContracts ??= []
     s.separateContracts.push([keep.id, other.id])
     return

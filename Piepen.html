@@ -2229,6 +2229,18 @@ form:has(.txSummary) > .primary {
   text-align: right;
 }
 
+.seriesDetails {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.seriesDetails small {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .seriesCompare {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3409,7 +3421,9 @@ var rules = {
   "KI-Abos": /anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai/i,
   Software: /github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
   "Hosting & Server": /hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com|namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
-  "Digitale Dienste": /alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|icloud|google one|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
+  "Cloud-Dienste": /\bicloud\b|google one/i,
+  "Finanz-Apps": /\bfinanzguru\b/i,
+  "Digitale Dienste": /alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
   Streaming: /spotify|netflix|disney\+|prime video|audible|tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
   Gaming: /driffle|steamgames|steampowered|steam purchase|nintendo|xbox|playstation|epic games|gog\.com|humble bundle|battle\.net|twitch/i,
   "Baumarkt & Einrichtung": /hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|jysk|mömax/i,
@@ -3587,7 +3601,7 @@ var families = {
   Drogerie: ["Körperpflege"],
   Einnahmen: ["Gehalt", "Erstattungen"],
   "Essen & Trinken": ["Lebensmittel", "Restaurants"],
-  Finanzen: ["Umbuchung", "Bankgebühren", "Bargeld", "Steuern & Abgaben"],
+  Finanzen: ["Finanz-Apps", "Umbuchung", "Bankgebühren", "Bargeld", "Steuern & Abgaben"],
   Freizeit: ["Streaming", "Gaming", "Veranstaltungen", "Reisen", "Bildung"],
   Gesundheit: [],
   Haustiere: [],
@@ -3598,6 +3612,7 @@ var families = {
     "KI-Abos",
     "Software",
     "Hosting & Server",
+    "Cloud-Dienste",
     "Digitale Dienste"
   ],
   Mobilität: [],
@@ -4617,6 +4632,22 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
     (a, b) => a.date.localeCompare(b.date)
   );
 }
+function distinctBillingDays(a, b) {
+  if (a.interval !== 1 || b.interval !== 1) return false;
+  const recent = (c) => new Map(c.rows.slice(0, 6).map((r) => [r.date.slice(0, 7), r.date]));
+  const left = recent(a), right = recent(b);
+  const months = [...left.keys()].filter((m) => right.has(m));
+  if (months.length < 3) return false;
+  const stable = (dates) => {
+    const days = months.map((m) => Number(dates.get(m).slice(-2)));
+    return Math.max(...days) - Math.min(...days) <= 4;
+  };
+  return stable(left) && stable(right) && months.every((m) => {
+    const gap = Math.abs(distance(left.get(m), right.get(m)));
+    const length = distance(m + "-01", month(m + "-01", 1));
+    return Math.min(gap, Math.abs(length) - gap) >= 7;
+  });
+}
 function duplicateContracts(s, active) {
   const buckets = /* @__PURE__ */ new Map(), pairs = [];
   for (const c of active) {
@@ -4634,10 +4665,22 @@ function duplicateContracts(s, active) {
   }
   return pairs;
 }
-function decidePair(s, keep, other, merge) {
+function decidePair(s, keep, other, merge, details) {
   if (!duplicateContracts(s, [keep, other]).length || keep.id === other.id)
     throw Error("Bitte die Verträge erneut prüfen.");
   if (!merge) {
+    if (details) {
+      const pair = [keep, other];
+      const plans = pair.map((c, i) => {
+        const title = details[i]?.title?.trim();
+        if (!title || title.length > 200)
+          throw Error("Bitte für beide Verträge einen Namen mit höchstens 200 Zeichen angeben.");
+        return { ...s.plans[c.id], title, cat: details[i].cat || "" };
+      });
+      pair.forEach((c, i) => {
+        s.plans[c.id] = plans[i];
+      });
+    }
     s.separateContracts ??= [];
     s.separateContracts.push([keep.id, other.id]);
     return;
@@ -6346,13 +6389,14 @@ function seriesLabel(c) {
   return esc(account(c.account).name) + " · " + periods[c.interval] + " · " + fullDate(c.next);
 }
 function alerts() {
-  const pairs = app.contractPairs.map(
-    ([a, b], i) => btn(
+  const pairRows = (parallel2) => app.contractPairs.map(
+    ([a, b], i) => distinctBillingDays(a, b) !== parallel2 ? "" : btn(
       "compare-" + i,
-      "<span><strong>" + esc(a.name) + "</strong><small>" + seriesLabel(a) + "</small><small>" + seriesLabel(b) + "</small></span><b>" + fmt(a.amount) + "</b>" + icon("right"),
+      "<span><strong>" + esc(a.name === b.name ? a.name : a.name + " / " + b.name) + "</strong><small>" + seriesLabel(a) + "</small><small>" + seriesLabel(b) + "</small></span><b>" + fmt(a.amount) + "</b>" + icon("right"),
       "row"
     )
   ).join("");
+  const pairs = pairRows(false), parallel = pairRows(true);
   const missed = app.missing.map(
     (c, i) => '<div class="reviewEntry">' + btn(
       "missed-" + i,
@@ -6360,7 +6404,7 @@ function alerts() {
       "row"
     ) + (!c.manual ? btn("rejectMissing-" + i, "Kein Vertrag", "link") : "") + "</div>"
   ).join("");
-  return (pairs ? "<section><h2>Mögliche Doppelverträge</h2><p>Gleicher Anbieter und Betrag. Vergleiche die Zahlungsreihen vor einer Änderung.</p>" + pairs + "</section>" : "") + (missed ? "<section><h2>Abbuchung ausgeblieben?</h2><p>Seit mindestens sieben Tagen fehlt eine passende Buchung. Prüfe den letzten Bankabruf und eine mögliche Kündigung.</p>" + missed + "</section>" : "");
+  return (pairs ? "<section><h2>Mögliche Doppelverträge</h2><p>Gleicher Anbieter und Betrag. Vergleiche die Zahlungsreihen vor einer Änderung.</p>" + pairs + "</section>" : "") + (parallel ? "<section><h2>Parallele Abos</h2><p>Die Abbuchungstage liegen seit mindestens drei gemeinsamen Monaten auseinander. Du kannst beide Verträge getrennt benennen und einordnen.</p>" + parallel + "</section>" : "") + (missed ? "<section><h2>Abbuchung ausgeblieben?</h2><p>Seit mindestens sieben Tagen fehlt eine passende Buchung. Prüfe den letzten Bankabruf und eine mögliche Kündigung.</p>" + missed + "</section>" : "");
 }
 function endDialog(c) {
   modal(
@@ -6397,15 +6441,15 @@ function compareDialog(index2) {
   const pair = app.contractPairs[index2];
   modal(
     "Verträge vergleichen",
-    "<p>" + esc(pair[0].name) + " · je " + fmt(pair[0].amount) + '</p><div class="seriesCompare">' + pair.map(
+    "<p>" + esc(pair[0].name === pair[1].name ? pair[0].name : pair.map((c) => c.name).join(" / ")) + " · je " + fmt(pair[0].amount) + '</p><div class="seriesCompare">' + pair.map(
       (c, i) => "<div><strong>Reihe " + (i + 1) + "</strong><small>" + esc(account(c.account).name) + " · " + periods[c.interval] + "</small><small>Nächster Termin<br>" + fullDate(c.next) + "</small>" + confidence(c, true) + "<b>" + c.rows.length + " Buchungen</b>" + c.rows.slice(0, 6).map((r) => "<small>" + fullDate(r.date) + "<br>" + fmt(r.amount) + "</small>").join("") + "</div>"
-    ).join("") + "</div><label>Zahlungsreihe" + pick(
+    ).join("") + "</div>" + (distinctBillingDays(...pair) ? "<p>Die regelmäßig versetzten Termine sprechen für zwei eigenständige Abos.</p>" : "") + btn("keepSeparate", "Beides eigenständige Verträge") + "<label>Zahlungsreihe" + pick(
       "chosen",
       Object.fromEntries(pair.map((c, i) => [i, "Reihe " + (i + 1) + " · " + fullDate(c.next)])),
       0
     ) + "</label><p>Beim Zusammenführen gilt nur der Terminplan der gewählten Reihe. „Vertrag beendet“ betrifft nur die gewählte Reihe. Alle Buchungen bleiben erhalten.</p>" + pair.map(
       (c, i) => c.manual ? "" : btn("rejectPair" + i, "Reihe " + (i + 1) + " · Kein Vertrag", "danger")
-    ).join("") + btn("keepSeparate", "Getrennte Verträge") + btn("finishPlan", "Vertrag beendet"),
+    ).join("") + btn("finishPlan", "Vertrag beendet"),
     (f) => {
       const i = +f.chosen;
       decidePair(app.data, pair[i], pair[1 - i], true);
@@ -6418,14 +6462,32 @@ function compareDialog(index2) {
   });
   $('[data-act="finishPlan"]').onclick = () => endDialog(pair[+$("#chosen").value]);
   $('[data-act="keepSeparate"]').onclick = () => {
-    decidePair(app.data, ...pair, false);
-    save("Als getrennte Verträge gespeichert");
+    modal(
+      "Eigenständige Verträge",
+      "<p>Die Namen und Kategorien gelten je Vertrag. Zahlungspartner, gebuchte Umsätze und Termine bleiben erhalten.</p>" + pair.map((c, i) => {
+        const plan = app.data.plans[c.id] || {};
+        return '<div class="seriesDetails"><strong>Reihe ' + (i + 1) + " · " + fmt(c.amount) + "</strong><small>" + esc(account(c.account).name) + " · Nächster Termin " + fullDate(c.next) + "</small>" + field("Vertragsname", "title" + i, c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0], "planCat" + i) + "</div>";
+      }).join("") + btn("backCompare", "Zurück zum Vergleich", "link"),
+      (f) => {
+        decidePair(
+          app.data,
+          ...pair,
+          false,
+          pair.map((c, i) => ({ title: f["title" + i], cat: f["planCat" + i] }))
+        );
+        return save("Als eigenständige Verträge gespeichert");
+      },
+      "Beide getrennt speichern"
+    );
+    $('[data-act="backCompare"]').onclick = () => compareDialog(index2);
   };
 }
 function contractPanel() {
   app.contractPairs = duplicateContracts(app.data, app.active);
   app.missing = missingDebits(app.data, app.today);
-  const warnings = app.contractPairs.length + app.missing.length;
+  const duplicates = app.contractPairs.filter((pair) => !distinctBillingDays(...pair)).length;
+  const parallelCount = app.contractPairs.length - duplicates;
+  const warnings = duplicates + app.missing.length;
   app.suggestions = irregular(app.data, app.today, app.active);
   const automatic = app.active.filter((c) => !c.manual);
   const pending = [
@@ -6434,7 +6496,7 @@ function contractPanel() {
     ...automatic
   ];
   if (app.page === "Prüfen")
-    return alerts() + "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (app.suggestions.length ? "<h3>Vorschläge · noch nicht eingeplant</h3>" + app.suggestions.map(reviewSuggestion).join("") : "") + (automatic.length ? "<h3>Automatisch erkannt · bereits berücksichtigt</h3>" + automatic.map(contractLine).join("") : "") + (!pending.length && !warnings ? "<p>Alle Verträge geprüft.</p>" : "") + "</section>";
+    return alerts() + "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (app.suggestions.length ? "<h3>Vorschläge · noch nicht eingeplant</h3>" + app.suggestions.map(reviewSuggestion).join("") : "") + (automatic.length ? "<h3>Automatisch erkannt · bereits berücksichtigt</h3>" + automatic.map(contractLine).join("") : "") + (!pending.length && !warnings && !parallelCount ? "<p>Alle Verträge geprüft.</p>" : "") + "</section>";
   if (app.page === "Kalender") {
     const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active);
     const days = /* @__PURE__ */ new Map();
@@ -6452,14 +6514,14 @@ function contractPanel() {
     '<span class="badge">' + icon(symbol) + "</span><span>" + title + "<small>" + hint + "</small></span>" + value + icon("right"),
     "row"
   );
-  const review2 = pending.length || warnings ? summaryRow(
+  const review2 = pending.length || warnings || parallelCount ? summaryRow(
     "Prüfen",
     "shield",
-    warnings ? warnings + (warnings === 1 ? " Hinweis prüfen" : " Hinweise prüfen") : pending.length + (pending.length === 1 ? " Vertrag" : " Verträge") + " zu prüfen",
+    warnings ? warnings + (warnings === 1 ? " Hinweis prüfen" : " Hinweise prüfen") : parallelCount ? "Parallele Abos prüfen" : pending.length + (pending.length === 1 ? " Vertrag" : " Verträge") + " zu prüfen",
     warnings ? [
-      app.contractPairs.length && "Mögliche Doppelverträge",
+      duplicates && "Mögliche Doppelverträge",
       app.missing.length && "Ausbleibende Abbuchungen"
-    ].filter(Boolean).join(" · ") : pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
+    ].filter(Boolean).join(" · ") : parallelCount ? "Namen und Kategorien zuordnen" : pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
   ) : "";
   const upcoming2 = scheduledPayments(app.data, app.today, day(app.today, 90), app.active).filter((c) => !c.excluded).map((c) => c.date);
   const calendar = upcoming2.length || app.active.some((c) => c.next) ? summaryRow(
@@ -6501,10 +6563,10 @@ function contractPanel() {
     app.contractOrder
   ) + pick("contractFilter", contractFilters, app.contractFilter) + "</div>" + (groups + archive || "<section>Keine passenden Verträge.</section>");
 }
-function contractCategory(cat, payment) {
+function contractCategory(cat, payment, id = "planCat") {
   const detected = payment && category(payment, app.data);
   const automatic = "Automatisch" + (detected ? " · " + labelText(detected) : "");
-  return "<label>Vertragskategorie" + categoryField("planCat", cat || "", automatic) + "</label>";
+  return "<label>Vertragskategorie" + categoryField(id, cat || "", automatic) + "</label>";
 }
 function endField(plan) {
   return field(

@@ -9,8 +9,10 @@ export const rules = {
     /github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
   'Hosting & Server':
     /hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com|namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
+  'Cloud-Dienste': /\bicloud\b|google one/i,
+  'Finanz-Apps': /\bfinanzguru\b/i,
   'Digitale Dienste':
-    /alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|icloud|google one|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
+    /alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
   Streaming:
     /spotify|netflix|disney\+|prime video|audible|tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
   Gaming:
@@ -232,7 +234,7 @@ export const families = {
   Drogerie: ['Körperpflege'],
   Einnahmen: ['Gehalt', 'Erstattungen'],
   'Essen & Trinken': ['Lebensmittel', 'Restaurants'],
-  Finanzen: ['Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben'],
+  Finanzen: ['Finanz-Apps', 'Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben'],
   Freizeit: ['Streaming', 'Gaming', 'Veranstaltungen', 'Reisen', 'Bildung'],
   Gesundheit: [],
   Haustiere: [],
@@ -243,6 +245,7 @@ export const families = {
     'KI-Abos',
     'Software',
     'Hosting & Server',
+    'Cloud-Dienste',
     'Digitale Dienste',
   ],
   Mobilität: [],
