@@ -290,7 +290,16 @@ function paymentPurpose(note) {
     : ''
 }
 
-function spendingChart(data, first) {
+// What a month's bar is made of, for example "2 Buchungen: 4,50 € + 4,50 € = 9,00 €".
+function monthDetail({ d, items, total }) {
+  const when = date(d, { month: 'long', year: 'numeric' })
+  if (!items.length) return when + ': keine Buchung'
+  if (items.length === 1) return when + ': 1 Buchung · ' + fmt(total)
+  const parts =
+    items.length <= 4 ? items.map((item) => fmt(-item.amount)).join(' + ') + ' = ' : 'zusammen '
+  return when + ': ' + items.length + ' Buchungen · ' + parts + fmt(total)
+}
+function spendingChart(data, first, selected) {
   const average = data.reduce((n, m) => n + m.total, 0) / (data.length - first)
   const max = Math.max(...data.map((m) => m.total))
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(max / 4)))
@@ -309,14 +318,17 @@ function spendingChart(data, first) {
       ' €</span></div>',
   ).join('')
   const columns = data
-    .map(({ d, total }) => {
-      const title = date(d, { month: 'long', year: 'numeric' }) + ' · ' + fmt(total)
+    .map((m, i) => {
+      const { d, total } = m
+      const detail = esc(monthDetail(m))
       return (
-        '<span title="' +
-        title +
+        '<span role="button" tabindex="0" aria-pressed="' +
+        (i === selected) +
         '" aria-label="' +
-        title +
-        '" role="img"><i style="height:' +
+        detail +
+        '" data-detail="' +
+        detail +
+        '"><i style="height:' +
         height(total) +
         '"></i><small>' +
         date(d, { month: 'short' }).slice(0, 1) +
@@ -326,13 +338,19 @@ function spendingChart(data, first) {
     })
     .join('')
   return (
-    '<div class="txBars">' +
+    '<div class="txBars' +
+    (selected >= 0 ? ' chosen' : '') +
+    '">' +
     grid +
     '<div class="txAverage" style="bottom:' +
     height(average) +
     '"></div>' +
     columns +
-    '</div><p>Ø ' +
+    '</div><p class="txMonth" aria-live="polite">' +
+    esc(
+      selected >= 0 ? monthDetail(data[selected]) : 'Tippe auf einen Monat für seine Buchungen.',
+    ) +
+    '</p><p>Ø ' +
     fmt(Math.round(average)) +
     ' pro Monat seit der ersten Ausgabe im Diagramm</p>'
   )
@@ -346,14 +364,17 @@ function merchantHistory(r) {
   const data = Array.from({ length: 12 }, (_, i) => {
     const d = month(app.today, i - 11, 1)
     const items = matches.filter((item) => item.date.startsWith(d.slice(0, 7)) && item.amount < 0)
-    return { d, total: -sum(items) }
+    return { d, items, total: -sum(items) }
   })
   const first = data.findIndex((m) => m.total)
-  const bars = first < 0 || app.hidden ? '' : spendingChart(data, first)
+  // The month of the opened booking is selected, so its bar explains itself.
+  const selected = data.findIndex((m) => m.items.includes(r))
+  const bars = first < 0 || app.hidden ? '' : spendingChart(data, first, selected)
   return (
     '<div class="merchantTrend"><b>' +
     esc(name) +
     '</b>' +
+    (bars ? '<small>Summe aller Ausgaben pro Monat</small>' : '') +
     bars +
     btn('merchantHistory', 'Alle Buchungen anzeigen (' + matches.length + ')', 'link') +
     '</div>'
@@ -509,6 +530,22 @@ function wireBookingDialog(r, { proposal, confirm }) {
   const transfer = $('input[name=transfer]')
   transfer.onchange = () => {
     if (!transfer.checked && $('#cat').value === special.transfer) $('#cat').value = ''
+  }
+  const bars = dialog.querySelector('.txBars')
+  const choose = (bar) => {
+    if (!bar?.dataset.detail) return
+    for (const other of bars.children)
+      if (other.dataset.detail) other.setAttribute('aria-pressed', other === bar)
+    bars.classList.add('chosen')
+    dialog.querySelector('.txMonth').textContent = bar.dataset.detail
+  }
+  if (bars) {
+    bars.onclick = (e) => choose(e.target.closest('[data-detail]'))
+    bars.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      choose(e.target.closest('[data-detail]'))
+    }
   }
   $('[data-act=merchantHistory]').onclick = () => {
     dialog.close()
