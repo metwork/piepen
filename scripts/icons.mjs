@@ -1,13 +1,36 @@
-// Collects bank icons from the banks' own websites and stores them as 96 px PNG files in
-// web/banks/. Run it by hand and review the result before committing: websites change.
-// Usage: node scripts/bank-icons.mjs [slug ...]
+// Collects icons from the websites of banks or merchants and stores them as 96 px PNG files
+// in web/banks/ or web/shops/. Run it by hand and review the result before committing:
+// websites change.
+// Usage: node scripts/icons.mjs banks|shops [slug ...]
 import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import sharp from 'sharp'
 import { banks } from '../web/bank-list.mjs'
+import { providers } from '../web/payment-providers.mjs'
+import { shopSlug } from '../shared/merchants.mjs'
+import { shopSites } from './shop-sites.mjs'
 
+const targets = {
+  banks: { list: banks, folder: 'banks', module: 'bank-files', name: 'bankFiles', noun: 'Banken' },
+  shops: {
+    list: [
+      ...Object.entries(shopSites).map(([name, site]) => ({ slug: shopSlug(name), name, site })),
+      ...providers,
+    ],
+    folder: 'shops',
+    module: 'shop-files',
+    name: 'shopFiles',
+    noun: 'Händlern und Zahlungsdiensten',
+  },
+}
+const [group_, ...only] = process.argv.slice(2)
+const target = targets[group_]
+if (!target) {
+  console.log('Aufruf: node scripts/icons.mjs banks|shops [Kürzel ...]')
+  process.exit(1)
+}
 const size = 96
 const minimum = 96
-const folder = new URL('../web/banks/', import.meta.url)
+const folder = new URL('../web/' + target.folder + '/', import.meta.url)
 const headers = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
@@ -97,12 +120,12 @@ async function render(bytes) {
   return { png, full, type, width: meta.width }
 }
 
-async function collect(bank) {
+async function collect(entry) {
   const seen = new Set()
   const found = []
-  const listed = (bank.icons || []).map((url) => ({ url, touch: true }))
+  const listed = (entry.icons || []).map((url) => ({ url, touch: true }))
   // A site that refuses automated requests can still serve its listed icons.
-  const declared = await candidates(bank.site).catch((e) => {
+  const declared = await candidates(entry.site).catch((e) => {
     if (!listed.length) throw e
     return []
   })
@@ -126,47 +149,61 @@ async function collect(bank) {
   return found.sort((a, b) => b.rank - a.rank)[0]
 }
 
-const only = process.argv.slice(2)
 mkdirSync(folder, { recursive: true })
+// Several merchants can share a website. Each website is fetched once.
+const bySite = new Map()
+for (const entry of target.list.filter((e) => !only.length || only.includes(e.slug)))
+  bySite.set(entry.site, [...(bySite.get(entry.site) || []), entry])
+const queue = [...bySite.values()]
 const results = {}
-const queue = banks.filter((b) => !only.length || only.includes(b.slug))
 await Promise.all(
-  Array.from({ length: 6 }, async () => {
-    for (let bank; (bank = queue.shift());) {
+  Array.from({ length: 8 }, async () => {
+    for (let group; (group = queue.shift());) {
+      const names = group.map((e) => e.name).join(', ')
       try {
-        const icon = await collect(bank)
+        const icon = await collect(group[0])
         if (icon) {
-          writeFileSync(new URL(bank.slug + '.png', folder), icon.png)
-          results[bank.slug] = icon.full ? 'full' : 'padded'
-          console.log('✓ ' + bank.name)
-        } else console.log('– ' + bank.name + ': kein ausreichend großes Icon gefunden')
+          for (const entry of group) {
+            writeFileSync(new URL(entry.slug + '.png', folder), icon.png)
+            results[entry.slug] = icon.full ? 'full' : 'padded'
+          }
+          console.log('✓ ' + names)
+        } else console.log('– ' + names + ': kein ausreichend großes Icon gefunden')
       } catch (e) {
         console.log(
-          '– ' + bank.name + ': Webseite nicht erreichbar (' + (e.cause?.code || e.name) + ')',
+          '– ' + names + ': Webseite nicht erreichbar (' + (e.cause?.code || e.name) + ')',
         )
       }
     }
   }),
 )
-// A partial run keeps the other banks as they are.
+// A partial run keeps the other entries as they are.
+const path = new URL('../web/' + target.module + '.mjs', import.meta.url)
 let files = results
 if (only.length) {
-  const { bankFiles } = await import('../web/bank-files.mjs?' + Date.now()).catch(() => ({
-    bankFiles: {},
-  }))
-  files = { ...bankFiles }
+  const old = await import(path.href + '?' + Date.now()).catch(() => ({}))
+  files = { ...old[target.name] }
   for (const slug of only) delete files[slug]
   Object.assign(files, results)
 }
 for (const name of readdirSync(folder))
   if (!Object.hasOwn(files, name.replace(/\.png$/, ''))) unlinkSync(new URL(name, folder))
 const sorted = Object.fromEntries(
-  banks.filter((b) => files[b.slug]).map((b) => [b.slug, files[b.slug]]),
+  target.list.filter((e) => files[e.slug]).map((e) => [e.slug, files[e.slug]]),
 )
 writeFileSync(
-  new URL('../web/bank-files.mjs', import.meta.url),
-  '// Generated by scripts/bank-icons.mjs. "full" icons fill their tile.\nexport const bankFiles = ' +
+  path,
+  '// Generated by scripts/icons.mjs. "full" icons fill their tile.\nexport const ' +
+    target.name +
+    ' = ' +
     JSON.stringify(sorted, null, 1) +
     '\n',
 )
-console.log(Object.keys(sorted).length + ' von ' + banks.length + ' Banken haben ein Icon.')
+console.log(
+  Object.keys(sorted).length +
+    ' von ' +
+    target.list.length +
+    ' ' +
+    target.noun +
+    ' haben ein Icon.',
+)

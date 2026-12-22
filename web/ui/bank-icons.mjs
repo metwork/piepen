@@ -9,7 +9,7 @@ export function bankBadge(link) {
   if (!slug || !Object.hasOwn(bankFiles, slug))
     return '<span class="badge" aria-hidden="true">' + icon('bank') + '</span>'
   return (
-    '<span class="logo bankLogo ' +
+    '<span class="logo imageLogo ' +
     bankFiles[slug] +
     '" aria-hidden="true"><img src="/banks/' +
     slug +

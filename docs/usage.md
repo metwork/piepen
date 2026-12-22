@@ -39,6 +39,8 @@ The local SVG paths and brand colors in `web/logos.mjs` come from [Simple Icons 
 
 Bank accounts and connections show an icon too. The icons ship with Piepen in `web/banks/`, so displaying them makes no third-party requests. `web/bank-list.mjs` maps bank names to icons. Banks without an icon show a general bank symbol. `npm run bank-icons` collects the icons again from the banks' own websites, the app icon or favicon each site declares, and stores them as 96 px PNG files; pass slugs to refresh only some banks. Review the result before committing, because websites change. Bank names, logos and icons are trademarks of their respective owners and are shown only to identify the bank.
 
+Merchants without a Simple Icons logo and common payment services such as PayPal, Klarna or SumUp use icons from `web/shops/` in the same way. `scripts/shop-sites.mjs` lists the merchants' websites and `web/payment-providers.mjs` the payment services. `npm run shop-icons` collects these icons again. A booking shows the merchant's icon first, then that of a payment service named in it, then initials. Names, logos and icons are trademarks of their respective owners and are shown only to identify the merchant.
+
 ## Local category learning
 
 Open **Einstellungen → Intelligente Kategorisierung** to enable or disable the model, check training status, start a run or review unresolved transactions. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections and unconfirmed predictions are excluded. Existing merchant rules also supply labels.

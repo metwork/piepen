@@ -1,5 +1,5 @@
 // German banks with their own icon in web/banks/. Earlier entries win, so specific names
-// come before patterns that would also match them. scripts/bank-icons.mjs collects the icons
+// come before patterns that would also match them. scripts/icons.mjs collects the icons
 // from each site. Some sites refuse automated requests or load their icons by script; their
 // icon addresses, as a browser sees them, are listed in "icons". A bank without a usable icon
 // shows the general bank symbol.

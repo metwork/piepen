@@ -1,5 +1,7 @@
 import { changeLabel, families, labelNames, parentOf, rules } from '../../shared/engine.mjs'
 import { brandLogos } from '../logos.mjs'
+import { providerSlug } from '../payment-providers.mjs'
+import { shopFiles } from '../shop-files.mjs'
 import {
   changeShop,
   findShop,
@@ -7,6 +9,7 @@ import {
   paymentTitle,
   removeShop,
   shopIndex,
+  shopSlug,
 } from '../../shared/merchants.mjs'
 import { categoryField } from './category-picker.mjs'
 import { $, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './dom.mjs'
@@ -29,6 +32,18 @@ export function shopBadge(name, brand) {
       '"/></svg></span>'
     )
   }
+  // Icons from web/shops/: the merchant's own, else that of a payment service in the name.
+  const slug = [brand && shopSlug(brand), providerSlug(name)].find(
+    (s) => s && Object.hasOwn(shopFiles, s),
+  )
+  if (slug)
+    return (
+      '<span class="logo imageLogo ' +
+      shopFiles[slug] +
+      '" aria-hidden="true"><img src="/shops/' +
+      slug +
+      '.png" alt=""></span>'
+    )
   const letters = name
     .trim()
     .split(/\s+/)

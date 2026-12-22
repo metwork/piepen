@@ -510,6 +510,21 @@ time {
   flex-shrink: 0;
   box-shadow: inset 0 0 0 1px #0000000c;
 }
+/* Bank and merchant icons are made for light backgrounds, also in dark mode. */
+.imageLogo {
+  background: #fff;
+  padding: 4px;
+}
+.imageLogo.full {
+  padding: 0;
+  overflow: hidden;
+}
+.imageLogo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .rewe {
   font-size: 10px;
   letter-spacing: -0.5px;
@@ -2854,21 +2869,6 @@ label .catPick > button {
   height: 36px;
   border-radius: 10px;
 }
-/* Bank icons are made for light backgrounds, also in dark mode. */
-.bankLogo {
-  background: #fff;
-  padding: 4px;
-}
-.bankLogo.full {
-  padding: 0;
-  overflow: hidden;
-}
-.bankLogo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
 .accountEntry .acct small {
   color: var(--accent);
 }
@@ -3443,6 +3443,7 @@ var merchantCodes = new Map(
 function mccCategory(code) {
   return merchantCodes.get(String(code));
 }
+var shopSlug = (name) => normalizeShop(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 function paymentTitle(name) {
   const stripped = name.replace(/^(?:(?:visa|mastercard)\s+)?(?:sumup|paypal|stripe)\s*\*+\s*/i, "").trim();
   if (!stripped || stripped === name) return name;
@@ -5411,7 +5412,7 @@ function bankBadge(link) {
   const slug = bankSlug(link.name);
   if (!slug || !Object.hasOwn(bankFiles, slug))
     return '<span class="badge" aria-hidden="true">' + icon("bank") + "</span>";
-  return '<span class="logo bankLogo ' + bankFiles[slug] + '" aria-hidden="true"><img src="/banks/' + slug + '.png" alt=""></span>';
+  return '<span class="logo imageLogo ' + bankFiles[slug] + '" aria-hidden="true"><img src="/banks/' + slug + '.png" alt=""></span>';
 }
 function accountBadge(id) {
   const link = app.links.find((l) => l.accounts?.some((a) => a.id === id));
@@ -6391,6 +6392,393 @@ var brandLogos = {
   ]
 };
 
+// web/payment-providers.mjs
+var providers = [
+  {
+    slug: "paypal",
+    name: "PayPal",
+    site: "www.paypal.com/de/home",
+    icons: ["https://www.paypalobjects.com/marketing/web/icons/monogram/pp258.png"],
+    match: /paypal/i
+  },
+  {
+    slug: "klarna",
+    name: "Klarna",
+    site: "www.klarna.com/de/",
+    match: /klarna|sofort\s*(gmbh|ag|ueberweisung|überweisung)/i
+  },
+  { slug: "stripe", name: "Stripe", site: "stripe.com/de", match: /\bstripe\b/i },
+  { slug: "sumup", name: "SumUp", site: "www.sumup.com/de-de/", match: /\bsumup\b/i },
+  { slug: "adyen", name: "Adyen", site: "www.adyen.com", match: /\badyen\b/i },
+  { slug: "mollie", name: "Mollie", site: "www.mollie.com/de", match: /\bmollie\b/i },
+  { slug: "unzer", name: "Unzer", site: "www.unzer.com/de/", match: /\bunzer\b|heidelpay/i },
+  { slug: "payone", name: "PAYONE", site: "www.payone.com/DE-de", match: /\bpayone\b/i },
+  { slug: "ratepay", name: "Ratepay", site: "www.ratepay.com", match: /\bratepay\b/i },
+  {
+    slug: "amazon-pay",
+    name: "Amazon Pay",
+    site: "pay.amazon.de",
+    match: /amazon\s*pay(ments)?\b/i
+  },
+  {
+    slug: "google-pay",
+    name: "Google Pay",
+    site: "pay.google.com",
+    match: /google\s*pay(ment)?\b/i
+  },
+  {
+    slug: "apple-pay",
+    name: "Apple Pay",
+    site: "www.apple.com/de/apple-pay/",
+    match: /apple\s*pay\b/i
+  },
+  { slug: "computop", name: "Computop", site: "www.computop.com", match: /\bcomputop\b/i },
+  {
+    slug: "worldline",
+    name: "Worldline",
+    site: "worldline.com",
+    match: /\bworldline\b|\bsix payment/i
+  },
+  { slug: "nexi", name: "Nexi", site: "www.nexi.de", match: /\bnexi\b|concardis|\bnets\b/i },
+  { slug: "wero", name: "Wero", site: "wero-wallet.eu", match: /\bwero\b/i },
+  { slug: "payu", name: "PayU", site: "corporate.payu.com", match: /\bpayu\b/i },
+  { slug: "paysafe", name: "Paysafecard", site: "www.paysafecard.com/de", match: /paysafe/i },
+  { slug: "skrill", name: "Skrill", site: "www.skrill.com", match: /\bskrill\b/i }
+];
+var providerSlug = (name) => providers.find((p) => p.match.test(name))?.slug;
+
+// web/shop-files.mjs
+var shopFiles = {
+  "aldi-sued": "full",
+  "aldi": "full",
+  "norma": "full",
+  "tegut": "full",
+  "globus-markthalle": "padded",
+  "denns-biomarkt": "padded",
+  "alnatura": "padded",
+  "bio-company": "full",
+  "famila": "padded",
+  "hit-markt": "full",
+  "combi-markt": "padded",
+  "konsum-dresden": "padded",
+  "knuspr": "padded",
+  "flaschenpost": "padded",
+  "getraenke-hoffmann": "full",
+  "fristo": "padded",
+  "kamps": "full",
+  "backwerk": "full",
+  "ditsch": "full",
+  "backfactory": "padded",
+  "baeckerei-ihle": "full",
+  "steinecke": "full",
+  "zeit-fuer-brot": "full",
+  "vollcorner": "full",
+  "hit-handelsgruppe": "full",
+  "marley-spoon": "full",
+  "koro": "padded",
+  "costa-coffee": "full",
+  "espresso-house": "padded",
+  "vapiano": "full",
+  "hans-im-glueck": "padded",
+  "peter-pane": "full",
+  "five-guys": "full",
+  "dean-and-david": "padded",
+  "dominos-pizza": "padded",
+  "pizza-hut": "full",
+  "call-a-pizza": "full",
+  "enchilada": "padded",
+  "extrablatt": "full",
+  "block-house": "full",
+  "maredo": "padded",
+  "the-ash": "padded",
+  "hard-rock-cafe": "full",
+  "wienerwald": "full",
+  "kochloeffel": "full",
+  "wonderwaffel": "padded",
+  "jim-block": "full",
+  "frittenwerk": "full",
+  "wolt": "full",
+  "mundfein": "full",
+  "smashburger": "full",
+  "chipotle": "padded",
+  "pret-a-manger": "full",
+  "sushi-circle": "padded",
+  "cotidiano": "padded",
+  "cafe-del-sol": "full",
+  "aposto": "padded",
+  "disney-plus": "full",
+  "apple-tv-plus": "full",
+  "deezer": "padded",
+  "wow-tv": "padded",
+  "rtl-plus": "full",
+  "joyn": "full",
+  "qobuz": "full",
+  "waipu-tv": "full",
+  "zattoo": "padded",
+  "magentatv": "full",
+  "hbo-max": "full",
+  "discovery-plus": "full",
+  "britbox": "full",
+  "skoobe": "full",
+  "podimo": "full",
+  "bookbeat": "full",
+  "storytel": "padded",
+  "mistral-ai": "padded",
+  "cursor": "full",
+  "github-copilot": "full",
+  "runway-ai": "full",
+  "stable-diffusion": "padded",
+  "suno-ai": "padded",
+  "krea-ai": "full",
+  "lovable-dev": "padded",
+  "jasper-ai": "full",
+  "stability-ai": "padded",
+  "obsidian-md": "full",
+  "proton-pass": "padded",
+  "eset": "full",
+  "nortonlifelock": "full",
+  "microsoft-store": "padded",
+  "parallels": "padded",
+  "winrar": "full",
+  "ableton": "full",
+  "procreate": "full",
+  "linode": "full",
+  "render-com": "padded",
+  "all-inkl": "padded",
+  "uberspace": "full",
+  "dogado": "full",
+  "webgo": "full",
+  "bunny-net": "padded",
+  "railway-app": "full",
+  "united-domains": "full",
+  "domainfactory": "full",
+  "internetx": "padded",
+  "gandi-net": "padded",
+  "domain-offensive": "padded",
+  "dynadot": "full",
+  "apple-services": "full",
+  "cyberghost": "full",
+  "real-debrid": "full",
+  "brave-com": "padded",
+  "mega-nz": "padded",
+  "infuse": "full",
+  "mvv": "padded",
+  "mvg": "full",
+  "vbb": "full",
+  "hvv": "full",
+  "hamburger-hochbahn": "full",
+  "vvs": "full",
+  "vrr": "padded",
+  "rmv": "full",
+  "flixbus": "full",
+  "flixtrain": "full",
+  "oebb": "full",
+  "sbb": "full",
+  "eurostar": "full",
+  "bolt-eu": "full",
+  "nextbike": "padded",
+  "lime-bike": "padded",
+  "tier-mobility": "full",
+  "voi-technology": "full",
+  "sixt": "full",
+  "hertz": "full",
+  "miles-mobility": "full",
+  "share-now": "full",
+  "cambio-carsharing": "full",
+  "esso": "padded",
+  "jet-tankstelle": "full",
+  "avia": "full",
+  "agip": "full",
+  "omv": "padded",
+  "westfalen-tankstelle": "padded",
+  "hem-tankstelle": "full",
+  "star-tankstelle": "full",
+  "enbw-mobility-plus": "full",
+  "ionity": "full",
+  "easypark": "full",
+  "parkster": "full",
+  "apcoa": "padded",
+  "contipark": "full",
+  "atu-auto": "full",
+  "carglass": "padded",
+  "tuev-nord": "full",
+  "dekra": "full",
+  "adac": "full",
+  "otto-de": "full",
+  "about-you": "full",
+  "asos": "padded",
+  "c-and-a": "padded",
+  "new-yorker": "full",
+  "deichmann": "full",
+  "snipes": "full",
+  "intersport": "padded",
+  "sportscheck": "full",
+  "notebooksbilliger": "full",
+  "alternate": "full",
+  "coolblue": "full",
+  "samsung-electronics": "full",
+  "shein": "full",
+  "kleinanzeigen-de": "full",
+  "tchibo": "full",
+  "woolworth": "full",
+  "tedi": "padded",
+  "action-deutschland": "full",
+  "kik-textilien": "full",
+  "ernstings-family": "full",
+  "bonprix": "padded",
+  "breuninger": "padded",
+  "mueller-handels": "padded",
+  "levis": "padded",
+  "engelbert-strauss": "full",
+  "bergfreunde": "full",
+  "douglas": "full",
+  "fielmann": "full",
+  "mister-spex": "full",
+  "mueller-drogerie": "padded",
+  "smyths-toys": "full",
+  "rituals": "full",
+  "deutsche-telekom": "full",
+  "congstar": "full",
+  "sim-de": "padded",
+  "winsim": "full",
+  "simon-mobile": "full",
+  "otelo": "full",
+  "klarmobil": "padded",
+  "lebara": "full",
+  "lycamobile": "padded",
+  "fraenk": "full",
+  "deutsche-glasfaser": "padded",
+  "netcologne": "padded",
+  "m-net": "full",
+  "obi": "full",
+  "hagebau": "full",
+  "globus-baumarkt": "padded",
+  "jysk": "padded",
+  "roller-moebel": "full",
+  "moebel-kraft": "full",
+  "hoeffner": "full",
+  "westwing": "full",
+  "home24": "full",
+  "dehner": "full",
+  "vattenfall": "full",
+  "enbw": "full",
+  "tibber": "full",
+  "eprimo": "padded",
+  "lichtblick": "padded",
+  "naturstrom": "padded",
+  "buergerwerke": "padded",
+  "yello-strom": "padded",
+  "green-planet-energy": "full",
+  "mainova": "full",
+  "rheinenergie": "padded",
+  "stadtwerke-muenchen": "full",
+  "xbox": "padded",
+  "minecraft": "full",
+  "driffle": "padded",
+  "mcfit": "padded",
+  "fitx": "full",
+  "clever-fit": "padded",
+  "fitness-first": "full",
+  "urban-sports-club": "padded",
+  "wellpass": "full",
+  "fitseveneleven": "full",
+  "cinemaxx": "full",
+  "cinestar": "padded",
+  "uci-kino": "padded",
+  "kinopolis": "full",
+  "phantasialand": "full",
+  "legoland": "padded",
+  "therme-erding": "full",
+  "freeletics": "full",
+  "booking-com": "full",
+  "hrs-de": "padded",
+  "tui-deutschland": "full",
+  "condor-flugdienst": "full",
+  "motel-one": "full",
+  "premier-inn": "full",
+  "accor": "padded",
+  "ibis-hotel": "padded",
+  "aida-cruises": "padded",
+  "mein-schiff": "full",
+  "shop-apotheke": "full",
+  "docmorris": "padded",
+  "medpex": "padded",
+  "aponeo": "full",
+  "redcare-pharmacy": "padded",
+  "doctolib": "full",
+  "apollo-optik": "full",
+  "fressnapf": "full",
+  "zooplus": "full",
+  "das-futterhaus": "full",
+  "zooroyal": "full",
+  "futterfreund": "padded",
+  "babbel": "padded",
+  "masterclass": "full",
+  "busuu": "full",
+  "eventim": "full",
+  "reservix": "full",
+  "ticket-io": "full",
+  "dice-fm": "full",
+  "huk-coburg": "padded",
+  "ergo-versicherung": "full",
+  "generali": "full",
+  "debeka": "full",
+  "devk": "full",
+  "r-plus-v-versicherung": "padded",
+  "signal-iduna": "full",
+  "hansemerkur": "full",
+  "wuerttembergische-versicherung": "full",
+  "getsafe": "full",
+  "scalable-capital": "full",
+  "robinhood": "full",
+  "flatex": "full",
+  "smartbroker": "full",
+  "finanzen-net-zero": "full",
+  "interactive-brokers": "full",
+  "etoro": "full",
+  "growney": "full",
+  "quirion": "padded",
+  "bitpanda": "full",
+  "coinbase": "padded",
+  "kraken-com": "full",
+  "pro-asyl": "full",
+  "unicef": "padded",
+  "wwf": "full",
+  "greenpeace": "full",
+  "nabu": "full",
+  "sos-kinderdorf": "full",
+  "brot-fuer-die-welt": "padded",
+  "welthungerhilfe": "full",
+  "aktion-deutschland-hilft": "full",
+  "plan-international": "full",
+  "save-the-children": "full",
+  "betterplace": "padded",
+  "gofundme": "full",
+  "campact": "full",
+  "sea-watch": "padded",
+  "wikimedia": "padded",
+  "cdu": "full",
+  "csu": "full",
+  "fdp": "full",
+  "buendnis-90": "padded",
+  "die-linke-landesverband": "full",
+  "buendnis-sahra-wagenknecht": "full",
+  "paypal": "padded",
+  "klarna": "full",
+  "stripe": "full",
+  "sumup": "full",
+  "adyen": "full",
+  "mollie": "full",
+  "payone": "padded",
+  "ratepay": "padded",
+  "apple-pay": "full",
+  "worldline": "padded",
+  "wero": "full",
+  "payu": "full",
+  "paysafe": "full",
+  "skrill": "full"
+};
+
 // web/ui/category-picker.mjs
 var dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
 var byName = (a, b) => a.localeCompare(b, "de");
@@ -6476,6 +6864,11 @@ function shopBadge(name, brand) {
     const bg = 0.299 * r + 0.587 * g + 0.114 * b > 170 ? "#172e30" : "#fff";
     return '<span class="logo shopLogo" aria-hidden="true" style="background:' + bg + '"><svg viewBox="0 0 24 24" fill="#' + hex + '"><path d="' + path + '"/></svg></span>';
   }
+  const slug = [brand && shopSlug(brand), providerSlug(name)].find(
+    (s) => s && Object.hasOwn(shopFiles, s)
+  );
+  if (slug)
+    return '<span class="logo imageLogo ' + shopFiles[slug] + '" aria-hidden="true"><img src="/shops/' + slug + '.png" alt=""></span>';
   const letters = name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
   return '<span class="logo initials" aria-hidden="true">' + esc(letters || "?") + "</span>";
 }

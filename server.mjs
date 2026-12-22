@@ -14,6 +14,7 @@ for (const [prefix, folder] of [
   ['/ui/', 'web/ui/'],
   ['/styles/', 'web/styles/'],
   ['/banks/', 'web/banks/'],
+  ['/shops/', 'web/shops/'],
   ['/shared/', 'shared/'],
 ])
   for (const entry of readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }))

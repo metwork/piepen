@@ -14,7 +14,8 @@
     "build": "node scripts/build.mjs",
     "format": "prettier --write \"**/*.{mjs,js,css}\"",
     "format:check": "prettier --check \"**/*.{mjs,js,css}\"",
-    "bank-icons": "node scripts/bank-icons.mjs"
+    "bank-icons": "node scripts/icons.mjs banks",
+    "shop-icons": "node scripts/icons.mjs shops"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

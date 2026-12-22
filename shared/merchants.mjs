@@ -179,6 +179,12 @@ export function mccCategory(code) {
   return merchantCodes.get(String(code))
 }
 
+// File name of a merchant icon in web/shops/.
+export const shopSlug = (name) =>
+  normalizeShop(name)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
 export function paymentTitle(name) {
   const stripped = name
     .replace(/^(?:(?:visa|mastercard)\s+)?(?:sumup|paypal|stripe)\s*\*+\s*/i, '')
