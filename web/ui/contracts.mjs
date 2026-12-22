@@ -35,13 +35,13 @@ function confidence(c, detail = false) {
   const { level, reason } = recognitionInfo(c)
   return (
     '<small class="confidence">' +
-    (c.manual ? '' : 'Erkennungssicherheit · ') +
+    (c.manual ? '' : 'Erkennungssicherheit: ') +
     '<strong class="confidenceLevel" data-level="' +
     level +
     '">' +
     level +
     '</strong>' +
-    (detail ? ' · ' + esc(reason) : '') +
+    (detail ? '<br>' + esc(reason) : '') +
     '</small>'
   )
 }
@@ -618,6 +618,30 @@ export function manualForm(c) {
       )
 }
 
+// Every payment of the contract, newest first. Each one opens the booking.
+function contractPayments(c) {
+  const accounts = c.rows.some((r) => r.account !== c.account)
+  return (
+    '<div class="contractPayments">' +
+    c.rows
+      .map((r) =>
+        btn(
+          'edit-' + app.data.rows.indexOf(r),
+          '<span>' +
+            date(r.date, { dateStyle: 'medium' }) +
+            (accounts ? '<small>' + esc(account(r.account).name) + '</small>' : '') +
+            '</span><b>' +
+            fmt(r.amount) +
+            '</b>' +
+            icon('right'),
+          'row',
+        ),
+      )
+      .join('') +
+    '</div>'
+  )
+}
+
 export function planForm(c) {
   const plan = app.data.plans[c.id] || {}
   if (plan.source) return manualForm(c)
@@ -636,20 +660,7 @@ export function planForm(c) {
       ' · ' +
       c.rows.length +
       ' Buchungen</p>' +
-      c.rows
-        .slice(0, 4)
-        .map(
-          (r) =>
-            '<div class="flex">' +
-            date(r.date, { dateStyle: 'medium' }) +
-            (c.rows.some((item) => item.account !== c.account)
-              ? ' · ' + esc(account(r.account).name)
-              : '') +
-            '<b>' +
-            fmt(r.amount) +
-            '</b></div>',
-        )
-        .join('') +
+      contractPayments(c) +
       field('Anzeigename', 'title', c.name, 'required maxlength="200"') +
       contractCategory(plan.cat, c.rows[0]) +
       '<label>Intervall' +
@@ -669,8 +680,7 @@ export function planForm(c) {
       ) +
       endField(plan) +
       '<p>Änderungen gelten für die Planung. Gebuchte Umsätze bleiben unverändert.</p>' +
-      btn('rejectPlan', 'Kein Vertrag', 'danger') +
-      btn('showRow', 'Letzte Buchung bearbeiten'),
+      btn('rejectPlan', 'Kein Vertrag', 'danger'),
     (f) => {
       const amount = f.planned ? Math.abs(cents(f.planned)) : 0
       if (f.planned && !amount)
@@ -686,8 +696,6 @@ export function planForm(c) {
       app.data.cycles[c.id] = +f.interval
       save('Vertrag gespeichert')
     },
-    c.manual ? 'Speichern' : 'Speichern und bestätigen',
   )
   $('[data-act="rejectPlan"]').onclick = () => rejectContract(c)
-  $('[data-act="showRow"]').onclick = () => edit(app.data.rows.indexOf(c.rows[0]))
 }

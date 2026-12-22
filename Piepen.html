@@ -2340,6 +2340,41 @@ form:has(.txSummary) > .primary {
 .confidenceLevel[data-level='Bestätigt'] {
   color: var(--mark-low);
 }
+.contractPayments {
+  max-height: 232px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 0 14px;
+  border-top: 1px solid var(--line);
+}
+.contractPayments .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-weight: 400;
+}
+.contractPayments .row span {
+  flex: 1;
+  text-align: left;
+}
+.contractPayments .row small {
+  display: block;
+  color: var(--dim);
+}
+.contractPayments .row svg {
+  width: 16px;
+  flex: none;
+  color: var(--accent);
+}
 
 /* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
 /* The dark theme stays neutral. Green only marks links, main buttons and income. */
@@ -6800,7 +6835,7 @@ var periods = {
 };
 function confidence(c, detail = false) {
   const { level, reason } = recognitionInfo(c);
-  return '<small class="confidence">' + (c.manual ? "" : "Erkennungssicherheit · ") + '<strong class="confidenceLevel" data-level="' + level + '">' + level + "</strong>" + (detail ? " · " + esc(reason) : "") + "</small>";
+  return '<small class="confidence">' + (c.manual ? "" : "Erkennungssicherheit: ") + '<strong class="confidenceLevel" data-level="' + level + '">' + level + "</strong>" + (detail ? "<br>" + esc(reason) : "") + "</small>";
 }
 function rejectContract(c) {
   if (!c || app.data.plans[c.id]?.source) return;
@@ -7073,14 +7108,22 @@ function manualForm(c) {
       "Löschen"
     );
 }
+function contractPayments(c) {
+  const accounts = c.rows.some((r) => r.account !== c.account);
+  return '<div class="contractPayments">' + c.rows.map(
+    (r) => btn(
+      "edit-" + app.data.rows.indexOf(r),
+      "<span>" + date(r.date, { dateStyle: "medium" }) + (accounts ? "<small>" + esc(account(r.account).name) + "</small>" : "") + "</span><b>" + fmt(r.amount) + "</b>" + icon("right"),
+      "row"
+    )
+  ).join("") + "</div>";
+}
 function planForm(c) {
   const plan = app.data.plans[c.id] || {};
   if (plan.source) return manualForm(c);
   modal(
     c.uncertain ? "Vertrag prüfen" : "Vertrag bearbeiten",
-    confidence(c, true) + (c.uncertain ? "<p>Erst nach Bestätigung eingeplant.</p>" : "") + (c.recognition ? "<p>" + esc(c.recognition) + "</p>" : "") + (c.possibleOwner ? "<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>" : "") + "<p>" + esc(c.rows[0].name) + " · " + esc(account(c.account).name) + " · " + c.rows.length + " Buchungen</p>" + c.rows.slice(0, 4).map(
-      (r) => '<div class="flex">' + date(r.date, { dateStyle: "medium" }) + (c.rows.some((item) => item.account !== c.account) ? " · " + esc(account(r.account).name) : "") + "<b>" + fmt(r.amount) + "</b></div>"
-    ).join("") + field("Anzeigename", "title", c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0]) + "<label>Intervall" + pick("interval", periods, c.interval) + "</label>" + field(
+    confidence(c, true) + (c.uncertain ? "<p>Erst nach Bestätigung eingeplant.</p>" : "") + (c.recognition ? "<p>" + esc(c.recognition) + "</p>" : "") + (c.possibleOwner ? "<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>" : "") + "<p>" + esc(c.rows[0].name) + " · " + esc(account(c.account).name) + " · " + c.rows.length + " Buchungen</p>" + contractPayments(c) + field("Anzeigename", "title", c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0]) + "<label>Intervall" + pick("interval", periods, c.interval) + "</label>" + field(
       "Tag im Monat (leer = automatisch)",
       "dom",
       plan.dom || "",
@@ -7090,7 +7133,7 @@ function planForm(c) {
       "planned",
       plan.amount ? (plan.amount / 100).toFixed(2).replace(".", ",") : "",
       'inputmode="decimal"'
-    ) + endField(plan) + "<p>Änderungen gelten für die Planung. Gebuchte Umsätze bleiben unverändert.</p>" + btn("rejectPlan", "Kein Vertrag", "danger") + btn("showRow", "Letzte Buchung bearbeiten"),
+    ) + endField(plan) + "<p>Änderungen gelten für die Planung. Gebuchte Umsätze bleiben unverändert.</p>" + btn("rejectPlan", "Kein Vertrag", "danger"),
     (f) => {
       const amount = f.planned ? Math.abs(cents(f.planned)) : 0;
       if (f.planned && !amount)
@@ -7105,11 +7148,9 @@ function planForm(c) {
       };
       app.data.cycles[c.id] = +f.interval;
       save("Vertrag gespeichert");
-    },
-    c.manual ? "Speichern" : "Speichern und bestätigen"
+    }
   );
   $('[data-act="rejectPlan"]').onclick = () => rejectContract(c);
-  $('[data-act="showRow"]').onclick = () => edit(app.data.rows.indexOf(c.rows[0]));
 }
 
 // web/ui/transactions.mjs
