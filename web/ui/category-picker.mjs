@@ -19,8 +19,14 @@ function fieldContent(value, empty) {
 }
 
 // A form field that opens the category picker. The hidden input carries the value and
-// dispatches "change" like a select. "empty" names the choice without a category.
-export function categoryField(id, value, empty, { transfer = false, filter = false } = {}) {
+// dispatches "change" like a select. "empty" names the choice without a category. "auto"
+// is the category that applies without a choice; the picker highlights it in the list.
+export function categoryField(
+  id,
+  value,
+  empty,
+  { transfer = false, filter = false, auto = '' } = {},
+) {
   return (
     '<span class="pick catPick"><input type="hidden" id="' +
     id +
@@ -35,6 +41,7 @@ export function categoryField(id, value, empty, { transfer = false, filter = fal
     '"' +
     (transfer ? ' data-transfer' : '') +
     (filter ? ' data-filter' : '') +
+    (auto ? ' data-auto="' + esc(auto) + '"' : '') +
     '>' +
     fieldContent(value, empty) +
     '</button>' +
@@ -56,6 +63,9 @@ export function pickCategory(button) {
   const { for: id, empty } = button.dataset
   const isFilter = 'filter' in button.dataset
   const current = document.getElementById(id).value
+  const auto = button.dataset.auto || ''
+  // The category in effect: the choice, or else the automatic one.
+  const chosen = current || auto
   const names = labelNames(app.data).filter(
     (n) => n !== special.transfer || 'transfer' in button.dataset,
   )
@@ -63,23 +73,27 @@ export function pickCategory(button) {
     '<button type="button" data-cat="' +
     esc(name) +
     '"' +
-    (name === current ? ' aria-current="true"' : '') +
+    (name === chosen ? ' aria-current="true"' : '') +
     '>' +
     (name ? dot(name) : '') +
     '<span>' +
     esc(text) +
     (extra ? '<small>' + esc(extra) + '</small>' : '') +
-    '</span></button>'
+    '</span>' +
+    (name && name === auto && !current ? '<em>automatisch</em>' : '') +
+    '</button>'
 
   function grouped() {
     const mains = names.filter((n) => !parentOf(app.data, n)).sort(byName)
+    // With an automatic category in effect, the list shows it. The choice to return to it
+    // only appears after a manual choice.
     return (
-      choice('', empty) +
+      (auto && !current ? '' : choice('', empty)) +
       mains
         .map((main) => {
           const children = names.filter((n) => parentOf(app.data, n) === main).sort(byName)
           if (!children.length) return choice(main, labelText(main))
-          const open = main === current || children.includes(current)
+          const open = main === chosen || children.includes(chosen)
           return (
             '<details name="categories"' +
             (open ? ' open' : '') +
@@ -141,7 +155,9 @@ export function pickCategory(button) {
   }
   show()
   picker.showModal()
-  list.querySelector('details[open], [aria-current]')?.scrollIntoView({ block: 'center' })
+  ;(list.querySelector('[aria-current]') || list.querySelector('details[open]'))?.scrollIntoView({
+    block: 'center',
+  })
   // On touch devices, focusing the search would cover the list with the keyboard.
   if (matchMedia('(pointer: fine)').matches) search.focus()
 }

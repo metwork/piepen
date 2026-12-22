@@ -2616,6 +2616,23 @@ label .catPick > button {
   width: 10px;
   height: 10px;
 }
+.catList button[aria-current] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--soft));
+  color: var(--text);
+}
+.catList details button[aria-current] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.catList button em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.catList button[aria-current]:has(em)::after {
+  margin-left: 8px;
+}
 .catList button[aria-current]::after {
   content: '✓';
   margin-left: auto;
@@ -6346,8 +6363,8 @@ function fieldContent(value, empty2) {
   const parent = value && parentOf(app.data, value);
   return (value ? dot(value) : "") + "<span>" + esc(value ? labelText(value) : empty2) + (parent ? "<small>" + esc(labelText(parent)) + "</small>" : "") + "</span>";
 }
-function categoryField(id, value, empty2, { transfer = false, filter = false } = {}) {
-  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + ">" + fieldContent(value, empty2) + "</button>" + icon("down") + "</span>";
+function categoryField(id, value, empty2, { transfer = false, filter = false, auto = "" } = {}) {
+  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + ">" + fieldContent(value, empty2) + "</button>" + icon("down") + "</span>";
 }
 var picker;
 function createPicker() {
@@ -6361,16 +6378,18 @@ function pickCategory(button) {
   const { for: id, empty: empty2 } = button.dataset;
   const isFilter = "filter" in button.dataset;
   const current = document.getElementById(id).value;
+  const auto = button.dataset.auto || "";
+  const chosen = current || auto;
   const names = labelNames(app.data).filter(
     (n) => n !== special.transfer || "transfer" in button.dataset
   );
-  const choice = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === current ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span></button>";
+  const choice = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === chosen ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span>" + (name && name === auto && !current ? "<em>automatisch</em>" : "") + "</button>";
   function grouped() {
     const mains = names.filter((n) => !parentOf(app.data, n)).sort(byName);
-    return choice("", empty2) + mains.map((main) => {
+    return (auto && !current ? "" : choice("", empty2)) + mains.map((main) => {
       const children = names.filter((n) => parentOf(app.data, n) === main).sort(byName);
       if (!children.length) return choice(main, labelText(main));
-      const open = main === current || children.includes(current);
+      const open = main === chosen || children.includes(chosen);
       return '<details name="categories"' + (open ? " open" : "") + "><summary>" + dot(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("down") + "</summary>" + choice(main, isFilter ? "Alle in " + main : main + " allgemein") + children.map((n) => choice(n, labelText(n))).join("") + "</details>";
     }).join("");
   }
@@ -6407,7 +6426,9 @@ function pickCategory(button) {
   };
   show();
   picker.showModal();
-  list.querySelector("details[open], [aria-current]")?.scrollIntoView({ block: "center" });
+  (list.querySelector("[aria-current]") || list.querySelector("details[open]"))?.scrollIntoView({
+    block: "center"
+  });
   if (matchMedia("(pointer: fine)").matches) search.focus();
 }
 
@@ -6995,7 +7016,7 @@ function contractPanel() {
 function contractCategory(cat, payment, id = "planCat") {
   const detected = payment && category(payment, app.data);
   const automatic = "Automatisch" + (detected ? " · " + labelText(detected) : "");
-  return "<label>Vertragskategorie" + categoryField(id, cat || "", automatic) + "</label>";
+  return "<label>Vertragskategorie" + categoryField(id, cat || "", automatic, { auto: detected || "" }) + "</label>";
 }
 function endField(plan) {
   return field(
@@ -7256,7 +7277,10 @@ function edit(i) {
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand;
   const header = '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
   const details = '<details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl></details>";
-  const categoryPanel = '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' + categoryField("cat", r.cat || "", labelText(automatic) + " (automatisch)", { transfer: true }) + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm ? btn(
+  const categoryPanel = '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' + categoryField("cat", r.cat || "", labelText(automatic) + " (automatisch)", {
+    transfer: true,
+    auto: automatic
+  }) + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm ? btn(
     "acceptCategory",
     info.suggestion ? "Vorschlag übernehmen" : "Kategorie stimmt",
     "acceptCategory"

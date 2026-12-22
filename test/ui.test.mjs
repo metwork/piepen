@@ -293,6 +293,16 @@ test(
       await click('main [data-act="edit-' + index + '"]')
       await click('.txCategory .catPick button')
       assert.equal(await page('return document.querySelector(".catPicker").open'), true)
+      // The category in effect is marked in the list, not only named above it.
+      const marked = await page(
+        'const item = document.querySelector(".catList [aria-current]");' +
+          'return { cat: item?.dataset.cat, automatic: !!item?.querySelector("em"),' +
+          ' reset: !!document.querySelector(\'.catList [data-cat=""]\'),' +
+          ' field: document.querySelector("#cat").value }',
+      )
+      assert.equal(marked.field, '')
+      assert.ok(marked.cat, 'an automatic category is highlighted')
+      assert.deepEqual([marked.automatic, marked.reset], [true, false])
       await keys('restaurants\uE007')
       const chosen = await page(
         'return { picker: document.querySelector(".catPicker").open,' +

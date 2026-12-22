@@ -125,6 +125,23 @@ label .catPick > button {
   width: 10px;
   height: 10px;
 }
+.catList button[aria-current] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--soft));
+  color: var(--text);
+}
+.catList details button[aria-current] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.catList button em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.catList button[aria-current]:has(em)::after {
+  margin-left: 8px;
+}
 .catList button[aria-current]::after {
   content: '✓';
   margin-left: auto;

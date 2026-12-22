@@ -414,7 +414,10 @@ export function edit(i) {
     '</dl></details>'
   const categoryPanel =
     '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' +
-    categoryField('cat', r.cat || '', labelText(automatic) + ' (automatisch)', { transfer: true }) +
+    categoryField('cat', r.cat || '', labelText(automatic) + ' (automatisch)', {
+      transfer: true,
+      auto: automatic,
+    }) +
     '</label>' +
     '<div class="txHint"><small id="txSource" aria-live="polite">' +
     categoryHint(r) +

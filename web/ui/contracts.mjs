@@ -532,7 +532,11 @@ export function contractPanel() {
 function contractCategory(cat, payment, id = 'planCat') {
   const detected = payment && category(payment, app.data)
   const automatic = 'Automatisch' + (detected ? ' · ' + labelText(detected) : '')
-  return '<label>Vertragskategorie' + categoryField(id, cat || '', automatic) + '</label>'
+  return (
+    '<label>Vertragskategorie' +
+    categoryField(id, cat || '', automatic, { auto: detected || '' }) +
+    '</label>'
+  )
 }
 
 function endField(plan) {
