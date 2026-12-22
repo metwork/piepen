@@ -122,12 +122,12 @@ test('Sign-in needs password and code; sessions survive restarts as hashes', asy
   assert.equal(devices[0].current, true)
   assert.equal(devices[0].device, 'Safari · iPhone')
   assert.equal(devices[0].remember, true)
-  // Without "stay signed in" the session ends after 12 hours, otherwise after 90 days.
+  // Without "stay signed in" the session ends after 12 hours, otherwise after 30 days.
   clock.time += 13 * 3600000
   const later = access(db, origin, now)
   assert.ok(later.session(phone.req()))
   assert.equal((await call(later, 'devices', {}, phone)).devices.length, 1)
-  clock.time += 90 * 24 * 3600000
+  clock.time += 30 * 24 * 3600000
   assert.equal(access(db, origin, now).session(phone.req()), undefined)
 })
 
@@ -299,4 +299,15 @@ test('Passwords need 16 characters with letters, digits and special characters',
   // "€" counts as one character, so this has 15 and is too short.
   assert.match(passwordProblem('a1' + '€'.repeat(13)), /mindestens 16/)
   assert.match(passwordProblem('a1!' + 'x'.repeat(300)), /höchstens 200/)
+})
+
+test('A remembered session from before the 30-day limit ends with that limit', async () => {
+  const { db, clock, now, device } = await installed(true)
+  const stored = db.records.get('sessions')
+  for (const [, s] of stored) s.until = s.created + 90 * 24 * 3600000
+  db.records.set('sessions', stored)
+  clock.time += 29 * 24 * 3600000
+  assert.ok(access(db, origin, now).session(device.req()))
+  clock.time += 2 * 24 * 3600000
+  assert.equal(access(db, origin, now).session(device.req()), undefined)
 })

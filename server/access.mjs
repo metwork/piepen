@@ -16,7 +16,7 @@ const digest = (v) => createHash('sha256').update(v).digest('base64url')
 const minute = 60000,
   hour = 60 * minute
 const sessionLength = 12 * hour,
-  rememberedLength = 90 * 24 * hour,
+  rememberedLength = 30 * 24 * hour,
   setupLength = hour
 // Rejected attempts before each further attempt waits, doubling up to the limit.
 const freeAttempts = 5,
@@ -71,6 +71,11 @@ export function access(db, origin, now = Date.now) {
       db
         .read('sessions', [])
         .map(([id, s]) => [id, typeof s === 'number' ? { until: s } : s])
+        // Sessions from before a shorter limit end with that limit.
+        .map(([id, s]) => [
+          id,
+          { ...s, until: Math.min(s.until, (s.created || 0) + rememberedLength) },
+        ])
         .filter(([, s]) => s.until > now() && s.created),
     )
   // Sessions survive restarts. Only hashes are stored, so the database alone cannot sign in.

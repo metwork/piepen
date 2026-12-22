@@ -155,7 +155,7 @@ export async function loadBank(path = 'state', args = {}, quiet = false) {
 
 // Own devices stay signed in. Untick it on a shared computer.
 const remember =
-  '<label class="check"><input type="checkbox" name="remember" checked>Auf diesem Gerät 90 Tage angemeldet bleiben</label>'
+  '<label class="check"><input type="checkbox" name="remember" checked>Auf diesem Gerät 30 Tage angemeldet bleiben</label>'
 const codeField = (name) =>
   field(
     'Zwei-Faktor-Code',
@@ -259,8 +259,7 @@ export function showLogin() {
       passwordFields(true) +
       (app.twoFactor ? codeField('totp') : '') +
       remember +
-      formEnd('Anmelden') +
-      '<p class="hint">Passwort vergessen oder Handy verloren? Dann setze die Anmeldung auf dem Server zurück: <code>node scripts/reset-access.mjs</code></p>',
+      formEnd('Anmelden'),
   )
   onForm(async (f) => {
     await api('login', { password: f.password, totp: f.totp, remember: f.remember === 'on' })

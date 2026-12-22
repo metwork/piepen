@@ -36,7 +36,7 @@ Use an HTTPS origin reachable from your phone. On an iPhone, `localhost` points 
 1. In `.env`, set `FM_ORIGIN` to an origin such as `https://finance.example.org` without a trailing slash. Set `FM_CONTACT` to your own contact address, for example `mailto:admin@example.org`.
 2. With an external reverse proxy, use the base Compose file and preserve the original Host header. A proxy on a different host or container needs access to a reachable backend address. The default loopback binding only works from the Docker host. Restrict any private network binding to the proxy. Never serve the project directory or log callback parameters.
 3. Alternatively, point DNS at your server, make ports 80 and 443 reachable and run the bundled Caddy service with `docker compose -f compose.yaml -f compose.https.yaml up -d --build`. Use both files for subsequent updates too.
-4. In Safari, use **Share → Add to Home Screen**. Launch the installed app and sign in with your password and two-factor code. Leave "90 Tage angemeldet bleiben" ticked so the phone stays signed in.
+4. In Safari, use **Share → Add to Home Screen**. Launch the installed app and sign in with your password and two-factor code. Leave "30 Tage angemeldet bleiben" ticked so the phone stays signed in.
 5. In settings, open notifications, turn them on and send a test notification. See [WebKit's guide to Web Push for Home Screen apps on iOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
 The service worker caches static assets only. Sign-in and access to server data require a connection.

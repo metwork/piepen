@@ -9004,7 +9004,7 @@ async function loadBank(path = "state", args = {}, quiet = false) {
     app.bankBusy = false;
   }
 }
-var remember = '<label class="check"><input type="checkbox" name="remember" checked>Auf diesem Gerät 90 Tage angemeldet bleiben</label>';
+var remember = '<label class="check"><input type="checkbox" name="remember" checked>Auf diesem Gerät 30 Tage angemeldet bleiben</label>';
 var codeField = (name) => field(
   "Zwei-Faktor-Code",
   name,
@@ -9069,7 +9069,7 @@ function showLogin() {
   screen(
     "Willkommen zurück",
     "Öffne deine Finanzübersicht auf diesem Gerät.",
-    '<form class="signinForm">' + passwordFields(true) + (app.twoFactor ? codeField("totp") : "") + remember + formEnd("Anmelden") + '<p class="hint">Passwort vergessen oder Handy verloren? Dann setze die Anmeldung auf dem Server zurück: <code>node scripts/reset-access.mjs</code></p>'
+    '<form class="signinForm">' + passwordFields(true) + (app.twoFactor ? codeField("totp") : "") + remember + formEnd("Anmelden")
   );
   onForm(async (f) => {
     await api("login", { password: f.password, totp: f.totp, remember: f.remember === "on" });
