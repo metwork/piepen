@@ -161,7 +161,7 @@
 .accountEntry .acct .badge {
   flex: none;
 }
-:is(.accounts, .accountEntry) .logo {
+:is(.accounts, .accountEntry, .pairSide) .logo {
   width: 36px;
   height: 36px;
   border-radius: 10px;

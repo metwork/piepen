@@ -19,7 +19,8 @@ import {
   yearPage,
 } from './insights.mjs'
 import { app, localDay } from './state.mjs'
-import { byKind, clearFilters, filtered, transferPanel } from './transactions.mjs'
+import { byKind, clearFilters, filtered } from './transactions.mjs'
+import { transferPanel } from './transfers.mjs'
 import { countCircle, leaveList, newCounts } from './unseen.mjs'
 
 // Page identifiers appear in the address. The values are the titles shown in the app.

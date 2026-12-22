@@ -14,6 +14,7 @@ import {
   category,
   month,
   cents,
+  unnamed,
 } from '../shared/engine.mjs'
 const today = '2026-03-01'
 const rows = [
@@ -138,7 +139,7 @@ test('Account coverage and possible transfers are evaluated separately', () => {
     accounts,
     rows: [
       { account: 'a', amount: -20, date: today, name: 'X' },
-      { account: 'b', amount: 20, date: today, name: 'Y' },
+      { account: 'b', amount: 20, date: today, name: unnamed },
     ],
   })
   assert.deepEqual(

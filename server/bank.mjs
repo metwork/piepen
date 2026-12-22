@@ -9,7 +9,7 @@ import {
 } from 'node:crypto'
 import { readFile, writeFile, rename } from 'node:fs/promises'
 import { bankNotice } from '../shared/contracts.mjs'
-import { historyRanges, month, day, iso, cents } from '../shared/engine.mjs'
+import { historyRanges, month, day, iso, cents, unnamed } from '../shared/engine.mjs'
 import {
   providerCode,
   recordAttempt,
@@ -175,7 +175,7 @@ function settleCards(rows, previous, pending, today) {
   }
   function match(hold, allowMissingDate) {
     if (hold.bankId && rows.has(hold.bankId)) return rows.get(hold.bankId)
-    if (!hold.purchaseDate || !merchant(hold) || hold.name === 'Bankbuchung') return
+    if (!hold.purchaseDate || !merchant(hold) || hold.name === unnamed) return
     const candidates = (cards.get(merchant(hold)) || []).filter(
       (r) =>
         !claimed.has(r) &&
@@ -262,7 +262,7 @@ async function readTransactions(api, a, old, today, range, historical = false, s
     const debit = t.credit_debit_indicator === 'DBIT'
     const amount = Math.abs(euro(t.transaction_amount)) * (debit ? -1 : 1)
     const note = [t.remittance_information || ''].flat().join(' ').trim()
-    const name = (debit ? t.creditor : t.debtor)?.name?.trim() || note || 'Bankbuchung'
+    const name = (debit ? t.creditor : t.debtor)?.name?.trim() || note || unnamed
     const peer = iban((debit ? t.creditor_account : t.debtor_account)?.iban)
     const bankId = pending
       ? t.entry_reference

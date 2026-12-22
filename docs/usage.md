@@ -29,7 +29,9 @@ For otherwise unclassified debits, Piepen compares business types across German 
 
 When correcting a category, Piepen learns the normalized counterparty name across accounts by default. Clear the learning checkbox for a one-off correction. Learned rules also apply to older automatically classified transactions. An explicit transaction category takes priority.
 
-An internal transfer requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Ambiguous pairs appear for review. Each entry can belong to at most one pair. Exclude an incorrect match or set the transfer category manually.
+An internal transfer requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Each entry can belong to at most one pair.
+
+Pairs with weaker evidence appear under **Mögliche Umbuchungen** at the top of **Buchungen**. One side has to name you or nobody, or both sides carry a similar name. Pairs that merely share an amount are left out, for example purchases, payments between two strangers and money that went to a third account. Select a side to open its transaction. **Bestätigen** takes both sides out of income and spending, and **Ablehnen** removes the suggestion for good. Any transaction can also be marked as a transfer by hand.
 
 ## Merchant directory
 

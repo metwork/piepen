@@ -7,13 +7,13 @@ const valid = (d) =>
   iso(new Date(d)) === d
 const card =
   /kaufumsatz|kartenzahlung|karteneinsatz|kartenumsatz|card payment|visa\b|mastercard|apple pay|google pay/i
+export const isCardPayment = (r) => !!r.mcc || card.test((r.name || '') + ' ' + (r.note || ''))
 
 // Only use a labelled purchase date. Invoice dates and transfer references are not purchases.
 export function purchaseDate(r, today, transactionDate, cardDetails = false) {
   if (r.amount >= 0 || r.transfer) return
   if (valid(r.purchaseDate)) return r.purchaseDate
-  const text = (r.name || '') + ' ' + (r.note || '')
-  if (!cardDetails && !r.mcc && !card.test(text)) return
+  if (!cardDetails && !isCardPayment(r)) return
   const plausible = (d) =>
     valid(d) && d <= today && (!valid(r.date) || Math.abs(distance(r.date, d)) <= 45)
   if (plausible(transactionDate)) return transactionDate
@@ -44,7 +44,7 @@ export function budgetDate(r) {
 export function cardDates(r, today, transactionDate, cardDetails) {
   const purchase = purchaseDate(r, today, transactionDate, cardDetails)
   if (purchase) return { purchaseDate: purchase }
-  if (r.pending && r.amount < 0 && (cardDetails || r.mcc || card.test(r.name + ' ' + r.note)))
+  if (r.pending && r.amount < 0 && (cardDetails || isCardPayment(r)))
     return { reservedOn: r.reservedOn || (r.date < today ? r.date : today) }
   return {}
 }

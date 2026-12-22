@@ -29,7 +29,7 @@ export {
   labelNames,
   changeLabel,
 } from './categories.mjs'
-export { key, dayGroups, merchant, cycleKey } from './rows.mjs'
+export { key, dayGroups, merchant, cycleKey, unnamed } from './rows.mjs'
 export { prepare, applyBank, bookingKey, projected, counterpart } from './ledger.mjs'
 export {
   setContract,

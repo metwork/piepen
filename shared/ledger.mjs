@@ -1,7 +1,9 @@
 // Normalizes stored data and detects internal transfers between own accounts.
 import { special } from './category-names.mjs'
 import { dayMs } from './dates.mjs'
-import { key } from './rows.mjs'
+import { findShop } from './merchants.mjs'
+import { isCardPayment } from './purchases.mjs'
+import { key, unnamed } from './rows.mjs'
 import { mergeLabels, migrateLabels, renameLabels, retireLabels } from './migrations.mjs'
 
 function personKey(name) {
@@ -29,6 +31,14 @@ function personKey(name) {
     ? words.sort().join(' ')
     : ''
 }
+// "Alex Beispiel" and "Beispiel, Alex Maria" name the same person.
+function sameName(a, b) {
+  const words = personKey(b.name).split(' ')
+  const shared = personKey(a.name)
+    .split(' ')
+    .filter((w) => words.includes(w))
+  return key(a) === key(b) || shared.length > 1
+}
 export function ownerEvidence(s) {
   const names = new Set((s.ownerNames || []).map(personKey).filter(Boolean))
   const ids = new Map()
@@ -38,7 +48,25 @@ export function ownerEvidence(s) {
   for (const r of s.rows)
     if (linked(r) && !r.noTransfer && personKey(r.name)) names.add(personKey(r.name))
   const matches = (r) => !r.noTransfer && (linked(r) || names.has(personKey(r.name)))
-  return { matches, names }
+  return { matches, linked, ids, names }
+}
+// Equal amounts are mostly chance. A pair is worth a question if one side leads to the owner or
+// names nobody, and neither side leads to a merchant or to a third account.
+function plausiblePair(s, owner) {
+  const numbered = new Set(owner.ids.values())
+  // An account can have further numbers, so an unknown one says nothing next to the owner's name.
+  const elsewhere = (t, other) =>
+    owner.linked(t)
+      ? owner.ids.get(t.peer) !== other.account
+      : t.peer && numbered.has(other.account) && !owner.matches(t)
+  const purchase = (t) =>
+    !owner.matches(t) &&
+    (isCardPayment(t) || ![undefined, special.savings].includes(findShop(t, s)?.cat))
+  return ({ r, p }) =>
+    !elsewhere(r, p) &&
+    !elsewhere(p, r) &&
+    (sameName(r, p) ||
+      ([r, p].some((t) => owner.matches(t) || t.name === unnamed) && !purchase(r) && !purchase(p)))
 }
 // The booking on another own account that mirrors r: the opposite amount at most
 // four days apart. One with the same transfer state is preferred, then the closest.
@@ -127,7 +155,8 @@ export function prepare(s) {
     configurable: true,
     value: possible
       .filter(({ r, p }) => !seen.has(r) && !seen.has(p))
-      .sort((a, b) => a.gap - b.gap),
+      .filter(plausiblePair(s, owner))
+      .sort((a, b) => b.r.date.localeCompare(a.r.date) || a.gap - b.gap),
   })
   return s
 }

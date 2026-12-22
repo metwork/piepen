@@ -125,66 +125,6 @@ function ledger(list) {
   )
 }
 
-export function transferPanel() {
-  if (!app.data.possible.length) return ''
-  return (
-    '<section><details><summary>Mögliche Umbuchungen (' +
-    app.data.possible.length +
-    ')</summary><p>Gleicher Betrag auf zwei Konten innerhalb von vier Tagen. Erst nach Bestätigung aus Einnahmen und Ausgaben ausgenommen.</p>' +
-    app.data.possible
-      .map(({ r, p }, i) =>
-        btn(
-          'pair-' + i,
-          esc(account(r.account).name) +
-            ' → ' +
-            esc(account(p.account).name) +
-            ' · ' +
-            date(r.date) +
-            ' · ' +
-            fmt(p.amount),
-          'labelbtn',
-        ),
-      )
-      .join('') +
-    '</details></section>'
-  )
-}
-
-export function inspectPair(i) {
-  const { r, p } = app.data.possible[i]
-  modal(
-    'Umbuchung prüfen',
-    [r, p]
-      .map(
-        (t) =>
-          '<p>' +
-          esc(account(t.account).name) +
-          ' · ' +
-          date(t.date) +
-          '<br>' +
-          esc(t.name) +
-          ' · ' +
-          signed(t.amount) +
-          '</p>',
-      )
-      .join('') +
-      '<p>Bestätigen setzt beide Kategorien auf Umbuchung. Ablehnen schließt diese Abbuchung von der automatischen Erkennung aus.</p>' +
-      btn('rejectPair', 'Ablehnen', 'danger'),
-    () => {
-      for (const t of [r, p]) {
-        t.cat = special.transfer
-        t.noTransfer = false
-      }
-      save('Umbuchung bestätigt')
-    },
-    'Bestätigen',
-  )
-  $('[data-act="rejectPair"]').onclick = () => {
-    r.noTransfer = true
-    save('Vorschlag abgelehnt')
-  }
-}
-
 // Names what is new in the list and shows it on its own. New bookings can be days old.
 function newLine(fresh, all) {
   if (!app.newOnly && (!fresh || fresh === all)) return ''

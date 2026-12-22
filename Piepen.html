@@ -2266,6 +2266,110 @@ form:has(.txSummary) > .primary {
   }
 }
 
+/* Suggested transfers: the way from one account to the other, the amount and the decision. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.pairSide {
+  justify-content: flex-start;
+  gap: 12px;
+  min-width: 0;
+  height: auto;
+  margin-inline: -8px;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.pairSide > span:last-child {
+  min-width: 0;
+}
+.pairSide :is(strong, small) {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pairSide strong {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.pairSide small {
+  margin-top: 3px;
+  font-size: 13px;
+}
+.pairArrow {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.pair > b {
+  min-width: 100px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pairActions {
+  display: flex;
+  gap: 8px;
+  margin-left: 12px;
+}
+.pairActions button {
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+}
+.pairActions button + button {
+  background: var(--soft);
+  color: var(--accent);
+}
+/* On a touch screen the next entry would keep the look of the button that was just tapped. */
+@media (hover: hover) {
+  .pairActions button:hover {
+    background: var(--soft);
+    color: var(--accent);
+  }
+  .pairActions button + button:hover {
+    background: var(--fill);
+    color: white;
+  }
+}
+@media (max-width: 920px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 14px;
+    padding: 12px 0 16px;
+  }
+  .pair > b {
+    grid-area: 1 / 2;
+    min-width: 0;
+  }
+  .pairArrow {
+    width: 36px;
+    height: 14px;
+    transform: rotate(90deg);
+  }
+  .pairArrow ~ .pairSide,
+  .pairActions {
+    grid-column: 1 / -1;
+  }
+  .pairActions {
+    margin: 10px 0 0;
+  }
+  .pairActions button {
+    flex: 1;
+    height: 44px;
+  }
+  .pairActions button:first-child {
+    border: 1px solid var(--line);
+  }
+}
 .reviewEntry {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2924,7 +3028,7 @@ label .catPick > button {
 .accountEntry .acct .badge {
   flex: none;
 }
-:is(.accounts, .accountEntry) .logo {
+:is(.accounts, .accountEntry, .pairSide) .logo {
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -4224,6 +4328,7 @@ function cents(v) {
 }
 
 // shared/rows.mjs
+var unnamed = "Bankbuchung";
 var key = (r) => r.name.trim().toLowerCase().replace(/\s+/g, " ");
 function dayGroups(rows2, limit = Infinity) {
   const groups = [];
@@ -4569,6 +4674,43 @@ function changeLabel(s, old, name, meta) {
   s.labels[name] = meta;
 }
 
+// shared/purchases.mjs
+var valid = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && iso(new Date(d)) === d;
+var card = /kaufumsatz|kartenzahlung|karteneinsatz|kartenumsatz|card payment|visa\b|mastercard|apple pay|google pay/i;
+var isCardPayment = (r) => !!r.mcc || card.test((r.name || "") + " " + (r.note || ""));
+function purchaseDate(r, today, transactionDate, cardDetails = false) {
+  if (r.amount >= 0 || r.transfer) return;
+  if (valid(r.purchaseDate)) return r.purchaseDate;
+  if (!cardDetails && !isCardPayment(r)) return;
+  const plausible = (d) => valid(d) && d <= today && (!valid(r.date) || Math.abs(distance(r.date, d)) <= 45);
+  if (plausible(transactionDate)) return transactionDate;
+  const match = /(?:datum|kauf(?:umsatz)?(?: am)?|kartenumsatz vom|kartenzahlung am|vom)\s*:?\s*(\d\d)\.(\d\d)\.(\d{4})(?!\d)/i.exec(
+    r.note || ""
+  );
+  if (match) {
+    const d = match[3] + "-" + match[2] + "-" + match[1];
+    if (plausible(d)) return d;
+  }
+  const short = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || "");
+  if (short && valid(r.date)) {
+    const year2 = +r.date.slice(0, 4);
+    for (const y of [year2, year2 - 1]) {
+      const d = y + "-" + short[2] + "-" + short[1];
+      if (plausible(d)) return d;
+    }
+  }
+}
+function budgetDate(r) {
+  return r.transfer ? r.date : r.purchaseDate || r.reservedOn || r.date;
+}
+function cardDates(r, today, transactionDate, cardDetails) {
+  const purchase = purchaseDate(r, today, transactionDate, cardDetails);
+  if (purchase) return { purchaseDate: purchase };
+  if (r.pending && r.amount < 0 && (cardDetails || isCardPayment(r)))
+    return { reservedOn: r.reservedOn || (r.date < today ? r.date : today) };
+  return {};
+}
+
 // shared/migrations.mjs
 var oldLabels = {
   "Essen & Trinken": "Restaurants",
@@ -4701,6 +4843,11 @@ function personKey(name) {
     ].includes(w)
   ) ? words2.sort().join(" ") : "";
 }
+function sameName(a, b) {
+  const words2 = personKey(b.name).split(" ");
+  const shared = personKey(a.name).split(" ").filter((w) => words2.includes(w));
+  return key(a) === key(b) || shared.length > 1;
+}
 function ownerEvidence(s) {
   const names = new Set((s.ownerNames || []).map(personKey).filter(Boolean));
   const ids = /* @__PURE__ */ new Map();
@@ -4710,7 +4857,13 @@ function ownerEvidence(s) {
   for (const r of s.rows)
     if (linked(r) && !r.noTransfer && personKey(r.name)) names.add(personKey(r.name));
   const matches = (r) => !r.noTransfer && (linked(r) || names.has(personKey(r.name)));
-  return { matches, names };
+  return { matches, linked, ids, names };
+}
+function plausiblePair(s, owner) {
+  const numbered = new Set(owner.ids.values());
+  const elsewhere = (t, other) => owner.linked(t) ? owner.ids.get(t.peer) !== other.account : t.peer && numbered.has(other.account) && !owner.matches(t);
+  const purchase = (t) => !owner.matches(t) && (isCardPayment(t) || ![void 0, special.savings].includes(findShop(t, s)?.cat));
+  return ({ r, p }) => !elsewhere(r, p) && !elsewhere(p, r) && (sameName(r, p) || [r, p].some((t) => owner.matches(t) || t.name === unnamed) && !purchase(r) && !purchase(p));
 }
 function counterpart(s, r) {
   let best;
@@ -4780,7 +4933,7 @@ function prepare(s) {
   Object.defineProperty(s, "ownerMatch", { configurable: true, value: owner.matches });
   Object.defineProperty(s, "possible", {
     configurable: true,
-    value: possible.filter(({ r, p }) => !seen2.has(r) && !seen2.has(p)).sort((a, b) => a.gap - b.gap)
+    value: possible.filter(({ r, p }) => !seen2.has(r) && !seen2.has(p)).filter(plausiblePair(s, owner)).sort((a, b) => b.r.date.localeCompare(a.r.date) || a.gap - b.gap)
   });
   return s;
 }
@@ -5452,43 +5605,6 @@ function irregular(s, today, active) {
   return possible;
 }
 
-// shared/purchases.mjs
-var valid = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && iso(new Date(d)) === d;
-var card = /kaufumsatz|kartenzahlung|karteneinsatz|kartenumsatz|card payment|visa\b|mastercard|apple pay|google pay/i;
-function purchaseDate(r, today, transactionDate, cardDetails = false) {
-  if (r.amount >= 0 || r.transfer) return;
-  if (valid(r.purchaseDate)) return r.purchaseDate;
-  const text = (r.name || "") + " " + (r.note || "");
-  if (!cardDetails && !r.mcc && !card.test(text)) return;
-  const plausible = (d) => valid(d) && d <= today && (!valid(r.date) || Math.abs(distance(r.date, d)) <= 45);
-  if (plausible(transactionDate)) return transactionDate;
-  const match = /(?:datum|kauf(?:umsatz)?(?: am)?|kartenumsatz vom|kartenzahlung am|vom)\s*:?\s*(\d\d)\.(\d\d)\.(\d{4})(?!\d)/i.exec(
-    r.note || ""
-  );
-  if (match) {
-    const d = match[3] + "-" + match[2] + "-" + match[1];
-    if (plausible(d)) return d;
-  }
-  const short = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || "");
-  if (short && valid(r.date)) {
-    const year2 = +r.date.slice(0, 4);
-    for (const y of [year2, year2 - 1]) {
-      const d = y + "-" + short[2] + "-" + short[1];
-      if (plausible(d)) return d;
-    }
-  }
-}
-function budgetDate(r) {
-  return r.transfer ? r.date : r.purchaseDate || r.reservedOn || r.date;
-}
-function cardDates(r, today, transactionDate, cardDetails) {
-  const purchase = purchaseDate(r, today, transactionDate, cardDetails);
-  if (purchase) return { purchaseDate: purchase };
-  if (r.pending && r.amount < 0 && (cardDetails || r.mcc || card.test(r.name + " " + r.note)))
-    return { reservedOn: r.reservedOn || (r.date < today ? r.date : today) };
-  return {};
-}
-
 // shared/forecast.mjs
 function dailyProfile(s, today, recent, fixed, days, active) {
   const groups = /* @__PURE__ */ new Map(), weeks = Array(Math.ceil(days / 7)).fill(0);
@@ -5636,7 +5752,7 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
       if (matched.has(e) || e.account !== r.account || e.amount !== r.amount || Math.abs(distance(matchDate, e.date)) > 4)
         return false;
       const source = e.rows[0] || s.plans?.[e.id]?.source || e;
-      return name && r.name !== "Bankbuchung" && name === partnerName(source, s) && (!purpose(source) || !purpose(r) || purpose(source) === purpose(r));
+      return name && r.name !== unnamed && name === partnerName(source, s) && (!purpose(source) || !purpose(r) || purpose(source) === purpose(r));
     }).sort(
       (a, b) => Math.abs(distance(matchDate, a.date)) - Math.abs(distance(matchDate, b.date))
     )[0];
@@ -8925,6 +9041,59 @@ function accuracyPanel() {
   ) : "");
 }
 
+// web/ui/transfers.mjs
+function side(r) {
+  const thisYear = r.date.slice(0, 4) === app.today.slice(0, 4);
+  return btn(
+    "edit-" + app.data.rows.indexOf(r),
+    (accountBadge(r.account) || '<span class="badge">' + icon("accounts") + "</span>") + "<span><strong>" + esc(account(r.account).name) + "</strong><small>" + date(r.date, {
+      day: "numeric",
+      month: "short",
+      ...thisYear ? {} : { year: "numeric" }
+    }) + " · " + esc(shopTitle(r)) + "</small></span>",
+    "pairSide"
+  );
+}
+function suggestion({ r, p }, i) {
+  const [from2, to] = [r, p].map((t) => esc(account(t.account).name));
+  return '<div class="pair" role="group" aria-label="Von ' + from2 + " an " + to + '">' + side(r) + '<span class="pairArrow">' + icon("right") + "</span>" + side(p) + "<b>" + fmt(p.amount) + '</b><div class="pairActions">' + btn("rejectPair-" + i, "Ablehnen") + btn("confirmPair-" + i, icon("check") + "Bestätigen") + "</div></div>";
+}
+function transferPanel() {
+  const { possible } = app.data;
+  if (!possible.length) return "";
+  return '<section class="folds">' + fold(
+    "transfers",
+    "Mögliche Umbuchungen",
+    "<p>Gleicher Betrag auf zwei deiner Konten. Bestätigst du, zählt er nicht mehr als Einnahme und Ausgabe.</p>" + possible.map(suggestion).join(""),
+    plural(possible.length, "Vorschlag", "Vorschläge")
+  ) + "</section>";
+}
+var readyAt = 0;
+async function decide(i, action, change, message) {
+  if (performance.now() < readyAt) return;
+  readyAt = Infinity;
+  try {
+    change(app.data.possible[i]);
+    await save(message);
+  } finally {
+    readyAt = performance.now() + 500;
+  }
+  $('[data-act="' + action + "-" + i + '"]')?.focus({ preventScroll: true });
+}
+var confirm = ({ r, p }) => {
+  for (const t of [r, p]) {
+    t.cat = special.transfer;
+    t.noTransfer = false;
+    delete t.contractId;
+  }
+};
+var reject = ({ r, p }) => {
+  const wrong = app.data.ownerMatch(r) ? p : r;
+  wrong.noTransfer = true;
+};
+var confirmPair = (i) => decide(i, "confirmPair", confirm, "Umbuchung bestätigt");
+var rejectPair = (i) => decide(i, "rejectPair", reject, "Vorschlag abgelehnt");
+
 // web/ui/render.mjs
 var pages = {
   overview: "Übersicht",
@@ -9076,37 +9245,6 @@ function ledger(list) {
     (g) => '<h3 class="dayHead"><span>' + dayTitle(g.date) + "</span>" + (g.total === null || g.rows.length === 1 ? "" : '<span title="Tagessumme ohne Umbuchungen">' + (app.hidden ? fmt(0) : signed(g.total)) + "</span>") + "</h3>" + rows(g.rows, false, false)
   ).join("") + (remaining ? btn("moreRows", "Weitere Buchungen anzeigen (" + remaining + ")", "moreRows") : "");
 }
-function transferPanel() {
-  if (!app.data.possible.length) return "";
-  return "<section><details><summary>Mögliche Umbuchungen (" + app.data.possible.length + ")</summary><p>Gleicher Betrag auf zwei Konten innerhalb von vier Tagen. Erst nach Bestätigung aus Einnahmen und Ausgaben ausgenommen.</p>" + app.data.possible.map(
-    ({ r, p }, i) => btn(
-      "pair-" + i,
-      esc(account(r.account).name) + " → " + esc(account(p.account).name) + " · " + date(r.date) + " · " + fmt(p.amount),
-      "labelbtn"
-    )
-  ).join("") + "</details></section>";
-}
-function inspectPair(i) {
-  const { r, p } = app.data.possible[i];
-  modal(
-    "Umbuchung prüfen",
-    [r, p].map(
-      (t) => "<p>" + esc(account(t.account).name) + " · " + date(t.date) + "<br>" + esc(t.name) + " · " + signed(t.amount) + "</p>"
-    ).join("") + "<p>Bestätigen setzt beide Kategorien auf Umbuchung. Ablehnen schließt diese Abbuchung von der automatischen Erkennung aus.</p>" + btn("rejectPair", "Ablehnen", "danger"),
-    () => {
-      for (const t of [r, p]) {
-        t.cat = special.transfer;
-        t.noTransfer = false;
-      }
-      save("Umbuchung bestätigt");
-    },
-    "Bestätigen"
-  );
-  $('[data-act="rejectPair"]').onclick = () => {
-    r.noTransfer = true;
-    save("Vorschlag abgelehnt");
-  };
-}
 function newLine(fresh, all) {
   if (!app.newOnly && (!fresh || fresh === all)) return "";
   return '<div class="expenseFilter"><span>' + (fresh ? plural(fresh, "neue Buchung", "neue Buchungen") : "Keine neuen Buchungen") + "</span>" + btn("newOnly", app.newOnly ? "Alle zeigen" : "Nur neue zeigen", "link") + "</div>";
@@ -9229,11 +9367,11 @@ function categoryProposal(r) {
     confirm: !r.cat && !r.transfer && app.data.mlEnabled !== false && ![special.other, special.income, special.salary, special.refunds].includes(proposal)
   };
 }
-function categoryPanel(r, { automatic, suggested, confirm }) {
+function categoryPanel(r, { automatic, suggested, confirm: confirm2 }) {
   return '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' + categoryField("cat", r.cat || "", labelText(automatic) + " (automatisch)", {
     transfer: true,
     auto: automatic
-  }) + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm ? btn(
+  }) + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm2 ? btn(
     "acceptCategory",
     suggested ? "Vorschlag übernehmen" : "Kategorie stimmt",
     "acceptCategory"
@@ -9310,7 +9448,7 @@ function saveBooking(i, r, k, f) {
   app.data.rows[i] = item;
   return save("Buchung gespeichert");
 }
-function wireBookingDialog(r, { proposal, confirm }) {
+function wireBookingDialog(r, { proposal, confirm: confirm2 }) {
   const transfer = $("input[name=transfer]");
   const pair = $(".txPair");
   const showPair = () => {
@@ -9361,9 +9499,9 @@ function wireBookingDialog(r, { proposal, confirm }) {
     showPair();
     const changed = target.value !== (r.cat || "");
     $("#txSource").innerHTML = changed ? target.value ? "Manuell ausgewählt" : "Automatische Zuordnung" : categoryHint(r);
-    if (confirm) $("[data-act=acceptCategory]").hidden = changed;
+    if (confirm2) $("[data-act=acceptCategory]").hidden = changed;
   };
-  if (confirm)
+  if (confirm2)
     $("[data-act=acceptCategory]").onclick = () => {
       $("#cat").value = proposal;
       dialog.querySelector("form").requestSubmit();
@@ -11448,7 +11586,8 @@ var actionsWithArgument = {
   },
   label: (index2) => labelForm(app.categoryList[+index2]),
   plan: (index2) => planForm([...app.active, ...app.suggestions][+index2]),
-  pair: (index2) => inspectPair(+index2),
+  confirmPair: (index2) => confirmPair(+index2),
+  rejectPair: (index2) => rejectPair(+index2),
   goto: openPage,
   renew: renewDialog,
   disconnect: disconnectDialog,

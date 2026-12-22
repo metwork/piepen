@@ -28,7 +28,8 @@ import {
 } from './settings.mjs'
 import { account, app, example, storage } from './state.mjs'
 import { api, loadBank, save, showLogin } from './sync.mjs'
-import { clearFilters, edit, pendingDialog, paymentDialog, inspectPair } from './transactions.mjs'
+import { clearFilters, edit, pendingDialog, paymentDialog } from './transactions.mjs'
+import { confirmPair, rejectPair } from './transfers.mjs'
 
 function changeMonth(step) {
   app.monthOffset = Math.min(0, app.monthOffset + step)
@@ -281,7 +282,8 @@ const actionsWithArgument = {
   },
   label: (index) => labelForm(app.categoryList[+index]),
   plan: (index) => planForm([...app.active, ...app.suggestions][+index]),
-  pair: (index) => inspectPair(+index),
+  confirmPair: (index) => confirmPair(+index),
+  rejectPair: (index) => rejectPair(+index),
   goto: openPage,
   renew: renewDialog,
   disconnect: disconnectDialog,

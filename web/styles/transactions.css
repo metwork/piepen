@@ -514,6 +514,110 @@ form:has(.txSummary) > .primary {
   }
 }
 
+/* Suggested transfers: the way from one account to the other, the amount and the decision. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.pairSide {
+  justify-content: flex-start;
+  gap: 12px;
+  min-width: 0;
+  height: auto;
+  margin-inline: -8px;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.pairSide > span:last-child {
+  min-width: 0;
+}
+.pairSide :is(strong, small) {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pairSide strong {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.pairSide small {
+  margin-top: 3px;
+  font-size: 13px;
+}
+.pairArrow {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.pair > b {
+  min-width: 100px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pairActions {
+  display: flex;
+  gap: 8px;
+  margin-left: 12px;
+}
+.pairActions button {
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+}
+.pairActions button + button {
+  background: var(--soft);
+  color: var(--accent);
+}
+/* On a touch screen the next entry would keep the look of the button that was just tapped. */
+@media (hover: hover) {
+  .pairActions button:hover {
+    background: var(--soft);
+    color: var(--accent);
+  }
+  .pairActions button + button:hover {
+    background: var(--fill);
+    color: white;
+  }
+}
+@media (max-width: 920px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 14px;
+    padding: 12px 0 16px;
+  }
+  .pair > b {
+    grid-area: 1 / 2;
+    min-width: 0;
+  }
+  .pairArrow {
+    width: 36px;
+    height: 14px;
+    transform: rotate(90deg);
+  }
+  .pairArrow ~ .pairSide,
+  .pairActions {
+    grid-column: 1 / -1;
+  }
+  .pairActions {
+    margin: 10px 0 0;
+  }
+  .pairActions button {
+    flex: 1;
+    height: 44px;
+  }
+  .pairActions button:first-child {
+    border: 1px solid var(--line);
+  }
+}
 .reviewEntry {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

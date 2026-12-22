@@ -646,6 +646,90 @@ test(
       })
     })
 
+    await bankTest(
+      'a transfer that is suggested can be opened, confirmed and rejected',
+      async () => {
+        await open('transactions')
+        // Four pairs, the newest first. The owner is on one side only, so all of them need a person.
+        await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { render } = await import('/ui/render.mjs')
+        const { day, prepare, unnamed } = await import('/shared/engine.mjs')
+        const owner = 'Alex Beispiel'
+        app.data.ownerNames = [owner]
+        const names = [[owner, unnamed], [owner, 'Bonus'], [unnamed, owner], [owner, unnamed]]
+        names.forEach(([from, to], i) => {
+          const date = day(app.today, -i)
+          const amount = 11100 * (i + 1)
+          app.data.rows.push(
+            { account: 'main', date, name: from, note: '', amount: -amount },
+            { account: 'savings', date, name: to, note: '', amount },
+          )
+        })
+        app.data.rows.sort((a, b) => b.date.localeCompare(a.date))
+        prepare(app.data)
+        render()
+        window.pairs = () => ({
+          open: document.querySelector('[data-fold=transfers]').open,
+          note: document.querySelector('[data-fold=transfers] summary small').textContent,
+          amounts: [...document.querySelectorAll('.pair > b')].map((b) => parseInt(b.textContent)),
+          focus: document.activeElement.dataset.act,
+        })
+        window.sides = (amount) =>
+          app.data.rows
+            .filter((r) => Math.abs(r.amount) === amount)
+            .sort((a, b) => a.amount - b.amount)
+            .map((r) => (r.transfer ? 'transfer' : r.noTransfer ? 'none' : 'open'))`)
+        const state = () => page('return window.pairs()')
+        const sides = (amount) => page('return window.sides(' + amount + ')')
+        await click('[data-fold=transfers] > summary')
+        const { focus, ...shown } = await state()
+        assert.deepEqual(shown, { open: true, note: '4 Vorschläge', amounts: [111, 222, 333, 444] })
+        assert.equal(
+          await page('return document.querySelector(".pair").getAttribute("aria-label")'),
+          'Von Girokonto an Tagesgeld',
+        )
+
+        await click('.pairArrow + .pairSide')
+        assert.match(await text('dialog .txSummary'), /Bankbuchung[^]*Tagesgeld[^]*111,00/)
+        await page('document.querySelector("dialog").close()')
+
+        // The next suggestion moves up, so the second click of a double click must not decide it.
+        await page(`
+        const press = () => document.querySelector('[data-act="confirmPair-0"]').click()
+        press()
+        while (document.querySelectorAll('.pair').length > 3) await new Promise((r) => setTimeout(r, 5))
+        press()
+        await new Promise((r) => setTimeout(r, 700))`)
+        assert.deepEqual(await state(), {
+          open: true,
+          note: '3 Vorschläge',
+          amounts: [222, 333, 444],
+          focus: 'confirmPair-0',
+        })
+        assert.deepEqual(await sides(11100), ['transfer', 'transfer'])
+        assert.deepEqual(await sides(22200), ['open', 'open'])
+
+        // The side of the owner stays available for the right counter booking.
+        for (const [amount, expected] of [
+          [22200, ['open', 'none']],
+          [33300, ['none', 'open']],
+        ]) {
+          await click('[data-act="rejectPair-0"]')
+          assert.deepEqual(await sides(amount), expected)
+          await sleep(500)
+        }
+        assert.deepEqual(await state(), {
+          open: true,
+          note: '1 Vorschlag',
+          amounts: [444],
+          focus: 'rejectPair-0',
+        })
+        await click('[data-act="confirmPair-0"]')
+        assert.equal(await text('[data-fold=transfers]'), null)
+      },
+    )
+
     await t.test('the category picker searches, selects and saves', async () => {
       await open('transactions')
       const index = await page(
@@ -957,7 +1041,8 @@ test(
       await page('window.server.finish()')
       // The refresh on opening also says when there is nothing new.
       await until(toast, /^Alle 3 Banken aktuell · keine neuen Buchungen$/)
-      await until('.dataState', /^Alle 3 Banken aktuell · Stand heute, /)
+      // The data is three hours old, which is yesterday shortly after midnight.
+      await until('.dataState', /^Alle 3 Banken aktuell · Stand (heute|gestern), /)
 
       // An open form holds back the new data, so the message waits as well.
       await page(`
@@ -972,7 +1057,7 @@ test(
       assert.equal(await text(toast), '')
       await click('dialog [data-act=close]')
       await until(toast, /^2 von 3 Banken aktuell · 1 neue Buchung$/)
-      assert.match(await text('.dataState'), /^2 von 3 Banken aktuell · Stand heute, /)
+      assert.match(await text('.dataState'), /^2 von 3 Banken aktuell · Stand (heute|gestern), /)
 
       // Nobody would see it in the background either.
       await page("document.querySelector('[role=status]').textContent = ''")
@@ -1313,11 +1398,12 @@ test(
       await page(`
         const { app }=await import('/ui/state.mjs')
         const { render }=await import('/ui/render.mjs')
-        const { month }=await import('/shared/engine.mjs')
+        const { day, month }=await import('/shared/engine.mjs')
         const account=app.data.accounts[0].id
         app.data.rows.push({name:'Testbank',amount:0,note:'Pflichtinformation',date:app.today,account})
-        for(const n of [-3,-2,-1])for(const dom of [6,21])
-          app.data.rows.push({name:'PayPal Europe',note:'Apple Services',account,date:month(app.today,n,dom),amount:-249})
+        // Due in 5 and in 20 days, so on every day of the month neither of them is late.
+        for(const n of [-4,-3,-2,-1])for(const ahead of [5,20])
+          app.data.rows.push({name:'PayPal Europe',note:'Apple Services',account,date:month(day(app.today,ahead),n),amount:-249})
         render()`)
       assert.equal(
         await page('return document.querySelector("#results").innerText.includes("Testbank")'),
@@ -1357,15 +1443,18 @@ test(
         page(
           "const {app}=await import('/ui/state.mjs');return app.active.filter(c=>c.name==='Apple Services').map(c=>[c.dom,c.rows.length,!!c.end])",
         )
+      const [first, second] = await page(
+        "const {app}=await import('/ui/state.mjs');return app.contractPairs[0].map(c=>c.dom)",
+      )
       await page('document.querySelector("#chosen").value="1"')
       await click('dialog[open] button.primary')
-      assert.deepEqual(await result(), [[21, 6, false]])
+      assert.deepEqual(await result(), [[second, 8, false]])
       await restore()
       await click('[data-act=finishPlan]')
       await click('dialog[open] button.primary')
       assert.deepEqual(await result(), [
-        [21, 3, false],
-        [6, 3, true],
+        [second, 4, false],
+        [first, 4, true],
       ])
       await restore()
       assert.match(
@@ -1373,7 +1462,7 @@ test(
         /Erkennungssicherheit/,
       )
       await click('[data-act=rejectPair0]')
-      assert.deepEqual(await result(), [[21, 3, false]])
+      assert.deepEqual(await result(), [[second, 4, false]])
       await restore()
       await click('[data-act=keepSeparate]')
       await page(
@@ -1475,6 +1564,7 @@ test(
             amount: -999,
             cat: evil,
           })
+        app.data.rows.push({ account: 'main', date: app.today, name: 'Bankbuchung', amount: 999 })
         app.bankReady = true
         app.links = [{
           id: 'evil', name: evil, until: '2099-12-31', consent: 'ending', failedCount: 1,
@@ -1503,7 +1593,8 @@ test(
       assert.equal(await clean(), true, 'consent dialog')
       await page('document.querySelector("dialog").close()')
       await open('transactions')
-      await click('main [data-act^="edit-"]')
+      assert.match(await page('return document.querySelector(".pair").textContent'), /<img/)
+      await click('#results [data-act^="edit-"]')
       assert.equal(await clean(), true, 'transaction dialog')
       await click('.txCategory .catPick button')
       assert.equal(await clean(), true, 'category picker')

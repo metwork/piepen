@@ -1,6 +1,8 @@
 // Identities of transactions and their grouping for lists.
 import { sum } from './dates.mjs'
 
+// The name of a booking for which the bank gives neither a counterparty nor a purpose.
+export const unnamed = 'Bankbuchung'
 export const key = (r) => r.name.trim().toLowerCase().replace(/\s+/g, ' ')
 // Groups sorted rows by day. The limit never splits a day, so daily totals stay complete.
 export function dayGroups(rows, limit = Infinity) {

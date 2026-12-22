@@ -12,6 +12,7 @@ import {
   purpose,
 } from './contracts.mjs'
 import { prepare } from './ledger.mjs'
+import { unnamed } from './rows.mjs'
 
 function dailyProfile(s, today, recent, fixed, days, active) {
   const groups = new Map(),
@@ -198,7 +199,7 @@ export function scheduledPayments(
         const source = e.rows[0] || s.plans?.[e.id]?.source || e
         return (
           name &&
-          r.name !== 'Bankbuchung' &&
+          r.name !== unnamed &&
           name === partnerName(source, s) &&
           (!purpose(source) || !purpose(r) || purpose(source) === purpose(r))
         )

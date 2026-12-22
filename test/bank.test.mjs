@@ -14,6 +14,7 @@ import {
   contracts,
   forecast,
   day,
+  unnamed,
 } from '../shared/engine.mjs'
 
 const today = '2026-03-01'
@@ -61,6 +62,50 @@ test('A transfer pairs once, a normal payment stays and a pair can be excluded m
   assert.equal(
     prepare(s).rows.some((r) => r.transfer),
     false,
+  )
+})
+test('Only pairs that can be a transfer are suggested, the newest first', () => {
+  const pairs = (list, ownerNames = ['Alex Beispiel']) => {
+    const s = prepare({
+      tags: {},
+      cycles: {},
+      ownerNames,
+      accounts: ['a', 'b', 'c'].map((id) => ({ id, own: 'iban ' + id, balance: 0 })),
+      rows: list.flatMap(([debit, credit], i) => [
+        { ...row(day(today, i), -5000 - i, unnamed, 'a'), ...debit },
+        { ...row(day(today, i + 1), 5000 + i, unnamed, 'b'), ...credit },
+      ]),
+    })
+    assert.ok(!s.rows.some((r) => r.transfer), 'nothing is decided without a person')
+    return s.possible
+  }
+  const owner = { name: 'Beispiel, Alex' }
+  const stranger = { name: 'Jonas Muster' }
+  for (const [reason, debit, credit, shown, ownerNames] of [
+    ['one side names nobody', stranger, {}, 1],
+    ['one side names the owner', stranger, owner, 1],
+    ['two strangers', stranger, { name: 'Lena Muster' }, 0],
+    ['a merchant', { name: 'REWE' }, {}, 0],
+    ['a card payment', { name: 'VISA TESTLADEN' }, {}, 0],
+    ['a card payment by its code', { name: 'Testladen', mcc: '5999' }, {}, 0],
+    ['a broker', { name: 'Trade Republic' }, {}, 1],
+    ['the money went to somebody else', { ...stranger, peer: 'iban x' }, {}, 0],
+    ['the money came from somebody else', {}, { ...stranger, peer: 'iban x' }, 0],
+    ['the money went to a third own account', { ...owner, peer: 'iban c' }, {}, 0],
+    ['the owner has a further number', { ...owner, peer: 'iban x' }, {}, 1],
+    ['alike names of an owner nobody entered', owner, { name: 'Alex Maria Beispiel' }, 1, []],
+    [
+      'the name of a merchant in that of the owner',
+      { name: 'Alex Rewe' },
+      { name: 'Rewe, Alex K' },
+      1,
+      [],
+    ],
+  ])
+    assert.equal(pairs([[debit, credit]], ownerNames).length, shown, reason)
+  assert.deepEqual(
+    pairs([[], [stranger], [owner]]).map(({ r }) => r.amount),
+    [-5002, -5001, -5000],
   )
 })
 test('A price change above 15 percent after a stable series', () => {
