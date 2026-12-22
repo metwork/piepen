@@ -696,6 +696,7 @@ export function planForm(c) {
       app.data.cycles[c.id] = +f.interval
       save('Vertrag gespeichert')
     },
+    c.manual ? 'Speichern' : 'Speichern und Vertrag bestätigen',
   )
   $('[data-act="rejectPlan"]').onclick = () => rejectContract(c)
 }
