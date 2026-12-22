@@ -2,6 +2,7 @@
 export {
   periodFinder,
   insightBase,
+  periodStatement,
   categoryComparison,
   categoryTrend,
   budgetStatus,
@@ -53,7 +54,6 @@ export {
   accuracy,
   available,
   review,
-  expenseGroups,
   coverage,
   monthlyGroups,
   expectedIncome,

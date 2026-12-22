@@ -1,19 +1,53 @@
-import { coverage, day, expenseGroups, forecast, sum } from '../../shared/engine.mjs'
-import { labelText, paint } from './categories.mjs'
-import { $, btn, date, esc, fmt, icon, pick, signed } from './dom.mjs'
+import { coverage, day, sum } from '../../shared/engine.mjs'
+import { $, date, esc, fmt, signed } from './dom.mjs'
 import { app } from './state.mjs'
 
-export function chart(n, futureOnly = false, dataSet = app.data, projectionData = null) {
-  const past = futureOnly ? 0 : Math.round(n / 2)
-  const { points } = projectionData || forecast(dataSet, app.today, n)
-  const data = [{ date: app.today, balance: dataSet.balance }]
+// The balance per day: the past worked back from the bookings, today and the forecast.
+function dailyBalances({ balance, rows }, past, points) {
   const totals = new Map()
-  for (const r of dataSet.rows) totals.set(r.date, (totals.get(r.date) || 0) + r.amount)
+  for (const r of rows) totals.set(r.date, (totals.get(r.date) || 0) + r.amount)
+  const data = [{ date: app.today, balance }]
   for (let i = 0; i < past; i++) {
     const p = data[0]
     data.unshift({ date: day(p.date, -1), balance: p.balance - (totals.get(p.date) || 0) })
   }
-  data.push(...points)
+  return [...data, ...points]
+}
+
+// The same course as a small picture without a scale.
+export function sparkline(dataSet, past, points) {
+  const data = dailyBalances(dataSet, past, points)
+  const values = data.map((p) => p.balance)
+  const [min, max] = [Math.min(...values), Math.max(...values)]
+  const x = (i) => (100 * i) / (data.length - 1)
+  const y = (i) => (max === min ? 50 : 92 - (84 * (values[i] - min)) / (max - min))
+  const line = (from, to, color, dash = '') =>
+    '<path d="M' +
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      [x(from + i), y(from + i)].map((v) => v.toFixed(1)).join(' '),
+    ).join(' L') +
+    '" stroke="var(' +
+    color +
+    ')" vector-effect="non-scaling-stroke"' +
+    dash +
+    '/>'
+  return (
+    '<span class="sparkline" aria-hidden="true">' +
+    '<svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-width="2">' +
+    line(past, data.length - 1, '--forecast', ' stroke-dasharray="5 4"') +
+    line(0, past, '--history') +
+    '</svg><i style="left:' +
+    x(past) +
+    '%;top:' +
+    y(past) +
+    '%"></i></span>'
+  )
+}
+
+// The balance over half of the chosen days before today and all of them after it.
+export function chart(n, dataSet, points) {
+  const past = Math.round(n / 2)
+  const data = dailyBalances(dataSet, past, points)
   const end = data.length - 1
   const bounds = data.flatMap((p) => [
     p.low ?? p.balance,
@@ -191,87 +225,4 @@ export function bindChart(g) {
           : +g.getAttribute('aria-valuenow') + (e.key === 'ArrowRight' ? 1 : -1),
     )
   }
-}
-
-export function stats(n) {
-  const rows = app.data.rows.filter((r) => !r.transfer && r.date > day(app.today, -n))
-  const inc = sum(rows.filter((r) => r.amount > 0))
-  return (
-    '<div class="stats">' +
-    [
-      ['in', 'Einnahmen', inc],
-      ['out', 'Ausgaben', inc - sum(rows)],
-      ['forecast', 'In ' + n + ' Tagen', forecast(app.data, app.today, n).points.at(-1).balance],
-    ]
-      .map(
-        ([k, t, v]) =>
-          '<div><i class="' +
-          k +
-          '">' +
-          icon(k) +
-          '</i><div>' +
-          t +
-          '<strong>' +
-          fmt(v) +
-          '</strong></div></div>',
-      )
-      .join('') +
-    '</div>'
-  )
-}
-
-export const periodsShown = { 0: '30 Tage', 1: '90 Tage', 2: '1 Jahr' }
-export function donut() {
-  app.expenseList = expenseGroups(app.data, app.today, [30, 90, 365][app.period])
-  const total = sum(app.expenseList)
-  let offset = 0
-  const point = (t) =>
-    [50 + 43 * Math.cos(t * 2 * Math.PI), 50 + 43 * Math.sin(t * 2 * Math.PI)].join(' ')
-  const segments = app.expenseList
-    .map(({ name, amount }, i) => {
-      const fraction = amount / total
-      const length = fraction - Math.min(0.006, fraction * 0.12)
-      const d =
-        'M' + point(offset) + ' A43 43 0 ' + (length > 0.5 ? 1 : 0) + ' 1 ' + point(offset + length)
-      offset += fraction
-      const shape =
-        app.expenseList.length === 1 ? 'circle cx="50" cy="50" r="43"' : 'path d="' + d + '"'
-      return (
-        '<' +
-        shape +
-        ' data-act="expense-' +
-        i +
-        '" stroke="' +
-        paint(name) +
-        '" pathLength="100" />'
-      )
-    })
-    .join('')
-  const legend = app.expenseList
-    .map(({ name, amount }, i) =>
-      btn(
-        'expense-' + i,
-        '<i style="background:' +
-          paint(name) +
-          '"></i><span>' +
-          esc(labelText(name)) +
-          '</span><b>' +
-          fmt(amount) +
-          '</b>' +
-          icon('right'),
-        'legend',
-      ),
-    )
-    .join('')
-  return (
-    '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>' +
-    pick('period', periodsShown, app.period) +
-    '</div><div class="ring"><svg viewBox="0 0 100 100" fill="none" stroke-width="11" aria-hidden="true">' +
-    segments +
-    '</svg><div>Gesamt<strong>' +
-    fmt(total) +
-    '</strong></div></div><div class="legendList">' +
-    (legend || '<p>Keine Ausgaben im Zeitraum.</p>') +
-    '</div></section>'
-  )
 }

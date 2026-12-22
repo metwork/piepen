@@ -521,17 +521,9 @@ textarea[name='memo'] {
   }
 }
 @media (max-width: 760px) {
-  main > .segments[aria-label='Bereiche der Analysen'] {
-    position: sticky;
-    top: calc(64px + env(safe-area-inset-top));
-    z-index: 4;
-    background: var(--card);
-    border: 1px solid var(--border);
-    box-shadow: 0 4px 12px #0001;
-  }
   .calendarNav,
   .periodBreakdown {
-    scroll-margin-top: calc(132px + env(safe-area-inset-top));
+    scroll-margin-top: calc(76px + env(safe-area-inset-top));
   }
   .periodBreakdown summary {
     min-height: 56px;

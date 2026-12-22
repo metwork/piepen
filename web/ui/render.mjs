@@ -1,13 +1,16 @@
 import { paymentContracts, prepare, withGroupCache } from '../../shared/engine.mjs'
 import { accountsPage, syncAction } from './accounts.mjs'
-import { analysisTabs, overview, projection, statistic } from './analysis.mjs'
+import { analysisPage, statementPage } from './analysis.mjs'
 import { categoryField } from './category-picker.mjs'
-import { bindChart, chart, donut, stats } from './chart.mjs'
+import { bindChart } from './chart.mjs'
 import { contractPanel } from './contracts.mjs'
-import { $, btn, date, esc, fmt, icon, options, pick, quick } from './dom.mjs'
+import { $, btn, date, esc, icon, options, pick, quick } from './dom.mjs'
+import { forecastPage } from './forecast.mjs'
+import { overview } from './home.mjs'
 import {
+  budgetsPage,
   fixedPage,
-  insightLinks,
+  reservePage,
   savingsPage,
   spendingPage,
   unusualPage,
@@ -21,14 +24,16 @@ export const pages = {
   overview: 'Übersicht',
   transactions: 'Buchungen',
   contracts: 'Verträge',
-  forecast: 'Prognose',
   accounts: 'Konten',
-  analysis: 'Analysen',
-  statistics: 'Statistik',
   calendar: 'Kalender',
   review: 'Prüfen',
+  analysis: 'Analysen',
+  statistics: 'Monatsbilanz',
   spending: 'Ausgaben',
-  savings: 'Sparen',
+  budgets: 'Budgets',
+  forecast: 'Prognose',
+  reserve: 'Notgroschen',
+  savings: 'Sparquote',
   fixed: 'Fixkosten',
   unusual: 'Auffälligkeiten',
   year: 'Jahresrückblick',
@@ -39,23 +44,30 @@ const formerPages = Object.fromEntries([
   ['uebersicht', 'overview'],
   ['vertraege', 'contracts'],
   ['pruefen', 'review'],
+  ['statistik', 'statistics'],
 ])
 const tabs = ['overview', 'transactions', 'contracts', 'analysis']
-const analyses = ['analysis', 'spending', 'savings', 'statistics', 'forecast']
-const parents = {
-  accounts: 'overview',
-  calendar: 'contracts',
-  review: 'contracts',
-  fixed: 'analysis',
-  unusual: 'analysis',
-  year: 'analysis',
-}
-const insightPages = {
+// Each evaluation answers one question on its own page. The overview leads to all of them.
+export const evaluations = {
+  analysis: analysisPage,
+  statistics: statementPage,
   spending: spendingPage,
+  budgets: budgetsPage,
+  forecast: forecastPage,
+  reserve: reservePage,
   savings: savingsPage,
   fixed: fixedPage,
   unusual: unusualPage,
   year: yearPage,
+}
+const parents = { accounts: 'overview', calendar: 'contracts', review: 'contracts' }
+// A detail page belongs to the tab it was opened from. Everything else is a tab itself.
+function parentPage() {
+  if (tabs.includes(app.page)) {
+    if (!app.expenseSelection) app.origin = app.page
+    return ''
+  }
+  return ['', 'transactions'].includes(app.origin) ? parents[app.page] || 'analysis' : app.origin
 }
 function currentPage() {
   const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase()
@@ -80,9 +92,8 @@ function renderPage(motion) {
   if (app.page !== 'transactions' && app.expenseSelection) clearFilters()
   $('main').dataset.motion = motion
   $('nav').classList.toggle('arriving', motion === 'page')
-  const parent = parents[app.page]
-  const section = analyses.includes(app.page) ? 'analysis' : app.page
-  const selected = parent || section
+  const parent = parentPage()
+  const selected = parent || app.page
   $('nav').innerHTML = tabs
     .map((t) => btn('goto-' + t, icon(t) + pages[t], selected === t ? 'selected' : ''))
     .join('')
@@ -98,25 +109,6 @@ function renderPage(motion) {
   let body = ''
   if (app.page === 'overview') {
     body = overview()
-  } else if (app.page === 'statistics') {
-    body = analysisTabs() + statistic()
-  } else if (app.page === 'analysis') {
-    body =
-      analysisTabs() +
-      '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo</div><div class="amount">' +
-      fmt(app.data.balance) +
-      '</div></div>' +
-      pick('span', { 30: '30 Tage', 60: '60 Tage', 90: '90 Tage' }, app.span) +
-      '</div><div class="keys">Verlauf <span></span> Prognose</div>' +
-      chart(app.span) +
-      stats(app.span) +
-      '</section>' +
-      donut() +
-      '</div>' +
-      insightLinks() +
-      '<section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' +
-      btn('review', '30 Tage prüfen ' + icon('right'), 'link') +
-      '</div></section>'
   } else if (app.page === 'transactions') {
     const active = [app.accountFilter, app.filter].filter(Boolean).length
     const open = app.filtersOpen ?? active > 0
@@ -145,19 +137,14 @@ function renderPage(motion) {
       '</div></section>'
   } else if (['contracts', 'calendar', 'review'].includes(app.page)) {
     body = contractPanel()
-  } else if (insightPages[app.page]) {
-    body =
-      (parent ? '' : analysisTabs()) +
-      '<div class="insights">' +
-      insightPages[app.page]() +
-      '</div>'
   } else if (app.page === 'accounts') body = accountsPage()
-  else body = analysisTabs() + projection()
+  else if (!parent) body = analysisPage()
+  else body = '<div class="insights">' + evaluations[app.page]() + '</div>'
   $('main').innerHTML =
     '<div class="head flex"><div>' +
     (parent ? quick('goto-' + parent, 'Zurück zu ' + pages[parent], 'back') : '') +
     '<h1>' +
-    pages[section] +
+    pages[app.page] +
     '</h1><div class="muted">' +
     date(app.today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
     '</div></div><div class="actions">' +

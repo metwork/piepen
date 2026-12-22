@@ -1,5 +1,4 @@
-// The evaluation pages: spending with budgets, savings with the emergency fund, fixed
-// costs, unusual bookings and the year in review.
+// The pages behind the evaluation overview. Each one answers a single question.
 import {
   budgetStatus,
   categoryComparison,
@@ -10,40 +9,44 @@ import {
   insightBase,
   reserveMonths,
   savingsHistory,
-  special,
   unusual,
   yearReview,
-  day,
 } from '../../shared/engine.mjs'
+import { accountBadge } from './bank-icons.mjs'
 import { categoryField } from './category-picker.mjs'
-import { labelText, paint, shopTitle } from './categories.mjs'
+import { labelText, shopTitle } from './categories.mjs'
 import { $, btn, date, dialog, esc, field, fmt, icon, modal } from './dom.mjs'
+import {
+  columns,
+  dot,
+  euros,
+  fold,
+  gauge,
+  percent,
+  periodStepper,
+  periodTitle,
+  plural,
+  shortPeriod,
+  stepper,
+  usualBar,
+} from './figures.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
 import { openSelection, rows } from './transactions.mjs'
 
 // Every render replaces app.active, so the shared data is read once per screen.
 const bases = new WeakMap()
-function base() {
+export function base() {
   if (!bases.has(app.active)) bases.set(app.active, insightBase(app.data, app.today, app.active))
   return bases.get(app.active)
 }
-// A period is named after the month most of it falls in.
-export const periodTitle = (start, opts = { month: 'long', year: 'numeric' }) =>
-  date(day(start, 14), opts)
-const percent = (n) => (app.hidden ? '•• %' : Math.round(100 * n).toLocaleString('de-DE') + ' %')
-const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many)
-const dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>'
-const gauge = (share, state = '') =>
-  '<span class="gauge ' +
-  state +
-  '"><i style="width:' +
-  (app.hidden ? 0 : Math.round(100 * Math.max(0, Math.min(1, share)))) +
-  '%"></i></span>'
 
 // Buttons that open a list of bookings. The list is worked out again after every edit.
 let lists = []
-function listButton(title, note, find, content, style) {
+export function resetLists() {
+  lists = []
+}
+export function listButton(title, note, find, content, style) {
   lists.push({ title, note, find, back: app.page })
   return btn('entries-' + (lists.length - 1), content, style)
 }
@@ -53,177 +56,95 @@ export function openList(index) {
   openSelection(lists[index])
 }
 
-// Columns with a tap target each. The text below names the selected one.
-function columns(items, format, selected = items.length - 1) {
-  if (app.hidden) return '<p>Das Diagramm ist zusammen mit den Beträgen ausgeblendet.</p>'
-  if (!items.length) return ''
-  const max = Math.max(0, ...items.map((m) => m.value))
-  const min = Math.min(0, ...items.map((m) => m.value))
-  const raw = (max - min) / 3 || 1
-  const unit = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 2.5, 5, 10].map((n) => n * unit).find((n) => n >= raw)
-  const [low, high] = [Math.floor(min / step) * step, Math.ceil(max / step) * step || step]
-  const place = (v) => (100 * (v - low)) / (high - low)
-  const grid = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => {
-    const v = low + i * step
-    return '<div style="bottom:' + place(v) + '%"><span>' + format(v) + '</span></div>'
-  }).join('')
+// Differences worth a word: at least 10 € and a tenth of the usual amount.
+const notable = ({ delta, usual }) => Math.abs(delta) >= Math.max(1000, usual * 0.1)
+export function difference(g) {
+  if (!notable(g)) return ''
+  const more = g.delta > 0
   return (
-    '<div class="columns">' +
-    grid +
-    items
-      .map(
-        (m, i) =>
-          '<button type="button" data-act="column" aria-pressed="' +
-          (i === selected) +
-          '" aria-label="' +
-          esc(m.detail) +
-          '"><i class="' +
-          (m.value < 0 ? 'below' : '') +
-          '" style="bottom:' +
-          place(Math.min(0, m.value)) +
-          '%;height:' +
-          (place(Math.abs(m.value)) - place(0)) +
-          '%"></i><small>' +
-          m.label +
-          '</small></button>',
-      )
-      .join('') +
-    '</div><p class="columnDetail" aria-live="polite">' +
-    esc(items[selected]?.detail || '') +
-    '</p>'
+    '<em class="' +
+    (more ? 'more' : 'less') +
+    '">' +
+    euros(Math.abs(g.delta)) +
+    (more ? ' mehr' : ' weniger') +
+    '</em>'
   )
 }
-export function selectColumn(button) {
-  for (const b of button.parentElement.querySelectorAll('button'))
-    b.ariaPressed = String(b === button)
-  button.parentElement.nextElementSibling.textContent = button.ariaLabel
-}
-const euros = (n) => (n / 100).toLocaleString('de-DE', { maximumFractionDigits: 0 }) + ' €'
-const short = (d) => date(d, { month: 'short' }).slice(0, 3)
-const shortPeriod = (d) => periodTitle(d, { month: 'short' }).slice(0, 3)
-
-const stepper = (older, newer, title, last) =>
-  '<div class="flex calendarNav">' +
-  '<button type="button" data-act="' +
-  older +
-  '" aria-label="Zurück">‹</button><b>' +
-  title +
-  '</b><button type="button" data-act="' +
-  newer +
-  '" aria-label="Weiter"' +
-  (last ? ' disabled' : '') +
-  '>›</button></div>'
-
-function difference(g) {
-  const least = Math.max(500, g.usual * 0.05)
-  if (Math.abs(g.delta) < least) return '<em>wie üblich</em>'
-  return g.delta > 0
-    ? '<em class="more">' + fmt(g.delta) + ' mehr</em>'
-    : '<em class="less">' + fmt(-g.delta) + ' weniger</em>'
+// One sentence on the spending of a period. A single period before it is no measure.
+export function verdict({ total, periods }) {
+  if (periods < 2) return ''
+  const past = app.monthOffset
+  const text = notable(total)
+    ? difference(total) + ' als sonst'
+    : (past ? 'Etwa' : 'etwa') + ' so viel wie sonst'
+  return '<p class="verdict">' + (past ? '' : 'Bis heute ') + text + '</p>'
 }
 const unevenNote =
-  '<p class="hint">Einige Konten reichen weniger weit zurück als andere. Der Durchschnitt kann deshalb zu niedrig sein.</p>'
-
-function budgetSection() {
-  const list = budgetStatus(base())
-  const line = (b) => {
-    const left = b.limit - b.spent
-    const text =
-      left < 0
-        ? 'Um ' + fmt(-left) + ' überschritten'
-        : 'Noch ' +
-          fmt(left) +
-          (b.until
-            ? ' · bei diesem Tempo am ' + date(b.until) + ' aufgebraucht'
-            : ' · reicht voraussichtlich')
-    return btn(
-      'budget-' + esc(b.name),
-      '<span class="flex"><span>' +
-        dot(b.name) +
-        esc(labelText(b.name)) +
-        '</span><b>' +
-        fmt(b.spent) +
-        ' <small>von ' +
-        fmt(b.limit) +
-        '</small></b></span>' +
-        gauge(b.spent / b.limit, left < 0 ? 'over' : b.until ? 'tight' : '') +
-        '<small class="' +
-        (left < 0 ? 'more' : '') +
-        '">' +
-        text +
-        '</small>',
-      'budgetRow',
-    )
-  }
-  return (
-    '<section><div class="flex"><h2>Budgets</h2>' +
-    btn('newBudget', icon('plus') + 'Budget', 'link') +
-    '</div>' +
-    (list.map(line).join('') ||
-      '<p>Lege für eine Kategorie eine Obergrenze fest. Piepen zeigt dann, wie viel noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>') +
-    '</section>'
-  )
-}
+  '<p>Einige Konten reichen weniger weit zurück als andere. Der übliche Wert kann deshalb zu niedrig sein.</p>'
 
 export function spendingPage() {
-  lists = []
-  const offset = app.monthOffset
-  const { start, end, groups, periods, uneven } = categoryComparison(base(), offset)
+  resetLists()
+  const comparison = categoryComparison(base(), app.monthOffset)
+  const { groups, total, periods, uneven } = comparison
   app.comparison = groups
-  const total = groups.reduce(
-    (t, g) => ({
-      amount: t.amount + g.amount,
-      usual: t.usual + g.usual,
-      pace: t.pace + g.pace,
-      delta: t.delta + g.delta,
-    }),
-    { amount: 0, usual: 0, pace: 0, delta: 0 },
-  )
-  const usual = (g) =>
-    !periods
-      ? ''
-      : offset
-        ? 'Sonst Ø ' + fmt(g.usual)
-        : 'Sonst bis heute ' + fmt(g.pace) + ' · gesamt ' + fmt(g.usual)
-  const line = (g, i) =>
+  const known = periods > 1
+  const spent = groups.filter((g) => g.amount)
+  const most = Math.max(1, ...spent.map((g) => Math.max(g.amount, known ? g.pace : 0)))
+  const line = (g) =>
     btn(
-      'compareCategory-' + i,
-      dot(g.name) +
-        '<span>' +
+      'compareCategory-' + groups.indexOf(g),
+      '<span class="flex"><span>' +
+        dot(g.name) +
         esc(labelText(g.name)) +
-        '<small>' +
-        usual(g) +
-        '</small></span><b>' +
+        '</span><b>' +
         fmt(g.amount) +
-        (periods ? difference(g) : '') +
-        '</b>',
-      'row compareRow',
+        '</b></span>' +
+        usualBar(g.name, g.amount / most, known && g.pace / most) +
+        (known
+          ? '<small>' +
+            (g.pace ? 'Sonst ' + euros(g.pace) : 'Sonst meist nichts') +
+            (notable(g) ? ' · ' + difference(g) : '') +
+            '</small>'
+          : ''),
+      'figureRow',
     )
+  const others = groups.filter((g) => !g.amount)
   return (
-    (offset ? '' : budgetSection()) +
-    '<section><h2>Im Vergleich zu sonst</h2>' +
-    stepper('older', 'newer', periodTitle(start), !offset) +
-    '<p>' +
-    date(start) +
-    ' – ' +
-    date(end) +
-    ' · ' +
-    (periods
-      ? 'verglichen mit dem Durchschnitt aus ' +
-        plural(periods, 'Zeitraum', 'Zeiträumen') +
-        ' davor'
-      : 'Für einen Vergleich fehlt noch ein vollständiger Zeitraum davor.') +
-    '</p>' +
-    (periods && uneven ? unevenNote : '') +
-    '<div class="compareTotal"><span>Ausgaben<small>' +
-    usual(total) +
-    '</small></span><strong>' +
+    '<section>' +
+    periodStepper(base()) +
+    '<div class="bigValue"><strong>' +
     fmt(total.amount) +
-    (periods ? difference(total) : '') +
     '</strong></div>' +
-    (groups.map(line).join('') || '<p>Keine Ausgaben im Zeitraum.</p>') +
-    '<p class="hint">Ohne Umbuchungen und Sparen. Verträge, die noch abgebucht werden, zählen nicht als Ersparnis.</p></section>'
+    verdict(comparison) +
+    (total.due
+      ? '<p class="hint">Darin ' + euros(total.due) + ' für Verträge, die noch abgebucht werden</p>'
+      : '') +
+    (known && spent.length && !app.hidden
+      ? '<p class="hint usualKey"><b></b>sonst' +
+        (app.monthOffset ? '' : ' bis zum selben Tag') +
+        '</p>'
+      : '') +
+    (spent.map(line).join('') || '<p>Keine Ausgaben im Zeitraum.</p>') +
+    (known && others.length
+      ? fold(
+          'unused',
+          'Diesmal ohne Ausgaben',
+          others.map(line).join(''),
+          others.map((g) => esc(g.name)).join(', '),
+        )
+      : '') +
+    fold(
+      'comparison',
+      'Wie wird verglichen?',
+      (known
+        ? '<p>„Sonst“ ist der mittlere Wert aus ' +
+          periods +
+          ' Zeiträumen davor. Ein einzelner großer Einkauf verschiebt ihn nicht. Im laufenden Zeitraum zählt nur, was sonst bis zum selben Tag ausgegeben war. Verträge werden mit ihrem letzten Preis verglichen.</p>' +
+          (uneven ? unevenNote : '')
+        : '<p>Für einen Vergleich braucht Piepen mindestens zwei vollständige Zeiträume davor.</p>') +
+        '<p>Verträge zählen schon vor der Abbuchung. Umbuchungen und Sparen gehören nicht zu den Ausgaben.</p>',
+    ) +
+    '</section>'
   )
 }
 
@@ -242,9 +163,8 @@ export function categoryDialog(index) {
       dot(c.name) +
         '<span>' +
         esc(labelText(c.name)) +
-        '<small>Sonst Ø ' +
-        fmt(c.usual) +
-        '</small></span><b>' +
+        (c.pace ? '<small>Sonst ' + euros(c.pace) + '</small>' : '') +
+        '</span><b>' +
         fmt(c.amount) +
         '</b>',
       'row compareRow',
@@ -260,24 +180,66 @@ export function categoryDialog(index) {
           periodTitle(p.start) +
           ': ' +
           fmt(p.total) +
-          ' · ' +
-          plural(p.entries.length, 'Buchung', 'Buchungen'),
+          (p.due
+            ? ' · davon ' + fmt(p.due) + ' noch erwartet'
+            : ' · ' + plural(p.entries.length, 'Buchung', 'Buchungen')),
       })),
       euros,
     ) +
       (g.children.length ? '<div>' + g.children.map(part).join('') + '</div>' : '') +
-      listButton(
-        g.name,
-        periodTitle(start),
-        find(g.name),
-        'Alle Buchungen anzeigen (' + g.entries.length + ')',
-        'link',
-      ) +
+      (g.entries.length
+        ? listButton(
+            g.name,
+            periodTitle(start),
+            find(g.name),
+            'Alle Buchungen anzeigen (' + g.entries.length + ')',
+            'link',
+          )
+        : '') +
       btn(
         'budget-' + esc(g.name),
         budget ? 'Budget ändern (' + fmt(budget) + ')' : 'Budget festlegen',
         'link',
       ),
+  )
+}
+
+export function budgetsPage() {
+  const line = (b) => {
+    const left = b.limit - b.spent
+    const state = left < 0 ? 'over' : b.until ? 'tight' : ''
+    return btn(
+      'budget-' + esc(b.name),
+      '<span class="flex"><span>' +
+        dot(b.name) +
+        esc(labelText(b.name)) +
+        '</span><b>' +
+        (left < 0 ? fmt(-left) + ' zu viel' : 'Noch ' + fmt(left)) +
+        '</b></span>' +
+        gauge(b.spent / b.limit, state) +
+        '<small>' +
+        euros(b.spent) +
+        ' von ' +
+        euros(b.limit) +
+        (b.until ? ' · reicht bei diesem Tempo bis ' + date(b.until) : '') +
+        '</small>',
+      'figureRow',
+    )
+  }
+  const list = budgetStatus(base())
+  return (
+    '<section>' +
+    (list.map(line).join('') ||
+      '<p>Ein Budget ist eine Obergrenze für eine Kategorie. Piepen zeigt, wie viel davon noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>') +
+    btn('newBudget', icon('plus') + 'Budget festlegen', list.length ? 'link' : 'primary') +
+    (list.length
+      ? fold(
+          'budgets',
+          'Wie wird gerechnet?',
+          '<p>Unterkategorien zählen mit. Verträge, die noch abgebucht werden, sind schon abgezogen. Das Tempo schätzt Piepen ab dem fünften Tag aus deinen übrigen Ausgaben.</p>',
+        )
+      : '') +
+    '</section>'
   )
 }
 
@@ -315,7 +277,7 @@ export function budgetForm(name = '') {
     const past = chosen ? categoryTrend(base(), chosen, 0, 7).slice(0, -1) : []
     const average = past.reduce((n, p) => n + p.total, 0) / past.length
     $('#budgetHint').innerHTML = average
-      ? 'Bisher gibst du hier im Schnitt ' + fmt(Math.round(average)) + ' aus. '
+      ? 'Bisher gibst du hier im Schnitt ' + euros(average) + ' aus. '
       : ''
     if (!average) return
     const value = Math.ceil(average / 500) * 5
@@ -335,50 +297,63 @@ export function budgetForm(name = '') {
     }
 }
 
-function reserveSection() {
+export function reservePage() {
   const fund = emergencyFund(base())
-  const full = fund.target > 0 && fund.saved >= fund.target
-  const rest = !fund.target
-    ? 'Noch kein Monatseinkommen erkannt. Ordne deinem Gehaltseingang die Kategorie Gehalt zu.'
-    : !fund.accounts.length
-      ? 'Kein Sparkonto vorhanden. Wähle die Konten, auf denen dein Notgroschen liegt.'
-      : full
-        ? 'Ziel erreicht.'
-        : 'Es fehlen noch ' +
-          fmt(fund.missing) +
-          '. ' +
-          (fund.monthsLeft
-            ? 'Mit durchschnittlich ' +
-              fmt(fund.monthly) +
-              ' pro Monat ist er in etwa ' +
-              plural(fund.monthsLeft, 'Monat', 'Monaten') +
-              ' voll.'
-            : '')
+  const { income, target, saved, missing, monthly, monthsLeft } = fund
+  if (!target)
+    return '<section><p>Der Notgroschen richtet sich nach deinem Monatseinkommen. Noch ist keines erkannt. Ordne deinem Gehaltseingang die Kategorie Gehalt zu.</p></section>'
+  const text = missing
+    ? 'Es fehlen noch ' +
+      euros(missing) +
+      '.' +
+      (monthsLeft
+        ? ' Üblicherweise kommen ' +
+          euros(monthly) +
+          ' im Monat dazu. So ist das Ziel in etwa ' +
+          plural(monthsLeft, 'Monat', 'Monaten') +
+          ' erreicht.'
+        : '')
+    : 'Ziel erreicht.' + (saved > target ? ' Du hast ' + euros(saved - target) + ' mehr.' : '')
+  const line = (a) =>
+    '<div class="row">' +
+    (accountBadge(a.id) || '<span class="badge">' + icon('accounts') + '</span>') +
+    '<span>' +
+    esc(a.name) +
+    '</span><b>' +
+    fmt(a.balance || 0) +
+    '</b></div>'
   return (
-    '<section id="reserve"><div class="flex"><h2>Notgroschen</h2>' +
-    btn('reserve', 'Konten wählen', 'link') +
-    '</div><div class="bigValue"><strong>' +
-    (fund.target ? percent(fund.saved / fund.target) : '–') +
-    '</strong><span>' +
-    fmt(fund.saved) +
-    ' von ' +
-    (fund.target ? fmt(fund.target) : '–') +
+    '<section><div class="bigValue"><strong>' +
+    euros(saved) +
+    '</strong><span>von ' +
+    euros(target) +
     '</span></div>' +
-    gauge(fund.share, full ? 'full' : '') +
+    gauge(fund.share, missing ? '' : 'full') +
     '<p>' +
-    rest +
+    text +
     '</p>' +
-    (fund.target
-      ? '<p class="hint">Ziel: ' +
+    fold(
+      'reserve',
+      'Wie wird das Ziel berechnet?',
+      '<p>' +
         reserveMonths +
         ' × ' +
-        fmt(fund.income) +
-        ' übliches Monatseinkommen. ' +
-        (fund.accounts.length
-          ? 'Gezählt: ' + fund.accounts.map((a) => esc(a.name)).join(', ') + '.'
-          : '') +
-        '</p>'
-      : '') +
+        fmt(income) +
+        ' übliches Monatseinkommen sind ' +
+        fmt(income * reserveMonths) +
+        ', aufgerundet auf ' +
+        euros(target) +
+        '. Einmalige Einnahmen wie ein Bonus zählen nicht mit.</p>',
+    ) +
+    '</section><section><div class="flex"><h2>' +
+    (fund.selected ? 'Gewählte Konten' : 'Alle Konten zählen mit') +
+    '</h2>' +
+    btn('reserve', 'Ändern', 'link') +
+    '</div>' +
+    fund.accounts.map(line).join('') +
+    (fund.selected
+      ? ''
+      : '<p class="hint">Auch das Geld für den laufenden Monat ist darin enthalten. Liegt dein Notgroschen auf einem eigenen Konto, wähle nur dieses aus.</p>') +
     '</section>'
   )
 }
@@ -390,93 +365,103 @@ export function reserveForm() {
       app.data.accounts
         .map(
           (a) =>
-            '<label class="check flex"><input type="checkbox" name="account-' +
-            a.id +
+            '<label class="check accountCheck"><input type="checkbox" name="account-' +
+            esc(a.id) +
             '"' +
             (used.has(a.id) ? ' checked' : '') +
-            '>' +
+            '><span>' +
             esc(a.name) +
-            ' · ' +
-            fmt(a.balance) +
-            '</label>',
+            '</span><b>' +
+            fmt(a.balance || 0) +
+            '</b></label>',
         )
         .join(''),
-    () => {
-      const accounts = app.data.accounts
-        .map((a) => a.id)
-        .filter((id) => dialog.querySelector('[name="account-' + id + '"]').checked)
+    (values) => {
+      const accounts = app.data.accounts.map((a) => a.id).filter((id) => values['account-' + id])
       if (!accounts.length) throw Error('Bitte wähle mindestens ein Konto.')
-      app.data.reserve = { ...app.data.reserve, accounts }
+      // Without a selection accounts added later count as well.
+      app.data.reserve = accounts.length < app.data.accounts.length ? { accounts } : {}
       return save('Notgroschen gespeichert')
     },
   )
 }
 
 export function savingsPage() {
-  const { periods, rate, current, uneven } = savingsHistory(base())
-  const aside = (p) => (p.aside > 0 ? ' · davon ' + fmt(p.aside) + ' zurückgelegt' : '')
-  const known = periods.filter((p) => p.rate !== null)
+  const { periods, rate, uneven } = savingsHistory(base())
+  if (rate === null)
+    return '<section><p>Die Sparquote braucht mindestens einen vollständigen Zeitraum mit Einnahmen.</p></section>'
   return (
-    reserveSection() +
-    '<section><h2>Sparquote</h2>' +
-    (rate === null
-      ? '<p>Dafür braucht Piepen mindestens einen vollständigen Zeitraum mit Einnahmen.</p>'
-      : '<div class="bigValue"><strong>' +
-        percent(rate) +
-        '</strong><span>deiner Einnahmen blieben im Schnitt übrig</span></div>' +
-        columns(
-          known.map((p) => ({
-            value: Math.max(-1, p.rate) * 100,
-            label: shortPeriod(p.start),
-            detail:
-              periodTitle(p.start) +
-              ': ' +
-              percent(p.rate) +
-              ' · ' +
-              fmt(p.kept) +
-              ' von ' +
-              fmt(p.income) +
-              aside(p),
-          })),
-          (v) => Math.round(v) + ' %',
-        ) +
-        (uneven ? unevenNote : '')) +
-    '<p>Laufender Zeitraum seit ' +
-    date(current.start) +
-    ': bisher ' +
-    fmt(current.kept) +
-    ' übrig' +
-    aside(current) +
-    '.</p>' +
-    '<p class="hint">Sparpläne und Überweisungen auf Sparkonten gelten als gespart, nicht als ausgegeben.</p></section>'
+    '<section><div class="bigValue"><strong>' +
+    percent(rate) +
+    '</strong><span>der Einnahmen bleiben üblicherweise übrig</span></div>' +
+    columns(
+      periods
+        .filter((p) => p.rate !== null)
+        .map((p) => ({
+          value: 100 * p.rate,
+          label: shortPeriod(p.start),
+          detail:
+            periodTitle(p.start) +
+            ': ' +
+            percent(p.rate) +
+            ' · ' +
+            fmt(p.kept) +
+            ' von ' +
+            fmt(p.income),
+        })),
+      (v) => Math.round(v) + ' %',
+    ) +
+    fold(
+      'savings',
+      'Wie wird gerechnet?',
+      '<p>Die Quote ist der Teil der Einnahmen, den du nicht ausgegeben hast. Sparpläne und Überweisungen auf eigene Konten gelten als gespart.</p>' +
+        '<p>Oben steht der mittlere Wert aus ' +
+        plural(periods.length, 'Zeitraum', 'Zeiträumen') +
+        '. Ein einzelner großer Einkauf oder ein Bonus verschiebt ihn nicht.</p>' +
+        (uneven ? unevenNote : ''),
+    ) +
+    '</section>'
   )
 }
 
 export function fixedPage() {
   const f = fixedCosts(base())
   const plan = (c) => 'plan-' + app.active.findIndex((x) => x.id === c.id)
+  const raised = (r) =>
+    btn(
+      plan(r.contract),
+      '<span>' +
+        esc(shopTitle(r.contract)) +
+        '<small>' +
+        fmt(r.before) +
+        ' → ' +
+        fmt(r.after) +
+        ' seit ' +
+        date(r.since, { month: 'short', year: 'numeric' }) +
+        '</small></span><b>' +
+        euros(r.yearly) +
+        '<em class="more">mehr im Jahr</em></b>',
+      'row compareRow',
+    )
   return (
-    '<section><h2>Laufende Verträge</h2><div class="bigValue"><strong>' +
+    '<section><div class="bigValue"><strong>' +
     fmt(f.total) +
-    '</strong><span>pro Monat · ' +
-    fmt(f.yearly) +
-    ' pro Jahr</span></div>' +
+    '</strong><span>pro Monat für ' +
+    plural(f.count, 'Vertrag', 'Verträge') +
+    '</span></div>' +
     (f.share === null
       ? ''
       : gauge(f.share) +
         '<p>' +
         percent(f.share) +
-        ' deines üblichen Monatseinkommens von ' +
-        fmt(f.income) +
+        ' deines üblichen Einkommens' +
+        (f.savings ? ', davon ' + euros(f.savings) + ' für Sparpläne' : '') +
         '</p>') +
-    (f.savings ? '<p>Davon Sparpläne: ' + fmt(f.savings) + '</p>' : '') +
-    btn('goto-contracts', plural(f.count, 'Vertrag', 'Verträge') + ' ansehen', 'link') +
-    '</section><section><h2>Verlauf</h2>' +
     (f.months.length > 1
       ? columns(
           f.months.map((m) => ({
             value: m.total,
-            label: short(m.start),
+            label: date(m.start, { month: 'short' }).slice(0, 3),
             detail:
               date(m.start, { month: 'long', year: 'numeric' }) +
               ': ' +
@@ -484,97 +469,83 @@ export function fixedPage() {
               ' pro Monat',
           })),
           euros,
-        ) +
-        '<p class="hint">Vierteljährliche und jährliche Zahlungen sind auf die Monate verteilt.</p>'
-      : '<p>Der Verlauf erscheint, sobald mehrere Monate bekannt sind.</p>') +
+        )
+      : '') +
+    '<p class="hint">Im Jahr sind es ' +
+    euros(f.yearly) +
+    '. Vierteljährliche und jährliche Zahlungen sind auf die Monate verteilt.</p>' +
+    btn('goto-contracts', 'Verträge ansehen ' + icon('right'), 'link') +
     '</section><section><h2>Teurer geworden</h2>' +
-    (f.raised
-      .map((r) =>
-        btn(
-          plan(r.contract),
-          '<span>' +
-            esc(shopTitle(r.contract)) +
-            '<small>' +
-            fmt(r.before) +
-            ' → ' +
-            fmt(r.after) +
-            ' seit ' +
-            date(r.since, { month: 'short', year: 'numeric' }) +
-            '</small></span><b>' +
-            fmt(r.yearly) +
-            '<em class="more">mehr im Jahr</em></b>',
-          'row compareRow',
-        ),
-      )
-      .join('') ||
-      '<p>Keiner deiner Verträge ist in den letzten zwölf Monaten teurer geworden.</p>') +
+    (f.raised.map(raised).join('') || '<p>In den letzten zwölf Monaten kein Vertrag.</p>') +
     '</section>'
   )
 }
 
 export function unusualPage() {
-  lists = []
+  resetLists()
   const u = unusual(base())
-  const none = (text) => '<p>' + text + '</p>'
+  const fresh = (f) =>
+    listButton(
+      shopTitle(f.rows[0]),
+      'neu',
+      () => unusual(base()).fresh.find((x) => x.name === f.name)?.rows || [],
+      '<span>' +
+        esc(shopTitle(f.rows[0])) +
+        '<small>' +
+        plural(f.rows.length, 'Buchung', 'Buchungen') +
+        '</small></span><b>' +
+        fmt(f.total) +
+        '</b>',
+      'row compareRow',
+    )
+  const nothing = !u.doubled.length && !u.high.length
   return (
-    '<p class="lead">Buchungen seit dem ' +
-    date(u.from, { day: 'numeric', month: 'long' }) +
-    '. Nichts davon muss falsch sein.</p>' +
-    '<section><h2>Mögliche Doppelabbuchungen</h2>' +
-    (u.doubled.map((pair) => '<div class="pairList">' + rows(pair) + '</div>').join('') ||
-      none('Keine gefunden.')) +
-    (u.doubled.length
-      ? '<p class="hint">Gleicher Betrag beim selben Empfänger innerhalb von drei Tagen.</p>'
+    (nothing
+      ? '<section><h2>Nichts Auffälliges</h2><p>Seit dem ' +
+        date(u.from, { day: 'numeric', month: 'long' }) +
+        ' gab es weder mögliche Doppelabbuchungen noch ungewöhnlich hohe Beträge.</p></section>'
       : '') +
-    '</section><section><h2>Ungewöhnlich hoch</h2>' +
-    (u.high
-      .map(
-        (h) =>
-          rows([h.r]) +
-          '<p class="hint">Üblich ' +
-          (h.partner ? 'bei diesem Händler' : 'in dieser Kategorie') +
-          ': etwa ' +
-          fmt(h.typical) +
-          '</p>',
-      )
-      .join('') || none('Keine gefunden.')) +
-    '</section><section><h2>Neue Händler</h2>' +
-    (!u.known
-      ? none('Dafür braucht Piepen mindestens drei Monate an Buchungen.')
-      : u.fresh
-          .map((f) =>
-            listButton(
-              shopTitle(f.rows[0]),
-              'neu',
-              () => unusual(base()).fresh.find((x) => x.name === f.name)?.rows || [],
-              '<span>' +
-                esc(shopTitle(f.rows[0])) +
-                '<small>' +
-                plural(f.rows.length, 'Buchung', 'Buchungen') +
-                '</small></span><b>' +
-                fmt(f.total) +
-                '</b>',
-              'row compareRow',
-            ),
+    (u.doubled.length
+      ? '<section><h2>Möglicherweise doppelt</h2><p>Gleicher Betrag beim selben Empfänger innerhalb von drei Tagen</p>' +
+        u.doubled.map((pair) => '<div class="pairList">' + rows(pair) + '</div>').join('') +
+        '</section>'
+      : '') +
+    (u.high.length
+      ? '<section><h2>Ungewöhnlich hoch</h2>' +
+        u.high
+          .map(
+            (h) =>
+              rows([h.r]) +
+              '<p class="hint">Sonst etwa ' +
+              euros(h.typical) +
+              (h.partner ? ' bei diesem Händler' : ' in dieser Kategorie') +
+              '</p>',
           )
-          .join('') || none('Keine neuen Händler.')) +
-    '</section>'
+          .join('') +
+        '</section>'
+      : '') +
+    (u.fresh.length
+      ? '<section class="folds">' +
+        fold(
+          'fresh',
+          'Neue Händler',
+          u.fresh.map(fresh).join(''),
+          plural(u.fresh.length, 'Händler', 'Händler') + ' ab 20 € zum ersten Mal dabei',
+        ) +
+        '</section>'
+      : '')
   )
 }
 
 export function yearPage() {
-  lists = []
+  resetLists()
   const now = +app.today.slice(0, 4)
   const year = Math.min(now, app.year || now)
   const y = yearReview(base(), year)
   const first = +base().history.all.slice(0, 4)
   const change = (value, previous) => {
     if (previous === null || !y.comparable) return ''
-    const d = value - previous
-    if (Math.abs(d) < Math.max(500, previous * 0.03)) return '<em>wie im Vorjahr</em>'
-    return d > 0
-      ? '<em class="more">' + fmt(d) + ' mehr</em>'
-      : '<em class="less">' + fmt(-d) + ' weniger</em>'
+    return difference({ delta: value - previous, usual: previous })
   }
   const fact = (label, value) => '<div>' + label + '<strong>' + value + '</strong></div>'
   const find = (part, name) => () =>
@@ -598,134 +569,66 @@ export function yearPage() {
       'row compareRow',
     )
   const nothing = '<p>Keine Ausgaben in diesem Jahr.</p>'
+  const categories = y.categories.map(line('categories'))
+  const months = y.months.filter((m) => !y.from || m.end >= y.from)
   return (
     '<section>' +
-    '<div class="flex calendarNav"><button type="button" data-act="year-' +
-    (year - 1) +
-    '" aria-label="Vorheriges Jahr"' +
-    (year <= first ? ' disabled' : '') +
-    '>‹</button><b>' +
-    year +
-    '</b><button type="button" data-act="year-' +
-    (year + 1) +
-    '" aria-label="Nächstes Jahr"' +
-    (year >= now ? ' disabled' : '') +
-    '>›</button></div>' +
+    stepper(
+      year,
+      ['year-' + (year - 1), 'Vorheriges Jahr', year <= first],
+      ['year-' + (year + 1), 'Nächstes Jahr', year >= now],
+    ) +
     (y.from
       ? '<p>Buchungen erst ab dem ' +
         date(y.from, { day: 'numeric', month: 'long', year: 'numeric' }) +
         '</p>'
-      : year === now
-        ? '<p>Bis heute' +
-          (y.comparable ? ', verglichen mit demselben Zeitraum im Vorjahr' : '') +
+      : y.comparable
+        ? '<p>Verglichen mit ' +
+          (year === now ? 'demselben Zeitraum im Vorjahr' : year - 1) +
           '</p>'
         : '') +
     '<div class="yearFacts">' +
-    fact('Einnahmen', fmt(y.income)) +
-    fact('Ausgaben', fmt(y.spent)) +
-    fact('Übrig', fmt(y.income - y.spent)) +
-    fact('Sparpläne', fmt(y.saved)) +
+    fact('Einnahmen', euros(y.income)) +
+    fact('Ausgaben', euros(y.spent)) +
+    fact('Gespart', euros(y.saved)) +
+    fact('Übrig', euros(y.income - y.spent - y.saved)) +
     '</div>' +
-    '<h3>Ausgaben je Monat</h3>' +
     (y.priciest
-      ? columns(
-          y.months.map((m) => ({
+      ? '<h3>Ausgaben je Monat</h3>' +
+        columns(
+          months.map((m) => ({
             value: m.total,
-            label: short(m.start),
-            detail: date(m.start, { month: 'long' }) + ': ' + fmt(m.total),
+            label: date(m.start, { month: 'short' }).slice(0, 3),
+            detail:
+              date(m.start, { month: 'long' }) +
+              ': ' +
+              fmt(m.total) +
+              (m === y.priciest ? ' · teuerster Monat' : ''),
           })),
           euros,
-          y.months.indexOf(y.priciest),
-        ) +
-        '<p>Teuerster Monat: ' +
-        date(y.priciest.start, { month: 'long' }) +
-        ' mit ' +
-        fmt(y.priciest.total) +
-        '</p>'
-      : nothing) +
+          months.indexOf(y.priciest),
+        )
+      : '') +
     '</section><section><h2>Kategorien</h2>' +
-    (y.categories.map(line('categories')).join('') || nothing) +
-    '</section><section><h2>Größte Ausgaben</h2>' +
-    (y.largest.length ? rows(y.largest) : nothing) +
-    '<p class="hint">Ohne Verträge</p></section><section><h2>Hier hast du am meisten gelassen</h2>' +
-    (y.merchants.map(line('merchants')).join('') || nothing) +
-    '<p class="hint">Ohne Verträge</p></section>'
+    (categories.slice(0, 5).join('') || nothing) +
+    (categories.length > 5
+      ? fold(
+          'yearCategories',
+          'Weitere Kategorien',
+          categories.slice(5).join(''),
+          String(categories.length - 5),
+        )
+      : '') +
+    '</section>' +
+    (y.largest.length
+      ? '<section><h2>Größte Ausgaben</h2><p>Ohne Verträge</p>' +
+        rows(y.largest) +
+        '</section><section><h2>Hier hast du am meisten gelassen</h2><p>Ohne Verträge</p>' +
+        y.merchants.map(line('merchants')).join('') +
+        '</section>'
+      : '')
   )
 }
 export function showYear(year) {
   app.year = +year
-}
-
-// Entry points on the analysis overview, each with its headline figure.
-export function insightLinks() {
-  const b = base()
-  const fund = emergencyFund(b)
-  const { rate } = savingsHistory(b)
-  const comparison = categoryComparison(b)
-  const delta = comparison.groups.reduce((n, g) => n + g.delta, 0)
-  const budgets = budgetStatus(b)
-  const over = budgets.filter((x) => x.spent > x.limit).length
-  const u = unusual(b)
-  const found = u.doubled.length + u.high.length
-  const line = (page, symbol, title, text, value = '', extra = '') =>
-    btn(
-      'goto-' + page,
-      '<span class="badge">' +
-        icon(symbol) +
-        '</span><span>' +
-        title +
-        '<small>' +
-        text +
-        '</small>' +
-        extra +
-        '</span><b>' +
-        value +
-        icon('right') +
-        '</b>',
-      'row',
-    )
-  return (
-    '<section class="compact insightLinks">' +
-    line(
-      'savings',
-      'shield',
-      'Notgroschen',
-      fund.target ? fmt(fund.saved) + ' von ' + fmt(fund.target) : 'Noch kein Einkommen erkannt',
-      fund.target ? percent(fund.saved / fund.target) : '',
-      fund.target ? gauge(fund.share, fund.share >= 1 ? 'full' : '') : '',
-    ) +
-    line(
-      'spending',
-      'sort',
-      'Ausgaben im Vergleich',
-      comparison.periods
-        ? Math.abs(delta) < 500
-          ? 'Bisher wie üblich'
-          : 'Bisher ' + (delta > 0 ? 'mehr' : 'weniger') + ' als sonst'
-        : 'Noch kein vollständiger Zeitraum',
-      comparison.periods && Math.abs(delta) >= 500 ? fmt(Math.abs(delta)) : '',
-    ) +
-    line(
-      'spending',
-      'tag',
-      'Budgets',
-      !budgets.length
-        ? 'Noch keins festgelegt'
-        : over
-          ? over + ' von ' + budgets.length + ' überschritten'
-          : 'Alle eingehalten',
-      budgets.length || '',
-    ) +
-    line('savings', 'in', 'Sparquote', 'Durchschnitt', rate === null ? '–' : percent(rate)) +
-    line('fixed', 'repeat', 'Fixkosten', 'Pro Monat', fmt(fixedCosts(b).total)) +
-    line(
-      'unusual',
-      'eye',
-      'Auffälligkeiten',
-      found ? 'In den letzten 30 Tagen' : 'Nichts gefunden',
-      found || '',
-    ) +
-    line('year', 'calendar', 'Jahresrückblick', app.today.slice(0, 4)) +
-    '</section>'
-  )
 }

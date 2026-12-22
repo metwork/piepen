@@ -1,159 +1,230 @@
-import { budgetDate } from '../../shared/purchases.mjs'
+// The evaluation overview: one period with its categories, the forecast and a figure for
+// every page behind it. Below it the page with the full statement of a period.
 import {
-  accuracy,
-  available,
-  periodFinder,
-  freeShare,
+  budgetStatus,
+  categoryComparison,
   coverage,
-  day,
-  scheduledPayments,
-  pendingRows,
-  paymentStart,
+  emergencyFund,
+  fixedCosts,
   forecast,
-  month,
-  statementGroups,
-  projected,
-  review,
+  periodStatement,
+  savingsHistory,
   sum,
+  unusual,
+  yearReview,
 } from '../../shared/engine.mjs'
-import { chart, dayItems } from './chart.mjs'
-import { periodTitle } from './insights.mjs'
-import { btn, date, esc, fmt, icon, options, panel, pick, signed } from './dom.mjs'
+import { labelText, paint } from './categories.mjs'
+import { sparkline } from './chart.mjs'
+import { btn, date, esc, fmt, icon } from './dom.mjs'
+import {
+  dot,
+  euros,
+  gauge,
+  incomplete,
+  percent,
+  periodStepper,
+  periodTitle,
+  restColor,
+  restDot,
+  splitBar,
+} from './figures.mjs'
+import { missingSalarySection } from './home.mjs'
+import { base, difference, verdict } from './insights.mjs'
+import { pages } from './render.mjs'
 import { app } from './state.mjs'
-import { accountBadge } from './bank-icons.mjs'
-import { byKind, kindKey, rows, paymentRows } from './transactions.mjs'
+import { paymentRows, rows } from './transactions.mjs'
 
-export function overview() {
-  const kinds = new Set(app.data.accounts.map(kindKey))
-  const groups = Object.entries(byKind)
-    .map(([id, title]) => {
-      const list = app.data.accounts.filter((a) => kindKey(a) === id)
-      if (!list.length) return ''
-      const line = (key, name, balance, symbol, item) =>
-        btn(
-          'ledger-' + key,
-          ((item && accountBadge(item.id)) || '<span class="badge">' + icon(symbol) + '</span>') +
-            '<span>' +
-            esc(name) +
-            (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : '') +
-            '</span><b class="' +
-            (balance >= 0 ? 'green' : 'negative') +
-            '">' +
-            (item?.balanceAt === null ? '–' : fmt(balance)) +
-            '</b>',
-          'row',
-        )
-      return (
-        '<details class="accounts" open><summary>' +
-        title +
-        icon('down') +
-        '</summary><section>' +
-        (list.length > 1
-          ? line(
-              id,
-              id === '@saving' ? 'Alle Sparkonten' : 'Alle täglichen Konten',
-              list.reduce((v, a) => v + a.balance, 0),
-              'list',
-            )
-          : '') +
-        list.map((a) => line(a.id, a.name, a.balance, 'accounts', a)).join('') +
-        '</section></details>'
-      )
-    })
-    .join('')
+// The name of what is left. Only the current period can still be planned with.
+const restTitle = (p) => (p.now ? 'Frei verfügbar' : 'Übrig')
+
+function periodCard() {
+  const b = base()
+  const p = periodStatement(b, app.monthOffset)
+  const line = (label, amount, style = '') =>
+    '<span class="' + style + '">' + label + '<b>' + fmt(amount) + '</b></span>'
   return (
-    summary() +
-    '<div class="homeGrid"><div>' +
-    groups +
-    (kinds.size > 1
-      ? '<section class="totals">' +
-        btn(
-          'goto-transactions',
-          'Gesamtsumme<b>' + fmt(app.data.balance) + '</b>' + icon('right'),
-          'row',
-        ) +
-        '</section>'
-      : '') +
-    '<div class="manageBar">' +
-    btn('goto-accounts', 'Konten verwalten', 'link') +
-    (app.bankReady && app.links.length
-      ? btn('connect', icon('plus') + 'Konto hinzufügen', 'link')
-      : '') +
-    '</div></div>' +
-    '<div>' +
-    panel('Letzte Buchungen', 'transactions', rows(app.data.rows.slice(0, 5))) +
-    panel(
-      'Anstehende Zahlungen',
-      'calendar',
-      paymentRows(
-        scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
-          .filter((c) => !c.excluded && c.amount < 0)
-          .slice(0, 5),
-      ) || '<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>',
+    '<section class="periodCard">' +
+    periodStepper(b) +
+    btn(
+      'goto-statistics',
+      line('Einnahmen', p.income) +
+        line('Ausgaben', 0 - p.spent) +
+        (p.saved ? line('Gespart', 0 - p.saved) : '') +
+        line(restTitle(p), p.left, 'rest' + (p.left < 0 && !app.hidden ? ' negative' : '')),
+      'sumLines',
     ) +
-    '</div></div>'
+    '<div class="flex"><p class="hint">' +
+    (!b.known(app.monthOffset)
+      ? incomplete(b)
+      : p.expected
+        ? 'Mit allen bis ' + date(p.end) + ' erwarteten Zahlungen'
+        : '') +
+    '</p>' +
+    btn('goto-statistics', 'Im Detail ' + icon('right'), 'link') +
+    '</div></section>'
   )
 }
 
-export function statistic() {
-  const s = app.data,
-    current = app.monthOffset === 0
-  // The current period and the ones before it follow the "Verfügbar" setting.
-  const { now, at: period, salary: salaryPeriods } = periodFinder(s, app.today)
-  const v = current ? now : null
-  const { start, end } = period(app.monthOffset)
-  const posted = s.rows.filter(
-    (r) => budgetDate(r) >= start && budgetDate(r) <= end && budgetDate(r) <= app.today,
+const shownCategories = 5
+function spendingCard() {
+  const comparison = categoryComparison(base(), app.monthOffset)
+  const { groups, periods, start } = comparison
+  app.comparison = groups
+  const spent = groups.filter((g) => g.amount)
+  // A single category more is shown rather than summed up.
+  const top = spent.length > shownCategories + 1 ? spent.slice(0, shownCategories) : spent
+  const others = spent.slice(top.length)
+  const parts = top.map((g) => [paint(g.name), g.amount])
+  if (others.length) parts.push([restColor, sum(others)])
+  const row = (g) =>
+    btn(
+      'compareCategory-' + groups.indexOf(g),
+      dot(g.name) +
+        '<span>' +
+        esc(labelText(g.name)) +
+        '</span>' +
+        (periods > 1 ? difference(g) : '') +
+        '<b>' +
+        euros(g.amount) +
+        '</b>',
+      'row amountRow',
+    )
+  return (
+    '<section class="spendingCard"><div class="flex"><h2>Ausgaben im ' +
+    periodTitle(start, { month: 'long' }) +
+    '</h2>' +
+    btn('goto-spending', 'Alle anzeigen ' + icon('right'), 'link') +
+    '</div>' +
+    (spent.length
+      ? verdict(comparison) +
+        splitBar(parts) +
+        top.map(row).join('') +
+        (others.length
+          ? btn(
+              'goto-spending',
+              restDot +
+                '<span>' +
+                others.length +
+                ' weitere</span><b>' +
+                euros(sum(others)) +
+                '</b>',
+              'row amountRow',
+            )
+          : '')
+      : '<p>Keine Ausgaben im Zeitraum.</p>') +
+    '</section>'
   )
-  const history = Array.from({ length: 6 }, (_, i) => {
-    const { start: from, end: to } = period(app.monthOffset + i - 5)
-    const d = day(from, 14)
-    const items = s.rows.filter(
-      (r) =>
-        !r.transfer && budgetDate(r) >= from && budgetDate(r) <= to && budgetDate(r) <= app.today,
+}
+
+const forecastDays = 30
+function forecastCard() {
+  const { points } = forecast(app.data, app.today, forecastDays)
+  const { low, first } = coverage(app.data.balance, points)
+  return btn(
+    'goto-forecast',
+    '<span class="tileName">' +
+      icon('forecast') +
+      'Prognose</span><strong>' +
+      euros(points.at(-1).balance) +
+      '</strong><small>in ' +
+      forecastDays +
+      ' Tagen, heute ' +
+      euros(app.data.balance) +
+      '</small>' +
+      sparkline(app.data, forecastDays / 2, points) +
+      (first
+        ? '<small class="more">' +
+          (first.date ? 'Unter null ab ' + date(first.date) : 'Heute unter null') +
+          '</small>'
+        : '<small>Tiefster Stand ' +
+          euros(low.balance) +
+          (low.date ? ' am ' + date(low.date) : ' heute') +
+          '</small>'),
+    'tile forecastTile',
+  )
+}
+
+function tiles() {
+  const b = base()
+  const tile = (page, symbol, value, note, extra = '') =>
+    btn(
+      'goto-' + page,
+      '<span class="tileName">' +
+        icon(symbol) +
+        pages[page] +
+        '</span><strong>' +
+        value +
+        '</strong>' +
+        extra +
+        '<small>' +
+        note +
+        '</small>',
+      'tile',
     )
-    const n = sum(items)
-    return (
-      '<button data-act="historyMonth-' +
-      (5 - i) +
-      '" class="' +
-      (n < 0 ? 'negative' : 'green') +
-      '"><small>' +
-      date(d, { month: 'short' }) +
-      '</small><b>' +
-      (items.length ? fmt(n) : '–') +
-      '</b></button>'
-    )
-  }).join('')
-  const nav =
-    '<div class="flex calendarNav">' +
-    btn('older', '‹') +
-    '<b>' +
-    periodTitle(start) +
-    '</b><button data-act="newer" ' +
-    (current ? 'disabled' : '') +
-    '>›</button></div>'
-  const pastHolds = current
-    ? []
-    : pendingRows(s, app.today).filter(
-        (r) => (r.purchaseDate || r.reservedOn) && budgetDate(r) >= start && budgetDate(r) <= end,
-      )
-  const groups = statementGroups(s, app.active, posted, v?.expected || pastHolds, v?.excluded || [])
-  const income = sum(groups[0].booked) + sum(groups[0].expected) + sum(groups[0].pending)
-  const spent = groups
-    .slice(1, 4)
-    .reduce((n, g) => n - sum(g.booked) - sum(g.expected) - sum(g.pending), 0)
-  const bar = (label, n, cl) =>
+  const fund = emergencyFund(b)
+  const { rate } = savingsHistory(b)
+  const budgets = budgetStatus(b)
+  const over = budgets.filter((x) => x.spent > x.limit).length
+  const { doubled, high } = unusual(b)
+  const found = doubled.length + high.length
+  const year = +app.today.slice(0, 4)
+  return (
+    '<div class="tiles">' +
+    (fund.target
+      ? tile(
+          'reserve',
+          'shield',
+          // Rounding must not announce a target that is still missed.
+          percent(Math.floor(100 * fund.share) / 100),
+          fund.missing
+            ? euros(fund.saved) + ' von ' + euros(fund.target)
+            : 'Ziel ' + euros(fund.target) + ' erreicht',
+          gauge(fund.share, fund.missing ? '' : 'full'),
+        )
+      : tile('reserve', 'shield', '–', 'Noch kein Einkommen erkannt')) +
+    tile(
+      'savings',
+      'in',
+      rate === null ? '–' : percent(rate),
+      rate === null ? 'Noch kein voller Zeitraum' : 'bleiben üblicherweise übrig',
+    ) +
+    tile('fixed', 'repeat', euros(fixedCosts(b).total), 'pro Monat für Verträge') +
+    (budgets.length
+      ? tile(
+          'budgets',
+          'tag',
+          (over || budgets.length) + ' von ' + budgets.length,
+          over ? 'überschritten' : 'eingehalten',
+        )
+      : tile('budgets', 'tag', '–', 'Noch keins festgelegt')) +
+    tile('unusual', 'eye', found || 'Keine', 'in den letzten 30 Tagen') +
+    tile('year', 'calendar', euros(yearReview(b, year).spent), year + ' ausgegeben') +
+    '</div>'
+  )
+}
+
+export function analysisPage() {
+  return '<div class="hub">' + periodCard() + spendingCard() + forecastCard() + tiles() + '</div>'
+}
+
+// The statement of one period with every booking behind it.
+export function statementPage() {
+  const b = base()
+  const offset = app.monthOffset
+  const p = periodStatement(b, offset)
+  const { now } = p
+  const whole = Math.max(1, p.income, p.spent, p.saved)
+  const bar = (label, amount, style) =>
     '<div class="bar ' +
-    cl +
+    style +
     '"><i style="width:' +
-    (app.hidden ? 100 : (100 * n) / Math.max(1, income, spent)) +
+    (app.hidden ? 100 : (100 * amount) / whole) +
     '%"></i>' +
     label +
     '<b>' +
-    fmt(n) +
+    fmt(amount) +
     '</b></div>'
-  const section = (label, items, planned) =>
+  const part = (label, items, planned) =>
     items.length
       ? '<details class="bookingStatus"><summary><span>' +
         label +
@@ -165,310 +236,83 @@ export function statistic() {
         (planned ? paymentRows(items) : rows(items)) +
         '</details>'
       : ''
-  const detail = groups
+  const detail = p.groups
     .map(({ name, booked, pending, expected }, i) => {
-      const count = booked.length + pending.length + expected.length
-      const label =
-        i === 4 ? count + ' ausgeschlossen' : fmt(sum(booked) + sum(pending) + sum(expected))
-      const title = '<span>' + name + '</span><b>' + label + '</b>'
-      if (!count) return '<div class="periodEmpty">' + title + '</div>'
+      const ignored = i === 4
+      const all = [...booked, ...pending, ...expected]
+      const title =
+        '<span>' +
+        name +
+        '</span><b>' +
+        (ignored ? all.length + ' ausgeschlossen' : fmt(sum(all))) +
+        '</b>'
+      if (!all.length) return '<div class="periodEmpty">' + title + '</div>'
       return (
         '<details class="periodBreakdown"><summary>' +
         title +
         icon('down') +
         '</summary>' +
-        section(i === 4 ? 'Interne Umbuchungen' : 'Bereits gebucht', booked, false) +
-        section('Vorgemerkt', pending, true) +
-        section(i === 4 ? 'Ausgeschlossene Termine' : 'Noch erwartet', expected, true) +
+        part(ignored ? 'Interne Umbuchungen' : 'Bereits gebucht', booked, false) +
+        part('Vorgemerkt', pending, true) +
+        part(ignored ? 'Ausgeschlossene Termine' : 'Noch erwartet', expected, true) +
         '</details>'
       )
     })
     .join('')
+  // The periods up to this one. Only complete ones can be compared.
+  const trail = Array.from({ length: 6 }, (_, i) => {
+    const { start, left } = periodStatement(b, offset + i - 5)
+    const known = b.known(offset + i - 5)
+    return (
+      '<button type="button" data-act="historyMonth-' +
+      (5 - i) +
+      '" class="' +
+      (!known ? '' : left < 0 ? 'negative' : 'green') +
+      '"' +
+      (known ? '' : ' disabled') +
+      '><small>' +
+      periodTitle(start, { month: 'short' }) +
+      '</small><b>' +
+      (known ? fmt(left) : '–') +
+      '</b></button>'
+    )
+  }).join('')
   return (
-    (current && !v ? summary(true) : '') +
+    (!offset && !now ? missingSalarySection() : '') +
     '<section>' +
-    nav +
+    periodStepper(b) +
     '<p>' +
-    date(start) +
+    date(p.start) +
     ' – ' +
-    date(end) +
-    (v && !v.days ? ' · Gehalt ausstehend' : '') +
+    date(p.end) +
+    (now && !now.days ? ' · Gehalt ausstehend' : '') +
+    (b.known(offset) ? '' : ' · ' + incomplete(b)) +
     '</p>' +
-    bar('Einnahmen', income, 'green') +
-    bar('Ausgaben', spent, 'negative') +
+    bar('Einnahmen', p.income, 'green') +
+    bar('Ausgaben', p.spent, 'negative') +
+    (p.saved ? bar('Gespart', p.saved, 'saved') : '') +
     '<div class="flex net">' +
-    (v ? 'Frei verfügbar' : pastHolds.length ? 'Saldo inkl. Vormerkungen' : 'Gebuchter Saldo') +
+    restTitle(p) +
     '<strong class="' +
-    (income < spent ? 'negative' : 'green') +
+    (p.left < 0 ? 'negative' : 'green') +
     '">' +
-    fmt(income - spent) +
+    fmt(p.left) +
     '</strong></div>' +
-    (v?.days
+    (now?.days
       ? '<p>Ø ' +
-        fmt(Math.round(v.free / v.days)) +
+        fmt(Math.round(now.free / now.days)) +
         ' pro Tag · ' +
-        v.days +
+        now.days +
         ' Tage einschließlich heute</p>'
       : '') +
-    (v ? btn('settings', 'Zeitraum ändern', 'link') : '') +
+    (now ? btn('settings', 'Zeitraum ändern', 'link') : '') +
     '</section><section><h2>Im Detail</h2>' +
     detail +
-    '</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je ' +
-    (salaryPeriods ? 'Gehaltszeitraum' : 'Kalendermonat') +
-    ' ohne Umbuchungen</p><div class="monthTrail">' +
-    history +
+    '</section><section><h2>Verlauf</h2><p>' +
+    'Was je ' +
+    (b.salary ? 'Gehaltszeitraum' : 'Kalendermonat') +
+    ' übrig war</p><div class="monthTrail">' +
+    trail +
     '</div></section>'
-  )
-}
-export function projection() {
-  const data = projected(app.data, app.scope)
-  if (data === app.data) app.scope = ''
-  const result = forecast(data, app.today, app.horizon, app.mode, paymentStart(app.data, app.today))
-  const { points, days, spread } = result
-  const { low, first } = coverage(data.balance, points)
-  const label = first
-    ? first.date
-      ? 'Unter null ab ' + date(first.date)
-      : 'Heute unter null'
-    : 'Durchgehend gedeckt'
-  const salary = points.find((p) => p.events.some((e) => e.salary))
-  const scenarios = Object.entries({ fixed: 'Fixkosten', real: 'Realistisch', safe: 'Vorsichtig' })
-    .map(
-      ([v, name]) =>
-        '<button type="button" aria-pressed="' +
-        (v === app.mode) +
-        '" data-act="mode-' +
-        v +
-        '">' +
-        name +
-        '</button>',
-    )
-    .join('')
-  const explanation =
-    app.mode === 'fixed'
-      ? 'Regelmäßige Zahlungen und Vormerkungen.'
-      : (app.mode === 'safe'
-          ? 'Geschätzte Ausgaben um ' + Math.round(spread * 100) + ' % erhöht. '
-          : '') +
-        'Die Schattierung zeigt die Spanne bei ±' +
-        Math.round(spread * 100) +
-        ' % Alltagskosten. Sie ist eine Orientierung, kein Konfidenzintervall. ' +
-        days +
-        ' Tage Datenbasis.'
-  const start = app.calendarPage * 7,
-    week = points.slice(start, start + 7)
-  const calendar = week
-    .map(
-      (p) =>
-        '<details class="dayrow" ' +
-        (p.events.length ? 'open' : '') +
-        '><summary><span>' +
-        date(p.date, { weekday: 'short', day: 'numeric', month: 'short' }) +
-        (p.events.some((e) => e.salary) ? ' · Gehalt' : '') +
-        '</span><b>' +
-        fmt(p.balance) +
-        '</b></summary>' +
-        dayItems(p) +
-        '</details>',
-    )
-    .join('')
-  const controls =
-    '<div class="flex calendarNav"><button data-act="prevWeek" aria-label="Vorherige Woche" ' +
-    (!start ? 'disabled' : '') +
-    '>‹</button><b>' +
-    date(week[0].date) +
-    ' – ' +
-    date(week.at(-1).date) +
-    '</b><button data-act="nextWeek" aria-label="Nächste Woche" ' +
-    (start + 7 >= app.horizon ? 'disabled' : '') +
-    '>›</button></div>'
-  return (
-    '<section><div class="flex search">' +
-    pick('scope', { '': 'Gesamtvermögen', ...options(app.data.accounts) }, app.scope) +
-    pick('horizon', { 30: '30 Tage', 60: '60 Tage', 90: '90 Tage' }, app.horizon) +
-    '</div><div class="segments">' +
-    scenarios +
-    '</div><div class="muted">Erwartet am ' +
-    date(points.at(-1).date) +
-    '</div><div class="amount">' +
-    fmt(points.at(-1).balance) +
-    '</div>' +
-    '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' +
-    (salary
-      ? '<span>Gehalt am ' + date(salary.events.find((e) => e.salary).date) + '</span>'
-      : '') +
-    '</div>' +
-    chart(app.horizon, true, data, result) +
-    '<div class="cover"><b>' +
-    label +
-    '</b><p>Tiefster Stand ' +
-    fmt(low.balance) +
-    ' · ' +
-    (low.date ? date(low.date) : 'heute') +
-    '</p></div>' +
-    '<p>Startsaldo ' +
-    fmt(data.balance) +
-    ' · Alltag insgesamt ' +
-    fmt(Math.abs(points.reduce((v, p) => v + p.variable, 0))) +
-    '. ' +
-    explanation +
-    (data.accounts.some(
-      (a) => a.pending?.length && ['ITAV', 'CLAV', 'XPCD'].includes(a.balanceType),
-    )
-      ? ' Bei verfügbarem oder erwartetem Kontostand geht die Prognose davon aus, dass Vormerkungen bereits enthalten sind.'
-      : '') +
-    ' Interne Umbuchungen sind nicht eingeplant.</p></section>' +
-    (points[0].events.some((r) => r.date <= app.today)
-      ? '<p>Der erste Prognosetag enthält auch überfällige und heute fällige Zahlungen.</p>'
-      : '') +
-    '<section><h2>Zahlungskalender</h2><p>Tippe auf einen Tag für die Einzelposten. Rechts steht der erwartete Tagesendsaldo.</p>' +
-    controls +
-    calendar +
-    '</section>' +
-    '<section><h2>Regelmäßige Buchungen</h2>' +
-    (paymentRows(points.flatMap((p) => p.events)) || '<p>Keine Termine.</p>') +
-    '</section>' +
-    (!app.scope ? reviewPanel() : '')
-  )
-}
-
-function savedAccuracy() {
-  const comparisons = accuracy(app.data, app.today)
-  if (!comparisons.length)
-    return '<p>Sobald eine gespeicherte Prognose für heute vorliegt, siehst du hier den Vergleich.</p>'
-  return (
-    '<h3>Gespeicherte Prognosen · Realistisch</h3><p>Aktueller Saldo ' +
-    fmt(app.data.balance) +
-    ' · Differenz gegenüber der damaligen Schätzung</p>' +
-    comparisons
-      .map(
-        (a) =>
-          '<div class="dayitem"><span>Vor ' +
-          a.n +
-          (a.n === 1 ? ' Tag' : ' Tagen') +
-          ' · ' +
-          fmt(a.estimate) +
-          '</span><b>' +
-          (app.hidden ? fmt(0) : signed(a.error)) +
-          '</b></div>',
-      )
-      .join('')
-  )
-}
-
-function reviewPanel() {
-  const { count, open, comparison: c } = review(app.data, app.today)
-  const unknown = open.sort((a, b) => a.amount - b.amount)
-  const audit = c
-    ? '<h3>Rückrechnung · 30 Tage</h3><p>Vor 30 Tagen hätte Piepen mit ' +
-      fmt(c.estimate) +
-      ' gerechnet. Tatsächlich sind es ' +
-      fmt(app.data.balance) +
-      '. Abweichung: ' +
-      fmt(Math.abs(app.data.balance - c.estimate)) +
-      ' ' +
-      (app.data.balance === c.estimate ? '' : app.data.balance > c.estimate ? 'mehr' : 'weniger') +
-      '.</p><p>' +
-      (c.due
-        ? c.hits +
-          ' von ' +
-          c.due +
-          ' erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht.' +
-          (c.hits
-            ? ' Mittlere absolute Abweichung pro Treffer ' +
-              fmt(Math.round(c.amountError / c.hits)) +
-              '.'
-            : '')
-        : 'Keine abschließend prüfbaren regelmäßigen Zahlungen.') +
-      '</p><p>Rückrechnung mit heutigen Regeln, ' +
-      c.days +
-      ' Tagen Vorgeschichte und dem aus den Umsätzen rekonstruierten Startsaldo. Die letzten vier Tage bleiben beim Terminvergleich offen. Fehlende Umsätze können das Ergebnis verzerren.</p>'
-    : '<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>'
-  return (
-    '<section class="review"><div class="flex"><h2>Prognosevergleich</h2>' +
-    btn('goto-contracts', 'Verträge prüfen ' + icon('right'), 'link') +
-    '</div><p>' +
-    (count
-      ? count -
-        open.length +
-        ' von ' +
-        count +
-        ' Ausgaben der letzten 30 Tage haben eine konkrete Kategorie.'
-      : 'Keine Ausgaben in diesem Zeitraum.') +
-    '</p>' +
-    (unknown.length
-      ? '<h3>Sonstiges · ' +
-        fmt(-sum(open)) +
-        '</h3><p>Wähle eine Buchung aus, um die Kategorie zu ändern. Die höchsten Beträge stehen oben.</p>' +
-        rows(unknown)
-      : '') +
-    savedAccuracy() +
-    audit +
-    '</section>'
-  )
-}
-
-export function analysisTabs() {
-  return (
-    '<div class="segments" role="group" aria-label="Bereiche der Analysen">' +
-    Object.entries({
-      analysis: 'Überblick',
-      spending: 'Ausgaben',
-      savings: 'Sparen',
-      statistics: 'Statistik',
-      forecast: 'Prognose',
-    })
-      .map(
-        ([page, title]) =>
-          '<button type="button" data-act="goto-' +
-          page +
-          '"' +
-          (page === app.page ? ' aria-current="page"' : '') +
-          '>' +
-          title +
-          '</button>',
-      )
-      .join('') +
-    '</div>'
-  )
-}
-
-function summary(expanded = false) {
-  const v = available(app.data, app.today)
-  const until = app.data.availableUntil === 'month' ? 'Monatsende' : 'Gehalt'
-  const title = 'Verfügbar bis ' + (until === 'Gehalt' ? 'zum Gehalt' : 'Monatsende')
-  const missing =
-    'Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.'
-  const remaining = !v
-    ? 'Zeitraum wählen'
-    : !v.days
-      ? 'Gehalt ausstehend'
-      : v.days + ' ' + (v.days === 1 ? 'Tag' : 'Tage')
-  const content =
-    '<span class="flex"><b>' +
-    title +
-    '</b><span>' +
-    remaining +
-    icon('right') +
-    '</span></span>' +
-    '<span class="freeValue"><strong>' +
-    (v ? fmt(v.free) : '–') +
-    '</strong></span>' +
-    (v
-      ? '<span class="meter' +
-        (!app.hidden && v.free < 0 ? ' deficit' : '') +
-        '"><i style="width:' +
-        (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v)) +
-        '%"></i></span>'
-      : '<small>' + missing + '</small>')
-  if (!expanded) return btn('goto-statistics', content, 'summaryCard')
-  return (
-    '<section><h2>' +
-    title +
-    '</h2><p>' +
-    missing +
-    '</p>' +
-    btn('settings', 'Zeitraum ändern', 'link') +
-    '</section>'
   )
 }

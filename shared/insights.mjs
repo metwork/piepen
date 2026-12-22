@@ -4,7 +4,7 @@ import { special } from './category-names.mjs'
 import { category, parentOf } from './categories.mjs'
 import { contracts, partnerName, pastPeriod, salaryStarts } from './contracts.mjs'
 import { day, distance, month, sum } from './dates.mjs'
-import { available } from './forecast.mjs'
+import { available, pendingRows, statementGroups } from './forecast.mjs'
 import { budgetDate } from './purchases.mjs'
 
 // Banks rarely deliver a booking for the very first day of the requested history.
@@ -13,9 +13,10 @@ const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b)
   const middle = Math.floor(sorted.length / 2)
   if (!sorted.length) return 0
-  return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2)
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 const within = (date, { start, end }) => date >= start && date <= end
+const latest = (rows) => rows.reduce((a, r) => (!a || r.date > a.date ? r : a), null)
 
 // Finds the current period (offset 0) and the ones before it (negative offsets). They
 // follow the setting for the available income: from salary to salary or by calendar month.
@@ -55,31 +56,26 @@ export function insightBase(s, today, active) {
   const contractOf = new Map()
   for (const c of active)
     for (const r of c.rows) if (!c.end || r.date <= c.end) contractOf.set(r, c)
+  const byId = new Map(active.map((c) => [c.id, c]))
   const main = (cat) => parentOf(s, cat) || cat
   const entry = (r, contract, pending = false) => {
     const cat = r.cat || s.plans?.[contract?.id]?.cat || category(r, s)
     return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: budgetDate(r) }
   }
+  const hold = (r) => entry(r, byId.get(r.matchedContract), true)
   const entries = s.rows
     .filter((r) => !r.transfer && r.amount && budgetDate(r) <= today)
     .map((r) => entry(r, contractOf.get(r)))
+  // What the available income still expects: reservations and contracts that are due.
   const open = finder.now?.expected || []
-  // Reservations count as spent. Contracts that are still due stay separate.
-  const holds = open
-    .filter((r) => r.pending)
-    .map((r) =>
-      entry(
-        r,
-        active.find((c) => c.id === r.matchedContract),
-        true,
-      ),
-    )
+  const holds = open.filter((r) => r.pending)
   const due = open
     .filter((r) => !r.pending)
-    .map((r) => {
-      const item = entry(r.rows[0] || r, r)
-      return { ...item, amount: r.amount, date: r.date < today ? today : r.date }
-    })
+    .map((r) => ({ ...entry(r, r), date: r.date < today ? today : r.date }))
+  // Reservations count in the period of the purchase, also when that one is over.
+  const reserved = pendingRows(s, today).filter((r) => r.purchaseDate || r.reservedOn)
+  const held = (offset) =>
+    offset ? reserved.filter((r) => within(budgetDate(r), finder.at(offset))) : holds
   const history = historyStart(s, today)
   const covered = (from) => (p) => distance(from, p.start) <= startTolerance
   // Complete periods before the given one, newest first.
@@ -87,67 +83,132 @@ export function insightBase(s, today, active) {
     const list = Array.from({ length: limit }, (_, i) => finder.at(offset - 1 - i))
     const even = list.filter(covered(history.even))
     const all = list.filter(covered(history.all))
-    // Two periods are the least for an average. Rather use uneven data than none.
+    // Two periods are the least for a usual value. Rather use uneven data than none.
     return even.length >= Math.min(2, all.length)
       ? { list: even, uneven: false }
       : { list: all, uneven: true }
   }
-  return { s, today, active, entries, holds, due, contractOf, history, complete, main, ...finder }
+  // All entries of one period, reservations included.
+  const during = (offset) => {
+    const period = finder.at(offset)
+    return [...entries.filter((e) => within(e.date, period)), ...held(offset).map(hold)]
+  }
+  // Whether the bookings reach back to the beginning of a period.
+  const known = (offset) => covered(history.all)(finder.at(offset))
+  return { s, today, active, entries, due, history, known, held, during, complete, main, ...finder }
+}
+
+// What came in, what was spent and saved, and what is left of one period. The current one
+// includes everything still expected, so its rest is the available income.
+export function periodStatement(base, offset = 0) {
+  const { s, today, active } = base
+  const period = base.at(offset)
+  const now = offset ? null : base.now
+  const booked = s.rows.filter((r) => budgetDate(r) <= today && within(budgetDate(r), period))
+  const groups = statementGroups(
+    s,
+    active,
+    booked,
+    now?.expected || base.held(offset),
+    now?.excluded || [],
+  )
+  const [income, contracts, saved, other] = groups.map(
+    (g) => sum(g.booked) + sum(g.pending) + sum(g.expected),
+  )
+  return {
+    ...period,
+    now,
+    groups,
+    income,
+    spent: 0 - contracts - other,
+    saved: 0 - saved,
+    left: income + contracts + saved + other,
+    expected: groups.slice(0, 4).some((g) => g.expected.length),
+  }
 }
 
 const isExpense = (e) => e.amount < 0 && e.main !== special.savings
 
-// Spending per main category in one period against the average of the periods before.
-// "usual" is that average for the whole period, "pace" the usual amount by the same day.
+// The last payment of the same contract before the given one. A yearly bill is therefore no
+// surprise in the month it is due, but a higher price is.
+function expectedPrice(e) {
+  const before = latest(e.contract.rows.filter((r) => r.date < e.r.date))
+  return 0 - (before?.amount ?? e.amount)
+}
+
+// Spending per main category in one period against what is usual. "usual" covers the whole
+// period, "pace" the time until the same day. Everyday spending is compared with the median
+// of the periods before, so a single large purchase does not shift it. Contracts that are
+// still due already count as spent.
 export function categoryComparison(base, offset = 0) {
   const period = base.at(offset)
   const { list: before, uneven } = base.complete(offset)
-  const elapsed = distance(base.today, period.start) + 1
+  const elapsed = offset ? Infinity : distance(base.today, period.start) + 1
+  const create = (name) => ({
+    name,
+    amount: 0,
+    due: 0,
+    entries: [],
+    contracts: 0,
+    whole: before.map(() => 0),
+    reached: before.map(() => 0),
+    children: new Map(),
+  })
+  const group = (map, name) => map.get(name) || map.set(name, create(name)).get(name)
+  const all = create('')
   const groups = new Map()
-  const group = (map, name) => {
-    if (!map.has(name))
-      map.set(name, { name, amount: 0, usual: 0, pace: 0, entries: [], children: new Map() })
-    return map.get(name)
-  }
+  // Every entry counts in the total, in its main category and in its subcategory.
   const add = (e, change) => {
     const g = group(groups, e.main)
+    change(all)
     change(g)
     if (e.cat !== e.main) change(group(g.children, e.cat))
   }
-  const current = offset ? base.entries : [...base.entries, ...base.holds]
-  for (const e of current)
-    if (isExpense(e) && within(e.date, period))
-      add(e, (g) => {
-        g.amount -= e.amount
-        g.entries.push(e)
-      })
-  for (const p of before)
-    for (const e of base.entries) {
-      if (!isExpense(e) || !within(e.date, p)) continue
-      const share = -e.amount / before.length
-      // The day of a contract payment shifts between periods, so contracts count in full
-      // here and those still due are taken off below.
-      const reached = offset || e.contract || distance(e.date, p.start) < elapsed
-      add(e, (g) => {
-        g.usual += share
-        if (reached) g.pace += share
-      })
+  for (const e of base.during(offset).filter(isExpense))
+    add(e, (g) => {
+      g.amount -= e.amount
+      g.entries.push(e)
+      if (e.contract) g.contracts += expectedPrice(e)
+    })
+  for (const e of offset ? [] : base.due.filter(isExpense))
+    add(e, (g) => {
+      g.amount -= e.amount
+      g.due -= e.amount
+      g.contracts += expectedPrice(e)
+    })
+  for (const [i, p] of before.entries())
+    for (const e of base.entries)
+      if (!e.contract && isExpense(e) && within(e.date, p))
+        add(e, (g) => {
+          g.whole[i] -= e.amount
+          if (distance(e.date, p.start) < elapsed) g.reached[i] -= e.amount
+        })
+  const finish = ({ name, amount, due, entries, contracts, whole, reached, children }) => {
+    const usual = Math.round(median(whole)) + contracts
+    const pace = Math.round(median(reached)) + contracts
+    return {
+      name,
+      amount,
+      due,
+      entries,
+      usual,
+      pace,
+      delta: amount - pace,
+      children: list(children),
     }
-  if (!offset && before.length)
-    for (const e of base.due)
-      if (isExpense(e)) add(e, (g) => (g.pace = Math.max(0, g.pace + e.amount)))
-  const finish = (map) =>
+  }
+  const list = (map) =>
     [...map.values()]
-      .map((g) => ({
-        ...g,
-        usual: Math.round(g.usual),
-        pace: Math.round(g.pace),
-        delta: g.amount - Math.round(g.pace),
-        children: finish(g.children),
-      }))
+      .map(finish)
       .filter((g) => g.amount || g.usual)
       .sort((a, b) => b.amount - a.amount || b.usual - a.usual)
-  return { ...period, periods: before.length, uneven, groups: finish(groups) }
+  return {
+    ...period,
+    periods: before.length,
+    uneven,
+    total: finish(all),
+    groups: list(groups),
+  }
 }
 
 const inCategory = (e, name) => e.cat === name || e.main === name
@@ -155,71 +216,55 @@ const inCategory = (e, name) => e.cat === name || e.main === name
 // The spending of one category per period, oldest first and ending with the given one.
 export function categoryTrend(base, name, offset = 0, count = 6) {
   const { list } = base.complete(offset, count - 1)
-  return [...list.reverse(), base.at(offset)].map((p, i, all) => {
-    const last = i === all.length - 1
-    const items = (last && !offset ? [...base.entries, ...base.holds] : base.entries).filter(
-      (e) => e.amount < 0 && inCategory(e, name) && within(e.date, p),
-    )
-    return { ...p, entries: items, total: 0 - sum(items) }
+  const mine = (e) => e.amount < 0 && inCategory(e, name)
+  const past = list.reverse().map((p) => {
+    const entries = base.entries.filter((e) => mine(e) && within(e.date, p))
+    return { ...p, entries, due: 0, total: 0 - sum(entries) }
   })
+  const entries = base.during(offset).filter(mine)
+  const due = offset ? 0 : 0 - sum(base.due.filter(mine))
+  return [...past, { ...base.at(offset), entries, due, total: due - sum(entries) }]
 }
 
 // How far each budget is used up, and on which day it ends at the current pace. Contracts
-// count on their due date; only the other spending is extrapolated.
+// still due are taken off right away; only the other spending is extrapolated.
 export function budgetStatus(base) {
   const period = base.at(0)
   const elapsed = distance(base.today, period.start) + 1
   const remaining = Math.max(0, distance(period.end, base.today))
   return Object.entries(base.s.budgets || {})
     .map(([name, limit]) => {
-      const mine = (e) => e.amount < 0 && inCategory(e, name)
-      const entries = [...base.entries, ...base.holds].filter(
-        (e) => mine(e) && within(e.date, period),
-      )
-      const due = base.due.filter(mine)
-      const spent = 0 - sum(entries)
+      const [{ entries, due, total: spent }] = categoryTrend(base, name, 0, 1)
       // A few days say nothing about the pace.
-      const rate = elapsed < 5 ? 0 : -sum(entries.filter((e) => !e.contract)) / elapsed
-      let total = spent,
-        until = null
-      const on = (d) => -sum(due.filter((e) => e.date === d))
-      total += on(base.today)
-      if (spent <= limit && total > limit) until = base.today
-      for (let i = 1; i <= remaining; i++) {
-        const d = day(base.today, i)
-        total += rate + on(d)
-        if (spent <= limit && !until && total > limit) until = d
+      const everyday = 0 - sum(entries.filter((e) => !e.contract))
+      const rate = elapsed < 5 ? 0 : everyday / elapsed
+      const days = spent <= limit && rate ? Math.floor((limit - spent) / rate) + 1 : Infinity
+      return {
+        name,
+        limit,
+        spent,
+        due,
+        entries,
+        projected: Math.round(spent + rate * remaining),
+        until: days <= remaining ? day(base.today, days) : null,
       }
-      return { name, limit, spent, entries, projected: Math.round(total), until }
     })
     .sort((a, b) => b.spent / b.limit - a.spent / a.limit)
 }
 
-// Income, spending and what is left of it per period, oldest first. Payments into savings
-// plans are not spending. "aside" is the part that actually went there or to savings accounts.
+// Income, spending and what is left of it per complete period, oldest first. Payments into
+// savings plans are not spending. "rate" is the median, so a single large purchase or a
+// bonus does not shift it.
 export function savingsHistory(base, count = 12) {
-  const savings = new Set(base.s.accounts.filter((a) => a.kind === 'Sparkonto').map((a) => a.id))
-  const measure = (p) => {
-    const items = base.entries.filter((e) => within(e.date, p))
-    const plain = items.filter((e) => e.main !== special.savings)
-    const income = sum(plain.filter((e) => e.amount > 0))
-    const spent = 0 - sum(plain.filter((e) => e.amount < 0))
-    const moved = base.s.rows.filter(
-      (r) => r.transfer && savings.has(r.account) && within(r.date, p),
-    )
-    const aside = sum(moved) - sum(items.filter((e) => e.main === special.savings))
-    const kept = income - spent
-    return { ...p, income, spent, kept, aside, rate: income > 0 ? kept / income : null }
-  }
   const { list, uneven } = base.complete(0, count)
-  const periods = list.reverse().map(measure)
-  const income = periods.reduce((n, p) => n + p.income, 0)
-  return {
-    periods,
-    uneven,
-    current: measure(base.at(0)),
-    rate: income > 0 ? periods.reduce((n, p) => n + p.kept, 0) / income : null,
-  }
+  const periods = list.reverse().map((p) => {
+    const items = base.entries.filter((e) => e.main !== special.savings && within(e.date, p))
+    const income = sum(items.filter((e) => e.amount > 0))
+    const spent = 0 - sum(items.filter((e) => e.amount < 0))
+    return { ...p, income, spent, kept: income - spent, rate: income ? 1 - spent / income : null }
+  })
+  const rates = periods.map((p) => p.rate).filter((rate) => rate !== null)
+  return { periods, uneven, rate: rates.length ? median(rates) : null }
 }
 
 // Average monthly cost of all running contracts, as shown on the contracts page.
@@ -233,9 +278,11 @@ const regularIncome = [special.salary, 'Rente & Pension', 'Kindergeld', 'Staatli
 export function monthlyIncome(base) {
   const { list } = base.complete(0, 6)
   const typical = (accept) =>
-    median(
-      list.map((p) =>
-        sum(base.entries.filter((e) => e.amount > 0 && accept(e) && within(e.date, p))),
+    Math.round(
+      median(
+        list.map((p) =>
+          sum(base.entries.filter((e) => e.amount > 0 && accept(e) && within(e.date, p))),
+        ),
       ),
     )
   const regular = typical((e) => regularIncome.includes(e.cat))
@@ -279,16 +326,17 @@ export function fixedCosts(base) {
     return { start, end, total: value }
   }).filter((m) => distance(history.even, m.start) <= startTolerance || m.end >= today)
   const raised = running
+    .filter((c) => !isSaving(c))
     .map((c) => {
       const rows = c.rows
         .filter((r) => r.date >= month(today, -13))
         .sort((a, b) => a.date.localeCompare(b.date))
       const [first, last] = [rows[0], rows.at(-1)]
-      if (!first || first === last) return null
+      const prices = new Set(rows.map((r) => r.amount)).size
+      // A price that changes with most payments follows the usage or an exchange rate.
+      if (prices < 2 || prices > Math.max(2, rows.length / 2)) return null
       const change = first.amount - last.amount
-      // Exchange rates move the price of foreign subscriptions a little every month.
-      const least = Math.max(1, -first.amount * (c.foreign ? 0.1 : 0.01))
-      if (change < least) return null
+      if (change < Math.max(50, c.foreign ? -first.amount * 0.1 : 0)) return null
       return {
         contract: c,
         since: rows.find((r) => r.amount === last.amount).date,
@@ -312,6 +360,8 @@ export function fixedCosts(base) {
   }
 }
 
+// Payment services collect for many merchants, so their name says nothing about a price.
+const paymentService = /^(paypal|klarna|stripe|sumup|adyen|mollie|unzer|payone|ratepay)\b/
 // Bookings of the last 30 days worth a look: unusually high amounts, possible double
 // debits and merchants seen for the first time.
 export function unusual(base, days = 30) {
@@ -332,11 +382,12 @@ export function unusual(base, days = 30) {
     if (e.contract || e.main === special.savings) continue
     const others = (map, k, least) => {
       const list = map.get(k).filter((x) => x !== e && x.r.date <= e.r.date)
-      return list.length >= least ? median(list.map((x) => -x.amount)) : 0
+      return list.length >= least ? Math.round(median(list.map((x) => -x.amount))) : 0
     }
-    // The merchant's own prices say more than those of the whole category.
-    const partner = others(byPartner, e.partner, 4)
-    const typical = partner || others(byCategory, e.cat, 8)
+    // The merchant's own prices say more than those of the whole category, and a category
+    // for everything else says nothing.
+    const partner = paymentService.test(e.partner) ? 0 : others(byPartner, e.partner, 4)
+    const typical = partner || (e.main === special.other ? 0 : others(byCategory, e.cat, 8))
     const factor = partner ? 2.5 : 4
     if (typical && -e.amount >= typical * factor && -e.amount - typical >= 3000)
       high.push({ r: e.r, typical, partner: !!partner })
@@ -367,6 +418,8 @@ export function unusual(base, days = 30) {
     ? [...byPartner]
         .filter(([, list]) => list.every((e) => e.r.date > from && !e.contract))
         .map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) }))
+        // A coffee somewhere new is nothing to look at.
+        .filter((f) => f.total >= 2000 && !paymentService.test(f.name))
         .sort((a, b) => b.total - a.total)
     : []
   return { high: high.sort((a, b) => a.r.amount - b.r.amount), doubled, fresh, known, from }
@@ -398,9 +451,8 @@ export function yearReview(base, year) {
     total(previous.filter(isExpense), (e) => e.main).map((g) => [g.name, g.total]),
   )
   const months = Array.from({ length: 12 }, (_, i) => {
-    const first = month(start, i)
-    const list = spending.filter((e) => e.date.slice(0, 7) === first.slice(0, 7))
-    return { start: first, total: 0 - sum(list), entries: list }
+    const period = { start: month(start, i), end: day(month(start, i + 1), -1) }
+    return { ...period, total: 0 - sum(spending.filter((e) => within(e.date, period))) }
   }).filter((m) => m.start <= today)
   return {
     year,
@@ -431,38 +483,34 @@ export function yearReview(base, year) {
   }
 }
 
-// Three monthly incomes on the savings accounts, or on the accounts the user selected.
+// Three monthly incomes, rounded up to a round amount. The money on all accounts counts
+// unless the user selected some of them.
 export const reserveMonths = 3
+const reserveStep = 50000
 export function emergencyFund(base) {
   const { s } = base
-  const chosen = (s.reserve?.accounts || []).filter((id) => s.accounts.some((a) => a.id === id))
-  const accounts = s.accounts.filter((a) =>
-    chosen.length ? chosen.includes(a.id) : a.kind === 'Sparkonto',
-  )
+  const chosen = s.accounts.filter((a) => s.reserve?.accounts?.includes(a.id))
+  const accounts = chosen.length ? chosen : s.accounts
   const income = monthlyIncome(base)
-  const target = income * reserveMonths
-  const saved = Math.max(
-    0,
-    accounts.reduce((n, a) => n + (a.balance || 0), 0),
-  )
-  const ids = new Set(accounts.map((a) => a.id))
-  const { list } = base.complete(0, 6)
-  const monthly = list.length
-    ? Math.round(
-        sum(s.rows.filter((r) => ids.has(r.account) && list.some((p) => within(r.date, p)))) /
-          list.length,
-      )
-    : 0
+  const target = Math.ceil((income * reserveMonths) / reserveStep) * reserveStep
+  const balance = accounts.reduce((n, a) => n + (a.balance || 0), 0)
+  const saved = Math.max(0, balance)
   const missing = Math.max(0, target - saved)
+  // What usually stays on these accounts per period.
+  const ids = new Set(accounts.map((a) => a.id))
+  const changes = base
+    .complete(0, 6)
+    .list.map((p) => sum(s.rows.filter((r) => ids.has(r.account) && within(r.date, p))))
+  const monthly = Math.round(median(changes))
   return {
     accounts,
+    selected: chosen.length > 0,
     income,
     target,
     saved,
     missing,
     monthly,
     share: target ? Math.min(1, saved / target) : 0,
-    covers: income ? saved / income : 0,
     monthsLeft: missing && monthly > 0 ? Math.ceil(missing / monthly) : null,
   }
 }

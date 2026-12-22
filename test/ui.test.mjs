@@ -232,6 +232,8 @@ test(
     }
     const { page, click, pointer, keys, open, errors } = session
     const mainDialog = 'dialog:not(.catPicker)'
+    await open('overview')
+    const everyPage = await page('return Object.keys((await import("/ui/render.mjs")).pages)')
 
     await t.test('addresses from older versions lead to the English ones', async () => {
       for (const [former, id] of [
@@ -239,6 +241,7 @@ test(
         ['buchungen', 'transactions'],
         ['vertraege', 'contracts'],
         ['pr%C3%BCfen', 'review'],
+        ['statistik', 'statistics'],
       ]) {
         await open(former)
         const state = await page(
@@ -249,16 +252,7 @@ test(
     })
 
     await t.test('every page renders', async () => {
-      for (const name of [
-        'overview',
-        'transactions',
-        'contracts',
-        'analysis',
-        'statistics',
-        'forecast',
-        'accounts',
-        'calendar',
-      ]) {
+      for (const name of everyPage) {
         await open(encodeURI(name))
         const state = await page(
           'const { app } = await import("/ui/state.mjs");' +
@@ -344,6 +338,43 @@ test(
       })
     })
 
+    await t.test('evaluations lead back to where they were opened', async () => {
+      await open('overview')
+      const result = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+        const q = (s) => document.querySelector(s)
+        const press = async (s) => { q(s).click(); await sleep(150); return app.page }
+        const back = '.head [data-act^="goto-"]'
+        const path = []
+        for (const tab of ['overview', 'contracts', 'analysis']) {
+          await press('nav [data-act="goto-' + tab + '"]')
+          const page = await press('main [data-act="goto-' + (tab === 'contracts' ? 'fixed' : 'statistics') + '"]')
+          const marked = q('nav .selected').dataset.act
+          path.push([page, marked, await press(back)])
+        }
+        // The period stays the same on the way into an evaluation and back.
+        await press('[data-act="older"]')
+        const month = q('.calendarNav b').textContent
+        await press('[data-act="goto-spending"]')
+        const inside = q('.calendarNav b').textContent === month
+        await press(back)
+        const kept = q('.calendarNav b').textContent === month
+        await press('nav [data-act="goto-analysis"]')
+        const reset = app.monthOffset
+        return { path, inside, kept, reset }`)
+      assert.deepEqual(result, {
+        path: [
+          ['statistics', 'goto-overview', 'overview'],
+          ['fixed', 'goto-contracts', 'contracts'],
+          ['statistics', 'goto-analysis', 'analysis'],
+        ],
+        inside: true,
+        kept: true,
+        reset: 0,
+      })
+    })
+
     await t.test('evaluations open their bookings and keep budgets', async () => {
       await open('analysis')
       const result = await page(`
@@ -351,12 +382,21 @@ test(
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
         const q = (s) => document.querySelector(s)
         const go = async (id) => { location.hash = id; await sleep(150) }
-        const links = [...document.querySelectorAll('.insightLinks [data-act]')].map((b) => b.dataset.act)
-        const filled = {}
-        for (const id of ['spending', 'savings', 'fixed', 'unusual', 'year']) {
+        // The overview leads to every evaluation and agrees with the pages behind it.
+        const { evaluations } = await import('/ui/render.mjs')
+        const linked = new Set(
+          [...document.querySelectorAll('.hub [data-act^="goto-"]')].map((b) => b.dataset.act.slice(5)),
+        )
+        const unlinked = Object.keys(evaluations).filter((id) => id !== 'analysis' && !linked.has(id))
+        const left = q('.sumLines .rest b').textContent
+        const empty = []
+        for (const id of linked) {
           await go(id)
-          filled[id] = !!q('.insights section') && !/NaN|undefined|Infinity/.test(q('main').textContent)
+          if (!q('.insights section') || /NaN|undefined|Infinity/.test(q('main').textContent)) empty.push(id)
         }
+        await go('statistics')
+        const same = left === q('.net strong').textContent
+        await go('year')
         q('[data-act^="entries-"]').click()
         await sleep(150)
         const listed = { page: app.page, rows: document.querySelectorAll('#results .row').length > 0 }
@@ -375,36 +415,53 @@ test(
         await sleep(150)
         const offset = app.monthOffset
         q('[data-act="newer"]').click()
+        await go('budgets')
         q('[data-act="budget-Mobilität"]').click()
         q('dialog [name=limit]').value = '1,50'
         q('dialog form').requestSubmit()
         await sleep(300)
-        const over = q('[data-act="budget-Mobilität"]').textContent.includes('überschritten')
+        const over = q('[data-act="budget-Mobilität"]').textContent.includes('zu viel')
         q('[data-act="budget-Mobilität"]').click()
         q('[data-act="removeBudget"]').click()
         await sleep(300)
         const removed = !q('[data-act="budget-Mobilität"]')
-        await go('savings')
-        q('[data-act="reserve"]').click()
-        q('dialog [name="account-main"]').click()
-        q('dialog form').requestSubmit()
-        await sleep(300)
-        const reserve = app.data.reserve.accounts
+        // Every account counts for the emergency fund until some are selected.
+        await go('reserve')
+        const chosen = async (...names) => {
+          q('[data-act="reserve"]').click()
+          for (const name of names) q('dialog [name="account-' + name + '"]').click()
+          q('dialog form').requestSubmit()
+          await sleep(300)
+          return app.data.reserve.accounts || 'all'
+        }
+        const reserve = [await chosen('card'), await chosen('card')]
+        // A folded part stays open when the page is drawn again.
+        q('[data-fold="reserve"] summary').click()
+        await sleep(50)
         q('[data-act="eye"]').click()
-        const hidden = !/\\d €/.test(q('main').textContent) && !q('.columns')
+        const open = q('[data-fold="reserve"]').open
+        const visible = []
+        for (const id of Object.keys(evaluations)) {
+          await go(id)
+          // The threshold for new merchants is no amount of the user.
+          const text = q('main').textContent.replace('ab 20 €', '')
+          if (/\\d €/.test(text) || q('.columns')) visible.push(id)
+        }
         q('[data-act="eye"]').click()
-        return { links: links.length, filled, listed, back, detail, offset, over, removed, reserve, hidden }`)
+        return { unlinked, empty, same, listed, back, detail, offset, over, removed, reserve, open, visible }`)
       assert.deepEqual(result, {
-        links: 7,
-        filled: { spending: true, savings: true, fixed: true, unusual: true, year: true },
+        unlinked: [],
+        empty: [],
+        same: true,
         listed: { page: 'transactions', rows: true },
         back: 'year',
         detail: true,
         offset: -1,
         over: true,
         removed: true,
-        reserve: ['main', 'savings'],
-        hidden: true,
+        reserve: [['main', 'savings'], 'all'],
+        open: true,
+        visible: [],
       })
     })
 
@@ -802,16 +859,7 @@ test(
         page(
           'return !window.injected && !document.querySelector(\'img[src="x"], svg[onload], [onerror]\')',
         )
-      for (const name of [
-        'overview',
-        'transactions',
-        'contracts',
-        'analysis',
-        'statistics',
-        'forecast',
-        'accounts',
-        'calendar',
-      ]) {
+      for (const name of everyPage) {
         await open(encodeURI(name))
         assert.equal(await clean(), true, name)
       }

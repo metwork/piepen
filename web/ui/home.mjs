@@ -1,0 +1,116 @@
+// The start page: available income, accounts, latest bookings and upcoming payments.
+import { available, day, freeShare, scheduledPayments } from '../../shared/engine.mjs'
+import { accountBadge } from './bank-icons.mjs'
+import { btn, esc, fmt, icon, panel } from './dom.mjs'
+import { app } from './state.mjs'
+import { byKind, kindKey, paymentRows, rows } from './transactions.mjs'
+
+export function overview() {
+  const kinds = new Set(app.data.accounts.map(kindKey))
+  const groups = Object.entries(byKind)
+    .map(([id, title]) => {
+      const list = app.data.accounts.filter((a) => kindKey(a) === id)
+      if (!list.length) return ''
+      const line = (key, name, balance, symbol, item) =>
+        btn(
+          'ledger-' + key,
+          ((item && accountBadge(item.id)) || '<span class="badge">' + icon(symbol) + '</span>') +
+            '<span>' +
+            esc(name) +
+            (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : '') +
+            '</span><b class="' +
+            (balance >= 0 ? 'green' : 'negative') +
+            '">' +
+            (item?.balanceAt === null ? '–' : fmt(balance)) +
+            '</b>',
+          'row',
+        )
+      return (
+        '<details class="accounts" open><summary>' +
+        title +
+        icon('down') +
+        '</summary><section>' +
+        (list.length > 1
+          ? line(
+              id,
+              id === '@saving' ? 'Alle Sparkonten' : 'Alle täglichen Konten',
+              list.reduce((v, a) => v + a.balance, 0),
+              'list',
+            )
+          : '') +
+        list.map((a) => line(a.id, a.name, a.balance, 'accounts', a)).join('') +
+        '</section></details>'
+      )
+    })
+    .join('')
+  return (
+    summary() +
+    '<div class="homeGrid"><div>' +
+    groups +
+    (kinds.size > 1
+      ? '<section class="totals">' +
+        btn(
+          'goto-transactions',
+          'Gesamtsumme<b>' + fmt(app.data.balance) + '</b>' + icon('right'),
+          'row',
+        ) +
+        '</section>'
+      : '') +
+    '<div class="manageBar">' +
+    btn('goto-accounts', 'Konten verwalten', 'link') +
+    (app.bankReady && app.links.length
+      ? btn('connect', icon('plus') + 'Konto hinzufügen', 'link')
+      : '') +
+    '</div></div>' +
+    '<div>' +
+    panel('Letzte Buchungen', 'transactions', rows(app.data.rows.slice(0, 5))) +
+    panel(
+      'Anstehende Zahlungen',
+      'calendar',
+      paymentRows(
+        scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
+          .filter((c) => !c.excluded && c.amount < 0)
+          .slice(0, 5),
+      ) || '<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>',
+    ) +
+    '</div></div>'
+  )
+}
+
+// The money left in the current period, or why it cannot be named.
+const missingSalary =
+  'Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.'
+export const missingSalarySection = () =>
+  '<section><h2>Verfügbar bis zum Gehalt</h2><p>' +
+  missingSalary +
+  '</p>' +
+  btn('settings', 'Zeitraum ändern', 'link') +
+  '</section>'
+function summary() {
+  const v = available(app.data, app.today)
+  const title =
+    'Verfügbar bis ' + (app.data.availableUntil === 'month' ? 'Monatsende' : 'zum Gehalt')
+  const remaining = !v
+    ? 'Zeitraum wählen'
+    : !v.days
+      ? 'Gehalt ausstehend'
+      : v.days + ' ' + (v.days === 1 ? 'Tag' : 'Tage')
+  const content =
+    '<span class="flex"><b>' +
+    title +
+    '</b><span>' +
+    remaining +
+    icon('right') +
+    '</span></span>' +
+    '<span class="freeValue"><strong>' +
+    (v ? fmt(v.free) : '–') +
+    '</strong></span>' +
+    (v
+      ? '<span class="meter' +
+        (!app.hidden && v.free < 0 ? ' deficit' : '') +
+        '"><i style="width:' +
+        (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v)) +
+        '%"></i></span>'
+      : '<small>' + missingSalary + '</small>')
+  return btn('goto-statistics', content, 'summaryCard')
+}

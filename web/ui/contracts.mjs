@@ -11,6 +11,7 @@ import {
   cents,
   cycleKey,
   day,
+  monthlyCosts,
   scheduledPayments,
   paymentKey,
   partnerName,
@@ -516,9 +517,6 @@ export function contractPanel() {
       !pending.length && !duplicates && !app.missing.length && !parallelCount,
     )
   if (app.page === 'calendar') return calendarPage()
-  const costs = app.active
-    .filter((c) => c.next && c.amount < 0)
-    .reduce((v, c) => v - c.amount / c.interval, 0)
   const shown = app.active.filter(matchesFilter)
   const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end))
   const archive = archived.length
@@ -530,11 +528,11 @@ export function contractPanel() {
     '<section class="compact">' +
     reviewRow(pending, duplicates, parallelCount) +
     summaryRow(
-      'analysis',
+      'fixed',
       'repeat',
       'Ausgaben für Verträge',
       'Durchschnitt pro Monat',
-      '<b>' + fmt(Math.round(costs)) + '</b>',
+      '<b>' + fmt(monthlyCosts(app.active)) + '</b>',
     ) +
     calendarRow() +
     '</section>' +

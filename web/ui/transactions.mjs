@@ -11,7 +11,6 @@ import {
   partnerName,
   day,
   dayGroups,
-  expenseGroups,
   learn,
   parentOf,
   payments,
@@ -26,7 +25,6 @@ export { byKind, kindKey }
 import { account } from './accounts.mjs'
 import { categoryField } from './category-picker.mjs'
 import { labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
-import { periodsShown } from './chart.mjs'
 import { periods } from './contracts.mjs'
 import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './dom.mjs'
 import { app } from './state.mjs'
@@ -41,20 +39,6 @@ export function clearFilters() {
   app.accountFilter = app.query = app.filter = app.expenseSelection = ''
 }
 
-export function openExpenses(index) {
-  const group = app.expenseList[index]
-  if (!group) return
-  openSelection({
-    title: group.name,
-    note: periodsShown[app.period],
-    back: 'analysis',
-    find: () =>
-      expenseGroups(app.data, app.today, [30, 90, 365][app.period]).find(
-        (g) => g.name === group.name,
-      )?.rows || [],
-  })
-  app.filter = group.name
-}
 // Shows the bookings an evaluation is made of. "find" returns them anew after each edit.
 export function openSelection(selection) {
   clearFilters()

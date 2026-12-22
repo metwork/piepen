@@ -89,10 +89,6 @@ nav,
 aside,
 header .wrap,
 .muted,
-.keys,
-.legend,
-.stats,
-.stats > div,
 .check {
   display: flex;
   align-items: center;
@@ -176,8 +172,7 @@ aside,
   border-radius: 20px;
   position: relative;
 }
-.demo i,
-.legend i {
+.demo i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -208,11 +203,8 @@ h2 {
 }
 .muted,
 p,
-.keys,
 small,
-time,
-.stats,
-.ring {
+time {
   color: var(--dim);
   font-size: 14px;
   font-weight: 400;
@@ -222,11 +214,6 @@ time,
   font-weight: 680;
   letter-spacing: -1.45px;
   margin-top: 3px;
-}
-.grid {
-  display: grid;
-  grid-template-columns: 1.88fr 1fr;
-  gap: 22px;
 }
 section,
 dialog {
@@ -268,26 +255,6 @@ select {
   top: 50%;
   transform: translateY(-50%);
   width: 15px;
-}
-.grid section:first-child > .flex {
-  align-items: flex-start;
-}
-.keys {
-  font-size: 13px;
-  gap: 8px;
-  margin-top: 15px;
-}
-.keys:before,
-.keys span {
-  content: '';
-  width: 23px;
-  border-top: 3px solid var(--history);
-  border-radius: 1px;
-}
-.keys span {
-  border-top-color: var(--forecast);
-  border-top-style: dashed;
-  margin-left: 12px;
 }
 .graph {
   height: 205px;
@@ -370,17 +337,6 @@ output {
   max-width: 92vw;
   width: max-content;
 }
-.stats {
-  border-top: 1px solid var(--border);
-  padding-top: 21px;
-  font-size: 13px;
-  gap: 8px;
-  justify-content: space-between;
-}
-.stats > div {
-  gap: 11px;
-}
-.stats i,
 .logo {
   display: grid;
   place-items: center;
@@ -390,14 +346,6 @@ output {
   color: var(--icon);
   border-radius: 12px;
 }
-.stats .in {
-  background: var(--soft);
-  color: var(--green);
-}
-.stats .out {
-  background: var(--warm);
-  color: var(--rise);
-}
 strong {
   display: block;
   color: var(--text);
@@ -405,37 +353,6 @@ strong {
   letter-spacing: -0.4px;
   margin-top: 4px;
   font-weight: 650;
-}
-.expenses {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.ring {
-  display: grid;
-  place-items: center;
-  height: 193px;
-  margin: 13px auto;
-  text-align: center;
-}
-.ring > * {
-  grid-area: 1/1;
-}
-.ring svg {
-  height: 100%;
-  width: 193px;
-  transform: rotate(-90deg);
-}
-.ring strong {
-  font-size: 21px;
-}
-.legend i {
-  width: 10px;
-  height: 10px;
-}
-.legend b {
-  margin-left: auto;
-  font-weight: 600;
 }
 .link {
   padding: 0;

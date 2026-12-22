@@ -9,6 +9,7 @@ import { captureForecast, prepare } from '../../shared/engine.mjs'
 import { mergeStates, MergeConflict } from '../../shared/merge.mjs'
 import { $, btn, dialog, esc, field, notice } from './dom.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
+import { resetLists } from './insights.mjs'
 import { render } from './render.mjs'
 import { app, example, localDay, storage } from './state.mjs'
 import { clearFilters } from './transactions.mjs'
@@ -211,8 +212,11 @@ function lockApp() {
   app.active = []
   window.graph = []
   clearFilters()
-  app.expenseList = []
-  app.scope = ''
+  app.comparison = []
+  app.monthOffset = app.year = 0
+  app.origin = app.scope = ''
+  app.folds.clear()
+  resetLists()
   dialog.close()
   dialog.innerHTML = ''
   $('nav').innerHTML = ''

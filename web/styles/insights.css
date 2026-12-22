@@ -1,4 +1,129 @@
-/* Evaluation pages: comparison, budgets, savings, fixed costs and the year in review. The files load in the order of index.html. */
+/* The evaluation overview, the pages behind it and their bars and columns. The files load in the order of index.html. */
+/* Overview: the period beside its categories, one figure for every page below. */
+.hub {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.spendingCard {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.periodCard .calendarNav {
+  margin-top: 0;
+}
+.sumLines {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 400;
+}
+.sumLines span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+}
+.sumLines b {
+  font-variant-numeric: tabular-nums;
+}
+.sumLines .rest {
+  margin-top: 6px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+  font-size: 18px;
+  font-weight: 650;
+}
+.sumLines .negative {
+  color: var(--negative);
+}
+.periodCard > .flex:last-child {
+  gap: 12px;
+  margin-top: 8px;
+}
+.amountRow {
+  height: auto;
+  min-height: 48px;
+  gap: 10px;
+}
+.amountRow > .catdot {
+  margin: 0;
+}
+.amountRow > b {
+  min-width: 74px;
+}
+.amountRow > * {
+  white-space: nowrap;
+}
+.tiles {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  height: auto;
+  padding: 17px 18px;
+  border: 1px solid var(--border);
+  border-radius: 19px;
+  text-align: left;
+  white-space: normal;
+  font-weight: 400;
+}
+.tileName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  font-weight: 600;
+}
+.tileName svg {
+  flex: none;
+  color: var(--accent);
+}
+.tile strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.tile small {
+  font-size: 13px;
+}
+.tile .gauge {
+  margin: 3px 0 2px;
+}
+.forecastTile strong {
+  font-size: 26px;
+}
+.sparkline {
+  position: relative;
+  height: 72px;
+  margin: 12px 4px 8px;
+}
+.sparkline svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sparkline i {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--history);
+  transform: translate(-50%, -50%);
+}
+/* Pages behind the overview, one column each. */
 .insights {
   display: grid;
   gap: 20px;
@@ -6,96 +131,109 @@
 }
 .insights > * {
   min-width: 0;
-  margin: 0;
 }
-.insights .hint {
-  font-size: 13px;
-  color: var(--dim);
+.insights section > p:last-child {
   margin-bottom: 0;
+}
+.insights h2 {
+  margin-bottom: 12px;
 }
 .insights h3 {
   font-size: 15px;
   margin: 22px 0 0;
 }
-.insightLinks {
-  margin-top: 20px;
+.insights .calendarNav:first-child {
+  margin-top: 0;
 }
-.insightLinks .row > b {
-  white-space: nowrap;
+:is(.hub, .insights) .hint {
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
 }
-.insightLinks .row:has(.gauge) {
-  height: 84px;
+.insights .hint {
+  margin-top: 10px;
 }
-.gauge {
-  display: block;
-  height: 8px;
-  border-radius: 8px;
-  background: var(--soft);
-  overflow: hidden;
+:is(.hub, .insights) em {
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
 }
-.gauge i {
-  display: block;
-  height: 100%;
-  border-radius: 8px;
-  background: var(--accent);
+:is(.hub, .insights) .more {
+  color: var(--rise);
 }
-.gauge.full i {
-  background: var(--green);
+:is(.hub, .insights) .less {
+  color: var(--green);
 }
-.gauge.tight i {
-  background: var(--forecast);
+.verdict {
+  margin: 6px 0 0;
 }
-.gauge.over i {
-  background: var(--negative);
-}
-.insightLinks .gauge {
-  height: 6px;
-  margin-top: 8px;
-  max-width: 260px;
+.hub .verdict em,
+.insights .verdict em {
+  font-size: inherit;
+  font-weight: 600;
 }
 .bigValue {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 2px 12px;
-  margin: 12px 0;
+  margin: 0 0 12px;
   color: var(--dim);
 }
 .bigValue strong {
+  margin: 0;
   font-size: 30px;
   letter-spacing: -0.03em;
-  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.budgetRow {
+.calendarNav + .bigValue {
+  margin: 18px 0 0;
+}
+.insights div.row {
+  display: flex;
+  align-items: center;
+}
+.accountCheck {
+  min-height: 44px;
+}
+.accountCheck span {
+  flex: 1;
+  min-width: 0;
+}
+.accountCheck b {
+  font-variant-numeric: tabular-nums;
+}
+.accountCheck + .accountCheck {
+  border-top: 1px solid var(--border);
+}
+/* A name with its amount, a bar below and a short remark. */
+.figureRow {
   display: block;
   width: 100%;
   height: auto;
   padding: 14px 0;
-  border-radius: 0;
   border: 0;
+  border-radius: 0;
   background: none;
   text-align: left;
   white-space: normal;
   color: inherit;
   font-weight: 400;
 }
-.budgetRow + .budgetRow {
+.figureRow + .figureRow {
   border-top: 1px solid var(--border);
 }
-.budgetRow .flex {
+.figureRow .flex {
   gap: 12px;
 }
-.budgetRow b {
+.figureRow b {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.budgetRow small {
+.figureRow small {
   font-size: 13px;
-  font-weight: 400;
-  color: var(--dim);
 }
-.budgetRow .gauge {
+.figureRow :is(.gauge, .usualBar) {
   margin: 9px 0 7px;
 }
 .compareRow {
@@ -112,50 +250,16 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.compareRow small,
-.compareTotal small {
-  display: block;
+.compareRow small {
   white-space: normal;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--dim);
 }
-.compareRow > b,
-.compareTotal strong {
+.compareRow > b {
   white-space: nowrap;
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.compareRow em,
-.compareTotal em {
+.compareRow em {
   display: block;
   margin-top: 3px;
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 500;
-  color: var(--dim);
-}
-.compareRow em.more,
-.compareTotal em.more,
-.budgetRow small.more {
-  color: var(--rise);
-}
-.compareRow em.less,
-.compareTotal em.less {
-  color: var(--green);
-}
-.compareTotal {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 14px 0 6px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--soft);
-}
-.compareTotal strong {
-  font-size: 19px;
 }
 .pairList + .pairList {
   border-top: 2px solid var(--border);
@@ -164,16 +268,126 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
+  margin-top: 14px;
   color: var(--dim);
   font-size: 13px;
 }
 .yearFacts strong {
-  display: block;
-  margin-top: 4px;
   font-size: 17px;
-  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+.yearFacts em {
+  display: block;
+  margin-top: 3px;
+}
+/* Parts that stay folded until they are needed. */
+.fold {
+  margin-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 0;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary span {
+  flex: 1;
+  min-width: 0;
+}
+.fold > summary small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fold > summary svg {
+  flex: none;
+  color: var(--accent);
+}
+.fold[open] > summary svg {
+  transform: rotate(180deg);
+}
+.fold > p:last-child {
+  margin-bottom: 0;
+}
+.folds {
+  padding-block: 8px;
+}
+.folds .fold {
+  margin: 0;
+}
+.folds .fold:first-child {
+  border: 0;
+}
+.folds .fold[open] {
+  padding-bottom: 14px;
+}
+/* Bars */
+.gauge,
+.usualBar {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.gauge i,
+.usualBar i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--accent);
+}
+.gauge.full i {
+  background: var(--green);
+}
+.gauge.tight i {
+  background: var(--forecast);
+}
+.gauge.over i {
+  background: var(--negative);
+}
+.usualBar b,
+.usualKey b {
+  width: 2px;
+  height: 14px;
+  background: var(--text);
+}
+.usualBar b {
+  position: absolute;
+  top: -3px;
+  margin-left: -1px;
+  box-shadow: 0 0 0 1px var(--card);
+}
+.usualKey b {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: -2px;
+}
+.splitBar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  margin: 14px 0 8px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.splitBar i {
+  min-width: 3px;
+}
+.bar.saved i {
+  background: var(--cat-savings);
+}
+/* Columns */
 .columns {
   position: relative;
   display: flex;
@@ -217,6 +431,13 @@
   border-radius: 0 0 4px 4px;
   background: var(--negative);
 }
+/* A slanted gap marks a column that reaches beyond the scale. */
+.columns button i.cut {
+  mask: linear-gradient(165deg, #000 14px, #0000 14px 18px, #000 18px);
+}
+.columns button i.cut.below {
+  mask: linear-gradient(-15deg, #000 14px, #0000 14px 18px, #000 18px);
+}
 .columns button[aria-pressed='false'] i {
   opacity: 0.45;
 }
@@ -230,8 +451,6 @@
   right: 0;
   text-align: center;
   font-size: 12px;
-  font-weight: 400;
-  color: var(--dim);
 }
 .columns button[aria-pressed='true'] small {
   color: var(--text);
@@ -242,9 +461,29 @@
   color: var(--text);
   font-weight: 600;
 }
+@media (max-width: 920px) {
+  .hub {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .spendingCard {
+    grid-area: auto;
+  }
+}
 @media (max-width: 620px) {
+  .hub,
   .insights {
     gap: 14px;
+  }
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .tile {
+    padding: 14px;
+  }
+  .tiles .tile strong {
+    font-size: 20px;
   }
   .yearFacts {
     grid-template-columns: 1fr 1fr;
@@ -252,12 +491,9 @@
   .columns small {
     font-size: 10.5px;
   }
-  .segments[aria-label='Bereiche der Analysen'] {
-    gap: 0;
-  }
-  .segments[aria-label='Bereiche der Analysen'] button {
-    flex: auto;
-    font-size: 11.5px;
-    padding: 0 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main[data-motion='page'] > :is(.hub, .insights) > * {
+    animation: piepen-enter 0.24s cubic-bezier(0.2, 0.7, 0.25, 1) backwards;
   }
 }

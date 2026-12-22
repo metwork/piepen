@@ -37,14 +37,6 @@
       clip-path: inset(-5px);
     }
   }
-  @keyframes piepen-ring {
-    from {
-      stroke-dasharray: 0 100;
-    }
-    to {
-      stroke-dasharray: 100 100;
-    }
-  }
   @keyframes piepen-notice {
     from {
       opacity: 0;
@@ -91,15 +83,8 @@
   }
   main[data-motion='page'] > .head,
   main[data-motion='page'] > section,
-  main[data-motion='page'] > .grid > section,
   .signin {
     animation: piepen-enter 0.24s cubic-bezier(0.2, 0.7, 0.25, 1) backwards;
-  }
-  main[data-motion='page'] > .grid > section {
-    animation-delay: 40ms;
-  }
-  main[data-motion='page'] > .grid > section:nth-child(even) {
-    animation-delay: 75ms;
   }
   main[data-motion='page'] > section:nth-child(n + 3) {
     animation-delay: 55ms;
@@ -109,9 +94,6 @@
   }
   main:is([data-motion='page'], [data-motion='plot']) .graph .mark {
     animation: piepen-fade 0.16s 0.32s backwards;
-  }
-  main:is([data-motion='page'], [data-motion='ring']) .ring [data-act] {
-    animation: piepen-ring 0.52s cubic-bezier(0.25, 0.65, 0.3, 1) backwards;
   }
   main[data-motion='week'] .dayrow,
   main[data-motion='plot'] .amount,
@@ -154,44 +136,6 @@ dialog button[data-act='backfill'] {
 dialog :disabled {
   opacity: 0.6;
   cursor: wait;
-}
-.ring > div {
-  pointer-events: none;
-}
-.ring [data-act] {
-  cursor: pointer;
-  pointer-events: stroke;
-}
-.ring [data-act]:hover {
-  stroke-width: 13;
-}
-button.legend {
-  width: 100%;
-  height: auto;
-  min-height: 44px;
-  padding: 8px 6px;
-  border: 0;
-  text-align: left;
-  background: transparent;
-  gap: 8px;
-  font-weight: 400;
-}
-.legend span {
-  min-width: 0;
-  white-space: normal;
-}
-.legend i,
-.legend svg,
-.legend b {
-  flex: none;
-}
-.legend svg {
-  color: var(--dim);
-  width: 15px;
-}
-button.legend:is(:hover, :focus-visible) {
-  background: var(--soft);
-  color: var(--accent);
 }
 .expenseFilter {
   display: flex;

@@ -19,16 +19,10 @@ import {
   rejectSuggestion,
 } from './contracts.mjs'
 import { $, dialog, modal, notice } from './dom.mjs'
-import {
-  budgetForm,
-  categoryDialog,
-  openList,
-  reserveForm,
-  selectColumn,
-  showYear,
-} from './insights.mjs'
+import { selectColumn } from './figures.mjs'
+import { budgetForm, categoryDialog, openList, reserveForm, showYear } from './insights.mjs'
 import { toggleAmounts } from './preferences.mjs'
-import { render } from './render.mjs'
+import { evaluations, render } from './render.mjs'
 import {
   backup,
   changePush,
@@ -41,14 +35,7 @@ import {
 } from './settings.mjs'
 import { app, example, storage } from './state.mjs'
 import { api, loadBank, save, showLogin } from './sync.mjs'
-import {
-  clearFilters,
-  edit,
-  pendingDialog,
-  paymentDialog,
-  inspectPair,
-  openExpenses,
-} from './transactions.mjs'
+import { clearFilters, edit, pendingDialog, paymentDialog, inspectPair } from './transactions.mjs'
 
 function changeMonth(step) {
   app.monthOffset = Math.min(0, app.monthOffset + step)
@@ -63,12 +50,6 @@ function showTransactions() {
   location.hash = 'transactions'
   window.scrollTo(0, 0)
 }
-function openReview() {
-  app.scope = ''
-  app.mode = 'real'
-  location.hash = 'forecast'
-  setTimeout(() => $('.review')?.scrollIntoView(), 0)
-}
 function openModelReview() {
   dialog.close()
   clearFilters()
@@ -77,10 +58,11 @@ function openModelReview() {
   showTransactions()
 }
 function openPage(name) {
-  // Returning from a list of bookings keeps the period it belongs to.
-  if (name === 'statistics' || (name === 'spending' && !app.expenseSelection)) {
-    app.monthOffset = 0
-  } else if (name === 'forecast') {
+  // The evaluations share their period, also on the way back from a list of bookings.
+  const returning = Object.hasOwn(evaluations, app.page) || app.expenseSelection
+  if (!returning || name === app.page) app.monthOffset = 0
+  if (!app.expenseSelection) {
+    app.year = 0
     app.scope = ''
     app.mode = 'real'
     app.calendarPage = 0
@@ -230,7 +212,6 @@ const actions = {
   newlabel: () => labelForm(),
   dataPrefs: () => dataSettings(),
   notifications: () => notificationSettings(),
-  review: openReview,
   connect: () => connect(),
   lock: signOut,
   lockAll: signOutEverywhere,
@@ -284,8 +265,6 @@ const actionsWithArgument = {
   historyMonth(index) {
     changeMonth(-Number(index))
   },
-
-  expense: (index) => openExpenses(+index),
   mode(name) {
     app.mode = name
     render('plot')

@@ -59,7 +59,7 @@ export function example() {
   s.accounts = [
     { id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance + 18423 },
     { id: 'card', name: 'Visa', kind: 'Girokonto', balance: -18423 },
-    { id: 'savings', name: 'Tagesgeld', kind: 'Sparkonto', balance: 640000 },
+    { id: 'savings', name: 'Tagesgeld', kind: 'Sparkonto', balance: 240000 },
   ]
   s.budgets = { 'Essen & Trinken': 45000, Mobilität: 20000 }
   for (let i = 0; i <= 4; i++)
@@ -105,8 +105,9 @@ export const app = {
   data: saved || example(),
   page: undefined,
   active: undefined,
-  span: 30,
-  period: 0,
+  // The tab a detail page was opened from, and the parts unfolded so far.
+  origin: '',
+  folds: new Set(),
   horizon: 30,
   hidden: localStorage.getItem('piepen-hidden') === '1',
   theme: localStorage.getItem('piepen-theme') || 'auto',
@@ -116,7 +117,6 @@ export const app = {
   // null opens the filters on small screens only while one is active.
   filtersOpen: null,
   rowLimit: 50,
-  expenseList: [],
   scope: '',
   suggestions: [],
   categoryList: [],

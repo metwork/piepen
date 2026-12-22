@@ -358,50 +358,6 @@ test('Display name and contract category leave the original transactions unchang
   assert.equal(state.rows[0].amount, 200000)
 })
 
-import { expenseGroups } from '../shared/engine.mjs'
-test('Spending in the ring and its transactions use the same groups and periods', () => {
-  const state = planState()
-  const row = (cat, amount, age) => ({
-    name: 'Test',
-    cat,
-    amount,
-    date: day(today, -age),
-    account: 'one',
-  })
-  const a = row('Hosting & Server', -100, 29),
-    b = row('Digitale Dienste', -200, 0)
-  state.rows = [
-    a,
-    b,
-    row('Digitale Dienste', 150, 0),
-    row('Digitale Dienste', -300, 30),
-    row('Digitale Dienste', -300, -1),
-    row('Umbuchung', -50, 1),
-  ]
-  prepare(state)
-  const [group] = expenseGroups(state, today, 30)
-  assert.equal(group.name, 'Lifestyle')
-  assert.deepEqual(group.rows, [a, b])
-  assert.equal(group.amount, 300)
-  assert.equal(expenseGroups(state, today, 90)[0].amount, 600)
-  assert.equal(expenseGroups(state, today, 30).length, 1)
-})
-test('"Weitere" covers every remaining category exactly once', () => {
-  const state = planState()
-  state.rows = Array.from({ length: 8 }, (_, i) => ({
-    date: today,
-    name: 'Shop',
-    cat: 'Test ' + i,
-    amount: -100 - i,
-  }))
-  const groups = expenseGroups(state, today, 30)
-  assert.equal(groups.length, 5)
-  assert.equal(groups[4].name, 'Weitere')
-  assert.equal(groups[4].amount, 406)
-  assert.equal(new Set(groups.flatMap((g) => g.rows)).size, 8)
-  assert.equal(sum(groups), -sum(state.rows))
-})
-
 import { expectedIncome, monthlyGroups } from '../shared/engine.mjs'
 test('Monthly details separate contract spending, income and transfers', () => {
   const rows = [100, -40, -20, -10, 10].map((amount, i) => ({

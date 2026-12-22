@@ -463,27 +463,6 @@ export function review(s, today) {
   }
   return result
 }
-export function expenseGroups(s, today, n) {
-  const start = day(today, -n),
-    groups = new Map()
-  for (const r of s.rows) {
-    if (r.transfer || r.amount >= 0 || r.date <= start || r.date > today) continue
-    const cat = category(r, s),
-      name = parentOf(s, cat) || cat
-    if (!groups.has(name)) groups.set(name, { name, amount: 0, rows: [] })
-    const group = groups.get(name)
-    group.rows.push(r)
-    group.amount -= r.amount
-  }
-  const list = [...groups.values()].sort(
-    (a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'de'),
-  )
-  if (list.length > 5) {
-    const rest = list.splice(4)
-    list.push({ name: 'Weitere', amount: sum(rest), rows: rest.flatMap((g) => g.rows) })
-  }
-  return list
-}
 export function coverage(balance, points) {
   const low = points.reduce((min, p) => (p.balance < min.balance ? p : min), { balance })
   return { low, first: balance < 0 ? { balance } : points.find((p) => p.balance < 0) }
@@ -512,13 +491,14 @@ export function statementGroups(s, active, posted, expected, excluded) {
     'Sonstige Ausgaben',
     'Nicht berücksichtigt',
   ].map((name) => ({ name, booked: [], pending: [], expected: [] }))
+  const isSaving = (cat) => (parentOf(s, cat) || cat) === special.savings
   for (const r of posted) {
     const c = fixed.get(r)
     const index = r.transfer
       ? 4
       : r.amount > 0
         ? 0
-        : category(r, s) === special.savings || c?.cat === special.savings
+        : isSaving(category(r, s)) || (c && isSaving(c.cat))
           ? 2
           : c
             ? 1
@@ -526,8 +506,7 @@ export function statementGroups(s, active, posted, expected, excluded) {
     groups[index].booked.push(r)
   }
   for (const r of expected) {
-    const index =
-      r.amount > 0 ? 0 : r.cat === special.savings ? 2 : r.pending && !r.matchedContract ? 3 : 1
+    const index = r.amount > 0 ? 0 : isSaving(r.cat) ? 2 : r.pending && !r.matchedContract ? 3 : 1
     groups[index][r.pending ? 'pending' : 'expected'].push(r)
   }
   groups[4].expected.push(...excluded)

@@ -10,6 +10,7 @@ import {
   insightBase,
   month,
   paymentContracts,
+  periodStatement,
   prepare,
   savingsHistory,
   unusual,
@@ -70,13 +71,68 @@ test('A category is compared with the usual amount by the same day', () => {
     [0, 0, 0, 0, 0, 5000],
   )
 })
-test('A contract that is still due does not look like a saving', () => {
+test('A contract that is still due already counts as spent', () => {
   const rows = household().filter(([date, name]) => date !== '2026-12-03' || name === 'REWE')
-  const s = state(rows)
-  const home = categoryComparison(base(s, '2026-12-02')).groups.find((g) => g.name === 'Wohnen')
-  assert.equal(home.amount, 0)
+  const b = base(state(rows), '2026-12-02')
+  const home = categoryComparison(b).groups.find((g) => g.name === 'Wohnen')
+  assert.deepEqual([home.amount, home.due, home.entries.length], [100000, 100000, 0])
   assert.equal(home.usual, 100000)
   assert.equal(home.delta, 0)
+  assert.equal(categoryTrend(b, 'Wohnen').at(-1).total, 100000)
+})
+test('One large purchase does not shift what is usual', () => {
+  const s = state([...household(), ['2026-10-10', 'Trattoria', -90000, food]])
+  const { groups, total } = categoryComparison(base(s))
+  assert.ok(groups.find((g) => g.name === 'Essen & Trinken').usual < 16100)
+  assert.ok(total.usual < 116100, String(total.usual))
+})
+test('A yearly bill is no surprise, a higher price is', () => {
+  const s = state([
+    ...household(24),
+    ['2024-12-10', 'Musterversicherung', -20000, { cat: 'Versicherungen' }],
+    ['2025-12-10', 'Musterversicherung', -20000, { cat: 'Versicherungen' }],
+    ['2026-12-10', 'Musterversicherung', -23000, { cat: 'Versicherungen' }],
+  ])
+  const b = base(s)
+  assert.ok(b.active.some((c) => c.name === 'Musterversicherung' && c.interval === 12))
+  const insurance = categoryComparison(b).groups.find((g) => g.name === 'Versicherungen')
+  assert.deepEqual([insurance.amount, insurance.usual, insurance.delta], [23000, 20000, 3000])
+})
+test('Statement and categories name the same spending in every period', () => {
+  const s = state(
+    [
+      ...household(),
+      ['2026-12-10', 'Trattoria', -5000, food],
+      ['2026-12-11', 'Fondssparen', -7000, { cat: 'Fonds' }],
+      ['2026-11-11', 'Sparplan', -8000, { cat: 'Sparen' }],
+    ],
+    { labels: { Fonds: { parent: 'Sparen' } } },
+  )
+  const hold = { account: 'main', name: 'Bistro', pending: true, status: 'PDNG', amount: -1250 }
+  s.accounts[0].pending = [
+    { ...hold, date: '2026-12-16', purchaseDate: '2026-12-14' },
+    { ...hold, date: '2026-12-16', purchaseDate: '2026-11-30', amount: -900 },
+  ]
+  // Before the rent is paid on the 3rd as well as after it.
+  for (const d of ['2026-12-02', today]) {
+    const b = base(s, d)
+    for (const offset of [0, -1, -2]) {
+      const statement = periodStatement(b, offset)
+      const { groups, total } = categoryComparison(b, offset)
+      const label = d + ' ' + offset
+      assert.equal(statement.spent, total.amount, label)
+      assert.equal(
+        groups.reduce((n, g) => n + g.amount, 0),
+        total.amount,
+        label,
+      )
+      assert.equal(statement.left, statement.income - statement.spent - statement.saved, label)
+    }
+  }
+  const b = base(s)
+  assert.equal(periodStatement(b).saved, 7000)
+  assert.equal(periodStatement(b).left, b.now.free)
+  assert.equal(periodStatement(b, -1).saved, 8000)
 })
 test('An account with a short history does not make earlier periods look cheap', () => {
   const rows = household()
@@ -105,13 +161,17 @@ test('Budgets cover subcategories and name the day they run out', () => {
   // The rent is a contract, so it is not extrapolated.
   assert.equal(status.Wohnen.projected, 100000)
   assert.equal(status.Wohnen.until, null)
+  // It is taken off before it is paid.
+  const early = state(household().slice(4), { budgets: { Wohnen: 90000 } })
+  const [home] = budgetStatus(base(early, '2026-12-02'))
+  assert.deepEqual([home.spent, home.due], [100000, 100000])
 })
 test('A renamed category keeps its budget', () => {
   const s = state([], { labels: { Hobby: { parent: '' } }, budgets: { Hobby: 5000 } })
   changeLabel(s, 'Hobby', 'Basteln', { parent: '' })
   assert.deepEqual({ ...s.budgets }, { Basteln: 5000 })
 })
-test('The savings rate leaves out savings plans and names what was put aside', () => {
+test('The savings rate leaves out savings plans and single large purchases', () => {
   const rows = []
   for (const m of ['09', '10', '11', '12'])
     rows.push(
@@ -121,21 +181,30 @@ test('The savings rate leaves out savings plans and names what was put aside', (
       ['2026-' + m + '-04', 'Umbuchung', -30000, { cat: 'Umbuchung' }],
       ['2026-' + m + '-04', 'Umbuchung', 30000, { cat: 'Umbuchung', account: 'save' }],
     )
-  const { periods, rate, current } = savingsHistory(base(state(rows)))
-  assert.equal(periods.length, 3)
+  const { periods, rate } = savingsHistory(base(state(rows)))
+  assert.deepEqual(
+    periods.map((p) => [p.start, p.kept, p.rate]),
+    ['2026-09-01', '2026-10-01', '2026-11-01'].map((start) => [start, 80000, 0.4]),
+  )
   assert.equal(rate, 0.4)
-  assert.equal(periods[0].aside, 50000)
-  assert.equal(current.start, '2026-12-01')
+  rows.push(['2026-10-20', 'Autohaus', -900000, { cat: 'Shopping' }])
+  assert.equal(savingsHistory(base(state(rows))).rate, 0.4)
 })
 test('Fixed costs show their course and price increases per year', () => {
   const rows = household()
   for (let i = 0; i < 12; i++)
-    rows.push([month(today, -i, 7), 'Netflix', i < 3 ? -1799 : -1399, { note: 'Abo' }])
-  const { total, yearly, months, raised, share } = fixedCosts(base(state(rows)))
-  assert.equal(total, 101799)
-  assert.equal(yearly, 101799 * 12)
+    rows.push(
+      [month(today, -i, 7), 'Netflix', i < 3 ? -1799 : -1399, { note: 'Abo' }],
+      // Neither a larger savings plan nor a changing exchange rate is a price increase.
+      [month(today, -i, 9), 'Depot', i < 3 ? -20000 : -15000, { cat: 'Sparen' }],
+      [month(today, -i, 11), 'Hosting Inc', -1000 - 7 * ((13 - i) % 12), { cat: 'Streaming' }],
+    )
+  const { total, yearly, savings, months, raised, share } = fixedCosts(base(state(rows)))
+  assert.equal(total, 101799 + 20000 + 1007)
+  assert.equal(yearly, total * 12)
+  assert.equal(savings, 20000)
   assert.equal(months.at(-1).total, total)
-  assert.equal(months.find((m) => m.start === '2026-06-01').total, 101399)
+  assert.equal(months.find((m) => m.start === '2026-06-01').total, 101399 + 15000 + 1049)
   assert.equal(raised.length, 1)
   assert.equal(raised[0].yearly, 4800)
   assert.equal(raised[0].since, '2026-10-07')
@@ -148,6 +217,10 @@ test('High amounts, double debits and new merchants stand out', () => {
     ['2026-12-11', 'Aral', -21000],
     ['2026-12-08', 'Buchhandlung Neu', -4500],
     ['2026-12-09', 'Buchhandlung Neu', -4500],
+    ['2026-12-09', 'Kiosk Neu', -300],
+    // PayPal collects for many merchants, so its usual amount means nothing.
+    ...['03', '04', '05', '06', '07'].map((m) => ['2026-' + m + '-13', 'PayPal', -1000 - +m]),
+    ['2026-12-13', 'PayPal', -30000],
   ])
   const { high, doubled, fresh, known } = unusual(base(s))
   assert.deepEqual(
@@ -189,26 +262,38 @@ test('The year in review compares the same days of the year before', () => {
   assert.equal(last.end, '2025-12-31')
   assert.equal(last.comparable, false)
 })
-test('The emergency fund aims at three regular monthly incomes', () => {
+test('The emergency fund aims at three regular monthly incomes on all accounts', () => {
   const rows = household()
   rows.push(['2026-11-10', 'Gehalt Studio Bonus', 250000], ['2026-10-10', 'Kleinanzeigen', 40000])
   const fund = emergencyFund(base(state(rows)))
   // A single bonus and a private sale leave the monthly income unchanged.
   assert.equal(fund.income, 300000)
   assert.equal(fund.target, 900000)
-  assert.equal(fund.saved, 450000)
-  assert.equal(fund.share, 0.5)
-  assert.equal(fund.monthsLeft, null)
-  const both = emergencyFund(base(state(rows, { reserve: { accounts: ['main', 'save', 'gone'] } })))
-  assert.equal(both.saved, 550000)
+  assert.equal(fund.saved, 550000)
+  assert.equal(fund.missing, 350000)
+  assert.equal(fund.selected, false)
+  const own = emergencyFund(base(state(rows, { reserve: { accounts: ['save', 'gone'] } })))
+  assert.equal(own.saved, 450000)
+  assert.equal(own.share, 0.5)
+  assert.equal(own.monthsLeft, null)
   assert.deepEqual(
-    both.accounts.map((a) => a.id),
-    ['main', 'save'],
+    own.accounts.map((a) => a.id),
+    ['save'],
   )
+})
+test('The target of the emergency fund is rounded up to the next 500 euros', () => {
+  const target = (salary) => {
+    const rows = Array.from({ length: 6 }, (_, i) => [month(today, -i, 1), 'Gehalt Studio', salary])
+    return emergencyFund(base(state(rows))).target
+  }
+  assert.equal(target(241234), 750000)
+  assert.equal(target(250000), 750000)
+  assert.equal(target(250001), 800000)
 })
 test('Without any booking every evaluation stays empty', () => {
   const b = base(state([]))
   assert.deepEqual(categoryComparison(b).groups, [])
+  assert.equal(periodStatement(b).left, 0)
   assert.equal(savingsHistory(b).rate, null)
   assert.equal(fixedCosts(b).total, 0)
   assert.equal(emergencyFund(b).target, 0)

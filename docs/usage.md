@@ -1,11 +1,11 @@
 # Using Piepen
 
-| Tab          | What you can do                                                                                                                                                                                                                                    |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview     | Check available income, open statistics and view transactions for a single account or an entire group.                                                                                                                                             |
-| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.                                                                                                                            |
-| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                                                                                                                                       |
-| Analysis     | Switch between overview, spending, savings, statistics and forecast. Explore balances and spending categories. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
+| Tab          | What you can do                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Overview     | Check available income, open the monthly statement and view transactions for a single account or an entire group.       |
+| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers. |
+| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                            |
+| Analysis     | See what came in, what you spent and what is left, month by month. Each evaluation opens on a page of its own.          |
 
 The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, categories, merchants, automatic categorization, accounts, bank history, sign-in and devices, and notifications. Open data and backup to download a backup or export transactions to CSV with an account column.
 
@@ -67,17 +67,20 @@ The displayed accuracy measures a separate test fit that excludes every fifth me
 
 ## Evaluations
 
-**Analysen** has five tabs. The overview links to every evaluation with its headline figure. All periods follow the setting for available income, except the year in review. Internal transfers never count.
+**Analysen** starts with the current period: income, spending, savings and what is left. Below follow the largest spending categories, the forecast and one tile with the headline figure of every other evaluation. The arrows lead to earlier periods. Each entry opens a page of its own, and the back button returns to where you came from. All periods follow the setting for available income, except the year in review.
 
-- **Ausgaben** compares each category with the average of up to six complete periods before it. During the current period the comparison uses the usual amount by the same day. Contracts that are still due do not look like savings. Select a category for its course, subcategories and transactions.
-- **Budgets** set a limit per category and period. Subcategories count towards their main category. From the fifth day on Piepen extrapolates the spending so far, adds contracts that are still due and names the day the budget runs out.
-- **Sparquote** is the share of income that was not spent. Savings plans and transfers to savings accounts count as saved.
-- **Notgroschen** aims at three regular monthly incomes. The monthly income is the median of the salary, pension, child benefit and public benefits in up to six complete periods, so a bonus does not raise the target. All savings accounts count unless you select other accounts.
+Spending means the same on every page: booked payments, reservations and contracts still due in the period. Internal transfers and savings do not count as spending.
+
+- **Monatsbilanz** lists every booking behind income, contracts, savings and other spending, and shows what was left in the last six periods.
+- **Ausgaben** compares each category with the median of up to six complete periods before it, so a single large purchase does not shift the usual amount. During the current period the comparison uses the usual amount by the same day. Contracts are compared with their previous price. Select a category for its course, subcategories and transactions.
+- **Budgets** set a limit per category and period. Subcategories count towards their main category, and contracts still due are taken off right away. From the fifth day on Piepen extrapolates the other spending and names the day the budget runs out.
+- **Notgroschen** aims at three regular monthly incomes, rounded up to the next 500 €. The monthly income is the median of the salary, pension, child benefit and public benefits in up to six complete periods, so a bonus does not raise the target. The money on all accounts counts unless you select some of them.
+- **Sparquote** is the share of income that was not spent, with the median of up to twelve periods as the headline figure. Savings plans and transfers to your own accounts count as saved.
 - **Fixkosten** adds up running contracts per month and year, shows their course over twelve months and lists contracts that became more expensive.
-- **Auffälligkeiten** lists transactions of the last 30 days: the same amount to the same payee within three days, amounts far above the usual ones, and new merchants once three months of history are available.
+- **Auffälligkeiten** lists transactions of the last 30 days: the same amount to the same payee within three days and amounts far above the usual ones. New merchants from 20 € follow once three months of history are available.
 - **Jahresrückblick** sums up a calendar year and compares it with the same days of the previous year when that year is fully covered.
 
-An average only uses periods for which all accounts used for everyday spending have transactions. If fewer than two such periods exist, Piepen uses the longer but incomplete history and says so.
+A usual value only considers periods for which all accounts used for everyday spending have transactions. If fewer than two such periods exist, Piepen uses the longer but incomplete history and says so.
 
 ## Available income
 
@@ -96,7 +99,7 @@ The available amount uses the selected period. It excludes estimated everyday sp
 
 Unpaid dates remain overdue within the current period. The calendar retains each due date. The first future balance in the forecast includes payments already due. Select an occurrence to exclude just that date or restore it in the calendar or the excluded payments list. This does not cancel the contract or hide an actual booking. For a manually scheduled contract the posting must match the account, counterparty and direction, from four days before the due date until the next early payment window.
 
-The estimate covers all accounts and can be negative. An individual checking account may have less money available. Statistics separates income, contractual spending, savings, other debits and excluded items. The six-month history uses posted calendar-month totals. You can add private notes, toggle transfers and view twelve months of spending for a merchant from a transaction. The forecast review shows the average absolute amount error for matched payments.
+The estimate covers all accounts and can be negative. An individual checking account may have less money available. **Analysen → Monatsbilanz** separates income, contractual spending, savings, other debits and excluded items. You can add private notes, toggle transfers and view twelve months of spending for a merchant from a transaction. The forecast review shows the average absolute amount error for matched payments.
 
 ## Recurring payments
 
@@ -110,10 +113,10 @@ The optional end date is the **last day a payment may be due**. Set a past or fu
 
 ## Daily forecast
 
-Forecast all accounts or one account for 30, 60 or 90 days. Piepen identifies the lowest balance and the first day below zero. Future internal transfers are excluded. Explore the chart by touch, mouse, arrow keys, Home or End. Open a day in the weekly calendar for itemized payments. Red and green mark recurring debits and credits. A purple ring marks the lowest daily balance. The chart nets payments on the same day.
+Forecast all accounts or one account for 30, 60 or 90 days. Piepen identifies the lowest balance and the first day below zero. Future internal transfers are excluded. Explore the chart by touch, mouse, arrow keys, Home or End. Unfold **Tag für Tag** for the balance and the payments of each day. Red and green mark recurring debits and credits. A purple ring marks the lowest daily balance. The chart nets payments on the same day.
 
 - **Fixed** uses recurring payments on their expected dates.
-- **Realistic** also estimates everyday expenses by category. The overview chart uses this model.
+- **Realistic** also estimates everyday expenses by category. The evaluation overview uses this model.
 - **Cautious** raises everyday estimates by 15–60% according to weekly variation, with a 45% fallback for limited history. The shaded range illustrates higher and lower spending scenarios. It does not represent a probability.
 
 The model uses up to 90 days of history. After six weeks, recent spending receives greater weight with a 45-day half-life. Four similar purchase dates spaced 7 or 14 days apart can establish a pattern. Otherwise, at least four spending days and four weeks of history allow weekday weighting. Three salary deposits and eight weeks of history allow adjustments for the week after payday.
@@ -124,7 +127,7 @@ With little history the model spreads spending evenly. After four full weeks, th
 
 The server keeps the latest realistic total forecast for 1, 7, 30, 60 and 90 days ahead per Berlin calendar day. It checks hourly and updates today's snapshot on save. The encrypted archive includes today and up to 90 previous days and is part of backups. Changing the account set restarts comparisons. Standalone mode records snapshots only on save. The demo keeps no history.
 
-Compare earlier projections with the current total balance in forecast analysis. Pending transactions can change the difference during the day. After 21 completed daily comparisons, Piepen can correct recurring category errors by up to 20%. At least two unambiguous date comparisons can shift a due date by up to four days. A manually chosen day takes priority.
+Compare earlier projections with the current total balance under **Wie gut passt die Prognose?** on the forecast page. Pending transactions can change the difference during the day. After 21 completed daily comparisons, Piepen can correct recurring category errors by up to 20%. At least two unambiguous date comparisons can shift a due date by up to four days. A manually chosen day takes priority.
 
 The 30-day backtest highlights uncategorized spending and reruns the current rules using only earlier transactions. It reconstructs the starting balance from today's total and recent activity. Matches require the same counterparty, account and direction within four days. Amount differences affect the balance comparison.
 

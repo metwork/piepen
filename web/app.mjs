@@ -1,6 +1,7 @@
 import { runAction } from './ui/actions.mjs'
 import { changeAccountPlacement } from './ui/accounts.mjs'
 import { $, closeOnBackdrop, dialog, notice } from './ui/dom.mjs'
+import { rememberFold } from './ui/figures.mjs'
 import { setTheme } from './ui/preferences.mjs'
 import { render } from './ui/render.mjs'
 import { app, example } from './ui/state.mjs'
@@ -53,8 +54,6 @@ document.onchange = ({ target: t }) => {
   else if (t.id === 'contractFilter') app.contractFilter = t.value
   else if (t.id === 'scope') app.scope = t.value
   else if (t.id === 'accountFilter') app.accountFilter = t.value
-  else if (t.id === 'span') app.span = +t.value
-  else if (t.id === 'period') app.period = +t.value
   else if (t.id === 'horizon') {
     app.horizon = +t.value
     app.calendarPage = 0
@@ -62,8 +61,11 @@ document.onchange = ({ target: t }) => {
     app.filter = t.value
     app.expenseSelection = ''
   } else return
-  render(t.id === 'period' ? 'ring' : ['span', 'scope', 'horizon'].includes(t.id) ? 'plot' : '')
+  render(['scope', 'horizon'].includes(t.id) ? 'plot' : '')
 }
+
+// Toggling does not bubble, so it is caught on the way down.
+document.addEventListener('toggle', rememberFold, true)
 
 document.oninput = ({ target: t }) => {
   if (t.id === 'query') {

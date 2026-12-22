@@ -97,10 +97,6 @@ nav,
 aside,
 header .wrap,
 .muted,
-.keys,
-.legend,
-.stats,
-.stats > div,
 .check {
   display: flex;
   align-items: center;
@@ -184,8 +180,7 @@ aside,
   border-radius: 20px;
   position: relative;
 }
-.demo i,
-.legend i {
+.demo i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -216,11 +211,8 @@ h2 {
 }
 .muted,
 p,
-.keys,
 small,
-time,
-.stats,
-.ring {
+time {
   color: var(--dim);
   font-size: 14px;
   font-weight: 400;
@@ -230,11 +222,6 @@ time,
   font-weight: 680;
   letter-spacing: -1.45px;
   margin-top: 3px;
-}
-.grid {
-  display: grid;
-  grid-template-columns: 1.88fr 1fr;
-  gap: 22px;
 }
 section,
 dialog {
@@ -276,26 +263,6 @@ select {
   top: 50%;
   transform: translateY(-50%);
   width: 15px;
-}
-.grid section:first-child > .flex {
-  align-items: flex-start;
-}
-.keys {
-  font-size: 13px;
-  gap: 8px;
-  margin-top: 15px;
-}
-.keys:before,
-.keys span {
-  content: '';
-  width: 23px;
-  border-top: 3px solid var(--history);
-  border-radius: 1px;
-}
-.keys span {
-  border-top-color: var(--forecast);
-  border-top-style: dashed;
-  margin-left: 12px;
 }
 .graph {
   height: 205px;
@@ -378,17 +345,6 @@ output {
   max-width: 92vw;
   width: max-content;
 }
-.stats {
-  border-top: 1px solid var(--border);
-  padding-top: 21px;
-  font-size: 13px;
-  gap: 8px;
-  justify-content: space-between;
-}
-.stats > div {
-  gap: 11px;
-}
-.stats i,
 .logo {
   display: grid;
   place-items: center;
@@ -398,14 +354,6 @@ output {
   color: var(--icon);
   border-radius: 12px;
 }
-.stats .in {
-  background: var(--soft);
-  color: var(--green);
-}
-.stats .out {
-  background: var(--warm);
-  color: var(--rise);
-}
 strong {
   display: block;
   color: var(--text);
@@ -413,37 +361,6 @@ strong {
   letter-spacing: -0.4px;
   margin-top: 4px;
   font-weight: 650;
-}
-.expenses {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.ring {
-  display: grid;
-  place-items: center;
-  height: 193px;
-  margin: 13px auto;
-  text-align: center;
-}
-.ring > * {
-  grid-area: 1/1;
-}
-.ring svg {
-  height: 100%;
-  width: 193px;
-  transform: rotate(-90deg);
-}
-.ring strong {
-  font-size: 21px;
-}
-.legend i {
-  width: 10px;
-  height: 10px;
-}
-.legend b {
-  margin-left: auto;
-  font-weight: 600;
 }
 .link {
   padding: 0;
@@ -587,15 +504,8 @@ form .link {
   display: none;
 }
 @media (max-width: 1100px) {
-  .grid {
-    grid-template-columns: 1.6fr 1fr;
-    gap: 16px;
-  }
   section {
     padding: 20px;
-  }
-  .stats i {
-    display: none;
   }
   nav button {
     padding: 0 10px;
@@ -606,9 +516,6 @@ form .link {
   }
 }
 @media (max-width: 920px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
   nav {
     position: fixed;
     bottom: 0;
@@ -630,21 +537,6 @@ form .link {
   }
   main {
     padding-bottom: 110px;
-  }
-  .expenses {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 15px;
-    align-items: center;
-  }
-  .expenses .flex {
-    grid-column: span 2;
-  }
-  .expenses .legendList {
-    min-width: 0;
-  }
-  .stats i {
-    display: grid;
   }
 }
 @media (max-width: 620px) {
@@ -687,13 +579,6 @@ form .link {
   section {
     padding: 17px 15px;
   }
-  .stats i {
-    display: none;
-  }
-  .stats {
-    font-size: 11px;
-    padding-top: 16px;
-  }
   strong {
     font-size: 14px;
   }
@@ -707,10 +592,6 @@ form .link {
   }
   .graph small {
     right: calc(100% + 7px);
-  }
-  .expenses {
-    display: flex;
-    align-items: stretch;
   }
   .row {
     gap: 8px;
@@ -854,33 +735,11 @@ nav button.selected {
 header img {
   outline: 1px solid #ffffff38;
 }
-.review {
-  margin-top: 20px;
-}
-.review p {
-  max-width: 76ch;
-}
-.review .flex {
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.review .row span {
-  white-space: nowrap;
-}
-.review h3 {
-  font-size: 16px;
-  margin: 20px 0 0;
-}
 :focus-visible {
   outline: 3px solid #c78617;
   outline-offset: 3px;
 }
-@media (max-width: 920px) {
-}
 @media (max-width: 620px) {
-  .review .row time {
-    display: none;
-  }
   .free strong {
     font-size: 24px;
   }
@@ -919,16 +778,9 @@ input[type='color'] {
   height: 46px;
   padding: 4px;
 }
-.row small,
-.legend {
+.row small {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.legend {
-  gap: 10px;
-  font-size: 14px;
-  min-height: 31px;
-  overflow-wrap: anywhere;
 }
 dialog b {
   overflow-wrap: anywhere;
@@ -968,6 +820,13 @@ dialog .acct span {
 
 /* Daily forecast and calendar. The files load in the order of index.html. */
 /* Daily forecast */
+.pickPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 510px;
+  margin-bottom: 14px;
+}
 .segments {
   display: flex;
   gap: 4px;
@@ -984,7 +843,7 @@ dialog .acct span {
   color: var(--dim);
   padding: 0 10px;
 }
-.segments button:is([aria-pressed='true'], [aria-current]) {
+.segments button[aria-pressed='true'] {
   background: var(--raised);
   color: var(--icon);
   box-shadow: 0 1px 5px #18393322;
@@ -1183,14 +1042,6 @@ dialog .acct span {
       clip-path: inset(-5px);
     }
   }
-  @keyframes piepen-ring {
-    from {
-      stroke-dasharray: 0 100;
-    }
-    to {
-      stroke-dasharray: 100 100;
-    }
-  }
   @keyframes piepen-notice {
     from {
       opacity: 0;
@@ -1237,15 +1088,8 @@ dialog .acct span {
   }
   main[data-motion='page'] > .head,
   main[data-motion='page'] > section,
-  main[data-motion='page'] > .grid > section,
   .signin {
     animation: piepen-enter 0.24s cubic-bezier(0.2, 0.7, 0.25, 1) backwards;
-  }
-  main[data-motion='page'] > .grid > section {
-    animation-delay: 40ms;
-  }
-  main[data-motion='page'] > .grid > section:nth-child(even) {
-    animation-delay: 75ms;
   }
   main[data-motion='page'] > section:nth-child(n + 3) {
     animation-delay: 55ms;
@@ -1255,9 +1099,6 @@ dialog .acct span {
   }
   main:is([data-motion='page'], [data-motion='plot']) .graph .mark {
     animation: piepen-fade 0.16s 0.32s backwards;
-  }
-  main:is([data-motion='page'], [data-motion='ring']) .ring [data-act] {
-    animation: piepen-ring 0.52s cubic-bezier(0.25, 0.65, 0.3, 1) backwards;
   }
   main[data-motion='week'] .dayrow,
   main[data-motion='plot'] .amount,
@@ -1300,44 +1141,6 @@ dialog button[data-act='backfill'] {
 dialog :disabled {
   opacity: 0.6;
   cursor: wait;
-}
-.ring > div {
-  pointer-events: none;
-}
-.ring [data-act] {
-  cursor: pointer;
-  pointer-events: stroke;
-}
-.ring [data-act]:hover {
-  stroke-width: 13;
-}
-button.legend {
-  width: 100%;
-  height: auto;
-  min-height: 44px;
-  padding: 8px 6px;
-  border: 0;
-  text-align: left;
-  background: transparent;
-  gap: 8px;
-  font-weight: 400;
-}
-.legend span {
-  min-width: 0;
-  white-space: normal;
-}
-.legend i,
-.legend svg,
-.legend b {
-  flex: none;
-}
-.legend svg {
-  color: var(--dim);
-  width: 15px;
-}
-button.legend:is(:hover, :focus-visible) {
-  background: var(--soft);
-  color: var(--accent);
 }
 .expenseFilter {
   display: flex;
@@ -3420,17 +3223,9 @@ textarea[name='memo'] {
   }
 }
 @media (max-width: 760px) {
-  main > .segments[aria-label='Bereiche der Analysen'] {
-    position: sticky;
-    top: calc(64px + env(safe-area-inset-top));
-    z-index: 4;
-    background: var(--card);
-    border: 1px solid var(--border);
-    box-shadow: 0 4px 12px #0001;
-  }
   .calendarNav,
   .periodBreakdown {
-    scroll-margin-top: calc(132px + env(safe-area-inset-top));
+    scroll-margin-top: calc(76px + env(safe-area-inset-top));
   }
   .periodBreakdown summary {
     min-height: 56px;
@@ -3455,7 +3250,132 @@ textarea[name='memo'] {
   flex-shrink: 0;
 }
 
-/* Evaluation pages: comparison, budgets, savings, fixed costs and the year in review. The files load in the order of index.html. */
+/* The evaluation overview, the pages behind it and their bars and columns. The files load in the order of index.html. */
+/* Overview: the period beside its categories, one figure for every page below. */
+.hub {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.spendingCard {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.periodCard .calendarNav {
+  margin-top: 0;
+}
+.sumLines {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 400;
+}
+.sumLines span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+}
+.sumLines b {
+  font-variant-numeric: tabular-nums;
+}
+.sumLines .rest {
+  margin-top: 6px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+  font-size: 18px;
+  font-weight: 650;
+}
+.sumLines .negative {
+  color: var(--negative);
+}
+.periodCard > .flex:last-child {
+  gap: 12px;
+  margin-top: 8px;
+}
+.amountRow {
+  height: auto;
+  min-height: 48px;
+  gap: 10px;
+}
+.amountRow > .catdot {
+  margin: 0;
+}
+.amountRow > b {
+  min-width: 74px;
+}
+.amountRow > * {
+  white-space: nowrap;
+}
+.tiles {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  height: auto;
+  padding: 17px 18px;
+  border: 1px solid var(--border);
+  border-radius: 19px;
+  text-align: left;
+  white-space: normal;
+  font-weight: 400;
+}
+.tileName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  font-weight: 600;
+}
+.tileName svg {
+  flex: none;
+  color: var(--accent);
+}
+.tile strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.tile small {
+  font-size: 13px;
+}
+.tile .gauge {
+  margin: 3px 0 2px;
+}
+.forecastTile strong {
+  font-size: 26px;
+}
+.sparkline {
+  position: relative;
+  height: 72px;
+  margin: 12px 4px 8px;
+}
+.sparkline svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sparkline i {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--history);
+  transform: translate(-50%, -50%);
+}
+/* Pages behind the overview, one column each. */
 .insights {
   display: grid;
   gap: 20px;
@@ -3463,96 +3383,109 @@ textarea[name='memo'] {
 }
 .insights > * {
   min-width: 0;
-  margin: 0;
 }
-.insights .hint {
-  font-size: 13px;
-  color: var(--dim);
+.insights section > p:last-child {
   margin-bottom: 0;
+}
+.insights h2 {
+  margin-bottom: 12px;
 }
 .insights h3 {
   font-size: 15px;
   margin: 22px 0 0;
 }
-.insightLinks {
-  margin-top: 20px;
+.insights .calendarNav:first-child {
+  margin-top: 0;
 }
-.insightLinks .row > b {
-  white-space: nowrap;
+:is(.hub, .insights) .hint {
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
 }
-.insightLinks .row:has(.gauge) {
-  height: 84px;
+.insights .hint {
+  margin-top: 10px;
 }
-.gauge {
-  display: block;
-  height: 8px;
-  border-radius: 8px;
-  background: var(--soft);
-  overflow: hidden;
+:is(.hub, .insights) em {
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
 }
-.gauge i {
-  display: block;
-  height: 100%;
-  border-radius: 8px;
-  background: var(--accent);
+:is(.hub, .insights) .more {
+  color: var(--rise);
 }
-.gauge.full i {
-  background: var(--green);
+:is(.hub, .insights) .less {
+  color: var(--green);
 }
-.gauge.tight i {
-  background: var(--forecast);
+.verdict {
+  margin: 6px 0 0;
 }
-.gauge.over i {
-  background: var(--negative);
-}
-.insightLinks .gauge {
-  height: 6px;
-  margin-top: 8px;
-  max-width: 260px;
+.hub .verdict em,
+.insights .verdict em {
+  font-size: inherit;
+  font-weight: 600;
 }
 .bigValue {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 2px 12px;
-  margin: 12px 0;
+  margin: 0 0 12px;
   color: var(--dim);
 }
 .bigValue strong {
+  margin: 0;
   font-size: 30px;
   letter-spacing: -0.03em;
-  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.budgetRow {
+.calendarNav + .bigValue {
+  margin: 18px 0 0;
+}
+.insights div.row {
+  display: flex;
+  align-items: center;
+}
+.accountCheck {
+  min-height: 44px;
+}
+.accountCheck span {
+  flex: 1;
+  min-width: 0;
+}
+.accountCheck b {
+  font-variant-numeric: tabular-nums;
+}
+.accountCheck + .accountCheck {
+  border-top: 1px solid var(--border);
+}
+/* A name with its amount, a bar below and a short remark. */
+.figureRow {
   display: block;
   width: 100%;
   height: auto;
   padding: 14px 0;
-  border-radius: 0;
   border: 0;
+  border-radius: 0;
   background: none;
   text-align: left;
   white-space: normal;
   color: inherit;
   font-weight: 400;
 }
-.budgetRow + .budgetRow {
+.figureRow + .figureRow {
   border-top: 1px solid var(--border);
 }
-.budgetRow .flex {
+.figureRow .flex {
   gap: 12px;
 }
-.budgetRow b {
+.figureRow b {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.budgetRow small {
+.figureRow small {
   font-size: 13px;
-  font-weight: 400;
-  color: var(--dim);
 }
-.budgetRow .gauge {
+.figureRow :is(.gauge, .usualBar) {
   margin: 9px 0 7px;
 }
 .compareRow {
@@ -3569,50 +3502,16 @@ textarea[name='memo'] {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.compareRow small,
-.compareTotal small {
-  display: block;
+.compareRow small {
   white-space: normal;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--dim);
 }
-.compareRow > b,
-.compareTotal strong {
+.compareRow > b {
   white-space: nowrap;
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.compareRow em,
-.compareTotal em {
+.compareRow em {
   display: block;
   margin-top: 3px;
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 500;
-  color: var(--dim);
-}
-.compareRow em.more,
-.compareTotal em.more,
-.budgetRow small.more {
-  color: var(--rise);
-}
-.compareRow em.less,
-.compareTotal em.less {
-  color: var(--green);
-}
-.compareTotal {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 14px 0 6px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--soft);
-}
-.compareTotal strong {
-  font-size: 19px;
 }
 .pairList + .pairList {
   border-top: 2px solid var(--border);
@@ -3621,16 +3520,126 @@ textarea[name='memo'] {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
+  margin-top: 14px;
   color: var(--dim);
   font-size: 13px;
 }
 .yearFacts strong {
-  display: block;
-  margin-top: 4px;
   font-size: 17px;
-  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+.yearFacts em {
+  display: block;
+  margin-top: 3px;
+}
+/* Parts that stay folded until they are needed. */
+.fold {
+  margin-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 0;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary span {
+  flex: 1;
+  min-width: 0;
+}
+.fold > summary small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fold > summary svg {
+  flex: none;
+  color: var(--accent);
+}
+.fold[open] > summary svg {
+  transform: rotate(180deg);
+}
+.fold > p:last-child {
+  margin-bottom: 0;
+}
+.folds {
+  padding-block: 8px;
+}
+.folds .fold {
+  margin: 0;
+}
+.folds .fold:first-child {
+  border: 0;
+}
+.folds .fold[open] {
+  padding-bottom: 14px;
+}
+/* Bars */
+.gauge,
+.usualBar {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.gauge i,
+.usualBar i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--accent);
+}
+.gauge.full i {
+  background: var(--green);
+}
+.gauge.tight i {
+  background: var(--forecast);
+}
+.gauge.over i {
+  background: var(--negative);
+}
+.usualBar b,
+.usualKey b {
+  width: 2px;
+  height: 14px;
+  background: var(--text);
+}
+.usualBar b {
+  position: absolute;
+  top: -3px;
+  margin-left: -1px;
+  box-shadow: 0 0 0 1px var(--card);
+}
+.usualKey b {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: -2px;
+}
+.splitBar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  margin: 14px 0 8px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.splitBar i {
+  min-width: 3px;
+}
+.bar.saved i {
+  background: var(--cat-savings);
+}
+/* Columns */
 .columns {
   position: relative;
   display: flex;
@@ -3674,6 +3683,13 @@ textarea[name='memo'] {
   border-radius: 0 0 4px 4px;
   background: var(--negative);
 }
+/* A slanted gap marks a column that reaches beyond the scale. */
+.columns button i.cut {
+  mask: linear-gradient(165deg, #000 14px, #0000 14px 18px, #000 18px);
+}
+.columns button i.cut.below {
+  mask: linear-gradient(-15deg, #000 14px, #0000 14px 18px, #000 18px);
+}
 .columns button[aria-pressed='false'] i {
   opacity: 0.45;
 }
@@ -3687,8 +3703,6 @@ textarea[name='memo'] {
   right: 0;
   text-align: center;
   font-size: 12px;
-  font-weight: 400;
-  color: var(--dim);
 }
 .columns button[aria-pressed='true'] small {
   color: var(--text);
@@ -3699,9 +3713,29 @@ textarea[name='memo'] {
   color: var(--text);
   font-weight: 600;
 }
+@media (max-width: 920px) {
+  .hub {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .spendingCard {
+    grid-area: auto;
+  }
+}
 @media (max-width: 620px) {
+  .hub,
   .insights {
     gap: 14px;
+  }
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .tile {
+    padding: 14px;
+  }
+  .tiles .tile strong {
+    font-size: 20px;
   }
   .yearFacts {
     grid-template-columns: 1fr 1fr;
@@ -3709,13 +3743,10 @@ textarea[name='memo'] {
   .columns small {
     font-size: 10.5px;
   }
-  .segments[aria-label='Bereiche der Analysen'] {
-    gap: 0;
-  }
-  .segments[aria-label='Bereiche der Analysen'] button {
-    flex: auto;
-    font-size: 11.5px;
-    padding: 0 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main[data-motion='page'] > :is(.hub, .insights) > * {
+    animation: piepen-enter 0.24s cubic-bezier(0.2, 0.7, 0.25, 1) backwards;
   }
 }
 </style>
@@ -5206,11 +5237,11 @@ function purchaseDate(r, today, transactionDate, cardDetails = false) {
     const d = match[3] + "-" + match[2] + "-" + match[1];
     if (plausible(d)) return d;
   }
-  const short2 = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || "");
-  if (short2 && valid(r.date)) {
+  const short = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || "");
+  if (short && valid(r.date)) {
     const year2 = +r.date.slice(0, 4);
     for (const y of [year2, year2 - 1]) {
-      const d = y + "-" + short2[2] + "-" + short2[1];
+      const d = y + "-" + short[2] + "-" + short[1];
       if (plausible(d)) return d;
     }
   }
@@ -5589,25 +5620,6 @@ function review(s, today) {
   };
   return result;
 }
-function expenseGroups(s, today, n) {
-  const start = day(today, -n), groups = /* @__PURE__ */ new Map();
-  for (const r of s.rows) {
-    if (r.transfer || r.amount >= 0 || r.date <= start || r.date > today) continue;
-    const cat = category(r, s), name = parentOf(s, cat) || cat;
-    if (!groups.has(name)) groups.set(name, { name, amount: 0, rows: [] });
-    const group = groups.get(name);
-    group.rows.push(r);
-    group.amount -= r.amount;
-  }
-  const list = [...groups.values()].sort(
-    (a, b) => b.amount - a.amount || a.name.localeCompare(b.name, "de")
-  );
-  if (list.length > 5) {
-    const rest = list.splice(4);
-    list.push({ name: "Weitere", amount: sum(rest), rows: rest.flatMap((g) => g.rows) });
-  }
-  return list;
-}
 function coverage(balance, points) {
   const low = points.reduce((min, p) => p.balance < min.balance ? p : min, { balance });
   return { low, first: balance < 0 ? { balance } : points.find((p) => p.balance < 0) };
@@ -5623,13 +5635,14 @@ function statementGroups(s, active, posted, expected, excluded) {
     "Sonstige Ausgaben",
     "Nicht berücksichtigt"
   ].map((name) => ({ name, booked: [], pending: [], expected: [] }));
+  const isSaving = (cat) => (parentOf(s, cat) || cat) === special.savings;
   for (const r of posted) {
     const c = fixed.get(r);
-    const index2 = r.transfer ? 4 : r.amount > 0 ? 0 : category(r, s) === special.savings || c?.cat === special.savings ? 2 : c ? 1 : 3;
+    const index2 = r.transfer ? 4 : r.amount > 0 ? 0 : isSaving(category(r, s)) || c && isSaving(c.cat) ? 2 : c ? 1 : 3;
     groups[index2].booked.push(r);
   }
   for (const r of expected) {
-    const index2 = r.amount > 0 ? 0 : r.cat === special.savings ? 2 : r.pending && !r.matchedContract ? 3 : 1;
+    const index2 = r.amount > 0 ? 0 : isSaving(r.cat) ? 2 : r.pending && !r.matchedContract ? 3 : 1;
     groups[index2][r.pending ? "pending" : "expected"].push(r);
   }
   groups[4].expected.push(...excluded);
@@ -5647,9 +5660,10 @@ var median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   if (!sorted.length) return 0;
-  return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 var within = (date2, { start, end }) => date2 >= start && date2 <= end;
+var latest = (rows2) => rows2.reduce((a, r) => !a || r.date > a.date ? r : a, null);
 function periodFinder(s, today) {
   const starts = salaryStarts(s, today);
   const now = available(s, today);
@@ -5680,24 +5694,19 @@ function insightBase(s, today, active) {
   const contractOf = /* @__PURE__ */ new Map();
   for (const c of active)
     for (const r of c.rows) if (!c.end || r.date <= c.end) contractOf.set(r, c);
+  const byId = new Map(active.map((c) => [c.id, c]));
   const main = (cat) => parentOf(s, cat) || cat;
   const entry = (r, contract, pending = false) => {
     const cat = r.cat || s.plans?.[contract?.id]?.cat || category(r, s);
     return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: budgetDate(r) };
   };
+  const hold = (r) => entry(r, byId.get(r.matchedContract), true);
   const entries = s.rows.filter((r) => !r.transfer && r.amount && budgetDate(r) <= today).map((r) => entry(r, contractOf.get(r)));
   const open = finder.now?.expected || [];
-  const holds = open.filter((r) => r.pending).map(
-    (r) => entry(
-      r,
-      active.find((c) => c.id === r.matchedContract),
-      true
-    )
-  );
-  const due = open.filter((r) => !r.pending).map((r) => {
-    const item = entry(r.rows[0] || r, r);
-    return { ...item, amount: r.amount, date: r.date < today ? today : r.date };
-  });
+  const holds = open.filter((r) => r.pending);
+  const due = open.filter((r) => !r.pending).map((r) => ({ ...entry(r, r), date: r.date < today ? today : r.date }));
+  const reserved = pendingRows(s, today).filter((r) => r.purchaseDate || r.reservedOn);
+  const held = (offset2) => offset2 ? reserved.filter((r) => within(budgetDate(r), finder.at(offset2))) : holds;
   const history2 = historyStart(s, today);
   const covered = (from) => (p) => distance(from, p.start) <= startTolerance;
   function complete(offset2 = 0, limit = 6) {
@@ -5706,112 +5715,151 @@ function insightBase(s, today, active) {
     const all = list.filter(covered(history2.all));
     return even.length >= Math.min(2, all.length) ? { list: even, uneven: false } : { list: all, uneven: true };
   }
-  return { s, today, active, entries, holds, due, contractOf, history: history2, complete, main, ...finder };
+  const during = (offset2) => {
+    const period = finder.at(offset2);
+    return [...entries.filter((e) => within(e.date, period)), ...held(offset2).map(hold)];
+  };
+  const known = (offset2) => covered(history2.all)(finder.at(offset2));
+  return { s, today, active, entries, due, history: history2, known, held, during, complete, main, ...finder };
+}
+function periodStatement(base2, offset2 = 0) {
+  const { s, today, active } = base2;
+  const period = base2.at(offset2);
+  const now = offset2 ? null : base2.now;
+  const booked = s.rows.filter((r) => budgetDate(r) <= today && within(budgetDate(r), period));
+  const groups = statementGroups(
+    s,
+    active,
+    booked,
+    now?.expected || base2.held(offset2),
+    now?.excluded || []
+  );
+  const [income, contracts2, saved2, other] = groups.map(
+    (g) => sum(g.booked) + sum(g.pending) + sum(g.expected)
+  );
+  return {
+    ...period,
+    now,
+    groups,
+    income,
+    spent: 0 - contracts2 - other,
+    saved: 0 - saved2,
+    left: income + contracts2 + saved2 + other,
+    expected: groups.slice(0, 4).some((g) => g.expected.length)
+  };
 }
 var isExpense = (e) => e.amount < 0 && e.main !== special.savings;
+function expectedPrice(e) {
+  const before = latest(e.contract.rows.filter((r) => r.date < e.r.date));
+  return 0 - (before?.amount ?? e.amount);
+}
 function categoryComparison(base2, offset2 = 0) {
   const period = base2.at(offset2);
   const { list: before, uneven } = base2.complete(offset2);
-  const elapsed = distance(base2.today, period.start) + 1;
+  const elapsed = offset2 ? Infinity : distance(base2.today, period.start) + 1;
+  const create = (name) => ({
+    name,
+    amount: 0,
+    due: 0,
+    entries: [],
+    contracts: 0,
+    whole: before.map(() => 0),
+    reached: before.map(() => 0),
+    children: /* @__PURE__ */ new Map()
+  });
+  const group = (map, name) => map.get(name) || map.set(name, create(name)).get(name);
+  const all = create("");
   const groups = /* @__PURE__ */ new Map();
-  const group = (map, name) => {
-    if (!map.has(name))
-      map.set(name, { name, amount: 0, usual: 0, pace: 0, entries: [], children: /* @__PURE__ */ new Map() });
-    return map.get(name);
-  };
   const add = (e, change) => {
     const g = group(groups, e.main);
+    change(all);
     change(g);
     if (e.cat !== e.main) change(group(g.children, e.cat));
   };
-  const current = offset2 ? base2.entries : [...base2.entries, ...base2.holds];
-  for (const e of current)
-    if (isExpense(e) && within(e.date, period))
-      add(e, (g) => {
-        g.amount -= e.amount;
-        g.entries.push(e);
-      });
-  for (const p of before)
-    for (const e of base2.entries) {
-      if (!isExpense(e) || !within(e.date, p)) continue;
-      const share = -e.amount / before.length;
-      const reached = offset2 || e.contract || distance(e.date, p.start) < elapsed;
-      add(e, (g) => {
-        g.usual += share;
-        if (reached) g.pace += share;
-      });
-    }
-  if (!offset2 && before.length) {
-    for (const e of base2.due)
-      if (isExpense(e)) add(e, (g) => g.pace = Math.max(0, g.pace + e.amount));
-  }
-  const finish = (map) => [...map.values()].map((g) => ({
-    ...g,
-    usual: Math.round(g.usual),
-    pace: Math.round(g.pace),
-    delta: g.amount - Math.round(g.pace),
-    children: finish(g.children)
-  })).filter((g) => g.amount || g.usual).sort((a, b) => b.amount - a.amount || b.usual - a.usual);
-  return { ...period, periods: before.length, uneven, groups: finish(groups) };
+  for (const e of base2.during(offset2).filter(isExpense))
+    add(e, (g) => {
+      g.amount -= e.amount;
+      g.entries.push(e);
+      if (e.contract) g.contracts += expectedPrice(e);
+    });
+  for (const e of offset2 ? [] : base2.due.filter(isExpense))
+    add(e, (g) => {
+      g.amount -= e.amount;
+      g.due -= e.amount;
+      g.contracts += expectedPrice(e);
+    });
+  for (const [i, p] of before.entries())
+    for (const e of base2.entries)
+      if (!e.contract && isExpense(e) && within(e.date, p))
+        add(e, (g) => {
+          g.whole[i] -= e.amount;
+          if (distance(e.date, p.start) < elapsed) g.reached[i] -= e.amount;
+        });
+  const finish = ({ name, amount, due, entries, contracts: contracts2, whole, reached, children }) => {
+    const usual = Math.round(median(whole)) + contracts2;
+    const pace = Math.round(median(reached)) + contracts2;
+    return {
+      name,
+      amount,
+      due,
+      entries,
+      usual,
+      pace,
+      delta: amount - pace,
+      children: list(children)
+    };
+  };
+  const list = (map) => [...map.values()].map(finish).filter((g) => g.amount || g.usual).sort((a, b) => b.amount - a.amount || b.usual - a.usual);
+  return {
+    ...period,
+    periods: before.length,
+    uneven,
+    total: finish(all),
+    groups: list(groups)
+  };
 }
 var inCategory = (e, name) => e.cat === name || e.main === name;
 function categoryTrend(base2, name, offset2 = 0, count = 6) {
   const { list } = base2.complete(offset2, count - 1);
-  return [...list.reverse(), base2.at(offset2)].map((p, i, all) => {
-    const last = i === all.length - 1;
-    const items = (last && !offset2 ? [...base2.entries, ...base2.holds] : base2.entries).filter(
-      (e) => e.amount < 0 && inCategory(e, name) && within(e.date, p)
-    );
-    return { ...p, entries: items, total: 0 - sum(items) };
+  const mine = (e) => e.amount < 0 && inCategory(e, name);
+  const past = list.reverse().map((p) => {
+    const entries2 = base2.entries.filter((e) => mine(e) && within(e.date, p));
+    return { ...p, entries: entries2, due: 0, total: 0 - sum(entries2) };
   });
+  const entries = base2.during(offset2).filter(mine);
+  const due = offset2 ? 0 : 0 - sum(base2.due.filter(mine));
+  return [...past, { ...base2.at(offset2), entries, due, total: due - sum(entries) }];
 }
 function budgetStatus(base2) {
   const period = base2.at(0);
   const elapsed = distance(base2.today, period.start) + 1;
   const remaining = Math.max(0, distance(period.end, base2.today));
   return Object.entries(base2.s.budgets || {}).map(([name, limit]) => {
-    const mine = (e) => e.amount < 0 && inCategory(e, name);
-    const entries = [...base2.entries, ...base2.holds].filter(
-      (e) => mine(e) && within(e.date, period)
-    );
-    const due = base2.due.filter(mine);
-    const spent = 0 - sum(entries);
-    const rate = elapsed < 5 ? 0 : -sum(entries.filter((e) => !e.contract)) / elapsed;
-    let total = spent, until = null;
-    const on = (d) => -sum(due.filter((e) => e.date === d));
-    total += on(base2.today);
-    if (spent <= limit && total > limit) until = base2.today;
-    for (let i = 1; i <= remaining; i++) {
-      const d = day(base2.today, i);
-      total += rate + on(d);
-      if (spent <= limit && !until && total > limit) until = d;
-    }
-    return { name, limit, spent, entries, projected: Math.round(total), until };
+    const [{ entries, due, total: spent }] = categoryTrend(base2, name, 0, 1);
+    const everyday2 = 0 - sum(entries.filter((e) => !e.contract));
+    const rate = elapsed < 5 ? 0 : everyday2 / elapsed;
+    const days = spent <= limit && rate ? Math.floor((limit - spent) / rate) + 1 : Infinity;
+    return {
+      name,
+      limit,
+      spent,
+      due,
+      entries,
+      projected: Math.round(spent + rate * remaining),
+      until: days <= remaining ? day(base2.today, days) : null
+    };
   }).sort((a, b) => b.spent / b.limit - a.spent / a.limit);
 }
 function savingsHistory(base2, count = 12) {
-  const savings = new Set(base2.s.accounts.filter((a) => a.kind === "Sparkonto").map((a) => a.id));
-  const measure = (p) => {
-    const items = base2.entries.filter((e) => within(e.date, p));
-    const plain = items.filter((e) => e.main !== special.savings);
-    const income2 = sum(plain.filter((e) => e.amount > 0));
-    const spent = 0 - sum(plain.filter((e) => e.amount < 0));
-    const moved = base2.s.rows.filter(
-      (r) => r.transfer && savings.has(r.account) && within(r.date, p)
-    );
-    const aside = sum(moved) - sum(items.filter((e) => e.main === special.savings));
-    const kept = income2 - spent;
-    return { ...p, income: income2, spent, kept, aside, rate: income2 > 0 ? kept / income2 : null };
-  };
   const { list, uneven } = base2.complete(0, count);
-  const periods2 = list.reverse().map(measure);
-  const income = periods2.reduce((n, p) => n + p.income, 0);
-  return {
-    periods: periods2,
-    uneven,
-    current: measure(base2.at(0)),
-    rate: income > 0 ? periods2.reduce((n, p) => n + p.kept, 0) / income : null
-  };
+  const periods2 = list.reverse().map((p) => {
+    const items = base2.entries.filter((e) => e.main !== special.savings && within(e.date, p));
+    const income = sum(items.filter((e) => e.amount > 0));
+    const spent = 0 - sum(items.filter((e) => e.amount < 0));
+    return { ...p, income, spent, kept: income - spent, rate: income ? 1 - spent / income : null };
+  });
+  const rates = periods2.map((p) => p.rate).filter((rate) => rate !== null);
+  return { periods: periods2, uneven, rate: rates.length ? median(rates) : null };
 }
 var monthlyCosts = (active) => Math.round(
   active.filter((c) => c.next && c.amount < 0).reduce((v, c) => v - c.amount / c.interval, 0)
@@ -5819,9 +5867,11 @@ var monthlyCosts = (active) => Math.round(
 var regularIncome = [special.salary, "Rente & Pension", "Kindergeld", "Staatliche Leistungen"];
 function monthlyIncome(base2) {
   const { list } = base2.complete(0, 6);
-  const typical = (accept) => median(
-    list.map(
-      (p) => sum(base2.entries.filter((e) => e.amount > 0 && accept(e) && within(e.date, p)))
+  const typical = (accept) => Math.round(
+    median(
+      list.map(
+        (p) => sum(base2.entries.filter((e) => e.amount > 0 && accept(e) && within(e.date, p)))
+      )
     )
   );
   const regular = typical((e) => regularIncome.includes(e.cat));
@@ -5852,13 +5902,13 @@ function fixedCosts(base2) {
     const value = i === 11 ? total : Math.round(past.reduce((n, c) => n + costAt(c, start, end), 0));
     return { start, end, total: value };
   }).filter((m) => distance(history2.even, m.start) <= startTolerance || m.end >= today);
-  const raised = running.map((c) => {
+  const raised = running.filter((c) => !isSaving(c)).map((c) => {
     const rows2 = c.rows.filter((r) => r.date >= month(today, -13)).sort((a, b) => a.date.localeCompare(b.date));
     const [first, last] = [rows2[0], rows2.at(-1)];
-    if (!first || first === last) return null;
+    const prices = new Set(rows2.map((r) => r.amount)).size;
+    if (prices < 2 || prices > Math.max(2, rows2.length / 2)) return null;
     const change = first.amount - last.amount;
-    const least = Math.max(1, -first.amount * (c.foreign ? 0.1 : 0.01));
-    if (change < least) return null;
+    if (change < Math.max(50, c.foreign ? -first.amount * 0.1 : 0)) return null;
     return {
       contract: c,
       since: rows2.find((r) => r.amount === last.amount).date,
@@ -5879,6 +5929,7 @@ function fixedCosts(base2) {
     raised
   };
 }
+var paymentService = /^(paypal|klarna|stripe|sumup|adyen|mollie|unzer|payone|ratepay)\b/;
 function unusual(base2, days = 30) {
   const { s, today, entries, history: history2 } = base2;
   const from = day(today, -days);
@@ -5896,10 +5947,10 @@ function unusual(base2, days = 30) {
     if (e.contract || e.main === special.savings) continue;
     const others = (map, k, least) => {
       const list = map.get(k).filter((x) => x !== e && x.r.date <= e.r.date);
-      return list.length >= least ? median(list.map((x) => -x.amount)) : 0;
+      return list.length >= least ? Math.round(median(list.map((x) => -x.amount))) : 0;
     };
-    const partner = others(byPartner, e.partner, 4);
-    const typical = partner || others(byCategory, e.cat, 8);
+    const partner = paymentService.test(e.partner) ? 0 : others(byPartner, e.partner, 4);
+    const typical = partner || (e.main === special.other ? 0 : others(byCategory, e.cat, 8));
     const factor = partner ? 2.5 : 4;
     if (typical && -e.amount >= typical * factor && -e.amount - typical >= 3e3)
       high.push({ r: e.r, typical, partner: !!partner });
@@ -5918,7 +5969,7 @@ function unusual(base2, days = 30) {
     doubled.push([e.r, twin.r].sort((a, b) => b.date.localeCompare(a.date)));
   }
   const known = distance(today, history2.even) >= 90;
-  const fresh = known ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).sort((a, b) => b.total - a.total) : [];
+  const fresh = known ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).filter((f) => f.total >= 2e3 && !paymentService.test(f.name)).sort((a, b) => b.total - a.total) : [];
   return { high: high.sort((a, b) => a.r.amount - b.r.amount), doubled, fresh, known, from };
 }
 function yearReview(base2, year2) {
@@ -5946,9 +5997,8 @@ function yearReview(base2, year2) {
     total(previous.filter(isExpense), (e) => e.main).map((g) => [g.name, g.total])
   );
   const months = Array.from({ length: 12 }, (_, i) => {
-    const first = month(start, i);
-    const list = spending.filter((e) => e.date.slice(0, 7) === first.slice(0, 7));
-    return { start: first, total: 0 - sum(list), entries: list };
+    const period = { start: month(start, i), end: day(month(start, i + 1), -1) };
+    return { ...period, total: 0 - sum(spending.filter((e) => within(e.date, period))) };
   }).filter((m) => m.start <= today);
   return {
     year: year2,
@@ -5975,33 +6025,28 @@ function yearReview(base2, year2) {
   };
 }
 var reserveMonths = 3;
+var reserveStep = 5e4;
 function emergencyFund(base2) {
   const { s } = base2;
-  const chosen = (s.reserve?.accounts || []).filter((id) => s.accounts.some((a) => a.id === id));
-  const accounts = s.accounts.filter(
-    (a) => chosen.length ? chosen.includes(a.id) : a.kind === "Sparkonto"
-  );
+  const chosen = s.accounts.filter((a) => s.reserve?.accounts?.includes(a.id));
+  const accounts = chosen.length ? chosen : s.accounts;
   const income = monthlyIncome(base2);
-  const target = income * reserveMonths;
-  const saved2 = Math.max(
-    0,
-    accounts.reduce((n, a) => n + (a.balance || 0), 0)
-  );
-  const ids = new Set(accounts.map((a) => a.id));
-  const { list } = base2.complete(0, 6);
-  const monthly = list.length ? Math.round(
-    sum(s.rows.filter((r) => ids.has(r.account) && list.some((p) => within(r.date, p)))) / list.length
-  ) : 0;
+  const target = Math.ceil(income * reserveMonths / reserveStep) * reserveStep;
+  const balance = accounts.reduce((n, a) => n + (a.balance || 0), 0);
+  const saved2 = Math.max(0, balance);
   const missing = Math.max(0, target - saved2);
+  const ids = new Set(accounts.map((a) => a.id));
+  const changes = base2.complete(0, 6).list.map((p) => sum(s.rows.filter((r) => ids.has(r.account) && within(r.date, p))));
+  const monthly = Math.round(median(changes));
   return {
     accounts,
+    selected: chosen.length > 0,
     income,
     target,
     saved: saved2,
     missing,
     monthly,
     share: target ? Math.min(1, saved2 / target) : 0,
-    covers: income ? saved2 / income : 0,
     monthsLeft: missing && monthly > 0 ? Math.ceil(missing / monthly) : null
   };
 }
@@ -6063,7 +6108,7 @@ function example() {
   s.accounts = [
     { id: "main", name: "Girokonto", kind: "Girokonto", balance: s.balance + 18423 },
     { id: "card", name: "Visa", kind: "Girokonto", balance: -18423 },
-    { id: "savings", name: "Tagesgeld", kind: "Sparkonto", balance: 64e4 }
+    { id: "savings", name: "Tagesgeld", kind: "Sparkonto", balance: 24e4 }
   ];
   s.budgets = { "Essen & Trinken": 45e3, Mobilität: 2e4 };
   for (let i = 0; i <= 4; i++)
@@ -6106,8 +6151,9 @@ var app = {
   data: saved || example(),
   page: void 0,
   active: void 0,
-  span: 30,
-  period: 0,
+  // The tab a detail page was opened from, and the parts unfolded so far.
+  origin: "",
+  folds: /* @__PURE__ */ new Set(),
   horizon: 30,
   hidden: localStorage.getItem("piepen-hidden") === "1",
   theme: localStorage.getItem("piepen-theme") || "auto",
@@ -6117,7 +6163,6 @@ var app = {
   // null opens the filters on small screens only while one is active.
   filtersOpen: null,
   rowLimit: 50,
-  expenseList: [],
   scope: "",
   suggestions: [],
   categoryList: [],
@@ -6767,12 +6812,12 @@ function fit(samples) {
   };
 }
 function trainClassifier(s) {
-  const stats2 = trainingStats(s);
+  const stats = trainingStats(s);
   const result = {
-    stats: { ...stats2, trainedAt: (/* @__PURE__ */ new Date()).toISOString(), ready: false, pending: 0 },
+    stats: { ...stats, trainedAt: (/* @__PURE__ */ new Date()).toISOString(), ready: false, pending: 0 },
     predictions: []
   };
-  if (stats2.merchants < 6 || stats2.categories < 2) return result;
+  if (stats.merchants < 6 || stats.categories < 2) return result;
   const samples = examples(s);
   let taken = 0;
   const counts = /* @__PURE__ */ new Map();
@@ -6828,7 +6873,7 @@ function updateTraining(state, previous, imported = false) {
     for (const r of state.rows) delete r.ml;
     return false;
   }
-  const stats2 = state.mlStats = { ...previous?.mlStats };
+  const stats = state.mlStats = { ...previous?.mlStats };
   const corrections = /* @__PURE__ */ new Map();
   const count = (r, n) => {
     if (!r.cat || r.noTraining) return;
@@ -6841,10 +6886,10 @@ function updateTraining(state, previous, imported = false) {
   for (const n of corrections.values())
     if (n > 0) added += n;
     else removed -= n;
-  stats2.pending = (stats2.pending || 0) + Math.max(added, removed);
+  stats.pending = (stats.pending || 0) + Math.max(added, removed);
   const reset = JSON.stringify(previous?.shops) !== JSON.stringify(state.shops) || removed > 0 || previous?.rows.length > state.rows.length || previous?.mlEnabled === false;
   if (reset) for (const r of state.rows) delete r.ml;
-  return reset || imported || stats2.pending >= correctionLimit || needsDailyTraining(state);
+  return reset || imported || stats.pending >= correctionLimit || needsDailyTraining(state);
 }
 
 // shared/merge.mjs
@@ -8368,82 +8413,6 @@ var shopFiles = {
   "payrexx": "full"
 };
 
-// web/ui/category-picker.mjs
-var dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
-var byName = (a, b) => a.localeCompare(b, "de");
-function fieldContent(value, empty2) {
-  const parent = value && parentOf(app.data, value);
-  return (value ? dot(value) : "") + "<span>" + esc(value ? labelText(value) : empty2) + (parent ? "<small>" + esc(labelText(parent)) + "</small>" : "") + "</span>";
-}
-function categoryField(id, value, empty2, { transfer = false, filter = false, auto = "" } = {}) {
-  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + ">" + fieldContent(value, empty2) + "</button>" + icon("down") + "</span>";
-}
-var picker;
-function createPicker() {
-  picker = document.createElement("dialog");
-  picker.className = "catPicker";
-  picker.setAttribute("aria-label", "Kategorie auswählen");
-  document.body.append(picker);
-  closeOnBackdrop(picker);
-}
-function pickCategory(button) {
-  const { for: id, empty: empty2 } = button.dataset;
-  const isFilter = "filter" in button.dataset;
-  const current = document.getElementById(id).value;
-  const auto = button.dataset.auto || "";
-  const chosen = current || auto;
-  const names = labelNames(app.data).filter(
-    (n) => n !== special.transfer || "transfer" in button.dataset
-  );
-  const choice = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === chosen ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span>" + (name && name === auto && !current ? "<em>automatisch</em>" : "") + "</button>";
-  function grouped() {
-    const mains = names.filter((n) => !parentOf(app.data, n)).sort(byName);
-    return (auto && !current ? "" : choice("", empty2)) + mains.map((main) => {
-      const children = names.filter((n) => parentOf(app.data, n) === main).sort(byName);
-      if (!children.length) return choice(main, labelText(main));
-      const open = main === chosen || children.includes(chosen);
-      return '<details name="categories"' + (open ? " open" : "") + "><summary>" + dot(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("down") + "</summary>" + choice(main, isFilter ? "Alle in " + main : main + " allgemein") + children.map((n) => choice(n, labelText(n))).join("") + "</details>";
-    }).join("");
-  }
-  function matching(term) {
-    const path = (n) => [parentOf(app.data, n), n].join(" ").toLowerCase();
-    const starts = (n) => Number(n.toLowerCase().startsWith(term));
-    return names.filter((n) => path(n).includes(term)).sort((a, b) => starts(b) - starts(a) || byName(a, b)).map((n) => choice(n, labelText(n), parentOf(app.data, n))).join("") || "<p>Keine passende Kategorie.</p>";
-  }
-  if (!picker) createPicker();
-  picker.innerHTML = '<div class="catSearch"><input type="search" placeholder="Kategorie suchen …" aria-label="Kategorie suchen"><button type="button" class="link" data-close autofocus>Abbrechen</button></div><div class="catList"></div>';
-  const search = picker.querySelector("input");
-  const list = picker.querySelector(".catList");
-  const show = () => {
-    const term = search.value.trim().toLowerCase();
-    list.innerHTML = term ? matching(term) : grouped();
-    list.scrollTop = 0;
-  };
-  search.oninput = show;
-  search.onkeydown = (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    if (search.value.trim()) list.querySelector("[data-cat]")?.click();
-  };
-  picker.onclick = (e) => {
-    const target = e.target.closest("button");
-    if (!target) return;
-    picker.close();
-    if (!("cat" in target.dataset)) return;
-    const input = document.getElementById(id);
-    if (!input || input.value === target.dataset.cat) return;
-    input.value = target.dataset.cat;
-    input.nextElementSibling.innerHTML = fieldContent(input.value, empty2);
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  };
-  show();
-  picker.showModal();
-  (list.querySelector("[aria-current]") || list.querySelector("details[open]"))?.scrollIntoView({
-    block: "center"
-  });
-  if (matchMedia("(pointer: fine)").matches) search.focus();
-}
-
 // web/ui/categories.mjs
 function shopBadge(name, brand) {
   const slug = [brand && shopSlug(brand), providerSlug(name)].find(
@@ -8643,128 +8612,143 @@ function labelForm(old = "") {
     );
 }
 
-// web/ui/chart.mjs
-function chart(n, futureOnly = false, dataSet = app.data, projectionData = null) {
-  const past = futureOnly ? 0 : Math.round(n / 2);
-  const { points } = projectionData || forecast(dataSet, app.today, n);
-  const data = [{ date: app.today, balance: dataSet.balance }];
-  const totals = /* @__PURE__ */ new Map();
-  for (const r of dataSet.rows) totals.set(r.date, (totals.get(r.date) || 0) + r.amount);
-  for (let i = 0; i < past; i++) {
-    const p = data[0];
-    data.unshift({ date: day(p.date, -1), balance: p.balance - (totals.get(p.date) || 0) });
-  }
-  data.push(...points);
-  const end = data.length - 1;
-  const bounds = data.flatMap((p) => [
-    p.low ?? p.balance,
-    p.high ?? p.balance,
-    p.events ? p.low - sum(p.events) : p.balance
-  ]);
-  const min = Math.min(...bounds), max = Math.max(...bounds);
-  const unit = 10 ** Math.floor(Math.log10(Math.max(1, (max - min) / 4)));
-  const step = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12.5, 15, 20].map((v) => Math.ceil(v * unit)).find((v) => Math.ceil(max / v) - Math.floor(min / v) <= 4);
-  const top = Math.ceil(max / step) * step + (max === min ? 2 * step : 0);
-  const x = (i) => i / end * 600, y = (v) => 14 + (top - v) / step * 44;
-  function path(start, finish, k = "balance") {
-    const value = (i) => data[i][k] ?? data[i].balance;
-    let d = "M" + x(start) + " " + y(value(start));
-    for (let i = start + 1; i <= finish; i++) {
-      const event = sum(data[i].events || []);
-      d += " L" + x(i) + " " + y(value(i) - event);
-      if (event) d += " V" + y(value(i));
-    }
-    return d;
-  }
-  const ticks = Array.from(
-    { length: 5 },
-    (_, i) => '<small style="top:' + (14 + 44 * i) / 2.05 + '%">' + (app.hidden ? "•••" : ((top - i * step) / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " €") + '</small><i style="top:' + (14 + 44 * i) / 2.05 + '%"></i>'
-  ).join("");
-  const line = (d, attr = "") => '<path d="' + d + '" stroke="var(' + (attr ? "--forecast" : "--history") + ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
-  const times = Array.from({ length: 6 }, (_, i) => Math.round(i * end / 5)).filter(
-    (i) => !past || Math.abs(i - past) > end * 0.09
+// web/ui/category-picker.mjs
+var dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
+var byName = (a, b) => a.localeCompare(b, "de");
+function fieldContent(value, empty2) {
+  const parent = value && parentOf(app.data, value);
+  return (value ? dot(value) : "") + "<span>" + esc(value ? labelText(value) : empty2) + (parent ? "<small>" + esc(labelText(parent)) + "</small>" : "") + "</span>";
+}
+function categoryField(id, value, empty2, { transfer = false, filter = false, auto = "" } = {}) {
+  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + ">" + fieldContent(value, empty2) + "</button>" + icon("down") + "</span>";
+}
+var picker;
+function createPicker() {
+  picker = document.createElement("dialog");
+  picker.className = "catPicker";
+  picker.setAttribute("aria-label", "Kategorie auswählen");
+  document.body.append(picker);
+  closeOnBackdrop(picker);
+}
+function pickCategory(button) {
+  const { for: id, empty: empty2 } = button.dataset;
+  const isFilter = "filter" in button.dataset;
+  const current = document.getElementById(id).value;
+  const auto = button.dataset.auto || "";
+  const chosen = current || auto;
+  const names = labelNames(app.data).filter(
+    (n) => n !== special.transfer || "transfer" in button.dataset
   );
-  if (past) times.push(past);
-  times.sort((a, b) => a - b);
-  const label = (i) => '<em style="left:' + i / end * 100 + '%" class="' + (i === past ? "blue" : i === end ? "end" : "") + '">' + (i === past ? "Heute" : date(data[i].date)) + "</em>";
-  const band = path(past, end, "high") + points.slice().reverse().map((p, j) => " L" + x(end - j) + " " + y(p.low) + " V" + y(p.low - sum(p.events))).join("") + " Z";
-  const payday = points.find((p) => p.events.some((e) => e.salary));
-  const lowest = coverage(dataSet.balance, points).low;
-  const markers = data.map((p, i) => {
-    if (!p.events && i !== past) return "";
-    const pos = ' style="left:' + i / end * 100 + "%;top:" + y(p.balance) / 2.05 + '%"';
-    const dot3 = (kind, title) => '<span class="mark ' + kind + '" title="' + title + '"' + pos + "></span>";
-    return (p.events?.some((e) => e.amount < 0) ? dot3("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot3(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot3("bottom", "Tiefster Stand") : "");
-  }).join("");
-  window.graph = data;
-  return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line(path(0, past)) + line(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
-}
-function dayItems(p) {
-  return [...p.events, ...p.estimates].map(
-    (r, i) => '<div class="dayitem"><span>' + esc(r.name) + " <small>" + (i >= p.events.length ? "geschätzt" : r.pending ? "vorgemerkt" : r.overdue ? "überfällig · " + date(r.date) : r.date === app.today ? "heute fällig" : r.salary ? "Gehalt" : "regelmäßig") + '</small></span><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b></div>"
-  ).join("") || "<p>Keine Zahlungen erwartet.</p>";
-}
-function bindChart(g) {
-  const data = window.graph, last = data.length - 1, readout = $(".readout"), pointer = $(".pointer");
-  function show(index2) {
-    const i = Math.min(last, Math.max(0, index2)), p = data[i];
-    g.setAttribute("aria-valuenow", i);
-    const title = (p.date === app.today ? "Heute" : date(p.date, { weekday: "short", day: "numeric", month: "short" })) + " · " + fmt(p.balance);
-    g.setAttribute("aria-valuetext", title);
-    pointer.hidden = false;
-    pointer.style.left = i / last * 100 + "%";
-    readout.hidden = false;
-    readout.innerHTML = "<strong>" + title + "</strong>" + (p.events ? dayItems(p) : "");
+  const choice = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === chosen ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span>" + (name && name === auto && !current ? "<em>automatisch</em>" : "") + "</button>";
+  function grouped() {
+    const mains = names.filter((n) => !parentOf(app.data, n)).sort(byName);
+    return (auto && !current ? "" : choice("", empty2)) + mains.map((main) => {
+      const children = names.filter((n) => parentOf(app.data, n) === main).sort(byName);
+      if (!children.length) return choice(main, labelText(main));
+      const open = main === chosen || children.includes(chosen);
+      return '<details name="categories"' + (open ? " open" : "") + "><summary>" + dot(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("down") + "</summary>" + choice(main, isFilter ? "Alle in " + main : main + " allgemein") + children.map((n) => choice(n, labelText(n))).join("") + "</details>";
+    }).join("");
   }
-  g.onpointermove = g.onpointerdown = (e) => {
-    if (e.type === "pointerdown") g.setPointerCapture(e.pointerId);
-    show(Math.round((e.clientX - g.getBoundingClientRect().left) / g.clientWidth * last));
+  function matching(term) {
+    const path = (n) => [parentOf(app.data, n), n].join(" ").toLowerCase();
+    const starts = (n) => Number(n.toLowerCase().startsWith(term));
+    return names.filter((n) => path(n).includes(term)).sort((a, b) => starts(b) - starts(a) || byName(a, b)).map((n) => choice(n, labelText(n), parentOf(app.data, n))).join("") || "<p>Keine passende Kategorie.</p>";
+  }
+  if (!picker) createPicker();
+  picker.innerHTML = '<div class="catSearch"><input type="search" placeholder="Kategorie suchen …" aria-label="Kategorie suchen"><button type="button" class="link" data-close autofocus>Abbrechen</button></div><div class="catList"></div>';
+  const search = picker.querySelector("input");
+  const list = picker.querySelector(".catList");
+  const show = () => {
+    const term = search.value.trim().toLowerCase();
+    list.innerHTML = term ? matching(term) : grouped();
+    list.scrollTop = 0;
   };
-  g.onkeydown = (e) => {
-    if (e.key === "Escape") {
-      pointer.hidden = readout.hidden = true;
-      return;
-    }
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  search.oninput = show;
+  search.onkeydown = (e) => {
+    if (e.key !== "Enter") return;
     e.preventDefault();
-    show(
-      e.key === "Home" ? 0 : e.key === "End" ? last : +g.getAttribute("aria-valuenow") + (e.key === "ArrowRight" ? 1 : -1)
-    );
+    if (search.value.trim()) list.querySelector("[data-cat]")?.click();
   };
+  picker.onclick = (e) => {
+    const target = e.target.closest("button");
+    if (!target) return;
+    picker.close();
+    if (!("cat" in target.dataset)) return;
+    const input = document.getElementById(id);
+    if (!input || input.value === target.dataset.cat) return;
+    input.value = target.dataset.cat;
+    input.nextElementSibling.innerHTML = fieldContent(input.value, empty2);
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  show();
+  picker.showModal();
+  (list.querySelector("[aria-current]") || list.querySelector("details[open]"))?.scrollIntoView({
+    block: "center"
+  });
+  if (matchMedia("(pointer: fine)").matches) search.focus();
 }
-function stats(n) {
-  const rows2 = app.data.rows.filter((r) => !r.transfer && r.date > day(app.today, -n));
-  const inc = sum(rows2.filter((r) => r.amount > 0));
-  return '<div class="stats">' + [
-    ["in", "Einnahmen", inc],
-    ["out", "Ausgaben", inc - sum(rows2)],
-    ["forecast", "In " + n + " Tagen", forecast(app.data, app.today, n).points.at(-1).balance]
-  ].map(
-    ([k, t, v]) => '<div><i class="' + k + '">' + icon(k) + "</i><div>" + t + "<strong>" + fmt(v) + "</strong></div></div>"
-  ).join("") + "</div>";
+
+// web/ui/figures.mjs
+var euros = (n) => app.hidden ? "•••• €" : (Math.round(n / 100) || 0).toLocaleString("de-DE") + " €";
+var percent = (n) => app.hidden ? "•• %" : (Math.round(100 * n) || 0).toLocaleString("de-DE") + " %";
+var plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+var periodTitle = (start, opts = { month: "long", year: "numeric" }) => date(day(start, 14), opts);
+var shortPeriod = (start) => periodTitle(start, { month: "short" }).slice(0, 3);
+var swatch = (color) => '<i class="catdot" style="background:' + color + '"></i>';
+var dot2 = (name) => swatch(paint(name));
+var restColor = "var(--off)";
+var restDot = swatch(restColor);
+var width = (share) => app.hidden ? 0 : Math.round(1e3 * Math.max(0, Math.min(1, share))) / 10;
+var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="width:' + width(share) + '%"></i></span>';
+var usualBar = (name, share, usual) => '<span class="usualBar"><i style="width:' + width(share) + "%;background:" + paint(name) + '"></i>' + (usual && !app.hidden ? '<b style="left:' + width(usual) + '%"></b>' : "") + "</span>";
+var splitBar = (parts) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
+var fold = (id, title, content, note = "") => '<details class="fold" data-fold="' + id + '"' + (app.folds.has(id) ? " open" : "") + "><summary><span>" + title + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
+function rememberFold({ target }) {
+  if (!target.dataset?.fold) return;
+  if (target.open) app.folds.add(target.dataset.fold);
+  else app.folds.delete(target.dataset.fold);
 }
-var periodsShown = { 0: "30 Tage", 1: "90 Tage", 2: "1 Jahr" };
-function donut() {
-  app.expenseList = expenseGroups(app.data, app.today, [30, 90, 365][app.period]);
-  const total = sum(app.expenseList);
-  let offset2 = 0;
-  const point = (t) => [50 + 43 * Math.cos(t * 2 * Math.PI), 50 + 43 * Math.sin(t * 2 * Math.PI)].join(" ");
-  const segments = app.expenseList.map(({ name, amount }, i) => {
-    const fraction = amount / total;
-    const length = fraction - Math.min(6e-3, fraction * 0.12);
-    const d = "M" + point(offset2) + " A43 43 0 " + (length > 0.5 ? 1 : 0) + " 1 " + point(offset2 + length);
-    offset2 += fraction;
-    const shape = app.expenseList.length === 1 ? 'circle cx="50" cy="50" r="43"' : 'path d="' + d + '"';
-    return "<" + shape + ' data-act="expense-' + i + '" stroke="' + paint(name) + '" pathLength="100" />';
+function stepper(title, before, after) {
+  const button = ([act, label, disabled], sign) => '<button type="button" data-act="' + act + '" aria-label="' + label + '"' + (disabled ? " disabled" : "") + ">" + sign + "</button>";
+  return '<div class="flex calendarNav">' + button(before, "‹") + "<b>" + title + "</b>" + button(after, "›") + "</div>";
+}
+function periodStepper({ at, history: history2 }) {
+  const { start } = at(app.monthOffset);
+  return stepper(
+    periodTitle(start),
+    ["older", "Vorheriger Zeitraum", start <= history2.all],
+    ["newer", "Nächster Zeitraum", !app.monthOffset]
+  );
+}
+var incomplete = ({ history: history2 }) => history2.first.size ? "Buchungen erst ab dem " + date(history2.all, { day: "numeric", month: "long" }) : "Noch keine Buchungen";
+function columns(items, format, selected = items.length - 1) {
+  if (app.hidden) return "<p>Das Diagramm ist zusammen mit den Beträgen ausgeblendet.</p>";
+  if (!items.length) return "";
+  const sizes = items.map((m) => Math.abs(m.value)).filter(Boolean).sort((a, b) => a - b);
+  const typical = sizes[Math.floor(sizes.length / 2)];
+  const cap = sizes.length > 3 && sizes.at(-1) > typical * 4 ? typical * 2.5 : Infinity;
+  const shown = items.map((m) => Math.max(-cap, Math.min(cap, m.value)));
+  const [max, min] = [Math.max(0, ...shown), Math.min(0, ...shown)];
+  const raw = (max - min) / 3 || 1;
+  const unit = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((n) => n * unit).find((n) => n >= raw);
+  const [low, high] = [Math.floor(min / step) * step, Math.ceil(max / step) * step || step];
+  const place = (v) => 100 * (v - low) / (high - low);
+  const grid = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => {
+    const v = low + i * step;
+    return '<div style="bottom:' + place(v) + '%"><span>' + format(v) + "</span></div>";
   }).join("");
-  const legend = app.expenseList.map(
-    ({ name, amount }, i) => btn(
-      "expense-" + i,
-      '<i style="background:' + paint(name) + '"></i><span>' + esc(labelText(name)) + "</span><b>" + fmt(amount) + "</b>" + icon("right"),
-      "legend"
-    )
-  ).join("");
-  return '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>' + pick("period", periodsShown, app.period) + '</div><div class="ring"><svg viewBox="0 0 100 100" fill="none" stroke-width="11" aria-hidden="true">' + segments + "</svg><div>Gesamt<strong>" + fmt(total) + '</strong></div></div><div class="legendList">' + (legend || "<p>Keine Ausgaben im Zeitraum.</p>") + "</div></section>";
+  const column = ({ value, label, detail }, i) => {
+    const cut = Math.abs(value) > cap;
+    const end = !cut ? value : value > 0 ? high : low;
+    return '<button type="button" data-act="column" aria-pressed="' + (i === selected) + '" aria-label="' + esc(detail) + '"><i class="' + (value < 0 ? "below" : "") + (cut ? " cut" : "") + '" style="bottom:' + place(Math.min(0, end)) + "%;height:" + (place(Math.abs(end)) - place(0)) + '%"></i><small>' + label + "</small></button>";
+  };
+  return '<div class="columns">' + grid + items.map(column).join("") + '</div><p class="columnDetail" aria-live="polite">' + esc(items[selected]?.detail || "") + "</p>" + (cap < Infinity ? '<p class="hint">Angeschnittene Balken reichen über die Skala hinaus.</p>' : "");
+}
+function selectColumn(button) {
+  for (const b of button.parentElement.querySelectorAll("button"))
+    b.ariaPressed = String(b === button);
+  button.parentElement.nextElementSibling.textContent = button.ariaLabel;
 }
 
 // shared/search.mjs
@@ -9065,16 +9049,15 @@ function contractPanel() {
       !pending.length && !duplicates && !app.missing.length && !parallelCount
     );
   if (app.page === "calendar") return calendarPage();
-  const costs = app.active.filter((c) => c.next && c.amount < 0).reduce((v, c) => v - c.amount / c.interval, 0);
   const shown = app.active.filter(matchesFilter);
   const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end));
   const archive = archived.length ? '<h2 class="subhead">Keine weiteren Zahlungen</h2><section>' + archived.map(contractLine).join("") + "</section>" : "";
   return '<section class="compact">' + reviewRow(pending, duplicates, parallelCount) + summaryRow(
-    "analysis",
+    "fixed",
     "repeat",
     "Ausgaben für Verträge",
     "Durchschnitt pro Monat",
-    "<b>" + fmt(Math.round(costs)) + "</b>"
+    "<b>" + fmt(monthlyCosts(app.active)) + "</b>"
   ) + calendarRow() + '</section><div class="flex search sort">' + pick(
     "contractOrder",
     { interval: "Nach Turnus", date: "Nach Termin", name: "Nach Name", amount: "Nach Betrag" },
@@ -9259,6 +9242,418 @@ function planForm(c, pending) {
   $('[data-act="rejectPlan"]').onclick = () => rejectContract(c);
 }
 
+// web/ui/chart.mjs
+function dailyBalances({ balance, rows: rows2 }, past, points) {
+  const totals = /* @__PURE__ */ new Map();
+  for (const r of rows2) totals.set(r.date, (totals.get(r.date) || 0) + r.amount);
+  const data = [{ date: app.today, balance }];
+  for (let i = 0; i < past; i++) {
+    const p = data[0];
+    data.unshift({ date: day(p.date, -1), balance: p.balance - (totals.get(p.date) || 0) });
+  }
+  return [...data, ...points];
+}
+function sparkline(dataSet, past, points) {
+  const data = dailyBalances(dataSet, past, points);
+  const values = data.map((p) => p.balance);
+  const [min, max] = [Math.min(...values), Math.max(...values)];
+  const x = (i) => 100 * i / (data.length - 1);
+  const y = (i) => max === min ? 50 : 92 - 84 * (values[i] - min) / (max - min);
+  const line = (from, to, color, dash = "") => '<path d="M' + Array.from(
+    { length: to - from + 1 },
+    (_, i) => [x(from + i), y(from + i)].map((v) => v.toFixed(1)).join(" ")
+  ).join(" L") + '" stroke="var(' + color + ')" vector-effect="non-scaling-stroke"' + dash + "/>";
+  return '<span class="sparkline" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-width="2">' + line(past, data.length - 1, "--forecast", ' stroke-dasharray="5 4"') + line(0, past, "--history") + '</svg><i style="left:' + x(past) + "%;top:" + y(past) + '%"></i></span>';
+}
+function chart(n, dataSet, points) {
+  const past = Math.round(n / 2);
+  const data = dailyBalances(dataSet, past, points);
+  const end = data.length - 1;
+  const bounds = data.flatMap((p) => [
+    p.low ?? p.balance,
+    p.high ?? p.balance,
+    p.events ? p.low - sum(p.events) : p.balance
+  ]);
+  const min = Math.min(...bounds), max = Math.max(...bounds);
+  const unit = 10 ** Math.floor(Math.log10(Math.max(1, (max - min) / 4)));
+  const step = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12.5, 15, 20].map((v) => Math.ceil(v * unit)).find((v) => Math.ceil(max / v) - Math.floor(min / v) <= 4);
+  const top = Math.ceil(max / step) * step + (max === min ? 2 * step : 0);
+  const x = (i) => i / end * 600, y = (v) => 14 + (top - v) / step * 44;
+  function path(start, finish, k = "balance") {
+    const value = (i) => data[i][k] ?? data[i].balance;
+    let d = "M" + x(start) + " " + y(value(start));
+    for (let i = start + 1; i <= finish; i++) {
+      const event = sum(data[i].events || []);
+      d += " L" + x(i) + " " + y(value(i) - event);
+      if (event) d += " V" + y(value(i));
+    }
+    return d;
+  }
+  const ticks = Array.from(
+    { length: 5 },
+    (_, i) => '<small style="top:' + (14 + 44 * i) / 2.05 + '%">' + (app.hidden ? "•••" : ((top - i * step) / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " €") + '</small><i style="top:' + (14 + 44 * i) / 2.05 + '%"></i>'
+  ).join("");
+  const line = (d, attr = "") => '<path d="' + d + '" stroke="var(' + (attr ? "--forecast" : "--history") + ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
+  const times = Array.from({ length: 6 }, (_, i) => Math.round(i * end / 5)).filter(
+    (i) => !past || Math.abs(i - past) > end * 0.09
+  );
+  if (past) times.push(past);
+  times.sort((a, b) => a - b);
+  const label = (i) => '<em style="left:' + i / end * 100 + '%" class="' + (i === past ? "blue" : i === end ? "end" : "") + '">' + (i === past ? "Heute" : date(data[i].date)) + "</em>";
+  const band = path(past, end, "high") + points.slice().reverse().map((p, j) => " L" + x(end - j) + " " + y(p.low) + " V" + y(p.low - sum(p.events))).join("") + " Z";
+  const payday = points.find((p) => p.events.some((e) => e.salary));
+  const lowest = coverage(dataSet.balance, points).low;
+  const markers = data.map((p, i) => {
+    if (!p.events && i !== past) return "";
+    const pos = ' style="left:' + i / end * 100 + "%;top:" + y(p.balance) / 2.05 + '%"';
+    const dot3 = (kind, title) => '<span class="mark ' + kind + '" title="' + title + '"' + pos + "></span>";
+    return (p.events?.some((e) => e.amount < 0) ? dot3("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot3(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot3("bottom", "Tiefster Stand") : "");
+  }).join("");
+  window.graph = data;
+  return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line(path(0, past)) + line(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
+}
+function dayItems(p) {
+  return [...p.events, ...p.estimates].map(
+    (r, i) => '<div class="dayitem"><span>' + esc(r.name) + " <small>" + (i >= p.events.length ? "geschätzt" : r.pending ? "vorgemerkt" : r.overdue ? "überfällig · " + date(r.date) : r.date === app.today ? "heute fällig" : r.salary ? "Gehalt" : "regelmäßig") + '</small></span><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b></div>"
+  ).join("") || "<p>Keine Zahlungen erwartet.</p>";
+}
+function bindChart(g) {
+  const data = window.graph, last = data.length - 1, readout = $(".readout"), pointer = $(".pointer");
+  function show(index2) {
+    const i = Math.min(last, Math.max(0, index2)), p = data[i];
+    g.setAttribute("aria-valuenow", i);
+    const title = (p.date === app.today ? "Heute" : date(p.date, { weekday: "short", day: "numeric", month: "short" })) + " · " + fmt(p.balance);
+    g.setAttribute("aria-valuetext", title);
+    pointer.hidden = false;
+    pointer.style.left = i / last * 100 + "%";
+    readout.hidden = false;
+    readout.innerHTML = "<strong>" + title + "</strong>" + (p.events ? dayItems(p) : "");
+  }
+  g.onpointermove = g.onpointerdown = (e) => {
+    if (e.type === "pointerdown") g.setPointerCapture(e.pointerId);
+    show(Math.round((e.clientX - g.getBoundingClientRect().left) / g.clientWidth * last));
+  };
+  g.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      pointer.hidden = readout.hidden = true;
+      return;
+    }
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    show(
+      e.key === "Home" ? 0 : e.key === "End" ? last : +g.getAttribute("aria-valuenow") + (e.key === "ArrowRight" ? 1 : -1)
+    );
+  };
+}
+
+// web/ui/home.mjs
+function overview() {
+  const kinds2 = new Set(app.data.accounts.map(kindKey));
+  const groups = Object.entries(byKind).map(([id, title]) => {
+    const list = app.data.accounts.filter((a) => kindKey(a) === id);
+    if (!list.length) return "";
+    const line = (key2, name, balance, symbol, item) => btn(
+      "ledger-" + key2,
+      (item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>") + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
+      "row"
+    );
+    return '<details class="accounts" open><summary>' + title + icon("down") + "</summary><section>" + (list.length > 1 ? line(
+      id,
+      id === "@saving" ? "Alle Sparkonten" : "Alle täglichen Konten",
+      list.reduce((v, a) => v + a.balance, 0),
+      "list"
+    ) : "") + list.map((a) => line(a.id, a.name, a.balance, "accounts", a)).join("") + "</section></details>";
+  }).join("");
+  return summary() + '<div class="homeGrid"><div>' + groups + (kinds2.size > 1 ? '<section class="totals">' + btn(
+    "goto-transactions",
+    "Gesamtsumme<b>" + fmt(app.data.balance) + "</b>" + icon("right"),
+    "row"
+  ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-accounts", "Konten verwalten", "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + "Konto hinzufügen", "link") : "") + "</div></div><div>" + panel("Letzte Buchungen", "transactions", rows(app.data.rows.slice(0, 5))) + panel(
+    "Anstehende Zahlungen",
+    "calendar",
+    paymentRows(
+      scheduledPayments(app.data, app.today, day(app.today, 90), app.active).filter((c) => !c.excluded && c.amount < 0).slice(0, 5)
+    ) || "<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>"
+  ) + "</div></div>";
+}
+var missingSalary = "Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.";
+var missingSalarySection = () => "<section><h2>Verfügbar bis zum Gehalt</h2><p>" + missingSalary + "</p>" + btn("settings", "Zeitraum ändern", "link") + "</section>";
+function summary() {
+  const v = available(app.data, app.today);
+  const title = "Verfügbar bis " + (app.data.availableUntil === "month" ? "Monatsende" : "zum Gehalt");
+  const remaining = !v ? "Zeitraum wählen" : !v.days ? "Gehalt ausstehend" : v.days + " " + (v.days === 1 ? "Tag" : "Tage");
+  const content = '<span class="flex"><b>' + title + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v)) + '%"></i></span>' : "<small>" + missingSalary + "</small>");
+  return btn("goto-statistics", content, "summaryCard");
+}
+
+// web/ui/analysis.mjs
+var restTitle = (p) => p.now ? "Frei verfügbar" : "Übrig";
+function periodCard() {
+  const b = base();
+  const p = periodStatement(b, app.monthOffset);
+  const line = (label, amount, style = "") => '<span class="' + style + '">' + label + "<b>" + fmt(amount) + "</b></span>";
+  return '<section class="periodCard">' + periodStepper(b) + btn(
+    "goto-statistics",
+    line("Einnahmen", p.income) + line("Ausgaben", 0 - p.spent) + (p.saved ? line("Gespart", 0 - p.saved) : "") + line(restTitle(p), p.left, "rest" + (p.left < 0 && !app.hidden ? " negative" : "")),
+    "sumLines"
+  ) + '<div class="flex"><p class="hint">' + (!b.known(app.monthOffset) ? incomplete(b) : p.expected ? "Mit allen bis " + date(p.end) + " erwarteten Zahlungen" : "") + "</p>" + btn("goto-statistics", "Im Detail " + icon("right"), "link") + "</div></section>";
+}
+var shownCategories = 5;
+function spendingCard() {
+  const comparison = categoryComparison(base(), app.monthOffset);
+  const { groups, periods: periods2, start } = comparison;
+  app.comparison = groups;
+  const spent = groups.filter((g) => g.amount);
+  const top = spent.length > shownCategories + 1 ? spent.slice(0, shownCategories) : spent;
+  const others = spent.slice(top.length);
+  const parts = top.map((g) => [paint(g.name), g.amount]);
+  if (others.length) parts.push([restColor, sum(others)]);
+  const row = (g) => btn(
+    "compareCategory-" + groups.indexOf(g),
+    dot2(g.name) + "<span>" + esc(labelText(g.name)) + "</span>" + (periods2 > 1 ? difference(g) : "") + "<b>" + euros(g.amount) + "</b>",
+    "row amountRow"
+  );
+  return '<section class="spendingCard"><div class="flex"><h2>Ausgaben im ' + periodTitle(start, { month: "long" }) + "</h2>" + btn("goto-spending", "Alle anzeigen " + icon("right"), "link") + "</div>" + (spent.length ? verdict(comparison) + splitBar(parts) + top.map(row).join("") + (others.length ? btn(
+    "goto-spending",
+    restDot + "<span>" + others.length + " weitere</span><b>" + euros(sum(others)) + "</b>",
+    "row amountRow"
+  ) : "") : "<p>Keine Ausgaben im Zeitraum.</p>") + "</section>";
+}
+var forecastDays = 30;
+function forecastCard() {
+  const { points } = forecast(app.data, app.today, forecastDays);
+  const { low, first } = coverage(app.data.balance, points);
+  return btn(
+    "goto-forecast",
+    '<span class="tileName">' + icon("forecast") + "Prognose</span><strong>" + euros(points.at(-1).balance) + "</strong><small>in " + forecastDays + " Tagen, heute " + euros(app.data.balance) + "</small>" + sparkline(app.data, forecastDays / 2, points) + (first ? '<small class="more">' + (first.date ? "Unter null ab " + date(first.date) : "Heute unter null") + "</small>" : "<small>Tiefster Stand " + euros(low.balance) + (low.date ? " am " + date(low.date) : " heute") + "</small>"),
+    "tile forecastTile"
+  );
+}
+function tiles() {
+  const b = base();
+  const tile = (page, symbol, value, note, extra = "") => btn(
+    "goto-" + page,
+    '<span class="tileName">' + icon(symbol) + pages[page] + "</span><strong>" + value + "</strong>" + extra + "<small>" + note + "</small>",
+    "tile"
+  );
+  const fund = emergencyFund(b);
+  const { rate } = savingsHistory(b);
+  const budgets = budgetStatus(b);
+  const over = budgets.filter((x) => x.spent > x.limit).length;
+  const { doubled, high } = unusual(b);
+  const found = doubled.length + high.length;
+  const year2 = +app.today.slice(0, 4);
+  return '<div class="tiles">' + (fund.target ? tile(
+    "reserve",
+    "shield",
+    // Rounding must not announce a target that is still missed.
+    percent(Math.floor(100 * fund.share) / 100),
+    fund.missing ? euros(fund.saved) + " von " + euros(fund.target) : "Ziel " + euros(fund.target) + " erreicht",
+    gauge(fund.share, fund.missing ? "" : "full")
+  ) : tile("reserve", "shield", "–", "Noch kein Einkommen erkannt")) + tile(
+    "savings",
+    "in",
+    rate === null ? "–" : percent(rate),
+    rate === null ? "Noch kein voller Zeitraum" : "bleiben üblicherweise übrig"
+  ) + tile("fixed", "repeat", euros(fixedCosts(b).total), "pro Monat für Verträge") + (budgets.length ? tile(
+    "budgets",
+    "tag",
+    (over || budgets.length) + " von " + budgets.length,
+    over ? "überschritten" : "eingehalten"
+  ) : tile("budgets", "tag", "–", "Noch keins festgelegt")) + tile("unusual", "eye", found || "Keine", "in den letzten 30 Tagen") + tile("year", "calendar", euros(yearReview(b, year2).spent), year2 + " ausgegeben") + "</div>";
+}
+function analysisPage() {
+  return '<div class="hub">' + periodCard() + spendingCard() + forecastCard() + tiles() + "</div>";
+}
+function statementPage() {
+  const b = base();
+  const offset2 = app.monthOffset;
+  const p = periodStatement(b, offset2);
+  const { now } = p;
+  const whole = Math.max(1, p.income, p.spent, p.saved);
+  const bar = (label, amount, style) => '<div class="bar ' + style + '"><i style="width:' + (app.hidden ? 100 : 100 * amount / whole) + '%"></i>' + label + "<b>" + fmt(amount) + "</b></div>";
+  const part = (label, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
+  const detail = p.groups.map(({ name, booked, pending, expected }, i) => {
+    const ignored = i === 4;
+    const all = [...booked, ...pending, ...expected];
+    const title = "<span>" + name + "</span><b>" + (ignored ? all.length + " ausgeschlossen" : fmt(sum(all))) + "</b>";
+    if (!all.length) return '<div class="periodEmpty">' + title + "</div>";
+    return '<details class="periodBreakdown"><summary>' + title + icon("down") + "</summary>" + part(ignored ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + part("Vorgemerkt", pending, true) + part(ignored ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
+  }).join("");
+  const trail = Array.from({ length: 6 }, (_, i) => {
+    const { start, left } = periodStatement(b, offset2 + i - 5);
+    const known = b.known(offset2 + i - 5);
+    return '<button type="button" data-act="historyMonth-' + (5 - i) + '" class="' + (!known ? "" : left < 0 ? "negative" : "green") + '"' + (known ? "" : " disabled") + "><small>" + periodTitle(start, { month: "short" }) + "</small><b>" + (known ? fmt(left) : "–") + "</b></button>";
+  }).join("");
+  return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date(p.start) + " – " + date(p.end) + (now && !now.days ? " · Gehalt ausstehend" : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar("Einnahmen", p.income, "green") + bar("Ausgaben", p.spent, "negative") + (p.saved ? bar("Gespart", p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>Ø " + fmt(Math.round(now.free / now.days)) + " pro Tag · " + now.days + " Tage einschließlich heute</p>" : "") + (now ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + "</section><section><h2>Verlauf</h2><p>Was je " + (b.salary ? "Gehaltszeitraum" : "Kalendermonat") + ' übrig war</p><div class="monthTrail">' + trail + "</div></section>";
+}
+
+// web/ui/forecast.mjs
+function forecastPage() {
+  resetLists();
+  const data = projected(app.data, app.scope);
+  if (data === app.data) app.scope = "";
+  const result = forecast(data, app.today, app.horizon, app.mode, paymentStart(app.data, app.today));
+  const { points, days, spread } = result;
+  const { low, first } = coverage(data.balance, points);
+  const label = first ? first.date ? "Unter null ab " + date(first.date) : "Heute unter null" : "Durchgehend gedeckt";
+  const salary = points.find((p) => p.events.some((e) => e.salary));
+  const scenarios = Object.entries({ fixed: "Fixkosten", real: "Realistisch", safe: "Vorsichtig" }).map(
+    ([v, name]) => '<button type="button" aria-pressed="' + (v === app.mode) + '" data-act="mode-' + v + '">' + name + "</button>"
+  ).join("");
+  const range = Math.round(spread * 100);
+  const everyday2 = 0 - points.reduce((v, p) => v + p.variable, 0);
+  const included = data.accounts.some(
+    (a) => a.pending?.length && ["ITAV", "CLAV", "XPCD"].includes(a.balanceType)
+  );
+  const explanation = "<p>Die Prognose beginnt mit deinem Kontostand von " + fmt(data.balance) + " und rechnet alle erwarteten regelmäßigen Zahlungen und Vormerkungen ein. Interne Umbuchungen bleiben außen vor." + (points[0].events.some((r) => r.date <= app.today) ? " Überfällige und heute fällige Zahlungen stehen am ersten Tag." : "") + (included ? " Bei verfügbarem oder erwartetem Kontostand sind Vormerkungen vermutlich schon enthalten." : "") + "</p>" + (app.mode === "fixed" ? "" : "<p>Dazu kommen geschätzte Alltagsausgaben von zusammen " + fmt(everyday2) + ", abgeleitet aus " + days + " Tagen" + (app.mode === "safe" ? " und um " + range + " % erhöht" : "") + ". Die Schattierung zeigt die Spanne, falls sie um " + range + " % höher oder niedriger ausfallen.</p>");
+  const events = points.flatMap((p) => p.events);
+  const start = app.calendarPage * 7, week = points.slice(start, start + 7);
+  const calendar = week.map(
+    (p) => '<details class="dayrow"><summary><span>' + date(p.date, { weekday: "short", day: "numeric", month: "short" }) + dayHint(p) + "</span><b>" + fmt(p.balance) + "</b></summary>" + dayItems(p) + "</details>"
+  ).join("");
+  const controls = stepper(
+    date(week[0].date) + " – " + date(week.at(-1).date),
+    ["prevWeek", "Vorherige Woche", !start],
+    ["nextWeek", "Nächste Woche", start + 7 >= app.horizon]
+  );
+  return '<section><div class="pickPair">' + pick("scope", { "": "Alle Konten", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.events.find((e) => e.salary).date) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div>" + fold("forecast", "Wie wird gerechnet?", explanation) + '</section><section class="folds">' + fold("days", "Tag für Tag", controls + calendar, "Erwarteter Kontostand am Ende jedes Tages") + fold(
+    "payments",
+    "Erwartete Zahlungen",
+    paymentRows(events) || "<p>Keine Termine.</p>",
+    plural(events.length, "Zahlung", "Zahlungen") + " bis " + date(points.at(-1).date)
+  ) + (app.scope ? "" : fold(
+    "accuracy",
+    "Wie gut passt die Prognose?",
+    accuracyPanel(),
+    "Vergleich mit früheren Schätzungen"
+  )) + "</section>";
+}
+function dayHint({ events }) {
+  const salary = events.some((e) => e.salary);
+  const others = events.length - (salary ? 1 : 0);
+  return [salary && "Gehalt", others && plural(others, "Zahlung", "Zahlungen")].filter(Boolean).map((text) => "<small> · " + text + "</small>").join("");
+}
+function savedAccuracy() {
+  const comparisons = accuracy(app.data, app.today);
+  if (!comparisons.length)
+    return "<p>Sobald eine gespeicherte Prognose für heute vorliegt, siehst du hier den Vergleich.</p>";
+  return "<h3>Gespeicherte Prognosen · Realistisch</h3><p>Aktueller Saldo " + fmt(app.data.balance) + " · Differenz gegenüber der damaligen Schätzung</p>" + comparisons.map(
+    (a) => '<div class="dayitem"><span>Vor ' + a.n + (a.n === 1 ? " Tag" : " Tagen") + " · " + fmt(a.estimate) + "</span><b>" + (app.hidden ? fmt(0) : signed(a.error)) + "</b></div>"
+  ).join("");
+}
+function accuracyPanel() {
+  const { count, open, comparison: c } = review(app.data, app.today);
+  const audit = c ? "<h3>Rückrechnung · 30 Tage</h3><p>Vor 30 Tagen hätte Piepen mit " + fmt(c.estimate) + " gerechnet. Tatsächlich sind es " + fmt(app.data.balance) + ". Abweichung: " + fmt(Math.abs(app.data.balance - c.estimate)) + " " + (app.data.balance === c.estimate ? "" : app.data.balance > c.estimate ? "mehr" : "weniger") + ".</p><p>" + (c.due ? c.hits + " von " + c.due + " erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht." + (c.hits ? " Mittlere absolute Abweichung pro Treffer " + fmt(Math.round(c.amountError / c.hits)) + "." : "") : "Keine abschließend prüfbaren regelmäßigen Zahlungen.") + "</p><p>Rückrechnung mit heutigen Regeln, " + c.days + " Tagen Vorgeschichte und dem aus den Umsätzen rekonstruierten Startsaldo. Die letzten vier Tage bleiben beim Terminvergleich offen. Fehlende Umsätze können das Ergebnis verzerren.</p>" : "<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>";
+  return savedAccuracy() + audit + "<h3>Kategorien</h3><p>" + (count ? count - open.length + " von " + count + " Ausgaben der letzten 30 Tage haben eine konkrete Kategorie." : "Keine Ausgaben in diesem Zeitraum.") + " Je mehr davon, desto genauer die Schätzung.</p>" + (open.length ? rows([...open].sort((a, b) => a.amount - b.amount).slice(0, 5)) + listButton(
+    "Sonstiges",
+    "letzte 30 Tage",
+    () => review(app.data, app.today).open,
+    "Alle ohne Kategorie anzeigen (" + open.length + ")",
+    "link"
+  ) : "");
+}
+
+// web/ui/render.mjs
+var pages = {
+  overview: "Übersicht",
+  transactions: "Buchungen",
+  contracts: "Verträge",
+  accounts: "Konten",
+  calendar: "Kalender",
+  review: "Prüfen",
+  analysis: "Analysen",
+  statistics: "Monatsbilanz",
+  spending: "Ausgaben",
+  budgets: "Budgets",
+  forecast: "Prognose",
+  reserve: "Notgroschen",
+  savings: "Sparquote",
+  fixed: "Fixkosten",
+  unusual: "Auffälligkeiten",
+  year: "Jahresrückblick"
+};
+var formerPages = Object.fromEntries([
+  ...Object.entries(pages).map(([id, title]) => [title.toLowerCase(), id]),
+  ["uebersicht", "overview"],
+  ["vertraege", "contracts"],
+  ["pruefen", "review"],
+  ["statistik", "statistics"]
+]);
+var tabs = ["overview", "transactions", "contracts", "analysis"];
+var evaluations = {
+  analysis: analysisPage,
+  statistics: statementPage,
+  spending: spendingPage,
+  budgets: budgetsPage,
+  forecast: forecastPage,
+  reserve: reservePage,
+  savings: savingsPage,
+  fixed: fixedPage,
+  unusual: unusualPage,
+  year: yearPage
+};
+var parents = { accounts: "overview", calendar: "contracts", review: "contracts" };
+function parentPage() {
+  if (tabs.includes(app.page)) {
+    if (!app.expenseSelection) app.origin = app.page;
+    return "";
+  }
+  return ["", "transactions"].includes(app.origin) ? parents[app.page] || "analysis" : app.origin;
+}
+function currentPage() {
+  const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase();
+  if (Object.hasOwn(pages, hash)) return hash;
+  const id = formerPages[hash];
+  if (id) history.replaceState(null, "", "#" + id);
+  return id || "overview";
+}
+function render(motion = "") {
+  withGroupCache(() => renderPage(motion));
+}
+function renderPage(motion) {
+  if (app.locked) return;
+  const previous = app.page;
+  app.today = localDay();
+  prepare(app.data);
+  app.page = currentPage();
+  app.data.rows.sort((a, b) => b.date.localeCompare(a.date));
+  app.active = paymentContracts(app.data, app.today);
+  if (app.page !== "accounts") app.arrangeAccounts = false;
+  if (previous !== app.page) motion = "page";
+  if (app.page !== "transactions" && app.expenseSelection) clearFilters();
+  $("main").dataset.motion = motion;
+  $("nav").classList.toggle("arriving", motion === "page");
+  const parent = parentPage();
+  const selected = parent || app.page;
+  $("nav").innerHTML = tabs.map((t) => btn("goto-" + t, icon(t) + pages[t], selected === t ? "selected" : "")).join("");
+  $("nav .selected")?.setAttribute("aria-current", "page");
+  $("aside").innerHTML = (app.demo ? btn("settings", "Demo", "demo") : "") + quick(
+    "eye",
+    app.hidden ? "Beträge anzeigen" : "Beträge ausblenden",
+    app.hidden ? "eyeOff" : "eye"
+  ) + quick("settings", "Einstellungen", "settings");
+  let body = "";
+  if (app.page === "overview") {
+    body = overview();
+  } else if (app.page === "transactions") {
+    const active = [app.accountFilter, app.filter].filter(Boolean).length;
+    const open = app.filtersOpen ?? active > 0;
+    body = (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search ledgerTools"><input type="search" id="query" aria-label="Buchungen nach Name, Verwendungszweck, Betrag oder Datum suchen" placeholder="Name, Betrag, Datum …" value="' + esc(app.query) + '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' + open + '">' + icon("sort") + "Filter" + (active ? " (" + active + ")" : "") + '</button><div id="filters" class="filters' + (open ? " open" : "") + '">' + pick(
+      "accountFilter",
+      { "": "Alle Konten", ...byKind, ...options(app.data.accounts) },
+      app.accountFilter
+    ) + categoryField("filter", app.filter, "Alle Kategorien", { transfer: true, filter: true }) + '</div></div><div id="results">' + filtered() + "</div></section>";
+  } else if (["contracts", "calendar", "review"].includes(app.page)) {
+    body = contractPanel();
+  } else if (app.page === "accounts") body = accountsPage();
+  else if (!parent) body = analysisPage();
+  else body = '<div class="insights">' + evaluations[app.page]() + "</div>";
+  $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, "Zurück zu " + pages[parent], "back") : "") + "<h1>" + pages[app.page] + '</h1><div class="muted">' + date(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (app.page === "contracts" ? btn("newPlan", icon("plus") + "Vertrag hinzufügen", "primary") : syncAction()) + "</div></div>" + (app.data.accounts.some((a) => a.balanceAt === null) ? '<p role="status">Für mindestens ein Konto fehlt der Saldo. Summen und Prognosen sind unvollständig.</p>' : "") + body;
+  const g = $(".graph");
+  if (g) bindChart(g);
+}
+
 // web/ui/transactions.mjs
 function clearFilters() {
   app.merchantFilter = "";
@@ -9266,19 +9661,6 @@ function clearFilters() {
   app.filtersOpen = null;
   app.rowLimit = 50;
   app.accountFilter = app.query = app.filter = app.expenseSelection = "";
-}
-function openExpenses(index2) {
-  const group = app.expenseList[index2];
-  if (!group) return;
-  openSelection({
-    title: group.name,
-    note: periodsShown[app.period],
-    back: "analysis",
-    find: () => expenseGroups(app.data, app.today, [30, 90, 365][app.period]).find(
-      (g) => g.name === group.name
-    )?.rows || []
-  });
-  app.filter = group.name;
 }
 function openSelection(selection) {
   clearFilters();
@@ -9664,12 +10046,10 @@ function base() {
   if (!bases.has(app.active)) bases.set(app.active, insightBase(app.data, app.today, app.active));
   return bases.get(app.active);
 }
-var periodTitle = (start, opts = { month: "long", year: "numeric" }) => date(day(start, 14), opts);
-var percent = (n) => app.hidden ? "•• %" : Math.round(100 * n).toLocaleString("de-DE") + " %";
-var plural = (n, one, many) => n + " " + (n === 1 ? one : many);
-var dot2 = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
-var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="width:' + (app.hidden ? 0 : Math.round(100 * Math.max(0, Math.min(1, share)))) + '%"></i></span>';
 var lists = [];
+function resetLists() {
+  lists = [];
+}
 function listButton(title, note, find, content, style) {
   lists.push({ title, note, find, back: app.page });
   return btn("entries-" + (lists.length - 1), content, style);
@@ -9679,73 +10059,43 @@ function openList(index2) {
   dialog.close();
   openSelection(lists[index2]);
 }
-function columns(items, format, selected = items.length - 1) {
-  if (app.hidden) return "<p>Das Diagramm ist zusammen mit den Beträgen ausgeblendet.</p>";
-  if (!items.length) return "";
-  const max = Math.max(0, ...items.map((m) => m.value));
-  const min = Math.min(0, ...items.map((m) => m.value));
-  const raw = (max - min) / 3 || 1;
-  const unit = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((n) => n * unit).find((n) => n >= raw);
-  const [low, high] = [Math.floor(min / step) * step, Math.ceil(max / step) * step || step];
-  const place = (v) => 100 * (v - low) / (high - low);
-  const grid = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => {
-    const v = low + i * step;
-    return '<div style="bottom:' + place(v) + '%"><span>' + format(v) + "</span></div>";
-  }).join("");
-  return '<div class="columns">' + grid + items.map(
-    (m, i) => '<button type="button" data-act="column" aria-pressed="' + (i === selected) + '" aria-label="' + esc(m.detail) + '"><i class="' + (m.value < 0 ? "below" : "") + '" style="bottom:' + place(Math.min(0, m.value)) + "%;height:" + (place(Math.abs(m.value)) - place(0)) + '%"></i><small>' + m.label + "</small></button>"
-  ).join("") + '</div><p class="columnDetail" aria-live="polite">' + esc(items[selected]?.detail || "") + "</p>";
-}
-function selectColumn(button) {
-  for (const b of button.parentElement.querySelectorAll("button"))
-    b.ariaPressed = String(b === button);
-  button.parentElement.nextElementSibling.textContent = button.ariaLabel;
-}
-var euros = (n) => (n / 100).toLocaleString("de-DE", { maximumFractionDigits: 0 }) + " €";
-var short = (d) => date(d, { month: "short" }).slice(0, 3);
-var shortPeriod = (d) => periodTitle(d, { month: "short" }).slice(0, 3);
-var stepper = (older, newer, title, last) => '<div class="flex calendarNav"><button type="button" data-act="' + older + '" aria-label="Zurück">‹</button><b>' + title + '</b><button type="button" data-act="' + newer + '" aria-label="Weiter"' + (last ? " disabled" : "") + ">›</button></div>";
+var notable = ({ delta, usual }) => Math.abs(delta) >= Math.max(1e3, usual * 0.1);
 function difference(g) {
-  const least = Math.max(500, g.usual * 0.05);
-  if (Math.abs(g.delta) < least) return "<em>wie üblich</em>";
-  return g.delta > 0 ? '<em class="more">' + fmt(g.delta) + " mehr</em>" : '<em class="less">' + fmt(-g.delta) + " weniger</em>";
+  if (!notable(g)) return "";
+  const more = g.delta > 0;
+  return '<em class="' + (more ? "more" : "less") + '">' + euros(Math.abs(g.delta)) + (more ? " mehr" : " weniger") + "</em>";
 }
-var unevenNote = '<p class="hint">Einige Konten reichen weniger weit zurück als andere. Der Durchschnitt kann deshalb zu niedrig sein.</p>';
-function budgetSection() {
-  const list = budgetStatus(base());
-  const line = (b) => {
-    const left = b.limit - b.spent;
-    const text = left < 0 ? "Um " + fmt(-left) + " überschritten" : "Noch " + fmt(left) + (b.until ? " · bei diesem Tempo am " + date(b.until) + " aufgebraucht" : " · reicht voraussichtlich");
-    return btn(
-      "budget-" + esc(b.name),
-      '<span class="flex"><span>' + dot2(b.name) + esc(labelText(b.name)) + "</span><b>" + fmt(b.spent) + " <small>von " + fmt(b.limit) + "</small></b></span>" + gauge(b.spent / b.limit, left < 0 ? "over" : b.until ? "tight" : "") + '<small class="' + (left < 0 ? "more" : "") + '">' + text + "</small>",
-      "budgetRow"
-    );
-  };
-  return '<section><div class="flex"><h2>Budgets</h2>' + btn("newBudget", icon("plus") + "Budget", "link") + "</div>" + (list.map(line).join("") || "<p>Lege für eine Kategorie eine Obergrenze fest. Piepen zeigt dann, wie viel noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>") + "</section>";
+function verdict({ total, periods: periods2 }) {
+  if (periods2 < 2) return "";
+  const past = app.monthOffset;
+  const text = notable(total) ? difference(total) + " als sonst" : (past ? "Etwa" : "etwa") + " so viel wie sonst";
+  return '<p class="verdict">' + (past ? "" : "Bis heute ") + text + "</p>";
 }
+var unevenNote = "<p>Einige Konten reichen weniger weit zurück als andere. Der übliche Wert kann deshalb zu niedrig sein.</p>";
 function spendingPage() {
-  lists = [];
-  const offset2 = app.monthOffset;
-  const { start, end, groups, periods: periods2, uneven } = categoryComparison(base(), offset2);
+  resetLists();
+  const comparison = categoryComparison(base(), app.monthOffset);
+  const { groups, total, periods: periods2, uneven } = comparison;
   app.comparison = groups;
-  const total = groups.reduce(
-    (t, g) => ({
-      amount: t.amount + g.amount,
-      usual: t.usual + g.usual,
-      pace: t.pace + g.pace,
-      delta: t.delta + g.delta
-    }),
-    { amount: 0, usual: 0, pace: 0, delta: 0 }
+  const known = periods2 > 1;
+  const spent = groups.filter((g) => g.amount);
+  const most = Math.max(1, ...spent.map((g) => Math.max(g.amount, known ? g.pace : 0)));
+  const line = (g) => btn(
+    "compareCategory-" + groups.indexOf(g),
+    '<span class="flex"><span>' + dot2(g.name) + esc(labelText(g.name)) + "</span><b>" + fmt(g.amount) + "</b></span>" + usualBar(g.name, g.amount / most, known && g.pace / most) + (known ? "<small>" + (g.pace ? "Sonst " + euros(g.pace) : "Sonst meist nichts") + (notable(g) ? " · " + difference(g) : "") + "</small>" : ""),
+    "figureRow"
   );
-  const usual = (g) => !periods2 ? "" : offset2 ? "Sonst Ø " + fmt(g.usual) : "Sonst bis heute " + fmt(g.pace) + " · gesamt " + fmt(g.usual);
-  const line = (g, i) => btn(
-    "compareCategory-" + i,
-    dot2(g.name) + "<span>" + esc(labelText(g.name)) + "<small>" + usual(g) + "</small></span><b>" + fmt(g.amount) + (periods2 ? difference(g) : "") + "</b>",
-    "row compareRow"
-  );
-  return (offset2 ? "" : budgetSection()) + "<section><h2>Im Vergleich zu sonst</h2>" + stepper("older", "newer", periodTitle(start), !offset2) + "<p>" + date(start) + " – " + date(end) + " · " + (periods2 ? "verglichen mit dem Durchschnitt aus " + plural(periods2, "Zeitraum", "Zeiträumen") + " davor" : "Für einen Vergleich fehlt noch ein vollständiger Zeitraum davor.") + "</p>" + (periods2 && uneven ? unevenNote : "") + '<div class="compareTotal"><span>Ausgaben<small>' + usual(total) + "</small></span><strong>" + fmt(total.amount) + (periods2 ? difference(total) : "") + "</strong></div>" + (groups.map(line).join("") || "<p>Keine Ausgaben im Zeitraum.</p>") + '<p class="hint">Ohne Umbuchungen und Sparen. Verträge, die noch abgebucht werden, zählen nicht als Ersparnis.</p></section>';
+  const others = groups.filter((g) => !g.amount);
+  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">Darin ' + euros(total.due) + " für Verträge, die noch abgebucht werden</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>sonst' + (app.monthOffset ? "" : " bis zum selben Tag") + "</p>" : "") + (spent.map(line).join("") || "<p>Keine Ausgaben im Zeitraum.</p>") + (known && others.length ? fold(
+    "unused",
+    "Diesmal ohne Ausgaben",
+    others.map(line).join(""),
+    others.map((g) => esc(g.name)).join(", ")
+  ) : "") + fold(
+    "comparison",
+    "Wie wird verglichen?",
+    (known ? "<p>„Sonst“ ist der mittlere Wert aus " + periods2 + " Zeiträumen davor. Ein einzelner großer Einkauf verschiebt ihn nicht. Im laufenden Zeitraum zählt nur, was sonst bis zum selben Tag ausgegeben war. Verträge werden mit ihrem letzten Preis verglichen.</p>" + (uneven ? unevenNote : "") : "<p>Für einen Vergleich braucht Piepen mindestens zwei vollständige Zeiträume davor.</p>") + "<p>Verträge zählen schon vor der Abbuchung. Umbuchungen und Sparen gehören nicht zu den Ausgaben.</p>"
+  ) + "</section>";
 }
 function categoryDialog(index2) {
   const g = app.comparison?.[index2];
@@ -9758,7 +10108,7 @@ function categoryDialog(index2) {
     c.name,
     periodTitle(start),
     find(c.name),
-    dot2(c.name) + "<span>" + esc(labelText(c.name)) + "<small>Sonst Ø " + fmt(c.usual) + "</small></span><b>" + fmt(c.amount) + "</b>",
+    dot2(c.name) + "<span>" + esc(labelText(c.name)) + (c.pace ? "<small>Sonst " + euros(c.pace) + "</small>" : "") + "</span><b>" + fmt(c.amount) + "</b>",
     "row compareRow"
   );
   const budget = app.data.budgets?.[g.name];
@@ -9768,21 +10118,38 @@ function categoryDialog(index2) {
       trend.map((p) => ({
         value: p.total,
         label: shortPeriod(p.start),
-        detail: periodTitle(p.start) + ": " + fmt(p.total) + " · " + plural(p.entries.length, "Buchung", "Buchungen")
+        detail: periodTitle(p.start) + ": " + fmt(p.total) + (p.due ? " · davon " + fmt(p.due) + " noch erwartet" : " · " + plural(p.entries.length, "Buchung", "Buchungen"))
       })),
       euros
-    ) + (g.children.length ? "<div>" + g.children.map(part).join("") + "</div>" : "") + listButton(
+    ) + (g.children.length ? "<div>" + g.children.map(part).join("") + "</div>" : "") + (g.entries.length ? listButton(
       g.name,
       periodTitle(start),
       find(g.name),
       "Alle Buchungen anzeigen (" + g.entries.length + ")",
       "link"
-    ) + btn(
+    ) : "") + btn(
       "budget-" + esc(g.name),
       budget ? "Budget ändern (" + fmt(budget) + ")" : "Budget festlegen",
       "link"
     )
   );
+}
+function budgetsPage() {
+  const line = (b) => {
+    const left = b.limit - b.spent;
+    const state = left < 0 ? "over" : b.until ? "tight" : "";
+    return btn(
+      "budget-" + esc(b.name),
+      '<span class="flex"><span>' + dot2(b.name) + esc(labelText(b.name)) + "</span><b>" + (left < 0 ? fmt(-left) + " zu viel" : "Noch " + fmt(left)) + "</b></span>" + gauge(b.spent / b.limit, state) + "<small>" + euros(b.spent) + " von " + euros(b.limit) + (b.until ? " · reicht bei diesem Tempo bis " + date(b.until) : "") + "</small>",
+      "figureRow"
+    );
+  };
+  const list = budgetStatus(base());
+  return "<section>" + (list.map(line).join("") || "<p>Ein Budget ist eine Obergrenze für eine Kategorie. Piepen zeigt, wie viel davon noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>") + btn("newBudget", icon("plus") + "Budget festlegen", list.length ? "link" : "primary") + (list.length ? fold(
+    "budgets",
+    "Wie wird gerechnet?",
+    "<p>Unterkategorien zählen mit. Verträge, die noch abgebucht werden, sind schon abgezogen. Das Tempo schätzt Piepen ab dem fünften Tag aus deinen übrigen Ausgaben.</p>"
+  ) : "") + "</section>";
 }
 function budgetForm(name = "") {
   const budgets = app.data.budgets || {};
@@ -9810,7 +10177,7 @@ function budgetForm(name = "") {
     const chosen = $("#budgetCat").value;
     const past = chosen ? categoryTrend(base(), chosen, 0, 7).slice(0, -1) : [];
     const average = past.reduce((n, p) => n + p.total, 0) / past.length;
-    $("#budgetHint").innerHTML = average ? "Bisher gibst du hier im Schnitt " + fmt(Math.round(average)) + " aus. " : "";
+    $("#budgetHint").innerHTML = average ? "Bisher gibst du hier im Schnitt " + euros(average) + " aus. " : "";
     if (!average) return;
     const value = Math.ceil(average / 500) * 5;
     $("#budgetHint").insertAdjacentHTML(
@@ -9828,85 +10195,97 @@ function budgetForm(name = "") {
       save("Budget entfernt");
     };
 }
-function reserveSection() {
+function reservePage() {
   const fund = emergencyFund(base());
-  const full = fund.target > 0 && fund.saved >= fund.target;
-  const rest = !fund.target ? "Noch kein Monatseinkommen erkannt. Ordne deinem Gehaltseingang die Kategorie Gehalt zu." : !fund.accounts.length ? "Kein Sparkonto vorhanden. Wähle die Konten, auf denen dein Notgroschen liegt." : full ? "Ziel erreicht." : "Es fehlen noch " + fmt(fund.missing) + ". " + (fund.monthsLeft ? "Mit durchschnittlich " + fmt(fund.monthly) + " pro Monat ist er in etwa " + plural(fund.monthsLeft, "Monat", "Monaten") + " voll." : "");
-  return '<section id="reserve"><div class="flex"><h2>Notgroschen</h2>' + btn("reserve", "Konten wählen", "link") + '</div><div class="bigValue"><strong>' + (fund.target ? percent(fund.saved / fund.target) : "–") + "</strong><span>" + fmt(fund.saved) + " von " + (fund.target ? fmt(fund.target) : "–") + "</span></div>" + gauge(fund.share, full ? "full" : "") + "<p>" + rest + "</p>" + (fund.target ? '<p class="hint">Ziel: ' + reserveMonths + " × " + fmt(fund.income) + " übliches Monatseinkommen. " + (fund.accounts.length ? "Gezählt: " + fund.accounts.map((a) => esc(a.name)).join(", ") + "." : "") + "</p>" : "") + "</section>";
+  const { income, target, saved: saved2, missing, monthly, monthsLeft } = fund;
+  if (!target)
+    return "<section><p>Der Notgroschen richtet sich nach deinem Monatseinkommen. Noch ist keines erkannt. Ordne deinem Gehaltseingang die Kategorie Gehalt zu.</p></section>";
+  const text = missing ? "Es fehlen noch " + euros(missing) + "." + (monthsLeft ? " Üblicherweise kommen " + euros(monthly) + " im Monat dazu. So ist das Ziel in etwa " + plural(monthsLeft, "Monat", "Monaten") + " erreicht." : "") : "Ziel erreicht." + (saved2 > target ? " Du hast " + euros(saved2 - target) + " mehr." : "");
+  const line = (a) => '<div class="row">' + (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + "</span><b>" + fmt(a.balance || 0) + "</b></div>";
+  return '<section><div class="bigValue"><strong>' + euros(saved2) + "</strong><span>von " + euros(target) + "</span></div>" + gauge(fund.share, missing ? "" : "full") + "<p>" + text + "</p>" + fold(
+    "reserve",
+    "Wie wird das Ziel berechnet?",
+    "<p>" + reserveMonths + " × " + fmt(income) + " übliches Monatseinkommen sind " + fmt(income * reserveMonths) + ", aufgerundet auf " + euros(target) + ". Einmalige Einnahmen wie ein Bonus zählen nicht mit.</p>"
+  ) + '</section><section><div class="flex"><h2>' + (fund.selected ? "Gewählte Konten" : "Alle Konten zählen mit") + "</h2>" + btn("reserve", "Ändern", "link") + "</div>" + fund.accounts.map(line).join("") + (fund.selected ? "" : '<p class="hint">Auch das Geld für den laufenden Monat ist darin enthalten. Liegt dein Notgroschen auf einem eigenen Konto, wähle nur dieses aus.</p>') + "</section>";
 }
 function reserveForm() {
   const used = new Set(emergencyFund(base()).accounts.map((a) => a.id));
   modal(
     "Notgroschen",
     "<p>Welche Konten gehören zum Notgroschen?</p>" + app.data.accounts.map(
-      (a) => '<label class="check flex"><input type="checkbox" name="account-' + a.id + '"' + (used.has(a.id) ? " checked" : "") + ">" + esc(a.name) + " · " + fmt(a.balance) + "</label>"
+      (a) => '<label class="check accountCheck"><input type="checkbox" name="account-' + esc(a.id) + '"' + (used.has(a.id) ? " checked" : "") + "><span>" + esc(a.name) + "</span><b>" + fmt(a.balance || 0) + "</b></label>"
     ).join(""),
-    () => {
-      const accounts = app.data.accounts.map((a) => a.id).filter((id) => dialog.querySelector('[name="account-' + id + '"]').checked);
+    (values) => {
+      const accounts = app.data.accounts.map((a) => a.id).filter((id) => values["account-" + id]);
       if (!accounts.length) throw Error("Bitte wähle mindestens ein Konto.");
-      app.data.reserve = { ...app.data.reserve, accounts };
+      app.data.reserve = accounts.length < app.data.accounts.length ? { accounts } : {};
       return save("Notgroschen gespeichert");
     }
   );
 }
 function savingsPage() {
-  const { periods: periods2, rate, current, uneven } = savingsHistory(base());
-  const aside = (p) => p.aside > 0 ? " · davon " + fmt(p.aside) + " zurückgelegt" : "";
-  const known = periods2.filter((p) => p.rate !== null);
-  return reserveSection() + "<section><h2>Sparquote</h2>" + (rate === null ? "<p>Dafür braucht Piepen mindestens einen vollständigen Zeitraum mit Einnahmen.</p>" : '<div class="bigValue"><strong>' + percent(rate) + "</strong><span>deiner Einnahmen blieben im Schnitt übrig</span></div>" + columns(
-    known.map((p) => ({
-      value: Math.max(-1, p.rate) * 100,
+  const { periods: periods2, rate, uneven } = savingsHistory(base());
+  if (rate === null)
+    return "<section><p>Die Sparquote braucht mindestens einen vollständigen Zeitraum mit Einnahmen.</p></section>";
+  return '<section><div class="bigValue"><strong>' + percent(rate) + "</strong><span>der Einnahmen bleiben üblicherweise übrig</span></div>" + columns(
+    periods2.filter((p) => p.rate !== null).map((p) => ({
+      value: 100 * p.rate,
       label: shortPeriod(p.start),
-      detail: periodTitle(p.start) + ": " + percent(p.rate) + " · " + fmt(p.kept) + " von " + fmt(p.income) + aside(p)
+      detail: periodTitle(p.start) + ": " + percent(p.rate) + " · " + fmt(p.kept) + " von " + fmt(p.income)
     })),
     (v) => Math.round(v) + " %"
-  ) + (uneven ? unevenNote : "")) + "<p>Laufender Zeitraum seit " + date(current.start) + ": bisher " + fmt(current.kept) + " übrig" + aside(current) + '.</p><p class="hint">Sparpläne und Überweisungen auf Sparkonten gelten als gespart, nicht als ausgegeben.</p></section>';
+  ) + fold(
+    "savings",
+    "Wie wird gerechnet?",
+    "<p>Die Quote ist der Teil der Einnahmen, den du nicht ausgegeben hast. Sparpläne und Überweisungen auf eigene Konten gelten als gespart.</p><p>Oben steht der mittlere Wert aus " + plural(periods2.length, "Zeitraum", "Zeiträumen") + ". Ein einzelner großer Einkauf oder ein Bonus verschiebt ihn nicht.</p>" + (uneven ? unevenNote : "")
+  ) + "</section>";
 }
 function fixedPage() {
   const f = fixedCosts(base());
   const plan = (c) => "plan-" + app.active.findIndex((x) => x.id === c.id);
-  return '<section><h2>Laufende Verträge</h2><div class="bigValue"><strong>' + fmt(f.total) + "</strong><span>pro Monat · " + fmt(f.yearly) + " pro Jahr</span></div>" + (f.share === null ? "" : gauge(f.share) + "<p>" + percent(f.share) + " deines üblichen Monatseinkommens von " + fmt(f.income) + "</p>") + (f.savings ? "<p>Davon Sparpläne: " + fmt(f.savings) + "</p>" : "") + btn("goto-contracts", plural(f.count, "Vertrag", "Verträge") + " ansehen", "link") + "</section><section><h2>Verlauf</h2>" + (f.months.length > 1 ? columns(
+  const raised = (r) => btn(
+    plan(r.contract),
+    "<span>" + esc(shopTitle(r.contract)) + "<small>" + fmt(r.before) + " → " + fmt(r.after) + " seit " + date(r.since, { month: "short", year: "numeric" }) + "</small></span><b>" + euros(r.yearly) + '<em class="more">mehr im Jahr</em></b>',
+    "row compareRow"
+  );
+  return '<section><div class="bigValue"><strong>' + fmt(f.total) + "</strong><span>pro Monat für " + plural(f.count, "Vertrag", "Verträge") + "</span></div>" + (f.share === null ? "" : gauge(f.share) + "<p>" + percent(f.share) + " deines üblichen Einkommens" + (f.savings ? ", davon " + euros(f.savings) + " für Sparpläne" : "") + "</p>") + (f.months.length > 1 ? columns(
     f.months.map((m) => ({
       value: m.total,
-      label: short(m.start),
+      label: date(m.start, { month: "short" }).slice(0, 3),
       detail: date(m.start, { month: "long", year: "numeric" }) + ": " + fmt(m.total) + " pro Monat"
     })),
     euros
-  ) + '<p class="hint">Vierteljährliche und jährliche Zahlungen sind auf die Monate verteilt.</p>' : "<p>Der Verlauf erscheint, sobald mehrere Monate bekannt sind.</p>") + "</section><section><h2>Teurer geworden</h2>" + (f.raised.map(
-    (r) => btn(
-      plan(r.contract),
-      "<span>" + esc(shopTitle(r.contract)) + "<small>" + fmt(r.before) + " → " + fmt(r.after) + " seit " + date(r.since, { month: "short", year: "numeric" }) + "</small></span><b>" + fmt(r.yearly) + '<em class="more">mehr im Jahr</em></b>',
-      "row compareRow"
-    )
-  ).join("") || "<p>Keiner deiner Verträge ist in den letzten zwölf Monaten teurer geworden.</p>") + "</section>";
+  ) : "") + '<p class="hint">Im Jahr sind es ' + euros(f.yearly) + ". Vierteljährliche und jährliche Zahlungen sind auf die Monate verteilt.</p>" + btn("goto-contracts", "Verträge ansehen " + icon("right"), "link") + "</section><section><h2>Teurer geworden</h2>" + (f.raised.map(raised).join("") || "<p>In den letzten zwölf Monaten kein Vertrag.</p>") + "</section>";
 }
 function unusualPage() {
-  lists = [];
+  resetLists();
   const u = unusual(base());
-  const none = (text) => "<p>" + text + "</p>";
-  return '<p class="lead">Buchungen seit dem ' + date(u.from, { day: "numeric", month: "long" }) + ". Nichts davon muss falsch sein.</p><section><h2>Mögliche Doppelabbuchungen</h2>" + (u.doubled.map((pair) => '<div class="pairList">' + rows(pair) + "</div>").join("") || none("Keine gefunden.")) + (u.doubled.length ? '<p class="hint">Gleicher Betrag beim selben Empfänger innerhalb von drei Tagen.</p>' : "") + "</section><section><h2>Ungewöhnlich hoch</h2>" + (u.high.map(
-    (h) => rows([h.r]) + '<p class="hint">Üblich ' + (h.partner ? "bei diesem Händler" : "in dieser Kategorie") + ": etwa " + fmt(h.typical) + "</p>"
-  ).join("") || none("Keine gefunden.")) + "</section><section><h2>Neue Händler</h2>" + (!u.known ? none("Dafür braucht Piepen mindestens drei Monate an Buchungen.") : u.fresh.map(
-    (f) => listButton(
-      shopTitle(f.rows[0]),
-      "neu",
-      () => unusual(base()).fresh.find((x) => x.name === f.name)?.rows || [],
-      "<span>" + esc(shopTitle(f.rows[0])) + "<small>" + plural(f.rows.length, "Buchung", "Buchungen") + "</small></span><b>" + fmt(f.total) + "</b>",
-      "row compareRow"
-    )
-  ).join("") || none("Keine neuen Händler.")) + "</section>";
+  const fresh = (f) => listButton(
+    shopTitle(f.rows[0]),
+    "neu",
+    () => unusual(base()).fresh.find((x) => x.name === f.name)?.rows || [],
+    "<span>" + esc(shopTitle(f.rows[0])) + "<small>" + plural(f.rows.length, "Buchung", "Buchungen") + "</small></span><b>" + fmt(f.total) + "</b>",
+    "row compareRow"
+  );
+  const nothing = !u.doubled.length && !u.high.length;
+  return (nothing ? "<section><h2>Nichts Auffälliges</h2><p>Seit dem " + date(u.from, { day: "numeric", month: "long" }) + " gab es weder mögliche Doppelabbuchungen noch ungewöhnlich hohe Beträge.</p></section>" : "") + (u.doubled.length ? "<section><h2>Möglicherweise doppelt</h2><p>Gleicher Betrag beim selben Empfänger innerhalb von drei Tagen</p>" + u.doubled.map((pair) => '<div class="pairList">' + rows(pair) + "</div>").join("") + "</section>" : "") + (u.high.length ? "<section><h2>Ungewöhnlich hoch</h2>" + u.high.map(
+    (h) => rows([h.r]) + '<p class="hint">Sonst etwa ' + euros(h.typical) + (h.partner ? " bei diesem Händler" : " in dieser Kategorie") + "</p>"
+  ).join("") + "</section>" : "") + (u.fresh.length ? '<section class="folds">' + fold(
+    "fresh",
+    "Neue Händler",
+    u.fresh.map(fresh).join(""),
+    plural(u.fresh.length, "Händler", "Händler") + " ab 20 € zum ersten Mal dabei"
+  ) + "</section>" : "");
 }
 function yearPage() {
-  lists = [];
+  resetLists();
   const now = +app.today.slice(0, 4);
   const year2 = Math.min(now, app.year || now);
   const y = yearReview(base(), year2);
   const first = +base().history.all.slice(0, 4);
   const change = (value, previous) => {
     if (previous === null || !y.comparable) return "";
-    const d = value - previous;
-    if (Math.abs(d) < Math.max(500, previous * 0.03)) return "<em>wie im Vorjahr</em>";
-    return d > 0 ? '<em class="more">' + fmt(d) + " mehr</em>" : '<em class="less">' + fmt(-d) + " weniger</em>";
+    return difference({ delta: value - previous, usual: previous });
   };
   const fact = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
   const find = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
@@ -9918,281 +10297,29 @@ function yearPage() {
     "row compareRow"
   );
   const nothing = "<p>Keine Ausgaben in diesem Jahr.</p>";
-  return '<section><div class="flex calendarNav"><button type="button" data-act="year-' + (year2 - 1) + '" aria-label="Vorheriges Jahr"' + (year2 <= first ? " disabled" : "") + ">‹</button><b>" + year2 + '</b><button type="button" data-act="year-' + (year2 + 1) + '" aria-label="Nächstes Jahr"' + (year2 >= now ? " disabled" : "") + ">›</button></div>" + (y.from ? "<p>Buchungen erst ab dem " + date(y.from, { day: "numeric", month: "long", year: "numeric" }) + "</p>" : year2 === now ? "<p>Bis heute" + (y.comparable ? ", verglichen mit demselben Zeitraum im Vorjahr" : "") + "</p>" : "") + '<div class="yearFacts">' + fact("Einnahmen", fmt(y.income)) + fact("Ausgaben", fmt(y.spent)) + fact("Übrig", fmt(y.income - y.spent)) + fact("Sparpläne", fmt(y.saved)) + "</div><h3>Ausgaben je Monat</h3>" + (y.priciest ? columns(
-    y.months.map((m) => ({
+  const categories = y.categories.map(line("categories"));
+  const months = y.months.filter((m) => !y.from || m.end >= y.from);
+  return "<section>" + stepper(
+    year2,
+    ["year-" + (year2 - 1), "Vorheriges Jahr", year2 <= first],
+    ["year-" + (year2 + 1), "Nächstes Jahr", year2 >= now]
+  ) + (y.from ? "<p>Buchungen erst ab dem " + date(y.from, { day: "numeric", month: "long", year: "numeric" }) + "</p>" : y.comparable ? "<p>Verglichen mit " + (year2 === now ? "demselben Zeitraum im Vorjahr" : year2 - 1) + "</p>" : "") + '<div class="yearFacts">' + fact("Einnahmen", euros(y.income)) + fact("Ausgaben", euros(y.spent)) + fact("Gespart", euros(y.saved)) + fact("Übrig", euros(y.income - y.spent - y.saved)) + "</div>" + (y.priciest ? "<h3>Ausgaben je Monat</h3>" + columns(
+    months.map((m) => ({
       value: m.total,
-      label: short(m.start),
-      detail: date(m.start, { month: "long" }) + ": " + fmt(m.total)
+      label: date(m.start, { month: "short" }).slice(0, 3),
+      detail: date(m.start, { month: "long" }) + ": " + fmt(m.total) + (m === y.priciest ? " · teuerster Monat" : "")
     })),
     euros,
-    y.months.indexOf(y.priciest)
-  ) + "<p>Teuerster Monat: " + date(y.priciest.start, { month: "long" }) + " mit " + fmt(y.priciest.total) + "</p>" : nothing) + "</section><section><h2>Kategorien</h2>" + (y.categories.map(line("categories")).join("") || nothing) + "</section><section><h2>Größte Ausgaben</h2>" + (y.largest.length ? rows(y.largest) : nothing) + '<p class="hint">Ohne Verträge</p></section><section><h2>Hier hast du am meisten gelassen</h2>' + (y.merchants.map(line("merchants")).join("") || nothing) + '<p class="hint">Ohne Verträge</p></section>';
+    months.indexOf(y.priciest)
+  ) : "") + "</section><section><h2>Kategorien</h2>" + (categories.slice(0, 5).join("") || nothing) + (categories.length > 5 ? fold(
+    "yearCategories",
+    "Weitere Kategorien",
+    categories.slice(5).join(""),
+    String(categories.length - 5)
+  ) : "") + "</section>" + (y.largest.length ? "<section><h2>Größte Ausgaben</h2><p>Ohne Verträge</p>" + rows(y.largest) + "</section><section><h2>Hier hast du am meisten gelassen</h2><p>Ohne Verträge</p>" + y.merchants.map(line("merchants")).join("") + "</section>" : "");
 }
 function showYear(year2) {
   app.year = +year2;
-}
-function insightLinks() {
-  const b = base();
-  const fund = emergencyFund(b);
-  const { rate } = savingsHistory(b);
-  const comparison = categoryComparison(b);
-  const delta = comparison.groups.reduce((n, g) => n + g.delta, 0);
-  const budgets = budgetStatus(b);
-  const over = budgets.filter((x) => x.spent > x.limit).length;
-  const u = unusual(b);
-  const found = u.doubled.length + u.high.length;
-  const line = (page, symbol, title, text, value = "", extra = "") => btn(
-    "goto-" + page,
-    '<span class="badge">' + icon(symbol) + "</span><span>" + title + "<small>" + text + "</small>" + extra + "</span><b>" + value + icon("right") + "</b>",
-    "row"
-  );
-  return '<section class="compact insightLinks">' + line(
-    "savings",
-    "shield",
-    "Notgroschen",
-    fund.target ? fmt(fund.saved) + " von " + fmt(fund.target) : "Noch kein Einkommen erkannt",
-    fund.target ? percent(fund.saved / fund.target) : "",
-    fund.target ? gauge(fund.share, fund.share >= 1 ? "full" : "") : ""
-  ) + line(
-    "spending",
-    "sort",
-    "Ausgaben im Vergleich",
-    comparison.periods ? Math.abs(delta) < 500 ? "Bisher wie üblich" : "Bisher " + (delta > 0 ? "mehr" : "weniger") + " als sonst" : "Noch kein vollständiger Zeitraum",
-    comparison.periods && Math.abs(delta) >= 500 ? fmt(Math.abs(delta)) : ""
-  ) + line(
-    "spending",
-    "tag",
-    "Budgets",
-    !budgets.length ? "Noch keins festgelegt" : over ? over + " von " + budgets.length + " überschritten" : "Alle eingehalten",
-    budgets.length || ""
-  ) + line("savings", "in", "Sparquote", "Durchschnitt", rate === null ? "–" : percent(rate)) + line("fixed", "repeat", "Fixkosten", "Pro Monat", fmt(fixedCosts(b).total)) + line(
-    "unusual",
-    "eye",
-    "Auffälligkeiten",
-    found ? "In den letzten 30 Tagen" : "Nichts gefunden",
-    found || ""
-  ) + line("year", "calendar", "Jahresrückblick", app.today.slice(0, 4)) + "</section>";
-}
-
-// web/ui/analysis.mjs
-function overview() {
-  const kinds2 = new Set(app.data.accounts.map(kindKey));
-  const groups = Object.entries(byKind).map(([id, title]) => {
-    const list = app.data.accounts.filter((a) => kindKey(a) === id);
-    if (!list.length) return "";
-    const line = (key2, name, balance, symbol, item) => btn(
-      "ledger-" + key2,
-      (item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>") + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
-      "row"
-    );
-    return '<details class="accounts" open><summary>' + title + icon("down") + "</summary><section>" + (list.length > 1 ? line(
-      id,
-      id === "@saving" ? "Alle Sparkonten" : "Alle täglichen Konten",
-      list.reduce((v, a) => v + a.balance, 0),
-      "list"
-    ) : "") + list.map((a) => line(a.id, a.name, a.balance, "accounts", a)).join("") + "</section></details>";
-  }).join("");
-  return summary() + '<div class="homeGrid"><div>' + groups + (kinds2.size > 1 ? '<section class="totals">' + btn(
-    "goto-transactions",
-    "Gesamtsumme<b>" + fmt(app.data.balance) + "</b>" + icon("right"),
-    "row"
-  ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-accounts", "Konten verwalten", "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + "Konto hinzufügen", "link") : "") + "</div></div><div>" + panel("Letzte Buchungen", "transactions", rows(app.data.rows.slice(0, 5))) + panel(
-    "Anstehende Zahlungen",
-    "calendar",
-    paymentRows(
-      scheduledPayments(app.data, app.today, day(app.today, 90), app.active).filter((c) => !c.excluded && c.amount < 0).slice(0, 5)
-    ) || "<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>"
-  ) + "</div></div>";
-}
-function statistic() {
-  const s = app.data, current = app.monthOffset === 0;
-  const { now, at: period, salary: salaryPeriods } = periodFinder(s, app.today);
-  const v = current ? now : null;
-  const { start, end } = period(app.monthOffset);
-  const posted = s.rows.filter(
-    (r) => budgetDate(r) >= start && budgetDate(r) <= end && budgetDate(r) <= app.today
-  );
-  const history2 = Array.from({ length: 6 }, (_, i) => {
-    const { start: from, end: to } = period(app.monthOffset + i - 5);
-    const d = day(from, 14);
-    const items = s.rows.filter(
-      (r) => !r.transfer && budgetDate(r) >= from && budgetDate(r) <= to && budgetDate(r) <= app.today
-    );
-    const n = sum(items);
-    return '<button data-act="historyMonth-' + (5 - i) + '" class="' + (n < 0 ? "negative" : "green") + '"><small>' + date(d, { month: "short" }) + "</small><b>" + (items.length ? fmt(n) : "–") + "</b></button>";
-  }).join("");
-  const nav = '<div class="flex calendarNav">' + btn("older", "‹") + "<b>" + periodTitle(start) + '</b><button data-act="newer" ' + (current ? "disabled" : "") + ">›</button></div>";
-  const pastHolds = current ? [] : pendingRows(s, app.today).filter(
-    (r) => (r.purchaseDate || r.reservedOn) && budgetDate(r) >= start && budgetDate(r) <= end
-  );
-  const groups = statementGroups(s, app.active, posted, v?.expected || pastHolds, v?.excluded || []);
-  const income = sum(groups[0].booked) + sum(groups[0].expected) + sum(groups[0].pending);
-  const spent = groups.slice(1, 4).reduce((n, g) => n - sum(g.booked) - sum(g.expected) - sum(g.pending), 0);
-  const bar = (label, n, cl) => '<div class="bar ' + cl + '"><i style="width:' + (app.hidden ? 100 : 100 * n / Math.max(1, income, spent)) + '%"></i>' + label + "<b>" + fmt(n) + "</b></div>";
-  const section = (label, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
-  const detail = groups.map(({ name, booked, pending, expected }, i) => {
-    const count = booked.length + pending.length + expected.length;
-    const label = i === 4 ? count + " ausgeschlossen" : fmt(sum(booked) + sum(pending) + sum(expected));
-    const title = "<span>" + name + "</span><b>" + label + "</b>";
-    if (!count) return '<div class="periodEmpty">' + title + "</div>";
-    return '<details class="periodBreakdown"><summary>' + title + icon("down") + "</summary>" + section(i === 4 ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + section("Vorgemerkt", pending, true) + section(i === 4 ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
-  }).join("");
-  return (current && !v ? summary(true) : "") + "<section>" + nav + "<p>" + date(start) + " – " + date(end) + (v && !v.days ? " · Gehalt ausstehend" : "") + "</p>" + bar("Einnahmen", income, "green") + bar("Ausgaben", spent, "negative") + '<div class="flex net">' + (v ? "Frei verfügbar" : pastHolds.length ? "Saldo inkl. Vormerkungen" : "Gebuchter Saldo") + '<strong class="' + (income < spent ? "negative" : "green") + '">' + fmt(income - spent) + "</strong></div>" + (v?.days ? "<p>Ø " + fmt(Math.round(v.free / v.days)) + " pro Tag · " + v.days + " Tage einschließlich heute</p>" : "") + (v ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + "</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je " + (salaryPeriods ? "Gehaltszeitraum" : "Kalendermonat") + ' ohne Umbuchungen</p><div class="monthTrail">' + history2 + "</div></section>";
-}
-function projection() {
-  const data = projected(app.data, app.scope);
-  if (data === app.data) app.scope = "";
-  const result = forecast(data, app.today, app.horizon, app.mode, paymentStart(app.data, app.today));
-  const { points, days, spread } = result;
-  const { low, first } = coverage(data.balance, points);
-  const label = first ? first.date ? "Unter null ab " + date(first.date) : "Heute unter null" : "Durchgehend gedeckt";
-  const salary = points.find((p) => p.events.some((e) => e.salary));
-  const scenarios = Object.entries({ fixed: "Fixkosten", real: "Realistisch", safe: "Vorsichtig" }).map(
-    ([v, name]) => '<button type="button" aria-pressed="' + (v === app.mode) + '" data-act="mode-' + v + '">' + name + "</button>"
-  ).join("");
-  const explanation = app.mode === "fixed" ? "Regelmäßige Zahlungen und Vormerkungen." : (app.mode === "safe" ? "Geschätzte Ausgaben um " + Math.round(spread * 100) + " % erhöht. " : "") + "Die Schattierung zeigt die Spanne bei ±" + Math.round(spread * 100) + " % Alltagskosten. Sie ist eine Orientierung, kein Konfidenzintervall. " + days + " Tage Datenbasis.";
-  const start = app.calendarPage * 7, week = points.slice(start, start + 7);
-  const calendar = week.map(
-    (p) => '<details class="dayrow" ' + (p.events.length ? "open" : "") + "><summary><span>" + date(p.date, { weekday: "short", day: "numeric", month: "short" }) + (p.events.some((e) => e.salary) ? " · Gehalt" : "") + "</span><b>" + fmt(p.balance) + "</b></summary>" + dayItems(p) + "</details>"
-  ).join("");
-  const controls = '<div class="flex calendarNav"><button data-act="prevWeek" aria-label="Vorherige Woche" ' + (!start ? "disabled" : "") + ">‹</button><b>" + date(week[0].date) + " – " + date(week.at(-1).date) + '</b><button data-act="nextWeek" aria-label="Nächste Woche" ' + (start + 7 >= app.horizon ? "disabled" : "") + ">›</button></div>";
-  return '<section><div class="flex search">' + pick("scope", { "": "Gesamtvermögen", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + '</div><div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.events.find((e) => e.salary).date) + "</span>" : "") + "</div>" + chart(app.horizon, true, data, result) + '<div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div><p>Startsaldo " + fmt(data.balance) + " · Alltag insgesamt " + fmt(Math.abs(points.reduce((v, p) => v + p.variable, 0))) + ". " + explanation + (data.accounts.some(
-    (a) => a.pending?.length && ["ITAV", "CLAV", "XPCD"].includes(a.balanceType)
-  ) ? " Bei verfügbarem oder erwartetem Kontostand geht die Prognose davon aus, dass Vormerkungen bereits enthalten sind." : "") + " Interne Umbuchungen sind nicht eingeplant.</p></section>" + (points[0].events.some((r) => r.date <= app.today) ? "<p>Der erste Prognosetag enthält auch überfällige und heute fällige Zahlungen.</p>" : "") + "<section><h2>Zahlungskalender</h2><p>Tippe auf einen Tag für die Einzelposten. Rechts steht der erwartete Tagesendsaldo.</p>" + controls + calendar + "</section><section><h2>Regelmäßige Buchungen</h2>" + (paymentRows(points.flatMap((p) => p.events)) || "<p>Keine Termine.</p>") + "</section>" + (!app.scope ? reviewPanel() : "");
-}
-function savedAccuracy() {
-  const comparisons = accuracy(app.data, app.today);
-  if (!comparisons.length)
-    return "<p>Sobald eine gespeicherte Prognose für heute vorliegt, siehst du hier den Vergleich.</p>";
-  return "<h3>Gespeicherte Prognosen · Realistisch</h3><p>Aktueller Saldo " + fmt(app.data.balance) + " · Differenz gegenüber der damaligen Schätzung</p>" + comparisons.map(
-    (a) => '<div class="dayitem"><span>Vor ' + a.n + (a.n === 1 ? " Tag" : " Tagen") + " · " + fmt(a.estimate) + "</span><b>" + (app.hidden ? fmt(0) : signed(a.error)) + "</b></div>"
-  ).join("");
-}
-function reviewPanel() {
-  const { count, open, comparison: c } = review(app.data, app.today);
-  const unknown = open.sort((a, b) => a.amount - b.amount);
-  const audit = c ? "<h3>Rückrechnung · 30 Tage</h3><p>Vor 30 Tagen hätte Piepen mit " + fmt(c.estimate) + " gerechnet. Tatsächlich sind es " + fmt(app.data.balance) + ". Abweichung: " + fmt(Math.abs(app.data.balance - c.estimate)) + " " + (app.data.balance === c.estimate ? "" : app.data.balance > c.estimate ? "mehr" : "weniger") + ".</p><p>" + (c.due ? c.hits + " von " + c.due + " erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht." + (c.hits ? " Mittlere absolute Abweichung pro Treffer " + fmt(Math.round(c.amountError / c.hits)) + "." : "") : "Keine abschließend prüfbaren regelmäßigen Zahlungen.") + "</p><p>Rückrechnung mit heutigen Regeln, " + c.days + " Tagen Vorgeschichte und dem aus den Umsätzen rekonstruierten Startsaldo. Die letzten vier Tage bleiben beim Terminvergleich offen. Fehlende Umsätze können das Ergebnis verzerren.</p>" : "<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>";
-  return '<section class="review"><div class="flex"><h2>Prognosevergleich</h2>' + btn("goto-contracts", "Verträge prüfen " + icon("right"), "link") + "</div><p>" + (count ? count - open.length + " von " + count + " Ausgaben der letzten 30 Tage haben eine konkrete Kategorie." : "Keine Ausgaben in diesem Zeitraum.") + "</p>" + (unknown.length ? "<h3>Sonstiges · " + fmt(-sum(open)) + "</h3><p>Wähle eine Buchung aus, um die Kategorie zu ändern. Die höchsten Beträge stehen oben.</p>" + rows(unknown) : "") + savedAccuracy() + audit + "</section>";
-}
-function analysisTabs() {
-  return '<div class="segments" role="group" aria-label="Bereiche der Analysen">' + Object.entries({
-    analysis: "Überblick",
-    spending: "Ausgaben",
-    savings: "Sparen",
-    statistics: "Statistik",
-    forecast: "Prognose"
-  }).map(
-    ([page, title]) => '<button type="button" data-act="goto-' + page + '"' + (page === app.page ? ' aria-current="page"' : "") + ">" + title + "</button>"
-  ).join("") + "</div>";
-}
-function summary(expanded = false) {
-  const v = available(app.data, app.today);
-  const until = app.data.availableUntil === "month" ? "Monatsende" : "Gehalt";
-  const title = "Verfügbar bis " + (until === "Gehalt" ? "zum Gehalt" : "Monatsende");
-  const missing = "Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.";
-  const remaining = !v ? "Zeitraum wählen" : !v.days ? "Gehalt ausstehend" : v.days + " " + (v.days === 1 ? "Tag" : "Tage");
-  const content = '<span class="flex"><b>' + title + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v)) + '%"></i></span>' : "<small>" + missing + "</small>");
-  if (!expanded) return btn("goto-statistics", content, "summaryCard");
-  return "<section><h2>" + title + "</h2><p>" + missing + "</p>" + btn("settings", "Zeitraum ändern", "link") + "</section>";
-}
-
-// web/ui/render.mjs
-var pages = {
-  overview: "Übersicht",
-  transactions: "Buchungen",
-  contracts: "Verträge",
-  forecast: "Prognose",
-  accounts: "Konten",
-  analysis: "Analysen",
-  statistics: "Statistik",
-  calendar: "Kalender",
-  review: "Prüfen",
-  spending: "Ausgaben",
-  savings: "Sparen",
-  fixed: "Fixkosten",
-  unusual: "Auffälligkeiten",
-  year: "Jahresrückblick"
-};
-var formerPages = Object.fromEntries([
-  ...Object.entries(pages).map(([id, title]) => [title.toLowerCase(), id]),
-  ["uebersicht", "overview"],
-  ["vertraege", "contracts"],
-  ["pruefen", "review"]
-]);
-var tabs = ["overview", "transactions", "contracts", "analysis"];
-var analyses = ["analysis", "spending", "savings", "statistics", "forecast"];
-var parents = {
-  accounts: "overview",
-  calendar: "contracts",
-  review: "contracts",
-  fixed: "analysis",
-  unusual: "analysis",
-  year: "analysis"
-};
-var insightPages = {
-  spending: spendingPage,
-  savings: savingsPage,
-  fixed: fixedPage,
-  unusual: unusualPage,
-  year: yearPage
-};
-function currentPage() {
-  const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase();
-  if (Object.hasOwn(pages, hash)) return hash;
-  const id = formerPages[hash];
-  if (id) history.replaceState(null, "", "#" + id);
-  return id || "overview";
-}
-function render(motion = "") {
-  withGroupCache(() => renderPage(motion));
-}
-function renderPage(motion) {
-  if (app.locked) return;
-  const previous = app.page;
-  app.today = localDay();
-  prepare(app.data);
-  app.page = currentPage();
-  app.data.rows.sort((a, b) => b.date.localeCompare(a.date));
-  app.active = paymentContracts(app.data, app.today);
-  if (app.page !== "accounts") app.arrangeAccounts = false;
-  if (previous !== app.page) motion = "page";
-  if (app.page !== "transactions" && app.expenseSelection) clearFilters();
-  $("main").dataset.motion = motion;
-  $("nav").classList.toggle("arriving", motion === "page");
-  const parent = parents[app.page];
-  const section = analyses.includes(app.page) ? "analysis" : app.page;
-  const selected = parent || section;
-  $("nav").innerHTML = tabs.map((t) => btn("goto-" + t, icon(t) + pages[t], selected === t ? "selected" : "")).join("");
-  $("nav .selected")?.setAttribute("aria-current", "page");
-  $("aside").innerHTML = (app.demo ? btn("settings", "Demo", "demo") : "") + quick(
-    "eye",
-    app.hidden ? "Beträge anzeigen" : "Beträge ausblenden",
-    app.hidden ? "eyeOff" : "eye"
-  ) + quick("settings", "Einstellungen", "settings");
-  let body = "";
-  if (app.page === "overview") {
-    body = overview();
-  } else if (app.page === "statistics") {
-    body = analysisTabs() + statistic();
-  } else if (app.page === "analysis") {
-    body = analysisTabs() + '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo</div><div class="amount">' + fmt(app.data.balance) + "</div></div>" + pick("span", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.span) + '</div><div class="keys">Verlauf <span></span> Prognose</div>' + chart(app.span) + stats(app.span) + "</section>" + donut() + "</div>" + insightLinks() + '<section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' + btn("review", "30 Tage prüfen " + icon("right"), "link") + "</div></section>";
-  } else if (app.page === "transactions") {
-    const active = [app.accountFilter, app.filter].filter(Boolean).length;
-    const open = app.filtersOpen ?? active > 0;
-    body = (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search ledgerTools"><input type="search" id="query" aria-label="Buchungen nach Name, Verwendungszweck, Betrag oder Datum suchen" placeholder="Name, Betrag, Datum …" value="' + esc(app.query) + '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' + open + '">' + icon("sort") + "Filter" + (active ? " (" + active + ")" : "") + '</button><div id="filters" class="filters' + (open ? " open" : "") + '">' + pick(
-      "accountFilter",
-      { "": "Alle Konten", ...byKind, ...options(app.data.accounts) },
-      app.accountFilter
-    ) + categoryField("filter", app.filter, "Alle Kategorien", { transfer: true, filter: true }) + '</div></div><div id="results">' + filtered() + "</div></section>";
-  } else if (["contracts", "calendar", "review"].includes(app.page)) {
-    body = contractPanel();
-  } else if (insightPages[app.page]) {
-    body = (parent ? "" : analysisTabs()) + '<div class="insights">' + insightPages[app.page]() + "</div>";
-  } else if (app.page === "accounts") body = accountsPage();
-  else body = analysisTabs() + projection();
-  $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, "Zurück zu " + pages[parent], "back") : "") + "<h1>" + pages[section] + '</h1><div class="muted">' + date(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (app.page === "contracts" ? btn("newPlan", icon("plus") + "Vertrag hinzufügen", "primary") : syncAction()) + "</div></div>" + (app.data.accounts.some((a) => a.balanceAt === null) ? '<p role="status">Für mindestens ein Konto fehlt der Saldo. Summen und Prognosen sind unvollständig.</p>' : "") + body;
-  const g = $(".graph");
-  if (g) bindChart(g);
 }
 
 // web/ui/sync.mjs
@@ -10354,8 +10481,11 @@ function lockApp() {
   app.active = [];
   window.graph = [];
   clearFilters();
-  app.expenseList = [];
-  app.scope = "";
+  app.comparison = [];
+  app.monthOffset = app.year = 0;
+  app.origin = app.scope = "";
+  app.folds.clear();
+  resetLists();
   dialog.close();
   dialog.innerHTML = "";
   $("nav").innerHTML = "";
@@ -10826,9 +10956,9 @@ function bankSettings() {
     if (!history2?.checked) return "";
     const when = medium(history2.checked.slice(0, 10));
     if (!history2.delivered) return "Beim letzten Nachladen am " + when + " kamen keine Buchungen.";
-    const short2 = history2.delivered >= day(history2.checked.slice(0, 10), -95);
+    const short = history2.delivered >= day(history2.checked.slice(0, 10), -95);
     if (stored && stored < day(history2.delivered, -7))
-      return "Beim letzten Nachladen am " + when + " gab die Bank nur Umsätze ab " + medium(history2.delivered) + " heraus, also weniger als schon gespeichert." + (short2 ? " Viele Banken liefern ältere Umsätze nur kurz nach einer neuen Freigabe. Verbinde die Bank dazu neu und lade direkt danach nach." : "");
+      return "Beim letzten Nachladen am " + when + " gab die Bank nur Umsätze ab " + medium(history2.delivered) + " heraus, also weniger als schon gespeichert." + (short ? " Viele Banken liefern ältere Umsätze nur kurz nach einer neuen Freigabe. Verbinde die Bank dazu neu und lade direkt danach nach." : "");
     if (history2.requested && history2.delivered > day(history2.requested, 7))
       return "Beim letzten Nachladen am " + when + " war ab " + medium(history2.requested) + " angefragt, die Bank lieferte aber erst ab " + medium(history2.delivered) + ".";
     return history2.requested ? "Beim letzten Nachladen am " + when + " lieferte die Bank den ganzen angefragten Zeitraum." : "Beim letzten Nachladen am " + when + " lieferte die Bank Umsätze ab " + medium(history2.delivered) + ".";
@@ -10900,22 +11030,22 @@ applyTheme();
 // web/ui/settings.mjs
 function modelSettings(message = "") {
   const enabled = app.data.mlEnabled !== false;
-  const live = trainingStats(app.data), stats2 = app.data.mlStats || {}, evaluation = stats2.validation;
+  const live = trainingStats(app.data), stats = app.data.mlStats || {}, evaluation = stats.validation;
   const count = app.data.rows.filter((r) => needsReview(r, app.data)).length;
   const classified = app.data.rows.filter((r) => categoryInfo(r, app.data).model).length;
   const metric = (label, value) => '<div class="flex periodLine"><span>' + label + "</span><b>" + esc(value) + "</b></div>";
   const ready = live.categories >= 2 && live.merchants >= 6;
-  const status = !enabled ? "Deaktiviert" : app.trainingStatus === "running" ? "Training läuft …" : app.trainingStatus === "failed" ? "Training fehlgeschlagen" : stats2.ready ? "Aktiv" : ready ? "Bereit zum Trainieren" : "Lernphase";
+  const status = !enabled ? "Deaktiviert" : app.trainingStatus === "running" ? "Training läuft …" : app.trainingStatus === "failed" ? "Training fehlgeschlagen" : stats.ready ? "Aktiv" : ready ? "Bereit zum Trainieren" : "Lernphase";
   const check = evaluation ? Math.round(100 * evaluation.hits / evaluation.total) + " %" : "Noch keine Messung";
   const explanation = evaluation ? evaluation.hits + " von " + evaluation.total + " Buchungen bei " + evaluation.merchants + " zurückgehaltenen Händlern richtig erkannt. Die Testhändler waren beim Training für diese Messung ausgeschlossen." : "Die Messung braucht Händler, die beim Testtraining nicht vorkommen.";
-  const training = stats2.trainedAt ? new Date(stats2.trainedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "Noch nie";
+  const training = stats.trainedAt ? new Date(stats.trainedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "Noch nie";
   modal(
     "Automatische Zuordnung",
     backToSettings() + '<label class="check"><input type="checkbox" id="enableModel" ' + (enabled ? "checked" : "") + '>Lokales Modell verwenden</label><div class="modelStats">' + metric("Status", status) + (enabled ? metric("Vom Modell zugeordnet", classified) + metric("Trefferquote bei neuen Händlern", check) : "") + "</div>" + (enabled ? (!ready ? "<p>Für den Start brauchst du mindestens sechs verschiedene Händler und zwei Kategorien. Öffne eine Buchung und bestätige oder ändere ihre Kategorie.</p>" : "") + '<p id="trainingMessage" aria-live="polite">' + esc(message) + "</p>" + (count ? btn(
       "reviewModel",
       count + (count === 1 ? " Buchung prüfen" : " Buchungen prüfen"),
       "primary"
-    ) : "<small>Keine offenen Buchungen zur Prüfung.</small>") + (!app.managed || !app.demo ? btn("trainModel", "Jetzt trainieren") : "") + "<details><summary>Trainingsdetails</summary>" + metric("Verfügbare Beispiele", live.count) + metric("Verschiedene Händler", live.merchants || 0) + metric("Kategorien", live.categories || 0) + metric("Trainingsbuchungen", stats2.ready ? stats2.count : 0) + metric("Letztes Training", training) + metric("Neue Korrekturen", stats2.pending || 0) + "<p>" + explanation + "</p></details><details><summary>Wie lernt Piepen?</summary><p>Bestätigte Kategorien und deine Händlerregeln liefern die Beispiele. Eigene Vorhersagen lernt das Modell erst nach Bestätigung. Ab einem Modellwert von " + Math.round(modelThreshold * 100) + " % übernimmt Piepen den Vorschlag. Der Wert ist keine garantierte Trefferquote.</p><p>Das Training läuft nach Bankimporten, nach " + correctionLimit + " Korrekturen und täglich " + (app.managed ? "auf deinem Server" : "bei geöffneter App") + ". Piepen nutzt bis zu 4.000 Beispiele, höchstens acht pro Händler. Keine Daten gehen an externe KI-Dienste.</p></details>" : "<p>Deine Regeln und manuellen Kategorien bleiben erhalten.</p>")
+    ) : "<small>Keine offenen Buchungen zur Prüfung.</small>") + (!app.managed || !app.demo ? btn("trainModel", "Jetzt trainieren") : "") + "<details><summary>Trainingsdetails</summary>" + metric("Verfügbare Beispiele", live.count) + metric("Verschiedene Händler", live.merchants || 0) + metric("Kategorien", live.categories || 0) + metric("Trainingsbuchungen", stats.ready ? stats.count : 0) + metric("Letztes Training", training) + metric("Neue Korrekturen", stats.pending || 0) + "<p>" + explanation + "</p></details><details><summary>Wie lernt Piepen?</summary><p>Bestätigte Kategorien und deine Händlerregeln liefern die Beispiele. Eigene Vorhersagen lernt das Modell erst nach Bestätigung. Ab einem Modellwert von " + Math.round(modelThreshold * 100) + " % übernimmt Piepen den Vorschlag. Der Wert ist keine garantierte Trefferquote.</p><p>Das Training läuft nach Bankimporten, nach " + correctionLimit + " Korrekturen und täglich " + (app.managed ? "auf deinem Server" : "bei geöffneter App") + ". Piepen nutzt bis zu 4.000 Beispiele, höchstens acht pro Händler. Keine Daten gehen an externe KI-Dienste.</p></details>" : "<p>Deine Regeln und manuellen Kategorien bleiben erhalten.</p>")
   );
   if ($("#trainingMessage") && !message) $("#trainingMessage").hidden = true;
 }
@@ -11175,12 +11305,6 @@ function showTransactions() {
   location.hash = "transactions";
   window.scrollTo(0, 0);
 }
-function openReview() {
-  app.scope = "";
-  app.mode = "real";
-  location.hash = "forecast";
-  setTimeout(() => $(".review")?.scrollIntoView(), 0);
-}
 function openModelReview() {
   dialog.close();
   clearFilters();
@@ -11189,9 +11313,10 @@ function openModelReview() {
   showTransactions();
 }
 function openPage(name) {
-  if (name === "statistics" || name === "spending" && !app.expenseSelection) {
-    app.monthOffset = 0;
-  } else if (name === "forecast") {
+  const returning = Object.hasOwn(evaluations, app.page) || app.expenseSelection;
+  if (!returning || name === app.page) app.monthOffset = 0;
+  if (!app.expenseSelection) {
+    app.year = 0;
     app.scope = "";
     app.mode = "real";
     app.calendarPage = 0;
@@ -11331,7 +11456,6 @@ var actions = {
   newlabel: () => labelForm(),
   dataPrefs: () => dataSettings(),
   notifications: () => notificationSettings(),
-  review: openReview,
   connect: () => connect(),
   lock: signOut,
   lockAll: signOutEverywhere,
@@ -11385,7 +11509,6 @@ var actionsWithArgument = {
   historyMonth(index2) {
     changeMonth(-Number(index2));
   },
-  expense: (index2) => openExpenses(+index2),
   mode(name) {
     app.mode = name;
     render("plot");
@@ -11457,8 +11580,6 @@ document.onchange = ({ target: t }) => {
   else if (t.id === "contractFilter") app.contractFilter = t.value;
   else if (t.id === "scope") app.scope = t.value;
   else if (t.id === "accountFilter") app.accountFilter = t.value;
-  else if (t.id === "span") app.span = +t.value;
-  else if (t.id === "period") app.period = +t.value;
   else if (t.id === "horizon") {
     app.horizon = +t.value;
     app.calendarPage = 0;
@@ -11466,8 +11587,9 @@ document.onchange = ({ target: t }) => {
     app.filter = t.value;
     app.expenseSelection = "";
   } else return;
-  render(t.id === "period" ? "ring" : ["span", "scope", "horizon"].includes(t.id) ? "plot" : "");
+  render(["scope", "horizon"].includes(t.id) ? "plot" : "");
 };
+document.addEventListener("toggle", rememberFold, true);
 document.oninput = ({ target: t }) => {
   if (t.id === "query") {
     app.query = t.value;
