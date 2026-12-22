@@ -2008,7 +2008,7 @@ form:has(.txSummary) {
   font-size: 14px;
   margin: -4px 0 0;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -8317,7 +8317,8 @@ function paymentPurpose(note) {
   return purpose2 ? '<div class="txPurpose"><small>Verwendungszweck</small>' + esc(purpose2) + "</div>" : "";
 }
 function shortPurpose(note) {
-  const words2 = (purposeText(note) || "").split(/\s+/).filter((word) => !/\d{4}/.test(word) && /\p{L}{2}/u.test(word));
+  const words2 = (purposeText(note) || "").split(/\s+/).filter(Boolean);
+  while (words2.length && /\d/.test(words2[0])) words2.shift();
   return words2.length ? '<p class="txPurpose txShort">„' + esc(words2.join(" ")) + "“</p>" : "";
 }
 var extraDates = (r) => r.pending || r.purchaseDate || r.reservedOn ? paymentDates(r) : "";

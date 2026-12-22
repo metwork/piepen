@@ -292,11 +292,11 @@ function paymentPurpose(note) {
     : ''
 }
 
-// The readable words of the purpose, without reference numbers; the full text stays in the bank data.
+// The purpose without the reference number some banks put in front, such as
+// "1234567890123/PP.1234.PP/."; dates, invoice and customer numbers after the text stay.
 function shortPurpose(note) {
-  const words = (purposeText(note) || '')
-    .split(/\s+/)
-    .filter((word) => !/\d{4}/.test(word) && /\p{L}{2}/u.test(word))
+  const words = (purposeText(note) || '').split(/\s+/).filter(Boolean)
+  while (words.length && /\d/.test(words[0])) words.shift()
   return words.length ? '<p class="txPurpose txShort">„' + esc(words.join(' ')) + '“</p>' : ''
 }
 // The booking date already stands in the header; other dates only show when they add something.

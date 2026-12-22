@@ -351,14 +351,14 @@ test(
         const result = await page(`
         const { app } = await import('/ui/state.mjs')
         const { edit } = await import('/ui/transactions.mjs')
-        const i = app.data.rows.push({name:'Test Cafe',date:app.today,account:app.data.accounts[0].id,amount:-1640,note:'mandatereference:,creditorid:,remittanceinformation:1234567890123/PP.1234.PP/. Kauf <Test>'})-1
+        const i = app.data.rows.push({name:'Test Cafe',date:app.today,account:app.data.accounts[0].id,amount:-1640,note:'mandatereference:,creditorid:,remittanceinformation:1234567890123/PP.1234.PP/. Kauf <Test> RG100200/01.12.2026'})-1
         edit(i)
         const bars = document.querySelector('.txBars')
         const purpose = document.querySelector('.txSummary + .txShort')
         const folded = !document.querySelector('.txContractBox').open && !document.querySelector('.txMore').open && document.querySelector('.txMemo').hidden
         document.querySelector('[data-act=addMemo]').click()
         const memo = !document.querySelector('.txMemo').hidden && !document.querySelector('[data-act=addMemo]')
-        const ok = folded && memo && purpose.nextElementSibling.matches('.txCategory') && purpose.textContent === '„Kauf <Test>“' && document.querySelector('.txBank:not(.txMore) dd:last-of-type').textContent.includes('1234567890123')
+        const ok = folded && memo && purpose.nextElementSibling.matches('.txCategory') && purpose.textContent === '„Kauf <Test> RG100200/01.12.2026“' && document.querySelector('.txBank:not(.txMore) dd:last-of-type').textContent.includes('1234567890123')
         const labels = Array.from(bars.querySelectorAll(':scope > div > span'), s=>s.textContent)
         bars.closest('dialog').close()
         app.hidden = true
