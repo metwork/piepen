@@ -22,10 +22,19 @@ test('Bank names find their own icon before broader patterns', () => {
     ['Deutsche Kreditbank', 'dkb'],
     ['easybank', 'barclays'],
     ['Revolut', 'revolut'],
+    ['Edekabank', 'vr'],
+    ['Genossenschaftsbank München', 'vr'],
+    ['Spar- und Kreditbank Hammah', 'vr'],
+    ['VR-MainBank', 'vr'],
+    ['VSK Goch-Kevelaer-Weeze', 'sparkasse'],
+    ['Bremer LB', 'nord-lb'],
+    ['DAB BNP Paribas', 'dab'],
+    ['Fürst Fugger Privatbank', 'fugger-bank'],
   ])
     assert.equal(bankSlug(name), slug, name)
   assert.equal(bankSlug('Ingolstädter Bank'), undefined)
   assert.equal(bankSlug('Unbekannte Bank'), undefined)
+  assert.equal(bankSlug('DZ BANK'), undefined)
 })
 test('Every shipped icon belongs to a listed bank and exists', () => {
   assert.equal(new Set(banks.map((b) => b.slug)).size, banks.length)

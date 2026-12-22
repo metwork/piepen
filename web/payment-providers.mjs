@@ -51,5 +51,25 @@ export const providers = [
   { slug: 'payu', name: 'PayU', site: 'corporate.payu.com', match: /\bpayu\b/i },
   { slug: 'paysafe', name: 'Paysafecard', site: 'www.paysafecard.com/de', match: /paysafe/i },
   { slug: 'skrill', name: 'Skrill', site: 'www.skrill.com', match: /\bskrill\b/i },
+  { slug: 'riverty', name: 'Riverty', site: 'www.riverty.com/de-de/', match: /riverty|afterpay/i },
+  { slug: 'billie', name: 'Billie', site: 'www.billie.io', match: /\bbillie\b/i },
+  { slug: 'mondu', name: 'Mondu', site: 'www.mondu.ai', match: /\bmondu\b/i },
+  { slug: 'zettle', name: 'Zettle', site: 'www.zettle.com/de', match: /zettle/i },
+  { slug: 'shopify', name: 'Shopify', site: 'www.shopify.com/de', match: /\bshopify\b/i },
+  { slug: 'square', name: 'Square', site: 'squareup.com/de/de', match: /squareup|\bsq \*/i },
+  { slug: 'trustly', name: 'Trustly', site: 'www.trustly.com', match: /\btrustly\b/i },
+  {
+    slug: 'wise',
+    name: 'Wise',
+    site: 'wise.com/de',
+    match: /transferwise|wise payments|wise europe/i,
+  },
+  {
+    slug: 'viva-wallet',
+    name: 'Viva Wallet',
+    site: 'www.vivawallet.com/de_de',
+    match: /viva\s*wallet/i,
+  },
+  { slug: 'payrexx', name: 'Payrexx', site: 'payrexx.com', match: /\bpayrexx\b/i },
 ]
 export const providerSlug = (name) => providers.find((p) => p.match.test(name))?.slug

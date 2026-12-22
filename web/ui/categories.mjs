@@ -17,6 +17,19 @@ import { app } from './state.mjs'
 import { save } from './sync.mjs'
 
 export function shopBadge(name, brand) {
+  // Icons from web/shops/ come first: the merchant's own, else that of a payment service in
+  // the name. Simple Icons logos and then initials fill the rest.
+  const slug = [brand && shopSlug(brand), providerSlug(name)].find(
+    (s) => s && Object.hasOwn(shopFiles, s),
+  )
+  if (slug)
+    return (
+      '<span class="logo imageLogo ' +
+      shopFiles[slug] +
+      '" aria-hidden="true"><img src="/shops/' +
+      slug +
+      '.png" alt=""></span>'
+    )
   const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand]
   if (logo) {
     const [hex, path] = logo
@@ -32,18 +45,6 @@ export function shopBadge(name, brand) {
       '"/></svg></span>'
     )
   }
-  // Icons from web/shops/: the merchant's own, else that of a payment service in the name.
-  const slug = [brand && shopSlug(brand), providerSlug(name)].find(
-    (s) => s && Object.hasOwn(shopFiles, s),
-  )
-  if (slug)
-    return (
-      '<span class="logo imageLogo ' +
-      shopFiles[slug] +
-      '" aria-hidden="true"><img src="/shops/' +
-      slug +
-      '.png" alt=""></span>'
-    )
   const letters = name
     .trim()
     .split(/\s+/)

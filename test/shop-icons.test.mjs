@@ -22,9 +22,23 @@ test('Payment services are found in booking names', () => {
     ['Klarna Bank AB', 'klarna'],
     ['SUMUP *BAECKEREI', 'sumup'],
     ['Stripe Payments Europe', 'stripe'],
+    ['Riverty GmbH', 'riverty'],
+    ['SQ *BAECKEREI', 'square'],
   ])
     assert.equal(providerSlug(name), slug, name)
   assert.equal(providerSlug('REWE Markt'), undefined)
+})
+test('Common payees are found without false matches', () => {
+  const index = shopIndex({})
+  for (const [name, shop] of [
+    ['AOK Bayern', 'AOK'],
+    ['Rundfunk ARD, ZDF, DRadio', 'Rundfunkbeitrag'],
+    ['DHL Paket GmbH', 'DHL'],
+    ['TK Maxx Berlin', 'TK Maxx'],
+    ['DKV Mobility Services', undefined],
+    ['GLS Gemeinschaftsbank', undefined],
+  ])
+    assert.equal(index.lookup({ name, note: '' })?.name, shop, name)
 })
 test('Every shipped merchant icon is listed and exists', () => {
   const slugs = new Set([...Object.keys(shopSites).map(shopSlug), ...providers.map((p) => p.slug)])
