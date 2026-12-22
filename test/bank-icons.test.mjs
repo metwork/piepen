@@ -20,6 +20,8 @@ test('Bank names find their own icon before broader patterns', () => {
     ['Volkswagen Bank', 'volkswagen-bank'],
     ['Deutsche Bank', 'deutsche-bank'],
     ['Deutsche Kreditbank', 'dkb'],
+    ['easybank', 'barclays'],
+    ['Revolut', 'revolut'],
   ])
     assert.equal(bankSlug(name), slug, name)
   assert.equal(bankSlug('Ingolstädter Bank'), undefined)

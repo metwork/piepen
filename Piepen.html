@@ -5164,7 +5164,12 @@ var banks = [
     site: "www.hanseaticbank.de",
     match: /hanseatic/i
   },
-  { slug: "barclays", name: "Barclays", site: "www.barclays.de", match: /barclays/i },
+  {
+    slug: "barclays",
+    name: "Barclays, easybank",
+    site: "www.easybank.de",
+    match: /barclays|easybank/i
+  },
   { slug: "advanzia", name: "Advanzia", site: "www.advanzia.com", match: /advanzia/i },
   { slug: "tf-bank", name: "TF Bank", site: "www.tfbank.de", match: /^tf bank/i },
   {
@@ -5194,7 +5199,13 @@ var banks = [
   { slug: "bmw-bank", name: "BMW Bank", site: "www.bmwbank.de", match: /^bmw bank/i },
   { slug: "skatbank", name: "Deutsche Skatbank", site: "www.skatbank.de", match: /skatbank/i },
   { slug: "n26", name: "N26", site: "n26.com/de-de", match: /^n26\b/i },
-  { slug: "revolut", name: "Revolut", site: "www.revolut.com/de-DE", match: /^revolut\b/i },
+  {
+    slug: "revolut",
+    name: "Revolut",
+    site: "www.revolut.com/de-DE",
+    icons: ["https://assets.revolut.com/assets/favicons/apple-touch-icon.png"],
+    match: /^revolut\b/i
+  },
   { slug: "bunq", name: "bunq", site: "www.bunq.com", match: /^bunq\b/i },
   { slug: "wise", name: "Wise", site: "wise.com", match: /^wise\b/i },
   { slug: "tomorrow", name: "Tomorrow", site: "www.tomorrow.one", match: /^tomorrow\b/i },
@@ -5211,7 +5222,13 @@ var banks = [
     site: "scalable.capital",
     match: /scalable/i
   },
-  { slug: "paypal", name: "PayPal", site: "www.paypal.com", match: /paypal/i },
+  {
+    slug: "paypal",
+    name: "PayPal",
+    site: "www.paypal.com/de/home",
+    icons: ["https://www.paypalobjects.com/marketing/web/icons/monogram/pp258.png"],
+    match: /paypal/i
+  },
   { slug: "klarna", name: "Klarna", site: "www.klarna.com", match: /klarna/i },
   {
     slug: "american-express",
@@ -5306,10 +5323,12 @@ var bankFiles = {
   "mercedes-benz-bank": "full",
   "skatbank": "full",
   "n26": "full",
+  "revolut": "full",
   "wise": "padded",
   "tomorrow": "padded",
   "vivid": "padded",
   "scalable-capital": "padded",
+  "paypal": "padded",
   "klarna": "full",
   "kontist": "padded",
   "qonto": "padded",

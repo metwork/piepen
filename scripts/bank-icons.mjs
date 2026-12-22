@@ -91,7 +91,13 @@ async function render(bytes) {
 async function collect(bank) {
   const seen = new Set()
   const found = []
-  for (const c of await candidates(bank.site)) {
+  const listed = (bank.icons || []).map((url) => ({ url, touch: true }))
+  // A site that refuses automated requests can still serve its listed icons.
+  const declared = await candidates(bank.site).catch((e) => {
+    if (!listed.length) throw e
+    return []
+  })
+  for (const c of [...listed, ...declared]) {
     if (seen.has(c.url) || !c.url.startsWith('https:')) continue
     seen.add(c.url)
     try {

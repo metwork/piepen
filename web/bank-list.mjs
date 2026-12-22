@@ -1,6 +1,8 @@
 // German banks with their own icon in web/banks/. Earlier entries win, so specific names
 // come before patterns that would also match them. scripts/bank-icons.mjs collects the icons
-// from each site. A bank without a usable icon shows the general bank symbol.
+// from each site. Some sites refuse automated requests or load their icons by script; their
+// icon addresses, as a browser sees them, are listed in "icons". A bank without a usable icon
+// shows the general bank symbol.
 export const banks = [
   {
     slug: 'haspa',
@@ -72,7 +74,12 @@ export const banks = [
     site: 'www.hanseaticbank.de',
     match: /hanseatic/i,
   },
-  { slug: 'barclays', name: 'Barclays', site: 'www.barclays.de', match: /barclays/i },
+  {
+    slug: 'barclays',
+    name: 'Barclays, easybank',
+    site: 'www.easybank.de',
+    match: /barclays|easybank/i,
+  },
   { slug: 'advanzia', name: 'Advanzia', site: 'www.advanzia.com', match: /advanzia/i },
   { slug: 'tf-bank', name: 'TF Bank', site: 'www.tfbank.de', match: /^tf bank/i },
   {
@@ -102,7 +109,13 @@ export const banks = [
   { slug: 'bmw-bank', name: 'BMW Bank', site: 'www.bmwbank.de', match: /^bmw bank/i },
   { slug: 'skatbank', name: 'Deutsche Skatbank', site: 'www.skatbank.de', match: /skatbank/i },
   { slug: 'n26', name: 'N26', site: 'n26.com/de-de', match: /^n26\b/i },
-  { slug: 'revolut', name: 'Revolut', site: 'www.revolut.com/de-DE', match: /^revolut\b/i },
+  {
+    slug: 'revolut',
+    name: 'Revolut',
+    site: 'www.revolut.com/de-DE',
+    icons: ['https://assets.revolut.com/assets/favicons/apple-touch-icon.png'],
+    match: /^revolut\b/i,
+  },
   { slug: 'bunq', name: 'bunq', site: 'www.bunq.com', match: /^bunq\b/i },
   { slug: 'wise', name: 'Wise', site: 'wise.com', match: /^wise\b/i },
   { slug: 'tomorrow', name: 'Tomorrow', site: 'www.tomorrow.one', match: /^tomorrow\b/i },
@@ -119,7 +132,13 @@ export const banks = [
     site: 'scalable.capital',
     match: /scalable/i,
   },
-  { slug: 'paypal', name: 'PayPal', site: 'www.paypal.com', match: /paypal/i },
+  {
+    slug: 'paypal',
+    name: 'PayPal',
+    site: 'www.paypal.com/de/home',
+    icons: ['https://www.paypalobjects.com/marketing/web/icons/monogram/pp258.png'],
+    match: /paypal/i,
+  },
   { slug: 'klarna', name: 'Klarna', site: 'www.klarna.com', match: /klarna/i },
   {
     slug: 'american-express',
