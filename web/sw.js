@@ -1,58 +1,5 @@
-const cache = 'piepen-v81'
-const files = [
-  './',
-  './index.html',
-  './styles/base.css',
-  './styles/components.css',
-  './styles/forecast.css',
-  './styles/motion.css',
-  './styles/navigation.css',
-  './styles/transactions.css',
-  './styles/settings.css',
-  './styles/category-picker.css',
-  './styles/statements.css',
-  './app.mjs',
-  './ui/accounts.mjs',
-  './ui/account-order.mjs',
-  './ui/actions.mjs',
-  './ui/analysis.mjs',
-  './ui/bank-icons.mjs',
-  './ui/categories.mjs',
-  './ui/category-picker.mjs',
-  './ui/chart.mjs',
-  './ui/contracts.mjs',
-  './ui/dom.mjs',
-  './ui/preferences.mjs',
-  './ui/render.mjs',
-  './ui/settings.mjs',
-  './ui/state.mjs',
-  './ui/sync.mjs',
-  './ui/transactions.mjs',
-  './shared/engine.mjs',
-  './shared/categories.mjs',
-  './shared/category-names.mjs',
-  './shared/password-rule.mjs',
-  './shared/contracts.mjs',
-  './shared/dates.mjs',
-  './shared/purchases.mjs',
-  './shared/forecast.mjs',
-  './shared/ledger.mjs',
-  './shared/merge.mjs',
-  './shared/migrations.mjs',
-  './shared/rows.mjs',
-  './shared/classifier.mjs',
-  './logos.mjs',
-  './bank-list.mjs',
-  './bank-files.mjs',
-  './shop-files.mjs',
-  './payment-providers.mjs',
-  './shared/merchants.mjs',
-  './app.webmanifest',
-  './piepen-48.png',
-  './piepen-180.png',
-  './piepen-192.png',
-  './icon.png',
-]
+// server/worker.mjs replaces the next line with the cache name and the list of app files.
+const { cache, files, onDemand } = { cache: 'piepen-dev', files: [], onDemand: [] }
 self.addEventListener('install', (e) =>
   e.waitUntil(caches.open(cache).then((c) => c.addAll(files))),
 )
@@ -74,9 +21,23 @@ self.addEventListener('activate', (e) =>
     ]),
   ),
 )
+const local = (path) => new URL('.' + path, self.registration.scope).href
 self.addEventListener('fetch', (e) => {
-  if (files.some((f) => new URL(f, self.registration.scope).href === e.request.url))
+  const url = e.request.url
+  // App files come from the network when possible, so an update shows at once.
+  if (files.some((f) => new URL(f, self.registration.scope).href === url))
     e.respondWith(fetch(e.request).catch(() => caches.match(e.request)))
+  // Icons only change with a new cache name, so a stored copy is used first.
+  else if (e.request.method === 'GET' && onDemand.some((p) => url.startsWith(local(p))))
+    e.respondWith(
+      caches.open(cache).then(async (c) => {
+        const stored = await c.match(e.request)
+        if (stored) return stored
+        const res = await fetch(e.request)
+        if (res.ok) await c.put(e.request, res.clone())
+        return res
+      }),
+    )
 })
 self.addEventListener('push', (e) => {
   const alerts = e.data?.json()?.alerts || []

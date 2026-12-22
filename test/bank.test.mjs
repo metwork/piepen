@@ -851,3 +851,34 @@ test('A scheduled retry skips the successful stage of an older partial import', 
   assert.equal(data.accounts[0].balance, 123)
   assert.equal(data.accounts[0].partial, null)
 })
+
+test('A bank consent survives a server restart and unknown input gets a clear message', async () => {
+  let state
+  const saved = []
+  const consents = { read: () => saved.at(-1) || [], write: (list) => saved.push(list) }
+  const store = { data: { accounts: [], links: [] }, consents, save: async () => {} }
+  const api = async (path, body) => {
+    if (path.startsWith('/aspsps')) return { aspsps: [{ name: 'Test', country: 'DE' }] }
+    if (path === '/auth') {
+      state = body.state
+      return { url: 'https://auth.enablebanking.com/test' }
+    }
+    if (path === '/sessions') return { session_id: 's', accounts: [{ uid: 'u', currency: 'EUR' }] }
+    throw Error('unexpected ' + path)
+  }
+  // Starting without a loaded list loads it first, as after a restart.
+  const { nonce } = await banking(api, store, '').start('Test', 'DE')
+  const restarted = banking(api, store, '')
+  await restarted.finish(state, nonce, 'code')
+  assert.equal(restarted.snapshot().links.length, 1)
+  assert.deepEqual(consents.read(), [])
+  await assert.rejects(restarted.finish(state, nonce, 'code'))
+  const message = (promise) =>
+    promise.then(
+      () => assert.fail('accepted'),
+      (e) => [e.status, e.message],
+    )
+  assert.deepEqual(await message(restarted.list('de')), [400, 'Unbekanntes Land.'])
+  assert.equal((await message(restarted.start('Andere', 'DE')))[0], 400)
+  assert.equal((await message(restarted.disconnect('fehlt')))[0], 404)
+})

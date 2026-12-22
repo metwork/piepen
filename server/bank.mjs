@@ -11,6 +11,7 @@ import { readFile, writeFile, rename } from 'node:fs/promises'
 import { historyRanges, month, day, iso, cents } from '../shared/engine.mjs'
 import { providerCode, recordAttempt, transient, explain } from './bank-diagnostics.mjs'
 import { logError } from './log.mjs'
+import { RequestError } from './errors.mjs'
 
 const digest = (v) => createHash('sha256').update(v).digest('hex')
 const pack = (v) => Buffer.from(JSON.stringify(v)).toString('base64url')
@@ -339,7 +340,13 @@ export function banking(api, store, redirect, getRange = () => '1y') {
   let busy = false,
     running = null,
     banks = []
-  const pending = new Map()
+  // Consents in progress. The store keeps them, so a bank redirect still works after a restart.
+  const consents = store.consents || {
+    list: [],
+    read: () => consents.list,
+    write: (l) => (consents.list = l),
+  }
+  const openConsents = () => consents.read().filter((p) => p.exp >= Date.now())
   // After reconnecting, the bank cache can be empty while older imports still exist in SQLite.
   const previous = (a, i) => data.accounts[i] || store.previousAccount?.(a.id) || { rows: [] }
   async function exclusive(fn, wait = false) {
@@ -361,6 +368,13 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     } catch (e) {
       if (!['Enable Banking HTTP 404', 'Enable Banking HTTP 410'].includes(e.message)) throw e
     }
+  }
+  async function loadBanks(country) {
+    if (typeof country !== 'string' || !/^[A-Z]{2}$/.test(country))
+      throw new RequestError('Unbekanntes Land.', 400)
+    const { aspsps } = await api('/aspsps?country=' + country + '&service=AIS&psu_type=personal')
+    banks = [...banks.filter((b) => b.country !== country), ...aspsps]
+    return aspsps
   }
   const enabled = (a) => !store.isExcluded?.(a.id)
   // Legacy links only retained the last error. Retry their active accounts once.
@@ -667,13 +681,18 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       busy,
     }),
     async list(country) {
-      if (!/^[A-Z]{2}$/.test(country)) throw Error()
-      banks = (await api('/aspsps?country=' + country + '&service=AIS&psu_type=personal')).aspsps
-      return banks.map((b) => b.name).sort()
+      return (await loadBanks(country)).map((b) => b.name).sort()
     },
     async start(name, country) {
-      const b = banks.find((x) => x.name === name && x.country === country)
-      if (!b) throw Error()
+      const find = () => banks.find((x) => x.name === name && x.country === country)
+      // After a restart the list is empty, so it is loaded again before giving up.
+      if (!find()) await loadBanks(country)
+      const b = find()
+      if (!b)
+        throw new RequestError(
+          'Diese Bank ist nicht mehr verfügbar. Bitte die Liste neu laden.',
+          400,
+        )
       const state = randomUUID(),
         nonce = randomUUID()
       const until = new Date(
@@ -687,17 +706,19 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         psu_type: 'personal',
         language: 'de',
       })
-      if (new URL(res.url).protocol !== 'https:') throw Error()
-      for (const [key, p] of pending) if (p.exp < Date.now()) pending.delete(key)
-      pending.set(state, { nonce, name, country, until, exp: Date.now() + 900000 })
+      if (new URL(res.url).protocol !== 'https:') throw Error('Bank page not on HTTPS')
+      consents.write([
+        ...openConsents(),
+        { state, nonce, name, country, until, exp: Date.now() + 900000 },
+      ])
       return { url: res.url, nonce }
     },
     // The bank redirect cannot be repeated without a new consent, so wait for a running sync.
     finish: (state, nonce, code) =>
       exclusive(async () => {
-        const p = pending.get(state)
-        if (!p || p.exp < Date.now() || nonce !== p.nonce || !code) throw Error()
-        pending.delete(state)
+        const p = openConsents().find((x) => x.state === state)
+        if (!p || nonce !== p.nonce || !code) throw Error('Unknown or expired consent request')
+        consents.write(openConsents().filter((x) => x !== p))
         const res = await api('/sessions', { code })
         const accounts = res.accounts
           .filter((a) => a.uid && (!a.currency || a.currency === 'EUR'))
@@ -746,7 +767,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     disconnect: (id) =>
       exclusive(async () => {
         const link = data.links.find((l) => l.id === id)
-        if (!link) throw Error()
+        if (!link) throw new RequestError('Diese Bankverbindung besteht nicht mehr.', 404)
         await revoke(link.session)
         data.links = data.links.filter((l) => l !== link)
         data.accounts = data.accounts.filter((a) => !link.accounts.some((x) => x.id === a.id))

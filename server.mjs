@@ -1,9 +1,11 @@
 import { createTrainer } from './server/training.mjs'
 import { historyRanges } from './shared/engine.mjs'
 import { openStore } from './server/store.mjs'
-import { access, ensureSetup, pushService, AccessError } from './server/access.mjs'
+import { access, ensureSetup, pushService } from './server/access.mjs'
+import { RequestError } from './server/errors.mjs'
 import { banking, client, validBackfill, vault } from './server/bank.mjs'
 import { logError } from './server/log.mjs'
+import { serviceWorker } from './server/worker.mjs'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -20,6 +22,7 @@ for (const [prefix, folder] of [
   for (const entry of readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }))
     if (entry.isFile())
       assets.set(prefix + entry.name, new URL(folder + entry.name, import.meta.url))
+const worker = serviceWorker(assets)
 const types = {
   html: 'text/html',
   mjs: 'text/javascript',
@@ -70,7 +73,8 @@ if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
     tick()
     setInterval(tick, 60000).unref()
   }
-  const daily = () => {
+  // Runs every hour. Each task does its work once per day and skips the other runs.
+  const upkeep = () => {
     try {
       trainer.daily()
     } catch (e) {
@@ -87,8 +91,8 @@ if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
       logError('Automatic backup failed', e)
     }
   }
-  daily()
-  setInterval(daily, 3600000).unref()
+  upkeep()
+  setInterval(upkeep, 3600000).unref()
 }
 // A response with a status other than 200. Handlers return or throw it.
 class Reply {
@@ -277,13 +281,18 @@ http
           if (raw.length > (action === 'save' ? 25000000 : 65536))
             return json({ error: 'Datenmenge zu groß.' }, 413)
         }
-        const args = JSON.parse(raw)
+        let args
+        try {
+          args = JSON.parse(raw)
+        } catch {
+          return json({ error: 'Ungültige Anfrage.' }, 400)
+        }
         if (accessRoute) return json(await auth.route(action, args, req, res))
         const result = await handler(args, res)
         return result instanceof Reply ? json(result.body, result.status) : json(result)
       } catch (e) {
         if (e instanceof Reply) return json(e.body, e.status)
-        if (e instanceof AccessError) return json({ error: e.message }, e.status)
+        if (e instanceof RequestError) return json({ error: e.message }, e.status)
         // The name comes from the URL, so only harmless characters reach the log.
         const name = action.replace(/[^\w-]/g, '?').slice(0, 40)
         if (accessRoute) logError('Sign-in rejected (' + name + ')', e, 'warn')
@@ -297,7 +306,7 @@ http
     const file = assets.get(path)
     if (!file) return res.writeHead(404).end()
     try {
-      const data = await readFile(file)
+      const data = path === '/sw.js' ? worker : await readFile(file)
       res
         .writeHead(200, {
           'Content-Type': types[path.split('.').pop()] || types.html,

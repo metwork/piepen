@@ -89,7 +89,7 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
       seen.add(file)
       const res = await fetch(origin + file)
       assert.equal(res.status, 200, file)
-      assert.ok(worker.includes("'." + file + "'"), file)
+      assert.ok(worker.includes('"' + '.' + file + '"'), file)
       for (const [, name] of (await res.text()).matchAll(/from '(\.[^']+)'/g))
         pending.push(new URL(name, origin + file).pathname)
     }

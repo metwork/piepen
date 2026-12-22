@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { access, AccessError, ensureSetup, resetAccess } from '../server/access.mjs'
+import { access, ensureSetup, resetAccess } from '../server/access.mjs'
+import { RequestError } from '../server/errors.mjs'
 import { totpCode } from '../server/credentials.mjs'
 
 const origin = 'https://piepen.example'
@@ -141,7 +142,7 @@ test('Wrong attempts slow down further sign-ins, also the right one', async () =
   for (let i = 0; i < 5; i++)
     await assert.rejects(call(auth, 'login', { password: 'falsch', totp: '000000' }), /falsch/)
   const blocked = await call(auth, 'login', { password, totp: current() }).catch((e) => e)
-  assert.ok(blocked instanceof AccessError)
+  assert.ok(blocked instanceof RequestError)
   assert.equal(blocked.status, 429)
   assert.match(blocked.message, /Zu viele Fehlversuche/)
   clock.time += 1000

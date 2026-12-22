@@ -86,6 +86,11 @@ test('Push subscriptions · simulated delivery and removal of expired devices', 
   await service.notify(['price'])
   await service.notify(['price'])
   assert.equal(count, 1)
+  for (const sub of [{ endpoint: 'http://evil.example/x' }, { endpoint: 42 }, null])
+    assert.throws(() => service.subscribe(sub), { status: 400 })
+  await assert.rejects(service.notify(['test'], 'https://web.push.apple.com/test'), {
+    status: 404,
+  })
 })
 test('Compose · local service, persistent data path and optional HTTPS', () => {
   const app = parse(readFileSync('compose.yaml', 'utf8')).services.piepen

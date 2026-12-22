@@ -110,7 +110,7 @@ function contractLine(c) {
   )
 }
 
-export const contractFilters = {
+const contractFilters = {
   all: 'Alle Verträge',
   confirmed: 'Bestätigt',
   auto: 'Automatisch erkannt',

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { generateVAPIDKeys, sendNotification } from 'web-push'
 import { logError } from './log.mjs'
+import { RequestError } from './errors.mjs'
 import {
   checkTotp,
   hashPassword,
@@ -20,13 +21,6 @@ const sessionLength = 12 * hour,
 // Rejected attempts before each further attempt waits, doubling up to the limit.
 const freeAttempts = 5,
   maxDelay = 15 * minute
-// An error the server reports with its own status and message.
-export class AccessError extends Error {
-  constructor(message, status) {
-    super(message)
-    this.status = status
-  }
-}
 // A short name for the device list, derived from the browser's user agent.
 export function deviceName(agent = '') {
   const browser =
@@ -147,7 +141,7 @@ export function access(db, origin, now = Date.now) {
   function guard() {
     if (now() >= blockedUntil) return
     const minutes = Math.ceil((blockedUntil - now()) / minute)
-    throw new AccessError(
+    throw new RequestError(
       'Zu viele Fehlversuche. Bitte in ' +
         (minutes === 1 ? 'einer Minute' : minutes + ' Minuten') +
         ' erneut versuchen.',
@@ -158,7 +152,7 @@ export function access(db, origin, now = Date.now) {
     failures++
     if (failures >= freeAttempts)
       blockedUntil = now() + Math.min(1000 * 2 ** (failures - freeAttempts), maxDelay)
-    throw new AccessError(message, 403)
+    throw new RequestError(message, 403)
   }
   function checkSetup(token) {
     guard()
@@ -189,9 +183,9 @@ export function access(db, origin, now = Date.now) {
   function finishTotp(code) {
     const pending = db.read('totpPending')
     if (!pending || now() - pending.created > 15 * minute)
-      throw new AccessError('Bitte die Einrichtung neu starten.', 400)
+      throw new RequestError('Bitte die Einrichtung neu starten.', 400)
     const counter = checkTotp(pending.secret, code, now())
-    if (counter === null) throw new AccessError('Der Zwei-Faktor-Code stimmt nicht.', 400)
+    if (counter === null) throw new RequestError('Der Zwei-Faktor-Code stimmt nicht.', 400)
     db.put('totp', { secret: pending.secret, last: counter })
     db.put('totpPending', null)
   }
@@ -213,7 +207,7 @@ export function access(db, origin, now = Date.now) {
     async 'setup-finish'(args, req, res) {
       checkSetup(args.token)
       const problem = passwordProblem(args.password)
-      if (problem) throw new AccessError(problem, 400)
+      if (problem) throw new RequestError(problem, 400)
       finishTotp(args.totp)
       db.put('password', await hashPassword(args.password))
       db.put('setup', null)
@@ -222,7 +216,7 @@ export function access(db, origin, now = Date.now) {
     },
     async login(args, req, res) {
       guard()
-      if (!password()) throw new AccessError('Piepen ist noch nicht eingerichtet.', 400)
+      if (!password()) throw new RequestError('Piepen ist noch nicht eingerichtet.', 400)
       const second = totp()
       const counter = second && checkTotp(second.secret, args.totp, now(), second.last)
       if (!(await verifyPassword(args.password, password())) || (second && counter === null))
@@ -273,7 +267,7 @@ export function access(db, origin, now = Date.now) {
     },
     'remove-device'(args, req, res, current) {
       const id = [...sessions.keys()].find((k) => k.slice(0, 16) === String(args.id))
-      if (!id) throw new AccessError('Dieses Gerät ist nicht mehr angemeldet.', 404)
+      if (!id) throw new RequestError('Dieses Gerät ist nicht mehr angemeldet.', 404)
       sessions.delete(id)
       persist()
       if (id === current) signOut(res)
@@ -281,7 +275,7 @@ export function access(db, origin, now = Date.now) {
     },
     async 'set-password'(args, req, res, current) {
       const problem = passwordProblem(args.password)
-      if (problem) throw new AccessError(problem, 400)
+      if (problem) throw new RequestError(problem, 400)
       guard()
       if (!(await verifyPassword(args.current, password())))
         reject('Das bisherige Passwort ist falsch.')
@@ -302,14 +296,14 @@ export function access(db, origin, now = Date.now) {
     ...Object.keys(signedInActions),
   ])
   async function route(action, args, req, res) {
-    if (!names.has(action)) throw new AccessError('Unbekannte Aktion.', 404)
+    if (!names.has(action)) throw new RequestError('Unbekannte Aktion.', 404)
     if (Object.hasOwn(actions, action)) return actions[action](args, req, res)
     if (Object.hasOwn(pending, action)) {
-      if (!signedIn(req)) throw new AccessError('Bitte erneut anmelden.', 401)
+      if (!signedIn(req)) throw new RequestError('Bitte erneut anmelden.', 401)
       return pending[action](args, req, res)
     }
     const sid = session(req)
-    if (!sid) throw new AccessError('Bitte erneut anmelden.', 401)
+    if (!sid) throw new RequestError('Bitte erneut anmelden.', 401)
     return signedInActions[action](args, req, res, digest(sid))
   }
   return { session, route, actions: names }
@@ -322,7 +316,7 @@ export function pushService(db, subject, send = sendNotification) {
   }
   const subscriptions = () => db.read('subscriptions', [])
   function subscribe(sub) {
-    const url = new URL(sub.endpoint)
+    const url = URL.parse(String(sub?.endpoint))
     const domains = [
       'web.push.apple.com',
       'fcm.googleapis.com',
@@ -330,6 +324,7 @@ export function pushService(db, subject, send = sendNotification) {
       'notify.windows.com',
     ]
     if (
+      !url ||
       url.protocol !== 'https:' ||
       url.port ||
       url.username ||
@@ -338,7 +333,10 @@ export function pushService(db, subject, send = sendNotification) {
       !sub.keys?.auth ||
       !sub.keys?.p256dh
     )
-      throw Error()
+      throw new RequestError(
+        'Der Benachrichtigungsdienst dieses Browsers wird nicht unterstützt.',
+        400,
+      )
     db.put('subscriptions', [...subscriptions().filter((s) => s.endpoint !== sub.endpoint), sub])
   }
   function remove(endpoint) {
@@ -349,7 +347,8 @@ export function pushService(db, subject, send = sendNotification) {
   }
   async function notify(alerts, endpoint) {
     const devices = subscriptions().filter((s) => !endpoint || s.endpoint === endpoint)
-    if (endpoint && !devices.length) throw Error()
+    if (endpoint && !devices.length)
+      throw new RequestError('Dieses Gerät ist für Benachrichtigungen nicht angemeldet.', 404)
     await Promise.all(
       devices.map(async (sub) => {
         try {

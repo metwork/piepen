@@ -57,7 +57,7 @@ npm run build
 | `scripts/`              | Setup, restore and build commands                                                                  |
 | `test/`                 | Automated tests                                                                                    |
 
-All files in `web/` and `shared/` are publicly served. Add new frontend modules and stylesheets to the cache list in `web/sw.js`. Stylesheets load in the order `web/index.html` links them, so a later file overrides an earlier one. Write code comments, commit messages and documentation in English. Keep the interface in German.
+All files in `web/` and `shared/` are publicly served. The server fills in the service worker's file list and cache name itself, so a changed file reaches installed apps without a manual version bump. Stylesheets load in the order `web/index.html` links them, so a later file overrides an earlier one. Write code comments, commit messages and documentation in English. Keep the interface in German.
 
 ## License
 

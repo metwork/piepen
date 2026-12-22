@@ -7,7 +7,7 @@ import { category, everyday, frequentShops, parentOf, variableSpending } from '.
 import { ownerEvidence } from './ledger.mjs'
 
 // Months between two payments of a contract.
-export const intervals = [1, 2, 3, 6, 12]
+const intervals = [1, 2, 3, 6, 12]
 // Relative change up to which two payments count as the same amount.
 const sameAmount = 0.15
 const validStart = (d) =>
