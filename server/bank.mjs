@@ -8,8 +8,15 @@ import {
   createDecipheriv,
 } from 'node:crypto'
 import { readFile, writeFile, rename } from 'node:fs/promises'
+import { bankNotice } from '../shared/contracts.mjs'
 import { historyRanges, month, day, iso, cents } from '../shared/engine.mjs'
-import { providerCode, recordAttempt, transient, explain } from './bank-diagnostics.mjs'
+import {
+  providerCode,
+  recordAttempt,
+  sessionOver,
+  transient,
+  explain,
+} from './bank-diagnostics.mjs'
 import { logError } from './log.mjs'
 import { RequestError } from './errors.mjs'
 
@@ -17,7 +24,7 @@ const digest = (v) => createHash('sha256').update(v).digest('hex')
 const pack = (v) => Buffer.from(JSON.stringify(v)).toString('base64url')
 const iban = (v) => (v ? digest(v.replaceAll(' ', '').toUpperCase()) : undefined)
 export function client(appId, key, transport = fetch) {
-  return async (path, body, method = body ? 'POST' : 'GET') => {
+  return async (path, body, method = body ? 'POST' : 'GET', visitor = null) => {
     const iat = Math.floor(Date.now() / 1000)
     const data =
       pack({ typ: 'JWT', alg: 'RS256', kid: appId }) +
@@ -28,7 +35,7 @@ export function client(appId, key, transport = fetch) {
       method,
       redirect: 'error',
       signal: AbortSignal.timeout(60000),
-      headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json', ...visitor },
       body: body ? JSON.stringify(body) : undefined,
     })
     if (!res.ok) {
@@ -332,6 +339,12 @@ async function readTransactions(api, a, old, today, range, historical = false, s
 }
 const hour = 3600000
 const interval = 8 * hour
+// Opening the app refreshes data older than this. A bank that did not accept a visit is left
+// out for a week.
+const openingInterval = 2 * hour
+const refusalPeriod = 7 * 24 * hour
+// A consent has to be renewed by hand. This is how long before its end the reminders start.
+const consentNotice = 14 * 24 * hour
 function retryDeadline(error, strikes) {
   const now = Date.now()
   const value = error.retryAfter?.trim()
@@ -345,6 +358,8 @@ export function banking(api, store, redirect, getRange = () => '1y') {
   let busy = false,
     running = null,
     closing = false,
+    progress = null, // What the running sync has done so far
+    last = null, // and the result of the previous one
     banks = []
   // Consents in progress. The store keeps them, so a bank redirect still works after a restart.
   const consents = store.consents || {
@@ -354,7 +369,13 @@ export function banking(api, store, redirect, getRange = () => '1y') {
   }
   const openConsents = () => consents.read().filter((p) => p.exp >= Date.now())
   // After reconnecting, the bank cache can be empty while older imports still exist in SQLite.
-  const previous = (a, i) => data.accounts[i] || store.previousAccount?.(a.id) || { rows: [] }
+  const cached = (a) => data.accounts.find((x) => x.id === a.id)
+  const previous = (a) => cached(a) || store.previousAccount?.(a.id) || { rows: [] }
+  function keep(fresh) {
+    const i = data.accounts.findIndex((x) => x.id === fresh.id)
+    if (i < 0) data.accounts.push(fresh)
+    else data.accounts[i] = fresh
+  }
   async function exclusive(fn, wait = false) {
     while (wait && busy) await running.catch(() => {})
     if (busy) throw Error('busy')
@@ -383,6 +404,8 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     return aspsps
   }
   const enabled = (a) => !store.isExcluded?.(a.id)
+  // An account can be removed, disconnected or reconnected while its bank answers.
+  const current = (link, a) => data.links.includes(link) && link.accounts.includes(a) && enabled(a)
   // Legacy links only retained the last error. Retry their active accounts once.
   for (const link of data.links) {
     if (link.error?.startsWith('Enable Banking HTTP 429') && !link.retryAt && link.attempt) {
@@ -394,33 +417,65 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     link.accounts.filter(
       (a) => enabled(a) && (link.failedIds ? link.failedIds.includes(a.id) : !!link.error),
     )
-  function pause(link, error, ids) {
-    link.strikes = (link.strikes || 0) + 1
+  // The limit of a bank for the background does not hold back a person who asks. A limit that
+  // was reached despite a visit does, and so does a maintenance window.
+  const paused = (link, visitor) => {
+    const { pausedUntil } = timing(link)
+    return visitor && link.background ? null : pausedUntil
+  }
+  function pause(link, error, ids, visitor) {
     const maintenance = error.message === 'Enable Banking HTTP 503'
-    const deadline = Math.max(
-      retryDeadline(error, link.strikes),
-      maintenance ? Date.now() + 15 * 60000 : 0,
-    )
+    // A visit during a pause cannot prolong it, unless the bank names a new time.
+    let deadline = timing(link).pausedUntil
+    if (!deadline || error.retryAfter) {
+      link.strikes = (link.strikes || 0) + 1
+      deadline = Math.max(
+        retryDeadline(error, link.strikes),
+        maintenance ? Date.now() + 15 * 60000 : 0,
+      )
+    }
     for (const other of data.links) {
       if (other === link || (link.name && link.name === other.name)) {
         other.retryAt = deadline
         other.maintenance = maintenance
+        other.background = !visitor && error.providerCode === 'ASPSP_RATE_LIMIT_EXCEEDED'
+        if (visitor && !maintenance) other.visitRefused = Date.now()
       }
     }
     link.failedIds = [...new Set([...failed(link).map((a) => a.id), ...ids])]
     link.error = maintenance ? 'Enable Banking HTTP 503' : 'Enable Banking HTTP 429'
   }
+  // The requests of one run for one connection, on behalf of a visitor if there is one.
+  function requests(link, visitor) {
+    const session = {
+      visitor,
+      async get(path) {
+        try {
+          return await api(path, null, 'GET', session.visitor)
+        } catch (e) {
+          if (!session.visitor || !e.providerCode?.startsWith('PSU_HEADER_')) throw e
+          // The bank wants other details than a browser sends. Go on as in the background.
+          const result = await api(path)
+          session.visitor = null
+          link.visitRefused = Date.now()
+          return result
+        }
+      },
+    }
+    return session
+  }
   // Keep the last request open for validation so a malformed response produces just one event.
-  async function measured(a, mode, stage, read) {
+  async function measured({ a, mode, session }, stage, read) {
     let page = 0,
       metrics
     const request = async (path) => {
       if (metrics) recordAttempt(a, mode, stage, null, metrics)
       const start = performance.now()
       try {
-        return await api(path)
+        return await session.get(path)
       } finally {
         metrics = { durationMs: Math.round(performance.now() - start), at: Date.now() }
+        if (session.visitor) metrics.visit = true
         if (stage === 'transactions') metrics.page = ++page
       }
     }
@@ -433,9 +488,10 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       throw error
     }
   }
-  async function liveBookings(a, old, today, range, mode) {
+  async function liveBookings(job, old, today, range) {
+    const { a } = job
     const fetchPages = (days) =>
-      measured(a, mode, 'transactions', (request) =>
+      measured(job, 'transactions', (request) =>
         readTransactions(request, a, old, today, range, false, days),
       )
     try {
@@ -456,7 +512,8 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       return { ...(await fetchPages(days)), shortDays: days }
     }
   }
-  async function syncAccount(a, old, range, mode, resume) {
+  async function syncAccount(job, old, range, resume) {
+    const { a, mode } = job
     const today = iso(new Date())
     let balance, bookings, error
     // Older versions only stored the last error. Skip a stage only with evidence of a partial import.
@@ -471,7 +528,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     delete a.retryDue
     if (needed('balance')) {
       try {
-        balance = await measured(a, mode, 'balance', (request) => readBalance(request, a))
+        balance = await measured(job, 'balance', (request) => readBalance(request, a))
         delete failures.balance
       } catch (e) {
         error = e
@@ -485,7 +542,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         /SESSION|PSU_ACTION_REQUIRED/.test(error.providerCode))
     if (!blocked && enabled(a) && needed('transactions')) {
       try {
-        bookings = await liveBookings(a, old, today, range, mode)
+        bookings = await liveBookings(job, old, today, range)
         delete failures.transactions
       } catch (e) {
         error = e
@@ -507,10 +564,11 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     if (fresh && !a.failure) fresh.partial = null
     return { fresh, error }
   }
-  async function fetchHistory(a, old, range) {
+  async function fetchHistory(job, old, range) {
+    const { a } = job
     const today = iso(new Date())
-    const balance = await measured(a, 'history', 'balance', (request) => readBalance(request, a))
-    const bookings = await measured(a, 'history', 'transactions', (request) =>
+    const balance = await measured(job, 'balance', (request) => readBalance(request, a))
+    const bookings = await measured(job, 'transactions', (request) =>
       readTransactions(request, a, old, today, range, true),
     )
     return combine(a, old, balance, bookings)
@@ -544,10 +602,29 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       nextSync: active && !expired && due < Date.parse(link.until) ? due : null,
     }
   }
+  // Whether the access has ended, ends soon or is good for a while.
+  function consent(link) {
+    const left = Date.parse(link.until) - Date.now()
+    if (left <= 0 || link.accounts.some((a) => enabled(a) && sessionOver(a.failure))) return 'ended'
+    return left <= consentNotice ? 'ending' : 'valid'
+  }
   // Which accounts of a link this run fetches. A regular run takes all of them; between
   // regular runs only failed accounts are retried, and a scheduled retry only once it is due.
-  function selectAccounts(link, force, failedOnly) {
+  function selectAccounts(link, { force, failedOnly, opening }) {
     const { expired, failedCount } = timing(link)
+    if (opening) {
+      const since = (time = 0) => Date.now() - time
+      // What the bank refused in the background, it gives to a person right away.
+      const refused = link.background && link.error
+      if (
+        consent(link) === 'ended' ||
+        (!refused && since(link.attempt) < openingInterval) ||
+        since(link.visitRefused) < refusalPeriod
+      )
+        return null
+      const accounts = link.accounts.filter(enabled)
+      return accounts.length ? { accounts } : null
+    }
     const regularDue = !link.attempt || link.attempt + interval <= Date.now()
     const scheduled = !force && !regularDue && !link.retryAt
     const retry = failedOnly || (!force && !regularDue)
@@ -560,124 +637,211 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     return accounts.length ? { accounts, scheduled, retry } : null
   }
   // A link whose consent expired marks its accounts failed without asking the bank.
-  function markExpired(link, accounts) {
-    link.error = 'Zustimmung abgelaufen. Bitte erneut verbinden.'
-    link.failedIds = accounts.map((a) => a.id)
+  function markExpired(accounts) {
     for (const a of accounts) {
       delete a.retryDue
       a.failure = recordAttempt(a, 'regular', 'consent', Error('consent expired'))
     }
+    return { ids: accounts.map((a) => a.id) }
   }
-  // Fetches the accounts one after another. A rate limit pauses the rest of the link.
-  async function syncAccounts(link, { accounts, scheduled, retry }, force, range, counts) {
+  // Fetches the accounts one after another. A rate limit ends the run for this link.
+  // Returns the ids that are still outstanding and the limit that stopped it.
+  async function syncAccounts(link, { accounts, scheduled, retry }, run) {
+    const { force, opening, range, counts } = run
+    const mode = scheduled ? 'retry' : force ? 'manual' : opening ? 'opening' : 'regular'
+    const session = requests(link, run.visitor)
+    const ids = []
     for (const [index, a] of accounts.entries()) {
-      if (!enabled(a)) {
+      if (!current(link, a)) {
         counts.total--
         continue
       }
-      const i = data.accounts.findIndex((x) => x.id === a.id)
       if (scheduled) a.lastRetry = Date.now()
-      const { fresh, error } = await syncAccount(
-        a,
-        previous(a, i),
-        range,
-        scheduled ? 'retry' : force ? 'manual' : 'regular',
-        !force && retry,
-      )
-      // The account may have been removed while the bank answered.
-      if (!enabled(a)) {
+      const old = previous(a)
+      const { fresh, error } = await syncAccount({ a, mode, session }, old, range, !force && retry)
+      if (!current(link, a)) {
         counts.total--
         continue
       }
       if (fresh) {
-        if (i < 0) data.accounts.push(fresh)
-        else data.accounts[i] = fresh
+        const known = new Set(old.rows.map((r) => r.bankId))
+        counts.added += fresh.rows.filter((r) => !known.has(r.bankId) && !bankNotice(r)).length
+        keep(fresh)
         if (fresh.partial) counts.partial++
       }
       if (!a.failure) counts.successful++
       else if (error && limited(error)) {
-        const remaining = accounts.slice(index).filter(enabled)
-        pause(
-          link,
-          error,
-          remaining.map((x) => x.id),
-        )
+        const remaining = accounts.slice(index).filter((x) => current(link, x))
         counts.paused += Math.max(0, remaining.length - 1)
         counts.total -= accounts.length - index - 1
-        return
-      } else link.failedIds.push(a.id)
+        return { ids: [...ids, ...remaining.map((x) => x.id)], limit: error }
+      } else ids.push(a.id)
     }
+    return { ids }
   }
-  async function refresh(force, failedOnly) {
-    const counts = { successful: 0, partial: 0, total: 0, paused: 0 }
-    const range = getRange()
-    for (const link of data.links) {
-      // On a stop the remaining banks stay due and follow after the restart.
-      if (closing) break
-      const run = selectAccounts(link, force, failedOnly)
-      if (!run) continue
-      const { accounts, scheduled, retry } = run
-      const { pausedUntil, expired } = timing(link)
-      // Read before the link is reset below: older links only record an error, no ids.
-      const pending = failed(link)
-      if (pausedUntil) {
-        counts.paused += accounts.length
-        continue
-      }
-      if (!scheduled && (!retry || accounts.length === link.accounts.filter(enabled).length))
-        link.attempt = Date.now()
-      link.error = ''
-      link.failedIds = pending.filter((a) => !accounts.includes(a)).map((a) => a.id)
+  // The record of the link changes only once its result is there. A stop or a crash before
+  // leaves it due, even if another bank was stored in the meantime.
+  async function syncLink(link, run) {
+    const selection = selectAccounts(link, run)
+    if (!selection) return
+    const { accounts, scheduled, retry } = selection
+    const { counts, visitor } = run
+    if (paused(link, visitor)) {
+      counts.paused += accounts.length
+      return
+    }
+    const { pausedUntil, expired } = timing(link)
+    // Older links only record an error, no ids.
+    const others = failed(link).filter((a) => !accounts.includes(a))
+    const complete =
+      !scheduled && (!retry || accounts.length === link.accounts.filter(enabled).length)
+    counts.total += accounts.length
+    progress.active.add(link)
+    const { ids, limit } = expired
+      ? markExpired(accounts)
+      : await syncAccounts(link, selection, run)
+    progress.active.delete(link)
+    progress.done++
+    if (complete) link.attempt = run.started
+    link.failedIds = [...others.map((a) => a.id), ...ids]
+    link.error = expired ? 'consent expired' : ''
+    // After a visit the limit still holds back the background until the pause is over.
+    if (!pausedUntil) {
       delete link.retryAt
       delete link.maintenance
-      counts.total += accounts.length
-      if (expired) markExpired(link, accounts)
-      else {
-        await syncAccounts(link, run, force, range, counts)
-        if (!link.retryAt) link.strikes = 0
-      }
-      await store.save()
+      delete link.background
     }
-    const { successful, total, partial, paused } = counts
-    return { successful, total, ...(partial ? { partial } : {}), ...(paused ? { paused } : {}) }
+    if (limit) pause(link, limit, ids, visitor)
+    else if (!expired && !pausedUntil) link.strikes = 0
+    await store.save()
+  }
+  // Banks are fetched at the same time, so a slow one does not hold up the others.
+  // Connections to the same bank share its limits and follow one another.
+  async function refresh(options) {
+    const counts = { successful: 0, partial: 0, total: 0, paused: 0, added: 0 }
+    const started = Date.now()
+    const run = { ...options, range: getRange(), started, counts }
+    const due = data.links.filter((link) => selectAccounts(link, run))
+    const total = due.filter((link) => !paused(link, run.visitor)).length
+    progress = { started, total, done: 0, active: new Set(), counts }
+    const banks = Map.groupBy(due, (link) => link.name || link)
+    const results = await Promise.allSettled(
+      [...banks.values()].map(async (links) => {
+        for (const link of links) {
+          // On a stop the remaining connections stay due and follow after the restart.
+          if (closing) return
+          await syncLink(link, run)
+        }
+      }),
+    )
+    progress = null
+    const { successful, total: accounts, ...rest } = counts
+    // Partial, paused and new entries are only named if there are any.
+    const result = {
+      successful,
+      total: accounts,
+      ...Object.fromEntries(Object.entries(rest).filter(([, n]) => n)),
+    }
+    const broken = results.find((r) => r.status === 'rejected')
+    // The check every minute mostly finds nothing to do and must not replace a real result.
+    if (due.length || options.force) last = { started, ...result, ...(broken && { broken: true }) }
+    if (broken) throw broken.reason
+    return result
+  }
+  const status = () => ({
+    progress: progress && {
+      started: progress.started,
+      total: progress.total,
+      done: progress.done,
+      added: progress.counts.added,
+      active: [...progress.active].map((link) => link.id),
+    },
+    last,
+  })
+  // Opens a consent at the bank. The person continues on the returned page.
+  async function authorize(name, country) {
+    const find = () => banks.find((x) => x.name === name && x.country === country)
+    // After a restart the list is empty, so it is loaded again before giving up.
+    if (!find()) await loadBanks(country)
+    const b = find()
+    if (!b)
+      throw new RequestError('Diese Bank ist nicht mehr verfügbar. Bitte die Liste neu laden.', 400)
+    const state = randomUUID(),
+      nonce = randomUUID()
+    const until = new Date(
+      Date.now() + 1000 * (b.maximum_consent_validity || 86400) * 0.98,
+    ).toISOString()
+    const res = await api('/auth', {
+      aspsp: { name, country },
+      state,
+      redirect_url: redirect,
+      access: { valid_until: until },
+      psu_type: 'personal',
+      language: 'de',
+    })
+    if (new URL(res.url).protocol !== 'https:') throw Error('Bank page not on HTTPS')
+    consents.write([
+      ...openConsents(),
+      { state, nonce, name, country, until, exp: Date.now() + 900000 },
+    ])
+    return { url: res.url, nonce }
+  }
+  function connection(id) {
+    const link = data.links.find((l) => l.id === id)
+    if (!link) throw new RequestError('Diese Bankverbindung besteht nicht mehr.', 404)
+    return link
   }
   return {
-    sync: (force = false, failedOnly = false) => exclusive(() => refresh(force, failedOnly)),
-    backfill: (id, range) =>
+    // The visitor stands for the person who asked. Without one the fetch counts as background.
+    sync: (force = false, failedOnly = false, visitor = null) =>
+      exclusive(() => refresh({ force, failedOnly, visitor })),
+    // A new consent is fetched as soon as a running sync has ended.
+    connected: (visitor = null) => exclusive(() => refresh({ visitor }), true),
+    // When the app opens, everything older than two hours is refreshed. Only on behalf of a
+    // visitor, because each fetch would otherwise use up the few the bank allows.
+    async opened(visitor) {
+      const run = { opening: true, visitor }
+      const due = (link) => selectAccounts(link, run) && !paused(link, visitor)
+      if (visitor && !busy && data.links.some(due)) await exclusive(() => refresh(run))
+    },
+    // Waits for a running sync, which may have started by itself.
+    backfill: (id, range, visitor = null) =>
       exclusive(async () => {
+        if (closing) throw Error('busy')
         if (!validBackfill(range)) throw Error('Invalid range')
         const link = data.links.find((l) => l.accounts.some((a) => a.id === id))
         if (!link) throw Error('not connected')
         if (!(Date.parse(link.until) > Date.now())) throw Error('consent expired')
         const a = link.accounts.find((a) => a.id === id)
         if (!enabled(a)) throw Error('not connected')
-        const i = data.accounts.findIndex((x) => x.id === id)
-        const old = data.accounts[i]
-        const baseline = previous(a, i)
-        if (timing(link).pausedUntil)
+        const old = cached(a)
+        const baseline = previous(a)
+        if (paused(link, visitor))
           throw Error(link.maintenance ? 'Enable Banking HTTP 503' : 'Enable Banking HTTP 429')
+        const job = { a, mode: 'history', session: requests(link, visitor) }
         let fresh
         try {
-          fresh = await fetchHistory(a, baseline, range)
+          fresh = await fetchHistory(job, baseline, range)
         } catch (e) {
-          if (limited(e)) pause(link, e, [a.id])
+          if (limited(e)) pause(link, e, [a.id], visitor)
           await store.save()
           throw e
         }
-        if (!enabled(a)) throw Error('not connected')
-        if (old) data.accounts[i] = fresh
-        else data.accounts.push(fresh)
+        if (!current(link, a)) throw Error('not connected')
+        keep(fresh)
         try {
           await store.save()
         } catch (e) {
-          if (old) data.accounts[i] = old
-          else data.accounts.pop()
+          if (old) keep(old)
+          else data.accounts = data.accounts.filter((x) => x !== fresh)
           throw e
         }
         const earliest = fresh.rows.reduce((d, r) => (!d || r.date < d ? r.date : d), null)
         return { added: fresh.rows.length - baseline.rows.length, earliest, history: fresh.history }
-      }),
+      }, true),
+    status,
     snapshot: () => ({
+      ...status(),
       accounts: data.accounts,
       links: data.links.map((link) => {
         const { id, name, until, error, skipped, accounts } = link
@@ -688,6 +852,8 @@ export function banking(api, store, redirect, getRange = () => '1y') {
           id,
           name,
           until,
+          consent: consent(link),
+          background: !!(schedule.pausedUntil && link.background),
           error: failures.length ? error || 'Abruf fehlgeschlagen' : '',
           skipped,
           accounts: accounts.map((a) => ({
@@ -701,101 +867,93 @@ export function banking(api, store, redirect, getRange = () => '1y') {
           })),
         }
       }),
-      busy,
     }),
     async list(country) {
       return (await loadBanks(country)).map((b) => b.name).sort()
     },
-    async start(name, country) {
-      const find = () => banks.find((x) => x.name === name && x.country === country)
-      // After a restart the list is empty, so it is loaded again before giving up.
-      if (!find()) await loadBanks(country)
-      const b = find()
-      if (!b)
-        throw new RequestError(
-          'Diese Bank ist nicht mehr verfügbar. Bitte die Liste neu laden.',
-          400,
-        )
-      const state = randomUUID(),
-        nonce = randomUUID()
-      const until = new Date(
-        Date.now() + 1000 * (b.maximum_consent_validity || 86400) * 0.98,
-      ).toISOString()
-      const res = await api('/auth', {
-        aspsp: { name, country },
-        state,
-        redirect_url: redirect,
-        access: { valid_until: until },
-        psu_type: 'personal',
-        language: 'de',
-      })
-      if (new URL(res.url).protocol !== 'https:') throw Error('Bank page not on HTTPS')
-      consents.write([
-        ...openConsents(),
-        { state, nonce, name, country, until, exp: Date.now() + 900000 },
-      ])
-      return { url: res.url, nonce }
+    start: authorize,
+    // A new consent for the same accounts. finish() moves them over and ends the old one.
+    async renew(id) {
+      const { name, country } = connection(id)
+      // Older connections did not store their country.
+      return authorize(name, country || 'DE')
     },
-    // The bank redirect cannot be repeated without a new consent, so wait for a running sync.
-    finish: (state, nonce, code) =>
-      exclusive(async () => {
-        const p = openConsents().find((x) => x.state === state)
-        if (!p || nonce !== p.nonce || !code) throw Error('Unknown or expired consent request')
-        consents.write(openConsents().filter((x) => x !== p))
-        const res = await api('/sessions', { code })
-        const accounts = res.accounts
-          .filter((a) => a.uid && (!a.currency || a.currency === 'EUR'))
-          .map((a) => {
-            const own = iban(a.account_id?.iban)
-            const id = digest(
-              [p.country, p.name, a.identification_hash || own || a.uid, a.currency].join('|'),
-            )
-            const kind = a.cash_account_type === 'SVGS' ? 'Sparkonto' : 'Girokonto'
-            return {
-              id,
-              uid: a.uid,
-              own,
-              name:
-                (a.name || a.product || p.name) +
-                ' · ' +
-                (a.account_id?.iban?.slice(-4) || id.slice(0, 4)),
-              kind,
-            }
-          })
-        for (const link of data.links)
-          link.accounts = link.accounts.filter((a) => !accounts.some((x) => x.id === a.id))
-        const replaced = data.links.filter(
-          (l) => !l.accounts.length && l.session && l.session !== res.session_id,
-        )
-        data.links = data.links.filter((l) => l.accounts.length)
-        data.links.push({
-          id: randomUUID(),
-          session: res.session_id,
-          name: p.name,
-          country: p.country,
-          accounts,
-          until: res.access?.valid_until || p.until,
-          skipped: res.accounts.length - accounts.length,
+    // What to remind of now. Each message comes once per consent and only during the day.
+    async reminders() {
+      const time = new Intl.DateTimeFormat('de-DE', {
+        timeZone: 'Europe/Berlin',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(Date.now())
+      if (time < '08:00' || time > '20:00') return []
+      const alerts = new Set()
+      for (const link of data.links) {
+        const state = consent(link)
+        if (state === 'valid' || state === link.reminded || !link.accounts.some(enabled)) continue
+        link.reminded = state
+        alerts.add(state === 'ended' ? 'consentEnded' : 'consentEnding')
+      }
+      if (alerts.size) await store.save()
+      return [...alerts]
+    },
+    // Neither this nor disconnecting waits for a running sync, which can take minutes when a
+    // bank does not answer. The sync drops what no longer belongs to the connection.
+    async finish(state, nonce, code) {
+      const p = openConsents().find((x) => x.state === state)
+      if (!p || nonce !== p.nonce || !code) throw Error('Unknown or expired consent request')
+      consents.write(openConsents().filter((x) => x.state !== state))
+      const res = await api('/sessions', { code })
+      const accounts = res.accounts
+        .filter((a) => a.uid && (!a.currency || a.currency === 'EUR'))
+        .map((a) => {
+          const own = iban(a.account_id?.iban)
+          const id = digest(
+            [p.country, p.name, a.identification_hash || own || a.uid, a.currency].join('|'),
+          )
+          const kind = a.cash_account_type === 'SVGS' ? 'Sparkonto' : 'Girokonto'
+          return {
+            id,
+            uid: a.uid,
+            own,
+            name:
+              (a.name || a.product || p.name) +
+              ' · ' +
+              (a.account_id?.iban?.slice(-4) || id.slice(0, 4)),
+            kind,
+          }
         })
-        await store.save()
-        // The new connection is already stored. A failed cleanup only leaves the old consent to expire.
-        await Promise.all(
-          replaced.map((l) =>
-            revoke(l.session).catch((e) =>
-              logError('Old bank consent could not be revoked', e, 'warn'),
-            ),
+      for (const link of data.links)
+        link.accounts = link.accounts.filter((a) => !accounts.some((x) => x.id === a.id))
+      const replaced = data.links.filter(
+        (l) => !l.accounts.length && l.session && l.session !== res.session_id,
+      )
+      data.links = data.links.filter((l) => l.accounts.length)
+      data.links.push({
+        id: randomUUID(),
+        session: res.session_id,
+        name: p.name,
+        country: p.country,
+        accounts,
+        until: res.access?.valid_until || p.until,
+        skipped: res.accounts.length - accounts.length,
+      })
+      await store.save()
+      // The new connection is already stored. A failed cleanup only leaves the old consent to expire.
+      await Promise.all(
+        replaced.map((l) =>
+          revoke(l.session).catch((e) =>
+            logError('Old bank consent could not be revoked', e, 'warn'),
           ),
-        )
-      }, true),
-    disconnect: (id) =>
-      exclusive(async () => {
-        const link = data.links.find((l) => l.id === id)
-        if (!link) throw new RequestError('Diese Bankverbindung besteht nicht mehr.', 404)
-        await revoke(link.session)
-        data.links = data.links.filter((l) => l !== link)
-        data.accounts = data.accounts.filter((a) => !link.accounts.some((x) => x.id === a.id))
-        await store.save()
-      }),
+        ),
+      )
+    },
+    async disconnect(id) {
+      const link = connection(id)
+      await revoke(link.session)
+      data.links = data.links.filter((l) => l !== link)
+      data.accounts = data.accounts.filter((a) => !link.accounts.some((x) => x.id === a.id))
+      await store.save()
+    },
     // Before the server stops: resolves once the running action has stored its result.
     async close() {
       closing = true

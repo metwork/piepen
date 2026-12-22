@@ -1,0 +1,274 @@
+/* Bank connections: the state on the start page, the progress of a sync and the list. The files load in the order of index.html. */
+.dataState {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 32px;
+  margin: -18px 0 18px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.dataState:hover {
+  background: none;
+}
+.dataState svg {
+  flex: none;
+  color: var(--green);
+}
+.dataState.behind svg {
+  color: var(--rise);
+}
+.dataState.running svg {
+  color: var(--accent);
+}
+.dataState.running > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.dataState .syncBar {
+  width: 110px;
+  height: 6px;
+}
+.bankAlert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--badge);
+}
+.bankAlert > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--rise);
+}
+.bankAlert > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bankAlert b,
+.bankAlert span {
+  display: block;
+}
+.bankAlert span {
+  margin-top: 2px;
+  font-size: 14px;
+}
+.bankAlert button {
+  flex: none;
+  height: 38px;
+}
+/* The list on the accounts page */
+.bankList > .flex {
+  flex-wrap: wrap;
+}
+.bankList .link {
+  flex-shrink: 0;
+}
+.bankOverview {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--dim);
+  font-size: 14px;
+}
+.bankOverview strong {
+  color: var(--text);
+  font-size: 16px;
+}
+.syncBar {
+  overflow: hidden;
+}
+.bankOverview .syncBar {
+  margin: 6px 0;
+  background: var(--line);
+}
+.syncRows {
+  min-height: 84px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.syncRows li {
+  padding: 4px 0 4px 24px;
+  text-indent: -24px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.syncRows b {
+  color: var(--text);
+  font-weight: 600;
+}
+.syncRows svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -3px;
+  color: var(--green);
+}
+.syncRows .running svg {
+  color: var(--accent);
+}
+.retryBank {
+  margin-bottom: 14px;
+}
+.bankRow {
+  position: relative;
+  border-top: 1px solid var(--border);
+}
+.bankRow > button {
+  position: absolute;
+  top: 15px;
+  right: 28px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.bankRow:has(> button) .bankName {
+  padding-right: 92px;
+}
+.bankSchedule > summary,
+.bankDiagnostics summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+}
+/* Logo, button and arrow stand level with the first two lines, however long the reason is. */
+.bankSchedule > summary {
+  align-items: flex-start;
+}
+.bankSchedule > summary::-webkit-details-marker,
+.bankDiagnostics summary::-webkit-details-marker {
+  display: none;
+}
+.bankSchedule > summary > :is(.logo, .badge) {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-top: 3px;
+  border-radius: 10px;
+}
+.bankSchedule > summary > svg,
+.bankDiagnostics summary svg {
+  flex-shrink: 0;
+  width: 16px;
+  color: var(--accent);
+}
+.bankSchedule > summary > svg {
+  height: 42px;
+}
+:is(.bankSchedule, .bankDiagnostics)[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.bankName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bankName b {
+  font-weight: 600;
+}
+.bankName small {
+  display: flex;
+  gap: 6px;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.bankName small svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.bankName .bad {
+  color: var(--danger);
+}
+.bankName .warn {
+  color: var(--rise);
+}
+.bankSchedule > div {
+  padding-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.bankSchedule > div small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.bankAccountStatus,
+.bankDiagnostics li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.bankAccountStatus p {
+  margin: 6px 0;
+  color: var(--text);
+}
+.bankAccountStatus .link {
+  margin-top: 8px;
+}
+.bankDiagnostics {
+  margin: 8px 0;
+}
+.bankDiagnostics summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.bankDiagnostics ol {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow: auto;
+}
+.bankActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  margin-top: 10px;
+}
+.bankActions button {
+  height: 40px;
+  padding: 0;
+  font-size: 14px;
+}
+.bankList .fold {
+  margin: 0;
+}
+@media (max-width: 680px) {
+  .dataState {
+    margin: -14px 0 12px;
+  }
+  .bankAlert {
+    margin-bottom: 14px;
+    padding: 12px 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .syncBar i {
+    transition: width 0.4s ease-out;
+  }
+  .dataState.running svg,
+  .syncRows .running svg {
+    animation: piepen-sync 1.2s linear infinite;
+  }
+}

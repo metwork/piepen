@@ -7,6 +7,7 @@ import { render } from './ui/render.mjs'
 import { app, example } from './ui/state.mjs'
 import {
   api,
+  opened,
   refreshBank,
   requireTwoFactor,
   save,
@@ -95,7 +96,14 @@ window.addEventListener('pageshow', (e) => {
 
 setInterval(refreshBank, 15000)
 
-document.addEventListener('visibilitychange', refreshBank)
+document.addEventListener('visibilitychange', () => {
+  refreshBank()
+  opened()
+})
+// Changes on the server wait while the search is in use. The delay leaves time for a tap.
+document.addEventListener('focusout', ({ target }) => {
+  if (target.id === 'query') setTimeout(refreshBank, 1000)
+})
 
 async function startup() {
   if (location.protocol === 'file:') {

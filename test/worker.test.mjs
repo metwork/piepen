@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { runInNewContext } from 'node:vm'
 import { serviceWorker } from '../server/worker.mjs'
 
 test('The service worker lists app files and renames its cache when one changes', () => {
@@ -31,4 +32,27 @@ test('The service worker lists app files and renames its cache when one changes'
   const icons = settings(serviceWorker(assets)).cache
   file('app.mjs', 'one')
   assert.notEqual(icons, first.cache)
+})
+
+test('A push says what happened and opens the matching page', () => {
+  const handlers = {},
+    shown = []
+  const self = {
+    addEventListener: (type, run) => (handlers[type] = run),
+    registration: { showNotification: (title, { body, data }) => shown.push([body, data.url]) },
+  }
+  runInNewContext(readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8'), { self })
+  for (const alerts of [
+    ['consentEnding'],
+    ['consentEnding', 'consentEnded'],
+    ['expense'],
+    ['price', 'expense'],
+  ])
+    handlers.push({ data: { json: () => ({ alerts }) }, waitUntil() {} })
+  assert.deepEqual(shown, [
+    ['Eine Bankfreigabe endet bald.', '/#accounts'],
+    ['Eine Bankfreigabe endet bald. Eine Bankfreigabe ist beendet.', '/#accounts'],
+    ['Ungewöhnliche Ausgabe erkannt.', '/#transactions'],
+    ['Ein Vertrag wurde teurer. Ungewöhnliche Ausgabe erkannt.', '/#contracts'],
+  ])
 })

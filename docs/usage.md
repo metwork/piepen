@@ -1,11 +1,11 @@
 # Using Piepen
 
-| Tab          | What you can do                                                                                                         |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Overview     | Check available income, open the monthly statement and view transactions for a single account or an entire group.       |
-| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers. |
-| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                            |
-| Analysis     | See what came in, what you spent and what is left, month by month. Each evaluation opens on a page of its own.          |
+| Tab          | What you can do                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Overview     | Check available income and how current the bank data is, open the monthly statement and view transactions per account or group. |
+| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.         |
+| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                    |
+| Analysis     | See what came in, what you spent and what is left, month by month. Each evaluation opens on a page of its own.                  |
 
 The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, categories, merchants, automatic categorization, accounts, bank history, sign-in and devices, and notifications. Open data and backup to download a backup or export transactions to CSV with an account column.
 
@@ -135,6 +135,6 @@ The 30-day backtest highlights uncategorized spending and reruns the current rul
 
 SQLite stores financial data, bank connections, sign-in data and push subscriptions in separate encrypted records. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
 
-Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms stay intact during background refreshes. If a bank sync or another device saved in the meantime, Piepen merges your change into the newer data and saves again. New and removed transactions, other fields and other categories all combine. Only when both sides changed the same value differently, for example the category of one transaction, is your save rejected. Piepen then reloads the saved version and asks you to repeat the change.
+Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms and a search you are typing stay intact during background refreshes. If a bank sync or another device saved in the meantime, Piepen merges your change into the newer data and saves again. New and removed transactions, other fields and other categories all combine. Only when both sides changed the same value differently, for example the category of one transaction, is your save rejected. Piepen then reloads the saved version and asks you to repeat the change.
 
-Push notifications cover higher contract debits and unusually large individual expenses from the past seven days. With at least three earlier payments to the same counterparty in 90 days, the threshold is three times the median with a €50 minimum. Otherwise it is €300. Transfers and recurring charges are excluded from the outlier check. The initial import sends no alerts. Messages omit merchant names and amounts. Subscriptions persist after sign-out. Disable push and sign out before handing a device to someone else.
+Push notifications cover higher contract debits, bank consents that end within two weeks or have ended, and unusually large individual expenses from the past seven days. With at least three earlier payments to the same counterparty in 90 days, the threshold is three times the median with a €50 minimum. Otherwise it is €300. Transfers and recurring charges are excluded from the outlier check. The initial import sends no alerts. Messages omit merchant names and amounts. Subscriptions persist after sign-out. Disable push and sign out before handing a device to someone else.

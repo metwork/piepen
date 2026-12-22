@@ -217,9 +217,68 @@ async function browser(t) {
   return { page, click, pointer, keys, open, errors }
 }
 
+// A signed-in app with invented banks. Its requests end at window.server instead of the network.
+const withBanks = `
+  const { app, example } = await import('/ui/state.mjs')
+  const { render } = await import('/ui/render.mjs')
+  const hour = 3600000
+  const iso = (hours) => new Date(Date.now() + hours * hour).toISOString()
+  Object.assign(app, {
+    data: example(), demo: false, managed: true, token: true, bankReady: true, links: [], version: 1,
+  })
+  const bank = (name, link = {}, age = 0) => {
+    const id = 'bank' + app.links.length
+    const at = iso(-age)
+    app.data.accounts.push({
+      id, name: 'Konto ' + name, kind: 'Girokonto', bank: true, balance: 100,
+      updated: at, balanceAt: at, transactionsAt: at,
+    })
+    app.links.push({
+      id, name, until: iso(2400), consent: 'valid', failedCount: 0, nextSync: Date.now() + 8 * hour,
+      accounts: [{ id, name }], ...link,
+    })
+  }
+  const connect = () => {
+    app.base = JSON.stringify(app.data)
+    const server = (window.server = {
+      version: 1, state: JSON.parse(app.base), progress: null, last: null, answers: {},
+    })
+    window.network ??= window.fetch
+    window.fetch = async (url, { body }) => {
+      const path = url.split('/api/')[1]
+      const args = JSON.parse(body)
+      const { progress, last, version, state } = server
+      const { status = 200, ...answer } = server.answers[path]?.(args) ?? {
+        progress,
+        last,
+        ...(path === 'state' && {
+          version, bank: true, links: app.links, state: args.version === version ? undefined : state,
+        }),
+      }
+      return new Response(JSON.stringify(answer), {
+        status, headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    render()
+  }
+`
+const withoutBanks = `
+  const { app, example } = await import('/ui/state.mjs')
+  const { render } = await import('/ui/render.mjs')
+  const { clearFilters } = await import('/ui/transactions.mjs')
+  if (window.network) window.fetch = window.network
+  clearFilters()
+  Object.assign(app, {
+    data: example(), demo: true, managed: false, token: false, bankReady: false, links: [], version: -1,
+  })
+  app.folds.clear()
+  document.querySelector('dialog').close()
+  render()
+`
+
 test(
   'Firefox: pages, dialogs and the category picker work with real clicks',
-  { skip: !firefox && !required && 'Firefox not installed', timeout: 90000 },
+  { skip: !firefox && !required && 'Firefox not installed', timeout: 120000 },
   async (t) => {
     assert.ok(firefox, 'Firefox is required for the UI tests')
     let session
@@ -231,6 +290,27 @@ test(
       return t.skip('Firefox did not start: ' + error.message)
     }
     const { page, click, pointer, keys, open, errors } = session
+    const text = (selector) =>
+      page('return document.querySelector(' + JSON.stringify(selector) + ')?.innerText ?? null')
+    // Waits until the text of an element matches, for example after the next poll.
+    const until = async (selector, pattern) => {
+      let found
+      for (let i = 0; i < 40; i++) {
+        found = await text(selector)
+        if (pattern.test(found)) return found
+        await sleep(100)
+      }
+      assert.fail(selector + ' shows ' + found + ' instead of ' + pattern)
+    }
+    // Leaves the invented banks behind even if the test fails.
+    const bankTest = (name, run) =>
+      t.test(name, async () => {
+        try {
+          await run()
+        } finally {
+          await page(withoutBanks)
+        }
+      })
     const mainDialog = 'dialog:not(.catPicker)'
     await open('overview')
     const everyPage = await page('return Object.keys((await import("/ui/render.mjs")).pages)')
@@ -615,22 +695,206 @@ test(
       },
     )
 
-    await t.test(
-      'bank summary uses the successful update even after a failed attempt',
+    await bankTest(
+      'banks that need something stand above the others with their reason',
       async () => {
         await open('accounts')
-        const summary = await page(`
-        const { app } = await import('/ui/state.mjs')
-        const { accountsPage } = await import('/ui/accounts.mjs')
-        const a = app.data.accounts[0]
-        a.updated = '2025-01-02T12:30:00'
-        app.links = [{id:'test',name:'Testbank',accounts:[a],failedCount:1,attempt:Date.now(),nextSync:Date.now()+3600000,until:'2099-12-31'}]
-        const box = document.createElement('div')
-        box.innerHTML = accountsPage()
-        return box.querySelector('.bankSchedule summary').textContent`)
-        assert.match(summary, /Letzter erfolgreicher Abruf .*02\.01\..*12:30.*Nächster Abruf/)
+        await page(
+          withBanks +
+            `
+          bank('Nordbank')
+          bank('Musterbank', { failedCount: 1, pausedUntil: Date.now() + 26 * hour }, 30)
+          bank('Kartenbank', { consent: 'ending', until: iso(9 * 24) })
+          bank('Stadtkasse', { failedCount: 1, nextSync: Date.now() + hour }, 2)
+          Object.assign(app.links[3].accounts[0], {
+            failed: true, failure: { stage: 'balance', message: 'HTTP 408 · Zu langsam.' },
+          })
+          bank('Direktbank', { consent: 'ended' })
+          bank('Talerbank')
+          bank('Sparbank')
+          connect()`,
+        )
+        assert.match(await text('.bankOverview'), /^4 von 7 Banken aktuell\sZuletzt heute, /)
+        const rows = await page(
+          "return [...document.querySelectorAll('.bankList > .bankRow')].map((r) => r.innerText.replace(/\\s+/g, ' '))",
+        )
+        assert.equal(rows.length, 4)
+        assert.match(rows[0], /^Musterbank Abruflimit erreicht, weiter ab /)
+        assert.match(
+          rows[1],
+          /^Stadtkasse Zu langsam\. Nächster Versuch (morgen )?gegen \d\d:\d\d\.$/,
+        )
+        assert.equal(rows[2], 'Direktbank Freigabe beendet Erneuern')
+        assert.match(rows[3], /^Kartenbank Freigabe endet am .* Erneuern$/)
+        assert.equal(await text('[data-fold=banks] > summary'), '3 weitere Banken\nAlle aktuell')
+        assert.equal(await text('[data-fold=banks] .bankRow'), '')
+        await click('[data-fold=banks] > summary')
+        assert.match(await text('[data-fold=banks] .bankRow'), /^Nordbank\sStand heute, /)
+        // The details keep the time of the last data, also after a failed fetch.
+        await click('[data-fold=bank-bank3] > summary')
+        assert.match(
+          await text('[data-fold=bank-bank3] .bankAccountStatus'),
+          /Letzter erfolgreicher Abruf · .*Saldo · HTTP 408 · Zu langsam\./s,
+        )
+        // The button lies on top of the row and must not fold it out.
+        await page(
+          "window.server.answers.renew = () => ({ error: 'Diese Bank ist nicht mehr verfügbar.', status: 400 })",
+        )
+        await click('.bankRow > [data-act=renew-bank4]')
+        assert.match(
+          await text('dialog'),
+          /^Freigabe erneuern[\s\S]*Lesezugriff für Direktbank erneut/,
+        )
+        await click('dialog .primary')
+        assert.equal(await text('dialog [role=alert]'), 'Diese Bank ist nicht mehr verfügbar.')
+        assert.equal(
+          await page("return document.querySelector('[data-fold=bank-bank4]').open"),
+          false,
+        )
       },
     )
+
+    await bankTest('the start page tells how current the data is and what to do', async () => {
+      await open('overview')
+      assert.equal(await text('.dataState'), null, 'the demo has no banks')
+      const state = async (banks) => {
+        await page(withBanks + banks + ';connect()')
+        return [await text('.dataState'), (await text('.bankAlert'))?.replace(/\s+/g, ' ') ?? null]
+      }
+      const [current, none] = await state("bank('Nordbank'); bank('Musterbank')")
+      assert.match(current, /^Stand heute, \d\d:\d\d$/)
+      assert.equal(none, null)
+      const failing = '{ failedCount: 1 }'
+      const [recent, quiet] = await state(
+        "bank('Nordbank'); bank('Musterbank', " + failing + ', 3)',
+      )
+      assert.match(recent, / · 1 Bank nicht aktuell$/)
+      assert.equal(quiet, null, 'a bank that failed a few hours ago needs nobody')
+      const [, late] = await state("bank('Nordbank'); bank('Musterbank', " + failing + ', 50)')
+      assert.match(late, /^Musterbank Keine neuen Daten seit .* Ansehen$/)
+      const ending = "{ consent: 'ending', until: iso(9 * 24 + 1) }"
+      const [, one] = await state("bank('Nordbank'); bank('Kartenbank', " + ending + ')')
+      assert.match(one, /^Kartenbank Freigabe endet in \d+ Tagen Erneuern$/)
+      const [, both] = await state(
+        "bank('Nordbank', " + ending + "); bank('Kartenbank', " + ending + ')',
+      )
+      assert.equal(both, '2 Freigaben enden bald Nordbank und Kartenbank Ansehen')
+      await click('.dataState')
+      assert.equal(await page('return location.hash'), '#accounts')
+    })
+
+    await bankTest('a sync shows its progress, new bookings and a lost connection', async () => {
+      await open('overview')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank'); bank('Musterbank'); bank('Kartenbank')
+          connect()
+          const { server } = window
+          server.progress = { started: 5, total: 3, done: 0, added: 0, active: ['bank0', 'bank1', 'bank2'] }`,
+      )
+      await click('[data-act=sync]')
+      await until('.dataState', /^0 von 3 Banken fertig$/)
+      const button = () =>
+        page(
+          "const b = document.querySelector('[data-act=sync]'); return [b.innerText.trim(), b.disabled]",
+        )
+      assert.deepEqual(await button(), ['Synchronisiere …', true])
+      await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { server } = window
+        for (const n of [1, 2])
+          server.state.rows.push({
+            id: 'new' + n, account: 'bank0', date: app.today, name: 'Testladen', note: 'Test ' + n, amount: -10,
+          })
+        server.version = 2
+        server.progress = { ...server.progress, done: 2, added: 2, active: ['bank2'] }`)
+      // Bookings of the first banks are there before the last bank has answered.
+      await until('main', /Testladen/)
+      assert.equal(await text('.dataState'), '2 von 3 Banken fertig')
+      await open('accounts')
+      assert.equal(
+        await until('.bankOverview', /fertig/),
+        '2 von 3 Banken fertig\n2 Banken · 2 neue Buchungen\nKartenbank wird abgerufen …',
+      )
+      await page(`
+        window.server.progress = null
+        window.server.last = { started: 5, successful: 3, total: 3, added: 2 }`)
+      await until('.bankOverview', /^Alle 3 Banken aktuell/)
+      assert.equal(await text('[role=status]'), '2 neue Buchungen')
+      assert.deepEqual(await button(), ['Synchronisieren', false])
+      await page("window.server.answers.sync = () => { throw TypeError('NetworkError') }")
+      await click('[data-act=sync]')
+      assert.equal(await text('[role=status]'), 'Server nicht erreichbar.')
+      assert.deepEqual(await button(), ['Synchronisieren', false])
+    })
+
+    await bankTest('new bank data waits while a search is being typed', async () => {
+      await open('transactions')
+      await page(withBanks + "bank('Nordbank'); connect()")
+      await click('#query')
+      await keys('Test')
+      await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { refreshBank } = await import('/ui/sync.mjs')
+        window.server.state.rows.push({
+          id: 'new', account: 'bank0', date: app.today, name: 'Testladen', note: 'Test', amount: -10,
+        })
+        window.server.version = 2
+        refreshBank()
+        await new Promise((r) => setTimeout(r, 300))`)
+      const field = () =>
+        page(
+          "const q = document.querySelector('#query'); return [q.value, q === document.activeElement]",
+        )
+      assert.deepEqual(await field(), ['Test', true])
+      assert.doesNotMatch(await text('#results'), /Testladen/)
+      // Headless Firefox never focuses the window, so it does not report leaving the field.
+      await page(`
+        const query = document.querySelector('#query')
+        query.blur()
+        query.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))`)
+      await until('#results', /Testladen/)
+      assert.deepEqual(await field(), ['Test', false])
+    })
+
+    await bankTest('an edit survives several changes on the server in a row', async () => {
+      await open('overview')
+      const result = await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          connect()
+          const { save } = await import('/ui/sync.mjs')
+          const { server } = window
+          server.answers.save = ({ version, state }) => {
+            if (server.version < 4) {
+              server.version++
+              server.state.rows.push({
+                id: 'late' + server.version, account: 'bank0', date: app.today, name: 'Testladen',
+                note: 'Test ' + server.version, amount: -10,
+              })
+              return { error: 'Die Daten haben sich geändert.', status: 409 }
+            }
+            server.saved = { version, state }
+            return { version: ++server.version }
+          }
+          app.data.accounts.at(-1).name = 'Umbenannt'
+          await save('Gespeichert')
+          const { version, state } = server.saved
+          return {
+            version, name: state.accounts.at(-1).name,
+            late: state.rows.filter((r) => /^late/.test(r.id)).length,
+            toast: document.querySelector('[role=status]').textContent,
+          }`,
+      )
+      assert.deepEqual(result, {
+        version: 4,
+        name: 'Umbenannt',
+        late: 3,
+        toast: 'Gespeichert · Synchronisiert',
+      })
+    })
 
     await t.test(
       'bank details separate diagnostics and allow excluding only missing accounts',
@@ -675,7 +939,7 @@ test(
         const { render }=await import('/ui/render.mjs')
         const a=app.data.accounts[0]
         Object.assign(a,{bank:true,updated:'2026-03-01T10:00:00',balanceAt:null,transactionsAt:'2026-03-01T10:00:00',partial:'balance',balance:0})
-        app.links=[{name:'Testbank',id:'bank',until:'2099-12-31',failedCount:1,accounts:[a]}]
+        app.links=[{name:'Testbank',id:'partial',until:'2099-12-31',failedCount:1,accounts:[a]}]
         render()
         return document.querySelector('.accountEntry').innerText`)
       assert.match(result, /Teilweise synchronisiert/)
@@ -854,6 +1118,11 @@ test(
             amount: -999,
             cat: evil,
           })
+        app.bankReady = true
+        app.links = [{
+          id: 'evil', name: evil, until: '2099-12-31', consent: 'ending', failedCount: 1,
+          accounts: [{ id: 'evil', name: evil, failed: true, failure: { stage: 'balance', message: evil } }],
+        }]
         render()`)
       const clean = () =>
         page(
@@ -863,6 +1132,19 @@ test(
         await open(encodeURI(name))
         assert.equal(await clean(), true, name)
       }
+      await page(
+        "(await import('/ui/state.mjs')).app.progress = { total: 1, done: 0, added: 0, active: ['evil'] }",
+      )
+      for (const name of ['overview', 'accounts']) {
+        await open(name)
+        assert.match(await text('.syncLabel'), /<img.* wird abgerufen …$/)
+        assert.equal(await clean(), true, 'progress on ' + name)
+      }
+      await page("(await import('/ui/state.mjs')).app.progress = null")
+      await click('.bankRow > [data-act=renew-evil]')
+      assert.match(await text('dialog'), /Lesezugriff für "><img/)
+      assert.equal(await clean(), true, 'consent dialog')
+      await page('document.querySelector("dialog").close()')
       await open('transactions')
       await click('main [data-act^="edit-"]')
       assert.equal(await clean(), true, 'transaction dialog')

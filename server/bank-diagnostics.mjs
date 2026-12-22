@@ -7,10 +7,10 @@ const providerReasons = {
   ASPSP_PSU_ACTION_REQUIRED: 'Die Bank verlangt eine Bestätigung durch dich.',
   ASPSP_RATE_LIMIT_EXCEEDED: 'Das Abruflimit der Bank ist erreicht.',
   ASPSP_TIMEOUT: 'Die Bank hat nicht rechtzeitig geantwortet.',
-  CLOSED_SESSION: 'Die Sitzung wurde beendet. Verbinde die Bank erneut.',
-  EXPIRED_SESSION: 'Die Freigabe ist abgelaufen. Verbinde die Bank erneut.',
-  REVOKED_SESSION: 'Die Freigabe wurde widerrufen. Verbinde die Bank erneut.',
-  SESSION_DOES_NOT_EXIST: 'Die Sitzung fehlt. Verbinde die Bank erneut.',
+  CLOSED_SESSION: 'Die Sitzung wurde beendet. Erneuere die Freigabe.',
+  EXPIRED_SESSION: 'Die Freigabe ist abgelaufen. Erneuere sie.',
+  REVOKED_SESSION: 'Die Freigabe wurde widerrufen. Erneuere sie.',
+  SESSION_DOES_NOT_EXIST: 'Die Sitzung fehlt. Erneuere die Freigabe.',
   INVALID_ACCOUNT_ID: 'Die Bank akzeptiert die Kontokennung nicht.',
   DATE_FROM_IN_FUTURE: 'Der gewünschte Abruf beginnt in der Zukunft.',
   PSU_HEADER_INVALID: 'Die Angaben zur aktiven Nutzung sind ungültig.',
@@ -98,6 +98,15 @@ export function transient({ status, code }) {
   return code
     ? ['TIMEOUT', 'NETWORK', 'ASPSP_TIMEOUT', 'ASPSP_ERROR'].includes(code)
     : [408, 502, 503, 504].includes(status)
+}
+// The bank ended the access, so only a new consent helps.
+export function sessionOver(failure) {
+  return [
+    'CLOSED_SESSION',
+    'EXPIRED_SESSION',
+    'REVOKED_SESSION',
+    'SESSION_DOES_NOT_EXIST',
+  ].includes(failure?.code)
 }
 export function explain(event) {
   const { status, code } = event

@@ -188,6 +188,21 @@ test('A bank sync counts partial failures and keeps order and excluded accounts'
     ['c', 'b', 'a'],
   )
 })
+test('A consent request works once, also with the encrypted store', async (t) => {
+  const { db } = fixture(t)
+  let state
+  const api = async (path, body) => {
+    if (path.startsWith('/aspsps')) return { aspsps: [{ name: 'Test', country: 'DE' }] }
+    if (path === '/sessions') return { session_id: 's', accounts: [{ uid: 'u', currency: 'EUR' }] }
+    state = body.state
+    return { url: 'https://auth.enablebanking.com/test' }
+  }
+  const service = banking(api, db.bankStore(), '')
+  const { nonce } = await service.start('Test', 'DE')
+  await service.finish(state, nonce, 'code')
+  assert.deepEqual(db.read('consents'), [])
+  await assert.rejects(service.finish(state, nonce, 'code'), /Unknown or expired/)
+})
 test('Expired consent and excluded accounts during automatic sync', async () => {
   const data = {
     links: [{ accounts: [{ id: 'a' }, { id: 'b' }], until: '2000-01-01' }],

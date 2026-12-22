@@ -189,7 +189,7 @@ test('Simulated Enable Banking · consent, pages, card, refresh and revocation',
   assert.ok(revoked)
 })
 
-test('Reconnecting waits for a running sync and revokes the replaced consent', async () => {
+test('Reconnecting does not wait for a running sync, which drops its outdated answer', async () => {
   let state,
     release,
     session = 0,
@@ -231,20 +231,113 @@ test('Reconnecting waits for a running sync and revokes the replaced consent', a
   await service.finish(...(await begin()))
   const second = await begin()
   const sync = service.sync(true)
-  const finish = service.finish(...second)
   await assert.rejects(service.sync(true), /busy/)
-  release()
-  assert.deepEqual(await sync, { successful: 1, total: 1 })
-  await finish
+  await service.finish(...second)
   assert.deepEqual(revoked, ['/sessions/s1'])
+  // The new consent is fetched next, although the bank has not answered for the old one yet.
+  const next = service.connected()
+  release()
+  assert.deepEqual(await sync, { successful: 0, total: 0 })
+  assert.deepEqual(await next, { successful: 1, total: 1 })
   assert.equal(service.snapshot().links.length, 1)
+  assert.equal(service.snapshot().links[0].failedCount, 0)
+  assert.equal(service.snapshot().accounts.length, 1)
   failing = true
   await service.finish(...(await begin()))
   assert.equal(store.data.links[0].session, 's3')
 })
 
-test('A stop waits for the bank being fetched and leaves the next one due', async (t) => {
+test('Disconnecting works during a sync and nothing of the late answer stays', async (t) => {
+  const { data, api } = retryFixture(t)
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  const slow = banking(
+    async (path, body, method) => (method === 'DELETE' ? {} : gate.then(() => api(path))),
+    { data, save: async () => {} },
+  )
+  const sync = slow.sync()
+  await slow.disconnect('A')
+  release()
+  assert.deepEqual(await sync, { successful: 1, total: 1 })
+  assert.deepEqual(
+    data.accounts.map((a) => a.id),
+    ['d'],
+  )
+  assert.deepEqual(
+    data.links.map((l) => l.id),
+    ['B'],
+  )
+})
+
+test('A silent bank holds up neither the other banks nor their stored result', async (t) => {
+  const { data, calls, api } = retryFixture(t)
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  const stored = []
+  const service = banking(
+    (path) => (path.includes('/a/') ? gate.then(() => api(path)) : api(path)),
+    { data, save: async () => stored.push(structuredClone(data)) },
+  )
+  const sync = service.sync()
+  while (!stored.length) await new Promise(setImmediate)
+  assert.deepEqual(
+    stored[0].accounts.map((a) => a.id),
+    ['d'],
+  )
+  const { progress } = service.status()
+  assert.deepEqual(progress, { started: Date.now(), total: 2, done: 1, added: 0, active: ['A'] })
+  // After a crash at this point only the silent bank is due.
+  calls.length = 0
+  await banking(api, { data: stored[0], save: async () => {} }).sync()
+  assert.deepEqual(calls, ['a', 'b', 'c'])
+  release()
+  assert.deepEqual(await sync, { successful: 4, total: 4 })
+  assert.deepEqual(service.status(), {
+    progress: null,
+    last: { started: Date.now(), successful: 4, total: 4 },
+  })
+  // A check that finds nothing to do keeps the result of the last sync.
+  await service.sync()
+  assert.equal(service.status().last.total, 4)
+  await service.sync(true, true)
+  assert.equal(service.status().last.total, 0)
+})
+
+test('A sync reports how many bookings are new, without empty bank notices', async (t) => {
+  const { data } = retryFixture(t)
+  data.links.length = 1
+  data.links[0].accounts.length = 1
+  const booking = (reference, amount, name) => ({
+    entry_reference: reference,
+    booking_date: '2026-02-27',
+    credit_debit_indicator: 'DBIT',
+    transaction_amount: { currency: 'EUR', amount },
+    creditor: { name },
+  })
+  const transactions = [
+    booking('1', '12.00', 'Markt'),
+    booking('2', '0.00', 'Rechnungsabschluss'),
+    booking('3', '5.00', 'Kiosk'),
+  ]
+  const service = banking(
+    async (path) =>
+      path.endsWith('/balances')
+        ? {
+            balances: [{ balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: '1' } }],
+          }
+        : { transactions },
+    { data, save: async () => {} },
+  )
+  assert.deepEqual(await service.sync(true), { successful: 1, total: 1, added: 2 })
+  assert.deepEqual(await service.sync(true), { successful: 1, total: 1 })
+  transactions.push(booking('4', '8.00', 'Markt'))
+  assert.deepEqual(await service.sync(true), { successful: 1, total: 1, added: 1 })
+})
+
+test('A stop waits for running banks and leaves a connection that has not started due', async (t) => {
   const { service, data, calls, api } = retryFixture(t)
+  // Two connections to the same bank follow one another.
+  data.links[1].name = 'A'
   let release, stored
   const gate = new Promise((resolve) => (release = resolve))
   const store = { data, save: async () => (stored = structuredClone(data)) }
@@ -263,7 +356,7 @@ test('A stop waits for the bank being fetched and leaves the next one due', asyn
     ['a', 'b', 'c'],
   )
   assert.deepEqual(await slow.sync(), { successful: 0, total: 0 }, 'nothing new starts')
-  // After the restart only the bank that was left out is due.
+  // After the restart only the connection that was left out is due.
   calls.length = 0
   await banking(api, { data: stored, save: async () => {} }).sync()
   assert.deepEqual(calls, ['d'])
@@ -453,7 +546,7 @@ test('Retry-After blocks all sync paths, survives reload and retries just outsta
   const { service, errors, calls, data, api } = retryFixture(t)
   errors.set('b', limit('120'))
   assert.deepEqual(await service.sync(true), { successful: 2, total: 3, paused: 1 })
-  assert.deepEqual(calls, ['a', 'b', 'd'])
+  assert.deepEqual(calls.sort(), ['a', 'b', 'd'])
   const restart = banking(api, { data: structuredClone(data), save: async () => {} })
   const [a, b] = restart.snapshot().links
   assert.equal(a.nextSync, Date.now() + 120000)
@@ -772,21 +865,24 @@ test('Staggered retries keep the successful part across restarts and only repeat
   const start = Date.now()
   await bank.sync()
   const [a, b, c] = bank.snapshot().links[0].accounts
+  // The clock also moves for the other bank, which is fetched at the same time.
   assert.deepEqual(
     [a.retryDue, b.retryDue, c.retryDue],
-    [901000, 902000, 903000].map((delay) => start + delay),
+    [902000, 903000, 904000].map((delay) => start + delay),
   )
+  assert.equal(bank.snapshot().links[1].accounts[0].retryDue, start + 902000)
   const saved = structuredClone(data)
   const restarted = banking(provider, { data: saved, save: async () => {} })
   first = false
   errors.clear()
   requests.length = 0
-  t.mock.timers.tick(897000)
-  assert.deepEqual(await restarted.sync(), { successful: 1, total: 1 })
-  assert.deepEqual(requests, ['a-balance'])
-  t.mock.timers.tick(3000)
-  assert.deepEqual(await restarted.sync(), { successful: 2, total: 3, partial: 1 })
-  assert.deepEqual(requests, ['a-balance', 'b-bookings', 'c-bookings', 'd-balance', 'd-bookings'])
+  t.mock.timers.tick(898000)
+  assert.deepEqual(await restarted.sync(), { successful: 2, total: 2 })
+  assert.deepEqual(requests.sort(), ['a-balance', 'd-balance', 'd-bookings'])
+  requests.length = 0
+  t.mock.timers.tick(2000)
+  assert.deepEqual(await restarted.sync(), { successful: 1, total: 2, partial: 1 })
+  assert.deepEqual(requests, ['b-bookings', 'c-bookings'])
   const get = (id) => saved.accounts.find((a) => a.id === id)
   assert.equal(get('a').transactionsAt, data.accounts[0].transactionsAt)
   assert.equal(get('b').balanceAt, data.accounts[1].balanceAt)

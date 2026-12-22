@@ -119,7 +119,7 @@ export async function trainNow() {
   try {
     if (app.managed && !app.demo) {
       const response = await loadBank('train', { version: app.version })
-      if (!response) throw Error('Bitte warte, bis die Synchronisierung beendet ist.')
+      if (!response) throw Error('Bitte warte, bis das Speichern beendet ist.')
     } else {
       await new Promise((resolve) => setTimeout(resolve, 30))
       if (!button.isConnected || !dialog.open) return
@@ -284,7 +284,7 @@ export async function notificationSettings() {
   modal(
     'Benachrichtigungen',
     backToSettings() +
-      '<p>Piepen meldet sich bei höheren Vertragsabbuchungen und ungewöhnlichen Ausgaben.</p>' +
+      '<p>Piepen meldet sich bei höheren Vertragsabbuchungen, ungewöhnlichen Ausgaben und Bankfreigaben, die in den nächsten zwei Wochen enden.</p>' +
       (supported
         ? '<p>Auf diesem Gerät: <b>' +
           (active ? 'Eingeschaltet' : 'Ausgeschaltet') +

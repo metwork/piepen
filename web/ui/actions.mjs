@@ -1,13 +1,6 @@
 import { prepare } from '../../shared/engine.mjs'
-import {
-  account,
-  accountForm,
-  bankSettings,
-  ownerSettings,
-  connect,
-  sortAccounts,
-  synchronize,
-} from './accounts.mjs'
+import { accountForm, ownerSettings, sortAccounts } from './accounts.mjs'
+import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { pickCategory } from './category-picker.mjs'
 import { labelForm, manage, manageShops, shopForm } from './categories.mjs'
 import {
@@ -33,7 +26,7 @@ import {
   settings,
   trainNow,
 } from './settings.mjs'
-import { app, example, storage } from './state.mjs'
+import { account, app, example, storage } from './state.mjs'
 import { api, loadBank, save, showLogin } from './sync.mjs'
 import { clearFilters, edit, pendingDialog, paymentDialog, inspectPair } from './transactions.mjs'
 
@@ -273,13 +266,12 @@ const actionsWithArgument = {
   plan: (index) => planForm([...app.active, ...app.suggestions][+index]),
   pair: (index) => inspectPair(+index),
   goto: openPage,
+  renew: renewDialog,
   disconnect: disconnectDialog,
   account: (id) => accountForm(account(id)),
   remove: removeAccountDialog,
   excludeBank: async (id) => {
-    if (app.bankBusy || app.saving)
-      return notice('Bitte warte, bis der laufende Vorgang beendet ist.')
-    await loadBank('excludeBank', { id, version: app.version })
+    await loadBank('excludeBank', { id })
     if (app.data.excludedBankIds?.includes(id))
       notice('Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.')
   },

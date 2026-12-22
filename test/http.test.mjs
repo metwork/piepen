@@ -155,6 +155,17 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     assert.equal((await (await post('state', {}, two)).json()).historyRange, '5y')
     assert.equal((await post('backfill', { range: '5y' }, one)).status, 503)
   })
+  await t.test('The refresh on opening is a setting for all devices', async () => {
+    const setting = async () => (await (await post('state', {}, two)).json()).openingRefresh
+    assert.equal(await setting(), true)
+    assert.equal((await post('opening-refresh', { enabled: false })).status, 401)
+    assert.equal((await post('opening-refresh', { enabled: 'false' }, one)).status, 400)
+    assert.equal((await post('opening-refresh', { enabled: false }, one)).status, 200)
+    assert.equal(await setting(), false)
+    // Without bank access there is nothing to fetch or renew.
+    for (const action of ['opened', 'status', 'renew'])
+      assert.equal((await post(action, {}, one)).status, 503, action)
+  })
   const state = {
     accounts: [{ id: 'one', name: 'Test', balance: 10200 }],
     rows: [],

@@ -1,6 +1,7 @@
 import { paymentContracts, prepare, withGroupCache } from '../../shared/engine.mjs'
-import { accountsPage, syncAction } from './accounts.mjs'
+import { accountsPage } from './accounts.mjs'
 import { analysisPage, statementPage } from './analysis.mjs'
+import { syncAction } from './banks.mjs'
 import { categoryField } from './category-picker.mjs'
 import { bindChart } from './chart.mjs'
 import { contractPanel } from './contracts.mjs'

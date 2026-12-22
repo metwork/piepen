@@ -46,14 +46,21 @@ self.addEventListener('push', (e) => {
     : [
         alerts.includes('price') ? 'Ein Vertrag wurde teurer.' : '',
         alerts.includes('expense') ? 'Ungewöhnliche Ausgabe erkannt.' : '',
+        alerts.includes('consentEnding') ? 'Eine Bankfreigabe endet bald.' : '',
+        alerts.includes('consentEnded') ? 'Eine Bankfreigabe ist beendet.' : '',
       ]
         .filter(Boolean)
         .join(' ')
+  const page = alerts.includes('price')
+    ? 'contracts'
+    : alerts.some((a) => a.startsWith('consent'))
+      ? 'accounts'
+      : 'transactions'
   e.waitUntil(
     self.registration.showNotification('Piepen', {
       body,
       icon: '/piepen-192.png',
-      data: { url: alerts.includes('price') ? '/#contracts' : '/#transactions' },
+      data: { url: '/#' + page },
     }),
   )
 })

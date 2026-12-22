@@ -7,39 +7,42 @@ import {
 } from '../../shared/classifier.mjs'
 import { captureForecast, prepare } from '../../shared/engine.mjs'
 import { mergeStates, MergeConflict } from '../../shared/merge.mjs'
+import { showProgress } from './bank-status.mjs'
 import { $, btn, dialog, esc, field, notice } from './dom.mjs'
+import { plural } from './figures.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 import { resetLists } from './insights.mjs'
 import { render } from './render.mjs'
 import { app, example, localDay, storage } from './state.mjs'
 import { clearFilters } from './transactions.mjs'
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 // Saves the whole state. If the server changed in between, for example through a bank
-// sync or another device, the edit is merged into the new state and saved once more.
+// sync or another device, the edit is merged into the new state and saved again. During a
+// sync one bank after the other is stored, so this can happen several times in a row.
 async function saveMerged() {
-  const state = prepare(app.data)
-  try {
-    const result = await api('save', { version: app.version, state })
-    app.base = JSON.stringify(state)
-    return result
-  } catch (e) {
-    if (e.status !== 409 || !app.base) throw e
-    const fresh = await api('state')
-    if (!fresh.state) throw e
-    let merged
+  let state = prepare(app.data)
+  for (let attempt = 1; ; attempt++)
     try {
-      merged = mergeStates(JSON.parse(app.base), JSON.parse(JSON.stringify(state)), fresh.state)
-    } catch (conflict) {
-      if (conflict instanceof MergeConflict) throw e
-      throw conflict
+      const result = await api('save', { version: app.version, state })
+      app.base = JSON.stringify(state)
+      return result
+    } catch (e) {
+      if (e.status !== 409 || !app.base || attempt === 6) throw e
+      const fresh = await api('state')
+      if (!fresh.state) throw e
+      let merged
+      try {
+        merged = mergeStates(JSON.parse(app.base), JSON.parse(JSON.stringify(state)), fresh.state)
+      } catch (conflict) {
+        if (conflict instanceof MergeConflict) throw e
+        throw conflict
+      }
+      app.data = state = prepare(merged)
+      app.version = fresh.version
+      app.base = JSON.stringify(fresh.state)
     }
-    app.data = prepare(merged)
-    app.version = fresh.version
-    app.base = JSON.stringify(fresh.state)
-    const result = await api('save', { version: app.version, state: app.data })
-    app.base = JSON.stringify(app.data)
-    return result
-  }
 }
 
 export async function save(msg) {
@@ -104,37 +107,50 @@ export async function save(msg) {
   notice(msg + (app.demo ? ' · Demo' : ''))
 }
 
+// The browser reports a lost connection in its own words, so they are replaced.
+function unreachable() {
+  throw Error('Server nicht erreichbar.')
+}
 export async function api(path, body = {}) {
   const res = await fetch('/api/' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  })
-  if (!res.headers.get('content-type')?.includes('application/json'))
-    throw Error('Server nicht erreichbar.')
-  const data = await res.json()
+  }).catch(unreachable)
+  if (!res.headers.get('content-type')?.includes('application/json')) unreachable()
+  const data = await res.json().catch(unreachable)
   if (res.status === 401) showLogin()
   if (data.error) throw Object.assign(Error(data.error), { status: res.status })
   return data
 }
 
+// An open form and a search refer to the rows on screen. The next check after they are
+// done applies the new state.
+const editing = () => dialog.open || !!document.activeElement?.matches('main input, main select')
+
+// Runs an action if one is given, and then applies what has changed on the server.
 export async function loadBank(path = 'state', args = {}, quiet = false) {
-  if (app.bankBusy || app.saving || !app.token) return
-  app.bankBusy = true
+  if (app.saving || !app.token) return
   const form = dialog.open ? $('dialog form') : null
+  const response = path === 'state' ? null : await api(path, args)
+  // One request for the state at a time. A check in the background can skip its turn.
+  if (app.bankBusy && quiet) return
+  while (app.bankBusy) await sleep(50)
+  if (app.saving || !app.token) return response
+  app.bankBusy = true
   try {
-    const response = path === 'state' ? null : await api(path, args)
     const prior = app.version,
       result = await api('state', { version: app.version })
-    if (!app.token || app.saving || prior !== app.version) return
-    // An open form refers to the current rows. The next refresh applies the new state after it closes.
-    if (dialog.open && (quiet || $('dialog form') !== form)) return response
+    if (!app.token || app.saving || prior !== app.version) return response
+    if (quiet ? editing() : dialog.open && $('dialog form') !== form) return response
     const changed =
       app.bankReady !== result.bank ||
       app.version !== result.version ||
       JSON.stringify(app.links) !== JSON.stringify(result.links)
     app.trainingStatus = result.training || 'idle'
     app.historyRange = result.historyRange || '1y'
+    app.openingRefresh = result.openingRefresh !== false
+    app.attended = !!result.attended
     app.links = result.links
     app.bankReady = result.bank
     app.pushKey = result.publicKey
@@ -147,10 +163,61 @@ export async function loadBank(path = 'state', args = {}, quiet = false) {
       app.version = result.version
     }
     if (changed || !quiet) render()
-    if (result.busy) setTimeout(() => refreshBank(), 3500)
+    // Started by the server, by another device or before this page was loaded.
+    if (result.progress && !following) follow(result).then(announce, () => {})
     return response
   } finally {
     app.bankBusy = false
+  }
+}
+
+let following = null
+// Shows how far a running sync is until it ends, and resolves with its result.
+export const follow = (status) =>
+  (following ??= watch(status).finally(() => {
+    following = app.progress = null
+    showProgress()
+  }))
+async function watch(status) {
+  let seen = 0,
+    misses = 0,
+    started
+  for (let pause = 400; status.progress; pause = 1200) {
+    app.progress = status.progress
+    started = app.progress.started
+    showProgress()
+    // New bookings appear as soon as their bank has answered.
+    if (app.progress.added > seen) {
+      seen = app.progress.added
+      await loadBank('state', {}, true).catch(() => {})
+    }
+    await sleep(pause)
+    if (!app.token) return null
+    try {
+      status = await api('status')
+      misses = 0
+    } catch (e) {
+      // A phone loses its connection now and then. The sync goes on without it.
+      if (!app.token || ++misses === 5) throw e
+    }
+  }
+  app.progress = null
+  await loadBank('state', {}, true).catch(() => {})
+  return status.last?.started === started ? status.last : null
+}
+// A sync that nobody asked for here only speaks up when it brought something new.
+function announce(result) {
+  if (result?.added) notice(plural(result.added, 'neue Buchung', 'neue Buchungen'))
+}
+
+// Asks for fresh data when the app comes to the front. The server decides which banks are due.
+export async function opened() {
+  if (!app.token || !app.bankReady || !app.links.length || app.progress || document.hidden) return
+  try {
+    const status = await api('opened')
+    if (status.progress) announce(await follow(status))
+  } catch {
+    // The regular check reports a lost connection.
   }
 }
 
@@ -207,6 +274,7 @@ function lockApp() {
   app.historyRange = '1y'
   app.version = -1
   app.links = []
+  app.progress = null
   app.data = example()
   app.demo = true
   app.active = []
@@ -346,7 +414,11 @@ export async function signedIn() {
     showLogin()
     throw e
   }
+  opened()
 }
+
+// A lost connection is reported once and not with every check.
+let offline = false
 
 export const refreshBank = () => {
   if (
@@ -365,6 +437,14 @@ export const refreshBank = () => {
     render()
   }
   if (!dialog.open && app.today !== localDay()) render()
-  if (app.token && !dialog.open && !document.hidden)
-    loadBank('state', {}, true).catch((e) => notice(e.message))
+  if (app.token && !editing() && !document.hidden)
+    loadBank('state', {}, true).then(
+      () => {
+        offline = false
+      },
+      (e) => {
+        if (!offline) notice(e.message)
+        offline = true
+      },
+    )
 }

@@ -1,4 +1,4 @@
-/* Statement breakdowns, account management, bank status and monthly bars. The files load in the order of index.html. */
+/* Statement breakdowns, account management and monthly bars. The files load in the order of index.html. */
 .periodBreakdown summary,
 .periodEmpty {
   display: flex;
@@ -93,8 +93,6 @@
 }
 .balanceHeader,
 .placementHint,
-.bankSchedule > summary,
-.bankDiagnostics summary,
 .inactiveBanks summary,
 .holdInfo summary {
   display: flex;
@@ -113,8 +111,7 @@
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
-.balanceHeader .link,
-.bankList .link {
+.balanceHeader .link {
   flex-shrink: 0;
 }
 .placementHint {
@@ -142,7 +139,6 @@
   align-items: center;
 }
 .accountEntry + .accountEntry,
-.bankSchedule,
 .inactiveBanks {
   border-top: 1px solid var(--border);
 }
@@ -162,11 +158,10 @@
   white-space: normal;
 }
 .accountEntry .acct .logo,
-.accountEntry .acct .badge,
-.bankSchedule > summary > .badge {
+.accountEntry .acct .badge {
   flex: none;
 }
-:is(.accounts, .accountEntry, .bankSchedule > summary) .logo {
+:is(.accounts, .accountEntry) .logo {
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -191,16 +186,6 @@
   min-height: 40px;
   color: var(--accent);
 }
-.bankList > .flex {
-  flex-wrap: wrap;
-}
-.bankList > p {
-  margin: 6px 0 16px;
-  font-size: 13px;
-  color: var(--dim);
-}
-.bankSchedule > summary,
-.bankDiagnostics summary,
 .inactiveBanks summary,
 .holdInfo summary {
   cursor: pointer;
@@ -208,49 +193,10 @@
   padding: 12px 0;
   list-style: none;
 }
-.bankSchedule > summary::-webkit-details-marker,
-.bankDiagnostics summary::-webkit-details-marker,
 .inactiveBanks summary::-webkit-details-marker,
 .holdInfo summary::-webkit-details-marker {
   display: none;
 }
-.bankAccountStatus,
-.bankDiagnostics li {
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-  font-size: 14px;
-}
-.bankAccountStatus .link {
-  margin-top: 8px;
-}
-.bankSchedule .bankAccountStatus p {
-  margin: 6px 0;
-  color: var(--text);
-}
-.bankDiagnostics {
-  margin: 8px 0;
-}
-.bankDiagnostics summary {
-  color: var(--accent);
-  font-weight: 600;
-}
-.bankDiagnostics ol {
-  list-style: none;
-  margin: 8px 0;
-  padding: 0;
-  max-height: 18rem;
-  overflow: auto;
-}
-.bankSchedule > summary > .bankName {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.bankSchedule > summary b {
-  font-weight: 600;
-}
-.bankSchedule small,
-.retryBank small,
 .balanceInfo small,
 .holdInfo small {
   display: block;
@@ -258,34 +204,14 @@
   margin-top: 4px;
   line-height: 1.45;
 }
-.bankSchedule > summary > svg,
-.bankDiagnostics summary svg,
 .inactiveBanks summary svg,
 .holdInfo summary svg {
   flex-shrink: 0;
   color: var(--accent);
   width: 16px;
 }
-:is(.bankSchedule, .bankDiagnostics, .inactiveBanks, .holdInfo)[open] > summary > svg {
+:is(.inactiveBanks, .holdInfo)[open] > summary > svg {
   transform: rotate(180deg);
-}
-.bankSchedule > div {
-  padding-bottom: 14px;
-  overflow-wrap: anywhere;
-}
-.bankSchedule > div p {
-  margin: 0 0 6px;
-}
-.bankSchedule .danger {
-  margin-top: 10px;
-}
-.bankFlag {
-  font-size: 12px;
-  border-radius: 20px;
-  padding: 4px 9px;
-  background: var(--badge);
-  color: var(--text);
-  font-weight: 600;
 }
 .balanceInfo {
   display: flex;
@@ -333,33 +259,6 @@
   }
 }
 @media (max-width: 480px) {
-  .bankSchedule > summary {
-    display: grid;
-    grid-template-columns: auto 1fr auto auto;
-    gap: 4px 8px;
-  }
-  .bankSchedule > summary > .bankName {
-    display: contents;
-  }
-  .bankSchedule > summary small {
-    grid-column: 2/-1;
-    grid-row: 2;
-    margin: 0;
-  }
-  .bankSchedule > summary > :is(.logo, .badge) {
-    grid-row: 1/3;
-    align-self: start;
-  }
-  .bankSchedule > summary > svg {
-    grid-column: 4;
-    grid-row: 1;
-  }
-  .bankSchedule > summary b {
-    overflow-wrap: anywhere;
-  }
-  .bankFlag {
-    font-size: 11px;
-  }
   .balanceHeader,
   .accountBlock > .flex {
     flex-wrap: wrap;
@@ -533,17 +432,4 @@ textarea[name='memo'] {
   font-size: 0.9rem;
   padding-inline: 8px;
   color: var(--muted);
-}
-.retryBank {
-  margin: 12px 0 18px;
-}
-.retryBank button {
-  max-width: 100%;
-  height: auto;
-  min-height: 44px;
-  white-space: normal;
-  padding: 10px 14px;
-}
-.retryBank button svg {
-  flex-shrink: 0;
 }

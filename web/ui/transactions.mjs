@@ -22,12 +22,11 @@ import { findShop } from '../../shared/merchants.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
 import { byKind, kindKey } from './account-order.mjs'
 export { byKind, kindKey }
-import { account } from './accounts.mjs'
 import { categoryField } from './category-picker.mjs'
 import { labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
 import { periods } from './contracts.mjs'
 import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './dom.mjs'
-import { app } from './state.mjs'
+import { account, app } from './state.mjs'
 import { render } from './render.mjs'
 import { save } from './sync.mjs'
 

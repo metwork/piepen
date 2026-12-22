@@ -27,7 +27,7 @@ git pull --ff-only
 docker compose up -d --build
 ```
 
-When the server stops, it first finishes running requests and the current bank fetch, for at most eight seconds. Other banks that are due follow after the next start.
+When the server stops, it first finishes running requests and bank fetches, for at most eight seconds. Banks that are still due follow after the next start.
 
 Installations from before the setup link no longer use `FM_TOKEN`; remove it from `.env`. Without a password, the server prints a setup link at startup. With a password but no authenticator app, Piepen asks for the app after the next sign-in. Passkeys are no longer supported.
 
@@ -36,7 +36,7 @@ Installations from before the setup link no longer use `FM_TOKEN`; remove it fro
 Use an HTTPS origin reachable from your phone. On an iPhone, `localhost` points to the phone itself. You can use a private HTTPS endpoint or publish a domain deliberately.
 
 1. In `.env`, set `FM_ORIGIN` to an origin such as `https://finance.example.org` without a trailing slash. Set `FM_CONTACT` to your own contact address, for example `mailto:admin@example.org`.
-2. With an external reverse proxy, use the base Compose file and preserve the original Host header. A proxy on a different host or container needs access to a reachable backend address. The default loopback binding only works from the Docker host. Restrict any private network binding to the proxy. Never serve the project directory or log callback parameters.
+2. With an external reverse proxy, use the base Compose file and preserve the original Host header. The proxy must also pass on the client address as the last entry of `X-Forwarded-For`, as Caddy does by default. Without it, fetches you ask for [count as background access](#fetches-on-your-behalf). A proxy on a different host or container needs access to a reachable backend address. The default loopback binding only works from the Docker host. Restrict any private network binding to the proxy. Never serve the project directory or log callback parameters.
 3. Alternatively, point DNS at your server, make ports 80 and 443 reachable and run the bundled Caddy service with `docker compose -f compose.yaml -f compose.https.yaml up -d --build`. Use both files for subsequent updates too.
 4. In Safari, use **Share → Add to Home Screen**. Launch the installed app and sign in with your password and two-factor code. Leave "30 Tage angemeldet bleiben" ticked so the phone stays signed in.
 5. In settings, open notifications, turn them on and send a test notification. See [WebKit's guide to Web Push for Home Screen apps on iOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
@@ -57,13 +57,23 @@ The bank controls which accounts and cards are accessible, how much history it r
 
 ### Synchronization and history
 
-The server checks each connection at startup and once a minute. Regular sync runs every eight hours. **Konten → Bankverbindungen** shows the next automatic fetch in device time. Manual sync can run earlier, but respects bank pauses. **Nur fehlgeschlagene erneut synchronisieren** retries only failed or deferred accounts on eligible connections. It skips healthy accounts, excluded accounts and expired consents. After upgrading, old failures without account-level details are retried at connection level.
+The server checks each connection at startup and once a minute. Regular sync runs every eight hours. Different banks are fetched at the same time, so a slow one does not hold up the others, and new transactions appear as soon as their bank has answered. **Konten → Bankverbindungen** shows the progress of a running sync, otherwise the last and the next fetch in device time. Banks that need something stand at the top with the reason. Manual sync can run earlier, but respects bank pauses. **Fehlgeschlagene erneut abrufen** retries only failed or deferred accounts on eligible connections. It skips healthy accounts, excluded accounts and expired consents. After upgrading, old failures without account-level details are retried at connection level.
 
 Expand a connection under **Konten → Bankverbindungen** to see failures per account and open **Diagnoseprotokoll**. The encrypted bank record retains up to 12 individual requests per account, including one-time history requests. Entries contain a timestamp, request mode, stage, elapsed time, transaction page number where applicable and recognized error codes. Each Enable Banking request has a 60-second timeout. Older entries have no duration. Raw responses, provider messages, account identifiers, amounts and credentials are omitted from the event. Older failures cannot be reconstructed. If an account has never been imported, select **Vom Abruf ausschließen** to skip it without disconnecting the other accounts. Restore it under **Vom Abruf ausgeschlossen**.
 
 For network failures, timeouts, ASPSP_ERROR and temporary gateway errors, Piepen schedules one additional attempt after 15 minutes, at most once per account in 24 hours. Each affected account shows its own retry time. The automatic retry only requests the parts with transient failures and preserves the timestamps of successful parts. A partial retry leaves the normal eight-hour schedule intact. No automatic history backfill is scheduled.
 
-HTTP 429 stops further account requests to that bank. The server honors Retry-After (seconds or HTTP date, with a one-minute minimum). Without a usable value, consecutive limits pause requests for 8, 16 and then 24 hours. Pauses survive restarts and also apply to history downloads. After a pause Piepen resumes normal transaction sync automatically. Restart a failed history download separately. An expired consent requires reconnecting the bank.
+HTTP 429 stops further account requests to that bank. The server honors Retry-After (seconds or HTTP date, with a one-minute minimum). Without a usable value, consecutive limits pause requests for 8, 16 and then 24 hours. Pauses survive restarts and also apply to history downloads. After a pause Piepen resumes normal transaction sync automatically. Restart a failed history download separately.
+
+A consent has to be renewed when it ends, usually after 180 days. From two weeks before that, the overview and the connection show **Erneuern**, and a push notification reminds you once before and once after the end. Renewing leads to the bank's consent page for the same bank. Choose the same accounts there. Transactions, categories and contracts stay.
+
+### Fetches on your behalf
+
+Banks limit how often data may be fetched in the background, usually to four times a day. Fetches you ask for do not count if the bank learns about it. When you sync by hand, import history, connect a bank or open the app, Piepen therefore sends your IP address and what your browser says about itself (user agent, languages, accepted formats and compression) to Enable Banking and the bank. These details are not stored. The scheduled sync sends none.
+
+Opening the app refreshes banks whose last fetch is more than two hours old, and right away those that refused a fetch in the background. Turn this off under **Einstellungen → Bankabruf**.
+
+All of this needs a public address. With a private one, for example inside your home network, your fetches count as background access and opening the app fetches nothing. **Bankabruf** tells you when that is the case. If a bank rejects these details or reports its limit despite them, opening the app leaves it out for a week. A limit reached that way also pauses manual sync.
 
 Live sync saves balances and complete transaction pages independently. A partial account stays eligible for retries. A failed transaction fetch keeps the previous bookings, holds and transaction cursor. If no balance has ever arrived, the account shows a dash and contributes nothing to the total until a balance arrives. Check the separate timestamps in the account details before relying on projections.
 
@@ -71,7 +81,7 @@ On the first transaction page of an initial live import, an HTTP 422 without a r
 
 The initial request defaults to one year. Subsequent requests overlap by 14 days. In bank settings, choose 90 days, 180 days or 1, 2, 3 or 5 calendar years. Saving the default affects future connections across the installation, even before you connect the first bank. SQLite stores this setting encrypted.
 
-To fetch earlier transactions for an existing account, select the account and a range and request a historical import. This one-time request leaves the default unchanged. **So weit wie möglich** lets Enable Banking find the longest period the bank offers; this can take several requests to the bank. Piepen merges pages by the bank's entry reference, or by date, amount, counterparty and reference text if the bank supplies none. It reports the number of additions and remembers per account how far back the bank delivered, so the dialog shows whether the bank stopped before the requested date. Enable Banking does not publish this limit in advance. The earliest delivered date can also be the account's opening. Some banks only release transactions older than 90 days right after a new authorization; reconnect the bank and import straight away if the history stops at 90 days. Shorter ranges retain older data.
+To fetch earlier transactions for an existing account, select the account and a range and request a historical import. This one-time request leaves the default unchanged. **So weit wie möglich** lets Enable Banking find the longest period the bank offers; this can take several requests to the bank. Piepen merges pages by the bank's entry reference, or by date, amount, counterparty and reference text if the bank supplies none. It reports the number of additions and remembers per account how far back the bank delivered, so the dialog shows whether the bank stopped before the requested date. Enable Banking does not publish this limit in advance. The earliest delivered date can also be the account's opening. Some banks only release transactions older than 90 days right after a new authorization; renew the consent and import straight away if the history stops at 90 days. Shorter ranges retain older data.
 
 ### Manage accounts
 

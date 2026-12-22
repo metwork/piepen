@@ -5,6 +5,7 @@ import { access, ensureSetup, pushService } from './server/access.mjs'
 import { RequestError } from './server/errors.mjs'
 import { banking, client, validBackfill, vault } from './server/bank.mjs'
 import { logError } from './server/log.mjs'
+import { visitor } from './server/visitor.mjs'
 import { serviceWorker } from './server/worker.mjs'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
@@ -44,18 +45,20 @@ if (
   throw Error('Ungültiger FM_ORIGIN')
 let bank, db, auth, push, trainer
 let delivery // The latest push delivery
+const send = (alerts) => {
+  delivery = push.notify(alerts).catch((e) => logError('Push failed', e, 'warn'))
+}
+// Fetching goes on after the request that started it was answered.
+const inBackground = (fetching, failed) =>
+  fetching.catch((e) => {
+    // Another fetch is still running. The next check follows within a minute.
+    if (e.message !== 'busy') logError(failed, e, 'warn')
+  })
 const historyRange = () => db.read('historyRange', '1y')
 let setupLink = null
 if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
   if (!FM_KEY || FM_KEY.length < 32) throw Error('Bitte FM_KEY konfigurieren.')
-  db = openStore(
-    process.env.FM_DATA || 'data',
-    FM_KEY,
-    (alerts) => {
-      delivery = push.notify(alerts).catch((e) => logError('Push failed', e, 'warn'))
-    },
-    () => trainer.queue(),
-  )
+  db = openStore(process.env.FM_DATA || 'data', FM_KEY, send, () => trainer.queue())
   trainer = createTrainer(db)
   auth = access(db, origin)
   setupLink = ensureSetup(db, origin)
@@ -73,7 +76,7 @@ if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
       origin + '/callback',
       historyRange,
     )
-    const tick = () => bank.sync().catch((e) => logError('Bank sync incomplete', e, 'warn'))
+    const tick = () => inBackground(bank.sync(), 'Bank sync incomplete')
     tick()
     setInterval(tick, 60000).unref()
   }
@@ -94,6 +97,10 @@ if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
     } catch (e) {
       logError('Automatic backup failed', e)
     }
+    bank?.reminders().then(
+      (alerts) => alerts.length && send(alerts),
+      (e) => logError('Consent reminder failed', e),
+    )
   }
   upkeep()
   setInterval(upkeep, 3600000).unref()
@@ -106,14 +113,34 @@ class Reply {
   }
 }
 const failure = (error, status) => new Reply({ error }, status)
-const bankActions = new Set(['banks', 'connect', 'disconnect', 'sync', 'status', 'excludeBank'])
+const bankActions = new Set([
+  'banks',
+  'connect',
+  'renew',
+  'disconnect',
+  'sync',
+  'opened',
+  'status',
+  'excludeBank',
+])
 const validRange = (range) => typeof range === 'string' && Object.hasOwn(historyRanges, range)
 const backfillErrors = {
   busy: 'Ein Bankabruf läuft bereits. Bitte später erneut versuchen.',
   'not connected': 'Dieses Konto ist nicht mehr verbunden.',
-  'consent expired': 'Die Freigabe ist abgelaufen. Bitte die Bank erneut verbinden.',
+  'consent expired': 'Die Freigabe ist abgelaufen. Erneuere sie unter „Konten“.',
   'Enable Banking HTTP 503': 'Der Bankdienst ist vorübergehend nicht verfügbar.',
   'Enable Banking HTTP 429': 'Das Abruflimit ist erreicht. Bitte später erneut versuchen.',
+}
+// The bank sends the person back to /callback. The cookie shows that it is the same browser.
+function toBank(res, { url, nonce }) {
+  res.setHeader(
+    'Set-Cookie',
+    'fm_state=' +
+      nonce +
+      '; Path=/callback; HttpOnly; SameSite=Lax; Max-Age=900' +
+      (base.protocol === 'https:' ? '; Secure' : ''),
+  )
+  return { url }
 }
 // API actions after sign-in. Each receives the parsed request body.
 const handlers = {
@@ -151,16 +178,18 @@ const handlers = {
     await push.notify(['test'], args.endpoint)
     return { ok: true }
   },
-  state(args) {
-    const { links = [], busy = false } = bank?.snapshot() || {}
+  state(args, req) {
+    const { links = [], progress = null } = bank?.snapshot() || {}
     const version = db.version()
     return {
       version,
       training: trainer.status(),
       historyRange: historyRange(),
+      openingRefresh: db.read('openingRefresh', true),
+      attended: !!visitor(req),
       state: version === args.version ? undefined : db.read('finance'),
       links,
-      busy,
+      progress,
       bank: !!bank,
       publicKey: push.publicKey,
     }
@@ -170,11 +199,16 @@ const handlers = {
     db.put('historyRange', args.range)
     return { ok: true }
   },
-  async backfill(args) {
+  'opening-refresh'(args) {
+    if (typeof args.enabled !== 'boolean') return failure('Ungültige Einstellung.', 400)
+    db.put('openingRefresh', args.enabled)
+    return { ok: true }
+  },
+  async backfill(args, req) {
     if (!validBackfill(args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
     if (!bank) return failure('Enable Banking ist noch nicht eingerichtet.', 503)
     try {
-      return await bank.backfill(args.id, args.range)
+      return await bank.backfill(args.id, args.range, visitor(req))
     } catch (e) {
       logError(
         'Backfill failed',
@@ -190,20 +224,10 @@ const handlers = {
     }
   },
   banks: (args) => bank.list(args.country),
-  async connect(args, res) {
-    const { url, nonce } = await bank.start(args.name, args.country)
-    res.setHeader(
-      'Set-Cookie',
-      'fm_state=' +
-        nonce +
-        '; Path=/callback; HttpOnly; SameSite=Lax; Max-Age=900' +
-        (base.protocol === 'https:' ? '; Secure' : ''),
-    )
-    return { url }
-  },
+  connect: async (args, req, res) => toBank(res, await bank.start(args.name, args.country)),
+  renew: async (args, req, res) => toBank(res, await bank.renew(args.id)),
   excludeBank(args) {
-    const { links, busy } = bank.snapshot()
-    if (busy) return failure('Ein Bankabruf läuft. Versuche es danach erneut.', 409)
+    const { links } = bank.snapshot()
     const state = db.read('finance') || { accounts: [], rows: [], tags: {}, cycles: {} }
     if (
       !links.some((l) => l.accounts.some((a) => a.id === args.id)) ||
@@ -211,25 +235,27 @@ const handlers = {
     )
       return failure('Das Konto ist bereits importiert oder nicht mehr verbunden.', 409)
     state.excludedBankIds = [...new Set([...(state.excludedBankIds || []), args.id])]
-    if (!db.commit(state, args.version))
-      return failure('Die Daten haben sich geändert. Bitte aktualisieren.', 409)
+    db.commit(state, db.version())
     return { ok: true }
   },
   async disconnect(args) {
     await bank.disconnect(args.id)
     return { ok: true }
   },
-  async sync(args) {
+  // Answers at once. The device follows the progress through its status, so a lost connection
+  // hides nothing, and a second device joins the sync that is already running.
+  sync(args, req) {
     if (args.failedOnly !== undefined && typeof args.failedOnly !== 'boolean')
       return failure('Ungültiger Abrufmodus.', 400)
-    try {
-      return { ok: true, ...(await bank.sync(true, args.failedOnly === true)) }
-    } catch (e) {
-      if (e.message === 'busy') return failure('Ein Bankabruf läuft bereits.', 409)
-      throw e
-    }
+    inBackground(bank.sync(true, args.failedOnly === true, visitor(req)), 'Bank sync failed')
+    return bank.status()
   },
-  status: () => ({ ok: true }),
+  opened(args, req) {
+    if (db.read('openingRefresh', true))
+      inBackground(bank.opened(visitor(req)), 'Bank sync on opening failed')
+    return bank.status()
+  },
+  status: () => bank.status(),
 }
 const unanswered = new Set() // Responses a stop still waits for
 const server = http
@@ -252,7 +278,7 @@ const server = http
         const nonce = req.headers.cookie?.match(/(?:^|; *)fm_state=([^;]+)/)?.[1]
         await bank.finish(q.get('state'), nonce, q.get('code'))
         result = 'connected'
-        bank.sync().catch((e) => logError('Bank sync after consent failed', e, 'warn'))
+        inBackground(bank.connected(visitor(req)), 'Bank sync after consent failed')
       } catch (e) {
         logError('Bank consent not completed', e, 'warn')
       }
@@ -295,7 +321,7 @@ const server = http
           return json({ error: 'Ungültige Anfrage.' }, 400)
         }
         if (accessRoute) return json(await auth.route(action, args, req, res))
-        const result = await handler(args, res)
+        const result = await handler(args, req, res)
         return result instanceof Reply ? json(result.body, result.status) : json(result)
       } catch (e) {
         if (e instanceof Reply) return json(e.body, e.status)

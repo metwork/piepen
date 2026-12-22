@@ -1,6 +1,7 @@
 // The start page: available income, accounts, latest bookings and upcoming payments.
 import { available, day, freeShare, scheduledPayments } from '../../shared/engine.mjs'
 import { accountBadge } from './bank-icons.mjs'
+import { bankAlert, dataState } from './bank-status.mjs'
 import { btn, esc, fmt, icon, panel } from './dom.mjs'
 import { app } from './state.mjs'
 import { byKind, kindKey, paymentRows, rows } from './transactions.mjs'
@@ -44,6 +45,8 @@ export function overview() {
     })
     .join('')
   return (
+    dataState() +
+    bankAlert() +
     summary() +
     '<div class="homeGrid"><div>' +
     groups +

@@ -131,6 +131,11 @@ export const app = {
   accountFilter: '',
   links: [],
   bankBusy: false,
+  // What the running sync has done so far. Null while none is running.
+  progress: null,
+  openingRefresh: true,
+  // Whether the server sees a public address, so that a fetch counts as asked for.
+  attended: false,
   historyRange: '1y',
   trainingStatus: 'idle',
   reviewOnly: false,
@@ -144,3 +149,4 @@ export const app = {
   locked: false,
 }
 Object.setPrototypeOf(app.data.tags, null)
+export const account = (id) => app.data.accounts.find((a) => a.id === id)

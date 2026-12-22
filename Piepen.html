@@ -1125,9 +1125,10 @@ dialog hr {
   width: 100%;
   margin: 0;
 }
-#historyResult:empty {
+:is(#openingInfo, #historyResult):empty {
   display: none;
 }
+#openingInfo,
 #historyResult,
 #rangeInfo {
   color: var(--accent);
@@ -2700,7 +2701,7 @@ label .catPick > button {
   }
 }
 
-/* Statement breakdowns, account management, bank status and monthly bars. The files load in the order of index.html. */
+/* Statement breakdowns, account management and monthly bars. The files load in the order of index.html. */
 .periodBreakdown summary,
 .periodEmpty {
   display: flex;
@@ -2795,8 +2796,6 @@ label .catPick > button {
 }
 .balanceHeader,
 .placementHint,
-.bankSchedule > summary,
-.bankDiagnostics summary,
 .inactiveBanks summary,
 .holdInfo summary {
   display: flex;
@@ -2815,8 +2814,7 @@ label .catPick > button {
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
-.balanceHeader .link,
-.bankList .link {
+.balanceHeader .link {
   flex-shrink: 0;
 }
 .placementHint {
@@ -2844,7 +2842,6 @@ label .catPick > button {
   align-items: center;
 }
 .accountEntry + .accountEntry,
-.bankSchedule,
 .inactiveBanks {
   border-top: 1px solid var(--border);
 }
@@ -2864,11 +2861,10 @@ label .catPick > button {
   white-space: normal;
 }
 .accountEntry .acct .logo,
-.accountEntry .acct .badge,
-.bankSchedule > summary > .badge {
+.accountEntry .acct .badge {
   flex: none;
 }
-:is(.accounts, .accountEntry, .bankSchedule > summary) .logo {
+:is(.accounts, .accountEntry) .logo {
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -2893,16 +2889,6 @@ label .catPick > button {
   min-height: 40px;
   color: var(--accent);
 }
-.bankList > .flex {
-  flex-wrap: wrap;
-}
-.bankList > p {
-  margin: 6px 0 16px;
-  font-size: 13px;
-  color: var(--dim);
-}
-.bankSchedule > summary,
-.bankDiagnostics summary,
 .inactiveBanks summary,
 .holdInfo summary {
   cursor: pointer;
@@ -2910,49 +2896,10 @@ label .catPick > button {
   padding: 12px 0;
   list-style: none;
 }
-.bankSchedule > summary::-webkit-details-marker,
-.bankDiagnostics summary::-webkit-details-marker,
 .inactiveBanks summary::-webkit-details-marker,
 .holdInfo summary::-webkit-details-marker {
   display: none;
 }
-.bankAccountStatus,
-.bankDiagnostics li {
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-  font-size: 14px;
-}
-.bankAccountStatus .link {
-  margin-top: 8px;
-}
-.bankSchedule .bankAccountStatus p {
-  margin: 6px 0;
-  color: var(--text);
-}
-.bankDiagnostics {
-  margin: 8px 0;
-}
-.bankDiagnostics summary {
-  color: var(--accent);
-  font-weight: 600;
-}
-.bankDiagnostics ol {
-  list-style: none;
-  margin: 8px 0;
-  padding: 0;
-  max-height: 18rem;
-  overflow: auto;
-}
-.bankSchedule > summary > .bankName {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.bankSchedule > summary b {
-  font-weight: 600;
-}
-.bankSchedule small,
-.retryBank small,
 .balanceInfo small,
 .holdInfo small {
   display: block;
@@ -2960,34 +2907,14 @@ label .catPick > button {
   margin-top: 4px;
   line-height: 1.45;
 }
-.bankSchedule > summary > svg,
-.bankDiagnostics summary svg,
 .inactiveBanks summary svg,
 .holdInfo summary svg {
   flex-shrink: 0;
   color: var(--accent);
   width: 16px;
 }
-:is(.bankSchedule, .bankDiagnostics, .inactiveBanks, .holdInfo)[open] > summary > svg {
+:is(.inactiveBanks, .holdInfo)[open] > summary > svg {
   transform: rotate(180deg);
-}
-.bankSchedule > div {
-  padding-bottom: 14px;
-  overflow-wrap: anywhere;
-}
-.bankSchedule > div p {
-  margin: 0 0 6px;
-}
-.bankSchedule .danger {
-  margin-top: 10px;
-}
-.bankFlag {
-  font-size: 12px;
-  border-radius: 20px;
-  padding: 4px 9px;
-  background: var(--badge);
-  color: var(--text);
-  font-weight: 600;
 }
 .balanceInfo {
   display: flex;
@@ -3035,33 +2962,6 @@ label .catPick > button {
   }
 }
 @media (max-width: 480px) {
-  .bankSchedule > summary {
-    display: grid;
-    grid-template-columns: auto 1fr auto auto;
-    gap: 4px 8px;
-  }
-  .bankSchedule > summary > .bankName {
-    display: contents;
-  }
-  .bankSchedule > summary small {
-    grid-column: 2/-1;
-    grid-row: 2;
-    margin: 0;
-  }
-  .bankSchedule > summary > :is(.logo, .badge) {
-    grid-row: 1/3;
-    align-self: start;
-  }
-  .bankSchedule > summary > svg {
-    grid-column: 4;
-    grid-row: 1;
-  }
-  .bankSchedule > summary b {
-    overflow-wrap: anywhere;
-  }
-  .bankFlag {
-    font-size: 11px;
-  }
   .balanceHeader,
   .accountBlock > .flex {
     flex-wrap: wrap;
@@ -3235,19 +3135,6 @@ textarea[name='memo'] {
   font-size: 0.9rem;
   padding-inline: 8px;
   color: var(--muted);
-}
-.retryBank {
-  margin: 12px 0 18px;
-}
-.retryBank button {
-  max-width: 100%;
-  height: auto;
-  min-height: 44px;
-  white-space: normal;
-  padding: 10px 14px;
-}
-.retryBank button svg {
-  flex-shrink: 0;
 }
 
 /* The evaluation overview, the pages behind it and their bars and columns. The files load in the order of index.html. */
@@ -3749,7 +3636,283 @@ textarea[name='memo'] {
     animation: piepen-enter 0.24s cubic-bezier(0.2, 0.7, 0.25, 1) backwards;
   }
 }
+
+/* Bank connections: the state on the start page, the progress of a sync and the list. The files load in the order of index.html. */
+.dataState {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 32px;
+  margin: -18px 0 18px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.dataState:hover {
+  background: none;
+}
+.dataState svg {
+  flex: none;
+  color: var(--green);
+}
+.dataState.behind svg {
+  color: var(--rise);
+}
+.dataState.running svg {
+  color: var(--accent);
+}
+.dataState.running > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.dataState .syncBar {
+  width: 110px;
+  height: 6px;
+}
+.bankAlert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--badge);
+}
+.bankAlert > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--rise);
+}
+.bankAlert > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bankAlert b,
+.bankAlert span {
+  display: block;
+}
+.bankAlert span {
+  margin-top: 2px;
+  font-size: 14px;
+}
+.bankAlert button {
+  flex: none;
+  height: 38px;
+}
+/* The list on the accounts page */
+.bankList > .flex {
+  flex-wrap: wrap;
+}
+.bankList .link {
+  flex-shrink: 0;
+}
+.bankOverview {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--dim);
+  font-size: 14px;
+}
+.bankOverview strong {
+  color: var(--text);
+  font-size: 16px;
+}
+.syncBar {
+  overflow: hidden;
+}
+.bankOverview .syncBar {
+  margin: 6px 0;
+  background: var(--line);
+}
+.syncRows {
+  min-height: 84px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.syncRows li {
+  padding: 4px 0 4px 24px;
+  text-indent: -24px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.syncRows b {
+  color: var(--text);
+  font-weight: 600;
+}
+.syncRows svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -3px;
+  color: var(--green);
+}
+.syncRows .running svg {
+  color: var(--accent);
+}
+.retryBank {
+  margin-bottom: 14px;
+}
+.bankRow {
+  position: relative;
+  border-top: 1px solid var(--border);
+}
+.bankRow > button {
+  position: absolute;
+  top: 15px;
+  right: 28px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.bankRow:has(> button) .bankName {
+  padding-right: 92px;
+}
+.bankSchedule > summary,
+.bankDiagnostics summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+}
+/* Logo, button and arrow stand level with the first two lines, however long the reason is. */
+.bankSchedule > summary {
+  align-items: flex-start;
+}
+.bankSchedule > summary::-webkit-details-marker,
+.bankDiagnostics summary::-webkit-details-marker {
+  display: none;
+}
+.bankSchedule > summary > :is(.logo, .badge) {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-top: 3px;
+  border-radius: 10px;
+}
+.bankSchedule > summary > svg,
+.bankDiagnostics summary svg {
+  flex-shrink: 0;
+  width: 16px;
+  color: var(--accent);
+}
+.bankSchedule > summary > svg {
+  height: 42px;
+}
+:is(.bankSchedule, .bankDiagnostics)[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.bankName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bankName b {
+  font-weight: 600;
+}
+.bankName small {
+  display: flex;
+  gap: 6px;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.bankName small svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.bankName .bad {
+  color: var(--danger);
+}
+.bankName .warn {
+  color: var(--rise);
+}
+.bankSchedule > div {
+  padding-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.bankSchedule > div small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.bankAccountStatus,
+.bankDiagnostics li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.bankAccountStatus p {
+  margin: 6px 0;
+  color: var(--text);
+}
+.bankAccountStatus .link {
+  margin-top: 8px;
+}
+.bankDiagnostics {
+  margin: 8px 0;
+}
+.bankDiagnostics summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.bankDiagnostics ol {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow: auto;
+}
+.bankActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  margin-top: 10px;
+}
+.bankActions button {
+  height: 40px;
+  padding: 0;
+  font-size: 14px;
+}
+.bankList .fold {
+  margin: 0;
+}
+@media (max-width: 680px) {
+  .dataState {
+    margin: -14px 0 12px;
+  }
+  .bankAlert {
+    margin-bottom: 14px;
+    padding: 12px 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .syncBar i {
+    transition: width 0.4s ease-out;
+  }
+  .dataState.running svg,
+  .syncRows .running svg {
+    animation: piepen-sync 1.2s linear infinite;
+  }
+}
 </style>
+
 
 
 
@@ -4355,10 +4518,10 @@ function migrateLabels(s) {
   for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k], { name: k });
   for (const p of Object.values(s.plans))
     if (p.cat) p.cat = rename(p.cat, p.source || { name: p.title });
-  for (const [from, to] of Object.entries(oldLabels))
-    if (s.labels[from] && !s.labels[to]) {
-      s.labels[to] = s.labels[from];
-      delete s.labels[from];
+  for (const [from2, to] of Object.entries(oldLabels))
+    if (s.labels[from2] && !s.labels[to]) {
+      s.labels[to] = s.labels[from2];
+      delete s.labels[from2];
     }
   for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent);
   s.shopSchema = 1;
@@ -4398,9 +4561,9 @@ function mergeLabels(s) {
   for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k]);
   for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
     if (item.cat) item.cat = rename(item.cat);
-  for (const [from, to] of Object.entries(renamed)) {
-    if (s.labels[from] && !droppedStyles.includes(from)) s.labels[to] ??= s.labels[from];
-    delete s.labels[from];
+  for (const [from2, to] of Object.entries(renamed)) {
+    if (s.labels[from2] && !droppedStyles.includes(from2)) s.labels[to] ??= s.labels[from2];
+    delete s.labels[from2];
   }
   for (const [name, meta] of Object.entries(s.labels)) {
     if (Object.hasOwn(families, name)) meta.parent = "";
@@ -4429,7 +4592,7 @@ function retireLabels(s) {
   for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k]);
   for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
     if (item.cat) item.cat = rename(item.cat);
-  for (const from of Object.keys(retiredLabels)) delete s.labels[from];
+  for (const from2 of Object.keys(retiredLabels)) delete s.labels[from2];
   for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent);
   s.shopSchema = 4;
 }
@@ -4444,9 +4607,9 @@ function renameLabels(s) {
   for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k]);
   for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
     if (item.cat) item.cat = rename(item.cat);
-  for (const [from, to] of Object.entries(renamedLabels)) {
-    if (s.labels[from]) s.labels[to] ??= s.labels[from];
-    delete s.labels[from];
+  for (const [from2, to] of Object.entries(renamedLabels)) {
+    if (s.labels[from2]) s.labels[to] ??= s.labels[from2];
+    delete s.labels[from2];
   }
   for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent);
   s.shopSchema = 5;
@@ -4995,9 +5158,9 @@ function nextPayment(s, id, rows2, plan, rhythm, { today, cutoff, retainFrom, ma
   let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom);
   if (scheduled) {
     while (nominal <= day(today, 4)) {
-      const following = month(nominal, interval, dom);
-      if (!rows2.some((r) => r.date >= day(nominal, -4) && r.date < day(following, -4))) break;
-      nominal = following;
+      const following2 = month(nominal, interval, dom);
+      if (!rows2.some((r) => r.date >= day(nominal, -4) && r.date < day(following2, -4))) break;
+      nominal = following2;
     }
   }
   const salary = last.amount > 0 && (plan.cat || category(last, s)) === special.salary;
@@ -5058,11 +5221,11 @@ function contracts(s, today, {
   const groups = contractGroups(s, today);
   const list = [];
   const history2 = /* @__PURE__ */ new Map();
-  for (const [from, to] of Object.entries(s.mergedContracts || {})) {
-    if (!groups.has(to) || !groups.has(from) || from === to) continue;
+  for (const [from2, to] of Object.entries(s.mergedContracts || {})) {
+    if (!groups.has(to) || !groups.has(from2) || from2 === to) continue;
     if (!history2.has(to)) history2.set(to, []);
-    history2.get(to).push(...groups.get(from));
-    groups.delete(from);
+    history2.get(to).push(...groups.get(from2));
+    groups.delete(from2);
   }
   for (const [id, rows2] of groups) {
     rows2.sort((a, b) => b.date.localeCompare(a.date));
@@ -5368,8 +5531,8 @@ function payments(s, today, end, series = paymentContracts(s, today)) {
   for (const c of series) {
     let { next, nominal } = c;
     while (next && next <= end && (!c.end || next <= c.end)) {
-      const following = month(nominal, c.interval, c.dom);
-      const paid = s.plans?.[c.id]?.source && c.rows.some((r) => r.date >= day(next, -4) && r.date < day(following, -4));
+      const following2 = month(nominal, c.interval, c.dom);
+      const paid = s.plans?.[c.id]?.source && c.rows.some((r) => r.date >= day(next, -4) && r.date < day(following2, -4));
       if (!paid)
         events.push({
           ...c,
@@ -5380,7 +5543,7 @@ function payments(s, today, end, series = paymentContracts(s, today)) {
           overdue: next < today,
           excluded: excluded.has(paymentKey(c, next))
         });
-      nominal = following;
+      nominal = following2;
       next = dueDate(nominal, c.shift, c.direction);
     }
   }
@@ -5708,7 +5871,7 @@ function insightBase(s, today, active) {
   const reserved = pendingRows(s, today).filter((r) => r.purchaseDate || r.reservedOn);
   const held = (offset2) => offset2 ? reserved.filter((r) => within(budgetDate(r), finder.at(offset2))) : holds;
   const history2 = historyStart(s, today);
-  const covered = (from) => (p) => distance(from, p.start) <= startTolerance;
+  const covered = (from2) => (p) => distance(from2, p.start) <= startTolerance;
   function complete(offset2 = 0, limit = 6) {
     const list = Array.from({ length: limit }, (_, i) => finder.at(offset2 - 1 - i));
     const even = list.filter(covered(history2.even));
@@ -5884,8 +6047,8 @@ function fixedCosts(base2) {
   const running = active.filter((c) => c.next && c.amount < 0);
   const total = monthlyCosts(active);
   const isSaving = (c) => base2.main(c.cat) === special.savings;
-  const from = month(today, -11, 1);
-  const past = contracts(s, today, { includeEnded: true, retainFrom: from }).filter((c) => c.amount < 0 && c.rows.length).map((c) => ({ ...c, rows: [...c.rows].sort((a, b) => a.date.localeCompare(b.date)) }));
+  const from2 = month(today, -11, 1);
+  const past = contracts(s, today, { includeEnded: true, retainFrom: from2 }).filter((c) => c.amount < 0 && c.rows.length).map((c) => ({ ...c, rows: [...c.rows].sort((a, b) => a.date.localeCompare(b.date)) }));
   function costAt(c, start, end) {
     if (c.end && c.end < start) return 0;
     const paid = c.rows.filter((r) => r.date <= end).at(-1);
@@ -5932,9 +6095,9 @@ function fixedCosts(base2) {
 var paymentService = /^(paypal|klarna|stripe|sumup|adyen|mollie|unzer|payone|ratepay)\b/;
 function unusual(base2, days = 30) {
   const { s, today, entries, history: history2 } = base2;
-  const from = day(today, -days);
+  const from2 = day(today, -days);
   const spending = entries.filter((e) => e.amount < 0 && e.r.date > day(today, -365));
-  const recent = spending.filter((e) => e.r.date > from);
+  const recent = spending.filter((e) => e.r.date > from2);
   const byPartner = /* @__PURE__ */ new Map(), byCategory = /* @__PURE__ */ new Map();
   const push = (map, k, e) => map.has(k) ? map.get(k).push(e) : map.set(k, [e]);
   for (const e of spending) {
@@ -5969,8 +6132,8 @@ function unusual(base2, days = 30) {
     doubled.push([e.r, twin.r].sort((a, b) => b.date.localeCompare(a.date)));
   }
   const known = distance(today, history2.even) >= 90;
-  const fresh = known ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).filter((f) => f.total >= 2e3 && !paymentService.test(f.name)).sort((a, b) => b.total - a.total) : [];
-  return { high: high.sort((a, b) => a.r.amount - b.r.amount), doubled, fresh, known, from };
+  const fresh = known ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from2 && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).filter((f) => f.total >= 2e3 && !paymentService.test(f.name)).sort((a, b) => b.total - a.total) : [];
+  return { high: high.sort((a, b) => a.r.amount - b.r.amount), doubled, fresh, known, from: from2 };
 }
 function yearReview(base2, year2) {
   const { today, history: history2 } = base2;
@@ -6177,6 +6340,11 @@ var app = {
   accountFilter: "",
   links: [],
   bankBusy: false,
+  // What the running sync has done so far. Null while none is running.
+  progress: null,
+  openingRefresh: true,
+  // Whether the server sees a public address, so that a fetch counts as asked for.
+  attended: false,
   historyRange: "1y",
   trainingStatus: "idle",
   reviewOnly: false,
@@ -6190,6 +6358,7 @@ var app = {
   locked: false
 };
 Object.setPrototypeOf(app.data.tags, null);
+var account = (id) => app.data.accounts.find((a) => a.id === id);
 
 // web/ui/dom.mjs
 var $ = (q) => document.querySelector(q);
@@ -6236,6 +6405,9 @@ var paths = {
   in: "M18 6 6 18M6 7v11h11",
   out: "M6 18 18 6M7 6h11v11",
   close: "M6 6l12 12M6 18 18 6",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  alert: "M12 4 2.8 20h18.4z M12 10.5v4 M12 17.2h.01",
+  pause: "M9 6v12M15 6v12",
   eye: "M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   moon: "M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9",
   tag: "M3 3h9l9 9-9 9-9-9z M8 8h.01",
@@ -6676,323 +6848,6 @@ function bankBadge(link) {
 function accountBadge(id) {
   const link = app.links.find((l) => l.accounts?.some((a) => a.id === id));
   return link ? bankBadge(link) : "";
-}
-
-// shared/classifier.mjs
-var correctionLimit = 5;
-var excludedLabels = /* @__PURE__ */ new Set([
-  special.transfer,
-  special.other,
-  special.income,
-  special.salary,
-  special.refunds
-]);
-function trainingLabel(r, s) {
-  if (r.transfer || r.noTraining) return "";
-  const cat = r.cat || learnedCategory(r, s);
-  return cat && !excludedLabels.has(cat) ? cat : "";
-}
-function words(text) {
-  return String(text || "").slice(0, 240).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/([aou])e/g, "$1").replace(/\b[a-z]*\d[a-z\d]*\b/g, " ").replace(
-    /\b(gmbh|mbh|ag|kg|sepa|lastschrift|kartenzahlung|zahlung|karte|visa|debit|mastercard|paypal|sumup|eur|pos|filiale|verwendungszweck|ref|mandat|kauf|danke)\b/g,
-    " "
-  ).match(/[a-z]{3,}/g) || [];
-}
-function merchantGroup(r, s) {
-  const shop = findShop(r, s);
-  if (shop) return "shop:" + shop.id;
-  return words(merchant(r)).join(" ") || merchant(r).replace(/\d+/g, "#");
-}
-function trainingStats(s) {
-  const groups = /* @__PURE__ */ new Set(), labels = /* @__PURE__ */ new Set();
-  let count = 0;
-  for (const r of s.rows) {
-    const cat = trainingLabel(r, s);
-    if (!cat) continue;
-    count++;
-    groups.add(merchantGroup(r, s));
-    labels.add(cat);
-  }
-  return { count, merchants: groups.size, categories: labels.size };
-}
-function features(r, recurring) {
-  const terms = /* @__PURE__ */ new Set();
-  for (const word of words(r.name + " " + (r.note || ""))) {
-    terms.add("w:" + word);
-    for (let n = 3; n <= 5; n++)
-      for (let i = 0; i + n <= word.length; i++) terms.add(word.slice(i, i + n));
-  }
-  terms.add("#amount" + Math.floor(Math.log2(1 + Math.abs(r.amount) / 100)));
-  terms.add(r.amount > 0 ? "#in" : "#out");
-  if (recurring) terms.add("#recurring");
-  return terms;
-}
-function examples(s) {
-  const dates = /* @__PURE__ */ new Map();
-  return s.rows.map((r, index2) => ({ r, index: index2, group: merchantGroup(r, s), label: trainingLabel(r, s) })).sort((a, b) => a.r.date.localeCompare(b.r.date) || a.index - b.index).map(({ r, index: index2, group, label }) => {
-    const id = group + "|" + Math.sign(r.amount) + "|" + r.account;
-    const gap = (Date.parse(r.date) - dates.get(id)) / 864e5;
-    if (!r.transfer) dates.set(id, Date.parse(r.date));
-    return {
-      index: index2,
-      group,
-      label,
-      direction: Math.sign(r.amount),
-      recurring: [30, 60, 91, 182, 365].some((d) => Math.abs(gap - d) <= 5)
-    };
-  });
-}
-function merchantSplit(samples) {
-  const groups = [...new Set(samples.map((x) => x.group))].sort();
-  const held = new Set(groups.filter((_, i) => i % 5 === 4));
-  return [samples.filter((x) => !held.has(x.group)), samples.filter((x) => held.has(x.group))];
-}
-function fit(samples) {
-  const labels = [...new Set(samples.map((x) => x.label))];
-  if (labels.length < 2) return null;
-  const directions = new Map(labels.map((label) => [label, /* @__PURE__ */ new Set()]));
-  for (const x of samples) directions.get(x.label).add(x.direction);
-  const counts = /* @__PURE__ */ new Map();
-  for (const x of samples) for (const term of x.terms) counts.set(term, (counts.get(term) || 0) + 1);
-  const limit = Math.min(12e3, Math.floor(15e5 / labels.length));
-  const vocab = new Map(
-    [...counts].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([term, n], i) => [term, { i, idf: 1 + Math.log((1 + samples.length) / (1 + n)) }])
-  );
-  const weights = labels.map(() => new Float32Array(vocab.size));
-  function vector(terms) {
-    const ids = [], values = [];
-    let norm = 0, known = 0, text = 0;
-    for (const term of terms) {
-      const f = vocab.get(term), meta = term.startsWith("#");
-      if (!meta) text++;
-      if (!f) continue;
-      if (!meta) known++;
-      const value = f.idf * (meta ? 0.35 : term.startsWith("w:") ? 1.5 : 1);
-      ids.push(f.i);
-      values.push(value);
-      norm += value * value;
-    }
-    norm = Math.sqrt(norm) || 1;
-    return { ids, values: values.map((v) => v / norm), evidence: known >= 3 && known >= text * 0.2 };
-  }
-  function probabilities({ ids, values }) {
-    const logits = weights.map((w) => {
-      let z = 0;
-      for (let j = 0; j < ids.length; j++) z += w[ids[j]] * values[j];
-      return z;
-    });
-    const max = Math.max(...logits), exp = logits.map((z) => Math.exp(z - max));
-    const total = exp.reduce((a, b) => a + b, 0);
-    return exp.map((v) => v / total);
-  }
-  const data = samples.map((x) => ({ ...vector(x.terms), target: labels.indexOf(x.label) }));
-  let seed = 317;
-  for (let epoch = 0; epoch < 16; epoch++) {
-    for (let i = data.length - 1; i > 0; i--) {
-      seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
-      const j = seed % (i + 1), temp = data[j];
-      data[j] = data[i];
-      data[i] = temp;
-    }
-    for (const x of data) {
-      const probs = probabilities(x);
-      for (let k = 0; k < labels.length; k++) {
-        const step = 0.9 / (1 + epoch * 0.08) * ((k === x.target ? 1 : 0) - probs[k]);
-        const w = weights[k];
-        for (let i = 0; i < x.ids.length; i++) w[x.ids[i]] += step * x.values[i];
-      }
-    }
-  }
-  return (x) => {
-    const v = vector(x.terms);
-    if (!v.evidence) return null;
-    const p = probabilities(v), score = Math.max(...p);
-    const cat = labels[p.indexOf(score)];
-    return directions.get(cat).has(x.direction) ? { cat, score } : null;
-  };
-}
-function trainClassifier(s) {
-  const stats = trainingStats(s);
-  const result = {
-    stats: { ...stats, trainedAt: (/* @__PURE__ */ new Date()).toISOString(), ready: false, pending: 0 },
-    predictions: []
-  };
-  if (stats.merchants < 6 || stats.categories < 2) return result;
-  const samples = examples(s);
-  let taken = 0;
-  const counts = /* @__PURE__ */ new Map();
-  const training = samples.slice().reverse().filter((x) => {
-    if (!x.label) return false;
-    const n = counts.get(x.group) || 0;
-    counts.set(x.group, n + 1);
-    if (n >= 8 || taken >= 4e3) return false;
-    taken++;
-    x.terms = features(s.rows[x.index], x.recurring);
-    return true;
-  });
-  result.stats.count = training.length;
-  const [train, test] = merchantSplit(training);
-  const validation = fit(train);
-  if (validation && test.length) {
-    const hits = test.filter((x) => validation(x)?.cat === x.label).length;
-    result.stats.validation = {
-      hits,
-      total: test.length,
-      merchants: new Set(test.map((x) => x.group)).size
-    };
-  }
-  const predict = fit(training);
-  if (!predict) return result;
-  result.stats.ready = true;
-  for (const x of samples) {
-    const r = s.rows[x.index];
-    if (x.label || r.transfer || r.cat || r.noTraining) continue;
-    const info = categoryInfo({ ...r, ml: void 0 }, s);
-    if (info.learned || info.match && (!info.term || info.exact)) continue;
-    const prediction = predict({ direction: x.direction, terms: features(r, x.recurring) });
-    if (prediction) result.predictions.push([x.index, prediction]);
-  }
-  return result;
-}
-function installClassifier(s, result) {
-  s.mlStats = result.stats;
-  for (const r of s.rows) delete r.ml;
-  for (const [i, p] of result.predictions) s.rows[i].ml = p;
-}
-function needsDailyTraining(s, now = Date.now()) {
-  return !!s?.rows.length && s.mlEnabled !== false && (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 864e5);
-}
-function needsReview(r, s) {
-  if (r.transfer || r.cat || s.mlEnabled === false) return false;
-  const info = categoryInfo(r, s);
-  return !info.learned && !info.model && (!info.match || !!info.suggestion);
-}
-function updateTraining(state, previous, imported = false) {
-  if (state.mlEnabled === false || !state.rows.length) {
-    delete state.mlStats;
-    for (const r of state.rows) delete r.ml;
-    return false;
-  }
-  const stats = state.mlStats = { ...previous?.mlStats };
-  const corrections = /* @__PURE__ */ new Map();
-  const count = (r, n) => {
-    if (!r.cat || r.noTraining) return;
-    const key2 = JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount], r.cat]);
-    corrections.set(key2, (corrections.get(key2) || 0) + n);
-  };
-  for (const r of previous?.rows || []) count(r, -1);
-  for (const r of state.rows) count(r, 1);
-  let added = 0, removed = 0;
-  for (const n of corrections.values())
-    if (n > 0) added += n;
-    else removed -= n;
-  stats.pending = (stats.pending || 0) + Math.max(added, removed);
-  const reset = JSON.stringify(previous?.shops) !== JSON.stringify(state.shops) || removed > 0 || previous?.rows.length > state.rows.length || previous?.mlEnabled === false;
-  if (reset) for (const r of state.rows) delete r.ml;
-  return reset || imported || stats.pending >= correctionLimit || needsDailyTraining(state);
-}
-
-// shared/merge.mjs
-var serverOwned = /* @__PURE__ */ new Set([
-  "archive",
-  "balance",
-  "balanceType",
-  "balanceAt",
-  "transactionsAt",
-  "partial",
-  "shortDays",
-  "ml",
-  "mlStats",
-  "pending",
-  "pendingReport",
-  "syncThrough",
-  "updated"
-]);
-var MergeConflict = class extends Error {
-  constructor(path) {
-    super("Conflicting changes at " + path);
-    this.path = path;
-  }
-};
-var isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-function equal(a, b) {
-  if (a === b) return true;
-  if (Array.isArray(a))
-    return Array.isArray(b) && a.length === b.length && a.every((v, i) => equal(v, b[i]));
-  if (!isObject(a) || !isObject(b)) return false;
-  const keys = Object.keys(a).filter((k) => a[k] !== void 0);
-  return keys.length === Object.keys(b).filter((k) => b[k] !== void 0).length && keys.every((k) => equal(a[k], b[k]));
-}
-function identity(item) {
-  if (!isObject(item)) return JSON.stringify(item);
-  if (typeof item.id === "string") return "id:" + item.id;
-  if (typeof item.account === "string" && typeof item.date === "string")
-    return JSON.stringify(
-      item.bankId ? [item.account, item.bankId] : [item.account, item.date, item.name, item.amount, item.note ?? ""]
-    );
-  return JSON.stringify(item);
-}
-function index(list) {
-  const seen = /* @__PURE__ */ new Map(), items = /* @__PURE__ */ new Map();
-  for (const item of list) {
-    const key2 = identity(item);
-    const n = (seen.get(key2) || 0) + 1;
-    seen.set(key2, n);
-    items.set(key2 + "#" + n, item);
-  }
-  return items;
-}
-function mergeArrays(base2, mine, theirs, path) {
-  const [b, m, t] = [base2, mine, theirs].map(index);
-  const reordered = !equal(
-    [...m.keys()].filter((k) => b.has(k)),
-    [...b.keys()].filter((k) => m.has(k))
-  );
-  const order = [.../* @__PURE__ */ new Set([...(reordered ? m : t).keys(), ...t.keys(), ...m.keys()])];
-  const result = [];
-  for (const key2 of order) {
-    const value = mergeValue(b.get(key2), m.get(key2), t.get(key2), path + "[" + key2 + "]", "");
-    if (value !== void 0) result.push(value);
-  }
-  return result;
-}
-function mergeValue(base2, mine, theirs, path, key2) {
-  if (equal(mine, theirs) || equal(base2, mine)) return theirs;
-  if (equal(base2, theirs)) return mine;
-  if (serverOwned.has(key2)) return theirs;
-  if (isObject(mine) && isObject(theirs)) {
-    const from = isObject(base2) ? base2 : {};
-    const result = {};
-    for (const k of /* @__PURE__ */ new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
-      const value = mergeValue(from[k], mine[k], theirs[k], path + "." + k, k);
-      if (value !== void 0) result[k] = value;
-    }
-    return result;
-  }
-  if (Array.isArray(mine) && Array.isArray(theirs))
-    return mergeArrays(Array.isArray(base2) ? base2 : [], mine, theirs, path);
-  throw new MergeConflict(path);
-}
-function mergeStates(base2, mine, theirs) {
-  return mergeValue(base2, mine, theirs, "state", "");
-}
-
-// shared/password-rule.mjs
-var passwordLength = { min: 16, max: 200 };
-var passwordHint = "Mindestens " + passwordLength.min + " Zeichen mit Buchstaben, Zahlen und Sonderzeichen.";
-function passwordProblem(password) {
-  if (typeof password !== "string") return "Bitte ein Passwort eingeben.";
-  const length = [...password].length;
-  if (length > passwordLength.max)
-    return "Das Passwort darf höchstens " + passwordLength.max + " Zeichen lang sein.";
-  const missing = [];
-  if (length < passwordLength.min) missing.push("mindestens " + passwordLength.min + " Zeichen");
-  if (!/\p{L}/u.test(password)) missing.push("Buchstaben");
-  if (!/\p{N}/u.test(password)) missing.push("Zahlen");
-  if (!/[^\p{L}\p{N}\s]/u.test(password)) missing.push("Sonderzeichen");
-  if (!missing.length) return "";
-  const list = missing.length === 1 ? missing[0] : missing.slice(0, -1).join(", ") + " und " + missing.at(-1);
-  return "Das Passwort braucht " + list + ".";
 }
 
 // web/logos.mjs
@@ -8413,205 +8268,6 @@ var shopFiles = {
   "payrexx": "full"
 };
 
-// web/ui/categories.mjs
-function shopBadge(name, brand) {
-  const slug = [brand && shopSlug(brand), providerSlug(name)].find(
-    (s) => s && Object.hasOwn(shopFiles, s)
-  );
-  if (slug)
-    return '<span class="logo imageLogo ' + shopFiles[slug] + '" aria-hidden="true"><img src="/shops/' + slug + '.png" alt=""></span>';
-  const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand];
-  if (logo) {
-    const [hex, path] = logo;
-    const [r, g, b] = hex.match(/../g).map((x) => parseInt(x, 16));
-    const bg = 0.299 * r + 0.587 * g + 0.114 * b > 170 ? "#172e30" : "#fff";
-    return '<span class="logo shopLogo" aria-hidden="true" style="background:' + bg + '"><svg viewBox="0 0 24 24" fill="#' + hex + '"><path d="' + path + '"/></svg></span>';
-  }
-  const letters = name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
-  return '<span class="logo initials" aria-hidden="true">' + esc(letters || "?") + "</span>";
-}
-function shopTitle(r) {
-  if (!r.transfer && r.amount < 0 && !app.data.plans?.[r.id]?.title) {
-    if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name)) return "Kontoführung";
-    if (/^paypal/i.test(r.name) && /apple services/i.test(r.note || "")) return "Apple Services";
-  }
-  const shop = findShop(r, app.data);
-  if (r.transfer || app.data.plans?.[r.id]?.title || r.amount >= 0) return r.name;
-  return shop?.name || paymentTitle(r.name);
-}
-function shopLine(r) {
-  const name = shopTitle(r);
-  return shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand) + "<span>" + esc(name);
-}
-function manageShops() {
-  const list = shopIndex(app.data).list.slice().sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, "de"));
-  const counts = /* @__PURE__ */ new Map();
-  for (const r of app.data.rows) {
-    const shop = r.amount < 0 && !r.transfer && findShop(r, app.data);
-    if (shop) counts.set(shop.id, (counts.get(shop.id) || 0) + 1);
-  }
-  const assigned = (item) => app.data.tags["shop:" + item.id] || item.cat;
-  modal(
-    "Händler verwalten",
-    backToSettings() + btn("newShop", icon("plus") + "Händler hinzufügen", "primary") + '<input type="search" id="shopQuery" placeholder="Händler oder Kategorie suchen" aria-label="Händler oder Kategorie suchen"><label class="check"><input type="checkbox" id="myShops">Nur Händler aus meinen Buchungen</label><small id="shopCount" aria-live="polite"></small><div class="shopList"></div>'
-  );
-  const box = $(".shopList");
-  function refresh() {
-    const q = normalizeShop($("#shopQuery").value);
-    const items = list.filter(
-      (item) => (!$("#myShops").checked || counts.has(item.id)) && normalizeShop([item.name, ...item.aliases, assigned(item)].join(" ")).includes(q)
-    );
-    $("#shopCount").textContent = items.length + " von " + list.length + " Händlern";
-    box.innerHTML = items.map(
-      (item, i) => btn(
-        "shopItem-" + i,
-        shopBadge(item.name, item.brand) + "<span>" + esc(item.name) + "<small>" + esc(assigned(item)) + (item.edited ? " · Eigene Regel" : "") + "</small></span>" + icon("right"),
-        "shopItem"
-      )
-    ).join("") || "<p>Kein passender Händler.</p>";
-    box.onclick = (e) => {
-      const action = e.target.closest("button")?.dataset.act;
-      if (action) shopForm(items[Number(action.slice(9))]);
-    };
-  }
-  $("#shopQuery").oninput = refresh;
-  $("#myShops").onchange = refresh;
-  refresh();
-}
-function shopForm(item) {
-  const tag = "shop:" + item?.id;
-  const reset = item?.edited || app.data.tags[tag];
-  const action = item?.brand ? "Standard wiederherstellen" : "Händler entfernen";
-  modal(
-    item ? "Händler bearbeiten" : "Neuer Händler",
-    btn("manageShops", icon("back") + "Händler", "link settingsBack") + field("Anzeigename", "shopName", item?.name || "", 'required maxlength="90"') + "<label>Kategorie" + categoryField("shopCat", app.data.tags[tag] || item?.cat || "", "Bitte auswählen") + "</label>" + field(
-      "Weitere Schreibweisen (mit Komma trennen)",
-      "aliases",
-      item?.aliases.join(", ") || "",
-      'maxlength="1000" placeholder="z. B. Muster Markt, Mustermarkt"'
-    ) + "<p>Gilt auch für frühere Abbuchungen. Manuelle Zuordnungen bleiben erhalten. Namen von Zahlungsdiensten allein sind zu allgemein.</p>" + (reset ? btn("resetShop", action, "danger") : ""),
-    (f) => {
-      changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(","));
-      if (item) delete app.data.tags[tag];
-      return save("Händler gespeichert");
-    }
-  );
-  if (reset)
-    $("[data-act=resetShop]").onclick = () => modal(
-      action + "?",
-      "<p>Die eigene Händlerregel für " + esc(item.name) + " wird entfernt. Deine Buchungen bleiben erhalten.</p>",
-      () => {
-        removeShop(app.data, item.id);
-        return save("Händlerregel entfernt");
-      },
-      action
-    );
-}
-var familyColors = {
-  Wohnen: ["home", "#0b7f63"],
-  "Essen & Trinken": ["food", "#e3a51e"],
-  Freizeit: ["leisure", "#b8442c"],
-  Mobilität: ["mobility", "#4a93e0"],
-  Finanzen: ["finance", "#6d3aa0"],
-  Sparen: ["savings", "#b946b9"],
-  Einnahmen: ["income", "#5c9a2e"],
-  Lifestyle: ["lifestyle", "#3346d3"],
-  Versicherungen: ["insurance", "#0b5484"],
-  Drogerie: ["drugstore", "#25b5a8"],
-  Gesundheit: ["health", "#f15574"],
-  Haustiere: ["pets", "#75691a"],
-  Kinder: ["kids", "#ed97ca"]
-};
-var legacyColor = "#126354";
-function customColor(name) {
-  const color = app.data.labels[name]?.color;
-  return /^#[a-f0-9]{6}$/i.test(color) && color.toLowerCase() !== legacyColor ? color : "";
-}
-function familyColor(name, parent = parentOf(app.data, name)) {
-  return familyColors[parent || name] || ["other", "#7d8a84"];
-}
-function paint(name) {
-  return customColor(name) || customColor(parentOf(app.data, name)) || "var(--cat-" + familyColor(name)[0] + ")";
-}
-function labelText(name) {
-  const symbol = app.data.labels[name]?.symbol;
-  return (symbol ? symbol + " " : "") + name;
-}
-function categoryOptions() {
-  return Object.fromEntries(
-    labelNames(app.data).map((k) => [
-      k,
-      (parentOf(app.data, k) ? labelText(parentOf(app.data, k)) + " › " : "") + labelText(k)
-    ]).sort((a, b) => a[1].localeCompare(b[1], "de"))
-  );
-}
-function manage() {
-  const options2 = categoryOptions();
-  app.categoryList = Object.keys(options2);
-  modal(
-    "Kategorien",
-    backToSettings() + btn("newlabel", icon("plus") + "Kategorie erstellen", "primary") + '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen"><div class="labelList">' + app.categoryList.map(
-      (k, i) => btn(
-        "label-" + i,
-        '<i style="background:' + paint(k) + '"></i>' + esc(options2[k]),
-        "labelbtn"
-      )
-    ).join("") + '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>'
-  );
-  $("#findCategory").oninput = (e) => {
-    const term = e.target.value.trim().toLowerCase();
-    let found = false;
-    for (const button of dialog.querySelectorAll(".labelbtn")) {
-      button.hidden = !button.textContent.toLowerCase().includes(term);
-      if (!button.hidden) found = true;
-    }
-    $("#noCategories").hidden = found;
-  };
-}
-function labelForm(old = "") {
-  const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
-  const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
-  const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
-  const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1];
-  modal(
-    old ? "Kategorie bearbeiten" : "Neue Kategorie",
-    field("Name", "labelName", old, 'maxlength="40" required ' + (builtin ? "readonly" : "")) + (children ? "<p>Hauptkategorie mit Unterkategorien</p>" : "<label>Gehört zu" + pick(
-      "parent",
-      { "": "Eigene Hauptkategorie", ...Object.fromEntries(parents2.map((k) => [k, k])) },
-      parentOf(app.data, old)
-    ) + "</label>") + field("Farbe", "color", color, 'type="color"') + field("Symbol oder Emoji", "symbol", app.data.labels[old]?.symbol || "", 'maxlength="8"') + (old && !builtin ? btn("delLabel", "Kategorie löschen", "danger") : ""),
-    (f) => {
-      changeLabel(app.data, old, f.labelName.trim(), {
-        parent: f.parent || "",
-        color: f.color === color ? app.data.labels[old]?.color || "" : f.color,
-        symbol: f.symbol.trim()
-      });
-      app.filter = app.expenseSelection = "";
-      save("Kategorie gespeichert");
-    }
-  );
-  if (old && !builtin)
-    $('[data-act="delLabel"]').onclick = () => modal(
-      "Kategorie löschen?",
-      "<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>",
-      () => {
-        for (const r of app.data.rows) if (r.cat === old) delete r.cat;
-        for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat;
-        for (const k of Object.keys(app.data.tags))
-          if (app.data.tags[k] === old) delete app.data.tags[k];
-        for (const item of Object.values(app.data.labels))
-          if (item.parent === old) item.parent = "";
-        for (const [id, shop] of Object.entries(app.data.shops || {}))
-          if (shop.cat === old) removeShop(app.data, id);
-        delete app.data.labels[old];
-        if (app.data.budgets) delete app.data.budgets[old];
-        app.filter = app.expenseSelection = "";
-        save("Kategorie gelöscht");
-      },
-      "Löschen"
-    );
-}
-
 // web/ui/category-picker.mjs
 var dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
 var byName = (a, b) => a.localeCompare(b, "de");
@@ -8688,67 +8344,321 @@ function pickCategory(button) {
   if (matchMedia("(pointer: fine)").matches) search.focus();
 }
 
-// web/ui/figures.mjs
-var euros = (n) => app.hidden ? "•••• €" : (Math.round(n / 100) || 0).toLocaleString("de-DE") + " €";
-var percent = (n) => app.hidden ? "•• %" : (Math.round(100 * n) || 0).toLocaleString("de-DE") + " %";
-var plural = (n, one, many) => n + " " + (n === 1 ? one : many);
-var periodTitle = (start, opts = { month: "long", year: "numeric" }) => date(day(start, 14), opts);
-var shortPeriod = (start) => periodTitle(start, { month: "short" }).slice(0, 3);
-var swatch = (color) => '<i class="catdot" style="background:' + color + '"></i>';
-var dot2 = (name) => swatch(paint(name));
-var restColor = "var(--off)";
-var restDot = swatch(restColor);
-var width = (share) => app.hidden ? 0 : Math.round(1e3 * Math.max(0, Math.min(1, share))) / 10;
-var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="width:' + width(share) + '%"></i></span>';
-var usualBar = (name, share, usual) => '<span class="usualBar"><i style="width:' + width(share) + "%;background:" + paint(name) + '"></i>' + (usual && !app.hidden ? '<b style="left:' + width(usual) + '%"></b>' : "") + "</span>";
-var splitBar = (parts) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
-var fold = (id, title, content, note = "") => '<details class="fold" data-fold="' + id + '"' + (app.folds.has(id) ? " open" : "") + "><summary><span>" + title + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
-function rememberFold({ target }) {
-  if (!target.dataset?.fold) return;
-  if (target.open) app.folds.add(target.dataset.fold);
-  else app.folds.delete(target.dataset.fold);
+// shared/classifier.mjs
+var correctionLimit = 5;
+var excludedLabels = /* @__PURE__ */ new Set([
+  special.transfer,
+  special.other,
+  special.income,
+  special.salary,
+  special.refunds
+]);
+function trainingLabel(r, s) {
+  if (r.transfer || r.noTraining) return "";
+  const cat = r.cat || learnedCategory(r, s);
+  return cat && !excludedLabels.has(cat) ? cat : "";
 }
-function stepper(title, before, after) {
-  const button = ([act, label, disabled], sign) => '<button type="button" data-act="' + act + '" aria-label="' + label + '"' + (disabled ? " disabled" : "") + ">" + sign + "</button>";
-  return '<div class="flex calendarNav">' + button(before, "‹") + "<b>" + title + "</b>" + button(after, "›") + "</div>";
+function words(text) {
+  return String(text || "").slice(0, 240).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/([aou])e/g, "$1").replace(/\b[a-z]*\d[a-z\d]*\b/g, " ").replace(
+    /\b(gmbh|mbh|ag|kg|sepa|lastschrift|kartenzahlung|zahlung|karte|visa|debit|mastercard|paypal|sumup|eur|pos|filiale|verwendungszweck|ref|mandat|kauf|danke)\b/g,
+    " "
+  ).match(/[a-z]{3,}/g) || [];
 }
-function periodStepper({ at, history: history2 }) {
-  const { start } = at(app.monthOffset);
-  return stepper(
-    periodTitle(start),
-    ["older", "Vorheriger Zeitraum", start <= history2.all],
-    ["newer", "Nächster Zeitraum", !app.monthOffset]
+function merchantGroup(r, s) {
+  const shop = findShop(r, s);
+  if (shop) return "shop:" + shop.id;
+  return words(merchant(r)).join(" ") || merchant(r).replace(/\d+/g, "#");
+}
+function trainingStats(s) {
+  const groups = /* @__PURE__ */ new Set(), labels = /* @__PURE__ */ new Set();
+  let count = 0;
+  for (const r of s.rows) {
+    const cat = trainingLabel(r, s);
+    if (!cat) continue;
+    count++;
+    groups.add(merchantGroup(r, s));
+    labels.add(cat);
+  }
+  return { count, merchants: groups.size, categories: labels.size };
+}
+function features(r, recurring) {
+  const terms = /* @__PURE__ */ new Set();
+  for (const word of words(r.name + " " + (r.note || ""))) {
+    terms.add("w:" + word);
+    for (let n = 3; n <= 5; n++)
+      for (let i = 0; i + n <= word.length; i++) terms.add(word.slice(i, i + n));
+  }
+  terms.add("#amount" + Math.floor(Math.log2(1 + Math.abs(r.amount) / 100)));
+  terms.add(r.amount > 0 ? "#in" : "#out");
+  if (recurring) terms.add("#recurring");
+  return terms;
+}
+function examples(s) {
+  const dates = /* @__PURE__ */ new Map();
+  return s.rows.map((r, index2) => ({ r, index: index2, group: merchantGroup(r, s), label: trainingLabel(r, s) })).sort((a, b) => a.r.date.localeCompare(b.r.date) || a.index - b.index).map(({ r, index: index2, group, label }) => {
+    const id = group + "|" + Math.sign(r.amount) + "|" + r.account;
+    const gap = (Date.parse(r.date) - dates.get(id)) / 864e5;
+    if (!r.transfer) dates.set(id, Date.parse(r.date));
+    return {
+      index: index2,
+      group,
+      label,
+      direction: Math.sign(r.amount),
+      recurring: [30, 60, 91, 182, 365].some((d) => Math.abs(gap - d) <= 5)
+    };
+  });
+}
+function merchantSplit(samples) {
+  const groups = [...new Set(samples.map((x) => x.group))].sort();
+  const held = new Set(groups.filter((_, i) => i % 5 === 4));
+  return [samples.filter((x) => !held.has(x.group)), samples.filter((x) => held.has(x.group))];
+}
+function fit(samples) {
+  const labels = [...new Set(samples.map((x) => x.label))];
+  if (labels.length < 2) return null;
+  const directions = new Map(labels.map((label) => [label, /* @__PURE__ */ new Set()]));
+  for (const x of samples) directions.get(x.label).add(x.direction);
+  const counts = /* @__PURE__ */ new Map();
+  for (const x of samples) for (const term of x.terms) counts.set(term, (counts.get(term) || 0) + 1);
+  const limit = Math.min(12e3, Math.floor(15e5 / labels.length));
+  const vocab = new Map(
+    [...counts].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([term, n], i) => [term, { i, idf: 1 + Math.log((1 + samples.length) / (1 + n)) }])
   );
-}
-var incomplete = ({ history: history2 }) => history2.first.size ? "Buchungen erst ab dem " + date(history2.all, { day: "numeric", month: "long" }) : "Noch keine Buchungen";
-function columns(items, format, selected = items.length - 1) {
-  if (app.hidden) return "<p>Das Diagramm ist zusammen mit den Beträgen ausgeblendet.</p>";
-  if (!items.length) return "";
-  const sizes = items.map((m) => Math.abs(m.value)).filter(Boolean).sort((a, b) => a - b);
-  const typical = sizes[Math.floor(sizes.length / 2)];
-  const cap = sizes.length > 3 && sizes.at(-1) > typical * 4 ? typical * 2.5 : Infinity;
-  const shown = items.map((m) => Math.max(-cap, Math.min(cap, m.value)));
-  const [max, min] = [Math.max(0, ...shown), Math.min(0, ...shown)];
-  const raw = (max - min) / 3 || 1;
-  const unit = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((n) => n * unit).find((n) => n >= raw);
-  const [low, high] = [Math.floor(min / step) * step, Math.ceil(max / step) * step || step];
-  const place = (v) => 100 * (v - low) / (high - low);
-  const grid = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => {
-    const v = low + i * step;
-    return '<div style="bottom:' + place(v) + '%"><span>' + format(v) + "</span></div>";
-  }).join("");
-  const column = ({ value, label, detail }, i) => {
-    const cut = Math.abs(value) > cap;
-    const end = !cut ? value : value > 0 ? high : low;
-    return '<button type="button" data-act="column" aria-pressed="' + (i === selected) + '" aria-label="' + esc(detail) + '"><i class="' + (value < 0 ? "below" : "") + (cut ? " cut" : "") + '" style="bottom:' + place(Math.min(0, end)) + "%;height:" + (place(Math.abs(end)) - place(0)) + '%"></i><small>' + label + "</small></button>";
+  const weights = labels.map(() => new Float32Array(vocab.size));
+  function vector(terms) {
+    const ids = [], values = [];
+    let norm = 0, known = 0, text = 0;
+    for (const term of terms) {
+      const f = vocab.get(term), meta = term.startsWith("#");
+      if (!meta) text++;
+      if (!f) continue;
+      if (!meta) known++;
+      const value = f.idf * (meta ? 0.35 : term.startsWith("w:") ? 1.5 : 1);
+      ids.push(f.i);
+      values.push(value);
+      norm += value * value;
+    }
+    norm = Math.sqrt(norm) || 1;
+    return { ids, values: values.map((v) => v / norm), evidence: known >= 3 && known >= text * 0.2 };
+  }
+  function probabilities({ ids, values }) {
+    const logits = weights.map((w) => {
+      let z = 0;
+      for (let j = 0; j < ids.length; j++) z += w[ids[j]] * values[j];
+      return z;
+    });
+    const max = Math.max(...logits), exp = logits.map((z) => Math.exp(z - max));
+    const total = exp.reduce((a, b) => a + b, 0);
+    return exp.map((v) => v / total);
+  }
+  const data = samples.map((x) => ({ ...vector(x.terms), target: labels.indexOf(x.label) }));
+  let seed = 317;
+  for (let epoch = 0; epoch < 16; epoch++) {
+    for (let i = data.length - 1; i > 0; i--) {
+      seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
+      const j = seed % (i + 1), temp = data[j];
+      data[j] = data[i];
+      data[i] = temp;
+    }
+    for (const x of data) {
+      const probs = probabilities(x);
+      for (let k = 0; k < labels.length; k++) {
+        const step = 0.9 / (1 + epoch * 0.08) * ((k === x.target ? 1 : 0) - probs[k]);
+        const w = weights[k];
+        for (let i = 0; i < x.ids.length; i++) w[x.ids[i]] += step * x.values[i];
+      }
+    }
+  }
+  return (x) => {
+    const v = vector(x.terms);
+    if (!v.evidence) return null;
+    const p = probabilities(v), score = Math.max(...p);
+    const cat = labels[p.indexOf(score)];
+    return directions.get(cat).has(x.direction) ? { cat, score } : null;
   };
-  return '<div class="columns">' + grid + items.map(column).join("") + '</div><p class="columnDetail" aria-live="polite">' + esc(items[selected]?.detail || "") + "</p>" + (cap < Infinity ? '<p class="hint">Angeschnittene Balken reichen über die Skala hinaus.</p>' : "");
 }
-function selectColumn(button) {
-  for (const b of button.parentElement.querySelectorAll("button"))
-    b.ariaPressed = String(b === button);
-  button.parentElement.nextElementSibling.textContent = button.ariaLabel;
+function trainClassifier(s) {
+  const stats = trainingStats(s);
+  const result = {
+    stats: { ...stats, trainedAt: (/* @__PURE__ */ new Date()).toISOString(), ready: false, pending: 0 },
+    predictions: []
+  };
+  if (stats.merchants < 6 || stats.categories < 2) return result;
+  const samples = examples(s);
+  let taken = 0;
+  const counts = /* @__PURE__ */ new Map();
+  const training = samples.slice().reverse().filter((x) => {
+    if (!x.label) return false;
+    const n = counts.get(x.group) || 0;
+    counts.set(x.group, n + 1);
+    if (n >= 8 || taken >= 4e3) return false;
+    taken++;
+    x.terms = features(s.rows[x.index], x.recurring);
+    return true;
+  });
+  result.stats.count = training.length;
+  const [train, test] = merchantSplit(training);
+  const validation = fit(train);
+  if (validation && test.length) {
+    const hits = test.filter((x) => validation(x)?.cat === x.label).length;
+    result.stats.validation = {
+      hits,
+      total: test.length,
+      merchants: new Set(test.map((x) => x.group)).size
+    };
+  }
+  const predict = fit(training);
+  if (!predict) return result;
+  result.stats.ready = true;
+  for (const x of samples) {
+    const r = s.rows[x.index];
+    if (x.label || r.transfer || r.cat || r.noTraining) continue;
+    const info = categoryInfo({ ...r, ml: void 0 }, s);
+    if (info.learned || info.match && (!info.term || info.exact)) continue;
+    const prediction = predict({ direction: x.direction, terms: features(r, x.recurring) });
+    if (prediction) result.predictions.push([x.index, prediction]);
+  }
+  return result;
+}
+function installClassifier(s, result) {
+  s.mlStats = result.stats;
+  for (const r of s.rows) delete r.ml;
+  for (const [i, p] of result.predictions) s.rows[i].ml = p;
+}
+function needsDailyTraining(s, now = Date.now()) {
+  return !!s?.rows.length && s.mlEnabled !== false && (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 864e5);
+}
+function needsReview(r, s) {
+  if (r.transfer || r.cat || s.mlEnabled === false) return false;
+  const info = categoryInfo(r, s);
+  return !info.learned && !info.model && (!info.match || !!info.suggestion);
+}
+function updateTraining(state, previous, imported = false) {
+  if (state.mlEnabled === false || !state.rows.length) {
+    delete state.mlStats;
+    for (const r of state.rows) delete r.ml;
+    return false;
+  }
+  const stats = state.mlStats = { ...previous?.mlStats };
+  const corrections = /* @__PURE__ */ new Map();
+  const count = (r, n) => {
+    if (!r.cat || r.noTraining) return;
+    const key2 = JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount], r.cat]);
+    corrections.set(key2, (corrections.get(key2) || 0) + n);
+  };
+  for (const r of previous?.rows || []) count(r, -1);
+  for (const r of state.rows) count(r, 1);
+  let added = 0, removed = 0;
+  for (const n of corrections.values())
+    if (n > 0) added += n;
+    else removed -= n;
+  stats.pending = (stats.pending || 0) + Math.max(added, removed);
+  const reset = JSON.stringify(previous?.shops) !== JSON.stringify(state.shops) || removed > 0 || previous?.rows.length > state.rows.length || previous?.mlEnabled === false;
+  if (reset) for (const r of state.rows) delete r.ml;
+  return reset || imported || stats.pending >= correctionLimit || needsDailyTraining(state);
+}
+
+// shared/merge.mjs
+var serverOwned = /* @__PURE__ */ new Set([
+  "archive",
+  "balance",
+  "balanceType",
+  "balanceAt",
+  "transactionsAt",
+  "partial",
+  "shortDays",
+  "ml",
+  "mlStats",
+  "pending",
+  "pendingReport",
+  "syncThrough",
+  "updated"
+]);
+var MergeConflict = class extends Error {
+  constructor(path) {
+    super("Conflicting changes at " + path);
+    this.path = path;
+  }
+};
+var isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+function equal(a, b) {
+  if (a === b) return true;
+  if (Array.isArray(a))
+    return Array.isArray(b) && a.length === b.length && a.every((v, i) => equal(v, b[i]));
+  if (!isObject(a) || !isObject(b)) return false;
+  const keys = Object.keys(a).filter((k) => a[k] !== void 0);
+  return keys.length === Object.keys(b).filter((k) => b[k] !== void 0).length && keys.every((k) => equal(a[k], b[k]));
+}
+function identity(item) {
+  if (!isObject(item)) return JSON.stringify(item);
+  if (typeof item.id === "string") return "id:" + item.id;
+  if (typeof item.account === "string" && typeof item.date === "string")
+    return JSON.stringify(
+      item.bankId ? [item.account, item.bankId] : [item.account, item.date, item.name, item.amount, item.note ?? ""]
+    );
+  return JSON.stringify(item);
+}
+function index(list) {
+  const seen = /* @__PURE__ */ new Map(), items = /* @__PURE__ */ new Map();
+  for (const item of list) {
+    const key2 = identity(item);
+    const n = (seen.get(key2) || 0) + 1;
+    seen.set(key2, n);
+    items.set(key2 + "#" + n, item);
+  }
+  return items;
+}
+function mergeArrays(base2, mine, theirs, path) {
+  const [b, m, t] = [base2, mine, theirs].map(index);
+  const reordered = !equal(
+    [...m.keys()].filter((k) => b.has(k)),
+    [...b.keys()].filter((k) => m.has(k))
+  );
+  const order = [.../* @__PURE__ */ new Set([...(reordered ? m : t).keys(), ...t.keys(), ...m.keys()])];
+  const result = [];
+  for (const key2 of order) {
+    const value = mergeValue(b.get(key2), m.get(key2), t.get(key2), path + "[" + key2 + "]", "");
+    if (value !== void 0) result.push(value);
+  }
+  return result;
+}
+function mergeValue(base2, mine, theirs, path, key2) {
+  if (equal(mine, theirs) || equal(base2, mine)) return theirs;
+  if (equal(base2, theirs)) return mine;
+  if (serverOwned.has(key2)) return theirs;
+  if (isObject(mine) && isObject(theirs)) {
+    const from2 = isObject(base2) ? base2 : {};
+    const result = {};
+    for (const k of /* @__PURE__ */ new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const value = mergeValue(from2[k], mine[k], theirs[k], path + "." + k, k);
+      if (value !== void 0) result[k] = value;
+    }
+    return result;
+  }
+  if (Array.isArray(mine) && Array.isArray(theirs))
+    return mergeArrays(Array.isArray(base2) ? base2 : [], mine, theirs, path);
+  throw new MergeConflict(path);
+}
+function mergeStates(base2, mine, theirs) {
+  return mergeValue(base2, mine, theirs, "state", "");
+}
+
+// shared/password-rule.mjs
+var passwordLength = { min: 16, max: 200 };
+var passwordHint = "Mindestens " + passwordLength.min + " Zeichen mit Buchstaben, Zahlen und Sonderzeichen.";
+function passwordProblem(password) {
+  if (typeof password !== "string") return "Bitte ein Passwort eingeben.";
+  const length = [...password].length;
+  if (length > passwordLength.max)
+    return "Das Passwort darf höchstens " + passwordLength.max + " Zeichen lang sein.";
+  const missing = [];
+  if (length < passwordLength.min) missing.push("mindestens " + passwordLength.min + " Zeichen");
+  if (!/\p{L}/u.test(password)) missing.push("Buchstaben");
+  if (!/\p{N}/u.test(password)) missing.push("Zahlen");
+  if (!/[^\p{L}\p{N}\s]/u.test(password)) missing.push("Sonderzeichen");
+  if (!missing.length) return "";
+  const list = missing.length === 1 ? missing[0] : missing.slice(0, -1).join(", ") + " und " + missing.at(-1);
+  return "Das Passwort braucht " + list + ".";
 }
 
 // shared/search.mjs
@@ -9259,9 +9169,9 @@ function sparkline(dataSet, past, points) {
   const [min, max] = [Math.min(...values), Math.max(...values)];
   const x = (i) => 100 * i / (data.length - 1);
   const y = (i) => max === min ? 50 : 92 - 84 * (values[i] - min) / (max - min);
-  const line = (from, to, color, dash = "") => '<path d="M' + Array.from(
-    { length: to - from + 1 },
-    (_, i) => [x(from + i), y(from + i)].map((v) => v.toFixed(1)).join(" ")
+  const line = (from2, to, color, dash = "") => '<path d="M' + Array.from(
+    { length: to - from2 + 1 },
+    (_, i) => [x(from2 + i), y(from2 + i)].map((v) => v.toFixed(1)).join(" ")
   ).join(" L") + '" stroke="var(' + color + ')" vector-effect="non-scaling-stroke"' + dash + "/>";
   return '<span class="sparkline" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-width="2">' + line(past, data.length - 1, "--forecast", ' stroke-dasharray="5 4"') + line(0, past, "--history") + '</svg><i style="left:' + x(past) + "%;top:" + y(past) + '%"></i></span>';
 }
@@ -9364,7 +9274,7 @@ function overview() {
       "list"
     ) : "") + list.map((a) => line(a.id, a.name, a.balance, "accounts", a)).join("") + "</section></details>";
   }).join("");
-  return summary() + '<div class="homeGrid"><div>' + groups + (kinds2.size > 1 ? '<section class="totals">' + btn(
+  return dataState() + bankAlert() + summary() + '<div class="homeGrid"><div>' + groups + (kinds2.size > 1 ? '<section class="totals">' + btn(
     "goto-transactions",
     "Gesamtsumme<b>" + fmt(app.data.balance) + "</b>" + icon("right"),
     "row"
@@ -10323,30 +10233,29 @@ function showYear(year2) {
 }
 
 // web/ui/sync.mjs
+var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function saveMerged() {
-  const state = prepare(app.data);
-  try {
-    const result = await api("save", { version: app.version, state });
-    app.base = JSON.stringify(state);
-    return result;
-  } catch (e) {
-    if (e.status !== 409 || !app.base) throw e;
-    const fresh = await api("state");
-    if (!fresh.state) throw e;
-    let merged;
+  let state = prepare(app.data);
+  for (let attempt = 1; ; attempt++)
     try {
-      merged = mergeStates(JSON.parse(app.base), JSON.parse(JSON.stringify(state)), fresh.state);
-    } catch (conflict) {
-      if (conflict instanceof MergeConflict) throw e;
-      throw conflict;
+      const result = await api("save", { version: app.version, state });
+      app.base = JSON.stringify(state);
+      return result;
+    } catch (e) {
+      if (e.status !== 409 || !app.base || attempt === 6) throw e;
+      const fresh = await api("state");
+      if (!fresh.state) throw e;
+      let merged;
+      try {
+        merged = mergeStates(JSON.parse(app.base), JSON.parse(JSON.stringify(state)), fresh.state);
+      } catch (conflict) {
+        if (conflict instanceof MergeConflict) throw e;
+        throw conflict;
+      }
+      app.data = state = prepare(merged);
+      app.version = fresh.version;
+      app.base = JSON.stringify(fresh.state);
     }
-    app.data = prepare(merged);
-    app.version = fresh.version;
-    app.base = JSON.stringify(fresh.state);
-    const result = await api("save", { version: app.version, state: app.data });
-    app.base = JSON.stringify(app.data);
-    return result;
-  }
 }
 async function save(msg) {
   if (app.managed && !app.demo) {
@@ -10405,31 +10314,39 @@ async function save(msg) {
   render();
   notice(msg + (app.demo ? " · Demo" : ""));
 }
+function unreachable() {
+  throw Error("Server nicht erreichbar.");
+}
 async function api(path, body = {}) {
   const res = await fetch("/api/" + path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
-  });
-  if (!res.headers.get("content-type")?.includes("application/json"))
-    throw Error("Server nicht erreichbar.");
-  const data = await res.json();
+  }).catch(unreachable);
+  if (!res.headers.get("content-type")?.includes("application/json")) unreachable();
+  const data = await res.json().catch(unreachable);
   if (res.status === 401) showLogin();
   if (data.error) throw Object.assign(Error(data.error), { status: res.status });
   return data;
 }
+var editing = () => dialog.open || !!document.activeElement?.matches("main input, main select");
 async function loadBank(path = "state", args = {}, quiet = false) {
-  if (app.bankBusy || app.saving || !app.token) return;
-  app.bankBusy = true;
+  if (app.saving || !app.token) return;
   const form = dialog.open ? $("dialog form") : null;
+  const response = path === "state" ? null : await api(path, args);
+  if (app.bankBusy && quiet) return;
+  while (app.bankBusy) await sleep(50);
+  if (app.saving || !app.token) return response;
+  app.bankBusy = true;
   try {
-    const response = path === "state" ? null : await api(path, args);
     const prior = app.version, result = await api("state", { version: app.version });
-    if (!app.token || app.saving || prior !== app.version) return;
-    if (dialog.open && (quiet || $("dialog form") !== form)) return response;
+    if (!app.token || app.saving || prior !== app.version) return response;
+    if (quiet ? editing() : dialog.open && $("dialog form") !== form) return response;
     const changed = app.bankReady !== result.bank || app.version !== result.version || JSON.stringify(app.links) !== JSON.stringify(result.links);
     app.trainingStatus = result.training || "idle";
     app.historyRange = result.historyRange || "1y";
+    app.openingRefresh = result.openingRefresh !== false;
+    app.attended = !!result.attended;
     app.links = result.links;
     app.bankReady = result.bank;
     app.pushKey = result.publicKey;
@@ -10442,10 +10359,52 @@ async function loadBank(path = "state", args = {}, quiet = false) {
       app.version = result.version;
     }
     if (changed || !quiet) render();
-    if (result.busy) setTimeout(() => refreshBank(), 3500);
+    if (result.progress && !following) follow(result).then(announce, () => {
+    });
     return response;
   } finally {
     app.bankBusy = false;
+  }
+}
+var following = null;
+var follow = (status) => following ??= watch(status).finally(() => {
+  following = app.progress = null;
+  showProgress();
+});
+async function watch(status) {
+  let seen = 0, misses = 0, started;
+  for (let pause = 400; status.progress; pause = 1200) {
+    app.progress = status.progress;
+    started = app.progress.started;
+    showProgress();
+    if (app.progress.added > seen) {
+      seen = app.progress.added;
+      await loadBank("state", {}, true).catch(() => {
+      });
+    }
+    await sleep(pause);
+    if (!app.token) return null;
+    try {
+      status = await api("status");
+      misses = 0;
+    } catch (e) {
+      if (!app.token || ++misses === 5) throw e;
+    }
+  }
+  app.progress = null;
+  await loadBank("state", {}, true).catch(() => {
+  });
+  return status.last?.started === started ? status.last : null;
+}
+function announce(result) {
+  if (result?.added) notice(plural(result.added, "neue Buchung", "neue Buchungen"));
+}
+async function opened() {
+  if (!app.token || !app.bankReady || !app.links.length || app.progress || document.hidden) return;
+  try {
+    const status = await api("opened");
+    if (status.progress) announce(await follow(status));
+  } catch {
   }
 }
 var remember = '<label class="check"><input type="checkbox" name="remember" checked>Auf diesem Gerät 30 Tage angemeldet bleiben</label>';
@@ -10476,6 +10435,7 @@ function lockApp() {
   app.historyRange = "1y";
   app.version = -1;
   app.links = [];
+  app.progress = null;
   app.data = example();
   app.demo = true;
   app.active = [];
@@ -10586,7 +10546,9 @@ async function signedIn() {
     showLogin();
     throw e;
   }
+  opened();
 }
+var offline = false;
 var refreshBank = () => {
   if (!app.managed && !app.demo && !dialog.open && !document.hidden && needsDailyTraining(app.data)) {
     installClassifier(app.data, trainClassifier(app.data));
@@ -10598,32 +10560,482 @@ var refreshBank = () => {
     render();
   }
   if (!dialog.open && app.today !== localDay()) render();
-  if (app.token && !dialog.open && !document.hidden)
-    loadBank("state", {}, true).catch((e) => notice(e.message));
+  if (app.token && !editing() && !document.hidden)
+    loadBank("state", {}, true).then(
+      () => {
+        offline = false;
+      },
+      (e) => {
+        if (!offline) notice(e.message);
+        offline = true;
+      }
+    );
 };
 
-// web/ui/accounts.mjs
-function ownerSettings() {
+// web/ui/categories.mjs
+function shopBadge(name, brand) {
+  const slug = [brand && shopSlug(brand), providerSlug(name)].find(
+    (s) => s && Object.hasOwn(shopFiles, s)
+  );
+  if (slug)
+    return '<span class="logo imageLogo ' + shopFiles[slug] + '" aria-hidden="true"><img src="/shops/' + slug + '.png" alt=""></span>';
+  const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand];
+  if (logo) {
+    const [hex, path] = logo;
+    const [r, g, b] = hex.match(/../g).map((x) => parseInt(x, 16));
+    const bg = 0.299 * r + 0.587 * g + 0.114 * b > 170 ? "#172e30" : "#fff";
+    return '<span class="logo shopLogo" aria-hidden="true" style="background:' + bg + '"><svg viewBox="0 0 24 24" fill="#' + hex + '"><path d="' + path + '"/></svg></span>';
+  }
+  const letters = name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+  return '<span class="logo initials" aria-hidden="true">' + esc(letters || "?") + "</span>";
+}
+function shopTitle(r) {
+  if (!r.transfer && r.amount < 0 && !app.data.plans?.[r.id]?.title) {
+    if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name)) return "Kontoführung";
+    if (/^paypal/i.test(r.name) && /apple services/i.test(r.note || "")) return "Apple Services";
+  }
+  const shop = findShop(r, app.data);
+  if (r.transfer || app.data.plans?.[r.id]?.title || r.amount >= 0) return r.name;
+  return shop?.name || paymentTitle(r.name);
+}
+function shopLine(r) {
+  const name = shopTitle(r);
+  return shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand) + "<span>" + esc(name);
+}
+function manageShops() {
+  const list = shopIndex(app.data).list.slice().sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, "de"));
+  const counts = /* @__PURE__ */ new Map();
+  for (const r of app.data.rows) {
+    const shop = r.amount < 0 && !r.transfer && findShop(r, app.data);
+    if (shop) counts.set(shop.id, (counts.get(shop.id) || 0) + 1);
+  }
+  const assigned = (item) => app.data.tags["shop:" + item.id] || item.cat;
   modal(
-    "Eigene Namen",
-    "<p>Piepen erkennt Namen aus Umbuchungen. Ergänze hier Schreibweisen aus deinen Kontoauszügen, jeweils mit Vor- und Nachnamen. Trenne mehrere Namen mit Komma.</p>" + field(
-      "Kontoinhabernamen",
-      "names",
-      (app.data.ownerNames || []).join(", "),
-      'maxlength="500"'
-    ) + "<p>Passende automatische Verträge findest du unter Verträge → Prüfen. Bestätigte Verträge bleiben erhalten.</p>",
+    "Händler verwalten",
+    backToSettings() + btn("newShop", icon("plus") + "Händler hinzufügen", "primary") + '<input type="search" id="shopQuery" placeholder="Händler oder Kategorie suchen" aria-label="Händler oder Kategorie suchen"><label class="check"><input type="checkbox" id="myShops">Nur Händler aus meinen Buchungen</label><small id="shopCount" aria-live="polite"></small><div class="shopList"></div>'
+  );
+  const box = $(".shopList");
+  function refresh() {
+    const q = normalizeShop($("#shopQuery").value);
+    const items = list.filter(
+      (item) => (!$("#myShops").checked || counts.has(item.id)) && normalizeShop([item.name, ...item.aliases, assigned(item)].join(" ")).includes(q)
+    );
+    $("#shopCount").textContent = items.length + " von " + list.length + " Händlern";
+    box.innerHTML = items.map(
+      (item, i) => btn(
+        "shopItem-" + i,
+        shopBadge(item.name, item.brand) + "<span>" + esc(item.name) + "<small>" + esc(assigned(item)) + (item.edited ? " · Eigene Regel" : "") + "</small></span>" + icon("right"),
+        "shopItem"
+      )
+    ).join("") || "<p>Kein passender Händler.</p>";
+    box.onclick = (e) => {
+      const action = e.target.closest("button")?.dataset.act;
+      if (action) shopForm(items[Number(action.slice(9))]);
+    };
+  }
+  $("#shopQuery").oninput = refresh;
+  $("#myShops").onchange = refresh;
+  refresh();
+}
+function shopForm(item) {
+  const tag = "shop:" + item?.id;
+  const reset = item?.edited || app.data.tags[tag];
+  const action = item?.brand ? "Standard wiederherstellen" : "Händler entfernen";
+  modal(
+    item ? "Händler bearbeiten" : "Neuer Händler",
+    btn("manageShops", icon("back") + "Händler", "link settingsBack") + field("Anzeigename", "shopName", item?.name || "", 'required maxlength="90"') + "<label>Kategorie" + categoryField("shopCat", app.data.tags[tag] || item?.cat || "", "Bitte auswählen") + "</label>" + field(
+      "Weitere Schreibweisen (mit Komma trennen)",
+      "aliases",
+      item?.aliases.join(", ") || "",
+      'maxlength="1000" placeholder="z. B. Muster Markt, Mustermarkt"'
+    ) + "<p>Gilt auch für frühere Abbuchungen. Manuelle Zuordnungen bleiben erhalten. Namen von Zahlungsdiensten allein sind zu allgemein.</p>" + (reset ? btn("resetShop", action, "danger") : ""),
     (f) => {
-      app.data.ownerNames = [
-        ...new Set(
-          f.names.split(",").map((x) => x.trim()).filter(Boolean)
-        )
-      ];
-      save("Eigene Namen gespeichert");
+      changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(","));
+      if (item) delete app.data.tags[tag];
+      return save("Händler gespeichert");
     }
   );
+  if (reset)
+    $("[data-act=resetShop]").onclick = () => modal(
+      action + "?",
+      "<p>Die eigene Händlerregel für " + esc(item.name) + " wird entfernt. Deine Buchungen bleiben erhalten.</p>",
+      () => {
+        removeShop(app.data, item.id);
+        return save("Händlerregel entfernt");
+      },
+      action
+    );
 }
-function partLabel(a) {
-  return a.partial === "balance" ? "Saldo ausstehend" : "Buchungen ausstehend";
+var familyColors = {
+  Wohnen: ["home", "#0b7f63"],
+  "Essen & Trinken": ["food", "#e3a51e"],
+  Freizeit: ["leisure", "#b8442c"],
+  Mobilität: ["mobility", "#4a93e0"],
+  Finanzen: ["finance", "#6d3aa0"],
+  Sparen: ["savings", "#b946b9"],
+  Einnahmen: ["income", "#5c9a2e"],
+  Lifestyle: ["lifestyle", "#3346d3"],
+  Versicherungen: ["insurance", "#0b5484"],
+  Drogerie: ["drugstore", "#25b5a8"],
+  Gesundheit: ["health", "#f15574"],
+  Haustiere: ["pets", "#75691a"],
+  Kinder: ["kids", "#ed97ca"]
+};
+var legacyColor = "#126354";
+function customColor(name) {
+  const color = app.data.labels[name]?.color;
+  return /^#[a-f0-9]{6}$/i.test(color) && color.toLowerCase() !== legacyColor ? color : "";
+}
+function familyColor(name, parent = parentOf(app.data, name)) {
+  return familyColors[parent || name] || ["other", "#7d8a84"];
+}
+function paint(name) {
+  return customColor(name) || customColor(parentOf(app.data, name)) || "var(--cat-" + familyColor(name)[0] + ")";
+}
+function labelText(name) {
+  const symbol = app.data.labels[name]?.symbol;
+  return (symbol ? symbol + " " : "") + name;
+}
+function categoryOptions() {
+  return Object.fromEntries(
+    labelNames(app.data).map((k) => [
+      k,
+      (parentOf(app.data, k) ? labelText(parentOf(app.data, k)) + " › " : "") + labelText(k)
+    ]).sort((a, b) => a[1].localeCompare(b[1], "de"))
+  );
+}
+function manage() {
+  const options2 = categoryOptions();
+  app.categoryList = Object.keys(options2);
+  modal(
+    "Kategorien",
+    backToSettings() + btn("newlabel", icon("plus") + "Kategorie erstellen", "primary") + '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen"><div class="labelList">' + app.categoryList.map(
+      (k, i) => btn(
+        "label-" + i,
+        '<i style="background:' + paint(k) + '"></i>' + esc(options2[k]),
+        "labelbtn"
+      )
+    ).join("") + '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>'
+  );
+  $("#findCategory").oninput = (e) => {
+    const term = e.target.value.trim().toLowerCase();
+    let found = false;
+    for (const button of dialog.querySelectorAll(".labelbtn")) {
+      button.hidden = !button.textContent.toLowerCase().includes(term);
+      if (!button.hidden) found = true;
+    }
+    $("#noCategories").hidden = found;
+  };
+}
+function labelForm(old = "") {
+  const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
+  const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
+  const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
+  const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1];
+  modal(
+    old ? "Kategorie bearbeiten" : "Neue Kategorie",
+    field("Name", "labelName", old, 'maxlength="40" required ' + (builtin ? "readonly" : "")) + (children ? "<p>Hauptkategorie mit Unterkategorien</p>" : "<label>Gehört zu" + pick(
+      "parent",
+      { "": "Eigene Hauptkategorie", ...Object.fromEntries(parents2.map((k) => [k, k])) },
+      parentOf(app.data, old)
+    ) + "</label>") + field("Farbe", "color", color, 'type="color"') + field("Symbol oder Emoji", "symbol", app.data.labels[old]?.symbol || "", 'maxlength="8"') + (old && !builtin ? btn("delLabel", "Kategorie löschen", "danger") : ""),
+    (f) => {
+      changeLabel(app.data, old, f.labelName.trim(), {
+        parent: f.parent || "",
+        color: f.color === color ? app.data.labels[old]?.color || "" : f.color,
+        symbol: f.symbol.trim()
+      });
+      app.filter = app.expenseSelection = "";
+      save("Kategorie gespeichert");
+    }
+  );
+  if (old && !builtin)
+    $('[data-act="delLabel"]').onclick = () => modal(
+      "Kategorie löschen?",
+      "<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>",
+      () => {
+        for (const r of app.data.rows) if (r.cat === old) delete r.cat;
+        for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat;
+        for (const k of Object.keys(app.data.tags))
+          if (app.data.tags[k] === old) delete app.data.tags[k];
+        for (const item of Object.values(app.data.labels))
+          if (item.parent === old) item.parent = "";
+        for (const [id, shop] of Object.entries(app.data.shops || {}))
+          if (shop.cat === old) removeShop(app.data, id);
+        delete app.data.labels[old];
+        if (app.data.budgets) delete app.data.budgets[old];
+        app.filter = app.expenseSelection = "";
+        save("Kategorie gelöscht");
+      },
+      "Löschen"
+    );
+}
+
+// web/ui/figures.mjs
+var euros = (n) => app.hidden ? "•••• €" : (Math.round(n / 100) || 0).toLocaleString("de-DE") + " €";
+var percent = (n) => app.hidden ? "•• %" : (Math.round(100 * n) || 0).toLocaleString("de-DE") + " %";
+var plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+var periodTitle = (start, opts = { month: "long", year: "numeric" }) => date(day(start, 14), opts);
+var shortPeriod = (start) => periodTitle(start, { month: "short" }).slice(0, 3);
+var swatch = (color) => '<i class="catdot" style="background:' + color + '"></i>';
+var dot2 = (name) => swatch(paint(name));
+var restColor = "var(--off)";
+var restDot = swatch(restColor);
+var width = (share) => app.hidden ? 0 : Math.round(1e3 * Math.max(0, Math.min(1, share))) / 10;
+var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="width:' + width(share) + '%"></i></span>';
+var usualBar = (name, share, usual) => '<span class="usualBar"><i style="width:' + width(share) + "%;background:" + paint(name) + '"></i>' + (usual && !app.hidden ? '<b style="left:' + width(usual) + '%"></b>' : "") + "</span>";
+var splitBar = (parts) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
+var fold = (id, title, content, note = "") => '<details class="fold" data-fold="' + id + '"' + (app.folds.has(id) ? " open" : "") + "><summary><span>" + title + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
+function rememberFold({ target }) {
+  if (!target.dataset?.fold) return;
+  if (target.open) app.folds.add(target.dataset.fold);
+  else app.folds.delete(target.dataset.fold);
+}
+function stepper(title, before, after) {
+  const button = ([act, label, disabled], sign) => '<button type="button" data-act="' + act + '" aria-label="' + label + '"' + (disabled ? " disabled" : "") + ">" + sign + "</button>";
+  return '<div class="flex calendarNav">' + button(before, "‹") + "<b>" + title + "</b>" + button(after, "›") + "</div>";
+}
+function periodStepper({ at, history: history2 }) {
+  const { start } = at(app.monthOffset);
+  return stepper(
+    periodTitle(start),
+    ["older", "Vorheriger Zeitraum", start <= history2.all],
+    ["newer", "Nächster Zeitraum", !app.monthOffset]
+  );
+}
+var incomplete = ({ history: history2 }) => history2.first.size ? "Buchungen erst ab dem " + date(history2.all, { day: "numeric", month: "long" }) : "Noch keine Buchungen";
+function columns(items, format, selected = items.length - 1) {
+  if (app.hidden) return "<p>Das Diagramm ist zusammen mit den Beträgen ausgeblendet.</p>";
+  if (!items.length) return "";
+  const sizes = items.map((m) => Math.abs(m.value)).filter(Boolean).sort((a, b) => a - b);
+  const typical = sizes[Math.floor(sizes.length / 2)];
+  const cap = sizes.length > 3 && sizes.at(-1) > typical * 4 ? typical * 2.5 : Infinity;
+  const shown = items.map((m) => Math.max(-cap, Math.min(cap, m.value)));
+  const [max, min] = [Math.max(0, ...shown), Math.min(0, ...shown)];
+  const raw = (max - min) / 3 || 1;
+  const unit = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((n) => n * unit).find((n) => n >= raw);
+  const [low, high] = [Math.floor(min / step) * step, Math.ceil(max / step) * step || step];
+  const place = (v) => 100 * (v - low) / (high - low);
+  const grid = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => {
+    const v = low + i * step;
+    return '<div style="bottom:' + place(v) + '%"><span>' + format(v) + "</span></div>";
+  }).join("");
+  const column = ({ value, label, detail }, i) => {
+    const cut = Math.abs(value) > cap;
+    const end = !cut ? value : value > 0 ? high : low;
+    return '<button type="button" data-act="column" aria-pressed="' + (i === selected) + '" aria-label="' + esc(detail) + '"><i class="' + (value < 0 ? "below" : "") + (cut ? " cut" : "") + '" style="bottom:' + place(Math.min(0, end)) + "%;height:" + (place(Math.abs(end)) - place(0)) + '%"></i><small>' + label + "</small></button>";
+  };
+  return '<div class="columns">' + grid + items.map(column).join("") + '</div><p class="columnDetail" aria-live="polite">' + esc(items[selected]?.detail || "") + "</p>" + (cap < Infinity ? '<p class="hint">Angeschnittene Balken reichen über die Skala hinaus.</p>' : "");
+}
+function selectColumn(button) {
+  for (const b of button.parentElement.querySelectorAll("button"))
+    b.ariaPressed = String(b === button);
+  button.parentElement.nextElementSibling.textContent = button.ariaLabel;
+}
+
+// web/ui/bank-status.mjs
+var aDay = 864e5;
+function moment(ms) {
+  const at = new Date(ms), now = /* @__PURE__ */ new Date();
+  const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((midnight(at) - midnight(now)) / aDay);
+  const year2 = at.getFullYear() === now.getFullYear() ? void 0 : "numeric";
+  return {
+    days,
+    day: { "-1": "gestern", 0: "heute", 1: "morgen" }[days] ?? at.toLocaleDateString("de-DE", { day: "numeric", month: "short", year: year2 }),
+    time: at.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+  };
+}
+function clock(ms) {
+  const { day: day2, time } = moment(ms);
+  return day2 + ", " + time;
+}
+function around(ms) {
+  const { days, day: day2, time } = moment(ms);
+  return (days ? day2 + " " : "") + "gegen " + time;
+}
+var from = (ms) => "ab " + (moment(ms).days ? clock(ms) : moment(ms).time);
+function consentEnd({ until }, countDays) {
+  const { days, day: day2 } = moment(until);
+  if (days < 2) return "Freigabe endet " + clock(until);
+  return "Freigabe endet " + (countDays ? "in " + days + " Tagen" : "am " + day2);
+}
+function enumerate(names) {
+  const parts = names.length > 3 ? [...names.slice(0, 2), names.length - 2 + " weitere"] : names;
+  return parts.length > 1 ? parts.slice(0, -1).join(", ") + " und " + parts.at(-1) : parts.join("");
+}
+var isExcluded = (a) => !!app.data.excludedBankIds?.includes(a.id);
+var isHeld = (link) => !!link.pausedUntil && !(link.background && app.attended);
+function completeAt({ id }) {
+  const a = account(id);
+  const at = (stamp) => Date.parse(stamp === void 0 ? a.updated : stamp);
+  return a ? Math.min(at(a.balanceAt), at(a.transactionsAt)) : NaN;
+}
+function bankState(link) {
+  const accounts = link.accounts.filter((a) => !isExcluded(a));
+  const stamp = Math.min(...accounts.map(completeAt));
+  const ended = link.expired || link.consent === "ended";
+  const renew = ended || link.consent === "ending";
+  const state = (kind, text, tone = "", symbol = "") => ({
+    link,
+    kind,
+    text,
+    tone,
+    symbol,
+    stamp,
+    renew
+  });
+  if (!accounts.length) return { ...state("inactive", "Keine aktiven Konten"), renew: false };
+  if (ended)
+    return state("ended", link.expired ? "Freigabe abgelaufen" : "Freigabe beendet", "bad", "alert");
+  if (link.failedCount && link.pausedUntil)
+    return state(
+      "paused",
+      (link.maintenance ? "Bankdienst nicht erreichbar" : "Abruflimit erreicht") + (isHeld(link) ? ", weiter " : ", automatisch weiter ") + from(link.pausedUntil),
+      "bad",
+      "pause"
+    );
+  if (link.failedCount) {
+    const failed = accounts.filter((a) => a.failed);
+    const reason = failed.find((a) => a.failure)?.failure.message.replace(/^HTTP \d+ · /, "");
+    return state(
+      "failed",
+      (failed.length && failed.length < accounts.length ? failed.length + " von " + accounts.length + " Konten: " : "") + esc(reason || "Abruf fehlgeschlagen.") + (link.nextSync > Date.now() ? " Nächster Versuch " + around(link.nextSync) + "." : ""),
+      "bad",
+      "alert"
+    );
+  }
+  if (!Number.isFinite(stamp)) return state("new", "Erster Abruf steht aus");
+  if (renew) return state("ending", consentEnd(link), "warn", "clock");
+  if (Date.now() - stamp > aDay)
+    return state("stale", "Keine neuen Daten seit " + clock(stamp), "warn", "clock");
+  return state("ok", "Stand " + clock(stamp));
+}
+var activeStates = () => app.links.map(bankState).filter((s) => s.kind !== "inactive");
+var isCurrent = (s) => s.kind === "ok" || s.kind === "ending";
+var outdated = () => activeStates().filter((s) => !isCurrent(s)).length;
+function lastUpdate(banks2) {
+  const stamps = (list) => list.map((s) => s.stamp).filter(Number.isFinite);
+  const current = stamps(banks2.filter(isCurrent));
+  const time = current.length ? Math.min(...current) : Math.max(...stamps(banks2));
+  return Number.isFinite(time) ? clock(time) : "";
+}
+function dataState() {
+  const line = (symbol, content, state = "") => btn("goto-accounts", icon(symbol) + "<span>" + content + "</span>", "dataState " + state);
+  if (app.progress) return line("sync", progressLabel("span") + progressBar(), "running");
+  const banks2 = activeStates();
+  if (!banks2.length) return "";
+  const time = lastUpdate(banks2);
+  const behind = banks2.filter((s) => !isCurrent(s)).length;
+  return line(
+    behind ? "alert" : "check",
+    [
+      time ? "Stand " + time : "Noch keine Bankdaten",
+      time && behind ? plural(behind, "Bank", "Banken") + " nicht aktuell" : ""
+    ].filter(Boolean).join(" · "),
+    behind ? "behind" : ""
+  );
+}
+function bankAlert() {
+  const late = ({ kind, stamp }) => ["paused", "failed"].includes(kind) && !(Date.now() - stamp < aDay);
+  const issues = activeStates().filter((s) => s.renew || late(s));
+  if (!issues.length) return "";
+  const single = issues.length === 1 ? issues[0] : null;
+  return '<div class="bankAlert">' + icon(issues.every((s) => s.kind === "ending") ? "clock" : "alert") + "<div><b>" + (single ? esc(single.link.name) : issues.length + " " + commonIssue(issues)) + "</b><span>" + (single ? issueText(single) : esc(enumerate(issues.map((s) => s.link.name)))) + "</span></div>" + (single?.renew ? btn("renew-" + single.link.id, "Erneuern") : btn("goto-accounts", "Ansehen")) + "</div>";
+}
+function issueText({ link, kind, text, stamp, renew }) {
+  if (kind === "ended") return text;
+  if (renew) return consentEnd(link, true);
+  return Number.isFinite(stamp) ? "Keine neuen Daten seit " + clock(stamp) : "Noch keine Daten erhalten";
+}
+function commonIssue(issues) {
+  if (issues.every((s) => s.kind === "ended")) return "Freigaben sind beendet";
+  if (issues.every((s) => s.kind === "ending")) return "Freigaben enden bald";
+  if (issues.every((s) => s.renew)) return "Freigaben erneuern";
+  return issues.some((s) => s.renew) ? "Banken prüfen" : "Banken ohne neue Daten";
+}
+var bankNames = (ids) => ids.map((id) => app.links.find((l) => l.id === id)?.name).filter(Boolean);
+function progressText() {
+  const { total, done, active } = app.progress;
+  if (!total) return "Abruf startet …";
+  if (total > 1) return done + " von " + total + " Banken fertig";
+  return (bankNames(active)[0] || "Bank") + " wird abgerufen …";
+}
+var progressLabel = (tag) => "<" + tag + ' class="syncLabel">' + esc(progressText()) + "</" + tag + ">";
+var progressShare = ({ total, done }) => (total ? Math.round(100 * done / total) : 0) + "%";
+var progressBar = () => '<span class="gauge syncBar"><i style="width:' + progressShare(app.progress) + '"></i></span>';
+function progressRows() {
+  const { done, added, active } = app.progress;
+  const row = (symbol, title, note, state = "") => '<li class="' + state + '">' + icon(symbol) + "<b>" + title + "</b>" + note + "</li>";
+  const names = bankNames(active);
+  return (done ? row(
+    "check",
+    plural(done, "Bank", "Banken"),
+    " · " + (added ? plural(added, "neue Buchung", "neue Buchungen") : "nichts Neues")
+  ) : "") + (names.length > 2 ? row("sync", esc(enumerate(names)), " werden abgerufen …", "running") : names.map((name) => row("sync", esc(name), " wird abgerufen …", "running")).join(""));
+}
+function bankOverview() {
+  const box = (content) => '<div class="bankOverview">' + content + "</div>";
+  if (app.progress)
+    return box(
+      progressLabel("strong") + progressBar() + '<ul class="syncRows">' + progressRows() + "</ul>"
+    );
+  const banks2 = activeStates();
+  if (!banks2.length) return "";
+  const current = banks2.filter(isCurrent).length;
+  const next = Math.min(...banks2.map((s) => s.link.nextSync || Infinity));
+  const time = lastUpdate(banks2);
+  return box(
+    "<strong>" + (banks2.length === 1 ? current ? "Bankdaten aktuell" : "Bankdaten nicht aktuell" : current === banks2.length && current > 2 ? "Alle " + current + " Banken aktuell" : current + " von " + banks2.length + " Banken aktuell") + "</strong>" + (time ? "<span>Zuletzt " + time + "</span>" : "") + (Number.isFinite(next) ? "<span>Nächster Abruf " + (next > Date.now() ? around(next) : "in Kürze") + "</span>" : "")
+  );
+}
+var syncLabel = () => app.progress ? "Synchronisiere …" : "Synchronisieren";
+function showProgress() {
+  if (app.progress && $(".syncBar")) {
+    $(".syncBar i").style.width = progressShare(app.progress);
+    $(".syncLabel").textContent = progressText();
+    if ($(".syncRows")) $(".syncRows").innerHTML = progressRows();
+  } else
+    for (const [selector, content] of [
+      [".dataState", dataState],
+      [".bankOverview", bankOverview]
+    ])
+      if ($(selector)) $(selector).outerHTML = content();
+  for (const button of document.querySelectorAll("[data-act=sync], [data-act=retryFailed]"))
+    button.disabled = !!app.progress;
+  if ($("[data-act=sync]")) $("[data-act=sync]").innerHTML = icon("sync") + syncLabel();
+}
+
+// web/ui/banks.mjs
+function syncAction() {
+  if (!app.bankReady) return "";
+  if (!app.links.length)
+    return app.page === "accounts" ? "" : btn("connect", "Bank verbinden", "primary");
+  return '<button type="button" class="primary" data-act="sync"' + (app.progress ? " disabled" : "") + ">" + icon("sync") + syncLabel() + "</button>";
+}
+async function synchronize(failedOnly = false) {
+  if (app.progress || app.saving) return;
+  app.progress = { total: 0, done: 0, added: 0, active: [] };
+  showProgress();
+  try {
+    const status = await api("sync", { failedOnly });
+    if (!status.progress) return notice("Ein Bankabruf läuft bereits.");
+    const result = await follow(status);
+    if (result) notice(outcome(result, failedOnly));
+  } catch (e) {
+    notice(e.message);
+  } finally {
+    app.progress = null;
+    showProgress();
+  }
+}
+function outcome({ successful, total, partial, paused, added, broken }, failedOnly) {
+  if (broken) return "Die Bankdaten konnten nicht gespeichert werden.";
+  if (!total && !paused)
+    return failedOnly ? "Keine fehlgeschlagenen Abrufe offen." : "Keine aktiven Konten zum Synchronisieren.";
+  const behind = outdated();
+  return (added ? plural(added, "neue Buchung", "neue Buchungen") : successful || partial ? "Keine neuen Buchungen" : total ? "Abruf fehlgeschlagen" : "Alle Banken pausieren") + (behind ? " · " + plural(behind, "Bank", "Banken") + " nicht aktuell" : "");
 }
 function dataStand(a, time) {
   if (!a?.updated) return "Noch kein erfolgreicher Abruf";
@@ -10631,37 +11043,13 @@ function dataStand(a, time) {
     return "Letzter erfolgreicher Abruf · " + time(a.updated);
   return (a.partial ? "Teilweise synchronisiert<br>" : "") + "Saldo · " + (a.balanceAt ? time(a.balanceAt) : "noch nicht abgerufen") + "<br>Buchungen · " + (a.transactionsAt ? time(a.transactionsAt) : "noch nicht abgerufen");
 }
-function balanceDetails(a) {
-  const info = balanceInfo(a.balanceType);
-  return '<div class="balanceInfo"><strong>' + info.label + "</strong><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b><p>" + info.hint + "</p><small>" + dataStand(a, (stamp) => new Date(stamp).toLocaleString("de-DE")) + "</small>" + (a.shortDays ? "<small>Der erste Buchungsabruf wurde auf " + a.shortDays + " Tage verkürzt. Ältere Buchungen kannst du unter Einstellungen nachladen.</small>" : "") + "</div>";
-}
-function reservationDetails(a) {
-  const report = a.pendingReport;
-  if (!report) return "<p>Vormerkungen wurden noch nicht geprüft.</p>";
-  const count = a.pending?.length || 0;
-  return '<details class="holdInfo"><summary>' + (count === 1 ? "1 Vormerkung" : count + " Vormerkungen") + icon("down") + "</summary><p>Geprüft am " + new Date(report.checked).toLocaleString("de-DE") + (report.lastSeen ? ". Zuletzt gemeldet am " + new Date(report.lastSeen).toLocaleDateString("de-DE") : ". Bisher keine gemeldet. Ob die Bank Vormerkungen unterstützt, ist noch offen") + ".</p><small>Bankmeldungen · " + esc(report.PDNG) + " vorläufig (PDNG) · " + esc(report.HOLD) + " reserviert (HOLD)" + (report.skipped ? " · " + esc(report.skipped) + " nicht übernommen" : "") + "</small></details>";
-}
-var syncing = false;
-function syncAction() {
-  if (!app.bankReady) return "";
-  if (!app.links.length)
-    return app.page === "accounts" ? "" : btn("connect", "Bank verbinden", "primary");
-  return '<button type="button" class="primary" data-act="sync" ' + (syncing ? "disabled" : "") + ">" + icon("sync") + (syncing ? "Synchronisiere …" : "Synchronisieren") + "</button>";
-}
-var retryLabel = "Nur fehlgeschlagene erneut synchronisieren";
-function retryable() {
-  return app.links.some((l) => l.failedCount && !l.expired && !l.pausedUntil);
-}
-function retryAction() {
-  if (!app.links.some((l) => l.failedCount && !l.expired)) return "";
-  return '<div class="retryBank"><button type="button" data-act="retryFailed" ' + (syncing || !retryable() ? "disabled" : "") + ">" + icon("sync") + retryLabel + "</button>" + (!retryable() ? "<small>Alle betroffenen Banken pausieren. Piepen versucht es nach Ablauf der Wartezeit automatisch erneut.</small>" : "") + "</div>";
-}
 function bankDiagnostics(accounts, time) {
   const modes = {
     regular: "Automatisch",
     manual: "Manuell",
     retry: "Wiederholung",
-    history: "Historie"
+    history: "Historie",
+    opening: "Beim Öffnen"
   };
   const stages = {
     balance: "Saldo",
@@ -10676,10 +11064,10 @@ function bankDiagnostics(accounts, time) {
   const entries = accounts.flatMap((a, index2) => (a.diagnostics || []).map((event) => ({ ...event, number: index2 + 1 }))).sort((a, b) => b.at - a.at);
   if (!entries.length) return "";
   return '<details class="bankDiagnostics"><summary>Diagnoseprotokoll' + icon("down") + "</summary><small>Bis zu 12 Abrufe pro Konto. Die Nummern entsprechen der Reihenfolge oben.</small><ol>" + entries.map(
-    (e) => "<li><small>" + time(e.at) + " · Konto " + e.number + " · " + modes[e.mode] + (Number.isFinite(e.durationMs) ? " · " + duration(e.durationMs) : "") + "</small>" + stages[e.stage] + (e.page > 1 ? " (Seite " + e.page + ")" : "") + " · " + esc(e.message) + (e.code ? "<small>" + esc(e.code) + "</small>" : "") + "</li>"
+    (e) => "<li><small>" + time(e.at) + " · Konto " + e.number + " · " + modes[e.mode] + (e.visit ? " mit IP-Adresse" : "") + (Number.isFinite(e.durationMs) ? " · " + duration(e.durationMs) : "") + "</small>" + stages[e.stage] + (e.page > 1 ? " (Seite " + e.page + ")" : "") + " · " + esc(e.message) + (e.code ? "<small>" + esc(e.code) + "</small>" : "") + "</li>"
   ).join("") + "</ol></details>";
 }
-function bankSchedule(l) {
+function bankDetails2(link, renewable) {
   const time = (ms) => new Date(ms).toLocaleString("de-DE", {
     day: "2-digit",
     month: "2-digit",
@@ -10687,238 +11075,57 @@ function bankSchedule(l) {
     hour: "2-digit",
     minute: "2-digit"
   }) + " Uhr";
-  const accounts = l.accounts.filter((a) => !excludedAccount(a)).map((a) => {
-    const current = account(a.id);
-    const stamp = Date.parse(current?.updated);
-    return {
-      ...a,
-      imported: !!current,
-      stamp,
-      name: current?.name || a.name,
-      partial: current?.partial,
-      updatedLabel: dataStand(current, time)
-    };
-  });
-  const different = accounts.some((a) => a.partial) || new Set(accounts.map((a) => a.updatedLabel)).size > 1;
-  const stamps = accounts.map((a) => a.stamp).filter(Number.isFinite);
-  const last = stamps.length ? (accounts.some((a) => a.partial) ? "Letzter Datenstand · " : "Letzter erfolgreicher Abruf · ") + time(Math.max(...stamps)) + (different ? " (teilweise)" : "") : "Noch kein erfolgreicher Abruf";
   const stages = { balance: "Saldo", transactions: "Buchungen", consent: "Freigabe" };
-  const details = accounts.map(
-    (a) => '<div class="bankAccountStatus"><b>' + esc(a.name) + "</b><small>" + a.updatedLabel + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + (a.retryStages?.length ? " · " + a.retryStages.map((stage) => stages[stage]).join(" und ") : "") + "</small>" : "") + (!a.imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>"
-  ).join("") + bankDiagnostics(accounts, time);
-  const active = accounts.length > 0;
-  const next = !active ? "Keine aktiven Konten" : l.expired ? "Bitte erneut verbinden" : l.nextSync == null ? "Freigabe vor dem nächsten Abruf erneuern" : l.nextSync <= Date.now() ? "Abruf fällig" : "Nächster Abruf · " + time(l.nextSync);
-  const status = !active ? "Inaktiv" : l.expired ? "Abgelaufen" : l.pausedUntil ? "Pausiert" : l.failedCount || l.error ? accounts.some((a) => a.partial) ? "Teilweise" : "Fehler" : l.nextSync == null ? "Erneuern" : "";
-  const problem = l.pausedUntil ? (l.maintenance ? "Bankdienst vorübergehend nicht verfügbar. Pause bis " : "Abruflimit erreicht. Pause bis ") + time(l.pausedUntil) + "." : accounts.some((a) => a.failure) ? "" : l.error;
-  const count = l.failedCount ? l.failedCount === 1 ? "1 Konto ausstehend" : l.failedCount + " Konten ausstehend" : "";
-  return '<details class="bankSchedule"><summary>' + bankBadge(l) + '<span class="bankName"><b>' + esc(l.name) + "</b><small>" + (active ? last + "<br>" : "") + next + "</small></span>" + (status ? '<span class="bankFlag">' + status + "</span>" : "") + icon("down") + "</summary><div>" + details + (problem ? "<p>" + esc(problem) + "</p>" : "") + (count ? "<small>" + esc(count) + "</small>" : "") + "<small>Freigabe bis " + date(l.until.slice(0, 10), { dateStyle: "medium" }) + (l.skipped ? " · " + l.skipped + " Konten übersprungen" : "") + "</small>" + btn("disconnect-" + l.id, "Verbindung trennen", "danger") + "</div></details>";
-}
-async function synchronize(failedOnly = false) {
-  if (syncing || app.bankBusy || app.saving)
-    return notice("Bitte warte, bis der laufende Vorgang beendet ist.");
-  syncing = true;
-  const update = () => {
-    for (const [action, label] of [
-      ["sync", "Synchronisieren"],
-      ["retryFailed", retryLabel]
-    ]) {
-      const button = $('[data-act="' + action + '"]');
-      if (!button) continue;
-      button.disabled = syncing || action === "retryFailed" && !retryable();
-      button.innerHTML = icon("sync") + (syncing ? "Synchronisiere …" : label);
-    }
+  const accounts = link.accounts.filter((a) => !isExcluded(a));
+  const status = (a) => {
+    const imported = account(a.id);
+    return '<div class="bankAccountStatus"><b>' + esc(imported?.name || a.name) + "</b><small>" + dataStand(imported, time) + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + (a.retryStages?.length ? " · " + a.retryStages.map((stage) => stages[stage]).join(" und ") : "") + "</small>" : "") + (!imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>";
   };
-  update();
-  try {
-    const result = await loadBank("sync", { failedOnly });
-    if (!result) return;
-    const { successful, total, partial = 0, paused = 0 } = result;
-    const message = [];
-    if (total)
-      message.push(
-        successful + " von " + total + (total === 1 ? " Konto" : " Konten") + " erfolgreich synchronisiert"
-      );
-    if (partial) message.push(partial + " teilweise synchronisiert");
-    if (paused) message.push(paused + (paused === 1 ? " Konto pausiert" : " Konten pausiert"));
-    if (successful < total || paused) message.push("Details unter Konten");
-    notice(
-      message.join(" · ") || (failedOnly ? "Keine fehlgeschlagenen Abrufe offen." : "Keine aktiven Konten zum Synchronisieren.")
-    );
-  } catch (e) {
-    notice(e.message);
-  } finally {
-    syncing = false;
-    update();
-  }
+  return accounts.map(status).join("") + bankDiagnostics(accounts, time) + "<small>" + (accounts.length && link.nextSync ? "Nächster Abruf · " + time(link.nextSync) + "<br>" : "") + "Freigabe bis " + date(link.until.slice(0, 10), { dateStyle: "medium" }) + (link.skipped ? " · " + plural(link.skipped, "Konto", "Konten") + " übersprungen" : "") + '</small><div class="bankActions">' + (renewable ? btn("renew-" + link.id, "Freigabe erneuern", "link") : "") + btn("disconnect-" + link.id, "Verbindung trennen", "danger") + "</div>";
 }
-var kinds = { Girokonto: "Girokonto", Sparkonto: "Sparkonto" };
-var account = (id) => app.data.accounts.find((a) => a.id === id);
-function accountForm(a) {
-  if (!a) return;
-  modal(
-    "Kontodetails",
-    (a.bank ? balanceDetails(a) + reservationDetails(a) : "") + field("Kontoname", "name", a.name) + "<label>Kontoart" + pick("kind", kinds, a.kind) + "</label>" + btn("remove-" + a.id, "Konto entfernen", "danger"),
-    (f) => {
-      if (!f.name.trim()) throw Error("Bitte Kontoname eintragen.");
-      a.name = f.name.trim();
-      a.kind = f.kind;
-      save("Konto gespeichert");
-    }
-  );
+function bankRow({ link, text, tone, symbol, renew }) {
+  const id = "bank-" + link.id;
+  return '<div class="bankRow"><details class="bankSchedule" data-fold="' + esc(id) + '"' + (app.folds.has(id) ? " open" : "") + "><summary>" + bankBadge(link) + '<span class="bankName"><b>' + esc(link.name) + '</b><small class="' + tone + '">' + (symbol ? icon(symbol) : "") + "<span>" + text + "</span></small></span>" + icon("down") + "</summary><div>" + bankDetails2(link, !renew) + "</div></details>" + (renew ? btn("renew-" + link.id, "Erneuern") : "") + "</div>";
 }
-function sortAccounts() {
-  const groups = accountGroups(app.data.accounts);
-  const content = groups.map(({ title, list }) => {
-    const positions = list.map((_, i) => "<option>" + (i + 1) + "</option>").join("");
-    return "<h3>" + title + '</h3><div class="orderGroup">' + list.map(
-      (a) => '<div class="orderRow"><select aria-label="Position für ' + esc(a.name) + '" ' + (list.length === 1 ? "disabled" : "") + ">" + positions + "</select><span>" + esc(a.name) + "</span>" + (list.length === 1 ? "" : '<div class="grip" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>') + "</div>"
-    ).join("") + "</div>";
-  }).join("");
-  modal(
-    "Konten sortieren",
-    '<p>Am Griff ziehen oder links die Position auswählen.</p><div id="accountOrder">' + content + "</div>",
-    () => {
-      app.data.accounts = groups.flatMap((g) => g.list);
-      save("Reihenfolge gespeichert");
-    }
-  );
-  const box = $("#accountOrder");
-  box.querySelectorAll(".orderGroup").forEach((group, g) => {
-    const list = groups[g].list;
-    const renumber = () => group.querySelectorAll("select").forEach((select, i) => select.selectedIndex = i);
-    function move(from, to) {
-      if (from === to) return;
-      const row = group.children[from];
-      group.insertBefore(row, group.children[to + (from < to ? 1 : 0)] || null);
-      list.splice(to, 0, ...list.splice(from, 1));
-      renumber();
-    }
-    renumber();
-    group.onchange = (e) => {
-      move([...group.children].indexOf(e.target.parentElement), e.target.selectedIndex);
-      e.target.focus({ preventScroll: true });
-      e.target.scrollIntoView({ block: "nearest" });
-    };
-    group.onpointerdown = (e) => {
-      const handle = e.target.closest(".grip");
-      if (!handle || !e.isPrimary || e.button !== 0 || box.classList.contains("sorting")) return;
-      e.preventDefault();
-      const row = handle.parentElement, rows2 = [...group.children], from = rows2.indexOf(row);
-      const height = row.getBoundingClientRect().height, start = e.clientY + box.scrollTop;
-      let y = e.clientY, to = from, frame;
-      handle.setPointerCapture(e.pointerId);
-      row.classList.add("lifted");
-      box.classList.add("sorting");
-      function preview() {
-        const offset2 = Math.max(
-          -from * height,
-          Math.min((rows2.length - 1 - from) * height, y + box.scrollTop - start)
-        );
-        to = from + Math.round(offset2 / height);
-        rows2.forEach((item, i) => {
-          const shift = i > from && i <= to ? -height : i < from && i >= to ? height : 0;
-          item.style.transform = "translateY(" + (item === row ? offset2 : shift) + "px)";
-        });
-        row.querySelector("select").selectedIndex = to;
-      }
-      function scroll() {
-        const rect = box.getBoundingClientRect();
-        const speed = Math.max(
-          -12,
-          Math.min(12, Math.min(0, y - rect.top - 40) + Math.max(0, y - rect.bottom + 40))
-        );
-        const before = box.scrollTop;
-        if (speed) box.scrollTop += speed;
-        if (box.scrollTop !== before) {
-          preview();
-          frame = requestAnimationFrame(scroll);
-        }
-      }
-      handle.onpointermove = (event) => {
-        if (event.pointerId !== e.pointerId) return;
-        y = event.clientY;
-        preview();
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(scroll);
-      };
-      function finish(event) {
-        if (event.pointerId !== e.pointerId) return;
-        cancelAnimationFrame(frame);
-        handle.onpointermove = handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = null;
-        if (event.type === "pointerup") {
-          y = event.clientY;
-          preview();
-          move(from, to);
-        }
-        box.classList.remove("sorting");
-        row.classList.remove("lifted");
-        rows2.forEach((item) => item.style.transform = "");
-        renumber();
-      }
-      handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = finish;
-    };
-  });
+function retryAction() {
+  if (!app.links.some((l) => l.failedCount && !l.expired && !isHeld(l))) return "";
+  return '<button type="button" class="retryBank" data-act="retryFailed"' + (app.progress ? " disabled" : "") + ">" + icon("sync") + "Fehlgeschlagene erneut abrufen</button>";
 }
-function excludedAccount(a) {
-  return app.data.excludedBankIds?.includes(a.id);
-}
-function changeAccountPlacement(control) {
-  const id = control.dataset.kind ?? control.dataset.position;
-  const a = account(id);
-  if (!a) return;
-  const changingKind = control.hasAttribute("data-kind");
-  app.data.accounts = placeAccount(
-    app.data.accounts,
-    id,
-    changingKind ? control.value : a.kind,
-    changingKind ? void 0 : Number(control.value)
-  );
-  save(changingKind ? "Kontoart gespeichert" : "Reihenfolge gespeichert");
-}
-function placementControls(a, i, list) {
-  return '<div class="accountControls"><select aria-label="Kontoart für ' + esc(a.name) + '" data-kind="' + esc(a.id) + '">' + Object.keys(kinds).map((kind) => "<option " + (kind === a.kind ? "selected" : "") + ">" + kind + "</option>").join("") + "</select>" + (list.length > 1 ? '<select aria-label="Position für ' + esc(a.name) + '" data-position="' + esc(a.id) + '">' + list.map(
-    (_, j) => '<option value="' + j + '" ' + (i === j ? "selected" : "") + ">Platz " + (j + 1) + "</option>"
-  ).join("") + "</select>" : "") + "</div>";
-}
-function accountLine(a, i, list) {
-  const pending = a.pending?.length || 0;
-  const hint = pending ? pending === 1 ? "1 Vormerkung" : pending + " Vormerkungen" : !a.bank ? app.demo ? "Demo" : "Lokaler Bestand" : "";
-  return '<div class="accountEntry">' + btn(
-    "account-" + a.id,
-    (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + (a.partial ? "<small>Teilweise synchronisiert · " + partLabel(a) + "</small>" : "") + (hint ? "<small>" + hint + "</small>" : "") + "</span><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b>" + icon("right"),
-    "row acct"
-  ) + (app.arrangeAccounts ? placementControls(a, i, list) : "") + "</div>";
-}
-function accountsPage() {
-  const removed = app.links.flatMap((l) => l.accounts || []).filter(excludedAccount);
-  const groups = accountGroups(app.data.accounts);
-  const overview2 = '<section class="accountList"><div class="balanceHeader"><div><h2>Gesamtsaldo</h2><strong>' + fmt(app.data.balance) + "</strong></div>" + (app.data.accounts.length ? '<button class="link" data-act="arrangeAccounts" aria-pressed="' + !!app.arrangeAccounts + '">' + (app.arrangeAccounts ? "Fertig" : icon("sort") + "Anordnen") + "</button>" : "") + "</div>" + (app.arrangeAccounts ? '<div class="placementHint">Kontoart und Platz direkt auswählen.' + (app.data.accounts.length > 1 ? btn("sortAccounts", "Per Ziehen sortieren", "link") : "") + "</div>" : "") + (groups.map(
-    ({ title, list }) => '<div class="accountBlock"><div class="flex"><h3>' + title + " (" + list.length + ")</h3>" + (groups.length > 1 ? "<b>" + fmt(list.reduce((sum2, a) => sum2 + a.balance, 0)) + "</b>" : "") + "</div>" + list.map(accountLine).join("") + "</div>"
-  ).join("") || "<p>Noch keine Konten. Verbinde eine Bank, um deine Umsätze abzurufen.</p>") + "</section>";
-  const excluded = removed.length ? '<details class="inactiveBanks"><summary>Vom Abruf ausgeschlossen (' + removed.length + ")" + icon("down") + "</summary>" + removed.map(
+function excludedAccounts() {
+  const excluded = app.links.flatMap((l) => l.accounts || []).filter(isExcluded);
+  if (!excluded.length) return "";
+  return '<details class="inactiveBanks"><summary>Vom Abruf ausgeschlossen (' + excluded.length + ")" + icon("down") + "</summary>" + excluded.map(
     (a) => btn(
       "restoreAccount-" + a.id,
       "<span>" + esc(a.name) + "</span><b>Aktivieren</b>",
       "row acct"
     )
-  ).join("") + "</details>" : "";
-  const links = [...app.links];
-  const urgent = (l) => Boolean(l.expired || l.pausedUntil || l.failedCount || l.error);
-  links.sort((a, b) => Number(urgent(b)) - Number(urgent(a)));
-  const banks2 = '<section class="bankList"><div class="flex"><h2>Bankverbindungen</h2>' + (app.bankReady ? btn("connect", icon("plus") + "Bank verbinden", "link") : "") + "</div>" + (app.bankReady ? "<p>Enable Banking · Automatischer Abruf alle acht Stunden</p>" : "<p>Enable Banking ist nicht eingerichtet.</p>") + retryAction() + links.map(bankSchedule).join("") + excluded + "</section>";
-  return '<div class="accountLayout">' + overview2 + banks2 + "</div>";
+  ).join("") + "</details>";
+}
+function bankSection() {
+  const states = app.links.map(bankState);
+  const open = ["bad", "warn"].flatMap((tone) => states.filter((s) => s.tone === tone));
+  const others = states.filter((s) => !s.tone);
+  const rows2 = others.map(bankRow).join("");
+  return '<section class="bankList"><div class="flex"><h2>Bankverbindungen</h2>' + (app.bankReady ? btn("connect", icon("plus") + "Bank verbinden", "link") : "") + "</div>" + (app.bankReady ? bankOverview() : "<p>Enable Banking ist nicht eingerichtet.</p>") + retryAction() + open.map(bankRow).join("") + (others.length < 3 ? rows2 : fold(
+    "banks",
+    open.length ? others.length + " weitere Banken" : "Alle Banken anzeigen",
+    rows2,
+    open.length && others.every((s) => s.kind === "ok") ? "Alle aktuell" : ""
+  )) + excludedAccounts() + "</section>";
 }
 function bankSettings() {
-  const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !excludedAccount(a));
+  const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !isExcluded(a));
   const names = Object.fromEntries(
     linked.map((a) => [a.id, !app.demo && account(a.id)?.name || a.name])
   );
   const select = pick("historyRange", historyRanges, app.historyRange);
   const info = "Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.";
   const reload = linked.length ? "<label>Konto zum Nachladen" + pick("historyAccount", names, linked[0].id) + "</label><label>Zeitraum zum Nachladen" + pick("backfillRange", { max: "So weit wie möglich", ...historyRanges }, "max") + '</label><p id="oldest"></p><p id="reach"></p><p>Einmaliger Abruf für dieses Konto. Bei „So weit wie möglich“ sucht Enable Banking den längsten Zeitraum, den die Bank anbietet. Der gespeicherte Standard bleibt unverändert.</p>' + btn("backfill", "Historische Buchungen nachladen") + '<p id="historyResult" aria-live="polite"></p>' : "<p>" + (app.bankReady ? "Verbinde zuerst eine Bank unter Konten." : "Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.") + "</p>";
+  const opening = app.bankReady ? '<label class="check"><input type="checkbox" id="openingRefresh"' + (app.openingRefresh ? " checked" : "") + '>Beim Öffnen der App aktualisieren</label><p id="openingInfo" aria-live="polite"></p><p>Piepen ruft dann Banken ab, deren letzter Abruf mehr als zwei Stunden zurückliegt. Dabei gehen deine IP-Adresse und Angaben zu deinem Browser an Enable Banking und die Bank, wie beim Synchronisieren von Hand. So zählt der Abruf nicht zu den wenigen, die Banken im Hintergrund erlauben.</p>' + (app.attended ? "" : "<p>Im Moment erkennt Piepen keine öffentliche IP-Adresse. Deshalb wird beim Öffnen nichts abgerufen, und Abrufe von Hand zählen zum Limit.</p>") + "<p>Unabhängig davon ruft der Server die Banken alle acht Stunden ab.</p><hr>" : "";
   modal(
     "Bankabruf",
-    backToSettings() + "<label>Zeitraum beim ersten Abruf" + select + "</label><p>" + info + "</p>" + (app.managed ? btn("saveRange", "Als Standard speichern", "primary") + '<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · ' + historyRanges[app.historyRange] + "</p>" : "<p>Speichern ist nur im Serverbetrieb verfügbar.</p>") + "<hr>" + reload + btn("goto-accounts", "Zu den Konten", "link")
+    backToSettings() + opening + "<label>Zeitraum beim ersten Abruf" + select + "</label><p>" + info + "</p>" + (app.managed ? btn("saveRange", "Als Standard speichern", "primary") + '<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · ' + historyRanges[app.historyRange] + "</p>" : "<p>Speichern ist nur im Serverbetrieb verfügbar.</p>") + "<hr>" + reload + btn("goto-accounts", "Zu den Konten", "link")
   );
   const form = $("dialog form");
   const range = form.elements.historyRange;
@@ -10927,10 +11134,6 @@ function bankSettings() {
   const hint = form.querySelector("#historyResult");
   const error = form.querySelector("[role=alert]");
   async function run(work) {
-    if (app.bankBusy || app.saving) {
-      error.textContent = "Ein Abruf läuft bereits. Bitte erneut versuchen.";
-      return;
-    }
     error.textContent = "";
     const controls = form.querySelectorAll("button:not([data-act=close]),select");
     controls.forEach((el) => el.disabled = true);
@@ -10950,6 +11153,22 @@ function bankSettings() {
       app.historyRange = range.value;
       form.querySelector("#rangeInfo").textContent = "Gespeichert · Erstabruf neuer Konten · " + historyRanges[app.historyRange];
     });
+  const refresh = form.querySelector("#openingRefresh");
+  if (refresh)
+    refresh.onchange = async () => {
+      const enabled = refresh.checked;
+      const info2 = form.querySelector("#openingInfo");
+      refresh.disabled = true;
+      try {
+        await api("opening-refresh", { enabled });
+        app.openingRefresh = enabled;
+        info2.textContent = "Gespeichert";
+      } catch (e) {
+        refresh.checked = !enabled;
+        info2.textContent = "Nicht gespeichert. " + e.message;
+      }
+      refresh.disabled = false;
+    };
   if (!accountSelect) return;
   const medium = (d) => date(d, { dateStyle: "medium" });
   function bankReach(history2, stored) {
@@ -10958,7 +11177,7 @@ function bankSettings() {
     if (!history2.delivered) return "Beim letzten Nachladen am " + when + " kamen keine Buchungen.";
     const short = history2.delivered >= day(history2.checked.slice(0, 10), -95);
     if (stored && stored < day(history2.delivered, -7))
-      return "Beim letzten Nachladen am " + when + " gab die Bank nur Umsätze ab " + medium(history2.delivered) + " heraus, also weniger als schon gespeichert." + (short ? " Viele Banken liefern ältere Umsätze nur kurz nach einer neuen Freigabe. Verbinde die Bank dazu neu und lade direkt danach nach." : "");
+      return "Beim letzten Nachladen am " + when + " gab die Bank nur Umsätze ab " + medium(history2.delivered) + " heraus, also weniger als schon gespeichert." + (short ? " Viele Banken liefern ältere Umsätze nur kurz nach einer neuen Freigabe. Erneuere sie dazu und lade direkt danach nach." : "");
     if (history2.requested && history2.delivered > day(history2.requested, 7))
       return "Beim letzten Nachladen am " + when + " war ab " + medium(history2.requested) + " angefragt, die Bank lieferte aber erst ab " + medium(history2.delivered) + ".";
     return history2.requested ? "Beim letzten Nachladen am " + when + " lieferte die Bank den ganzen angefragten Zeitraum." : "Beim letzten Nachladen am " + when + " lieferte die Bank Umsätze ab " + medium(history2.delivered) + ".";
@@ -11006,6 +11225,194 @@ function connect() {
     },
     "Banken laden"
   );
+}
+function renewDialog(id) {
+  const link = app.links.find((l) => l.id === id);
+  if (!link) return;
+  modal(
+    "Freigabe erneuern",
+    "<p>Du wirst zu Enable Banking weitergeleitet und bestätigst dort den Lesezugriff für <b>" + esc(link.name) + "</b> erneut. Wähle dieselben Konten aus wie bisher.</p><p>Deine Buchungen, Kategorien und Verträge bleiben erhalten.</p>",
+    async () => {
+      const { url } = await api("renew", { id });
+      location.assign(url);
+    },
+    "Weiter zu Enable Banking"
+  );
+}
+
+// web/ui/accounts.mjs
+function ownerSettings() {
+  modal(
+    "Eigene Namen",
+    "<p>Piepen erkennt Namen aus Umbuchungen. Ergänze hier Schreibweisen aus deinen Kontoauszügen, jeweils mit Vor- und Nachnamen. Trenne mehrere Namen mit Komma.</p>" + field(
+      "Kontoinhabernamen",
+      "names",
+      (app.data.ownerNames || []).join(", "),
+      'maxlength="500"'
+    ) + "<p>Passende automatische Verträge findest du unter Verträge → Prüfen. Bestätigte Verträge bleiben erhalten.</p>",
+    (f) => {
+      app.data.ownerNames = [
+        ...new Set(
+          f.names.split(",").map((x) => x.trim()).filter(Boolean)
+        )
+      ];
+      save("Eigene Namen gespeichert");
+    }
+  );
+}
+function partLabel(a) {
+  return a.partial === "balance" ? "Saldo ausstehend" : "Buchungen ausstehend";
+}
+function balanceDetails(a) {
+  const info = balanceInfo(a.balanceType);
+  return '<div class="balanceInfo"><strong>' + info.label + "</strong><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b><p>" + info.hint + "</p><small>" + dataStand(a, (stamp) => new Date(stamp).toLocaleString("de-DE")) + "</small>" + (a.shortDays ? "<small>Der erste Buchungsabruf wurde auf " + a.shortDays + " Tage verkürzt. Ältere Buchungen kannst du unter Einstellungen nachladen.</small>" : "") + "</div>";
+}
+function reservationDetails(a) {
+  const report = a.pendingReport;
+  if (!report) return "<p>Vormerkungen wurden noch nicht geprüft.</p>";
+  const count = a.pending?.length || 0;
+  return '<details class="holdInfo"><summary>' + (count === 1 ? "1 Vormerkung" : count + " Vormerkungen") + icon("down") + "</summary><p>Geprüft am " + new Date(report.checked).toLocaleString("de-DE") + (report.lastSeen ? ". Zuletzt gemeldet am " + new Date(report.lastSeen).toLocaleDateString("de-DE") : ". Bisher keine gemeldet. Ob die Bank Vormerkungen unterstützt, ist noch offen") + ".</p><small>Bankmeldungen · " + esc(report.PDNG) + " vorläufig (PDNG) · " + esc(report.HOLD) + " reserviert (HOLD)" + (report.skipped ? " · " + esc(report.skipped) + " nicht übernommen" : "") + "</small></details>";
+}
+var kinds = { Girokonto: "Girokonto", Sparkonto: "Sparkonto" };
+function accountForm(a) {
+  if (!a) return;
+  modal(
+    "Kontodetails",
+    (a.bank ? balanceDetails(a) + reservationDetails(a) : "") + field("Kontoname", "name", a.name) + "<label>Kontoart" + pick("kind", kinds, a.kind) + "</label>" + btn("remove-" + a.id, "Konto entfernen", "danger"),
+    (f) => {
+      if (!f.name.trim()) throw Error("Bitte Kontoname eintragen.");
+      a.name = f.name.trim();
+      a.kind = f.kind;
+      save("Konto gespeichert");
+    }
+  );
+}
+function sortAccounts() {
+  const groups = accountGroups(app.data.accounts);
+  const content = groups.map(({ title, list }) => {
+    const positions = list.map((_, i) => "<option>" + (i + 1) + "</option>").join("");
+    return "<h3>" + title + '</h3><div class="orderGroup">' + list.map(
+      (a) => '<div class="orderRow"><select aria-label="Position für ' + esc(a.name) + '" ' + (list.length === 1 ? "disabled" : "") + ">" + positions + "</select><span>" + esc(a.name) + "</span>" + (list.length === 1 ? "" : '<div class="grip" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>') + "</div>"
+    ).join("") + "</div>";
+  }).join("");
+  modal(
+    "Konten sortieren",
+    '<p>Am Griff ziehen oder links die Position auswählen.</p><div id="accountOrder">' + content + "</div>",
+    () => {
+      app.data.accounts = groups.flatMap((g) => g.list);
+      save("Reihenfolge gespeichert");
+    }
+  );
+  const box = $("#accountOrder");
+  box.querySelectorAll(".orderGroup").forEach((group, g) => {
+    const list = groups[g].list;
+    const renumber = () => group.querySelectorAll("select").forEach((select, i) => select.selectedIndex = i);
+    function move(from2, to) {
+      if (from2 === to) return;
+      const row = group.children[from2];
+      group.insertBefore(row, group.children[to + (from2 < to ? 1 : 0)] || null);
+      list.splice(to, 0, ...list.splice(from2, 1));
+      renumber();
+    }
+    renumber();
+    group.onchange = (e) => {
+      move([...group.children].indexOf(e.target.parentElement), e.target.selectedIndex);
+      e.target.focus({ preventScroll: true });
+      e.target.scrollIntoView({ block: "nearest" });
+    };
+    group.onpointerdown = (e) => {
+      const handle = e.target.closest(".grip");
+      if (!handle || !e.isPrimary || e.button !== 0 || box.classList.contains("sorting")) return;
+      e.preventDefault();
+      const row = handle.parentElement, rows2 = [...group.children], from2 = rows2.indexOf(row);
+      const height = row.getBoundingClientRect().height, start = e.clientY + box.scrollTop;
+      let y = e.clientY, to = from2, frame;
+      handle.setPointerCapture(e.pointerId);
+      row.classList.add("lifted");
+      box.classList.add("sorting");
+      function preview() {
+        const offset2 = Math.max(
+          -from2 * height,
+          Math.min((rows2.length - 1 - from2) * height, y + box.scrollTop - start)
+        );
+        to = from2 + Math.round(offset2 / height);
+        rows2.forEach((item, i) => {
+          const shift = i > from2 && i <= to ? -height : i < from2 && i >= to ? height : 0;
+          item.style.transform = "translateY(" + (item === row ? offset2 : shift) + "px)";
+        });
+        row.querySelector("select").selectedIndex = to;
+      }
+      function scroll() {
+        const rect = box.getBoundingClientRect();
+        const speed = Math.max(
+          -12,
+          Math.min(12, Math.min(0, y - rect.top - 40) + Math.max(0, y - rect.bottom + 40))
+        );
+        const before = box.scrollTop;
+        if (speed) box.scrollTop += speed;
+        if (box.scrollTop !== before) {
+          preview();
+          frame = requestAnimationFrame(scroll);
+        }
+      }
+      handle.onpointermove = (event) => {
+        if (event.pointerId !== e.pointerId) return;
+        y = event.clientY;
+        preview();
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(scroll);
+      };
+      function finish(event) {
+        if (event.pointerId !== e.pointerId) return;
+        cancelAnimationFrame(frame);
+        handle.onpointermove = handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = null;
+        if (event.type === "pointerup") {
+          y = event.clientY;
+          preview();
+          move(from2, to);
+        }
+        box.classList.remove("sorting");
+        row.classList.remove("lifted");
+        rows2.forEach((item) => item.style.transform = "");
+        renumber();
+      }
+      handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = finish;
+    };
+  });
+}
+function changeAccountPlacement(control) {
+  const id = control.dataset.kind ?? control.dataset.position;
+  const a = account(id);
+  if (!a) return;
+  const changingKind = control.hasAttribute("data-kind");
+  app.data.accounts = placeAccount(
+    app.data.accounts,
+    id,
+    changingKind ? control.value : a.kind,
+    changingKind ? void 0 : Number(control.value)
+  );
+  save(changingKind ? "Kontoart gespeichert" : "Reihenfolge gespeichert");
+}
+function placementControls(a, i, list) {
+  return '<div class="accountControls"><select aria-label="Kontoart für ' + esc(a.name) + '" data-kind="' + esc(a.id) + '">' + Object.keys(kinds).map((kind) => "<option " + (kind === a.kind ? "selected" : "") + ">" + kind + "</option>").join("") + "</select>" + (list.length > 1 ? '<select aria-label="Position für ' + esc(a.name) + '" data-position="' + esc(a.id) + '">' + list.map(
+    (_, j) => '<option value="' + j + '" ' + (i === j ? "selected" : "") + ">Platz " + (j + 1) + "</option>"
+  ).join("") + "</select>" : "") + "</div>";
+}
+function accountLine(a, i, list) {
+  const pending = a.pending?.length || 0;
+  const hint = pending ? pending === 1 ? "1 Vormerkung" : pending + " Vormerkungen" : !a.bank ? app.demo ? "Demo" : "Lokaler Bestand" : "";
+  return '<div class="accountEntry">' + btn(
+    "account-" + a.id,
+    (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + (a.partial ? "<small>Teilweise synchronisiert · " + partLabel(a) + "</small>" : "") + (hint ? "<small>" + hint + "</small>" : "") + "</span><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b>" + icon("right"),
+    "row acct"
+  ) + (app.arrangeAccounts ? placementControls(a, i, list) : "") + "</div>";
+}
+function accountsPage() {
+  const groups = accountGroups(app.data.accounts);
+  const overview2 = '<section class="accountList"><div class="balanceHeader"><div><h2>Gesamtsaldo</h2><strong>' + fmt(app.data.balance) + "</strong></div>" + (app.data.accounts.length ? '<button class="link" data-act="arrangeAccounts" aria-pressed="' + !!app.arrangeAccounts + '">' + (app.arrangeAccounts ? "Fertig" : icon("sort") + "Anordnen") + "</button>" : "") + "</div>" + (app.arrangeAccounts ? '<div class="placementHint">Kontoart und Platz direkt auswählen.' + (app.data.accounts.length > 1 ? btn("sortAccounts", "Per Ziehen sortieren", "link") : "") + "</div>" : "") + (groups.map(
+    ({ title, list }) => '<div class="accountBlock"><div class="flex"><h3>' + title + " (" + list.length + ")</h3>" + (groups.length > 1 ? "<b>" + fmt(list.reduce((sum2, a) => sum2 + a.balance, 0)) + "</b>" : "") + "</div>" + list.map(accountLine).join("") + "</div>"
+  ).join("") || "<p>Noch keine Konten. Verbinde eine Bank, um deine Umsätze abzurufen.</p>") + "</section>";
+  return '<div class="accountLayout">' + overview2 + bankSection() + "</div>";
 }
 
 // web/ui/preferences.mjs
@@ -11057,7 +11464,7 @@ async function trainNow() {
   try {
     if (app.managed && !app.demo) {
       const response = await loadBank("train", { version: app.version });
-      if (!response) throw Error("Bitte warte, bis die Synchronisierung beendet ist.");
+      if (!response) throw Error("Bitte warte, bis das Speichern beendet ist.");
     } else {
       await new Promise((resolve) => setTimeout(resolve, 30));
       if (!button.isConnected || !dialog.open) return;
@@ -11162,7 +11569,7 @@ async function notificationSettings() {
   const active = supported && !!await pushSubscription();
   modal(
     "Benachrichtigungen",
-    backToSettings() + "<p>Piepen meldet sich bei höheren Vertragsabbuchungen und ungewöhnlichen Ausgaben.</p>" + (supported ? "<p>Auf diesem Gerät: <b>" + (active ? "Eingeschaltet" : "Ausgeschaltet") + "</b></p>" + (active ? btn("testpush", "Test senden") + btn("unpush", "Ausschalten", "danger") : btn("push", icon("bell") + "Einschalten", "primary")) : "<p>Dieser Browser unterstützt keine Benachrichtigungen. Auf dem iPhone füge die App zuerst über Safari zum Home-Bildschirm hinzu und öffne sie dort.</p>")
+    backToSettings() + "<p>Piepen meldet sich bei höheren Vertragsabbuchungen, ungewöhnlichen Ausgaben und Bankfreigaben, die in den nächsten zwei Wochen enden.</p>" + (supported ? "<p>Auf diesem Gerät: <b>" + (active ? "Eingeschaltet" : "Ausgeschaltet") + "</b></p>" + (active ? btn("testpush", "Test senden") + btn("unpush", "Ausschalten", "danger") : btn("push", icon("bell") + "Einschalten", "primary")) : "<p>Dieser Browser unterstützt keine Benachrichtigungen. Auf dem iPhone füge die App zuerst über Safari zum Home-Bildschirm hinzu und öffne sie dort.</p>")
   );
 }
 async function manageAccess() {
@@ -11517,13 +11924,12 @@ var actionsWithArgument = {
   plan: (index2) => planForm([...app.active, ...app.suggestions][+index2]),
   pair: (index2) => inspectPair(+index2),
   goto: openPage,
+  renew: renewDialog,
   disconnect: disconnectDialog,
   account: (id) => accountForm(account(id)),
   remove: removeAccountDialog,
   excludeBank: async (id) => {
-    if (app.bankBusy || app.saving)
-      return notice("Bitte warte, bis der laufende Vorgang beendet ist.");
-    await loadBank("excludeBank", { id, version: app.version });
+    await loadBank("excludeBank", { id });
     if (app.data.excludedBankIds?.includes(id))
       notice("Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.");
   },
@@ -11610,7 +12016,13 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted && app.managed) location.reload();
 });
 setInterval(refreshBank, 15e3);
-document.addEventListener("visibilitychange", refreshBank);
+document.addEventListener("visibilitychange", () => {
+  refreshBank();
+  opened();
+});
+document.addEventListener("focusout", ({ target }) => {
+  if (target.id === "query") setTimeout(refreshBank, 1e3);
+});
 async function startup() {
   if (location.protocol === "file:") {
     render();

@@ -19,7 +19,6 @@ import {
   setContract,
   sum,
 } from '../../shared/engine.mjs'
-import { account } from './accounts.mjs'
 import { labelText, shopLine } from './categories.mjs'
 import { categoryField } from './category-picker.mjs'
 import {
@@ -37,7 +36,7 @@ import {
   pick,
 } from './dom.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
-import { app } from './state.mjs'
+import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
 import { edit, paymentRows } from './transactions.mjs'
 
