@@ -78,7 +78,7 @@ function renderPage(motion) {
       btn('review', '30 Tage prüfen ' + icon('right'), 'link') +
       '</div></section>'
   } else if (app.page === pages[1]) {
-    const active = [app.accountFilter, app.filter, app.noticeFilter].filter(Boolean).length
+    const active = [app.accountFilter, app.filter].filter(Boolean).length
     const open = app.filtersOpen ?? active > 0
     body =
       (app.expenseSelection ? '' : transferPanel()) +
@@ -99,12 +99,6 @@ function renderPage(motion) {
         { '': 'Alle Konten', ...byKind, ...options(app.data.accounts) },
         app.accountFilter,
       ) +
-      // The options name the filter themselves, so the bar needs no label above one field.
-      pick(
-        'noticeFilter',
-        { '': 'Bankhinweise ausblenden', all: 'Bankhinweise anzeigen', only: 'Nur Bankhinweise' },
-        app.noticeFilter || '',
-      ).replace('<select ', '<select aria-label="Bankhinweise" ') +
       categoryField('filter', app.filter, 'Alle Kategorien', { transfer: true, filter: true }) +
       '</div></div><div id="results">' +
       filtered() +

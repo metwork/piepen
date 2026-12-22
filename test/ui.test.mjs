@@ -463,15 +463,22 @@ test(
         await page('return document.querySelector("#results").innerText.includes("Testbank")'),
         false,
       )
+      // Bank notices are shown through a setting, not a filter of the list.
+      await click('[data-act="settings"]')
       await page(
-        'const el=document.querySelector("#noticeFilter");el.value="only";el.dispatchEvent(new Event("change",{bubbles:true}))',
+        'const el=document.querySelector("#bankNotices");el.value="show";el.dispatchEvent(new Event("change",{bubbles:true}));document.querySelector("dialog").close()',
       )
       assert.equal(
         await page('return document.querySelector("#results").innerText.includes("Testbank")'),
         true,
       )
+      await click('[data-act="settings"]')
       await page(
-        'const el=document.querySelector("#noticeFilter");el.value="";el.dispatchEvent(new Event("change",{bubbles:true}))',
+        'const el=document.querySelector("#bankNotices");el.value="";el.dispatchEvent(new Event("change",{bubbles:true}));document.querySelector("dialog").close()',
+      )
+      assert.equal(
+        await page('return document.querySelector("#results").innerText.includes("Testbank")'),
+        false,
       )
       await open(encodeURI('prüfen'))
       await click('main [data-act^="compare-"]')

@@ -186,6 +186,14 @@ export function settings() {
             'Verfügbar',
             { salary: 'Bis zum Gehalt', month: 'Bis Monatsende' },
             app.data.availableUntil || 'salary',
+          ) +
+          // Zero-amount messages such as an account statement notice.
+          choice(
+            'bankNotices',
+            'list',
+            'Bankhinweise',
+            { '': 'Ausblenden', show: 'In Buchungen zeigen' },
+            app.data.showNotices ? 'show' : '',
           ),
       ) +
       group(

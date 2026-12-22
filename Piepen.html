@@ -8206,7 +8206,6 @@ function planForm(c) {
 // web/ui/transactions.mjs
 function clearFilters() {
   app.merchantFilter = "";
-  app.noticeFilter = "";
   app.reviewOnly = false;
   app.filtersOpen = null;
   app.rowLimit = 50;
@@ -8285,7 +8284,7 @@ function filtered() {
     )?.rows
   ) : null;
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
-    (r) => (app.noticeFilter === "all" || bankNotice(r) === (app.noticeFilter === "only")) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && (shopTitle(r) + " " + r.name + " " + (r.note || "")).toLowerCase().includes(app.query.toLowerCase())
+    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && (shopTitle(r) + " " + r.name + " " + (r.note || "")).toLowerCase().includes(app.query.toLowerCase())
   );
   const summary2 = app.merchantFilter ? '<div class="expenseFilter"><span>' + esc(app.merchantFilter) + " · " + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(app.expenseSelection) + " · " + periodsShown[app.period] + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : "";
   const holds = matches.filter((r) => r.pending);
@@ -8734,18 +8733,13 @@ function renderPage(motion) {
   } else if (app.page === "Analysen") {
     body = analysisTabs() + '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo</div><div class="amount">' + fmt(app.data.balance) + "</div></div>" + pick("span", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.span) + '</div><div class="keys">Verlauf <span></span> Prognose</div>' + chart(app.span) + stats(app.span) + "</section>" + donut() + '</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' + btn("review", "30 Tage prüfen " + icon("right"), "link") + "</div></section>";
   } else if (app.page === pages[1]) {
-    const active = [app.accountFilter, app.filter, app.noticeFilter].filter(Boolean).length;
+    const active = [app.accountFilter, app.filter].filter(Boolean).length;
     const open = app.filtersOpen ?? active > 0;
     body = (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search ledgerTools"><input type="search" id="query" aria-label="Buchungen suchen" placeholder="Buchungen suchen …" value="' + esc(app.query) + '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' + open + '">' + icon("sort") + "Filter" + (active ? " (" + active + ")" : "") + '</button><div id="filters" class="filters' + (open ? " open" : "") + '">' + pick(
       "accountFilter",
       { "": "Alle Konten", ...byKind, ...options(app.data.accounts) },
       app.accountFilter
-    ) + // The options name the filter themselves, so the bar needs no label above one field.
-    pick(
-      "noticeFilter",
-      { "": "Bankhinweise ausblenden", all: "Bankhinweise anzeigen", only: "Nur Bankhinweise" },
-      app.noticeFilter || ""
-    ).replace("<select ", '<select aria-label="Bankhinweise" ') + categoryField("filter", app.filter, "Alle Kategorien", { transfer: true, filter: true }) + '</div></div><div id="results">' + filtered() + "</div></section>";
+    ) + categoryField("filter", app.filter, "Alle Kategorien", { transfer: true, filter: true }) + '</div></div><div id="results">' + filtered() + "</div></section>";
   } else if (["Verträge", "Kalender", "Prüfen"].includes(app.page)) {
     body = contractPanel();
   } else if (app.page === pages[4]) body = accountsPage();
@@ -9532,6 +9526,13 @@ function settings() {
         "Verfügbar",
         { salary: "Bis zum Gehalt", month: "Bis Monatsende" },
         app.data.availableUntil || "salary"
+      ) + // Zero-amount messages such as an account statement notice.
+      choice(
+        "bankNotices",
+        "list",
+        "Bankhinweise",
+        { "": "Ausblenden", show: "In Buchungen zeigen" },
+        app.data.showNotices ? "show" : ""
       )
     ) + group(
       "Kategorien",
@@ -9989,10 +9990,10 @@ document.onchange = ({ target: t }) => {
     setTheme(t.value);
     return;
   }
-  if (t.id === "noticeFilter") {
-    app.noticeFilter = t.value;
-    app.rowLimit = 50;
-    render();
+  if (t.id === "bankNotices") {
+    if (t.value) app.data.showNotices = true;
+    else delete app.data.showNotices;
+    save(t.value ? "Bankhinweise werden angezeigt" : "Bankhinweise ausgeblendet");
     return;
   }
   if (t.id === "accountFilter" || t.id === "filter") app.rowLimit = 50;

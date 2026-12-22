@@ -42,10 +42,10 @@ document.onchange = ({ target: t }) => {
     setTheme(t.value)
     return
   }
-  if (t.id === 'noticeFilter') {
-    app.noticeFilter = t.value
-    app.rowLimit = 50
-    render()
+  if (t.id === 'bankNotices') {
+    if (t.value) app.data.showNotices = true
+    else delete app.data.showNotices
+    save(t.value ? 'Bankhinweise werden angezeigt' : 'Bankhinweise ausgeblendet')
     return
   }
   if (t.id === 'accountFilter' || t.id === 'filter') app.rowLimit = 50

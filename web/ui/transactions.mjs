@@ -33,7 +33,6 @@ import { save } from './sync.mjs'
 
 export function clearFilters() {
   app.merchantFilter = ''
-  app.noticeFilter = ''
   app.reviewOnly = false
   app.filtersOpen = null
   app.rowLimit = 50
@@ -197,7 +196,7 @@ export function filtered() {
     : null
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
     (r) =>
-      (app.noticeFilter === 'all' || bankNotice(r) === (app.noticeFilter === 'only')) &&
+      (app.data.showNotices || !bankNotice(r)) &&
       (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) &&
       (!app.reviewOnly || (!r.pending && needsReview(r, app.data))) &&
       (!app.accountFilter ||
