@@ -11,7 +11,14 @@ export const banks = [
     match: /hamburger sparkasse|haspa/i,
   },
   { slug: 'sparkasse', name: 'Sparkasse', site: 'www.sparkasse.de', match: /sparkasse/i },
-  { slug: 'sparda', name: 'Sparda-Bank', site: 'www.sparda.de', match: /sparda/i },
+  {
+    slug: 'sparda',
+    name: 'Sparda-Bank',
+    // sparda.de only offers the old banner. The regional sites have the new icon.
+    site: 'www.sparda-n.de',
+    icons: ['https://atruvia.scene7.com/is/content/atruvia/Sparda-icon_2026_RGB_abgerundet-1'],
+    match: /sparda/i,
+  },
   { slug: 'psd', name: 'PSD Bank', site: 'www.psd-bank.de', match: /^psd\b/i },
   { slug: 'bbbank', name: 'BBBank', site: 'www.bbbank.de', match: /^bbbank/i },
   {

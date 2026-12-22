@@ -76,15 +76,24 @@ async function render(bytes) {
     .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png({ compressionLevel: 9, palette: true })
     .toBuffer()
-  // Square icons with opaque corners fill the tile. Others get a white tile with padding.
+  // Square icons, also with rounded corners, fill the tile. Others get a white tile with
+  // padding. Points near the corners tell a rounded square from a circle.
   const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-  const alpha = (x, y) => data[(y * info.width + x) * info.channels + 3]
+  const opaque = ([x, y]) => data[(y * info.width + x) * info.channels + 3] > 200
+  const near = 12,
+    far = size - 1 - near,
+    edge = 2,
+    middle = size / 2
   const full = [
-    alpha(2, 2),
-    alpha(size - 3, 2),
-    alpha(2, size - 3),
-    alpha(size - 3, size - 3),
-  ].every((a) => a > 200)
+    [middle, edge],
+    [middle, size - 1 - edge],
+    [edge, middle],
+    [size - 1 - edge, middle],
+    [near, near],
+    [far, near],
+    [near, far],
+    [far, far],
+  ].every(opaque)
   return { png, full, type, width: meta.width }
 }
 
