@@ -99,13 +99,12 @@ function renderPage(motion) {
         { '': 'Alle Konten', ...byKind, ...options(app.data.accounts) },
         app.accountFilter,
       ) +
-      '<label class="noticeFilter">Bankhinweise' +
+      // The options name the filter themselves, so the bar needs no label above one field.
       pick(
         'noticeFilter',
-        { '': 'Ausblenden', all: 'Mit anzeigen', only: 'Nur Hinweise' },
+        { '': 'Bankhinweise ausblenden', all: 'Bankhinweise anzeigen', only: 'Nur Bankhinweise' },
         app.noticeFilter || '',
-      ) +
-      '</label>' +
+      ).replace('<select ', '<select aria-label="Bankhinweise" ') +
       categoryField('filter', app.filter, 'Alle Kategorien', { transfer: true, filter: true }) +
       '</div></div><div id="results">' +
       filtered() +

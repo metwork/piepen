@@ -464,19 +464,38 @@ form:has(.txSummary) > .primary {
   display: block;
   margin: 0;
 }
-.noticeFilter {
-  display: flex;
+/* One row of equally tall controls with the same type. */
+.ledgerTools,
+.filters {
   align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  font-size: 13px;
+}
+.ledgerTools #query,
+.filters select,
+.filters .catPick > button {
+  height: 42px;
+  min-height: 42px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.filters select,
+.filters .catPick > button {
+  font-weight: 500;
+}
+.filters .pick {
+  flex: 0 0 auto;
+}
+.filters .catPick {
+  min-width: 170px;
 }
 @media (max-width: 1100px) {
   .ledgerTools {
     flex-wrap: wrap;
   }
-  .noticeFilter {
-    justify-content: space-between;
+  .filters {
+    width: 100%;
+  }
+  .filters .pick {
+    flex: 1 1 0;
   }
 }
 
