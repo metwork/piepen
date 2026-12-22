@@ -2003,14 +2003,92 @@ form:has(.txSummary) {
   font-size: 13px;
   white-space: normal;
 }
+.txShort {
+  color: var(--dim);
+  font-size: 14px;
+  margin: -4px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.txContractBox {
+  border-radius: 15px;
+  background: var(--soft);
+  padding: 0 16px;
+}
+.txContractBox > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text);
+  font-weight: 400;
+}
+.txContractBox > summary::-webkit-details-marker {
+  display: none;
+}
+.txContractBox summary small {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 4px;
+}
+.txContractLine {
+  display: flex;
+  gap: 8px;
+  font-size: 14px;
+}
+.txContractLine svg {
+  flex: none;
+  margin-top: 1px;
+}
+.txContractLine small {
+  margin: 2px 0 0;
+}
+.txChange {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.txContractBox[open] .txChange {
+  visibility: hidden;
+}
+.txContractFields {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  gap: 4px;
+}
+.txAddMemo {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.txMemo[hidden] {
+  display: none;
+}
+.txMore .txToggle:last-child {
+  border-bottom: 0;
+}
+form:has(.txSummary) > .primary {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 0 0 10px var(--card);
+}
 .txHint [hidden] {
   display: none;
 }
-.txOptions {
+.txContractFields {
   display: grid;
 }
 .txToggle,
-.txOptions .txContract {
+.txContractFields .txContract {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2050,14 +2128,14 @@ form:has(.txSummary) {
 .txToggle input:checked:before {
   transform: translateX(16px);
 }
-.txOptions .txContract {
+.txContractFields .txContract {
   padding-top: 12px;
   padding-bottom: 0;
 }
 .txContract .pick {
   max-width: 65%;
 }
-.txOptions > button {
+.txContractFields > button {
   margin-top: 12px;
 }
 form:has(.txSummary) > .primary {
@@ -2098,7 +2176,7 @@ form:has(.txSummary) > .primary {
   .txSummary b {
     grid-column: 2;
   }
-  .txOptions .txContract {
+  .txContractFields .txContract {
     align-items: stretch;
     flex-direction: column;
   }
@@ -3177,13 +3255,13 @@ textarea[name='memo'] {
   .monthTrail {
     grid-template-columns: repeat(3, 1fr);
   }
-  .txOptions select,
+  .txContractFields select,
   textarea[name='memo'] {
     font-size: 16px;
     max-width: 100%;
   }
-  .txOptions label,
-  .txOptions .pick {
+  .txContractFields label,
+  .txContractFields .pick {
     min-width: 0;
     max-width: 100%;
   }
@@ -8214,10 +8292,16 @@ function paymentDates(r) {
   const purchase = r.purchaseDate ? field2("Kaufdatum", r.purchaseDate) : r.reservedOn ? field2("Im Budget seit", r.reservedOn) : "";
   return '<dl class="pendingFacts paymentDates">' + purchase + (r.pending ? r.noBookingEstimate ? "<dt>Voraussichtliche Buchung</dt><dd>Noch offen</dd>" : field2("Voraussichtliche Buchung", r.date) : field2("Buchungsdatum", r.date)) + "</dl>";
 }
+var purposeText = (note) => note?.replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim();
 function paymentPurpose(note) {
-  const purpose2 = note?.replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim();
+  const purpose2 = purposeText(note);
   return purpose2 ? '<div class="txPurpose"><small>Verwendungszweck</small>' + esc(purpose2) + "</div>" : "";
 }
+function shortPurpose(note) {
+  const words2 = (purposeText(note) || "").split(/\s+/).filter((word) => !/\d{4}/.test(word) && /\p{L}{2}/u.test(word));
+  return words2.length ? '<p class="txPurpose txShort">„' + esc(words2.join(" ")) + "“</p>" : "";
+}
+var extraDates = (r) => r.pending || r.purchaseDate || r.reservedOn ? paymentDates(r) : "";
 function monthDetail({ d, items, total }) {
   const when = date(d, { month: "long", year: "numeric" });
   if (!items.length) return when + ": keine Buchung";
@@ -8300,6 +8384,21 @@ function categoryPanel(r, { automatic, suggested, confirm }) {
   ) : "") + "</div></div>";
 }
 var toggle = (name, on, text) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + "></label>";
+function contractSummary(r, c) {
+  if (r.contractId === "none") return "Keinem Vertrag zugeordnet";
+  if (!c)
+    return isTopUp(r) ? "Guthabenaufladung · kein automatischer Vertrag" : "Kein Vertrag erkannt";
+  return "<b>" + esc(shopTitle(c)) + "</b> · " + (periods[c.interval] ? periods[c.interval] + " · " : "") + fmt(Math.abs(c.amount)) + (c.next ? "<small>Nächste Zahlung " + date(c.next, { day: "numeric", month: "short" }) + "</small>" : "");
+}
+function contractSection(r, c, k) {
+  return '<details class="txContractBox"><summary><span><small>Vertrag</small><span class="txContractLine">' + icon("repeat") + "<span>" + contractSummary(r, c) + '</span></span></span><span class="txChange">Ändern</span></summary><div class="txContractFields"><label>Vertrag zuordnen' + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + "</div></details>";
+}
+function moreOptions(r) {
+  return '<details class="txBank txMore"' + (r.transfer || r.noTraining ? " open" : "") + "><summary>" + icon("settings") + "Weitere Optionen" + icon("down") + "</summary>" + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + "</details>";
+}
+function memoField(r) {
+  return (r.memo ? "" : btn("addMemo", icon("plus") + "Notiz hinzufügen", "link txAddMemo")) + '<label class="txMemo"' + (r.memo ? "" : " hidden") + '>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>";
+}
 function cycleField(c, k) {
   if (c && app.data.plans[k]?.source)
     return btn("plan-" + app.active.indexOf(c), icon("Verträge") + "Vertrag bearbeiten");
@@ -8362,6 +8461,13 @@ function wireBookingDialog(r, { proposal, confirm }) {
       choose(e.target.closest("[data-detail]"));
     };
   }
+  const addMemo = $("[data-act=addMemo]");
+  if (addMemo)
+    addMemo.onclick = () => {
+      addMemo.remove();
+      $(".txMemo").hidden = false;
+      $("textarea[name=memo]").focus();
+    };
   $("[data-act=merchantHistory]").onclick = () => {
     dialog.close();
     clearFilters();
@@ -8390,7 +8496,7 @@ function edit(i) {
   const proposal = categoryProposal(r);
   modal(
     "Buchung bearbeiten",
-    bookingHeader(r) + paymentPurpose(r.note) + paymentDates(r) + categoryPanel(r, proposal) + '<div class="txOptions">' + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + "<label>Vertrag zuordnen" + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + (!c && isTopUp(r) ? "<small>Guthabenaufladung · kein automatischer Vertrag</small>" : "") + '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>" + merchantHistory(r) + bankDetails(r),
+    bookingHeader(r) + shortPurpose(r.note) + extraDates(r) + categoryPanel(r, proposal) + contractSection(r, c, k) + memoField(r) + merchantHistory(r) + moreOptions(r) + bankDetails(r),
     (f) => saveBooking(i, r, k, f)
   );
   wireBookingDialog(r, proposal);

@@ -479,13 +479,13 @@ textarea[name='memo'] {
   .monthTrail {
     grid-template-columns: repeat(3, 1fr);
   }
-  .txOptions select,
+  .txContractFields select,
   textarea[name='memo'] {
     font-size: 16px;
     max-width: 100%;
   }
-  .txOptions label,
-  .txOptions .pick {
+  .txContractFields label,
+  .txContractFields .pick {
     min-width: 0;
     max-width: 100%;
   }

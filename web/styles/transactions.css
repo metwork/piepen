@@ -115,14 +115,92 @@ form:has(.txSummary) {
   font-size: 13px;
   white-space: normal;
 }
+.txShort {
+  color: var(--dim);
+  font-size: 14px;
+  margin: -4px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.txContractBox {
+  border-radius: 15px;
+  background: var(--soft);
+  padding: 0 16px;
+}
+.txContractBox > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text);
+  font-weight: 400;
+}
+.txContractBox > summary::-webkit-details-marker {
+  display: none;
+}
+.txContractBox summary small {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 4px;
+}
+.txContractLine {
+  display: flex;
+  gap: 8px;
+  font-size: 14px;
+}
+.txContractLine svg {
+  flex: none;
+  margin-top: 1px;
+}
+.txContractLine small {
+  margin: 2px 0 0;
+}
+.txChange {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.txContractBox[open] .txChange {
+  visibility: hidden;
+}
+.txContractFields {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  gap: 4px;
+}
+.txAddMemo {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.txMemo[hidden] {
+  display: none;
+}
+.txMore .txToggle:last-child {
+  border-bottom: 0;
+}
+form:has(.txSummary) > .primary {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 0 0 10px var(--card);
+}
 .txHint [hidden] {
   display: none;
 }
-.txOptions {
+.txContractFields {
   display: grid;
 }
 .txToggle,
-.txOptions .txContract {
+.txContractFields .txContract {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -162,14 +240,14 @@ form:has(.txSummary) {
 .txToggle input:checked:before {
   transform: translateX(16px);
 }
-.txOptions .txContract {
+.txContractFields .txContract {
   padding-top: 12px;
   padding-bottom: 0;
 }
 .txContract .pick {
   max-width: 65%;
 }
-.txOptions > button {
+.txContractFields > button {
   margin-top: 12px;
 }
 form:has(.txSummary) > .primary {
@@ -210,7 +288,7 @@ form:has(.txSummary) > .primary {
   .txSummary b {
     grid-column: 2;
   }
-  .txOptions .txContract {
+  .txContractFields .txContract {
     align-items: stretch;
     flex-direction: column;
   }

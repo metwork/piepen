@@ -281,15 +281,26 @@ function paymentDates(r) {
     '</dl>'
   )
 }
-function paymentPurpose(note) {
-  const purpose = note
+const purposeText = (note) =>
+  note
     ?.replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, '')
     .trim()
+function paymentPurpose(note) {
+  const purpose = purposeText(note)
   return purpose
     ? '<div class="txPurpose"><small>Verwendungszweck</small>' + esc(purpose) + '</div>'
     : ''
 }
 
+// The readable words of the purpose, without reference numbers; the full text stays in the bank data.
+function shortPurpose(note) {
+  const words = (purposeText(note) || '')
+    .split(/\s+/)
+    .filter((word) => !/\d{4}/.test(word) && /\p{L}{2}/u.test(word))
+  return words.length ? '<p class="txPurpose txShort">„' + esc(words.join(' ')) + '“</p>' : ''
+}
+// The booking date already stands in the header; other dates only show when they add something.
+const extraDates = (r) => (r.pending || r.purchaseDate || r.reservedOn ? paymentDates(r) : '')
 // What a month's bar is made of, for example "2 Buchungen: 4,50 € + 4,50 € = 9,00 €".
 function monthDetail({ d, items, total }) {
   const when = date(d, { month: 'long', year: 'numeric' })
@@ -471,6 +482,61 @@ const toggle = (name, on, text) =>
   '" ' +
   (on ? 'checked' : '') +
   '></label>'
+function contractSummary(r, c) {
+  if (r.contractId === 'none') return 'Keinem Vertrag zugeordnet'
+  if (!c)
+    return isTopUp(r) ? 'Guthabenaufladung · kein automatischer Vertrag' : 'Kein Vertrag erkannt'
+  return (
+    '<b>' +
+    esc(shopTitle(c)) +
+    '</b> · ' +
+    (periods[c.interval] ? periods[c.interval] + ' · ' : '') +
+    fmt(Math.abs(c.amount)) +
+    (c.next
+      ? '<small>Nächste Zahlung ' + date(c.next, { day: 'numeric', month: 'short' }) + '</small>'
+      : '')
+  )
+}
+// One line names the contract; "Ändern" opens the assignment and the interval.
+function contractSection(r, c, k) {
+  return (
+    '<details class="txContractBox"><summary><span><small>Vertrag</small><span class="txContractLine">' +
+    icon('repeat') +
+    '<span>' +
+    contractSummary(r, c) +
+    '</span></span></span><span class="txChange">Ändern</span></summary><div class="txContractFields">' +
+    '<label>Vertrag zuordnen' +
+    pick('assignment', contractChoices(r, c), r.contractId || '') +
+    '</label>' +
+    cycleField(c, k) +
+    '</div></details>'
+  )
+}
+// Rarely used switches; they open by themselves when one is not in its usual state.
+function moreOptions(r) {
+  return (
+    '<details class="txBank txMore"' +
+    (r.transfer || r.noTraining ? ' open' : '') +
+    '><summary>' +
+    icon('settings') +
+    'Weitere Optionen' +
+    icon('down') +
+    '</summary>' +
+    toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
+    toggle('transfer', r.transfer, 'Umbuchung') +
+    '</details>'
+  )
+}
+function memoField(r) {
+  return (
+    (r.memo ? '' : btn('addMemo', icon('plus') + 'Notiz hinzufügen', 'link txAddMemo')) +
+    '<label class="txMemo"' +
+    (r.memo ? '' : ' hidden') +
+    '>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' +
+    esc(r.memo || '') +
+    '</textarea></label>'
+  )
+}
 // A contract with a manual schedule is edited in its own dialog; otherwise the interval is here.
 function cycleField(c, k) {
   if (c && app.data.plans[k]?.source)
@@ -547,6 +613,13 @@ function wireBookingDialog(r, { proposal, confirm }) {
       choose(e.target.closest('[data-detail]'))
     }
   }
+  const addMemo = $('[data-act=addMemo]')
+  if (addMemo)
+    addMemo.onclick = () => {
+      addMemo.remove()
+      $('.txMemo').hidden = false
+      $('textarea[name=memo]').focus()
+    }
   $('[data-act=merchantHistory]').onclick = () => {
     dialog.close()
     clearFilters()
@@ -580,21 +653,13 @@ export function edit(i) {
   modal(
     'Buchung bearbeiten',
     bookingHeader(r) +
-      paymentPurpose(r.note) +
-      paymentDates(r) +
+      shortPurpose(r.note) +
+      extraDates(r) +
       categoryPanel(r, proposal) +
-      '<div class="txOptions">' +
-      toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
-      toggle('transfer', r.transfer, 'Umbuchung') +
-      '<label>Vertrag zuordnen' +
-      pick('assignment', contractChoices(r, c), r.contractId || '') +
-      '</label>' +
-      cycleField(c, k) +
-      (!c && isTopUp(r) ? '<small>Guthabenaufladung · kein automatischer Vertrag</small>' : '') +
-      '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' +
-      esc(r.memo || '') +
-      '</textarea></label>' +
+      contractSection(r, c, k) +
+      memoField(r) +
       merchantHistory(r) +
+      moreOptions(r) +
       bankDetails(r),
     (f) => saveBooking(i, r, k, f),
   )
