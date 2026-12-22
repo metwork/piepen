@@ -80,6 +80,18 @@ export function counterpart(s, r) {
   }
   return best?.p
 }
+// The side of a booking that is not its own account: another own account or whoever the bank names.
+export function otherSide(s, r) {
+  const linked = ownerEvidence(s).ids.get(r.peer)
+  const mirror = r.transfer && counterpart(s, r)
+  return {
+    account: linked && linked !== r.account ? linked : mirror?.transfer ? mirror.account : '',
+    // Without a name from the bank the purpose stands in its place.
+    name: r.name === unnamed || r.name === r.note ? '' : r.name,
+    // Older bookings only have the hash. A newer one with the same hash knows the number.
+    iban: r.iban || (r.peer && s.rows.find((x) => x.iban && x.peer === r.peer)?.iban) || '',
+  }
+}
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
   s.balance = s.accounts.reduce((v, a) => v + a.balance, 0)

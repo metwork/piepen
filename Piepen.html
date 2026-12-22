@@ -1788,6 +1788,34 @@ form:has(.txSummary) {
   letter-spacing: -0.6px;
   font-variant-numeric: tabular-nums;
 }
+/* The two sides of a booking, the number of the other one below its name. */
+.txParties {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+.txParties dt,
+.txParties i {
+  color: var(--dim);
+  font-style: normal;
+  font-weight: 400;
+}
+.txParties dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.txParties small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  -webkit-user-select: all;
+}
 .txBank {
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
@@ -4874,6 +4902,17 @@ function counterpart(s, r) {
     if (gap <= 4 && (!best || score < best.score)) best = { p, score };
   }
   return best?.p;
+}
+function otherSide(s, r) {
+  const linked = ownerEvidence(s).ids.get(r.peer);
+  const mirror = r.transfer && counterpart(s, r);
+  return {
+    account: linked && linked !== r.account ? linked : mirror?.transfer ? mirror.account : "",
+    // Without a name from the bank the purpose stands in its place.
+    name: r.name === unnamed || r.name === r.note ? "" : r.name,
+    // Older bookings only have the hash. A newer one with the same hash knows the number.
+    iban: r.iban || r.peer && s.rows.find((x) => x.iban && x.peer === r.peer)?.iban || ""
+  };
 }
 function prepare(s) {
   s.accounts ??= [{ id: "main", name: "Girokonto", kind: "Girokonto", balance: s.balance }];
@@ -9352,10 +9391,20 @@ function contractChoices(r, c) {
 function bookingHeader(r) {
   const title = shopTitle(r);
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand;
-  return '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
+  return '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
 }
-function bankDetails(r) {
-  return '<details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl></details>";
+function parties(r) {
+  const { account: id, name, iban } = otherSide(app.data, r);
+  const number = iban && "<small>" + esc(iban.replace(/.{4}(?=.)/g, "$& ")) + "</small>";
+  const other = esc(id ? account(id).name : name) + number || "<i>Keine Angabe der Bank</i>";
+  const own = esc(account(r.account).name);
+  const [from2, to] = r.amount < 0 ? [own, other] : [other, own];
+  return '<dl class="txParties"><dt>Von</dt><dd>' + from2 + "</dd><dt>An</dt><dd>" + to + "</dd></dl>";
+}
+function bankDetails(r, shown = "") {
+  const note = r.note === shown ? "" : r.note;
+  if (!note && !r.mcc) return "";
+  return '<details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl>" + (note ? "<dt>Verwendungszweck</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl></details>";
 }
 function categoryProposal(r) {
   const info = categoryInfo(r, app.data);
@@ -9515,7 +9564,7 @@ function edit(i, back) {
   const proposal = categoryProposal(r);
   modal(
     "Buchung bearbeiten",
-    (back ? btn("bookingBack", icon("back") + back.label, "link settingsBack") : "") + bookingHeader(r) + shortPurpose(r.note) + extraDates(r) + categoryPanel(r, proposal) + contractSection(r, c, k) + memoField(r) + merchantHistory(r) + moreOptions(r) + bankDetails(r),
+    (back ? btn("bookingBack", icon("back") + back.label, "link settingsBack") : "") + bookingHeader(r) + shortPurpose(r.note) + parties(r) + extraDates(r) + categoryPanel(r, proposal) + contractSection(r, c, k) + memoField(r) + merchantHistory(r) + moreOptions(r) + bankDetails(r),
     async (f) => {
       await saveBooking(i, r, k, f);
       back?.open();
@@ -9537,7 +9586,7 @@ function pendingDialog(index2) {
   const brand = r.amount < 0 && findShop(r, app.data)?.brand;
   modal(
     "Vorgemerkt",
-    '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(budgetDate(r), { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>" + paymentPurpose(r.note) + paymentDates(r) + '<p class="pendingNote">' + icon("clock") + '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p><dl class="pendingFacts"><dt>Kategorie</dt><dd>' + esc(labelText(category(r, app.data))) + '</dd></dl><details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + "</dl></details>"
+    '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(budgetDate(r), { day: "numeric", month: "short", year: "numeric" }) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>" + paymentPurpose(r.note) + parties(r) + paymentDates(r) + '<p class="pendingNote">' + icon("clock") + '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p><dl class="pendingFacts"><dt>Kategorie</dt><dd>' + esc(labelText(category(r, app.data))) + "</dd></dl>" + bankDetails(r, purposeText(r.note))
   );
 }
 function paymentRows(items, showDate = true) {

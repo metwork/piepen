@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   freeShare,
   counterpart,
+  otherSide,
   pastPeriod,
   salaryStarts,
   dayGroups,
@@ -874,4 +875,59 @@ test('The counter booking of a transfer is the mirrored amount on another accoun
   assert.equal(counterpart(state, match), income)
   assert.ok(late && same)
   assert.equal(counterpart(state, state.rows[4]), undefined)
+})
+
+test('The other side of a booking is an own account or whoever the bank names', () => {
+  const booking = (account, amount, name, extra) => ({
+    account,
+    date: '2026-05-17',
+    name,
+    note: 'Zweck',
+    amount,
+    ...extra,
+  })
+  const jonas = { peer: 'jonas', iban: 'DE00111122223333444455' }
+  const state = prepare({
+    accounts: [
+      { id: 'a', name: 'Giro', balance: 0, own: 'number a' },
+      { id: 'b', name: 'Tagesgeld', balance: 0, own: 'number b' },
+      { id: 'c', name: 'Karte', balance: 0 },
+    ],
+    tags: {},
+    cycles: {},
+    rows: [
+      booking('a', -4000, 'Jonas Muster', jonas),
+      booking('b', 4000, 'Lena Muster'),
+      booking('a', 1500, 'Jonas Muster', { peer: 'jonas', date: '2026-01-10' }),
+      booking('a', -25000, 'Alex Beispiel', { peer: 'number b' }),
+      booking('b', 25000, 'Alex Beispiel', { peer: 'unknown' }),
+      booking('a', -33300, 'Kreditkartenabrechnung'),
+      booking('c', 33300, 'Einzug'),
+      booking('a', -700, 'Alex Beispiel', { cat: 'Umbuchung' }),
+      booking('b', 700, 'Alex Beispiel', { noTransfer: true }),
+      booking('a', 500, 'Rückbuchung', { peer: 'number a' }),
+      booking('a', 120, 'Zweck'),
+      booking('a', -1200, unnamed, { peer: 'jonas' }),
+      booking('a', -600, 'Testladen', { iban: 'DE00999988887777666655' }),
+    ],
+  })
+  const none = { account: '', name: '', iban: '' }
+  assert.deepEqual(
+    state.rows.map((r) => otherSide(state, r)),
+    [
+      { account: '', name: 'Jonas Muster', iban: jonas.iban },
+      { ...none, name: 'Lena Muster' }, // The same amount by chance
+      { account: '', name: 'Jonas Muster', iban: jonas.iban }, // Known from the newer booking
+      { ...none, account: 'b', name: 'Alex Beispiel' }, // Known by its number
+      { ...none, account: 'a', name: 'Alex Beispiel' }, // Known by the mirrored booking
+      { ...none, account: 'c', name: 'Kreditkartenabrechnung' },
+      { ...none, account: 'a', name: 'Einzug' },
+      { ...none, name: 'Alex Beispiel' }, // The mirrored booking is no transfer
+      { ...none, name: 'Alex Beispiel' },
+      { ...none, name: 'Rückbuchung' }, // The own number does not make the account its own partner
+      none, // The purpose stands in place of a missing name
+      { ...none, iban: jonas.iban },
+      { ...none, name: 'Testladen', iban: 'DE00999988887777666655' }, // Never shown for others
+    ],
+  )
 })

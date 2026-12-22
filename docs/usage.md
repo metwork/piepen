@@ -21,6 +21,14 @@ Transactions that arrive with a sync stay marked until you have looked at them. 
 
 Opening the transactions of an account clears its circle, **Buchungen** clears all of them, and opening a single transaction clears that one. If a list is already open when transactions arrive, they stay marked until you tap, type or scroll. The dots remain until you leave the list or return to the app after more than ten minutes. The server keeps the marks, so all devices show the same. The first import of an account and one-time history imports mark nothing.
 
+## Sender and recipient
+
+Open a transaction to see who paid whom. **Von** and **An** name your account and the other side as the bank reports it. A transfer between your own accounts shows both of them. Where the bank names nobody, as with some interest payments, Piepen says so.
+
+The account number (IBAN) of the other side stands below its name if the bank delivers one. Card payments usually have none. Click the number, or hold it on a phone, to select all of it for copying.
+
+Older versions of Piepen kept only a hash of this number. The next sync fills it in for the last 14 days, and an older transaction also shows it once a newer one with the same account number has arrived. A one-time history import completes the others as far as the bank delivers them.
+
 ## Categories and internal transfers
 
 Piepen checks the counterparty and payment reference locally. Open a transaction to see the matching text or the source of the assignment. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to personal care. Create categories and subcategories with colors and symbols. Subcategories use the color of their main category unless you choose another one. Filtering a parent includes its children.
@@ -141,7 +149,7 @@ The 30-day backtest highlights uncategorized spending and reruns the current rul
 
 ## Device sync and notifications
 
-SQLite stores financial data, bank connections, sign-in data and push subscriptions in separate encrypted records. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
+SQLite stores financial data, bank connections, sign-in data and push subscriptions in separate encrypted records. Transactions include the account number of the other side. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
 
 Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms and a search you are typing stay intact during background refreshes. If a bank sync or another device saved in the meantime, Piepen merges your change into the newer data and saves again. New and removed transactions, other fields and other categories all combine. Only when both sides changed the same value differently, for example the category of one transaction, is your save rejected. Piepen then reloads the saved version and asks you to repeat the change.
 

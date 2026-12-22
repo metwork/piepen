@@ -46,6 +46,20 @@ export function changes(previous, next, today) {
   })
   return [...(prices.length ? ['price'] : []), ...(unusual.length ? ['expense'] : [])]
 }
+// What a bank delivers for a booking. Everything else about it was added in the app.
+const bankFields = [
+  'bankId',
+  'date',
+  'amount',
+  'name',
+  'note',
+  'peer',
+  'iban',
+  'own',
+  'mcc',
+  'purchaseDate',
+  'reservedOn',
+]
 function identity(r) {
   return JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount, r.note]])
 }
@@ -179,18 +193,7 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
       const saved = state?.accounts?.find((a) => a.id === id && a.bank)
       const rows = (state?.rows || [])
         .filter((r) => r.account === id && r.bankId)
-        .map(({ bankId, date, amount, name, note, peer, own, mcc, purchaseDate, reservedOn }) => ({
-          purchaseDate,
-          reservedOn,
-          mcc,
-          bankId,
-          date,
-          amount,
-          name,
-          note,
-          peer,
-          own,
-        }))
+        .map((r) => Object.fromEntries(bankFields.map((field) => [field, r[field]])))
       if (!saved) return { rows }
       const {
         balance,

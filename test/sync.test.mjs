@@ -263,6 +263,46 @@ test('An excluded first import survives SQLite reopen and can be reactivated', a
   }
 })
 
+test('A reconnected bank keeps everything it once delivered for older bookings', async (t) => {
+  const { db } = fixture(t)
+  const accounts = [{ id: 'one', uid: 'one', name: 'Test', own: 'hash of the own number' }]
+  const store = db.bankStore({ accounts: [], links: [{ accounts, until: '2099-01-01' }] })
+  let transactions = [
+    {
+      entry_reference: '1',
+      booking_date: '2026-03-04',
+      transaction_date: '2026-03-02',
+      credit_debit_indicator: 'DBIT',
+      transaction_amount: { currency: 'EUR', amount: '10' },
+      creditor: { name: 'Testladen' },
+      creditor_account: { iban: 'DE00111122223333444455' },
+      remittance_information: ['VISA Kartenzahlung'],
+      merchant_category_code: '5411',
+    },
+  ]
+  const bank = banking(
+    async (path) =>
+      path.endsWith('/balances')
+        ? {
+            balances: [{ balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: '1' } }],
+          }
+        : { transactions },
+    store,
+  )
+  await bank.sync(true)
+  const [before] = db.read('finance').rows
+  assert.equal(before.iban, 'DE00111122223333444455')
+  for (const field of ['bankId', 'name', 'note', 'peer', 'own', 'mcc', 'purchaseDate'])
+    assert.ok(before[field], field)
+
+  // A new connection starts without the cached bookings and may only deliver recent ones.
+  store.data.accounts = []
+  transactions = []
+  await bank.sync(true)
+  assert.deepEqual(db.read('finance').rows, [before])
+  assert.equal(store.data.accounts[0].rows[0].iban, before.iban)
+})
+
 test('New bookings stay marked until somebody has looked at them', async (t) => {
   const { db } = fixture(t)
   const accounts = ['one', 'two'].map((id) => ({ id, uid: id, name: id }))

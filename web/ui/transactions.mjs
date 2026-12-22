@@ -8,6 +8,7 @@ import {
   counterpart,
   cycleKey,
   month,
+  otherSide,
   partnerName,
   day,
   dayGroups,
@@ -364,8 +365,6 @@ function bookingHeader(r) {
     esc(title) +
     '</strong><small>' +
     date(r.date, { day: 'numeric', month: 'short', year: 'numeric' }) +
-    ' · ' +
-    esc(account(r.account).name) +
     '</small></div>' +
     '<b class="' +
     (r.amount > 0 ? 'green' : '') +
@@ -374,17 +373,28 @@ function bookingHeader(r) {
     '</b></div>'
   )
 }
-function bankDetails(r) {
+// Who paid whom. The account of the booking is always one of the two.
+function parties(r) {
+  const { account: id, name, iban } = otherSide(app.data, r)
+  const number = iban && '<small>' + esc(iban.replace(/.{4}(?=.)/g, '$& ')) + '</small>'
+  const other = esc(id ? account(id).name : name) + number || '<i>Keine Angabe der Bank</i>'
+  const own = esc(account(r.account).name)
+  const [from, to] = r.amount < 0 ? [own, other] : [other, own]
+  return (
+    '<dl class="txParties"><dt>Von</dt><dd>' + from + '</dd><dt>An</dt><dd>' + to + '</dd></dl>'
+  )
+}
+// What the bank delivered, without a purpose that already stands above in the same words.
+function bankDetails(r, shown = '') {
+  const note = r.note === shown ? '' : r.note
+  if (!note && !r.mcc) return ''
   return (
     '<details class="txBank"><summary>' +
     icon('list') +
     'Bankdaten & Verwendungszweck' +
     icon('down') +
-    '</summary>' +
-    '<dl><dt>Originalname</dt><dd>' +
-    esc(r.name) +
-    '</dd>' +
-    (r.note ? '<dt>Verwendungszweck</dt><dd>' + esc(r.note) + '</dd>' : '') +
+    '</summary><dl>' +
+    (note ? '<dt>Verwendungszweck</dt><dd>' + esc(note) + '</dd>' : '') +
     (r.mcc ? '<dt>Händlercode (MCC)</dt><dd>' + esc(r.mcc) + '</dd>' : '') +
     '</dl></details>'
   )
@@ -652,6 +662,7 @@ export function edit(i, back) {
     (back ? btn('bookingBack', icon('back') + back.label, 'link settingsBack') : '') +
       bookingHeader(r) +
       shortPurpose(r.note) +
+      parties(r) +
       extraDates(r) +
       categoryPanel(r, proposal) +
       contractSection(r, c, k) +
@@ -699,14 +710,13 @@ export function pendingDialog(index) {
       esc(title) +
       '</strong><small>' +
       date(budgetDate(r), { day: 'numeric', month: 'short', year: 'numeric' }) +
-      ' · ' +
-      esc(account(r.account).name) +
       '</small></div><b class="' +
       (r.amount > 0 ? 'green' : '') +
       '">' +
       (app.hidden ? fmt(r.amount) : signed(r.amount)) +
       '</b></div>' +
       paymentPurpose(r.note) +
+      parties(r) +
       paymentDates(r) +
       '<p class="pendingNote">' +
       icon('clock') +
@@ -714,15 +724,7 @@ export function pendingDialog(index) {
       '<dl class="pendingFacts"><dt>Kategorie</dt><dd>' +
       esc(labelText(category(r, app.data))) +
       '</dd></dl>' +
-      '<details class="txBank"><summary>' +
-      icon('list') +
-      'Bankdaten & Verwendungszweck' +
-      icon('down') +
-      '</summary><dl><dt>Originalname</dt><dd>' +
-      esc(r.name) +
-      '</dd>' +
-      (r.note ? '<dt>Verwendungszweck</dt><dd>' + esc(r.note) + '</dd>' : '') +
-      '</dl></details>',
+      bankDetails(r, purposeText(r.note)),
   )
 }
 export function paymentRows(items, showDate = true) {

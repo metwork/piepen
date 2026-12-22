@@ -36,6 +36,34 @@ form:has(.txSummary) {
   letter-spacing: -0.6px;
   font-variant-numeric: tabular-nums;
 }
+/* The two sides of a booking, the number of the other one below its name. */
+.txParties {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+.txParties dt,
+.txParties i {
+  color: var(--dim);
+  font-style: normal;
+  font-weight: 400;
+}
+.txParties dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.txParties small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  -webkit-user-select: all;
+}
 .txBank {
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;

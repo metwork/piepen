@@ -22,7 +22,11 @@ import { RequestError } from './errors.mjs'
 
 const digest = (v) => createHash('sha256').update(v).digest('hex')
 const pack = (v) => Buffer.from(JSON.stringify(v)).toString('base64url')
-const iban = (v) => (v ? digest(v.replaceAll(' ', '').toUpperCase()) : undefined)
+const compactIban = (v) => v.replaceAll(' ', '').toUpperCase()
+// Own accounts are recognized by the hash of their number.
+const ibanHash = (v) => (v ? digest(compactIban(v)) : undefined)
+// Some banks mask the number of the other side. Only a complete one is worth keeping.
+const readableIban = (v) => v && /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/.exec(compactIban(v))?.[0]
 export function client(appId, key, transport = fetch) {
   return async (path, body, method = body ? 'POST' : 'GET', visitor = null) => {
     const iat = Math.floor(Date.now() / 1000)
@@ -263,17 +267,18 @@ async function readTransactions(api, a, old, today, range, historical = false, s
     const amount = Math.abs(euro(t.transaction_amount)) * (debit ? -1 : 1)
     const note = [t.remittance_information || ''].flat().join(' ').trim()
     const name = (debit ? t.creditor : t.debtor)?.name?.trim() || note || unnamed
-    const peer = iban((debit ? t.creditor_account : t.debtor_account)?.iban)
+    const party = (debit ? t.creditor_account : t.debtor_account)?.iban
     const bankId = pending
       ? t.entry_reference
         ? digest(String(t.entry_reference))
         : undefined
       : nextId(t, { date, amount, name, note })
+    const oldRow = rows.get(bankId)
     const mcc = String(
       t.merchant_category_code ??
         t.mcc ??
         t.card_transaction?.merchant_category_code ??
-        rows.get(bankId)?.mcc ??
+        oldRow?.mcc ??
         '',
     )
     const row = {
@@ -282,11 +287,11 @@ async function readTransactions(api, a, old, today, range, historical = false, s
       amount,
       name,
       note,
-      peer,
+      peer: ibanHash(party),
+      iban: readableIban(party) || oldRow?.iban,
       own: a.own,
       ...(/^\d{4}$/.test(mcc) ? { mcc } : {}),
     }
-    const oldRow = rows.get(bankId)
     if (pending && !t.booking_date && !t.value_date) row.noBookingEstimate = true
     const dates = cardDates({ ...row, pending }, today, t.transaction_date, !!t.card_transaction)
     if (oldRow?.purchaseDate) dates.purchaseDate = oldRow.purchaseDate
@@ -909,7 +914,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       const accounts = res.accounts
         .filter((a) => a.uid && (!a.currency || a.currency === 'EUR'))
         .map((a) => {
-          const own = iban(a.account_id?.iban)
+          const own = ibanHash(a.account_id?.iban)
           const id = digest(
             [p.country, p.name, a.identification_hash || own || a.uid, a.currency].join('|'),
           )

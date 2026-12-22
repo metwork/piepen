@@ -465,6 +465,64 @@ test('Transactions without an entry reference stay stable when transaction_id ch
   assert.equal((await load(referenced)).rows.length, 2)
 })
 
+test('The account number of the other side stays readable with the booking', async () => {
+  const number = 'DE00111122223333444455'
+  const tx = (reference, side, iban, extra = {}) => ({
+    entry_reference: reference,
+    booking_date: today,
+    credit_debit_indicator: side === 'creditor' ? 'DBIT' : 'CRDT',
+    transaction_amount: { currency: 'EUR', amount: '4.50' },
+    // Banks also name the own account, which must never stand for the other side.
+    creditor_account: { iban: 'DE00999988887777666655' },
+    debtor_account: { iban: 'DE00999988887777666655' },
+    [side + '_account']: iban && { iban },
+    ...extra,
+  })
+  const load = (transactions, old, historical) =>
+    download(
+      async (path) =>
+        path.endsWith('/balances')
+          ? {
+              balances: [
+                { balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: '10.00' } },
+              ],
+            }
+          : { transactions },
+      { id: 'one', uid: '1', name: 'A' },
+      old,
+      today,
+      '1y',
+      historical,
+    )
+  const numbers = (result) => result.rows.map((r) => r.iban)
+  const first = await load([
+    tx('1', 'creditor', 'de00 1111 2222 3333 4444 55'),
+    tx('2', 'debtor', number),
+    tx('3', 'creditor', 'DE00****4455'),
+    tx('4', 'creditor'),
+    tx('5', 'creditor', number, { status: 'PDNG' }),
+  ])
+  assert.deepEqual(numbers(first), [number, number, undefined, undefined])
+  assert.equal(first.pending[0].iban, number)
+  // Own accounts are still recognized by the hash, however the bank writes the number.
+  assert.match(first.rows[0].peer, /^[a-f\d]{64}$/)
+  assert.equal(first.rows[0].peer, first.rows[1].peer)
+  assert.ok(first.rows[2].peer)
+  assert.equal(first.rows[3].peer, undefined)
+
+  assert.equal(numbers(await load([tx('1', 'creditor')], first))[0], number, 'it is not lost again')
+
+  // Bookings from older versions get theirs when the bank delivers them once more.
+  const older = { ...first, rows: first.rows.map((r) => ({ ...r, iban: undefined })) }
+  assert.deepEqual(numbers(await load([], older)), [undefined, undefined, undefined, undefined])
+  assert.deepEqual(numbers(await load([tx('2', 'debtor', number)], older, true)), [
+    undefined,
+    number,
+    undefined,
+    undefined,
+  ])
+})
+
 test('All history ranges including a leap year', () => {
   const expected = {
     '90d': '2023-12-01',
