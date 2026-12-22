@@ -13,7 +13,11 @@ const targets = {
   banks: { list: banks, folder: 'banks', module: 'bank-files', name: 'bankFiles', noun: 'Banken' },
   shops: {
     list: [
-      ...Object.entries(shopSites).map(([name, site]) => ({ slug: shopSlug(name), name, site })),
+      ...Object.entries(shopSites).map(([name, site]) => ({
+        slug: shopSlug(name),
+        name,
+        ...(typeof site === 'string' ? { site } : site),
+      })),
       ...providers,
     ],
     folder: 'shops',
@@ -29,7 +33,8 @@ if (!target) {
   process.exit(1)
 }
 const size = 96
-const minimum = 96
+// Classic app icons have 57 px. Smaller images look blurred at the size the app shows.
+const minimum = 57
 const folder = new URL('../web/' + target.folder + '/', import.meta.url)
 const headers = {
   'User-Agent':
@@ -70,6 +75,7 @@ async function candidates(site) {
   const res = await get('https://' + site + (site.includes('/') ? '' : '/'))
   const html = (await res.text()).slice(0, 1000000)
   const list = []
+  list.status = res.status
   for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
     const rel = (attribute(tag, 'rel') || '').toLowerCase()
     const href = attribute(tag, 'href')
@@ -94,7 +100,8 @@ async function render(bytes) {
   if (!type || !source) return null
   const image = sharp(source, { density: 300 })
   const meta = await image.metadata()
-  if (type !== 'svg' && Math.min(meta.width, meta.height) < minimum) return null
+  if (type !== 'svg' && Math.min(meta.width, meta.height) < minimum)
+    return { small: Math.min(meta.width, meta.height) }
   const png = await image
     .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png({ compressionLevel: 9, palette: true })
@@ -123,13 +130,21 @@ async function render(bytes) {
 async function collect(entry) {
   const seen = new Set()
   const found = []
+  let small = 0
   const listed = (entry.icons || []).map((url) => ({ url, touch: true }))
   // A site that refuses automated requests can still serve its listed icons.
+  let failure
   const declared = await candidates(entry.site).catch((e) => {
-    if (!listed.length) throw e
+    failure = e
     return []
   })
-  for (const c of [...listed, ...declared]) {
+  // Google's favicon cache keeps icons of sites that refuse scripts or load their icons by
+  // script. It returns the size it has, so small icons are still left out.
+  const cache =
+    'https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=128&url=' +
+    encodeURIComponent('https://' + entry.site)
+  for (const c of [...listed, ...declared, { url: cache, last: true }]) {
+    if (c.last && found.length) break
     if (seen.has(c.url) || !c.url.startsWith('https:')) continue
     seen.add(c.url)
     try {
@@ -138,6 +153,10 @@ async function collect(entry) {
       const bytes = Buffer.from(await res.arrayBuffer())
       if (bytes.length > 2000000) continue
       const icon = await render(bytes)
+      if (icon?.small) {
+        small = Math.max(small, icon.small)
+        continue
+      }
       // App icons are made for small squares, then vector graphics, then the largest image.
       if (icon)
         found.push({
@@ -146,7 +165,19 @@ async function collect(entry) {
         })
     } catch {}
   }
-  return found.sort((a, b) => b.rank - a.rank)[0]
+  const best = found.sort((a, b) => b.rank - a.rank)[0]
+  if (best) return best
+  if (failure) throw failure
+  // Explains a gap: a refusing site, only small images, or none at all.
+  const reason = Error(
+    declared.status >= 400
+      ? 'Webseite verweigert den Abruf (HTTP ' + declared.status + ')'
+      : small
+        ? 'nur kleine Icons bis ' + small + ' px'
+        : 'keine Icons gefunden',
+  )
+  reason.gap = true
+  throw reason
 }
 
 mkdirSync(folder, { recursive: true })
@@ -162,17 +193,18 @@ await Promise.all(
       const names = group.map((e) => e.name).join(', ')
       try {
         const icon = await collect(group[0])
-        if (icon) {
+        {
           for (const entry of group) {
             writeFileSync(new URL(entry.slug + '.png', folder), icon.png)
             results[entry.slug] = icon.full ? 'full' : 'padded'
           }
           console.log('✓ ' + names)
-        } else console.log('– ' + names + ': kein ausreichend großes Icon gefunden')
+        }
       } catch (e) {
-        console.log(
-          '– ' + names + ': Webseite nicht erreichbar (' + (e.cause?.code || e.name) + ')',
-        )
+        const reason = e.gap
+          ? e.message
+          : 'Webseite nicht erreichbar (' + (e.cause?.code || e.name) + ')'
+        console.log('– ' + names + ': ' + reason)
       }
     }
   }),
