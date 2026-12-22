@@ -2,6 +2,8 @@ import { budgetDate } from '../../shared/purchases.mjs'
 import {
   accuracy,
   available,
+  pastPeriod,
+  salaryStarts,
   freeShare,
   coverage,
   day,
@@ -96,16 +98,28 @@ export function overview() {
 export function statistic() {
   const s = app.data,
     current = app.monthOffset === 0
-  const v = current ? available(s, app.today) : null
-  const start = v?.start || month(app.today, app.monthOffset, 1)
-  const end = v ? (v.days ? day(v.date, -1) : app.today) : day(month(start, 1), -1)
+  const now = available(s, app.today)
+  const v = current ? now : null
+  // The current period and the ones before it follow the "Verfügbar" setting.
+  const starts = salaryStarts(s, app.today)
+  const period = (offset) => {
+    if (offset) return pastPeriod(starts, app.today, offset)
+    if (!now) return { start: month(app.today, 0, 1), end: app.today }
+    return { start: now.start, end: now.days ? day(now.date, -1) : app.today }
+  }
+  // A period is named after the month most of it falls in.
+  const title = (start) => date(day(start, 14), { month: 'long', year: 'numeric' })
+  const salaryPeriods = !!starts
+  const { start, end } = period(app.monthOffset)
   const posted = s.rows.filter(
     (r) => budgetDate(r) >= start && budgetDate(r) <= end && budgetDate(r) <= app.today,
   )
   const history = Array.from({ length: 6 }, (_, i) => {
-    const d = month(app.today, app.monthOffset + i - 5, 1)
+    const { start: from, end: to } = period(app.monthOffset + i - 5)
+    const d = day(from, 14)
     const items = s.rows.filter(
-      (r) => !r.transfer && budgetDate(r).startsWith(d.slice(0, 7)) && budgetDate(r) <= app.today,
+      (r) =>
+        !r.transfer && budgetDate(r) >= from && budgetDate(r) <= to && budgetDate(r) <= app.today,
     )
     const n = sum(items)
     return (
@@ -124,7 +138,7 @@ export function statistic() {
     '<div class="flex calendarNav">' +
     btn('older', '‹') +
     '<b>' +
-    date(start, { month: 'long', year: 'numeric' }) +
+    title(start) +
     '</b><button data-act="newer" ' +
     (current ? 'disabled' : '') +
     '>›</button></div>'
@@ -183,9 +197,12 @@ export function statistic() {
     (current && !v ? summary(true) : '') +
     '<section>' +
     nav +
-    (v
-      ? '<p>' + date(start) + ' – ' + date(end) + (v.days ? '' : ' · Gehalt ausstehend') + '</p>'
-      : '') +
+    '<p>' +
+    date(start) +
+    ' – ' +
+    date(end) +
+    (v && !v.days ? ' · Gehalt ausstehend' : '') +
+    '</p>' +
     bar('Einnahmen', income, 'green') +
     bar('Ausgaben', spent, 'negative') +
     '<div class="flex net">' +
@@ -205,7 +222,9 @@ export function statistic() {
     (v ? btn('settings', 'Zeitraum ändern', 'link') : '') +
     '</section><section><h2>Im Detail</h2>' +
     detail +
-    '</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je Kalendermonat ohne Umbuchungen</p><div class="monthTrail">' +
+    '</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je ' +
+    (salaryPeriods ? 'Gehaltszeitraum' : 'Kalendermonat') +
+    ' ohne Umbuchungen</p><div class="monthTrail">' +
     history +
     '</div></section>'
   )

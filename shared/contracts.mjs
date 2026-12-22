@@ -789,20 +789,26 @@ function dateBias(s, id, rows, today, dom) {
 export function paymentStart(s, today) {
   return incomePeriod(s, today)?.start || month(today, 0, 1)
 }
-export function incomePeriod(s, today) {
-  if (s.availableUntil === 'month') return { start: month(today, 0, 1), date: month(today, 1, 1) }
+// Salary series and every deposit up to today that counts as salary.
+function salaryDeposits(s, today) {
   const salaries = contracts(s, today).filter(
     (c) => c.amount > 0 && category(c, s) === special.salary,
   )
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])))
   const byId = new Map(salaries.map((c) => [c.id, c]))
-  let last
-  for (const r of s.rows) {
-    if (r.transfer || r.amount <= 0 || r.date > today || (last && r.date <= last.date)) continue
+  const deposits = s.rows.filter((r) => {
+    if (r.transfer || r.amount <= 0 || r.date > today) return false
     const id = salaryRows.get(r) ?? cycleKey(r)
-    if (s.plans?.[id]?.end && !byId.has(id)) continue
-    if (s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === special.salary)) last = r
-  }
+    if (s.plans?.[id]?.end && !byId.has(id)) return false
+    return s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === special.salary)
+  })
+  return { salaries, salaryRows, byId, deposits }
+}
+export function incomePeriod(s, today) {
+  if (s.availableUntil === 'month') return { start: month(today, 0, 1), date: month(today, 1, 1) }
+  const { salaries, salaryRows, byId, deposits } = salaryDeposits(s, today)
+  // The latest deposit; on the same day the first one listed.
+  const last = deposits.reduce((a, r) => (!a || r.date > a.date ? r : a), undefined)
   // A planned payment alone never starts a new period.
   if (!last) return null
   const series = byId.get(salaryRows.get(last) ?? cycleKey(last))
@@ -818,6 +824,36 @@ export function incomePeriod(s, today) {
     if (due < date) date = due
   }
   return { start: last.date, date }
+}
+// The days the salary periods start, oldest first and ending with the current one.
+// Deposits a few days apart, such as from two employers, start one period. Null
+// with the month setting or without a known salary.
+export function salaryStarts(s, today) {
+  const current = incomePeriod(s, today)
+  if (s.availableUntil === 'month' || !current) return null
+  // Walk back from the current start so the periods join it without a gap. In a
+  // past cluster the earliest deposit starts the period, so it holds one salary.
+  const starts = [current.start]
+  const dates = salaryDeposits(s, current.start).deposits.map((r) => r.date)
+  for (const d of [...new Set(dates)].sort().reverse()) {
+    if (d >= current.start) continue
+    if (distance(starts[0], d) > 10) starts.unshift(d)
+    else if (starts.length > 1) starts[0] = d
+  }
+  return starts
+}
+// A past period, offset periods before the current one: from one salary to the
+// next. Before the first known salary the periods go back monthly on the same day;
+// without salary starts they are calendar months.
+export function pastPeriod(starts, today, offset) {
+  if (!starts) {
+    const start = month(today, offset, 1)
+    return { start, end: day(month(start, 1), -1) }
+  }
+  const index = starts.length - 1 + offset
+  if (index >= 0) return { start: starts[index], end: day(starts[index + 1], -1) }
+  const first = starts[0]
+  return { start: month(first, index), end: day(month(first, index + 1), -1) }
 }
 export function irregular(s, today, active) {
   const review = []

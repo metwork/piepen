@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   freeShare,
+  pastPeriod,
+  salaryStarts,
   dayGroups,
   payments,
   setPaymentExcluded,
@@ -858,4 +860,37 @@ test('The available bar shows the share of everyday spending money that is left'
   assert.equal(Math.round(100 * freeShare(s, [{ rows: [rent] }], v)), 40)
   assert.ok(saving && coffee)
   assert.equal(freeShare(s, [], { ...v, free: -5000 }), 0)
+})
+
+test('Past statistics periods run from one salary to the next', () => {
+  const starts = ['2026-07-31', '2026-08-31', '2026-09-30', '2026-10-30', '2026-11-30']
+  assert.deepEqual(pastPeriod(starts, '2026-12-22', -1), { start: '2026-10-30', end: '2026-11-29' })
+  assert.deepEqual(pastPeriod(starts, '2026-12-22', -4), { start: '2026-07-31', end: '2026-08-30' })
+  // Before the first known salary the periods go back monthly on the same day.
+  assert.deepEqual(pastPeriod(starts, '2026-12-22', -5), { start: '2026-06-30', end: '2026-07-30' })
+  assert.deepEqual(pastPeriod(starts, '2026-12-22', -6), { start: '2026-05-31', end: '2026-06-29' })
+  assert.deepEqual(pastPeriod(null, '2026-12-22', -1), { start: '2026-11-01', end: '2026-11-30' })
+})
+
+test('Salary deposits a few days apart start one statistics period', () => {
+  const state = prepare({
+    accounts: [{ id: 'a', name: 'Giro', balance: 0 }],
+    tags: {},
+    cycles: {},
+    rows: ['2026-08-31', '2026-09-30', '2026-10-02', '2026-10-30', '2026-11-30'].map((date) => ({
+      account: 'a',
+      date,
+      name: 'Arbeitgeber',
+      cat: 'Gehalt',
+      amount: 300000,
+    })),
+  })
+  assert.deepEqual(salaryStarts(state, '2026-12-22'), [
+    '2026-08-31',
+    '2026-09-30',
+    '2026-10-30',
+    '2026-11-30',
+  ])
+  state.availableUntil = 'month'
+  assert.equal(salaryStarts(state, '2026-12-22'), null)
 })

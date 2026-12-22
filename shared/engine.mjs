@@ -21,6 +21,8 @@ export {
   contractGroups,
   contracts,
   paymentStart,
+  pastPeriod,
+  salaryStarts,
   irregular,
   withGroupCache,
 } from './contracts.mjs'

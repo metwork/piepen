@@ -4570,20 +4570,24 @@ function dateBias(s, id, rows2, today, dom) {
 function paymentStart(s, today) {
   return incomePeriod(s, today)?.start || month(today, 0, 1);
 }
-function incomePeriod(s, today) {
-  if (s.availableUntil === "month") return { start: month(today, 0, 1), date: month(today, 1, 1) };
+function salaryDeposits(s, today) {
   const salaries = contracts(s, today).filter(
     (c) => c.amount > 0 && category(c, s) === special.salary
   );
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])));
   const byId = new Map(salaries.map((c) => [c.id, c]));
-  let last;
-  for (const r of s.rows) {
-    if (r.transfer || r.amount <= 0 || r.date > today || last && r.date <= last.date) continue;
+  const deposits = s.rows.filter((r) => {
+    if (r.transfer || r.amount <= 0 || r.date > today) return false;
     const id = salaryRows.get(r) ?? cycleKey(r);
-    if (s.plans?.[id]?.end && !byId.has(id)) continue;
-    if (s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === special.salary)) last = r;
-  }
+    if (s.plans?.[id]?.end && !byId.has(id)) return false;
+    return s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === special.salary);
+  });
+  return { salaries, salaryRows, byId, deposits };
+}
+function incomePeriod(s, today) {
+  if (s.availableUntil === "month") return { start: month(today, 0, 1), date: month(today, 1, 1) };
+  const { salaries, salaryRows, byId, deposits } = salaryDeposits(s, today);
+  const last = deposits.reduce((a, r) => !a || r.date > a.date ? r : a, void 0);
   if (!last) return null;
   const series = byId.get(salaryRows.get(last) ?? cycleKey(last));
   const planned = salaries[0]?.next;
@@ -4594,6 +4598,28 @@ function incomePeriod(s, today) {
     if (due < date2) date2 = due;
   }
   return { start: last.date, date: date2 };
+}
+function salaryStarts(s, today) {
+  const current = incomePeriod(s, today);
+  if (s.availableUntil === "month" || !current) return null;
+  const starts = [current.start];
+  const dates = salaryDeposits(s, current.start).deposits.map((r) => r.date);
+  for (const d of [...new Set(dates)].sort().reverse()) {
+    if (d >= current.start) continue;
+    if (distance(starts[0], d) > 10) starts.unshift(d);
+    else if (starts.length > 1) starts[0] = d;
+  }
+  return starts;
+}
+function pastPeriod(starts, today, offset2) {
+  if (!starts) {
+    const start = month(today, offset2, 1);
+    return { start, end: day(month(start, 1), -1) };
+  }
+  const index2 = starts.length - 1 + offset2;
+  if (index2 >= 0) return { start: starts[index2], end: day(starts[index2 + 1], -1) };
+  const first = starts[0];
+  return { start: month(first, index2), end: day(month(first, index2 + 1), -1) };
 }
 function irregular(s, today, active) {
   const review2 = [];
@@ -8641,21 +8667,30 @@ function overview() {
 }
 function statistic() {
   const s = app.data, current = app.monthOffset === 0;
-  const v = current ? available(s, app.today) : null;
-  const start = v?.start || month(app.today, app.monthOffset, 1);
-  const end = v ? v.days ? day(v.date, -1) : app.today : day(month(start, 1), -1);
+  const now = available(s, app.today);
+  const v = current ? now : null;
+  const starts = salaryStarts(s, app.today);
+  const period = (offset2) => {
+    if (offset2) return pastPeriod(starts, app.today, offset2);
+    if (!now) return { start: month(app.today, 0, 1), end: app.today };
+    return { start: now.start, end: now.days ? day(now.date, -1) : app.today };
+  };
+  const title = (start2) => date(day(start2, 14), { month: "long", year: "numeric" });
+  const salaryPeriods = !!starts;
+  const { start, end } = period(app.monthOffset);
   const posted = s.rows.filter(
     (r) => budgetDate(r) >= start && budgetDate(r) <= end && budgetDate(r) <= app.today
   );
   const history2 = Array.from({ length: 6 }, (_, i) => {
-    const d = month(app.today, app.monthOffset + i - 5, 1);
+    const { start: from, end: to } = period(app.monthOffset + i - 5);
+    const d = day(from, 14);
     const items = s.rows.filter(
-      (r) => !r.transfer && budgetDate(r).startsWith(d.slice(0, 7)) && budgetDate(r) <= app.today
+      (r) => !r.transfer && budgetDate(r) >= from && budgetDate(r) <= to && budgetDate(r) <= app.today
     );
     const n = sum(items);
     return '<button data-act="historyMonth-' + (5 - i) + '" class="' + (n < 0 ? "negative" : "green") + '"><small>' + date(d, { month: "short" }) + "</small><b>" + (items.length ? fmt(n) : "–") + "</b></button>";
   }).join("");
-  const nav = '<div class="flex calendarNav">' + btn("older", "‹") + "<b>" + date(start, { month: "long", year: "numeric" }) + '</b><button data-act="newer" ' + (current ? "disabled" : "") + ">›</button></div>";
+  const nav = '<div class="flex calendarNav">' + btn("older", "‹") + "<b>" + title(start) + '</b><button data-act="newer" ' + (current ? "disabled" : "") + ">›</button></div>";
   const pastHolds = current ? [] : pendingRows(s, app.today).filter(
     (r) => (r.purchaseDate || r.reservedOn) && budgetDate(r) >= start && budgetDate(r) <= end
   );
@@ -8667,11 +8702,11 @@ function statistic() {
   const detail = groups.map(({ name, booked, pending, expected }, i) => {
     const count = booked.length + pending.length + expected.length;
     const label = i === 4 ? count + " ausgeschlossen" : fmt(sum(booked) + sum(pending) + sum(expected));
-    const title = "<span>" + name + "</span><b>" + label + "</b>";
-    if (!count) return '<div class="periodEmpty">' + title + "</div>";
-    return '<details class="periodBreakdown"><summary>' + title + icon("down") + "</summary>" + section(i === 4 ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + section("Vorgemerkt", pending, true) + section(i === 4 ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
+    const title2 = "<span>" + name + "</span><b>" + label + "</b>";
+    if (!count) return '<div class="periodEmpty">' + title2 + "</div>";
+    return '<details class="periodBreakdown"><summary>' + title2 + icon("down") + "</summary>" + section(i === 4 ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + section("Vorgemerkt", pending, true) + section(i === 4 ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
   }).join("");
-  return (current && !v ? summary(true) : "") + "<section>" + nav + (v ? "<p>" + date(start) + " – " + date(end) + (v.days ? "" : " · Gehalt ausstehend") + "</p>" : "") + bar("Einnahmen", income, "green") + bar("Ausgaben", spent, "negative") + '<div class="flex net">' + (v ? "Frei verfügbar" : pastHolds.length ? "Saldo inkl. Vormerkungen" : "Gebuchter Saldo") + '<strong class="' + (income < spent ? "negative" : "green") + '">' + fmt(income - spent) + "</strong></div>" + (v?.days ? "<p>Ø " + fmt(Math.round(v.free / v.days)) + " pro Tag · " + v.days + " Tage einschließlich heute</p>" : "") + (v ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + '</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je Kalendermonat ohne Umbuchungen</p><div class="monthTrail">' + history2 + "</div></section>";
+  return (current && !v ? summary(true) : "") + "<section>" + nav + "<p>" + date(start) + " – " + date(end) + (v && !v.days ? " · Gehalt ausstehend" : "") + "</p>" + bar("Einnahmen", income, "green") + bar("Ausgaben", spent, "negative") + '<div class="flex net">' + (v ? "Frei verfügbar" : pastHolds.length ? "Saldo inkl. Vormerkungen" : "Gebuchter Saldo") + '<strong class="' + (income < spent ? "negative" : "green") + '">' + fmt(income - spent) + "</strong></div>" + (v?.days ? "<p>Ø " + fmt(Math.round(v.free / v.days)) + " pro Tag · " + v.days + " Tage einschließlich heute</p>" : "") + (v ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + "</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je " + (salaryPeriods ? "Gehaltszeitraum" : "Kalendermonat") + ' ohne Umbuchungen</p><div class="monthTrail">' + history2 + "</div></section>";
 }
 function projection() {
   const data = projected(app.data, app.scope);
