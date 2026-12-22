@@ -53,7 +53,7 @@ self.addEventListener('push', (e) => {
     self.registration.showNotification('Piepen', {
       body,
       icon: '/piepen-192.png',
-      data: { url: alerts.includes('price') ? '/#verträge' : '/#buchungen' },
+      data: { url: alerts.includes('price') ? '/#contracts' : '/#transactions' },
     }),
   )
 })

@@ -47,7 +47,7 @@ export function openExpenses(index) {
   clearFilters()
   app.expenseSelection = group.name
   app.filter = group.name
-  location.hash = 'buchungen'
+  location.hash = 'transactions'
   window.scrollTo(0, 0)
 }
 
@@ -64,8 +64,8 @@ export function rows(list, up = false, showDate = true) {
               '"></i>' +
               esc(labelText(category(r, app.data)))) +
           (r.pending ? ' · Vorgemerkt' : '') +
-          (app.page === 'Buchungen' ? ' · ' + esc(account(r.account).name) : '') +
-          (up && r.increase && app.page === 'Verträge' ? ' · Erhöhung um ' + fmt(r.increase) : '')
+          (app.page === 'transactions' ? ' · ' + esc(account(r.account).name) : '') +
+          (up && r.increase && app.page === 'contracts' ? ' · Erhöhung um ' + fmt(r.increase) : '')
         return btn(
           r.pending
             ? pendingAction(r)
@@ -82,7 +82,7 @@ export function rows(list, up = false, showDate = true) {
                 (!up && r.date === app.today
                   ? 'Heute'
                   : date(
-                      up && app.page !== 'Kalender' ? r.next : r.pending ? budgetDate(r) : r.date,
+                      up && app.page !== 'calendar' ? r.next : r.pending ? budgetDate(r) : r.date,
                     )) +
                 '</time>'
               : '') +
@@ -561,10 +561,10 @@ function memoField(r) {
 // A contract with a manual schedule is edited in its own dialog; otherwise the interval is here.
 function cycleField(c, k) {
   if (c && app.data.plans[k]?.source)
-    return btn('plan-' + app.active.indexOf(c), icon('Verträge') + 'Vertrag bearbeiten')
+    return btn('plan-' + app.active.indexOf(c), icon('contracts') + 'Vertrag bearbeiten')
   return (
     '<label class="txContract"><span>' +
-    icon('Verträge') +
+    icon('contracts') +
     'Turnus</span>' +
     pick(
       'cycle',
@@ -667,8 +667,8 @@ function wireBookingDialog(r, { proposal, confirm }) {
     dialog.close()
     clearFilters()
     app.merchantFilter = partnerName(r, app.data)
-    if (app.page === 'Buchungen') render()
-    else location.hash = 'buchungen'
+    if (app.page === 'transactions') render()
+    else location.hash = 'transactions'
     window.scrollTo(0, 0)
   }
   $('#cat').onchange = ({ target }) => {
@@ -836,7 +836,7 @@ export function paymentDialog(arg) {
       (c.uncertainty ? ' · Betrag unsicher' : '') +
       (c.direction ? ' · Bankarbeitstage berücksichtigt' : '') +
       '</p>' +
-      btn('plan-' + index, icon('Verträge') + 'Vertrag bearbeiten') +
+      btn('plan-' + index, icon('contracts') + 'Vertrag bearbeiten') +
       '<p>Die Änderung gilt nur für diesen Termin in der Verfügbarkeitsrechnung, der Prognose und dem Vertragskalender. Gebuchte Umsätze bleiben erhalten.</p>',
     () => {
       setPaymentExcluded(app.data, event, !event.excluded)

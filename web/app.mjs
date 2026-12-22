@@ -82,7 +82,7 @@ if (['#connected', '#error'].includes(location.hash)) {
       ? 'Freigabe erhalten · Bankdaten werden geladen'
       : 'Freigabe fehlgeschlagen oder abgebrochen',
   )
-  history.replaceState(null, '', '#konten')
+  history.replaceState(null, '', '#accounts')
 }
 
 window.onhashchange = () => render()

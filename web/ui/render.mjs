@@ -8,23 +8,38 @@ import { $, btn, date, esc, fmt, icon, options, pick, quick } from './dom.mjs'
 import { app, localDay } from './state.mjs'
 import { byKind, clearFilters, filtered, transferPanel } from './transactions.mjs'
 
-const pages = [
-  'Übersicht',
-  'Buchungen',
-  'Verträge',
-  'Prognose',
-  'Konten',
-  'Analysen',
-  'Statistik',
-  'Kalender',
-  'Prüfen',
-]
-const tabs = ['Übersicht', 'Buchungen', 'Verträge', 'Analysen']
-const analyses = ['Analysen', 'Statistik', 'Prognose']
+// Page identifiers appear in the address. The values are the titles shown in the app.
+export const pages = {
+  overview: 'Übersicht',
+  transactions: 'Buchungen',
+  contracts: 'Verträge',
+  forecast: 'Prognose',
+  accounts: 'Konten',
+  analysis: 'Analysen',
+  statistics: 'Statistik',
+  calendar: 'Kalender',
+  review: 'Prüfen',
+}
+// Addresses from older versions used the German titles.
+const formerPages = Object.fromEntries([
+  ...Object.entries(pages).map(([id, title]) => [title.toLowerCase(), id]),
+  ['uebersicht', 'overview'],
+  ['vertraege', 'contracts'],
+  ['pruefen', 'review'],
+])
+const tabs = ['overview', 'transactions', 'contracts', 'analysis']
+const analyses = ['analysis', 'statistics', 'forecast']
 const parents = {
-  Konten: 'Übersicht',
-  Kalender: 'Verträge',
-  Prüfen: 'Verträge',
+  accounts: 'overview',
+  calendar: 'contracts',
+  review: 'contracts',
+}
+function currentPage() {
+  const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase()
+  if (Object.hasOwn(pages, hash)) return hash
+  const id = formerPages[hash]
+  if (id) history.replaceState(null, '', '#' + id)
+  return id || 'overview'
 }
 export function render(motion = '') {
   withGroupCache(() => renderPage(motion))
@@ -34,19 +49,19 @@ function renderPage(motion) {
   const previous = app.page
   app.today = localDay()
   prepare(app.data)
-  app.page = pages.find((t) => t.toLowerCase() === decodeURI(location.hash.slice(1))) || pages[0]
+  app.page = currentPage()
   app.data.rows.sort((a, b) => b.date.localeCompare(a.date))
   app.active = paymentContracts(app.data, app.today)
-  if (app.page !== 'Konten') app.arrangeAccounts = false
+  if (app.page !== 'accounts') app.arrangeAccounts = false
   if (previous !== app.page) motion = 'page'
-  if (app.page !== 'Buchungen' && app.expenseSelection) clearFilters()
+  if (app.page !== 'transactions' && app.expenseSelection) clearFilters()
   $('main').dataset.motion = motion
   $('nav').classList.toggle('arriving', motion === 'page')
   const parent = parents[app.page]
-  const section = analyses.includes(app.page) ? 'Analysen' : app.page
+  const section = analyses.includes(app.page) ? 'analysis' : app.page
   const selected = parent || section
   $('nav').innerHTML = tabs
-    .map((t) => btn('goto-' + t, icon(t) + t, selected === t ? 'selected' : ''))
+    .map((t) => btn('goto-' + t, icon(t) + pages[t], selected === t ? 'selected' : ''))
     .join('')
   $('nav .selected')?.setAttribute('aria-current', 'page')
   $('aside').innerHTML =
@@ -58,11 +73,11 @@ function renderPage(motion) {
     ) +
     quick('settings', 'Einstellungen', 'settings')
   let body = ''
-  if (app.page === 'Übersicht') {
+  if (app.page === 'overview') {
     body = overview()
-  } else if (app.page === 'Statistik') {
+  } else if (app.page === 'statistics') {
     body = analysisTabs() + statistic()
-  } else if (app.page === 'Analysen') {
+  } else if (app.page === 'analysis') {
     body =
       analysisTabs() +
       '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo</div><div class="amount">' +
@@ -77,7 +92,7 @@ function renderPage(motion) {
       '</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' +
       btn('review', '30 Tage prüfen ' + icon('right'), 'link') +
       '</div></section>'
-  } else if (app.page === pages[1]) {
+  } else if (app.page === 'transactions') {
     const active = [app.accountFilter, app.filter].filter(Boolean).length
     const open = app.filtersOpen ?? active > 0
     body =
@@ -103,19 +118,19 @@ function renderPage(motion) {
       '</div></div><div id="results">' +
       filtered() +
       '</div></section>'
-  } else if (['Verträge', 'Kalender', 'Prüfen'].includes(app.page)) {
+  } else if (['contracts', 'calendar', 'review'].includes(app.page)) {
     body = contractPanel()
-  } else if (app.page === pages[4]) body = accountsPage()
+  } else if (app.page === 'accounts') body = accountsPage()
   else body = analysisTabs() + projection()
   $('main').innerHTML =
     '<div class="head flex"><div>' +
-    (parent ? quick('goto-' + parent, 'Zurück zu ' + parent, 'back') : '') +
+    (parent ? quick('goto-' + parent, 'Zurück zu ' + pages[parent], 'back') : '') +
     '<h1>' +
-    section +
+    pages[section] +
     '</h1><div class="muted">' +
     date(app.today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
     '</div></div><div class="actions">' +
-    (app.page === 'Verträge'
+    (app.page === 'contracts'
       ? btn('newPlan', icon('plus') + 'Vertrag hinzufügen', 'primary')
       : syncAction()) +
     '</div></div>' +

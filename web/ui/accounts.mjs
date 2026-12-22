@@ -95,7 +95,7 @@ let syncing = false
 export function syncAction() {
   if (!app.bankReady) return ''
   if (!app.links.length)
-    return app.page === 'Konten' ? '' : btn('connect', 'Bank verbinden', 'primary')
+    return app.page === 'accounts' ? '' : btn('connect', 'Bank verbinden', 'primary')
   return (
     '<button type="button" class="primary" data-act="sync" ' +
     (syncing ? 'disabled' : '') +
@@ -559,7 +559,7 @@ function accountLine(a, i, list) {
     '<div class="accountEntry">' +
     btn(
       'account-' + a.id,
-      (accountBadge(a.id) || '<span class="badge">' + icon('Konten') + '</span>') +
+      (accountBadge(a.id) || '<span class="badge">' + icon('accounts') + '</span>') +
         '<span>' +
         esc(a.name) +
         (a.partial ? '<small>Teilweise synchronisiert · ' + partLabel(a) + '</small>' : '') +
@@ -684,7 +684,7 @@ export function bankSettings() {
         : '<p>Speichern ist nur im Serverbetrieb verfügbar.</p>') +
       '<hr>' +
       reload +
-      btn('goto-konten', 'Zu den Konten', 'link'),
+      btn('goto-accounts', 'Zu den Konten', 'link'),
   )
   const form = $('dialog form')
   const range = form.elements.historyRange

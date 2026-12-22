@@ -56,7 +56,7 @@ export function overview() {
               'list',
             )
           : '') +
-        list.map((a) => line(a.id, a.name, a.balance, 'Konten', a)).join('') +
+        list.map((a) => line(a.id, a.name, a.balance, 'accounts', a)).join('') +
         '</section></details>'
       )
     })
@@ -68,23 +68,23 @@ export function overview() {
     (kinds.size > 1
       ? '<section class="totals">' +
         btn(
-          'goto-Buchungen',
+          'goto-transactions',
           'Gesamtsumme<b>' + fmt(app.data.balance) + '</b>' + icon('right'),
           'row',
         ) +
         '</section>'
       : '') +
     '<div class="manageBar">' +
-    btn('goto-Konten', 'Konten verwalten', 'link') +
+    btn('goto-accounts', 'Konten verwalten', 'link') +
     (app.bankReady && app.links.length
       ? btn('connect', icon('plus') + 'Konto hinzufügen', 'link')
       : '') +
     '</div></div>' +
     '<div>' +
-    panel('Letzte Buchungen', 'Buchungen', rows(app.data.rows.slice(0, 5))) +
+    panel('Letzte Buchungen', 'transactions', rows(app.data.rows.slice(0, 5))) +
     panel(
       'Anstehende Zahlungen',
-      'Kalender',
+      'calendar',
       paymentRows(
         scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
           .filter((c) => !c.excluded && c.amount < 0)
@@ -395,7 +395,7 @@ function reviewPanel() {
     : '<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>'
   return (
     '<section class="review"><div class="flex"><h2>Prognosevergleich</h2>' +
-    btn('goto-Verträge', 'Verträge prüfen ' + icon('right'), 'link') +
+    btn('goto-contracts', 'Verträge prüfen ' + icon('right'), 'link') +
     '</div><p>' +
     (count
       ? count -
@@ -420,7 +420,7 @@ function reviewPanel() {
 export function analysisTabs() {
   return (
     '<div class="segments" role="group" aria-label="Bereiche der Analysen">' +
-    Object.entries({ Analysen: 'Überblick', Statistik: 'Statistik', Prognose: 'Prognose' })
+    Object.entries({ analysis: 'Überblick', statistics: 'Statistik', forecast: 'Prognose' })
       .map(
         ([page, title]) =>
           '<button type="button" data-act="goto-' +
@@ -464,7 +464,7 @@ function summary(expanded = false) {
         (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v)) +
         '%"></i></span>'
       : '<small>' + missing + '</small>')
-  if (!expanded) return btn('goto-Statistik', content, 'summaryCard')
+  if (!expanded) return btn('goto-statistics', content, 'summaryCard')
   return (
     '<section><h2>' +
     title +

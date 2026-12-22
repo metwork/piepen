@@ -37,15 +37,15 @@ const paths = {
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 2',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
   logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
-  Analysen: 'M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z',
+  analysis: 'M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z',
   list: 'M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12',
   calendar: 'M4 5h16v16H4z M4 10h16 M8 3v4M16 3v4',
   sort: 'M3 5h18M6 12h12M10 19h4',
   back: 'M15 5l-7 7 7 7',
-  Übersicht: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
-  Buchungen: 'M3 7h17l-4-4M21 17H4l4 4',
-  Verträge: 'M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4',
-  Prognose: 'M2 18l7-8 5 4 8-10m-7 0h7v7',
+  overview: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  transactions: 'M3 7h17l-4-4M21 17H4l4 4',
+  contracts: 'M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4',
+  forecast: 'M2 18l7-8 5 4 8-10m-7 0h7v7',
   plus: 'M12 5v14M5 12h14',
   sync: 'M20 5v5h-5M4 19v-5h5M20 10a8.2 8.2 0 0 0-15-2M4 14a8.2 8.2 0 0 0 15 2',
   settings:
@@ -92,7 +92,7 @@ export const pick = (id, items, val) =>
   icon('down') +
   '</span>'
 let timer
-paths.Konten = 'M2 5h20v14H2zM2 10h20M6 15h4'
+paths.accounts = 'M2 5h20v14H2zM2 10h20M6 15h4'
 
 export function notice(t) {
   const el = $('dialog[open] .settingsFeedback') || $('[role=status]')

@@ -200,12 +200,12 @@ export function settings() {
         'Kategorien',
         row('prefCategories', 'tag', 'Kategorien') +
           row('manageShops', 'shop', 'Händler') +
-          row('modelPrefs', 'Analysen', 'Automatische Zuordnung', learning),
+          row('modelPrefs', 'analysis', 'Automatische Zuordnung', learning),
       ) +
       group(
         'Konten & Bank',
-        row('ownerSettings', 'Konten', 'Eigene Namen') +
-          row('goto-konten', 'Konten', 'Konten', app.data.accounts.length) +
+        row('ownerSettings', 'accounts', 'Eigene Namen') +
+          row('goto-accounts', 'accounts', 'Konten', app.data.accounts.length) +
           row(
             'bankSettings',
             'sync',

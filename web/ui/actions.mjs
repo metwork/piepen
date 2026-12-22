@@ -52,26 +52,26 @@ function changeWeek(step) {
   render('week')
 }
 function showTransactions() {
-  location.hash = 'buchungen'
+  location.hash = 'transactions'
   window.scrollTo(0, 0)
 }
 function openReview() {
   app.scope = ''
   app.mode = 'real'
-  location.hash = 'prognose'
+  location.hash = 'forecast'
   setTimeout(() => $('.review')?.scrollIntoView(), 0)
 }
 function openModelReview() {
   dialog.close()
   clearFilters()
   app.reviewOnly = true
-  if (app.page === 'Buchungen') render()
+  if (app.page === 'transactions') render()
   showTransactions()
 }
 function openPage(name) {
-  if (name === 'Statistik') {
+  if (name === 'statistics') {
     app.monthOffset = 0
-  } else if (name === 'Prognose') {
+  } else if (name === 'forecast') {
     app.scope = ''
     app.mode = 'real'
     app.calendarPage = 0
@@ -79,7 +79,7 @@ function openPage(name) {
   dialog.close()
   clearFilters()
   const before = location.hash
-  location.hash = name.toLowerCase()
+  location.hash = name
   if (before === location.hash) render()
   window.scrollTo(0, 0)
 }

@@ -108,7 +108,7 @@ function contractLine(c) {
             : '') +
       (c.variable ? ' · variabel' : '') +
       '</small>' +
-      confidence(c, app.page === 'Prüfen') +
+      confidence(c, app.page === 'review') +
       status +
       (c.next && c.increase
         ? '<small class="increase">↗ Um ' +
@@ -416,7 +416,7 @@ function reviewRow(pending, duplicates, parallelCount) {
   const warnings = duplicates + app.missing.length
   if (!pending.length && !warnings && !parallelCount) return ''
   return summaryRow(
-    'Prüfen',
+    'review',
     'shield',
     warnings
       ? warnings + (warnings === 1 ? ' Hinweis prüfen' : ' Hinweise prüfen')
@@ -441,7 +441,7 @@ function calendarRow() {
     .map((c) => c.date)
   if (!upcoming.length && !app.active.some((c) => c.next)) return ''
   return summaryRow(
-    'Kalender',
+    'calendar',
     'calendar',
     'Vertragskalender',
     !upcoming.length
@@ -510,12 +510,12 @@ export function contractPanel() {
     ...app.suggestions.filter((c) => !c.possibleOwner),
     ...automatic,
   ]
-  if (app.page === 'Prüfen')
+  if (app.page === 'review')
     return reviewPage(
       automatic,
       !pending.length && !duplicates && !app.missing.length && !parallelCount,
     )
-  if (app.page === 'Kalender') return calendarPage()
+  if (app.page === 'calendar') return calendarPage()
   const costs = app.active
     .filter((c) => c.next && c.amount < 0)
     .reduce((v, c) => v - c.amount / c.interval, 0)
@@ -530,7 +530,7 @@ export function contractPanel() {
     '<section class="compact">' +
     reviewRow(pending, duplicates, parallelCount) +
     summaryRow(
-      'Analysen',
+      'analysis',
       'repeat',
       'Ausgaben für Verträge',
       'Durchschnitt pro Monat',

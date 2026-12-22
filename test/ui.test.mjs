@@ -233,16 +233,31 @@ test(
     const { page, click, pointer, keys, open, errors } = session
     const mainDialog = 'dialog:not(.catPicker)'
 
+    await t.test('addresses from older versions lead to the English ones', async () => {
+      for (const [former, id] of [
+        ['%C3%BCbersicht', 'overview'],
+        ['buchungen', 'transactions'],
+        ['vertraege', 'contracts'],
+        ['pr%C3%BCfen', 'review'],
+      ]) {
+        await open(former)
+        const state = await page(
+          'const { app } = await import("/ui/state.mjs"); return { page: app.page, hash: location.hash }',
+        )
+        assert.deepEqual(state, { page: id, hash: '#' + id })
+      }
+    })
+
     await t.test('every page renders', async () => {
       for (const name of [
-        'übersicht',
-        'buchungen',
-        'verträge',
-        'analysen',
-        'statistik',
-        'prognose',
-        'konten',
-        'kalender',
+        'overview',
+        'transactions',
+        'contracts',
+        'analysis',
+        'statistics',
+        'forecast',
+        'accounts',
+        'calendar',
       ]) {
         await open(encodeURI(name))
         const state = await page(
@@ -258,7 +273,7 @@ test(
     })
 
     await t.test('a transaction dialog opens and closes on a backdrop click', async () => {
-      await open('buchungen')
+      await open('transactions')
       await click('main [data-act^="edit-"]')
       assert.equal(
         await page('return document.querySelector(' + JSON.stringify(mainDialog) + ').open'),
@@ -287,7 +302,7 @@ test(
     })
 
     await t.test('the contract dialog removes and adds bookings on save', async () => {
-      await open('vertraege')
+      await open('contracts')
       const result = await page(`
         const { app } = await import('/ui/state.mjs')
         const { planForm } = await import('/ui/contracts.mjs')
@@ -330,7 +345,7 @@ test(
     })
 
     await t.test('a transfer and its counter booking change together', async () => {
-      await open('buchungen')
+      await open('transactions')
       const result = await page(`
         const { app } = await import('/ui/state.mjs')
         const { edit } = await import('/ui/transactions.mjs')
@@ -359,7 +374,7 @@ test(
     })
 
     await t.test('the category picker searches, selects and saves', async () => {
-      await open('buchungen')
+      await open('transactions')
       const index = await page(
         'const button = document.querySelector("main [data-act^=edit-]");' +
           'return Number(button.dataset.act.slice(5))',
@@ -401,7 +416,7 @@ test(
     await t.test(
       'Pending card details distinguish the purchase from the projected posting',
       async () => {
-        await open('buchungen')
+        await open('transactions')
         const facts = await page(`
         const { app } = await import('/ui/state.mjs')
         const { pendingDialog } = await import('/ui/transactions.mjs')
@@ -419,7 +434,7 @@ test(
     await t.test(
       'the transaction dialog shows a short purpose, folds rare fields and keeps the monthly scale',
       async () => {
-        await open('buchungen')
+        await open('transactions')
         const result = await page(`
         const { app } = await import('/ui/state.mjs')
         const { edit } = await import('/ui/transactions.mjs')
@@ -451,7 +466,7 @@ test(
     await t.test(
       'bank summary uses the successful update even after a failed attempt',
       async () => {
-        await open('konten')
+        await open('accounts')
         const summary = await page(`
         const { app } = await import('/ui/state.mjs')
         const { accountsPage } = await import('/ui/accounts.mjs')
@@ -468,7 +483,7 @@ test(
     await t.test(
       'bank details separate diagnostics and allow excluding only missing accounts',
       async () => {
-        await open('konten')
+        await open('accounts')
         const result = await page(`
         const { app } = await import('/ui/state.mjs')
         const { render } = await import('/ui/render.mjs')
@@ -502,7 +517,7 @@ test(
     )
 
     await t.test('partial accounts show separate dates and no invented zero balance', async () => {
-      await open('konten')
+      await open('accounts')
       const result = await page(`
         const { app }=await import('/ui/state.mjs')
         const { render }=await import('/ui/render.mjs')
@@ -521,7 +536,7 @@ test(
     })
 
     await t.test('Review a parallel subscription and filter bank notices', async () => {
-      await open('buchungen')
+      await open('transactions')
       await page(`
         const { app }=await import('/ui/state.mjs')
         const { render }=await import('/ui/render.mjs')
@@ -669,7 +684,7 @@ test(
       }
     })
     await t.test('markup in bank and user text is shown as text everywhere', async () => {
-      await open('übersicht')
+      await open('overview')
       // Bank names, purposes, notes, account and category names are all foreign text.
       await page(`
         const evil = '"><img src=x onerror="window.injected=(window.injected||0)+1"><svg onload="window.injected=1">'
@@ -693,25 +708,25 @@ test(
           'return !window.injected && !document.querySelector(\'img[src="x"], svg[onload], [onerror]\')',
         )
       for (const name of [
-        'übersicht',
-        'buchungen',
-        'verträge',
-        'analysen',
-        'statistik',
-        'prognose',
-        'konten',
-        'kalender',
+        'overview',
+        'transactions',
+        'contracts',
+        'analysis',
+        'statistics',
+        'forecast',
+        'accounts',
+        'calendar',
       ]) {
         await open(encodeURI(name))
         assert.equal(await clean(), true, name)
       }
-      await open('buchungen')
+      await open('transactions')
       await click('main [data-act^="edit-"]')
       assert.equal(await clean(), true, 'transaction dialog')
       await click('.txCategory .catPick button')
       assert.equal(await clean(), true, 'category picker')
       await page('for (const d of document.querySelectorAll("dialog")) d.close()')
-      await open('verträge')
+      await open('contracts')
       const contract = await page(
         'return [...document.querySelectorAll("main [data-act^=plan-]")]' +
           '.find((b) => b.innerText.includes("<img"))?.dataset.act',
