@@ -41,4 +41,5 @@ export {
   monthlyGroups,
   expectedIncome,
   statementGroups,
+  freeShare,
 } from './forecast.mjs'

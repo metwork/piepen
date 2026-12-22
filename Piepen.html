@@ -5085,6 +5085,11 @@ function statementGroups(s, active, posted, expected, excluded) {
   groups[4].expected.push(...excluded);
   return groups;
 }
+function freeShare(s, active, v) {
+  const other = statementGroups(s, active, v.booked, v.expected, v.excluded)[3];
+  const room = v.free - sum(other.booked) - sum(other.pending) - sum(other.expected);
+  return room > 0 ? Math.min(1, Math.max(0, v.free / room)) : 0;
+}
 
 // web/ui/state.mjs
 function localDay() {
@@ -8673,9 +8678,8 @@ function summary(expanded = false) {
   const until = app.data.availableUntil === "month" ? "Monatsende" : "Gehalt";
   const title = "Verfügbar bis " + (until === "Gehalt" ? "zum Gehalt" : "Monatsende");
   const missing = "Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.";
-  const totalIncome = v ? v.income + v.incoming : 0;
   const remaining = !v ? "Zeitraum wählen" : !v.days ? "Gehalt ausstehend" : v.days + " " + (v.days === 1 ? "Tag" : "Tage");
-  const content = '<span class="flex"><b>' + title + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden || !totalIncome ? 0 : Math.max(0, v.free / totalIncome * 100)) + '%"></i></span>' : "<small>" + missing + "</small>");
+  const content = '<span class="flex"><b>' + title + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v)) + '%"></i></span>' : "<small>" + missing + "</small>");
   if (!expanded) return btn("goto-Statistik", content, "summaryCard");
   return "<section><h2>" + title + "</h2><p>" + missing + "</p>" + btn("settings", "Zeitraum ändern", "link") + "</section>";
 }

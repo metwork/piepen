@@ -2,6 +2,7 @@ import { budgetDate } from '../../shared/purchases.mjs'
 import {
   accuracy,
   available,
+  freeShare,
   coverage,
   day,
   scheduledPayments,
@@ -422,7 +423,6 @@ function summary(expanded = false) {
   const title = 'Verfügbar bis ' + (until === 'Gehalt' ? 'zum Gehalt' : 'Monatsende')
   const missing =
     'Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.'
-  const totalIncome = v ? v.income + v.incoming : 0
   const remaining = !v
     ? 'Zeitraum wählen'
     : !v.days
@@ -442,7 +442,7 @@ function summary(expanded = false) {
       ? '<span class="meter' +
         (!app.hidden && v.free < 0 ? ' deficit' : '') +
         '"><i style="width:' +
-        (app.hidden || !totalIncome ? 0 : Math.max(0, (v.free / totalIncome) * 100)) +
+        (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v)) +
         '%"></i></span>'
       : '<small>' + missing + '</small>')
   if (!expanded) return btn('goto-Statistik', content, 'summaryCard')

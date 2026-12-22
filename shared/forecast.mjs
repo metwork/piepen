@@ -533,3 +533,10 @@ export function statementGroups(s, active, posted, expected, excluded) {
   groups[4].expected.push(...excluded)
   return groups
 }
+// How much of the money for everyday spending is still left, from 0 to 1. That money is
+// the income minus contracts and savings; other spending in the period uses it up.
+export function freeShare(s, active, v) {
+  const other = statementGroups(s, active, v.booked, v.expected, v.excluded)[3]
+  const room = v.free - sum(other.booked) - sum(other.pending) - sum(other.expected)
+  return room > 0 ? Math.min(1, Math.max(0, v.free / room)) : 0
+}

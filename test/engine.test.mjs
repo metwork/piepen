@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  freeShare,
   dayGroups,
   payments,
   setPaymentExcluded,
@@ -837,4 +838,24 @@ test('The grouping cache lasts one pass and hands out separate lists', async () 
   s.rows.push({ account: 'a', name: 'Netflix', amount: -1299, date: month(today, -3, 5) })
   prepare(s)
   assert.equal([...contractGroups(s, today).values()][0].length, 4)
+})
+
+test('The available bar shows the share of everyday spending money that is left', () => {
+  const s = prepare({
+    accounts: [{ id: 'a', name: 'Giro', balance: 0 }],
+    tags: {},
+    cycles: {},
+    rows: [
+      { account: 'a', date: '2026-12-01', name: 'Arbeitgeber', amount: 300000 },
+      { account: 'a', date: '2026-12-02', name: 'Vermieter', amount: -120000 },
+      { account: 'a', date: '2026-12-03', name: 'Depot', cat: 'Sparen', amount: -40000 },
+      { account: 'a', date: '2026-12-05', name: 'Café', amount: -84000 },
+    ],
+  })
+  const [, rent, saving, coffee] = s.rows
+  const v = { free: 56000, booked: s.rows, expected: [], excluded: [] }
+  // 560 € are left of the 1,400 € after contracts and savings.
+  assert.equal(Math.round(100 * freeShare(s, [{ rows: [rent] }], v)), 40)
+  assert.ok(saving && coffee)
+  assert.equal(freeShare(s, [], { ...v, free: -5000 }), 0)
 })
