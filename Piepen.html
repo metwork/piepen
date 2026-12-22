@@ -4018,12 +4018,8 @@ function isTopUp(r) {
     text
   ) || /\b(?:reload|recharge|add funds|load)\b.{0,30}\b(?:wallet|prepaid|balance)\b/.test(text);
 }
-function groupRows(s, today) {
-  const buckets = /* @__PURE__ */ new Map(), groups = /* @__PURE__ */ new Map();
-  const add = (id, r) => {
-    if (!groups.has(id)) groups.set(id, []);
-    if (r) groups.get(id).push(r);
-  };
+function partnerBuckets(s, today, add) {
+  const buckets = /* @__PURE__ */ new Map();
   const bucket = (r) => {
     const id = cycleKey({ ...r, name: partnerName(r, s) });
     if (!buckets.has(id)) buckets.set(id, { rows: [], manual: [] });
@@ -4043,25 +4039,65 @@ function groupRows(s, today) {
     }
     bucket(r).rows.push(r);
   }
-  for (const [canonical, { rows: rows2, manual }] of buckets) {
-    let rest = [];
-    for (const r of rows2) {
-      let match, best = Infinity;
-      for (const [id, p] of manual) {
-        const dom = +p.start.slice(-2);
-        const delta = Math.min(
-          ...[-1, 0, 1].map((n) => Math.abs(distance(month(r.date, n, dom), r.date)))
-        );
-        const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount;
-        const cost = delta + Math.min(diff * 20, 15);
-        if (cost < best && (diff < 0.16 || delta <= 4 && diff <= 0.5)) {
-          match = id;
-          best = cost;
-        }
+  return buckets;
+}
+function assignManual(rows2, manual, add) {
+  const rest = [];
+  for (const r of rows2) {
+    let match, best = Infinity;
+    for (const [id, p] of manual) {
+      const dom = +p.start.slice(-2);
+      const delta = Math.min(
+        ...[-1, 0, 1].map((n) => Math.abs(distance(month(r.date, n, dom), r.date)))
+      );
+      const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount;
+      const cost = delta + Math.min(diff * 20, 15);
+      if (cost < best && (diff < 0.16 || delta <= 4 && diff <= 0.5)) {
+        match = id;
+        best = cost;
       }
-      if (match) add(match, r);
-      else rest.push(r);
     }
+    if (match) add(match, r);
+    else rest.push(r);
+  }
+  return rest;
+}
+function recurringTracks(rest, canonical, s, generic) {
+  const cat = category(rest[0], s);
+  const canSplit = rest[0].amount > 0 || !everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat);
+  const tracks = canSplit && rest.length >= 3 && rest.slice().sort((a, b) => a.date.localeCompare(b.date)).some((r, i, sorted) => i && distance(r.date, sorted[i - 1].date) < 19) ? trackRows(rest) : [];
+  const recurring = tracks.filter(
+    (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount)
+  );
+  const split = recurring.length >= 2 && (rest[0].amount > 0 || recurring.length <= 6 && recurring.some(
+    (t) => t.length >= 3 || purpose(t[0]) || t[0].amount !== recurring[0][0].amount || canonical !== cycleKey(t[0])
+  )) || recurring.length && (rest[0].amount > 0 || generic);
+  return { recurring, split };
+}
+function savedContractIds(s) {
+  return /* @__PURE__ */ new Set([
+    ...Object.keys(s.cycles),
+    ...Object.keys(s.mergedContracts || {}),
+    ...Object.values(s.mergedContracts || {}),
+    ...(s.separateContracts || []).flat(),
+    ...Object.keys(s.plans || {}),
+    ...(s.excludedPayments || []).flatMap((value) => {
+      try {
+        return [JSON.parse(value)[0]];
+      } catch {
+        return [];
+      }
+    })
+  ]);
+}
+function groupRows(s, today) {
+  const groups = /* @__PURE__ */ new Map();
+  const add = (id, r) => {
+    if (!groups.has(id)) groups.set(id, []);
+    if (r) groups.get(id).push(r);
+  };
+  for (const [canonical, { rows: rows2, manual }] of partnerBuckets(s, today, add)) {
+    let rest = assignManual(rows2, manual, add);
     if (!rest.length) continue;
     const keys = [...new Set(rest.map(cycleKey))];
     const pinned = [.../* @__PURE__ */ new Set([...keys, canonical])].filter(
@@ -4079,34 +4115,13 @@ function groupRows(s, today) {
       if (payments2.length !== rest.length) rest = payments2;
     }
     const generic = /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0]);
-    const cat = category(rest[0], s);
-    const canSplit = rest[0].amount > 0 || !everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat);
-    const tracks = canSplit && rest.length >= 3 && rest.slice().sort((a, b) => a.date.localeCompare(b.date)).some((r, i, sorted) => i && distance(r.date, sorted[i - 1].date) < 19) ? trackRows(rest) : [];
-    const recurring = tracks.filter(
-      (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount)
-    );
-    const split = recurring.length >= 2 && (rest[0].amount > 0 || recurring.length <= 6 && recurring.some(
-      (t) => t.length >= 3 || purpose(t[0]) || t[0].amount !== recurring[0][0].amount || canonical !== cycleKey(t[0])
-    )) || recurring.length && (rest[0].amount > 0 || generic);
+    const { recurring, split } = recurringTracks(rest, canonical, s, generic);
     if (generic && !pinned.length && !manual.length) continue;
     if (!split && !manual.length) {
       for (const r of rest) add(base, r);
       continue;
     }
-    const savedIds = /* @__PURE__ */ new Set([
-      ...Object.keys(s.cycles),
-      ...Object.keys(s.mergedContracts || {}),
-      ...Object.values(s.mergedContracts || {}),
-      ...(s.separateContracts || []).flat(),
-      ...Object.keys(s.plans || {}),
-      ...(s.excludedPayments || []).flatMap((value) => {
-        try {
-          return [JSON.parse(value)[0]];
-        } catch {
-          return [];
-        }
-      })
-    ]);
+    const savedIds = savedContractIds(s);
     const used = /* @__PURE__ */ new Set();
     const candidates = split ? recurring : [rest.slice().sort((a, b) => a.date.localeCompare(b.date))];
     if (pinned.length && s.plans?.[base]?.amount)
@@ -4262,6 +4277,104 @@ function salaryEstimate(rows2) {
   if (count >= 3 && count >= values.length / 3) return mode;
   return values.length >= 5 ? values.sort((a, b) => a - b)[Math.floor(values.length / 2)] : values[0];
 }
+function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
+  const [last, prev] = rows2;
+  if (!prev || casualPurchase(rows2, s)) return null;
+  const review2 = (reviewReason, interval2) => {
+    if (!plan.end && day(month(last.date, interval2), 5) >= (retainFrom || today))
+      ownerReview?.push({ ...last, id, rows: rows2, interval: interval2, uncertain: true, reviewReason });
+  };
+  const known = subscription(last, s);
+  const pattern = last.amount < 0 && (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s)))) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
+  const { interval } = pattern;
+  if (!interval) return null;
+  const skipped = !!pattern.skipped;
+  if (last.amount < 0 && !skipped && !pattern.moved && erratic(rows2, interval)) {
+    review2("Die Zahlungsabstände schwanken. Möglicherweise zahlst du nur bei Bedarf.", interval);
+    return null;
+  }
+  const stable = pattern.stable || rows2[2] && offset(rows2[2], prev, interval) <= 6;
+  const variable = !closePrice(last, prev);
+  const consistent = stable && closePrice(rows2[2], prev);
+  const plausibleChange = known && !stable && variable && Math.abs(last.amount - prev.amount) <= Math.abs(prev.amount) * 0.35;
+  if (!stable && variable && !plausibleChange) {
+    if (known)
+      review2(
+        "Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Planbetrag.",
+        interval
+      );
+    return null;
+  }
+  if (!consistent && last.amount < 0 && variableSpending.includes(category(last, s)) && !/abo|subscription|deutschlandticket/i.test(last.name + " " + (last.note || "")))
+    return null;
+  return {
+    interval,
+    variable,
+    moved: pattern.moved,
+    skipped,
+    recognition: known ? "Bekannter Abo-Anbieter · " + (variable ? "wechselnde Beträge" : "regelmäßige Zahlungen") : ""
+  };
+}
+function nextPayment(s, id, rows2, plan, rhythm, { today, cutoff, retainFrom, manual }) {
+  const { interval, moved } = rhythm;
+  const last = rows2[0] || plan.source;
+  const dates = rows2.slice(0, 2).map((r) => +r.date.slice(-2));
+  const scheduled = plan.source && validStart(plan.start);
+  const dom = scheduled ? Number(plan.start.slice(-2)) : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) || (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates));
+  const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows2, today, dom);
+  let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom);
+  if (scheduled) {
+    while (nominal <= day(today, 4)) {
+      const following = month(nominal, interval, dom);
+      if (!rows2.some((r) => r.date >= day(nominal, -4) && r.date < day(following, -4))) break;
+      nominal = following;
+    }
+  }
+  const salary = last.amount > 0 && (plan.cat || category(last, s)) === special.salary;
+  const direction = scheduled || plan.dom || rows2.length < 3 || rows2.slice(0, 6).some((r) => bankDay(r.date, 1) !== r.date) ? 0 : salary ? -1 : 1;
+  let next = dueDate(nominal, shift, direction);
+  if (!manual && day(next, 5) < (retainFrom || today)) return null;
+  while (next <= cutoff) {
+    nominal = month(nominal, interval, dom);
+    next = dueDate(nominal, shift, direction);
+  }
+  return { dom, shift, nominal, direction, next };
+}
+function describeContract(s, id, rows2, plan, rhythm, timing, history2) {
+  const last = rows2[0] || plan.source;
+  const prev = rows2[1];
+  const { interval, variable, moved, skipped, recognition } = rhythm;
+  const cat = plan.cat || category(last, s);
+  const salary = last.amount > 0 && cat === special.salary;
+  const planned = Number.isSafeInteger(plan.amount) && plan.amount > 0 ? Math.sign(last.amount) * plan.amount : salary && rows2.length ? salaryEstimate(rows2) : last.amount;
+  return {
+    ...last,
+    name: plan.title || plan.source?.name || (["Kontoführung", "Apple Services"].includes(partnerName(last, s)) ? partnerName(last, s) : last.name),
+    cat,
+    direction: timing.direction,
+    reason: plan.amount ? "Manueller Planbetrag" : salary ? planned !== last.amount ? "Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung" : "Letztes Gehalt · Schätzung" : "Letzte Zahlung",
+    skipped,
+    recognition: [
+      recognition,
+      moved && "Abbuchungstag verschoben",
+      rows2.some((r) => r.account !== last.account) && "Konto gewechselt"
+    ].filter(Boolean).join(" · "),
+    uncertainty: !plan.amount && (variable || rows2.length < 3 || salary && rows2.some((r) => r.amount !== planned)),
+    amount: planned,
+    foreign: rows2.slice(0, 2).some((r) => /\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note || "")),
+    variable: variable || rows2.slice(1, 4).some((r) => r.amount !== last.amount),
+    increase: prev && last.amount < prev.amount && last.amount < 0 ? prev.amount - last.amount : 0,
+    id,
+    rows: history2 ? [...rows2, ...history2] : rows2,
+    next: timing.next,
+    end: timing.end,
+    nominal: timing.nominal,
+    shift: timing.shift,
+    interval,
+    dom: timing.dom,
+    manual: !!s.cycles[id]
+  };
+}
 function contracts(s, today, {
   includeEnded = false,
   includeToday = false,
@@ -4270,6 +4383,7 @@ function contracts(s, today, {
   rejectedRows = null
 } = {}) {
   const cutoff = retainFrom ? day(retainFrom, -1) : includeToday ? day(today, -1) : today;
+  const context = { today, cutoff, retainFrom, ownerReview };
   const ownerMatch = s.ownerMatch || ownerEvidence(s).matches;
   const groups = contractGroups(s, today);
   const list = [];
@@ -4283,116 +4397,35 @@ function contracts(s, today, {
   for (const [id, rows2] of groups) {
     rows2.sort((a, b) => b.date.localeCompare(a.date));
     const plan = s.plans?.[id] || {};
-    const source = plan.source;
-    const [last = source, prev] = rows2;
+    const last = rows2[0] || plan.source;
     const manual = s.cycles[id];
     if (manual === 0) {
       if (rejectedRows) for (const row of rows2) rejectedRows.add(row);
       continue;
     }
-    let interval = intervals.includes(manual) ? manual : 0, variable = false, moved = false, skipped = false, recognition = "";
-    if (!interval) {
-      if (!prev || casualPurchase(rows2, s)) continue;
-      const known = subscription(last, s);
-      const pattern = last.amount < 0 && (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s)))) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
-      interval = pattern.interval;
-      if (!interval) continue;
-      skipped = !!pattern.skipped;
-      if (last.amount < 0 && !skipped && !pattern.moved && erratic(rows2, interval)) {
-        if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
-          ownerReview?.push({
-            ...last,
-            id,
-            rows: rows2,
-            interval,
-            uncertain: true,
-            reviewReason: "Die Zahlungsabstände schwanken. Möglicherweise zahlst du nur bei Bedarf."
-          });
-        continue;
-      }
-      moved = pattern.moved;
-      const stable = pattern.stable || rows2[2] && offset(rows2[2], prev, interval) <= 6;
-      variable = !closePrice(last, prev);
-      const consistent = stable && closePrice(rows2[2], prev);
-      const plausibleChange = known && !stable && variable && Math.abs(last.amount - prev.amount) <= Math.abs(prev.amount) * 0.35;
-      if (!stable && variable && !plausibleChange) {
-        if (known && !plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
-          ownerReview?.push({
-            ...last,
-            id,
-            rows: rows2,
-            interval,
-            uncertain: true,
-            reviewReason: "Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Planbetrag."
-          });
-        continue;
-      }
-      if (known)
-        recognition = "Bekannter Abo-Anbieter · " + (variable ? "wechselnde Beträge" : "regelmäßige Zahlungen");
-      if (!consistent && last.amount < 0 && variableSpending.includes(category(last, s)) && !/abo|subscription|deutschlandticket/i.test(last.name + " " + (last.note || "")))
-        continue;
-    }
-    const dates = rows2.slice(0, 2).map((r) => +r.date.slice(-2));
-    const scheduled = source && validStart(plan.start);
-    if (!last || !scheduled && !rows2.length) continue;
-    const dom = scheduled ? Number(plan.start.slice(-2)) : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) || (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates));
-    const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows2, today, dom);
-    let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom);
-    if (scheduled) {
-      while (nominal <= day(today, 4)) {
-        const following = month(nominal, interval, dom);
-        if (!rows2.some((r) => r.date >= day(nominal, -4) && r.date < day(following, -4))) break;
-        nominal = following;
-      }
-    }
-    const cat = plan.cat || category(last, s);
-    const salary = last.amount > 0 && cat === special.salary;
-    const direction = scheduled || plan.dom || rows2.length < 3 || rows2.slice(0, 6).some((r) => bankDay(r.date, 1) !== r.date) ? 0 : salary ? -1 : 1;
-    let next = dueDate(nominal, shift, direction);
-    if (!manual && day(next, 5) < (retainFrom || today)) continue;
-    while (next <= cutoff) {
-      nominal = month(nominal, interval, dom);
-      next = dueDate(nominal, shift, direction);
-    }
-    const end = validStart(plan.end) ? plan.end : null;
-    if (end && (next > end || retainFrom && end < today)) {
+    const rhythm = intervals.includes(manual) ? { interval: manual, variable: false, moved: false, skipped: false, recognition: "" } : detectRhythm(rows2, s, plan, id, context);
+    if (!rhythm) continue;
+    if (!last || !(plan.source && validStart(plan.start)) && !rows2.length) continue;
+    const timing = nextPayment(s, id, rows2, plan, rhythm, { ...context, manual });
+    if (!timing) continue;
+    timing.end = validStart(plan.end) ? plan.end : null;
+    if (timing.end && (timing.next > timing.end || retainFrom && timing.end < today)) {
       if (!includeEnded) continue;
-      next = null;
+      timing.next = null;
     }
-    const increase = prev && last.amount < prev.amount && last.amount < 0 ? prev.amount - last.amount : 0;
-    const foreign = rows2.slice(0, 2).some((r) => /\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note || ""));
-    const planned = Number.isSafeInteger(plan.amount) && plan.amount > 0 ? Math.sign(last.amount) * plan.amount : salary && rows2.length ? salaryEstimate(rows2) : last.amount;
-    if (!manual && !source && !last.contractId && ownerMatch(last)) {
-      ownerReview?.push({ ...last, id, rows: rows2, interval, dom, uncertain: true, possibleOwner: true });
+    if (!manual && !plan.source && !last.contractId && ownerMatch(last)) {
+      ownerReview?.push({
+        ...last,
+        id,
+        rows: rows2,
+        interval: rhythm.interval,
+        dom: timing.dom,
+        uncertain: true,
+        possibleOwner: true
+      });
       continue;
     }
-    list.push({
-      ...last,
-      name: plan.title || source?.name || (["Kontoführung", "Apple Services"].includes(partnerName(last, s)) ? partnerName(last, s) : last.name),
-      cat,
-      direction,
-      reason: plan.amount ? "Manueller Planbetrag" : salary ? planned !== last.amount ? "Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung" : "Letztes Gehalt · Schätzung" : "Letzte Zahlung",
-      skipped,
-      recognition: [
-        recognition,
-        moved && "Abbuchungstag verschoben",
-        rows2.some((r) => r.account !== last.account) && "Konto gewechselt"
-      ].filter(Boolean).join(" · "),
-      uncertainty: !plan.amount && (variable || rows2.length < 3 || salary && rows2.some((r) => r.amount !== planned)),
-      amount: planned,
-      foreign,
-      variable: variable || rows2.slice(1, 4).some((r) => r.amount !== last.amount),
-      increase,
-      id,
-      rows: history2.has(id) ? [...rows2, ...history2.get(id)] : rows2,
-      next,
-      end,
-      nominal,
-      shift,
-      interval,
-      dom,
-      manual: !!manual
-    });
+    list.push(describeContract(s, id, rows2, plan, rhythm, timing, history2.get(id)));
   }
   return list.sort((a, b) => (a.next || "9999").localeCompare(b.next || "9999"));
 }
@@ -7858,61 +7891,48 @@ function compareDialog(index2) {
     $('[data-act="backCompare"]').onclick = () => compareDialog(index2);
   };
 }
-function contractPanel() {
-  app.contractPairs = duplicateContracts(app.data, app.active);
-  app.missing = missingDebits(app.data, app.today);
-  const duplicates = app.contractPairs.filter((pair) => !distinctBillingDays(...pair)).length;
-  const parallelCount = app.contractPairs.length - duplicates;
-  const warnings = duplicates + app.missing.length;
-  app.suggestions = irregular(app.data, app.today, app.active);
-  const automatic = app.active.filter((c) => !c.manual);
-  const pending = [
-    ...app.suggestions.filter((c) => c.possibleOwner),
-    ...app.suggestions.filter((c) => !c.possibleOwner),
-    ...automatic
-  ];
-  if (app.page === "Prüfen")
-    return alerts() + "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (app.suggestions.length ? "<h3>Vorschläge · noch nicht eingeplant</h3>" + app.suggestions.map(reviewSuggestion).join("") : "") + (automatic.length ? "<h3>Automatisch erkannt · bereits berücksichtigt</h3>" + automatic.map(contractLine).join("") : "") + (!pending.length && !warnings && !parallelCount ? "<p>Alle Verträge geprüft.</p>" : "") + "</section>";
-  if (app.page === "Kalender") {
-    const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active);
-    const days = /* @__PURE__ */ new Map();
-    for (const item of schedule) {
-      if (!days.has(item.date)) days.set(item.date, []);
-      days.get(item.date).push(item);
-    }
-    return "<section><h2>Offene Termine und nächste 90 Tage</h2>" + ([...days].map(
-      ([due, items2]) => "<h3>" + date(due, { weekday: "long", day: "numeric", month: "long" }) + "</h3>" + paymentRows(items2, false)
-    ).join("") || "<p>Keine Termine.</p>") + "</section>";
+function reviewPage(automatic, done) {
+  return alerts() + "<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>" + (app.suggestions.length ? "<h3>Vorschläge · noch nicht eingeplant</h3>" + app.suggestions.map(reviewSuggestion).join("") : "") + (automatic.length ? "<h3>Automatisch erkannt · bereits berücksichtigt</h3>" + automatic.map(contractLine).join("") : "") + (done ? "<p>Alle Verträge geprüft.</p>" : "") + "</section>";
+}
+function calendarPage() {
+  const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active);
+  const days = /* @__PURE__ */ new Map();
+  for (const item of schedule) {
+    if (!days.has(item.date)) days.set(item.date, []);
+    days.get(item.date).push(item);
   }
-  const costs = app.active.filter((c) => c.next && c.amount < 0).reduce((v, c) => v - c.amount / c.interval, 0);
-  const summaryRow = (target, symbol, title, hint, value = "") => btn(
-    "goto-" + target,
-    '<span class="badge">' + icon(symbol) + "</span><span>" + title + "<small>" + hint + "</small></span>" + value + icon("right"),
-    "row"
-  );
-  const review2 = pending.length || warnings || parallelCount ? summaryRow(
+  return "<section><h2>Offene Termine und nächste 90 Tage</h2>" + ([...days].map(
+    ([due, items]) => "<h3>" + date(due, { weekday: "long", day: "numeric", month: "long" }) + "</h3>" + paymentRows(items, false)
+  ).join("") || "<p>Keine Termine.</p>") + "</section>";
+}
+var summaryRow = (target, symbol, title, hint, value = "") => btn(
+  "goto-" + target,
+  '<span class="badge">' + icon(symbol) + "</span><span>" + title + "<small>" + hint + "</small></span>" + value + icon("right"),
+  "row"
+);
+function reviewRow(pending, duplicates, parallelCount) {
+  const warnings = duplicates + app.missing.length;
+  if (!pending.length && !warnings && !parallelCount) return "";
+  return summaryRow(
     "Prüfen",
     "shield",
     warnings ? warnings + (warnings === 1 ? " Hinweis prüfen" : " Hinweise prüfen") : parallelCount ? "Parallele Abos prüfen" : pending.length + (pending.length === 1 ? " Vertrag" : " Verträge") + " zu prüfen",
-    warnings ? [
-      duplicates && "Mögliche Doppelverträge",
-      app.missing.length && "Ausbleibende Abbuchungen"
-    ].filter(Boolean).join(" · ") : parallelCount ? "Namen und Kategorien zuordnen" : pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
-  ) : "";
+    warnings ? [duplicates && "Mögliche Doppelverträge", app.missing.length && "Ausbleibende Abbuchungen"].filter(Boolean).join(" · ") : parallelCount ? "Namen und Kategorien zuordnen" : pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
+  );
+}
+function calendarRow() {
   const upcoming2 = scheduledPayments(app.data, app.today, day(app.today, 90), app.active).filter((c) => !c.excluded).map((c) => c.date);
-  const calendar = upcoming2.length || app.active.some((c) => c.next) ? summaryRow(
+  if (!upcoming2.length && !app.active.some((c) => c.next)) return "";
+  return summaryRow(
     "Kalender",
     "calendar",
     "Vertragskalender",
     !upcoming2.length ? "Nächste 90 Tage" : (upcoming2[0] < app.today ? "Überfällig seit " : "Nächster Termin am ") + date(upcoming2[0])
-  ) : "";
-  const shown = app.active.filter(
-    (c) => app.contractFilter === "all" || (app.contractFilter === "cancelled" ? c.end : app.contractFilter === "confirmed" ? c.manual : app.contractFilter === "increase" ? c.next && c.increase : !c.manual)
   );
-  const items = shown.filter((c) => c.next);
-  const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end));
-  const archive = archived.length ? '<h2 class="subhead">Keine weiteren Zahlungen</h2><section>' + archived.map(contractLine).join("") + "</section>" : "";
-  const groups = [-1, 0, 1].map((sign) => {
+}
+var matchesFilter = (c) => app.contractFilter === "all" || (app.contractFilter === "cancelled" ? c.end : app.contractFilter === "confirmed" ? c.manual : app.contractFilter === "increase" ? c.next && c.increase : !c.manual);
+function contractList(items) {
+  return [-1, 0, 1].map((sign) => {
     const list = items.filter(
       (c) => (c.amount < 0 && c.cat === special.savings ? 0 : Math.sign(c.amount)) === sign
     );
@@ -7927,17 +7947,40 @@ function contractPanel() {
       return part.length ? group(t, part) : "";
     }).join("") : group("Verträge", list));
   }).join("");
-  return '<section class="compact">' + review2 + summaryRow(
+}
+function contractPanel() {
+  app.contractPairs = duplicateContracts(app.data, app.active);
+  app.missing = missingDebits(app.data, app.today);
+  const duplicates = app.contractPairs.filter((pair) => !distinctBillingDays(...pair)).length;
+  const parallelCount = app.contractPairs.length - duplicates;
+  app.suggestions = irregular(app.data, app.today, app.active);
+  const automatic = app.active.filter((c) => !c.manual);
+  const pending = [
+    ...app.suggestions.filter((c) => c.possibleOwner),
+    ...app.suggestions.filter((c) => !c.possibleOwner),
+    ...automatic
+  ];
+  if (app.page === "Prüfen")
+    return reviewPage(
+      automatic,
+      !pending.length && !duplicates && !app.missing.length && !parallelCount
+    );
+  if (app.page === "Kalender") return calendarPage();
+  const costs = app.active.filter((c) => c.next && c.amount < 0).reduce((v, c) => v - c.amount / c.interval, 0);
+  const shown = app.active.filter(matchesFilter);
+  const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end));
+  const archive = archived.length ? '<h2 class="subhead">Keine weiteren Zahlungen</h2><section>' + archived.map(contractLine).join("") + "</section>" : "";
+  return '<section class="compact">' + reviewRow(pending, duplicates, parallelCount) + summaryRow(
     "Analysen",
     "repeat",
     "Ausgaben für Verträge",
     "Durchschnitt pro Monat",
     "<b>" + fmt(Math.round(costs)) + "</b>"
-  ) + calendar + '</section><div class="flex search sort">' + pick(
+  ) + calendarRow() + '</section><div class="flex search sort">' + pick(
     "contractOrder",
     { interval: "Nach Turnus", date: "Nach Termin", name: "Nach Name", amount: "Nach Betrag" },
     app.contractOrder
-  ) + pick("contractFilter", contractFilters, app.contractFilter) + "</div>" + (groups + archive || "<section>Keine passenden Verträge.</section>");
+  ) + pick("contractFilter", contractFilters, app.contractFilter) + "</div>" + (contractList(shown.filter((c) => c.next)) + archive || "<section>Keine passenden Verträge.</section>");
 }
 function contractCategory(cat, payment, id = "planCat") {
   const detected = payment && category(payment, app.data);
@@ -8188,38 +8231,50 @@ function merchantHistory(r) {
   const bars = first < 0 || app.hidden ? "" : spendingChart(data, first);
   return '<div class="merchantTrend"><b>' + esc(name) + "</b>" + bars + btn("merchantHistory", "Alle Buchungen anzeigen (" + matches.length + ")", "link") + "</div>";
 }
-function edit(i) {
-  const r = app.data.rows[i];
-  if (!r) return;
-  const c = app.active.find((x) => x.rows.includes(r)), k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) });
-  const choices = app.active.filter(
-    (x) => x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next
-  );
+function contractChoices(r, c) {
   const assignments = {
     "": "Automatisch" + (c && !r.contractId ? " · " + shopTitle(c) : ""),
     none: "Nicht zuordnen"
   };
-  for (const x of choices)
-    assignments[x.id] = shopTitle(x) + " · " + fmt(x.amount) + " · " + date(x.next);
+  for (const x of app.active)
+    if (x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next)
+      assignments[x.id] = shopTitle(x) + " · " + fmt(x.amount) + " · " + date(x.next);
   if (r.contractId && !assignments[r.contractId]) assignments[r.contractId] = "Bisherige Zuordnung";
-  const info = categoryInfo(r, app.data);
-  const automatic = r.cat ? category({ ...r, cat: "" }, app.data) : info.cat;
-  const proposal = info.suggestion || info.cat;
-  const confirm = !r.cat && !r.transfer && app.data.mlEnabled !== false && ![special.other, special.income, special.salary, special.refunds].includes(proposal);
+  return assignments;
+}
+function bookingHeader(r) {
   const title = shopTitle(r);
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand;
-  const header = '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
-  const details = '<details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl></details>";
-  const categoryPanel = '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' + categoryField("cat", r.cat || "", labelText(automatic) + " (automatisch)", {
+  return '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + " · " + esc(account(r.account).name) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
+}
+function bankDetails(r) {
+  return '<details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl><dt>Originalname</dt><dd>" + esc(r.name) + "</dd>" + (r.note ? "<dt>Verwendungszweck</dt><dd>" + esc(r.note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl></details>";
+}
+function categoryProposal(r) {
+  const info = categoryInfo(r, app.data);
+  const proposal = info.suggestion || info.cat;
+  return {
+    automatic: r.cat ? category({ ...r, cat: "" }, app.data) : info.cat,
+    proposal,
+    suggested: !!info.suggestion,
+    confirm: !r.cat && !r.transfer && app.data.mlEnabled !== false && ![special.other, special.income, special.salary, special.refunds].includes(proposal)
+  };
+}
+function categoryPanel(r, { automatic, suggested, confirm }) {
+  return '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' + categoryField("cat", r.cat || "", labelText(automatic) + " (automatisch)", {
     transfer: true,
     auto: automatic
   }) + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm ? btn(
     "acceptCategory",
-    info.suggestion ? "Vorschlag übernehmen" : "Kategorie stimmt",
+    suggested ? "Vorschlag übernehmen" : "Kategorie stimmt",
     "acceptCategory"
   ) : "") + "</div></div>";
-  const toggle = (name, on, text) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + "></label>";
-  const contract = c && app.data.plans[k]?.source ? btn("plan-" + app.active.indexOf(c), icon("Verträge") + "Vertrag bearbeiten") : '<label class="txContract"><span>' + icon("Verträge") + "Turnus</span>" + pick(
+}
+var toggle = (name, on, text) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + "></label>";
+function cycleField(c, k) {
+  if (c && app.data.plans[k]?.source)
+    return btn("plan-" + app.active.indexOf(c), icon("Verträge") + "Vertrag bearbeiten");
+  return '<label class="txContract"><span>' + icon("Verträge") + "Turnus</span>" + pick(
     "cycle",
     {
       "": "Automatisch" + (c && !c.manual ? " · " + periods[c.interval] : ""),
@@ -8228,39 +8283,36 @@ function edit(i) {
     },
     app.data.cycles[k] ?? ""
   ) + "</label>";
-  modal(
-    "Buchung bearbeiten",
-    header + paymentPurpose(r.note) + paymentDates(r) + categoryPanel + '<div class="txOptions">' + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + "<label>Vertrag zuordnen" + pick("assignment", assignments, r.contractId || "") + "</label>" + contract + (!c && isTopUp(r) ? "<small>Guthabenaufladung · kein automatischer Vertrag</small>" : "") + '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>" + merchantHistory(r) + details,
-    (f) => {
-      const item = { ...r };
-      item.memo = f.memo.trim();
-      if (f.assignment) item.contractId = f.assignment;
-      else delete item.contractId;
-      if (f.transfer && !r.transfer) f.cat = special.transfer;
-      if (!f.transfer && f.cat === special.transfer) f.cat = "";
-      item.cat = f.cat;
-      item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
-      if (f.transfer) delete item.contractId;
-      if (f.cat !== (r.cat || "")) {
-        item.noTraining = !f.remember;
-        delete item.ml;
-        if (f.remember && f.cat !== special.transfer && r.cat !== special.transfer)
-          learn(app.data, item, f.cat);
-        if (app.demo && f.remember && f.cat !== special.transfer) {
-          app.data.mlStats ??= {};
-          app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1;
-        }
-      }
-      const id = k;
-      if (f.assignment === (r.contractId || "") && f.cycle !== void 0 && f.cycle !== String(app.data.cycles[id] ?? "") && !app.data.plans[id]?.source) {
-        if (f.cycle === "" || f.cycle === "0") delete app.data.plans[id];
-        if (f.cycle === "") delete app.data.cycles[id];
-        else app.data.cycles[id] = +f.cycle;
-      }
-      app.data.rows[i] = item;
-      save("Buchung gespeichert");
+}
+function saveBooking(i, r, k, f) {
+  const item = { ...r };
+  item.memo = f.memo.trim();
+  if (f.assignment) item.contractId = f.assignment;
+  else delete item.contractId;
+  if (f.transfer && !r.transfer) f.cat = special.transfer;
+  if (!f.transfer && f.cat === special.transfer) f.cat = "";
+  item.cat = f.cat;
+  item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
+  if (f.transfer) delete item.contractId;
+  if (f.cat !== (r.cat || "")) {
+    item.noTraining = !f.remember;
+    delete item.ml;
+    if (f.remember && f.cat !== special.transfer && r.cat !== special.transfer)
+      learn(app.data, item, f.cat);
+    if (app.demo && f.remember && f.cat !== special.transfer) {
+      app.data.mlStats ??= {};
+      app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1;
     }
-  );
+  }
+  if (f.assignment === (r.contractId || "") && f.cycle !== void 0 && f.cycle !== String(app.data.cycles[k] ?? "") && !app.data.plans[k]?.source) {
+    if (f.cycle === "" || f.cycle === "0") delete app.data.plans[k];
+    if (f.cycle === "") delete app.data.cycles[k];
+    else app.data.cycles[k] = +f.cycle;
+  }
+  app.data.rows[i] = item;
+  save("Buchung gespeichert");
+}
+function wireBookingDialog(r, { proposal, confirm }) {
   const transfer = $("input[name=transfer]");
   transfer.onchange = () => {
     if (!transfer.checked && $("#cat").value === special.transfer) $("#cat").value = "";
@@ -8284,6 +8336,19 @@ function edit(i) {
       $("#cat").value = proposal;
       dialog.querySelector("form").requestSubmit();
     };
+}
+function edit(i) {
+  const r = app.data.rows[i];
+  if (!r) return;
+  const c = app.active.find((x) => x.rows.includes(r));
+  const k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) });
+  const proposal = categoryProposal(r);
+  modal(
+    "Buchung bearbeiten",
+    bookingHeader(r) + paymentPurpose(r.note) + paymentDates(r) + categoryPanel(r, proposal) + '<div class="txOptions">' + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + "<label>Vertrag zuordnen" + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + (!c && isTopUp(r) ? "<small>Guthabenaufladung · kein automatischer Vertrag</small>" : "") + '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>" + merchantHistory(r) + bankDetails(r),
+    (f) => saveBooking(i, r, k, f)
+  );
+  wireBookingDialog(r, proposal);
 }
 function pendingAction(r) {
   return "hold-" + pendingRows(app.data, app.today).findIndex(

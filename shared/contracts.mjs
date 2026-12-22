@@ -161,13 +161,9 @@ export function isTopUp(r) {
     /\b(?:reload|recharge|add funds|load)\b.{0,30}\b(?:wallet|prepaid|balance)\b/.test(text)
   )
 }
-function groupRows(s, today) {
-  const buckets = new Map(),
-    groups = new Map()
-  const add = (id, r) => {
-    if (!groups.has(id)) groups.set(id, [])
-    if (r) groups.get(id).push(r)
-  }
+// Payments of one partner, plus the manual schedules whose first payment came from them.
+function partnerBuckets(s, today, add) {
+  const buckets = new Map()
   const bucket = (r) => {
     const id = cycleKey({ ...r, name: partnerName(r, s) })
     if (!buckets.has(id)) buckets.set(id, { rows: [], manual: [] })
@@ -187,26 +183,88 @@ function groupRows(s, today) {
     }
     bucket(r).rows.push(r)
   }
-  for (const [canonical, { rows, manual }] of buckets) {
-    let rest = []
-    for (const r of rows) {
-      let match,
-        best = Infinity
-      for (const [id, p] of manual) {
-        const dom = +p.start.slice(-2)
-        const delta = Math.min(
-          ...[-1, 0, 1].map((n) => Math.abs(distance(month(r.date, n, dom), r.date))),
-        )
-        const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount
-        const cost = delta + Math.min(diff * 20, 15)
-        if (cost < best && (diff < 0.16 || (delta <= 4 && diff <= 0.5))) {
-          match = id
-          best = cost
-        }
+  return buckets
+}
+// Gives each payment to the closest manual schedule by date and amount. Returns the rest.
+function assignManual(rows, manual, add) {
+  const rest = []
+  for (const r of rows) {
+    let match,
+      best = Infinity
+    for (const [id, p] of manual) {
+      const dom = +p.start.slice(-2)
+      const delta = Math.min(
+        ...[-1, 0, 1].map((n) => Math.abs(distance(month(r.date, n, dom), r.date))),
+      )
+      const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount
+      const cost = delta + Math.min(diff * 20, 15)
+      if (cost < best && (diff < 0.16 || (delta <= 4 && diff <= 0.5))) {
+        match = id
+        best = cost
       }
-      if (match) add(match, r)
-      else rest.push(r)
     }
+    if (match) add(match, r)
+    else rest.push(r)
+  }
+  return rest
+}
+// Several contracts with one partner, such as two insurance policies, form separate tracks.
+function recurringTracks(rest, canonical, s, generic) {
+  const cat = category(rest[0], s)
+  const canSplit =
+    rest[0].amount > 0 ||
+    (!everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat))
+  const tracks =
+    canSplit &&
+    rest.length >= 3 &&
+    rest
+      .slice()
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .some((r, i, sorted) => i && distance(r.date, sorted[i - 1].date) < 19)
+      ? trackRows(rest)
+      : []
+  const recurring = tracks.filter(
+    (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount),
+  )
+  const split =
+    (recurring.length >= 2 &&
+      (rest[0].amount > 0 ||
+        (recurring.length <= 6 &&
+          recurring.some(
+            (t) =>
+              t.length >= 3 ||
+              purpose(t[0]) ||
+              t[0].amount !== recurring[0][0].amount ||
+              canonical !== cycleKey(t[0]),
+          )))) ||
+    (recurring.length && (rest[0].amount > 0 || generic))
+  return { recurring, split }
+}
+// Contract identifiers the user's settings refer to. Reusing them keeps those settings.
+function savedContractIds(s) {
+  return new Set([
+    ...Object.keys(s.cycles),
+    ...Object.keys(s.mergedContracts || {}),
+    ...Object.values(s.mergedContracts || {}),
+    ...(s.separateContracts || []).flat(),
+    ...Object.keys(s.plans || {}),
+    ...(s.excludedPayments || []).flatMap((value) => {
+      try {
+        return [JSON.parse(value)[0]]
+      } catch {
+        return []
+      }
+    }),
+  ])
+}
+function groupRows(s, today) {
+  const groups = new Map()
+  const add = (id, r) => {
+    if (!groups.has(id)) groups.set(id, [])
+    if (r) groups.get(id).push(r)
+  }
+  for (const [canonical, { rows, manual }] of partnerBuckets(s, today, add)) {
+    let rest = assignManual(rows, manual, add)
     if (!rest.length) continue
     const keys = [...new Set(rest.map(cycleKey))]
     const pinned = [...new Set([...keys, canonical])].filter(
@@ -226,54 +284,14 @@ function groupRows(s, today) {
     }
     const generic =
       /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0])
-    const cat = category(rest[0], s)
-    const canSplit =
-      rest[0].amount > 0 ||
-      (!everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat))
-    const tracks =
-      canSplit &&
-      rest.length >= 3 &&
-      rest
-        .slice()
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .some((r, i, sorted) => i && distance(r.date, sorted[i - 1].date) < 19)
-        ? trackRows(rest)
-        : []
-    const recurring = tracks.filter(
-      (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount),
-    )
-    const split =
-      (recurring.length >= 2 &&
-        (rest[0].amount > 0 ||
-          (recurring.length <= 6 &&
-            recurring.some(
-              (t) =>
-                t.length >= 3 ||
-                purpose(t[0]) ||
-                t[0].amount !== recurring[0][0].amount ||
-                canonical !== cycleKey(t[0]),
-            )))) ||
-      (recurring.length && (rest[0].amount > 0 || generic))
+    const { recurring, split } = recurringTracks(rest, canonical, s, generic)
     if (generic && !pinned.length && !manual.length) continue
     if (!split && !manual.length) {
       for (const r of rest) add(base, r)
       continue
     }
     // Reuse a saved track identifier when older history is imported.
-    const savedIds = new Set([
-      ...Object.keys(s.cycles),
-      ...Object.keys(s.mergedContracts || {}),
-      ...Object.values(s.mergedContracts || {}),
-      ...(s.separateContracts || []).flat(),
-      ...Object.keys(s.plans || {}),
-      ...(s.excludedPayments || []).flatMap((value) => {
-        try {
-          return [JSON.parse(value)[0]]
-        } catch {
-          return []
-        }
-      }),
-    ])
+    const savedIds = savedContractIds(s)
     const used = new Set()
     const candidates = split
       ? recurring
@@ -529,6 +547,158 @@ function salaryEstimate(rows) {
     ? values.sort((a, b) => a - b)[Math.floor(values.length / 2)]
     : values[0]
 }
+// Finds the rhythm of a group without a manual schedule. Returns null when the payments are
+// no contract, and reports doubtful candidates for review instead.
+function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
+  const [last, prev] = rows
+  if (!prev || casualPurchase(rows, s)) return null
+  const review = (reviewReason, interval) => {
+    if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
+      ownerReview?.push({ ...last, id, rows, interval, uncertain: true, reviewReason })
+  }
+  const known = subscription(last, s)
+  const pattern =
+    last.amount < 0 &&
+    (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s))))
+      ? cadence(rows.slice(0, 2), false)
+      : cadence(rows, known)
+  const { interval } = pattern
+  if (!interval) return null
+  const skipped = !!pattern.skipped
+  if (last.amount < 0 && !skipped && !pattern.moved && erratic(rows, interval)) {
+    review('Die Zahlungsabstände schwanken. Möglicherweise zahlst du nur bei Bedarf.', interval)
+    return null
+  }
+  const stable = pattern.stable || (rows[2] && offset(rows[2], prev, interval) <= 6)
+  const variable = !closePrice(last, prev)
+  const consistent = stable && closePrice(rows[2], prev)
+  const plausibleChange =
+    known &&
+    !stable &&
+    variable &&
+    Math.abs(last.amount - prev.amount) <= Math.abs(prev.amount) * 0.35
+  if (!stable && variable && !plausibleChange) {
+    if (known)
+      review(
+        'Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Planbetrag.',
+        interval,
+      )
+    return null
+  }
+  if (
+    !consistent &&
+    last.amount < 0 &&
+    variableSpending.includes(category(last, s)) &&
+    !/abo|subscription|deutschlandticket/i.test(last.name + ' ' + (last.note || ''))
+  )
+    return null
+  return {
+    interval,
+    variable,
+    moved: pattern.moved,
+    skipped,
+    recognition: known
+      ? 'Bekannter Abo-Anbieter · ' + (variable ? 'wechselnde Beträge' : 'regelmäßige Zahlungen')
+      : '',
+  }
+}
+// Works out the next due date: the day of month, a usual shift around weekends and the first
+// date after the cutoff. Returns null when the contract has stopped.
+function nextPayment(s, id, rows, plan, rhythm, { today, cutoff, retainFrom, manual }) {
+  const { interval, moved } = rhythm
+  const last = rows[0] || plan.source
+  const dates = rows.slice(0, 2).map((r) => +r.date.slice(-2))
+  const scheduled = plan.source && validStart(plan.start)
+  const dom = scheduled
+    ? Number(plan.start.slice(-2))
+    : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) ||
+      (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates))
+  const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows, today, dom)
+  let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom)
+  if (scheduled) {
+    while (nominal <= day(today, 4)) {
+      const following = month(nominal, interval, dom)
+      if (!rows.some((r) => r.date >= day(nominal, -4) && r.date < day(following, -4))) break
+      nominal = following
+    }
+  }
+  const salary = last.amount > 0 && (plan.cat || category(last, s)) === special.salary
+  // Banks move a payment before or after a non-banking day. Salary usually comes earlier.
+  const direction =
+    scheduled ||
+    plan.dom ||
+    rows.length < 3 ||
+    rows.slice(0, 6).some((r) => bankDay(r.date, 1) !== r.date)
+      ? 0
+      : salary
+        ? -1
+        : 1
+  let next = dueDate(nominal, shift, direction)
+  if (!manual && day(next, 5) < (retainFrom || today)) return null
+  while (next <= cutoff) {
+    nominal = month(nominal, interval, dom)
+    next = dueDate(nominal, shift, direction)
+  }
+  return { dom, shift, nominal, direction, next }
+}
+// The contract as the interface shows it: planned amount, explanation and uncertainty.
+function describeContract(s, id, rows, plan, rhythm, timing, history) {
+  const last = rows[0] || plan.source
+  const prev = rows[1]
+  const { interval, variable, moved, skipped, recognition } = rhythm
+  const cat = plan.cat || category(last, s)
+  const salary = last.amount > 0 && cat === special.salary
+  const planned =
+    Number.isSafeInteger(plan.amount) && plan.amount > 0
+      ? Math.sign(last.amount) * plan.amount
+      : salary && rows.length
+        ? salaryEstimate(rows)
+        : last.amount
+  return {
+    ...last,
+    name:
+      plan.title ||
+      plan.source?.name ||
+      (['Kontoführung', 'Apple Services'].includes(partnerName(last, s))
+        ? partnerName(last, s)
+        : last.name),
+    cat,
+    direction: timing.direction,
+    reason: plan.amount
+      ? 'Manueller Planbetrag'
+      : salary
+        ? planned !== last.amount
+          ? 'Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung'
+          : 'Letztes Gehalt · Schätzung'
+        : 'Letzte Zahlung',
+    skipped,
+    recognition: [
+      recognition,
+      moved && 'Abbuchungstag verschoben',
+      rows.some((r) => r.account !== last.account) && 'Konto gewechselt',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    uncertainty:
+      !plan.amount &&
+      (variable || rows.length < 3 || (salary && rows.some((r) => r.amount !== planned))),
+    amount: planned,
+    foreign: rows
+      .slice(0, 2)
+      .some((r) => /\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note || '')),
+    variable: variable || rows.slice(1, 4).some((r) => r.amount !== last.amount),
+    increase: prev && last.amount < prev.amount && last.amount < 0 ? prev.amount - last.amount : 0,
+    id,
+    rows: history ? [...rows, ...history] : rows,
+    next: timing.next,
+    end: timing.end,
+    nominal: timing.nominal,
+    shift: timing.shift,
+    interval,
+    dom: timing.dom,
+    manual: !!s.cycles[id],
+  }
+}
 export function contracts(
   s,
   today,
@@ -541,6 +711,7 @@ export function contracts(
   } = {},
 ) {
   const cutoff = retainFrom ? day(retainFrom, -1) : includeToday ? day(today, -1) : today
+  const context = { today, cutoff, retainFrom, ownerReview }
   const ownerMatch = s.ownerMatch || ownerEvidence(s).matches
   const groups = contractGroups(s, today)
   const list = []
@@ -555,177 +726,41 @@ export function contracts(
   for (const [id, rows] of groups) {
     rows.sort((a, b) => b.date.localeCompare(a.date))
     const plan = s.plans?.[id] || {}
-    const source = plan.source
-    const [last = source, prev] = rows
+    const last = rows[0] || plan.source
     const manual = s.cycles[id]
     if (manual === 0) {
       if (rejectedRows) for (const row of rows) rejectedRows.add(row)
       continue
     }
-    let interval = intervals.includes(manual) ? manual : 0,
-      variable = false,
-      moved = false,
-      skipped = false,
-      recognition = ''
-    if (!interval) {
-      if (!prev || casualPurchase(rows, s)) continue
-      const known = subscription(last, s)
-      const pattern =
-        last.amount < 0 &&
-        (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s))))
-          ? cadence(rows.slice(0, 2), false)
-          : cadence(rows, known)
-      interval = pattern.interval
-      if (!interval) continue
-      skipped = !!pattern.skipped
-      if (last.amount < 0 && !skipped && !pattern.moved && erratic(rows, interval)) {
-        if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
-          ownerReview?.push({
-            ...last,
-            id,
-            rows,
-            interval,
-            uncertain: true,
-            reviewReason:
-              'Die Zahlungsabstände schwanken. Möglicherweise zahlst du nur bei Bedarf.',
-          })
-        continue
-      }
-      moved = pattern.moved
-      const stable = pattern.stable || (rows[2] && offset(rows[2], prev, interval) <= 6)
-      variable = !closePrice(last, prev)
-      const consistent = stable && closePrice(rows[2], prev)
-      const plausibleChange =
-        known &&
-        !stable &&
-        variable &&
-        Math.abs(last.amount - prev.amount) <= Math.abs(prev.amount) * 0.35
-      if (!stable && variable && !plausibleChange) {
-        if (known && !plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
-          ownerReview?.push({
-            ...last,
-            id,
-            rows,
-            interval,
-            uncertain: true,
-            reviewReason:
-              'Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Planbetrag.',
-          })
-        continue
-      }
-      if (known)
-        recognition =
-          'Bekannter Abo-Anbieter · ' + (variable ? 'wechselnde Beträge' : 'regelmäßige Zahlungen')
-      if (
-        !consistent &&
-        last.amount < 0 &&
-        variableSpending.includes(category(last, s)) &&
-        !/abo|subscription|deutschlandticket/i.test(last.name + ' ' + (last.note || ''))
-      )
-        continue
-    }
-    const dates = rows.slice(0, 2).map((r) => +r.date.slice(-2))
-    const scheduled = source && validStart(plan.start)
-    if (!last || (!scheduled && !rows.length)) continue
-    const dom = scheduled
-      ? Number(plan.start.slice(-2))
-      : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) ||
-        (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates))
-    const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows, today, dom)
-    let nominal = scheduled
-      ? upcoming(plan.start, cutoff, interval)
-      : month(last.date, interval, dom)
-    if (scheduled) {
-      while (nominal <= day(today, 4)) {
-        const following = month(nominal, interval, dom)
-        if (!rows.some((r) => r.date >= day(nominal, -4) && r.date < day(following, -4))) break
-        nominal = following
-      }
-    }
-    const cat = plan.cat || category(last, s)
-    const salary = last.amount > 0 && cat === special.salary
-    const direction =
-      scheduled ||
-      plan.dom ||
-      rows.length < 3 ||
-      rows.slice(0, 6).some((r) => bankDay(r.date, 1) !== r.date)
-        ? 0
-        : salary
-          ? -1
-          : 1
-    let next = dueDate(nominal, shift, direction)
-    if (!manual && day(next, 5) < (retainFrom || today)) continue
-    while (next <= cutoff) {
-      nominal = month(nominal, interval, dom)
-      next = dueDate(nominal, shift, direction)
-    }
-    const end = validStart(plan.end) ? plan.end : null
-    if (end && (next > end || (retainFrom && end < today))) {
+    const rhythm = intervals.includes(manual)
+      ? { interval: manual, variable: false, moved: false, skipped: false, recognition: '' }
+      : detectRhythm(rows, s, plan, id, context)
+    if (!rhythm) continue
+    if (!last || (!(plan.source && validStart(plan.start)) && !rows.length)) continue
+    const timing = nextPayment(s, id, rows, plan, rhythm, { ...context, manual })
+    if (!timing) continue
+    timing.end = validStart(plan.end) ? plan.end : null
+    if (timing.end && (timing.next > timing.end || (retainFrom && timing.end < today))) {
       if (!includeEnded) continue
-      next = null
+      timing.next = null
     }
-    const increase =
-      prev && last.amount < prev.amount && last.amount < 0 ? prev.amount - last.amount : 0
-    const foreign = rows
-      .slice(0, 2)
-      .some((r) => /\b(USD|GBP|JPY|CHF|CAD|AUD|TRY|PLN|SEK|NOK|DKK)\b/i.test(r.note || ''))
-    const planned =
-      Number.isSafeInteger(plan.amount) && plan.amount > 0
-        ? Math.sign(last.amount) * plan.amount
-        : salary && rows.length
-          ? salaryEstimate(rows)
-          : last.amount
     // Never delete bookings or override an explicitly confirmed schedule.
-    if (!manual && !source && !last.contractId && ownerMatch(last)) {
-      ownerReview?.push({ ...last, id, rows, interval, dom, uncertain: true, possibleOwner: true })
+    if (!manual && !plan.source && !last.contractId && ownerMatch(last)) {
+      ownerReview?.push({
+        ...last,
+        id,
+        rows,
+        interval: rhythm.interval,
+        dom: timing.dom,
+        uncertain: true,
+        possibleOwner: true,
+      })
       continue
     }
-    list.push({
-      ...last,
-      name:
-        plan.title ||
-        source?.name ||
-        (['Kontoführung', 'Apple Services'].includes(partnerName(last, s))
-          ? partnerName(last, s)
-          : last.name),
-      cat,
-      direction,
-      reason: plan.amount
-        ? 'Manueller Planbetrag'
-        : salary
-          ? planned !== last.amount
-            ? 'Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung'
-            : 'Letztes Gehalt · Schätzung'
-          : 'Letzte Zahlung',
-      skipped,
-      recognition: [
-        recognition,
-        moved && 'Abbuchungstag verschoben',
-        rows.some((r) => r.account !== last.account) && 'Konto gewechselt',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      uncertainty:
-        !plan.amount &&
-        (variable || rows.length < 3 || (salary && rows.some((r) => r.amount !== planned))),
-      amount: planned,
-      foreign,
-      variable: variable || rows.slice(1, 4).some((r) => r.amount !== last.amount),
-      increase,
-      id,
-      rows: history.has(id) ? [...rows, ...history.get(id)] : rows,
-      next,
-      end,
-      nominal,
-      shift,
-      interval,
-      dom,
-      manual: !!manual,
-    })
+    list.push(describeContract(s, id, rows, plan, rhythm, timing, history.get(id)))
   }
   return list.sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999'))
 }
-// Use completed one-day forecasts only. A changed set of accounts starts a new series.
 export function archiveFor(s, today) {
   if (!s.archive?.length) return []
   const ids = JSON.stringify((s.accounts || []).map((a) => a.id).sort())

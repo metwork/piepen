@@ -343,131 +343,108 @@ export function compareDialog(index) {
   }
 }
 
-export function contractPanel() {
-  app.contractPairs = duplicateContracts(app.data, app.active)
-  app.missing = missingDebits(app.data, app.today)
-  const duplicates = app.contractPairs.filter((pair) => !distinctBillingDays(...pair)).length
-  const parallelCount = app.contractPairs.length - duplicates
-  const warnings = duplicates + app.missing.length
-  app.suggestions = irregular(app.data, app.today, app.active)
-  const automatic = app.active.filter((c) => !c.manual)
-  const pending = [
-    ...app.suggestions.filter((c) => c.possibleOwner),
-    ...app.suggestions.filter((c) => !c.possibleOwner),
-    ...automatic,
-  ]
-  if (app.page === 'Prüfen')
-    return (
-      alerts() +
-      '<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>' +
-      (app.suggestions.length
-        ? '<h3>Vorschläge · noch nicht eingeplant</h3>' +
-          app.suggestions.map(reviewSuggestion).join('')
-        : '') +
-      (automatic.length
-        ? '<h3>Automatisch erkannt · bereits berücksichtigt</h3>' +
-          automatic.map(contractLine).join('')
-        : '') +
-      (!pending.length && !warnings && !parallelCount ? '<p>Alle Verträge geprüft.</p>' : '') +
-      '</section>'
-    )
-  if (app.page === 'Kalender') {
-    const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
-    const days = new Map()
-    for (const item of schedule) {
-      if (!days.has(item.date)) days.set(item.date, [])
-      days.get(item.date).push(item)
-    }
-    return (
-      '<section><h2>Offene Termine und nächste 90 Tage</h2>' +
-      ([...days]
-        .map(
-          ([due, items]) =>
-            '<h3>' +
-            date(due, { weekday: 'long', day: 'numeric', month: 'long' }) +
-            '</h3>' +
-            paymentRows(items, false),
-        )
-        .join('') || '<p>Keine Termine.</p>') +
-      '</section>'
-    )
+// The review page lists suggestions and automatically recognised contracts.
+function reviewPage(automatic, done) {
+  return (
+    alerts() +
+    '<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>' +
+    (app.suggestions.length
+      ? '<h3>Vorschläge · noch nicht eingeplant</h3>' +
+        app.suggestions.map(reviewSuggestion).join('')
+      : '') +
+    (automatic.length
+      ? '<h3>Automatisch erkannt · bereits berücksichtigt</h3>' +
+        automatic.map(contractLine).join('')
+      : '') +
+    (done ? '<p>Alle Verträge geprüft.</p>' : '') +
+    '</section>'
+  )
+}
+function calendarPage() {
+  const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
+  const days = new Map()
+  for (const item of schedule) {
+    if (!days.has(item.date)) days.set(item.date, [])
+    days.get(item.date).push(item)
   }
-  const costs = app.active
-    .filter((c) => c.next && c.amount < 0)
-    .reduce((v, c) => v - c.amount / c.interval, 0)
-  const summaryRow = (target, symbol, title, hint, value = '') =>
-    btn(
-      'goto-' + target,
-      '<span class="badge">' +
-        icon(symbol) +
-        '</span><span>' +
-        title +
-        '<small>' +
-        hint +
-        '</small></span>' +
-        value +
-        icon('right'),
-      'row',
-    )
-  const review =
-    pending.length || warnings || parallelCount
-      ? summaryRow(
-          'Prüfen',
-          'shield',
-          warnings
-            ? warnings + (warnings === 1 ? ' Hinweis prüfen' : ' Hinweise prüfen')
-            : parallelCount
-              ? 'Parallele Abos prüfen'
-              : pending.length + (pending.length === 1 ? ' Vertrag' : ' Verträge') + ' zu prüfen',
-          warnings
-            ? [
-                duplicates && 'Mögliche Doppelverträge',
-                app.missing.length && 'Ausbleibende Abbuchungen',
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            : parallelCount
-              ? 'Namen und Kategorien zuordnen'
-              : pending
-                  .slice(0, 3)
-                  .map((c) => esc(c.name))
-                  .join(' · '),
-        )
-      : ''
+  return (
+    '<section><h2>Offene Termine und nächste 90 Tage</h2>' +
+    ([...days]
+      .map(
+        ([due, items]) =>
+          '<h3>' +
+          date(due, { weekday: 'long', day: 'numeric', month: 'long' }) +
+          '</h3>' +
+          paymentRows(items, false),
+      )
+      .join('') || '<p>Keine Termine.</p>') +
+    '</section>'
+  )
+}
+const summaryRow = (target, symbol, title, hint, value = '') =>
+  btn(
+    'goto-' + target,
+    '<span class="badge">' +
+      icon(symbol) +
+      '</span><span>' +
+      title +
+      '<small>' +
+      hint +
+      '</small></span>' +
+      value +
+      icon('right'),
+    'row',
+  )
+// Leads to the review page and says what is waiting there.
+function reviewRow(pending, duplicates, parallelCount) {
+  const warnings = duplicates + app.missing.length
+  if (!pending.length && !warnings && !parallelCount) return ''
+  return summaryRow(
+    'Prüfen',
+    'shield',
+    warnings
+      ? warnings + (warnings === 1 ? ' Hinweis prüfen' : ' Hinweise prüfen')
+      : parallelCount
+        ? 'Parallele Abos prüfen'
+        : pending.length + (pending.length === 1 ? ' Vertrag' : ' Verträge') + ' zu prüfen',
+    warnings
+      ? [duplicates && 'Mögliche Doppelverträge', app.missing.length && 'Ausbleibende Abbuchungen']
+          .filter(Boolean)
+          .join(' · ')
+      : parallelCount
+        ? 'Namen und Kategorien zuordnen'
+        : pending
+            .slice(0, 3)
+            .map((c) => esc(c.name))
+            .join(' · '),
+  )
+}
+function calendarRow() {
   const upcoming = scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
     .filter((c) => !c.excluded)
     .map((c) => c.date)
-  const calendar =
-    upcoming.length || app.active.some((c) => c.next)
-      ? summaryRow(
-          'Kalender',
-          'calendar',
-          'Vertragskalender',
-          !upcoming.length
-            ? 'Nächste 90 Tage'
-            : (upcoming[0] < app.today ? 'Überfällig seit ' : 'Nächster Termin am ') +
-                date(upcoming[0]),
-        )
-      : ''
-  const shown = app.active.filter(
-    (c) =>
-      app.contractFilter === 'all' ||
-      (app.contractFilter === 'cancelled'
-        ? c.end
-        : app.contractFilter === 'confirmed'
-          ? c.manual
-          : app.contractFilter === 'increase'
-            ? c.next && c.increase
-            : !c.manual),
+  if (!upcoming.length && !app.active.some((c) => c.next)) return ''
+  return summaryRow(
+    'Kalender',
+    'calendar',
+    'Vertragskalender',
+    !upcoming.length
+      ? 'Nächste 90 Tage'
+      : (upcoming[0] < app.today ? 'Überfällig seit ' : 'Nächster Termin am ') + date(upcoming[0]),
   )
-  const items = shown.filter((c) => c.next)
-  const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end))
-  const archive = archived.length
-    ? '<h2 class="subhead">Keine weiteren Zahlungen</h2><section>' +
-      archived.map(contractLine).join('') +
-      '</section>'
-    : ''
-  const groups = [-1, 0, 1]
+}
+const matchesFilter = (c) =>
+  app.contractFilter === 'all' ||
+  (app.contractFilter === 'cancelled'
+    ? c.end
+    : app.contractFilter === 'confirmed'
+      ? c.manual
+      : app.contractFilter === 'increase'
+        ? c.next && c.increase
+        : !c.manual)
+// Income, saving and expenses, each grouped by interval or in one list in the chosen order.
+function contractList(items) {
+  return [-1, 0, 1]
     .map((sign) => {
       const list = items.filter(
         (c) => (c.amount < 0 && c.cat === special.savings ? 0 : Math.sign(c.amount)) === sign,
@@ -504,9 +481,38 @@ export function contractPanel() {
       )
     })
     .join('')
+}
+export function contractPanel() {
+  app.contractPairs = duplicateContracts(app.data, app.active)
+  app.missing = missingDebits(app.data, app.today)
+  const duplicates = app.contractPairs.filter((pair) => !distinctBillingDays(...pair)).length
+  const parallelCount = app.contractPairs.length - duplicates
+  app.suggestions = irregular(app.data, app.today, app.active)
+  const automatic = app.active.filter((c) => !c.manual)
+  const pending = [
+    ...app.suggestions.filter((c) => c.possibleOwner),
+    ...app.suggestions.filter((c) => !c.possibleOwner),
+    ...automatic,
+  ]
+  if (app.page === 'Prüfen')
+    return reviewPage(
+      automatic,
+      !pending.length && !duplicates && !app.missing.length && !parallelCount,
+    )
+  if (app.page === 'Kalender') return calendarPage()
+  const costs = app.active
+    .filter((c) => c.next && c.amount < 0)
+    .reduce((v, c) => v - c.amount / c.interval, 0)
+  const shown = app.active.filter(matchesFilter)
+  const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end))
+  const archive = archived.length
+    ? '<h2 class="subhead">Keine weiteren Zahlungen</h2><section>' +
+      archived.map(contractLine).join('') +
+      '</section>'
+    : ''
   return (
     '<section class="compact">' +
-    review +
+    reviewRow(pending, duplicates, parallelCount) +
     summaryRow(
       'Analysen',
       'repeat',
@@ -514,7 +520,7 @@ export function contractPanel() {
       'Durchschnitt pro Monat',
       '<b>' + fmt(Math.round(costs)) + '</b>',
     ) +
-    calendar +
+    calendarRow() +
     '</section>' +
     '<div class="flex search sort">' +
     pick(
@@ -524,7 +530,8 @@ export function contractPanel() {
     ) +
     pick('contractFilter', contractFilters, app.contractFilter) +
     '</div>' +
-    (groups + archive || '<section>Keine passenden Verträge.</section>')
+    (contractList(shown.filter((c) => c.next)) + archive ||
+      '<section>Keine passenden Verträge.</section>')
   )
 }
 

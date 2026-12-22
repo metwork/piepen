@@ -359,33 +359,22 @@ function merchantHistory(r) {
     '</div>'
   )
 }
-export function edit(i) {
-  const r = app.data.rows[i]
-  if (!r) return
-  const c = app.active.find((x) => x.rows.includes(r)),
-    k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) })
-  const choices = app.active.filter(
-    (x) => x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next,
-  )
+// Contracts this booking can be assigned to: same account, same direction, still running.
+function contractChoices(r, c) {
   const assignments = {
     '': 'Automatisch' + (c && !r.contractId ? ' · ' + shopTitle(c) : ''),
     none: 'Nicht zuordnen',
   }
-  for (const x of choices)
-    assignments[x.id] = shopTitle(x) + ' · ' + fmt(x.amount) + ' · ' + date(x.next)
+  for (const x of app.active)
+    if (x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next)
+      assignments[x.id] = shopTitle(x) + ' · ' + fmt(x.amount) + ' · ' + date(x.next)
   if (r.contractId && !assignments[r.contractId]) assignments[r.contractId] = 'Bisherige Zuordnung'
-
-  const info = categoryInfo(r, app.data)
-  const automatic = r.cat ? category({ ...r, cat: '' }, app.data) : info.cat
-  const proposal = info.suggestion || info.cat
-  const confirm =
-    !r.cat &&
-    !r.transfer &&
-    app.data.mlEnabled !== false &&
-    ![special.other, special.income, special.salary, special.refunds].includes(proposal)
+  return assignments
+}
+function bookingHeader(r) {
   const title = shopTitle(r)
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand
-  const header =
+  return (
     '<div class="txSummary">' +
     shopBadge(title, brand) +
     '<div><strong>' +
@@ -400,7 +389,10 @@ export function edit(i) {
     '">' +
     (app.hidden ? fmt(r.amount) : signed(r.amount)) +
     '</b></div>'
-  const details =
+  )
+}
+function bankDetails(r) {
+  return (
     '<details class="txBank"><summary>' +
     icon('list') +
     'Bankdaten & Verwendungszweck' +
@@ -412,7 +404,25 @@ export function edit(i) {
     (r.note ? '<dt>Verwendungszweck</dt><dd>' + esc(r.note) + '</dd>' : '') +
     (r.mcc ? '<dt>Händlercode (MCC)</dt><dd>' + esc(r.mcc) + '</dd>' : '') +
     '</dl></details>'
-  const categoryPanel =
+  )
+}
+// The category to show and whether to offer confirming the automatic choice.
+function categoryProposal(r) {
+  const info = categoryInfo(r, app.data)
+  const proposal = info.suggestion || info.cat
+  return {
+    automatic: r.cat ? category({ ...r, cat: '' }, app.data) : info.cat,
+    proposal,
+    suggested: !!info.suggestion,
+    confirm:
+      !r.cat &&
+      !r.transfer &&
+      app.data.mlEnabled !== false &&
+      ![special.other, special.income, special.salary, special.refunds].includes(proposal),
+  }
+}
+function categoryPanel(r, { automatic, suggested, confirm }) {
+  return (
     '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' +
     categoryField('cat', r.cat || '', labelText(automatic) + ' (automatisch)', {
       transfer: true,
@@ -425,89 +435,77 @@ export function edit(i) {
     (confirm
       ? btn(
           'acceptCategory',
-          info.suggestion ? 'Vorschlag übernehmen' : 'Kategorie stimmt',
+          suggested ? 'Vorschlag übernehmen' : 'Kategorie stimmt',
           'acceptCategory',
         )
       : '') +
     '</div></div>'
-  const toggle = (name, on, text) =>
-    '<label class="check txToggle">' +
-    text +
-    '<input type="checkbox" name="' +
-    name +
-    '" ' +
-    (on ? 'checked' : '') +
-    '></label>'
-  const contract =
-    c && app.data.plans[k]?.source
-      ? btn('plan-' + app.active.indexOf(c), icon('Verträge') + 'Vertrag bearbeiten')
-      : '<label class="txContract"><span>' +
-        icon('Verträge') +
-        'Turnus</span>' +
-        pick(
-          'cycle',
-          {
-            '': 'Automatisch' + (c && !c.manual ? ' · ' + periods[c.interval] : ''),
-            0: 'Kein Vertrag',
-            ...periods,
-          },
-          app.data.cycles[k] ?? '',
-        ) +
-        '</label>'
-  modal(
-    'Buchung bearbeiten',
-    header +
-      paymentPurpose(r.note) +
-      paymentDates(r) +
-      categoryPanel +
-      '<div class="txOptions">' +
-      toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
-      toggle('transfer', r.transfer, 'Umbuchung') +
-      '<label>Vertrag zuordnen' +
-      pick('assignment', assignments, r.contractId || '') +
-      '</label>' +
-      contract +
-      (!c && isTopUp(r) ? '<small>Guthabenaufladung · kein automatischer Vertrag</small>' : '') +
-      '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' +
-      esc(r.memo || '') +
-      '</textarea></label>' +
-      merchantHistory(r) +
-      details,
-    (f) => {
-      const item = { ...r }
-      item.memo = f.memo.trim()
-      if (f.assignment) item.contractId = f.assignment
-      else delete item.contractId
-      if (f.transfer && !r.transfer) f.cat = special.transfer
-      if (!f.transfer && f.cat === special.transfer) f.cat = ''
-      item.cat = f.cat
-      item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat)
-      if (f.transfer) delete item.contractId
-      if (f.cat !== (r.cat || '')) {
-        item.noTraining = !f.remember
-        delete item.ml
-        if (f.remember && f.cat !== special.transfer && r.cat !== special.transfer)
-          learn(app.data, item, f.cat)
-        if (app.demo && f.remember && f.cat !== special.transfer) {
-          app.data.mlStats ??= {}
-          app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1
-        }
-      }
-      const id = k
-      if (
-        f.assignment === (r.contractId || '') &&
-        f.cycle !== undefined &&
-        f.cycle !== String(app.data.cycles[id] ?? '') &&
-        !app.data.plans[id]?.source
-      ) {
-        if (f.cycle === '' || f.cycle === '0') delete app.data.plans[id]
-        if (f.cycle === '') delete app.data.cycles[id]
-        else app.data.cycles[id] = +f.cycle
-      }
-      app.data.rows[i] = item
-      save('Buchung gespeichert')
-    },
   )
+}
+const toggle = (name, on, text) =>
+  '<label class="check txToggle">' +
+  text +
+  '<input type="checkbox" name="' +
+  name +
+  '" ' +
+  (on ? 'checked' : '') +
+  '></label>'
+// A contract with a manual schedule is edited in its own dialog; otherwise the interval is here.
+function cycleField(c, k) {
+  if (c && app.data.plans[k]?.source)
+    return btn('plan-' + app.active.indexOf(c), icon('Verträge') + 'Vertrag bearbeiten')
+  return (
+    '<label class="txContract"><span>' +
+    icon('Verträge') +
+    'Turnus</span>' +
+    pick(
+      'cycle',
+      {
+        '': 'Automatisch' + (c && !c.manual ? ' · ' + periods[c.interval] : ''),
+        0: 'Kein Vertrag',
+        ...periods,
+      },
+      app.data.cycles[k] ?? '',
+    ) +
+    '</label>'
+  )
+}
+function saveBooking(i, r, k, f) {
+  const item = { ...r }
+  item.memo = f.memo.trim()
+  if (f.assignment) item.contractId = f.assignment
+  else delete item.contractId
+  if (f.transfer && !r.transfer) f.cat = special.transfer
+  if (!f.transfer && f.cat === special.transfer) f.cat = ''
+  item.cat = f.cat
+  item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat)
+  if (f.transfer) delete item.contractId
+  if (f.cat !== (r.cat || '')) {
+    item.noTraining = !f.remember
+    delete item.ml
+    if (f.remember && f.cat !== special.transfer && r.cat !== special.transfer)
+      learn(app.data, item, f.cat)
+    if (app.demo && f.remember && f.cat !== special.transfer) {
+      app.data.mlStats ??= {}
+      app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1
+    }
+  }
+  // The interval belongs to the contract, so it only changes with an unchanged assignment.
+  if (
+    f.assignment === (r.contractId || '') &&
+    f.cycle !== undefined &&
+    f.cycle !== String(app.data.cycles[k] ?? '') &&
+    !app.data.plans[k]?.source
+  ) {
+    if (f.cycle === '' || f.cycle === '0') delete app.data.plans[k]
+    if (f.cycle === '') delete app.data.cycles[k]
+    else app.data.cycles[k] = +f.cycle
+  }
+  app.data.rows[i] = item
+  save('Buchung gespeichert')
+}
+// Keeps the transfer switch, category field and hint in step while the dialog is open.
+function wireBookingDialog(r, { proposal, confirm }) {
   const transfer = $('input[name=transfer]')
   transfer.onchange = () => {
     if (!transfer.checked && $('#cat').value === special.transfer) $('#cat').value = ''
@@ -535,6 +533,35 @@ export function edit(i) {
       $('#cat').value = proposal
       dialog.querySelector('form').requestSubmit()
     }
+}
+export function edit(i) {
+  const r = app.data.rows[i]
+  if (!r) return
+  const c = app.active.find((x) => x.rows.includes(r))
+  const k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) })
+  const proposal = categoryProposal(r)
+  modal(
+    'Buchung bearbeiten',
+    bookingHeader(r) +
+      paymentPurpose(r.note) +
+      paymentDates(r) +
+      categoryPanel(r, proposal) +
+      '<div class="txOptions">' +
+      toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
+      toggle('transfer', r.transfer, 'Umbuchung') +
+      '<label>Vertrag zuordnen' +
+      pick('assignment', contractChoices(r, c), r.contractId || '') +
+      '</label>' +
+      cycleField(c, k) +
+      (!c && isTopUp(r) ? '<small>Guthabenaufladung · kein automatischer Vertrag</small>' : '') +
+      '</div><label>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' +
+      esc(r.memo || '') +
+      '</textarea></label>' +
+      merchantHistory(r) +
+      bankDetails(r),
+    (f) => saveBooking(i, r, k, f),
+  )
+  wireBookingDialog(r, proposal)
 }
 
 // A skipped occurrence is reversible and never edits the underlying contract.

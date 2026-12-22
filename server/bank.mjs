@@ -203,20 +203,9 @@ function settleCards(rows, previous, pending, today) {
   }
   return remaining
 }
-async function readTransactions(api, a, old, today, range, historical = false, shortDays = 0) {
-  const all = historical && range === longest
-  const prior = (old?.syncThrough || transactionStamp(old))?.slice(0, 10)
-  const from = all
-    ? null
-    : shortDays
-      ? day(today, -shortDays)
-      : prior && !historical
-        ? day(prior, -14)
-        : historyStart(today, range)
-  const url = '/accounts/' + encodeURIComponent(a.uid)
-  // A short manual request must not create a gap after a long offline period.
-  const syncThrough = historical && prior && from && prior < from ? prior : today
-  const rows = new Map((old?.rows || []).map((r) => [r.bankId, { ...r }]))
+// Reads every page of the account's transactions. Reservations only come with live requests.
+async function fetchPages(api, a, { from, all, historical, today }) {
+  const url = '/accounts/' + encodeURIComponent(a.uid) + '/transactions?'
   const transactions = [],
     reservations = [],
     seen = new Set()
@@ -230,7 +219,7 @@ async function readTransactions(api, a, old, today, range, historical = false, s
       q.set('transaction_status', 'BOOK')
     }
     if (cursor) q.set('continuation_key', cursor)
-    const page = await api(url + '/transactions?' + q)
+    const page = await api(url + q)
     transactions.push(...page.transactions.filter((t) => !t.status || t.status === 'BOOK'))
     if (!historical)
       reservations.push(...page.transactions.filter((t) => ['PDNG', 'HOLD'].includes(t.status)))
@@ -238,6 +227,22 @@ async function readTransactions(api, a, old, today, range, historical = false, s
     if (cursor && seen.has(cursor)) throw Error('Repeated page')
     seen.add(cursor)
   } while (cursor)
+  return { transactions, reservations }
+}
+async function readTransactions(api, a, old, today, range, historical = false, shortDays = 0) {
+  const all = historical && range === longest
+  const prior = (old?.syncThrough || transactionStamp(old))?.slice(0, 10)
+  const from = all
+    ? null
+    : shortDays
+      ? day(today, -shortDays)
+      : prior && !historical
+        ? day(prior, -14)
+        : historyStart(today, range)
+  // A short manual request must not create a gap after a long offline period.
+  const syncThrough = historical && prior && from && prior < from ? prior : today
+  const rows = new Map((old?.rows || []).map((r) => [r.bankId, { ...r }]))
+  const { transactions, reservations } = await fetchPages(api, a, { from, all, historical, today })
   const nextId = bankIds(old?.rows || [], transactions)
   const normalize = (t, pending = false) => {
     const date = t.booking_date || t.value_date || t.transaction_date || (pending ? today : null)
@@ -538,84 +543,99 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       nextSync: active && !expired && due < Date.parse(link.until) ? due : null,
     }
   }
+  // Which accounts of a link this run fetches. A regular run takes all of them; between
+  // regular runs only failed accounts are retried, and a scheduled retry only once it is due.
+  function selectAccounts(link, force, failedOnly) {
+    const { expired, failedCount } = timing(link)
+    const regularDue = !link.attempt || link.attempt + interval <= Date.now()
+    const scheduled = !force && !regularDue && !link.retryAt
+    const retry = failedOnly || (!force && !regularDue)
+    if (retry && (expired || !failedCount)) return null
+    const accounts = scheduled
+      ? failed(link).filter((a) => a.retryDue <= Date.now())
+      : retry
+        ? failed(link)
+        : link.accounts.filter(enabled)
+    return accounts.length ? { accounts, scheduled, retry } : null
+  }
+  // A link whose consent expired marks its accounts failed without asking the bank.
+  function markExpired(link, accounts) {
+    link.error = 'Zustimmung abgelaufen. Bitte erneut verbinden.'
+    link.failedIds = accounts.map((a) => a.id)
+    for (const a of accounts) {
+      delete a.retryDue
+      a.failure = recordAttempt(a, 'regular', 'consent', Error('consent expired'))
+    }
+  }
+  // Fetches the accounts one after another. A rate limit pauses the rest of the link.
+  async function syncAccounts(link, { accounts, scheduled, retry }, force, range, counts) {
+    for (const [index, a] of accounts.entries()) {
+      if (!enabled(a)) {
+        counts.total--
+        continue
+      }
+      const i = data.accounts.findIndex((x) => x.id === a.id)
+      if (scheduled) a.lastRetry = Date.now()
+      const { fresh, error } = await syncAccount(
+        a,
+        previous(a, i),
+        range,
+        scheduled ? 'retry' : force ? 'manual' : 'regular',
+        !force && retry,
+      )
+      // The account may have been removed while the bank answered.
+      if (!enabled(a)) {
+        counts.total--
+        continue
+      }
+      if (fresh) {
+        if (i < 0) data.accounts.push(fresh)
+        else data.accounts[i] = fresh
+        if (fresh.partial) counts.partial++
+      }
+      if (!a.failure) counts.successful++
+      else if (error && limited(error)) {
+        const remaining = accounts.slice(index).filter(enabled)
+        pause(
+          link,
+          error,
+          remaining.map((x) => x.id),
+        )
+        counts.paused += Math.max(0, remaining.length - 1)
+        counts.total -= accounts.length - index - 1
+        return
+      } else link.failedIds.push(a.id)
+    }
+  }
   async function refresh(force, failedOnly) {
-    let successful = 0,
-      partial = 0,
-      total = 0,
-      paused = 0
+    const counts = { successful: 0, partial: 0, total: 0, paused: 0 }
     const range = getRange()
     for (const link of data.links) {
-      const { pausedUntil, expired, failedCount } = timing(link)
-      const regularDue = !link.attempt || link.attempt + interval <= Date.now()
-      const pendingAccounts = failed(link)
-      const scheduled = !force && !regularDue && !link.retryAt
-      const retry = failedOnly || (!force && !regularDue)
-      if (retry && (expired || !failedCount)) continue
-      const accounts = scheduled
-        ? pendingAccounts.filter((a) => a.retryDue <= Date.now())
-        : retry
-          ? pendingAccounts
-          : link.accounts.filter(enabled)
-      if (!accounts.length) continue
+      const run = selectAccounts(link, force, failedOnly)
+      if (!run) continue
+      const { accounts, scheduled, retry } = run
+      const { pausedUntil, expired } = timing(link)
+      // Read before the link is reset below: older links only record an error, no ids.
+      const pending = failed(link)
       if (pausedUntil) {
-        paused += accounts.length
+        counts.paused += accounts.length
         continue
       }
       if (!scheduled && (!retry || accounts.length === link.accounts.filter(enabled).length))
         link.attempt = Date.now()
       link.error = ''
-      link.failedIds = pendingAccounts.filter((a) => !accounts.includes(a)).map((a) => a.id)
+      link.failedIds = pending.filter((a) => !accounts.includes(a)).map((a) => a.id)
       delete link.retryAt
       delete link.maintenance
-      total += accounts.length
-      if (expired) {
-        link.error = 'Zustimmung abgelaufen. Bitte erneut verbinden.'
-        link.failedIds = accounts.map((a) => a.id)
-        for (const a of accounts) {
-          delete a.retryDue
-          a.failure = recordAttempt(a, 'regular', 'consent', Error('consent expired'))
-        }
-      } else {
-        for (const [index, a] of accounts.entries()) {
-          if (!enabled(a)) {
-            total--
-            continue
-          }
-          const i = data.accounts.findIndex((x) => x.id === a.id)
-          if (scheduled) a.lastRetry = Date.now()
-          const { fresh, error } = await syncAccount(
-            a,
-            previous(a, i),
-            range,
-            scheduled ? 'retry' : force ? 'manual' : 'regular',
-            !force && retry,
-          )
-          if (!enabled(a)) {
-            total--
-            continue
-          }
-          if (fresh) {
-            if (i < 0) data.accounts.push(fresh)
-            else data.accounts[i] = fresh
-            if (fresh.partial) partial++
-          }
-          if (!a.failure) successful++
-          else if (error && limited(error)) {
-            const remaining = accounts.slice(index).filter(enabled)
-            pause(
-              link,
-              error,
-              remaining.map((x) => x.id),
-            )
-            paused += Math.max(0, remaining.length - 1)
-            total -= accounts.length - index - 1
-            break
-          } else link.failedIds.push(a.id)
-        }
+      counts.total += accounts.length
+      if (expired) markExpired(link, accounts)
+      else {
+        await syncAccounts(link, run, force, range, counts)
         if (!link.retryAt) link.strikes = 0
       }
       await store.save()
     }
+    const { successful, total, partial, paused } = counts
     return { successful, total, ...(partial ? { partial } : {}), ...(paused ? { paused } : {}) }
   }
   return {
