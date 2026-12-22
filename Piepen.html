@@ -3546,7 +3546,7 @@ var directory = {
   Drogerie: "dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky",
   Kinder: "JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind",
   Körperpflege: "Rituals;Klier;Super Cut;HairExpress;Haarwerk",
-  Kommunikation: "Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL",
+  "Internet & Mobilfunk": "Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL",
   "Baumarkt & Einrichtung": "IKEA;OBI;Hornbach;Bauhaus;toom Baumarkt;Hagebau;Globus Baumarkt;Poco Einrichtung;XXXLutz;JYSK;Mömax;Roller Möbel;Möbel Kraft;Höffner;Porta Möbel;Westwing;Home24;Hellweg;Bauzentrum;Dehner;Pflanzen Kölle",
   "Strom & Gas": "Vattenfall;E.ON;EnBW;Octopus Energy;Tibber;Eprimo;LichtBlick;Naturstrom;Bürgerwerke|Burgerwerke;Yello Strom;Green Planet Energy|Greenpeace Energy;Mainova;RheinEnergie;EWE Energie;Stadtwerke München;enviaM|envia Mitteldeutsche Energie;SachsenEnergie|DREWAG;N-ERGIE;MVV Energie;E wie Einfach;Polarstern Energie;ExtraEnergie;Ostrom;Rabot Energy;badenova",
   Gaming: "Steam|Steamgames|Steampowered;PlayStation|PlayStation Network;Nintendo;Xbox;Epic Games;GOG.com;Humble Bundle;Battle.net;Twitch;Riot Games;Ubisoft;Electronic Arts;Rockstar Games;Blizzard Entertainment;Roblox;GameStop;Minecraft;Driffle",
@@ -3675,7 +3675,7 @@ var mccGroups = {
   Sport: "7997",
   Freizeit: "7832",
   Gaming: "5816",
-  Kommunikation: "4814",
+  "Internet & Mobilfunk": "4814",
   "Bücher & Zeitungen": "5942 5994",
   Bildung: "8220",
   Bargeld: "6010 6011",
@@ -3761,7 +3761,7 @@ var rules = {
   Elektronik: /media\s?markt|saturn|apple store|cyberport|notebooksbilliger|gravis|euronics/i,
   Shopping: /amazon|amzn|ikea|otto\.de/i,
   Haushalt: /$^/,
-  Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
+  "Internet & Mobilfunk": /vodafone|telekom|o2 |telefonica|1&1/i,
   Versicherungen: /versicherung|allianz|huk|axa /i,
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
   "Arzt & Behandlung": /(?:a|ä|ae)rzt|praxis|klinik|krankenhaus|physiotherap|heilpraktik|doctolib/i,
@@ -3976,7 +3976,7 @@ var families = {
     "Baufinanzierung",
     "Haushalt",
     "Baumarkt & Einrichtung",
-    "Kommunikation"
+    "Internet & Mobilfunk"
   ]
 };
 var everyday = /* @__PURE__ */ new Set([
@@ -4104,7 +4104,8 @@ function mergeLabels(s) {
   }
   for (const [name, meta] of Object.entries(s.labels)) {
     if (Object.hasOwn(families, name)) meta.parent = "";
-    else if (formerFamilies[meta.parent]?.includes(name)) meta.parent = parentOf({}, name);
+    else if (formerFamilies[meta.parent]?.includes(name))
+      meta.parent = parentOf({}, renamedLabels[name] || name);
     else if (meta.parent) meta.parent = rename(meta.parent);
   }
   for (const meta of Object.values(s.labels))
@@ -4131,6 +4132,24 @@ function retireLabels(s) {
   for (const from of Object.keys(retiredLabels)) delete s.labels[from];
   for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent);
   s.shopSchema = 4;
+}
+var renamedLabels = { Kommunikation: "Internet & Mobilfunk" };
+function renameLabels(s) {
+  if (s.shopSchema >= 5) return;
+  const rename = (name) => Object.hasOwn(renamedLabels, name) ? renamedLabels[name] : name;
+  for (const r of s.rows) {
+    if (r.cat) r.cat = rename(r.cat);
+    if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) };
+  }
+  for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k]);
+  for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
+    if (item.cat) item.cat = rename(item.cat);
+  for (const [from, to] of Object.entries(renamedLabels)) {
+    if (s.labels[from]) s.labels[to] ??= s.labels[from];
+    delete s.labels[from];
+  }
+  for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent);
+  s.shopSchema = 5;
 }
 
 // shared/ledger.mjs
@@ -4184,6 +4203,7 @@ function prepare(s) {
   migrateLabels(s);
   mergeLabels(s);
   retireLabels(s);
+  renameLabels(s);
   const pos = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     r.account ??= "main";
@@ -4301,7 +4321,7 @@ function partnerName(r, s) {
     "KI-Abos",
     "Wohnen",
     "Strom & Gas",
-    "Kommunikation",
+    "Internet & Mobilfunk",
     "Hosting & Server"
   ].includes(shop.kind || shop.cat) || shop.name === "Vattenfall"))
     return shop.name;

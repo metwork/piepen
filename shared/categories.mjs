@@ -63,7 +63,7 @@ export const rules = {
   Elektronik: /media\s?markt|saturn|apple store|cyberport|notebooksbilliger|gravis|euronics/i,
   Shopping: /amazon|amzn|ikea|otto\.de/i,
   Haushalt: /$^/,
-  Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
+  'Internet & Mobilfunk': /vodafone|telekom|o2 |telefonica|1&1/i,
   Versicherungen: /versicherung|allianz|huk|axa /i,
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
   'Arzt & Behandlung': /(?:a|ä|ae)rzt|praxis|klinik|krankenhaus|physiotherap|heilpraktik|doctolib/i,
@@ -314,7 +314,7 @@ export const families = {
     'Baufinanzierung',
     'Haushalt',
     'Baumarkt & Einrichtung',
-    'Kommunikation',
+    'Internet & Mobilfunk',
   ],
 }
 // Regular payments in these categories are everyday spending or income, not likely contracts.

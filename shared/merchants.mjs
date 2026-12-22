@@ -32,7 +32,7 @@ const directory = {
   Drogerie: 'dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky',
   Kinder: 'JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind',
   Körperpflege: 'Rituals;Klier;Super Cut;HairExpress;Haarwerk',
-  Kommunikation:
+  'Internet & Mobilfunk':
     'Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL',
   'Baumarkt & Einrichtung':
     'IKEA;OBI;Hornbach;Bauhaus;toom Baumarkt;Hagebau;Globus Baumarkt;Poco Einrichtung;XXXLutz;JYSK;Mömax;Roller Möbel;Möbel Kraft;Höffner;Porta Möbel;Westwing;Home24;Hellweg;Bauzentrum;Dehner;Pflanzen Kölle',
@@ -199,7 +199,7 @@ const mccGroups = {
   Sport: '7997',
   Freizeit: '7832',
   Gaming: '5816',
-  Kommunikation: '4814',
+  'Internet & Mobilfunk': '4814',
   'Bücher & Zeitungen': '5942 5994',
   Bildung: '8220',
   Bargeld: '6010 6011',

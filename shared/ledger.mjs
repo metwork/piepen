@@ -2,7 +2,7 @@
 import { special } from './category-names.mjs'
 import { dayMs } from './dates.mjs'
 import { key } from './rows.mjs'
-import { mergeLabels, migrateLabels, retireLabels } from './migrations.mjs'
+import { mergeLabels, migrateLabels, renameLabels, retireLabels } from './migrations.mjs'
 
 function personKey(name) {
   const words =
@@ -64,6 +64,7 @@ export function prepare(s) {
   migrateLabels(s)
   mergeLabels(s)
   retireLabels(s)
+  renameLabels(s)
   const pos = new Map()
   for (const r of s.rows) {
     r.account ??= 'main'

@@ -37,7 +37,7 @@ There are 14 main categories: Drogerie, Einnahmen, Essen & Trinken, Finanzen, Fr
 
 Several main categories have subcategories that Piepen fills automatically:
 
-- **Wohnen:** Miete, Strom & Gas, Rundfunkbeitrag, Baufinanzierung, Haushalt, Baumarkt & Einrichtung, Kommunikation
+- **Wohnen:** Miete, Strom & Gas, Rundfunkbeitrag, Baufinanzierung, Haushalt, Baumarkt & Einrichtung, Internet & Mobilfunk
 - **Mobilität:** Tanken & Laden, Bus & Bahn, Auto, Taxi & Sharing
 - **Einnahmen:** Gehalt, Erstattungen, Kindergeld, Rente & Pension, Kapitalerträge, Staatliche Leistungen. These only apply to incoming money.
 - **Gesundheit:** Apotheke, Arzt & Behandlung

@@ -81,7 +81,7 @@ export function partnerName(r, s) {
         'KI-Abos',
         'Wohnen',
         'Strom & Gas',
-        'Kommunikation',
+        'Internet & Mobilfunk',
         'Hosting & Server',
       ].includes(shop.kind || shop.cat) ||
       shop.name === 'Vattenfall')

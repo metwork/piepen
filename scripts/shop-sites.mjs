@@ -281,7 +281,7 @@ export const shopSites = {
   Klier: 'www.klier.de',
   'Super Cut': 'www.super-cut.de',
   HairExpress: 'www.hair-express.de',
-  // Kommunikation
+  // Internet & Mobilfunk
   'Deutsche Telekom': 'www.telekom.de',
   congstar: 'www.congstar.de',
   'ALDI TALK': 'www.alditalk.de',

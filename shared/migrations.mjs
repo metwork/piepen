@@ -71,7 +71,8 @@ export function mergeLabels(s) {
   // Built-ins move with the new structure unless the user had placed them elsewhere.
   for (const [name, meta] of Object.entries(s.labels)) {
     if (Object.hasOwn(families, name)) meta.parent = ''
-    else if (formerFamilies[meta.parent]?.includes(name)) meta.parent = parentOf({}, name)
+    else if (formerFamilies[meta.parent]?.includes(name))
+      meta.parent = parentOf({}, renamedLabels[name] || name)
     else if (meta.parent) meta.parent = rename(meta.parent)
   }
   // A former main category can be a subcategory now. Keep two levels.
@@ -100,4 +101,23 @@ export function retireLabels(s) {
   for (const from of Object.keys(retiredLabels)) delete s.labels[from]
   for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
   s.shopSchema = 4
+}
+// Built-ins that only changed their name. Custom colors and symbols move along.
+const renamedLabels = { Kommunikation: 'Internet & Mobilfunk' }
+export function renameLabels(s) {
+  if (s.shopSchema >= 5) return
+  const rename = (name) => (Object.hasOwn(renamedLabels, name) ? renamedLabels[name] : name)
+  for (const r of s.rows) {
+    if (r.cat) r.cat = rename(r.cat)
+    if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) }
+  }
+  for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k])
+  for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
+    if (item.cat) item.cat = rename(item.cat)
+  for (const [from, to] of Object.entries(renamedLabels)) {
+    if (s.labels[from]) s.labels[to] ??= s.labels[from]
+    delete s.labels[from]
+  }
+  for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
+  s.shopSchema = 5
 }

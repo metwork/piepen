@@ -46,7 +46,7 @@ test('Processors, different spellings and specific services use broad categories
     ['UBER *EATS', '', 'Uber Eats', 'Restaurants'],
     ['STRIPE', 'ANTHROPIC *CLAUDE SUB', 'Anthropic', 'Digitale Dienste'],
     ['GitHub Copilot', '', 'GitHub Copilot', 'Digitale Dienste'],
-    ['Lidl Connect', '', 'Lidl Connect', 'Kommunikation'],
+    ['Lidl Connect', '', 'Lidl Connect', 'Internet & Mobilfunk'],
     ['ALDI SUED', '', 'ALDI Süd', 'Lebensmittel'],
   ]) {
     const r = debit(name, note)
@@ -318,4 +318,23 @@ test('Folded subcategories move to their broader category once', () => {
     assert.equal(labelNames(s).includes(name), false, name)
   // Known AI subscriptions keep their lenient contract detection.
   assert.equal(findShop(debit('Anthropic'), s).kind, 'KI-Abos')
+})
+
+test('Kommunikation is renamed with its assignments and custom color', () => {
+  const s = prepare({
+    balance: 0,
+    shopSchema: 4,
+    tags: { a: 'Kommunikation' },
+    cycles: {},
+    plans: { x: { cat: 'Kommunikation' } },
+    labels: { Kommunikation: { color: '#123456' } },
+    rows: [{ ...debit('A'), cat: 'Kommunikation' }],
+  })
+  assert.equal(s.tags.a, 'Internet & Mobilfunk')
+  assert.equal(s.plans.x.cat, 'Internet & Mobilfunk')
+  assert.equal(s.rows[0].cat, 'Internet & Mobilfunk')
+  assert.equal(s.labels['Internet & Mobilfunk'].color, '#123456')
+  assert.equal(s.labels.Kommunikation, undefined)
+  assert.equal(parentOf(s, 'Internet & Mobilfunk'), 'Wohnen')
+  assert.equal(category(debit('Vodafone GmbH'), s), 'Internet & Mobilfunk')
 })
