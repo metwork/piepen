@@ -25,14 +25,24 @@ export const rules = {
   Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
   'Geschenke & Spenden': /geschenk|geburtstag|spende|f(?:ö|oe|o)rderverein/i,
-  Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag|bücherei|thalia/i,
-  Haustiere: /fressnapf|zooplus|futterhaus|tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
-  Kinder:
-    /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|schulranzen/i,
-  Wohnen:
-    /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung|immobil|hausverwaltung|wohnungs/i,
+  'Bücher & Zeitungen':
+    /thalia|hugendubel|buchhandlung|bücherei|zeitung|zeit online|spiegel ?(?:\+|plus)|spiegel online|der spiegel|handelsblatt|readly|tolino|kindle unlimited/i,
+  Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag/i,
+  Tierarzt: /tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
+  'Futter & Bedarf': /fressnapf|zooplus|futterhaus|zooroyal|bitiba|tierbedarf|zoohandlung/i,
+  Kinderbetreuung:
+    /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|kinderbetreuung/i,
+  'Schule & Förderung':
+    /schulgeld|schulranzen|schulbedarf|nachhilfe|musikschule|klassenfahrt|schülerhilfe|studienkreis/i,
+  Baufinanzierung:
+    /baufinanzierung|immobilienfinanzierung|immobiliendarlehen|immobilienkredit|hypothek|bauspardarlehen|annuitätendarlehen/i,
+  Kredit:
+    /ratenkredit|kreditrate|darlehensrate|\bdarlehen\b|tilgungsrate|santander consumer|creditplus|consors finanz|bank11|auxmoney|smava|easycredit|teambank/i,
+  Miete: /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung/i,
+  Wohnen: /immobil|hausverwaltung|wohnungs|nebenkosten|hausgeld/i,
+  Rundfunkbeitrag: /rundfunk ard|rundfunkbeitrag|beitragsservice/i,
   'Steuern & Abgaben':
-    /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|rundfunk ard|rundfunkbeitrag|beitragsservice|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
+    /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
   Sparen: /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
   Körperpflege:
     /fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
@@ -40,16 +50,37 @@ export const rules = {
     /\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
   Restaurants:
     /lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
-  Mobilität:
-    /bahn(?!hof)|tankstelle|\b(aral|shell|uber|bvg|mvv|esso|jet|flixbus|nextbike|parkhaus|carsharing)\b|mobilität|deutschlandticket|mietwagen/i,
-  Freizeit: /kino|fitness|fitx|mcfit|gym|audible|prime video/i,
+  'Tanken & Laden':
+    /tankstelle|tank ?(?:&|und) ?rast|\b(aral|shell|esso|jet|avia|agip|orlen|totalenergies)\b|ionity|lades(?:ä|ae)ule|ladestrom|ladevorgang|plugsurfing|chargepoint/i,
+  'Bus & Bahn':
+    /(?<!auto)bahn(?!hof)|\b(bvg|mvv|mvg|hvv|vbb|vgn|kvb|rmv|vrr|vvs|flixbus|flixtrain)\b|deutschlandticket|nahverkehr|verkehrsbetriebe|verkehrsverbund/i,
+  'Taxi & Sharing':
+    /\b(uber|free ?now|bolt|taxi|share ?now|miles mobility|nextbike|lime|voi|carsharing|cambio|stadtmobil)\b|mietwagen|autovermietung/i,
+  Auto: /parkhaus|parkplatz|parkgeb(?:ü|ue)hr|parkschein|easypark|parkster|paybyphone|autowerkstatt|kfz-werkstatt|\bt(?:ü|ue)v\b|dekra|\badac\b|waschstra(?:ß|ss)e|autow(?:ä|ae)sche/i,
+  Mobilität: /mobilität/i,
+  Sport:
+    /fitness|fitx|mcfit|\bgym\b|gymondo|clever fit|urban sports|wellpass|sportverein|turnverein|kletterhalle|boulder|schwimmbad|hallenbad/i,
+  Freizeit: /kino|audible|prime video/i,
   Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
-  Shopping: /amazon|amzn|zalando|ikea|h&m|apple store|media\s?markt|otto\.de/i,
+  Bekleidung:
+    /zalando|about you|h&m|\bc&a\b|primark|deichmann|snipes|peek ?& ?cloppenburg|tk ?maxx|new yorker|uniqlo|bekleidung|modehaus/i,
+  Elektronik: /media\s?markt|saturn|apple store|cyberport|notebooksbilliger|gravis|euronics/i,
+  Shopping: /amazon|amzn|ikea|otto\.de/i,
   Haushalt: /$^/,
   Drogerie: /rossmann|dm drogerie/i,
   Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
   Versicherungen: /versicherung|allianz|huk|axa /i,
-  Gesundheit: /apotheke|(?:a|ä|ae)rzt|praxis|klinik/i,
+  Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
+  'Arzt & Behandlung': /(?:a|ä|ae)rzt|praxis|klinik|krankenhaus|physiotherap|heilpraktik|doctolib/i,
+  Gesundheit: /optiker|sanit(?:ä|ae)tshaus|h(?:ö|oe)rger(?:ä|ae)t/i,
+  // Income only. Checked before every other rule for incoming money.
+  Kindergeld: /kindergeld|familienkasse/i,
+  'Staatliche Leistungen':
+    /agentur f(?:ü|ue|u)r arbeit|arbeitsagentur|jobcenter|arbeitslosengeld|b(?:ü|ue|u)rgergeld|elterngeld|wohngeld|baf(?:ö|oe|o)g|krankengeld|mutterschaftsgeld/i,
+  'Rente & Pension':
+    /rentenversicherung|rentenservice|renten?zahlung|\brente\b|altersrente|betriebsrente|pensionskasse|versorgungswerk/i,
+  Kapitalerträge:
+    /zinsgutschrift|habenzinsen|\bzinsen\b|dividende|aussch(?:ü|ue)ttung|ertragsgutschrift|kapitalertr(?:ä|ae)g/i,
   Gehalt: /gehalt|lohn|salary/i,
   Umbuchung: /$^/,
   Einnahmen: /$^/,
@@ -65,22 +96,29 @@ function foldWord(word) {
     .replace(/\p{M}/gu, '')
 }
 const businessTypes = {
-  Bildung: 'Bücherei Buchhandlung',
+  'Bücher & Zeitungen': 'Bücherei Buchhandlung Buchhandel Zeitschriften',
   Lebensmittel:
     'Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt',
   Restaurants:
     'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
   Körperpflege:
     'Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio',
-  Mobilität:
-    'Tankstelle Tankautomat Autowerkstatt Parkhaus Parkplatz Parkgarage Mietwagen Carsharing Fahrradladen',
-  Gesundheit: 'Apotheke Zahnarzt Arztpraxis Physiotherapie Krankenhaus Sanitätshaus',
+  'Tanken & Laden': 'Tankstelle Tankautomat Ladestation',
+  Auto: 'Autowerkstatt Parkhaus Parkplatz Parkgarage Waschstraße',
+  'Taxi & Sharing': 'Mietwagen Carsharing Taxi',
+  Mobilität: 'Fahrradladen',
+  Apotheke: 'Apotheke',
+  'Arzt & Behandlung': 'Zahnarzt Arztpraxis Physiotherapie Krankenhaus',
+  Gesundheit: 'Sanitätshaus Optiker',
   Drogerie: 'Drogerie Drogeriemarkt',
   Haushalt: 'Reinigung Waschsalon Wäscherei',
-  Wohnen: 'Stadtwerke',
-  Shopping: 'Buchhandel Kaufhaus Schuhgeschäft Modehaus Bekleidung Sportgeschäft',
-  Haustiere: 'Tierbedarf Tierarzt Tierklinik Zoohandlung',
-  Freizeit: 'Fitnessstudio Schwimmbad Hallenbad Kletterhalle Bowlingcenter',
+  'Strom & Gas': 'Stadtwerke',
+  Bekleidung: 'Schuhgeschäft Modehaus Bekleidung',
+  Shopping: 'Kaufhaus Sportgeschäft',
+  'Futter & Bedarf': 'Tierbedarf Zoohandlung',
+  Tierarzt: 'Tierarzt Tierklinik',
+  Sport: 'Fitnessstudio Schwimmbad Hallenbad Kletterhalle',
+  Freizeit: 'Bowlingcenter',
   Reisen: 'Jugendherberge Ferienwohnung Campingplatz Reisebüro',
   'Baumarkt & Einrichtung': 'Baumarkt Möbelhaus Gartencenter',
 }
@@ -142,17 +180,26 @@ function businessMatch(text) {
   return ambiguous ? null : guess
 }
 // Energy words are broad, so they must not precede the more specific rules above "Haushalt".
-const energy = /stadtwerke|strom|energie|vattenfall/i
+const energy = /stadtwerke|strom|energie|vattenfall|erdgas|gasag|gasversorgung/i
+// Rules for incoming money only. They run first, in this order.
+const incomeRules = [
+  'Kindergeld',
+  'Staatliche Leistungen',
+  'Rente & Pension',
+  'Kapitalerträge',
+  special.salary,
+  special.refunds,
+]
 const categoryRules = Object.entries(rules)
-  .filter(([cat]) => cat !== special.salary && cat !== special.refunds)
-  .flatMap((rule) => (rule[0] === 'Haushalt' ? [['Wohnen', energy], rule] : [rule]))
+  .filter(([cat]) => !incomeRules.includes(cat))
+  .flatMap((rule) => (rule[0] === 'Haushalt' ? [['Strom & Gas', energy], rule] : [rule]))
 // Interest, dividends and cash deposits are income, not savings or withdrawals.
 const spendingOnly = new Set([special.savings, special.cash])
 const automaticMatches = new WeakMap()
 function classifyText(r) {
   const text = (r.name + ' ' + (r.note || '')).normalize('NFC')
   if (r.amount > 0) {
-    for (const cat of [special.salary, special.refunds]) {
+    for (const cat of incomeRules) {
       const hit = rules[cat].exec(text)
       if (hit) return { cat, match: hit[0] }
     }
@@ -168,7 +215,7 @@ function classifyText(r) {
     if (hit) return hit
   }
   const station = /bahnhof/i.exec(text)
-  if (station) return { cat: 'Mobilität', match: station[0] }
+  if (station) return { cat: 'Bus & Bahn', match: station[0] }
   return { cat: r.amount > 0 ? special.income : special.other }
 }
 export function learnedCategory(r, s) {
@@ -232,13 +279,28 @@ export function learn(s, r, cat) {
 // Main categories can be assigned directly, with or without subcategories.
 export const families = {
   Drogerie: ['Körperpflege'],
-  Einnahmen: ['Gehalt', 'Erstattungen'],
+  Einnahmen: [
+    'Gehalt',
+    'Erstattungen',
+    'Kindergeld',
+    'Rente & Pension',
+    'Kapitalerträge',
+    'Staatliche Leistungen',
+  ],
   'Essen & Trinken': ['Lebensmittel', 'Restaurants'],
-  Finanzen: ['Finanz-Apps', 'Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben'],
-  Freizeit: ['Streaming', 'Gaming', 'Veranstaltungen', 'Reisen', 'Bildung'],
-  Gesundheit: [],
-  Haustiere: [],
-  Kinder: [],
+  Finanzen: ['Finanz-Apps', 'Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben', 'Kredit'],
+  Freizeit: [
+    'Streaming',
+    'Gaming',
+    'Veranstaltungen',
+    'Reisen',
+    'Bildung',
+    'Sport',
+    'Bücher & Zeitungen',
+  ],
+  Gesundheit: ['Apotheke', 'Arzt & Behandlung'],
+  Haustiere: ['Futter & Bedarf', 'Tierarzt'],
+  Kinder: ['Kinderbetreuung', 'Schule & Förderung'],
   Lifestyle: [
     'Shopping',
     'Geschenke & Spenden',
@@ -247,12 +309,22 @@ export const families = {
     'Hosting & Server',
     'Cloud-Dienste',
     'Digitale Dienste',
+    'Bekleidung',
+    'Elektronik',
   ],
-  Mobilität: [],
+  Mobilität: ['Tanken & Laden', 'Bus & Bahn', 'Auto', 'Taxi & Sharing'],
   Sonstiges: [],
   Sparen: [],
   Versicherungen: [],
-  Wohnen: ['Haushalt', 'Baumarkt & Einrichtung', 'Kommunikation'],
+  Wohnen: [
+    'Miete',
+    'Strom & Gas',
+    'Rundfunkbeitrag',
+    'Baufinanzierung',
+    'Haushalt',
+    'Baumarkt & Einrichtung',
+    'Kommunikation',
+  ],
 }
 // Regular payments in these categories are everyday spending or income, not likely contracts.
 export const everyday = new Set([
@@ -262,6 +334,8 @@ export const everyday = new Set([
   'Haustiere',
   'Mobilität',
   'Shopping',
+  'Bekleidung',
+  'Elektronik',
   'Bargeld',
 ])
 // Bought often at varying amounts. Repeated equal charges there are no separate contracts.
@@ -270,8 +344,14 @@ export const frequentShops = ['Restaurants', 'Lebensmittel', 'Körperpflege']
 export const variableSpending = [
   'Lebensmittel',
   'Shopping',
+  'Bekleidung',
+  'Elektronik',
   'Restaurants',
   'Mobilität',
+  'Tanken & Laden',
+  'Bus & Bahn',
+  'Auto',
+  'Taxi & Sharing',
   'Körperpflege',
   'Drogerie',
   'Bargeld',
@@ -282,7 +362,12 @@ export function parentOf(s, name) {
 }
 export function labelNames(s) {
   return [
-    ...new Set([...Object.keys(families), ...Object.keys(rules), ...Object.keys(s.labels || {})]),
+    ...new Set([
+      ...Object.keys(families),
+      ...Object.values(families).flat(),
+      ...Object.keys(rules),
+      ...Object.keys(s.labels || {}),
+    ]),
   ]
 }
 export function changeLabel(s, old, name, meta) {

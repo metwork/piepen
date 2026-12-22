@@ -51,7 +51,7 @@ test('Card payments, salary and delivery services are told apart', () => {
   for (const [name, note, amount, expected] of [
     ['Uber *Eats', '', -900, 'Restaurants'],
     ['Lidl', 'Gehalt', 200000, 'Gehalt'],
-    ['Mietwagen', '', -5000, 'Mobilität'],
+    ['Mietwagen', '', -5000, 'Taxi & Sharing'],
   ]) {
     assert.equal(category({ name, note, amount }, s), expected)
   }
@@ -510,10 +510,10 @@ test('Everyday categories from partner and purpose, with umlauts and their spell
     }
   }
   assert.equal(
-    category({ name: 'Taxi', note: 'Baeckerstrasse 5', amount: -50 }, state),
+    category({ name: 'Fahrdienst', note: 'Baeckerstrasse 5', amount: -50 }, state),
     'Sonstiges',
   )
-  assert.equal(category({ name: 'Hamburger Hochbahn', amount: -50 }, state), 'Mobilität')
+  assert.equal(category({ name: 'Hamburger Hochbahn', amount: -50 }, state), 'Bus & Bahn')
 })
 test('Personal rules and transfers take precedence over the new keywords', () => {
   const state = planState(),
@@ -623,13 +623,13 @@ test('Normalize merchant names and payment references before matching business t
 })
 test('Allow a single deletion, insertion, substitution or transposition in longer words', () => {
   for (const [name, expected] of [
-    ['Apothke', 'Gesundheit'],
-    ['Apottheke', 'Gesundheit'],
-    ['Apothxke', 'Gesundheit'],
-    ['Apohtheke', 'Gesundheit'],
+    ['Apothke', 'Apotheke'],
+    ['Apottheke', 'Apotheke'],
+    ['Apothxke', 'Apotheke'],
+    ['Apohtheke', 'Apotheke'],
     ['Restuarant', 'Restaurants'],
-    ['Tankstlle', 'Mobilität'],
-    ['Bucherei', 'Bildung'],
+    ['Tankstlle', 'Tanken & Laden'],
+    ['Bucherei', 'Bücher & Zeitungen'],
   ]) {
     assert.equal(category({ name, amount: -100 }, s), expected, name)
   }
@@ -657,7 +657,7 @@ test('Learned and manual categories override cached text matches immediately', (
     r = { name: 'Kartenzahlung', note: 'Backerei', amount: -500 }
   assert.equal(category(r, state), 'Lebensmittel')
   r.note = 'Apohtheke'
-  assert.equal(category(r, state), 'Gesundheit')
+  assert.equal(category(r, state), 'Apotheke')
   learn(state, r, 'Freizeit')
   assert.equal(category(r, state), 'Freizeit')
   r.cat = 'Haushalt'

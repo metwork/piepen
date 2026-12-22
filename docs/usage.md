@@ -31,9 +31,23 @@ Open **Einstellungen → Auswertung → Händler verwalten** to search the local
 
 The directory matches whole words and phrases in the payee and then the reference. This can identify a merchant behind PayPal, Klarna, Stripe or SumUp when the statement contains a recognizable name. A processor name alone cannot identify the merchant. Manual assignments take priority. For unknown merchants Piepen also accepts optional four-digit merchant category codes from bank data where supplied. It never interprets a bank transaction code as an MCC. See the [Visa merchant category reference](https://www.visa.com/vcom-assets/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf).
 
-Groceries and bakeries use **Lebensmittel**. Cafés, restaurants and food delivery use **Restaurants**. Music and video services share **Streaming**. AI services use **KI-Abos**. Drugstores use **Drogerie**. Electricity and other energy suppliers use **Wohnen**. Brokers and savings plans use the main category **Sparen**, which keeps them apart from everyday spending. Donations and party contributions use **Geschenke & Spenden**, taxes and the broadcasting fee use **Steuern & Abgaben**, and cash withdrawals use **Bargeld**. Existing assignments to the former combined AI and software category migrate to **KI-Abos** for recognized AI merchants and **Software** otherwise. The former categories **Geschenke** and **Domains** migrate to **Geschenke & Spenden** and **Hosting & Server**.
+Groceries and bakeries use **Lebensmittel**. Cafés, restaurants and food delivery use **Restaurants**. Music and video services share **Streaming**. AI services use **KI-Abos**. Drugstores use **Drogerie**. Electricity and gas suppliers use **Strom & Gas**, rent uses **Miete**. Brokers and savings plans use the main category **Sparen**, which keeps them apart from everyday spending. Donations and party contributions use **Geschenke & Spenden**, taxes use **Steuern & Abgaben**, the broadcasting fee uses **Rundfunkbeitrag**, and cash withdrawals use **Bargeld**. Existing assignments to the former combined AI and software category migrate to **KI-Abos** for recognized AI merchants and **Software** otherwise. The former categories **Geschenke** and **Domains** migrate to **Geschenke & Spenden** and **Hosting & Server**.
 
 There are 14 main categories: Drogerie, Einnahmen, Essen & Trinken, Finanzen, Freizeit, Gesundheit, Haustiere, Kinder, Lifestyle, Mobilität, Sonstiges, Sparen, Versicherungen and Wohnen. Data from older versions moves to this structure once. Subcategories that you placed elsewhere stay there, and you can change the main category of each subcategory in the settings.
+
+Several main categories have subcategories that Piepen fills automatically:
+
+- **Wohnen:** Miete, Strom & Gas, Rundfunkbeitrag, Baufinanzierung, Haushalt, Baumarkt & Einrichtung, Kommunikation
+- **Mobilität:** Tanken & Laden, Bus & Bahn, Auto, Taxi & Sharing
+- **Einnahmen:** Gehalt, Erstattungen, Kindergeld, Rente & Pension, Kapitalerträge, Staatliche Leistungen. These only apply to incoming money.
+- **Gesundheit:** Apotheke, Arzt & Behandlung
+- **Haustiere:** Futter & Bedarf, Tierarzt
+- **Kinder:** Kinderbetreuung, Schule & Förderung
+- **Freizeit:** also Sport and Bücher & Zeitungen
+- **Lifestyle:** also Bekleidung and Elektronik
+- **Finanzen:** also Kredit
+
+Bookings that Piepen categorized automatically move to the matching subcategory. Your own assignments and learned merchant rules stay as they are.
 
 The local SVG paths and brand colors in `web/logos.mjs` come from [Simple Icons v13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0) ([CC0](https://github.com/simple-icons/simple-icons/blob/13.21.0/LICENSE.md)). Brand marks belong to their respective owners. See the [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/13.21.0/DISCLAIMER.md). Other entries use initials. Displaying logos makes no third-party requests.
 

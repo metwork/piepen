@@ -138,27 +138,59 @@ test('Savings, donations, taxes, cash and energy have their own categories', () 
     ['NABU.Landesverband Musterland', 'Geschenke & Spenden'],
     ['Förderverein Grundschule', 'Geschenke & Spenden'],
     ['Finanzamt München', 'Steuern & Abgaben'],
-    ['Rundfunk ARD, ZDF, DRadio', 'Steuern & Abgaben'],
+    ['Rundfunk ARD, ZDF, DRadio', 'Rundfunkbeitrag'],
     ['Geldautomat Sparkasse', 'Bargeld'],
     ['Bargeldlose Zahlung', 'Sonstiges'],
-    ['YELLO STROM GMBH', 'Wohnen'],
-    ['Naturstrom AG', 'Wohnen'],
-    ['Stadtwerke Musterstadt', 'Wohnen'],
-    ['Muster Energie GmbH', 'Wohnen'],
+    ['YELLO STROM GMBH', 'Strom & Gas'],
+    ['Naturstrom AG', 'Strom & Gas'],
+    ['Stadtwerke Musterstadt', 'Strom & Gas'],
+    ['Muster Energie GmbH', 'Strom & Gas'],
     ['Drogerie Muster', 'Drogerie'],
     ['dm Drogerie', 'Drogerie'],
     ['Waschsalon Muster', 'Haushalt'],
-    ['Kita Sonnenschein', 'Kinder'],
-    ['D.MUSTER TIERAERZTIN', 'Haustiere'],
-    ['Tierärztliche Klinik Muster', 'Haustiere'],
-    ['Hautärztin Dr. Muster', 'Gesundheit'],
+    ['Kita Sonnenschein', 'Kinderbetreuung'],
+    ['D.MUSTER TIERAERZTIN', 'Tierarzt'],
+    ['Tierärztliche Klinik Muster', 'Tierarzt'],
+    ['Hautärztin Dr. Muster', 'Arzt & Behandlung'],
     ['Kindergartenstr. 5', 'Sonstiges'],
     ['Namecheap', 'Hosting & Server'],
   ])
     assert.equal(category(debit(name), s), expected, name)
   assert.equal(category({ ...debit('XYZ'), mcc: '6011' }, s), 'Bargeld')
-  for (const name of ['Tagesgeld Zinsen', 'Bargeldeinzahlung'])
-    assert.equal(category({ name, amount: 500 }, s), 'Einnahmen', name)
+  // Interest is income, never savings; a cash deposit is no withdrawal.
+  assert.equal(category({ name: 'Tagesgeld Zinsen', amount: 500 }, s), 'Kapitalerträge')
+  assert.equal(category({ name: 'Bargeldeinzahlung', amount: 500 }, s), 'Einnahmen')
+})
+test('Income, housing, mobility and health use their subcategories', () => {
+  const s = state()
+  for (const [name, note, amount, expected] of [
+    ['Familienkasse', 'Kindergeld', 25500, 'Kindergeld'],
+    ['Bundesagentur fuer Arbeit', '', 90000, 'Staatliche Leistungen'],
+    ['Deutsche Rentenversicherung', 'Rente 01/27', 120000, 'Rente & Pension'],
+    ['Musterbank', 'Dividende ETF', 1200, 'Kapitalerträge'],
+    ['Max Muster', 'Miete Januar', -80000, 'Miete'],
+    ['Musterbank', 'Baufinanzierung Rate', -90000, 'Baufinanzierung'],
+    ['Santander Consumer Bank', 'Kreditrate', -25000, 'Kredit'],
+    ['ARD ZDF Deutschlandradio Beitragsservice', '', -1836, 'Rundfunkbeitrag'],
+    ['DB Vertrieb GmbH', '', -5800, 'Bus & Bahn'],
+    ['Aral Station 1234', '', -6000, 'Tanken & Laden'],
+    ['Free Now', '', -1500, 'Taxi & Sharing'],
+    ['EasyPark', '', -300, 'Auto'],
+    ['Zalando SE', '', -4999, 'Bekleidung'],
+    ['MediaMarkt', '', -19900, 'Elektronik'],
+    ['McFIT', '', -2990, 'Sport'],
+    ['Thalia', '', -1500, 'Bücher & Zeitungen'],
+    ['Musikschule Muster', '', -6000, 'Schule & Förderung'],
+    ['Fressnapf', '', -2500, 'Futter & Bedarf'],
+  ])
+    assert.equal(category({ name, note, amount }, s), expected, name)
+  // A payment is never income-only: outgoing interest stays out of capital gains.
+  assert.notEqual(
+    category({ name: 'Musterbank', note: 'Zinsen', amount: -500 }, s),
+    'Kapitalerträge',
+  )
+  assert.equal(parentOf(s, 'Tanken & Laden'), 'Mobilität')
+  assert.ok(labelNames(s).includes('Strom & Gas'))
 })
 test('Merged built-ins keep assignments, colors and subcategories in older data', () => {
   const s = prepare({

@@ -15,10 +15,20 @@ const directory = {
     'Hetzner|Hetzner Online;Google Cloud;DigitalOcean;Cloudflare;OVH|OVHcloud;netcup;Contabo;Linode;Vultr;Scaleway;Amazon Web Services|AWS EMEA;IONOS;STRATO;Hostinger;Vercel;Render.com;Host Europe;ALL-INKL;Uberspace;Dogado;Webgo;Microsoft Azure;Oracle Cloud;Heroku;Netlify;Supabase;Backblaze;Fastly;Bunny.net;Railway.app;Docker Inc;NameSilo;Namecheap;GoDaddy;United Domains;Porkbun;domainfactory;InterNetX;Gandi.net;INWX;Domain Offensive;Dynadot;Sedo',
   'Digitale Dienste':
     'Apple Services|Apple.com/bill;Dropbox;Google One;iCloud|Apple iCloud;Microsoft OneDrive;NordVPN;Proton VPN;Surfshark;Mullvad;ExpressVPN;CyberGhost;Patreon;AllDebrid;Real-Debrid;Newshosting;Brave.com;WeTransfer;MEGA.nz;Infuse;Plex Pass',
-  Mobilität:
-    'Deutsche Bahn|DB Vertrieb|DB Fernverkehr|DB Regio|DB Reisezentrum|DB Navigator;BVG|Berliner Verkehrsbetriebe;MVV;MVG|Münchner Verkehrsgesellschaft;VBB;VGN;VAG Nürnberg;HVV;Hamburger Hochbahn;KVB;VVS;VRR;RMV;FlixBus;FlixTrain;ÖBB;SBB;Eurostar;SNCF;Uber|Uber Trip;Bolt.eu;Free Now|Freenow;nextbike;Lime Bike;Tier Mobility;Voi Technology;Sixt;Europcar;Hertz;Miles Mobility;Share Now;Cambio Carsharing;Aral;Shell;Esso;TotalEnergies;JET Tankstelle;AVIA;Agip;OMV;Orlen;Westfalen Tankstelle;HEM Tankstelle;Star Tankstelle;EnBW mobility+;IONITY;Tesla Supercharger;EasyPark;Parkster;APCOA;Contipark;ATU Auto;Carglass;TÜV Süd;TÜV Nord;DEKRA;ADAC;Rheinbahn;Ruhrbahn;Leipziger Verkehrsbetriebe|LVB;Dresdner Verkehrsbetriebe|DVB AG;ÜSTRA;KVV|Karlsruher Verkehrsverbund;VRS|Verkehrsverbund Rhein-Sieg',
+  'Bus & Bahn':
+    'Deutsche Bahn|DB Vertrieb|DB Fernverkehr|DB Regio|DB Reisezentrum|DB Navigator;BVG|Berliner Verkehrsbetriebe;MVV;MVG|Münchner Verkehrsgesellschaft;VBB;VGN;VAG Nürnberg;HVV;Hamburger Hochbahn;KVB;VVS;VRR;RMV;FlixBus;FlixTrain;ÖBB;SBB;Eurostar;SNCF;Rheinbahn;Ruhrbahn;Leipziger Verkehrsbetriebe|LVB;Dresdner Verkehrsbetriebe|DVB AG;ÜSTRA;KVV|Karlsruher Verkehrsverbund;VRS|Verkehrsverbund Rhein-Sieg',
+  'Taxi & Sharing':
+    'Uber|Uber Trip;Bolt.eu;Free Now|Freenow;nextbike;Lime Bike;Tier Mobility;Voi Technology;Sixt;Europcar;Hertz;Miles Mobility;Share Now;Cambio Carsharing',
+  'Tanken & Laden':
+    'Aral;Shell;Esso;TotalEnergies;JET Tankstelle;AVIA;Agip;OMV;Orlen;Westfalen Tankstelle;HEM Tankstelle;Star Tankstelle;EnBW mobility+;IONITY;Tesla Supercharger',
+  Auto: 'EasyPark;Parkster;APCOA;Contipark;ATU Auto;Carglass;TÜV Süd;TÜV Nord;DEKRA;ADAC',
   Shopping:
-    "Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Zalando;Otto.de|Otto Versand;About You;ASOS;H&M;C&A;Zara;Mango;Uniqlo;Primark;New Yorker;Peek & Cloppenburg;TK Maxx;Deichmann;Snipes;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Galaxus;Samsung Electronics;eBay;Etsy;AliExpress;Temu;SHEIN;Vinted;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action Deutschland;Kik Textilien;Takko;Ernsting's family;Bonprix;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Levi's;Engelbert Strauss;Bergfreunde;Globetrotter;Thomann;Hugendubel;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex",
+    'Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Otto.de|Otto Versand;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;Galaxus;eBay;Etsy;AliExpress;Temu;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action Deutschland;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Bergfreunde;Globetrotter;Thomann;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex',
+  Bekleidung:
+    "Zalando;About You;ASOS;H&M;C&A;Zara;Mango;Uniqlo;Primark;New Yorker;Peek & Cloppenburg;TK Maxx;Deichmann;Snipes;SHEIN;Vinted;Kik Textilien;Takko;Ernsting's family;Bonprix;Levi's;Engelbert Strauss",
+  Elektronik:
+    'MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Samsung Electronics',
+  'Bücher & Zeitungen': 'Hugendubel;Thalia',
   Drogerie: 'dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky',
   Kinder: 'JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind',
   Körperpflege: 'Rituals;Klier;Super Cut;HairExpress;Haarwerk',
@@ -26,19 +36,23 @@ const directory = {
     'Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL',
   'Baumarkt & Einrichtung':
     'IKEA;OBI;Hornbach;Bauhaus;toom Baumarkt;Hagebau;Globus Baumarkt;Poco Einrichtung;XXXLutz;JYSK;Mömax;Roller Möbel;Möbel Kraft;Höffner;Porta Möbel;Westwing;Home24;Hellweg;Bauzentrum;Dehner;Pflanzen Kölle',
-  Wohnen:
+  'Strom & Gas':
     'Vattenfall;E.ON;EnBW;Octopus Energy;Tibber;Eprimo;LichtBlick;Naturstrom;Bürgerwerke|Burgerwerke;Yello Strom;Green Planet Energy|Greenpeace Energy;Mainova;RheinEnergie;EWE Energie;Stadtwerke München;enviaM|envia Mitteldeutsche Energie;SachsenEnergie|DREWAG;N-ERGIE;MVV Energie;E wie Einfach;Polarstern Energie;ExtraEnergie;Ostrom;Rabot Energy;badenova',
   Gaming:
     'Steam|Steamgames|Steampowered;PlayStation|PlayStation Network;Nintendo;Xbox;Epic Games;GOG.com;Humble Bundle;Battle.net;Twitch;Riot Games;Ubisoft;Electronic Arts;Rockstar Games;Blizzard Entertainment;Roblox;GameStop;Minecraft;Driffle',
   Freizeit:
-    'McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;CinemaxX;CineStar;UCI Kino;Kinopolis;Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Strava;Freeletics;Peloton;Komoot',
+    'CinemaxX;CineStar;UCI Kino;Kinopolis;Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Komoot',
+  Sport:
+    'McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;Strava;Freeletics;Peloton',
   Reisen:
     'Booking.com;Airbnb;Expedia;Hotels.com;HRS.de;Trivago;TUI Deutschland;Lufthansa;Eurowings;Ryanair;easyJet;Condor Flugdienst;Turkish Airlines;Air France;British Airways;KLM;Emirates;Wizz Air;Motel One;Premier Inn;Marriott;Hilton;Accor;ibis Hotel;AIDA Cruises;Mein Schiff',
-  Gesundheit:
-    'Shop Apotheke|Shop-Apotheke;DocMorris;Medpex;Aponeo;Sanicare;Redcare Pharmacy;Doctolib;Apollo Optik;mycare|mycare.de;apo.com',
-  Haustiere: 'Fressnapf;Zooplus;Das Futterhaus;ZooRoyal;Futterfreund;Bitiba',
+  Gesundheit: 'Apollo Optik',
+  Apotheke:
+    'Shop Apotheke|Shop-Apotheke;DocMorris;Medpex;Aponeo;Sanicare;Redcare Pharmacy;mycare|mycare.de;apo.com',
+  'Arzt & Behandlung': 'Doctolib',
+  'Futter & Bedarf': 'Fressnapf;Zooplus;Das Futterhaus;ZooRoyal;Futterfreund;Bitiba',
   Bildung:
-    'Thalia;Udemy;Coursera;Skillshare;Duolingo;Babbel;LinkedIn Learning;Blinkist;MasterClass;DataCamp;Codecademy;Busuu',
+    'Udemy;Coursera;Skillshare;Duolingo;Babbel;LinkedIn Learning;Blinkist;MasterClass;DataCamp;Codecademy;Busuu',
   Veranstaltungen: 'Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse',
   Versicherungen:
     'Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Helvetia;Volkswohl Bund',
@@ -46,7 +60,7 @@ const directory = {
     'Scalable Capital;Robinhood|Robinhood Europe;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward;Bausparkasse Schwäbisch Hall|Schwäbisch Hall;LBS Landesbausparkasse|Landesbausparkasse;Wüstenrot Bausparkasse;Vanguard',
   'Geschenke & Spenden':
     'Pro Asyl;Ärzte ohne Grenzen|Arzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt|Brot fur die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia;CDU;CSU;SPD;FDP;AfD;Bündnis 90|Bundnis 90|Die Grünen;Die Linke Landesverband|Die Linke Kreisverband|Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht',
-  'Steuern & Abgaben':
+  Rundfunkbeitrag:
     'Rundfunkbeitrag|ARD ZDF Deutschlandradio Beitragsservice|Rundfunk ARD ZDF DRadio',
   Sonstiges:
     'Deutsche Post|Deutsche Post AG;DHL|DHL Paket;Hermes Germany|myHermes|Hermes Logistik;DPD Deutschland|DPD;GLS Paket|General Logistics Systems;UPS Deutschland|United Parcel Service;ver.di|Vereinte Dienstleistungsgewerkschaft;IG Metall;IG BCE;CHECK24',
@@ -161,16 +175,26 @@ export function removeShop(s, id) {
 const mccGroups = {
   Lebensmittel: '5411 5422 5441 5451 5462 5499 5921',
   Restaurants: '5811 5812 5813 5814',
-  Mobilität: '4111 4112 4121 4131 4784 4789 5541 5542 5552 7523 7538',
+  'Bus & Bahn': '4111 4112 4131',
+  'Taxi & Sharing': '4121 7512',
+  'Tanken & Laden': '5541 5542 5552',
+  Auto: '4784 7523 7538 7542',
+  Mobilität: '4789',
   Reisen: '4511 4722 7011',
-  Gesundheit: '5912 8011 8021 8062',
+  Apotheke: '5912',
+  'Arzt & Behandlung': '8011 8021 8042 8062',
   Körperpflege: '7230 7298',
-  Shopping: '5611 5621 5641 5651 5661 5691 5311 5331 5399 5732',
-  Haustiere: '0742 5995',
-  Freizeit: '7832 7997',
+  Bekleidung: '5611 5621 5641 5651 5661 5691',
+  Elektronik: '5732',
+  Shopping: '5311 5331 5399',
+  Tierarzt: '0742',
+  'Futter & Bedarf': '5995',
+  Sport: '7997',
+  Freizeit: '7832',
   Gaming: '5816',
   Kommunikation: '4814',
-  Bildung: '5942 8220',
+  'Bücher & Zeitungen': '5942 5994',
+  Bildung: '8220',
   Bargeld: '6010 6011',
   Sparen: '6211',
   'Steuern & Abgaben': '9222 9311',

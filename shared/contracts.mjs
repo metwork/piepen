@@ -76,7 +76,14 @@ export function partnerName(r, s) {
   if (
     shop &&
     (processor ||
-      ['Streaming', 'KI-Abos', 'Wohnen', 'Kommunikation', 'Hosting & Server'].includes(shop.cat) ||
+      [
+        'Streaming',
+        'KI-Abos',
+        'Wohnen',
+        'Strom & Gas',
+        'Kommunikation',
+        'Hosting & Server',
+      ].includes(shop.cat) ||
       shop.name === 'Vattenfall')
   )
     return shop.name
@@ -432,7 +439,9 @@ function casualPurchase(rows, s) {
   const cat = category(last, s)
   if (
     !frequentShops.includes(cat) &&
-    !['Shopping', 'Drogerie', 'Haustiere', 'Bargeld'].includes(cat) &&
+    !['Shopping', 'Bekleidung', 'Elektronik', 'Drogerie', 'Bargeld'].includes(cat) &&
+    parentOf(s, cat) !== 'Haustiere' &&
+    cat !== 'Haustiere' &&
     parentOf(s, cat) !== 'Essen & Trinken'
   )
     return false
