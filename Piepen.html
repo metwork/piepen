@@ -2072,8 +2072,23 @@ form:has(.txSummary) {
 .txMemo[hidden] {
   display: none;
 }
-.txMore .txToggle:last-child {
+.txMore .txToggle:last-of-type {
   border-bottom: 0;
+}
+.txPair {
+  display: grid;
+  gap: 6px;
+  padding: 4px 0 10px;
+}
+.txPair[hidden] {
+  display: none;
+}
+.txPair small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.txPair .check {
+  font-size: 14px;
 }
 form:has(.txSummary) > .primary {
   position: sticky;
@@ -3945,6 +3960,16 @@ function ownerEvidence(s) {
     if (linked(r) && !r.noTransfer && personKey(r.name)) names.add(personKey(r.name));
   const matches = (r) => !r.noTransfer && (linked(r) || names.has(personKey(r.name)));
   return { matches, names };
+}
+function counterpart(s, r) {
+  let best;
+  for (const p of s.rows) {
+    if (!r.amount || p.account === r.account || p.amount !== -r.amount) continue;
+    const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
+    const score = (p.transfer === r.transfer ? 0 : 10) + gap;
+    if (gap <= 4 && (!best || score < best.score)) best = { p, score };
+  }
+  return best?.p;
 }
 function prepare(s) {
   s.accounts ??= [{ id: "main", name: "Girokonto", kind: "Girokonto", balance: s.balance }];
@@ -8484,7 +8509,12 @@ function contractSection(r, c, k) {
   return '<details class="txContractBox"><summary><span><small>Vertrag</small><span class="txContractLine">' + icon("repeat") + "<span>" + contractSummary(r, c) + '</span></span></span><span class="txChange">Ändern</span></summary><div class="txContractFields"><label>Vertrag zuordnen' + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + "</div></details>";
 }
 function moreOptions(r) {
-  return '<details class="txBank txMore"' + (r.transfer || r.noTraining ? " open" : "") + "><summary>" + icon("settings") + "Weitere Optionen" + icon("down") + "</summary>" + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + "</details>";
+  return '<details class="txBank txMore"' + (r.transfer || r.noTraining ? " open" : "") + "><summary>" + icon("settings") + "Weitere Optionen" + icon("down") + "</summary>" + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + pairField(r) + "</details>";
+}
+function pairField(r) {
+  const p = counterpart(app.data, r);
+  const info = p ? esc(account(p.account).name) + " · " + date(p.date) + " · " + signed(p.amount) : "";
+  return '<div class="txPair" data-paired="' + !!p?.transfer + '"' + (r.transfer ? "" : " hidden") + ">" + (p ? "<small>Gegenbuchung · " + info + '</small><label class="check"><input type="checkbox" name="pairTransfer" checked><span>Ebenfalls als Umbuchung markieren</span></label>' : "<small>Keine Gegenbuchung in deinen Konten gefunden. Das Geld kam von einem Konto außerhalb von Piepen oder ging dorthin.</small>") + "</div>";
 }
 function memoField(r) {
   return (r.memo ? "" : btn("addMemo", icon("plus") + "Notiz hinzufügen", "link txAddMemo")) + '<label class="txMemo"' + (r.memo ? "" : " hidden") + '>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>";
@@ -8512,6 +8542,15 @@ function saveBooking(i, r, k, f) {
   item.cat = f.cat;
   item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
   if (f.transfer) delete item.contractId;
+  const p = f.pairTransfer && counterpart(app.data, r);
+  if (p && f.transfer) {
+    p.cat = special.transfer;
+    p.noTransfer = false;
+    delete p.contractId;
+  } else if (p && r.transfer && p.transfer) {
+    if (p.cat === special.transfer) p.cat = "";
+    p.noTransfer = true;
+  }
   if (f.cat !== (r.cat || "")) {
     item.noTraining = !f.remember;
     delete item.ml;
@@ -8532,9 +8571,19 @@ function saveBooking(i, r, k, f) {
 }
 function wireBookingDialog(r, { proposal, confirm }) {
   const transfer = $("input[name=transfer]");
+  const pair = $(".txPair");
+  const showPair = () => {
+    const off = !transfer.checked;
+    pair.hidden = off && (!r.transfer || pair.dataset.paired !== "true");
+    const text = pair.querySelector("label span");
+    if (text)
+      text.textContent = off ? "Gegenbuchung ebenfalls zurücksetzen" : "Ebenfalls als Umbuchung markieren";
+  };
   transfer.onchange = () => {
     if (!transfer.checked && $("#cat").value === special.transfer) $("#cat").value = "";
+    showPair();
   };
+  showPair();
   const bars = dialog.querySelector(".txBars");
   const choose = (bar) => {
     if (!bar?.dataset.detail) return;
@@ -8568,6 +8617,7 @@ function wireBookingDialog(r, { proposal, confirm }) {
   };
   $("#cat").onchange = ({ target }) => {
     transfer.checked = target.value === special.transfer;
+    showPair();
     const changed = target.value !== (r.cat || "");
     $("#txSource").innerHTML = changed ? target.value ? "Manuell ausgewählt" : "Automatische Zuordnung" : categoryHint(r);
     if (confirm) $("[data-act=acceptCategory]").hidden = changed;

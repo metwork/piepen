@@ -286,6 +286,35 @@ test(
       )
     })
 
+    await t.test('a transfer and its counter booking change together', async () => {
+      await open('buchungen')
+      const result = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { edit } = await import('/ui/transactions.mjs')
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+        const sides = () => app.data.rows.filter((r) => r.name === 'Kartenabrechnung').map((r) => r.transfer)
+        const before = sides()
+        edit(app.data.rows.findIndex((r) => r.name === 'Kartenabrechnung'))
+        const shown = document.querySelector('.txPair').textContent.includes('Gegenbuchung')
+        document.querySelector('input[name=transfer]').click()
+        const offer = document.querySelector('.txPair label span').textContent
+        document.querySelector('dialog form').requestSubmit()
+        await sleep(300)
+        const off = sides()
+        edit(app.data.rows.findIndex((r) => r.name === 'Kartenabrechnung'))
+        document.querySelector('input[name=transfer]').click()
+        document.querySelector('dialog form').requestSubmit()
+        await sleep(300)
+        return { before, shown, offer, off, on: sides() }`)
+      assert.deepEqual(result, {
+        before: [true, true],
+        shown: true,
+        offer: 'Gegenbuchung ebenfalls zurücksetzen',
+        off: [false, false],
+        on: [true, true],
+      })
+    })
+
     await t.test('the category picker searches, selects and saves', async () => {
       await open('buchungen')
       const index = await page(

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   freeShare,
+  counterpart,
   pastPeriod,
   salaryStarts,
   dayGroups,
@@ -893,4 +894,27 @@ test('Salary deposits a few days apart start one statistics period', () => {
   ])
   state.availableUntil = 'month'
   assert.equal(salaryStarts(state, '2026-12-22'), null)
+})
+
+test('The counter booking of a transfer is the mirrored amount on another account', () => {
+  const state = prepare({
+    accounts: [
+      { id: 'a', name: 'Giro', balance: 0 },
+      { id: 'b', name: 'Tagesgeld', balance: 0 },
+    ],
+    tags: {},
+    cycles: {},
+    rows: [
+      { account: 'a', date: '2026-05-17', name: 'Ich', amount: 123450 },
+      { account: 'b', date: '2026-05-23', name: 'Ich', amount: -123450 },
+      { account: 'b', date: '2026-05-15', name: 'Ich', amount: -123450 },
+      { account: 'a', date: '2026-05-16', name: 'Ich', amount: -123450 },
+      { account: 'b', date: '2026-05-17', name: 'Café', amount: -425 },
+    ],
+  })
+  const [income, late, match, same] = state.rows
+  assert.equal(counterpart(state, income), match)
+  assert.equal(counterpart(state, match), income)
+  assert.ok(late && same)
+  assert.equal(counterpart(state, state.rows[4]), undefined)
 })

@@ -14,7 +14,7 @@ export {
   changeLabel,
 } from './categories.mjs'
 export { key, dayGroups, merchant, cycleKey } from './rows.mjs'
-export { prepare, applyBank, projected } from './ledger.mjs'
+export { prepare, applyBank, projected, counterpart } from './ledger.mjs'
 export {
   setContract,
   partnerName,

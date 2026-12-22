@@ -5,6 +5,7 @@ import { needsReview } from '../../shared/classifier.mjs'
 import {
   category,
   categoryInfo,
+  counterpart,
   cycleKey,
   month,
   partnerName,
@@ -522,7 +523,29 @@ function moreOptions(r) {
     '</summary>' +
     toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
     toggle('transfer', r.transfer, 'Umbuchung') +
+    pairField(r) +
     '</details>'
+  )
+}
+// The mirrored booking on another own account, changed together with this one.
+// Shown while the switch is on, or when turning it off would leave the other side marked.
+function pairField(r) {
+  const p = counterpart(app.data, r)
+  const info = p
+    ? esc(account(p.account).name) + ' · ' + date(p.date) + ' · ' + signed(p.amount)
+    : ''
+  return (
+    '<div class="txPair" data-paired="' +
+    !!p?.transfer +
+    '"' +
+    (r.transfer ? '' : ' hidden') +
+    '>' +
+    (p
+      ? '<small>Gegenbuchung · ' +
+        info +
+        '</small><label class="check"><input type="checkbox" name="pairTransfer" checked><span>Ebenfalls als Umbuchung markieren</span></label>'
+      : '<small>Keine Gegenbuchung in deinen Konten gefunden. Das Geld kam von einem Konto außerhalb von Piepen oder ging dorthin.</small>') +
+    '</div>'
   )
 }
 function memoField(r) {
@@ -565,6 +588,15 @@ function saveBooking(i, r, k, f) {
   item.cat = f.cat
   item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat)
   if (f.transfer) delete item.contractId
+  const p = f.pairTransfer && counterpart(app.data, r)
+  if (p && f.transfer) {
+    p.cat = special.transfer
+    p.noTransfer = false
+    delete p.contractId
+  } else if (p && r.transfer && p.transfer) {
+    if (p.cat === special.transfer) p.cat = ''
+    p.noTransfer = true
+  }
   if (f.cat !== (r.cat || '')) {
     item.noTraining = !f.remember
     delete item.ml
@@ -592,9 +624,22 @@ function saveBooking(i, r, k, f) {
 // Keeps the transfer switch, category field and hint in step while the dialog is open.
 function wireBookingDialog(r, { proposal, confirm }) {
   const transfer = $('input[name=transfer]')
+  const pair = $('.txPair')
+  // Turning the switch off offers to reset the other side only while it counts as a transfer.
+  const showPair = () => {
+    const off = !transfer.checked
+    pair.hidden = off && (!r.transfer || pair.dataset.paired !== 'true')
+    const text = pair.querySelector('label span')
+    if (text)
+      text.textContent = off
+        ? 'Gegenbuchung ebenfalls zurücksetzen'
+        : 'Ebenfalls als Umbuchung markieren'
+  }
   transfer.onchange = () => {
     if (!transfer.checked && $('#cat').value === special.transfer) $('#cat').value = ''
+    showPair()
   }
+  showPair()
   const bars = dialog.querySelector('.txBars')
   const choose = (bar) => {
     if (!bar?.dataset.detail) return
@@ -628,6 +673,7 @@ function wireBookingDialog(r, { proposal, confirm }) {
   }
   $('#cat').onchange = ({ target }) => {
     transfer.checked = target.value === special.transfer
+    showPair()
     const changed = target.value !== (r.cat || '')
     $('#txSource').innerHTML = changed
       ? target.value

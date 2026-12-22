@@ -184,8 +184,23 @@ form:has(.txSummary) {
 .txMemo[hidden] {
   display: none;
 }
-.txMore .txToggle:last-child {
+.txMore .txToggle:last-of-type {
   border-bottom: 0;
+}
+.txPair {
+  display: grid;
+  gap: 6px;
+  padding: 4px 0 10px;
+}
+.txPair[hidden] {
+  display: none;
+}
+.txPair small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.txPair .check {
+  font-size: 14px;
 }
 form:has(.txSummary) > .primary {
   position: sticky;

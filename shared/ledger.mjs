@@ -40,6 +40,18 @@ export function ownerEvidence(s) {
   const matches = (r) => !r.noTransfer && (linked(r) || names.has(personKey(r.name)))
   return { matches, names }
 }
+// The booking on another own account that mirrors r: the opposite amount at most
+// four days apart. One with the same transfer state is preferred, then the closest.
+export function counterpart(s, r) {
+  let best
+  for (const p of s.rows) {
+    if (!r.amount || p.account === r.account || p.amount !== -r.amount) continue
+    const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs
+    const score = (p.transfer === r.transfer ? 0 : 10) + gap
+    if (gap <= 4 && (!best || score < best.score)) best = { p, score }
+  }
+  return best?.p
+}
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
   s.balance = s.accounts.reduce((v, a) => v + a.balance, 0)
