@@ -44,9 +44,21 @@ export function clearFilters() {
 export function openExpenses(index) {
   const group = app.expenseList[index]
   if (!group) return
-  clearFilters()
-  app.expenseSelection = group.name
+  openSelection({
+    title: group.name,
+    note: periodsShown[app.period],
+    back: 'analysis',
+    find: () =>
+      expenseGroups(app.data, app.today, [30, 90, 365][app.period]).find(
+        (g) => g.name === group.name,
+      )?.rows || [],
+  })
   app.filter = group.name
+}
+// Shows the bookings an evaluation is made of. "find" returns them anew after each edit.
+export function openSelection(selection) {
+  clearFilters()
+  app.expenseSelection = selection
   location.hash = 'transactions'
   window.scrollTo(0, 0)
 }
@@ -189,13 +201,11 @@ export function inspectPair(i) {
 }
 
 export function filtered() {
-  const selected = app.expenseSelection
-    ? new Set(
-        expenseGroups(app.data, app.today, [30, 90, 365][app.period]).find(
-          (g) => g.name === app.expenseSelection,
-        )?.rows,
-      )
-    : null
+  const selection = app.expenseSelection
+  const selected = selection ? new Set(selection.find()) : null
+  // Reservations are copied on every read, so they are compared by content.
+  const holdKey = (r) => JSON.stringify([r.account, r.name, r.amount, r.originalDate || r.date])
+  const heldKeys = new Set([...(selected || [])].filter((r) => r.pending).map(holdKey))
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
     (r) =>
       (app.data.showNotices || !bankNotice(r)) &&
@@ -205,7 +215,7 @@ export function filtered() {
         r.account === app.accountFilter ||
         app.accountFilter === kindKey(account(r.account))) &&
       (selected
-        ? selected.has(r)
+        ? selected.has(r) || (r.pending && heldKeys.has(holdKey(r)))
         : !app.filter ||
           category(r, app.data) === app.filter ||
           parentOf(app.data, category(r, app.data)) === app.filter) &&
@@ -227,12 +237,13 @@ export function filtered() {
         '</div>'
       : selected
         ? '<div class="expenseFilter"><span>' +
-          esc(app.expenseSelection) +
+          esc(selection.title) +
           ' · ' +
-          periodsShown[app.period] +
+          esc(selection.note) +
           ' · ' +
           fmt(Math.abs(sum(matches))) +
           '</span>' +
+          btn('goto-' + selection.back, icon('back') + 'Zurück', 'link') +
           btn('clearFilters', 'Filter zurücksetzen', 'link') +
           '</div>'
         : ''

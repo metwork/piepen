@@ -201,7 +201,7 @@ export function stats(n) {
     [
       ['in', 'Einnahmen', inc],
       ['out', 'Ausgaben', inc - sum(rows)],
-      ['Prognose', 'In ' + n + ' Tagen', forecast(app.data, app.today, n).points.at(-1).balance],
+      ['forecast', 'In ' + n + ' Tagen', forecast(app.data, app.today, n).points.at(-1).balance],
     ]
       .map(
         ([k, t, v]) =>

@@ -297,6 +297,7 @@ export function labelForm(old = '') {
           for (const [id, shop] of Object.entries(app.data.shops || {}))
             if (shop.cat === old) removeShop(app.data, id)
           delete app.data.labels[old]
+          if (app.data.budgets) delete app.data.budgets[old]
           app.filter = app.expenseSelection = ''
           save('Kategorie gelöscht')
         },

@@ -2,8 +2,7 @@ import { budgetDate } from '../../shared/purchases.mjs'
 import {
   accuracy,
   available,
-  pastPeriod,
-  salaryStarts,
+  periodFinder,
   freeShare,
   coverage,
   day,
@@ -18,6 +17,7 @@ import {
   sum,
 } from '../../shared/engine.mjs'
 import { chart, dayItems } from './chart.mjs'
+import { periodTitle } from './insights.mjs'
 import { btn, date, esc, fmt, icon, options, panel, pick, signed } from './dom.mjs'
 import { app } from './state.mjs'
 import { accountBadge } from './bank-icons.mjs'
@@ -98,18 +98,9 @@ export function overview() {
 export function statistic() {
   const s = app.data,
     current = app.monthOffset === 0
-  const now = available(s, app.today)
-  const v = current ? now : null
   // The current period and the ones before it follow the "Verfügbar" setting.
-  const starts = salaryStarts(s, app.today)
-  const period = (offset) => {
-    if (offset) return pastPeriod(starts, app.today, offset)
-    if (!now) return { start: month(app.today, 0, 1), end: app.today }
-    return { start: now.start, end: now.days ? day(now.date, -1) : app.today }
-  }
-  // A period is named after the month most of it falls in.
-  const title = (start) => date(day(start, 14), { month: 'long', year: 'numeric' })
-  const salaryPeriods = !!starts
+  const { now, at: period, salary: salaryPeriods } = periodFinder(s, app.today)
+  const v = current ? now : null
   const { start, end } = period(app.monthOffset)
   const posted = s.rows.filter(
     (r) => budgetDate(r) >= start && budgetDate(r) <= end && budgetDate(r) <= app.today,
@@ -138,7 +129,7 @@ export function statistic() {
     '<div class="flex calendarNav">' +
     btn('older', '‹') +
     '<b>' +
-    title(start) +
+    periodTitle(start) +
     '</b><button data-act="newer" ' +
     (current ? 'disabled' : '') +
     '>›</button></div>'
@@ -420,7 +411,13 @@ function reviewPanel() {
 export function analysisTabs() {
   return (
     '<div class="segments" role="group" aria-label="Bereiche der Analysen">' +
-    Object.entries({ analysis: 'Überblick', statistics: 'Statistik', forecast: 'Prognose' })
+    Object.entries({
+      analysis: 'Überblick',
+      spending: 'Ausgaben',
+      savings: 'Sparen',
+      statistics: 'Statistik',
+      forecast: 'Prognose',
+    })
       .map(
         ([page, title]) =>
           '<button type="button" data-act="goto-' +

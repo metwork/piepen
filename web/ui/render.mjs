@@ -5,6 +5,14 @@ import { categoryField } from './category-picker.mjs'
 import { bindChart, chart, donut, stats } from './chart.mjs'
 import { contractPanel } from './contracts.mjs'
 import { $, btn, date, esc, fmt, icon, options, pick, quick } from './dom.mjs'
+import {
+  fixedPage,
+  insightLinks,
+  savingsPage,
+  spendingPage,
+  unusualPage,
+  yearPage,
+} from './insights.mjs'
 import { app, localDay } from './state.mjs'
 import { byKind, clearFilters, filtered, transferPanel } from './transactions.mjs'
 
@@ -19,6 +27,11 @@ export const pages = {
   statistics: 'Statistik',
   calendar: 'Kalender',
   review: 'Prüfen',
+  spending: 'Ausgaben',
+  savings: 'Sparen',
+  fixed: 'Fixkosten',
+  unusual: 'Auffälligkeiten',
+  year: 'Jahresrückblick',
 }
 // Addresses from older versions used the German titles.
 const formerPages = Object.fromEntries([
@@ -28,11 +41,21 @@ const formerPages = Object.fromEntries([
   ['pruefen', 'review'],
 ])
 const tabs = ['overview', 'transactions', 'contracts', 'analysis']
-const analyses = ['analysis', 'statistics', 'forecast']
+const analyses = ['analysis', 'spending', 'savings', 'statistics', 'forecast']
 const parents = {
   accounts: 'overview',
   calendar: 'contracts',
   review: 'contracts',
+  fixed: 'analysis',
+  unusual: 'analysis',
+  year: 'analysis',
+}
+const insightPages = {
+  spending: spendingPage,
+  savings: savingsPage,
+  fixed: fixedPage,
+  unusual: unusualPage,
+  year: yearPage,
 }
 function currentPage() {
   const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase()
@@ -89,7 +112,9 @@ function renderPage(motion) {
       stats(app.span) +
       '</section>' +
       donut() +
-      '</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' +
+      '</div>' +
+      insightLinks() +
+      '<section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' +
       btn('review', '30 Tage prüfen ' + icon('right'), 'link') +
       '</div></section>'
   } else if (app.page === 'transactions') {
@@ -120,6 +145,12 @@ function renderPage(motion) {
       '</div></section>'
   } else if (['contracts', 'calendar', 'review'].includes(app.page)) {
     body = contractPanel()
+  } else if (insightPages[app.page]) {
+    body =
+      (parent ? '' : analysisTabs()) +
+      '<div class="insights">' +
+      insightPages[app.page]() +
+      '</div>'
   } else if (app.page === 'accounts') body = accountsPage()
   else body = analysisTabs() + projection()
   $('main').innerHTML =

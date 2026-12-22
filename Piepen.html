@@ -3454,7 +3454,272 @@ textarea[name='memo'] {
 .retryBank button svg {
   flex-shrink: 0;
 }
+
+/* Evaluation pages: comparison, budgets, savings, fixed costs and the year in review. The files load in the order of index.html. */
+.insights {
+  display: grid;
+  gap: 20px;
+  max-width: 760px;
+}
+.insights > * {
+  min-width: 0;
+  margin: 0;
+}
+.insights .hint {
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 0;
+}
+.insights h3 {
+  font-size: 15px;
+  margin: 22px 0 0;
+}
+.insightLinks {
+  margin-top: 20px;
+}
+.insightLinks .row > b {
+  white-space: nowrap;
+}
+.insightLinks .row:has(.gauge) {
+  height: 84px;
+}
+.gauge {
+  display: block;
+  height: 8px;
+  border-radius: 8px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.gauge i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--accent);
+}
+.gauge.full i {
+  background: var(--green);
+}
+.gauge.tight i {
+  background: var(--forecast);
+}
+.gauge.over i {
+  background: var(--negative);
+}
+.insightLinks .gauge {
+  height: 6px;
+  margin-top: 8px;
+  max-width: 260px;
+}
+.bigValue {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 12px 0;
+  color: var(--dim);
+}
+.bigValue strong {
+  font-size: 30px;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.budgetRow {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 14px 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+  color: inherit;
+  font-weight: 400;
+}
+.budgetRow + .budgetRow {
+  border-top: 1px solid var(--border);
+}
+.budgetRow .flex {
+  gap: 12px;
+}
+.budgetRow b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.budgetRow small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.budgetRow .gauge {
+  margin: 9px 0 7px;
+}
+.compareRow {
+  height: auto;
+  min-height: 64px;
+  padding: 10px 0;
+}
+.compareRow > .catdot {
+  margin: 0;
+}
+.compareRow > span {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.compareRow small,
+.compareTotal small {
+  display: block;
+  white-space: normal;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.compareRow > b,
+.compareTotal strong {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.compareRow em,
+.compareTotal em {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--dim);
+}
+.compareRow em.more,
+.compareTotal em.more,
+.budgetRow small.more {
+  color: var(--rise);
+}
+.compareRow em.less,
+.compareTotal em.less {
+  color: var(--green);
+}
+.compareTotal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.compareTotal strong {
+  font-size: 19px;
+}
+.pairList + .pairList {
+  border-top: 2px solid var(--border);
+}
+.yearFacts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.yearFacts strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 17px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.columns {
+  position: relative;
+  display: flex;
+  height: 140px;
+  margin: 22px 62px 34px 0;
+  font-size: 12px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.columns > div {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid var(--border);
+}
+.columns > div span {
+  position: absolute;
+  left: 100%;
+  padding-left: 8px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.columns button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 6px;
+}
+.columns button i {
+  position: absolute;
+  left: 50%;
+  width: min(70%, 34px);
+  transform: translateX(-50%);
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+.columns button i.below {
+  border-radius: 0 0 4px 4px;
+  background: var(--negative);
+}
+.columns button[aria-pressed='false'] i {
+  opacity: 0.45;
+}
+.columns button[aria-pressed='false']:hover i {
+  opacity: 0.75;
+}
+.columns small {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.columns button[aria-pressed='true'] small {
+  color: var(--text);
+  font-weight: 600;
+}
+.columnDetail {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+@media (max-width: 620px) {
+  .insights {
+    gap: 14px;
+  }
+  .yearFacts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .columns small {
+    font-size: 10.5px;
+  }
+  .segments[aria-label='Bereiche der Analysen'] {
+    gap: 0;
+  }
+  .segments[aria-label='Bereiche der Analysen'] button {
+    flex: auto;
+    font-size: 11.5px;
+    padding: 0 2px;
+  }
+}
 </style>
+
 
 
 
@@ -3479,52 +3744,6 @@ var special = Object.freeze({
   cash: "Bargeld",
   other: "Sonstiges"
 });
-
-// shared/dates.mjs
-var historyRanges = {
-  "90d": "90 Tage",
-  "180d": "180 Tage",
-  "1y": "1 Jahr",
-  "2y": "2 Jahre",
-  "3y": "3 Jahre",
-  "5y": "5 Jahre"
-};
-var dayMs = 864e5;
-var iso = (d) => d.toISOString().slice(0, 10);
-var day = (date2, n) => iso(new Date(Date.parse(date2) + dayMs * n));
-function month(date2, n, dom = Number(date2.slice(-2))) {
-  const t = new Date(date2);
-  t.setUTCDate(1);
-  t.setUTCMonth(t.getUTCMonth() + n);
-  const last = new Date(t);
-  last.setUTCMonth(last.getUTCMonth() + 1, 0);
-  t.setUTCDate(Math.min(dom, last.getUTCDate()));
-  return iso(t);
-}
-var sum = (rows2) => rows2.reduce((n, r) => n + r.amount, 0);
-function bankDay(d, direction) {
-  if (!direction) return d;
-  for (; ; d = day(d, direction)) {
-    const year2 = +d.slice(0, 4);
-    const century = Math.floor(year2 / 100), gold = year2 % 19;
-    const h = (19 * gold + century - Math.floor(century / 4) - Math.floor((8 * century + 13) / 25) + 15) % 30;
-    const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - gold) / 11));
-    const j = (year2 + Math.floor(year2 / 4) + i + 2 - century + Math.floor(century / 4)) % 7;
-    const easter = day(year2 + "-03-22", i - j);
-    if (![0, 6].includes(new Date(d).getUTCDay()) && !["01-01", "05-01", "12-25", "12-26"].includes(d.slice(5)) && d !== day(easter, -2) && d !== day(easter, 1))
-      return d;
-  }
-}
-function dueDate(nominal, shift, direction) {
-  return bankDay(day(nominal, shift), direction);
-}
-var distance = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / dayMs);
-function cents(v) {
-  let a = String(v).replace(/[\s€]/g, "").replace(/EUR/gi, "");
-  if (a.includes(",")) a = a.replace(/\./g, "").replace(",", ".");
-  if (!/^[+-]?\d+(\.\d{1,2})?$/.test(a) || Math.abs(+a) > 1e10) throw Error("Ungültiger Betrag");
-  return Math.round(+a * 100);
-}
 
 // shared/merchants.mjs
 var directory = {
@@ -3696,6 +3915,52 @@ function paymentTitle(name) {
   return stripped === stripped.toUpperCase() ? stripped.replace(/\p{L}{3,}/gu, (w) => w[0] + w.slice(1).toLowerCase()) : stripped;
 }
 
+// shared/dates.mjs
+var historyRanges = {
+  "90d": "90 Tage",
+  "180d": "180 Tage",
+  "1y": "1 Jahr",
+  "2y": "2 Jahre",
+  "3y": "3 Jahre",
+  "5y": "5 Jahre"
+};
+var dayMs = 864e5;
+var iso = (d) => d.toISOString().slice(0, 10);
+var day = (date2, n) => iso(new Date(Date.parse(date2) + dayMs * n));
+function month(date2, n, dom = Number(date2.slice(-2))) {
+  const t = new Date(date2);
+  t.setUTCDate(1);
+  t.setUTCMonth(t.getUTCMonth() + n);
+  const last = new Date(t);
+  last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  t.setUTCDate(Math.min(dom, last.getUTCDate()));
+  return iso(t);
+}
+var sum = (rows2) => rows2.reduce((n, r) => n + r.amount, 0);
+function bankDay(d, direction) {
+  if (!direction) return d;
+  for (; ; d = day(d, direction)) {
+    const year2 = +d.slice(0, 4);
+    const century = Math.floor(year2 / 100), gold = year2 % 19;
+    const h = (19 * gold + century - Math.floor(century / 4) - Math.floor((8 * century + 13) / 25) + 15) % 30;
+    const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - gold) / 11));
+    const j = (year2 + Math.floor(year2 / 4) + i + 2 - century + Math.floor(century / 4)) % 7;
+    const easter = day(year2 + "-03-22", i - j);
+    if (![0, 6].includes(new Date(d).getUTCDay()) && !["01-01", "05-01", "12-25", "12-26"].includes(d.slice(5)) && d !== day(easter, -2) && d !== day(easter, 1))
+      return d;
+  }
+}
+function dueDate(nominal, shift, direction) {
+  return bankDay(day(nominal, shift), direction);
+}
+var distance = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / dayMs);
+function cents(v) {
+  let a = String(v).replace(/[\s€]/g, "").replace(/EUR/gi, "");
+  if (a.includes(",")) a = a.replace(/\./g, "").replace(",", ".");
+  if (!/^[+-]?\d+(\.\d{1,2})?$/.test(a) || Math.abs(+a) > 1e10) throw Error("Ungültiger Betrag");
+  return Math.round(+a * 100);
+}
+
 // shared/rows.mjs
 var key = (r) => r.name.trim().toLowerCase().replace(/\s+/g, " ");
 function dayGroups(rows2, limit = Infinity) {
@@ -3831,11 +4096,11 @@ function businessMatch(text) {
     const next = parts[i + 1] || "";
     if (/^(str|strasse|straße|weg|platz)$/i.test(next)) continue;
     const compound = next.length >= 3 && next.length <= 20 && typeIndex.get(word + foldWord(next));
-    const base = word.replace(
+    const base2 = word.replace(
       /^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,
       ""
     );
-    const exact = compound || typeIndex.get(word) || typeIndex.get(base);
+    const exact = compound || typeIndex.get(word) || typeIndex.get(base2);
     if (exact)
       return {
         cat: exact.cat,
@@ -4033,6 +4298,10 @@ function changeLabel(s, old, name, meta) {
     for (const k of Object.keys(s.tags)) if (s.tags[k] === old) s.tags[k] = name;
     for (const shop of Object.values(s.shops || {})) if (shop.cat === old) shop.cat = name;
     for (const item of Object.values(s.labels)) if (item.parent === old) item.parent = name;
+    if (s.budgets && Object.hasOwn(s.budgets, old)) {
+      s.budgets[name] = s.budgets[old];
+      delete s.budgets[old];
+    }
     delete s.labels[old];
   }
   s.labels[name] = meta;
@@ -4200,6 +4469,7 @@ function prepare(s) {
   s.labels ??= {};
   Object.setPrototypeOf(s.labels, null);
   s.plans ??= {};
+  if (s.budgets) Object.setPrototypeOf(s.budgets, null);
   migrateLabels(s);
   mergeLabels(s);
   retireLabels(s);
@@ -4279,16 +4549,16 @@ function setContract(s, oldId, { name, account: account2, amount, start, interva
     throw Error("Bitte Termin und Intervall prüfen.");
   if (end && !validStart(end)) throw Error("Bitte das Vertragsende prüfen.");
   const source = { name, account: account2, amount };
-  const base = cycleKey(source);
+  const base2 = cycleKey(source);
   if (Object.entries(s.plans).some(
-    ([k, p]) => k !== oldId && p.source && cycleKey(p.source) === base && p.start === start && p.amount === Math.abs(amount) && s.cycles[k] === interval
+    ([k, p]) => k !== oldId && p.source && cycleKey(p.source) === base2 && p.start === start && p.amount === Math.abs(amount) && s.cycles[k] === interval
   ))
     throw Error("Dieser Vertrag existiert bereits.");
-  let id = oldId && s.plans[oldId]?.source && cycleKey(s.plans[oldId].source) === base ? oldId : base;
+  let id = oldId && s.plans[oldId]?.source && cycleKey(s.plans[oldId].source) === base2 ? oldId : base2;
   if (id !== oldId && (s.plans[id] || s.cycles[id] != null)) {
     let n = 2;
-    while (s.plans[base + "#" + n] || s.cycles[base + "#" + n] != null) n++;
-    id = base + "#" + n;
+    while (s.plans[base2 + "#" + n] || s.cycles[base2 + "#" + n] != null) n++;
+    id = base2 + "#" + n;
   }
   if (oldId && oldId !== id) {
     for (const r of s.rows) if (r.contractId === oldId) delete r.contractId;
@@ -4476,9 +4746,9 @@ function groupRows(s, today) {
       for (const r of rest) add(cycleKey(r), r);
       continue;
     }
-    const base = pinned[0] || canonical;
-    if (s.cycles[base] === 0) continue;
-    if (!s.cycles[base] && !rest.some((r) => s.cycles[base + "|" + r.date + "|" + r.amount])) {
+    const base2 = pinned[0] || canonical;
+    if (s.cycles[base2] === 0) continue;
+    if (!s.cycles[base2] && !rest.some((r) => s.cycles[base2 + "|" + r.date + "|" + r.amount])) {
       const payments2 = rest.filter((r) => !isTopUp(r));
       if (!payments2.length) continue;
       if (payments2.length !== rest.length) rest = payments2;
@@ -4487,21 +4757,21 @@ function groupRows(s, today) {
     const { recurring, split } = recurringTracks(rest, canonical, s, generic);
     if (generic && !pinned.length && !manual.length) continue;
     if (!split && !manual.length) {
-      for (const r of rest) add(base, r);
+      for (const r of rest) add(base2, r);
       continue;
     }
     const savedIds = savedContractIds(s);
     const used = /* @__PURE__ */ new Set();
     const candidates = split ? recurring : [rest.slice().sort((a, b) => a.date.localeCompare(b.date))];
-    if (pinned.length && s.plans?.[base]?.amount)
+    if (pinned.length && s.plans?.[base2]?.amount)
       candidates.sort(
-        (a, b) => Number(b.some((r) => Math.abs(r.amount) === s.plans[base].amount)) - Number(a.some((r) => Math.abs(r.amount) === s.plans[base].amount))
+        (a, b) => Number(b.some((r) => Math.abs(r.amount) === s.plans[base2].amount)) - Number(a.some((r) => Math.abs(r.amount) === s.plans[base2].amount))
       );
     for (const t of candidates) {
       const first = t[0];
       const suffix = "|" + first.date + "|" + first.amount;
-      let id = t.map((r) => base + "|" + r.date + "|" + r.amount).find((key2) => savedIds.has(key2) && !used.has(key2)) || base + suffix;
-      if (pinned.length && !used.size) id = base;
+      let id = t.map((r) => base2 + "|" + r.date + "|" + r.amount).find((key2) => savedIds.has(key2) && !used.has(key2)) || base2 + suffix;
+      if (pinned.length && !used.size) id = base2;
       if (used.has(id)) id += "|" + used.size;
       used.add(id);
       for (const r of t) add(id, r);
@@ -4636,9 +4906,9 @@ function recognitionInfo(c) {
 function salaryEstimate(rows2) {
   const values = rows2.slice(0, 12).map((r) => r.amount);
   for (let i = 0; i <= 2 && i + 3 <= values.length; i++) {
-    const base = values[i];
-    if (values.slice(0, i).every((x) => x > base) && values.slice(i, i + 3).every((x) => Math.abs(x - base) <= base * 0.015))
-      return base;
+    const base2 = values[i];
+    if (values.slice(0, i).every((x) => x > base2) && values.slice(i, i + 3).every((x) => Math.abs(x - base2) <= base2 * 0.015))
+      return base2;
   }
   const counts = /* @__PURE__ */ new Map();
   for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
@@ -4818,8 +5088,8 @@ function dateBias(s, id, rows2, today, dom) {
   }
   if (errors.length < 2) return 0;
   errors.sort((a, b) => a - b);
-  const median = errors[Math.floor(errors.length / 2)];
-  return errors.filter((d) => d === median).length > errors.length / 2 ? median : 0;
+  const median2 = errors[Math.floor(errors.length / 2)];
+  return errors.filter((d) => d === median2).length > errors.length / 2 ? median2 : 0;
 }
 function paymentStart(s, today) {
   return incomePeriod(s, today)?.start || month(today, 0, 1);
@@ -4936,11 +5206,11 @@ function purchaseDate(r, today, transactionDate, cardDetails = false) {
     const d = match[3] + "-" + match[2] + "-" + match[1];
     if (plausible(d)) return d;
   }
-  const short = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || "");
-  if (short && valid(r.date)) {
+  const short2 = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || "");
+  if (short2 && valid(r.date)) {
     const year2 = +r.date.slice(0, 4);
     for (const y of [year2, year2 - 1]) {
-      const d = y + "-" + short[2] + "-" + short[1];
+      const d = y + "-" + short2[2] + "-" + short2[1];
       if (plausible(d)) return d;
     }
   }
@@ -4962,9 +5232,9 @@ function dailyProfile(s, today, recent, fixed, days, active) {
   const spend = recent.filter((r) => r.amount < 0 && !fixed.has(r));
   for (const r of spend) weeks[Math.floor(distance(today, r.date) / 7)] -= r.amount;
   const sorted = weeks.slice(0, Math.floor(days / 7)).sort((a, b) => a - b);
-  const median = sorted[Math.floor(sorted.length / 2)];
+  const median2 = sorted[Math.floor(sorted.length / 2)];
   const nonzero = sorted.filter((v) => v > 0);
-  const typical = median || (nonzero.length >= 3 ? nonzero[Math.floor(nonzero.length / 2)] : 0);
+  const typical = median2 || (nonzero.length >= 3 ? nonzero[Math.floor(nonzero.length / 2)] : 0);
   const cap = sorted.length >= 4 && typical > 0 ? typical * 2 : Infinity;
   const weight = (i) => days < 42 ? 1 : Math.pow(0.5, i / 45);
   const history2 = Array.from({ length: days }, (_, i) => day(today, -i));
@@ -5371,6 +5641,371 @@ function freeShare(s, active, v) {
   return room > 0 ? Math.min(1, Math.max(0, v.free / room)) : 0;
 }
 
+// shared/insights.mjs
+var startTolerance = 3;
+var median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  if (!sorted.length) return 0;
+  return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+};
+var within = (date2, { start, end }) => date2 >= start && date2 <= end;
+function periodFinder(s, today) {
+  const starts = salaryStarts(s, today);
+  const now = available(s, today);
+  return {
+    now,
+    salary: !!starts,
+    at(offset2) {
+      if (offset2) return pastPeriod(starts, today, offset2);
+      if (!now) return { start: month(today, 0, 1), end: today };
+      return { start: now.start, end: now.days ? day(now.date, -1) : today };
+    }
+  };
+}
+function historyStart(s, today) {
+  const first = /* @__PURE__ */ new Map(), spent = /* @__PURE__ */ new Map();
+  for (const r of s.rows) {
+    if (!first.has(r.account) || r.date < first.get(r.account)) first.set(r.account, r.date);
+    if (!r.transfer && r.amount < 0 && r.date > day(today, -90) && r.date <= today)
+      spent.set(r.account, (spent.get(r.account) || 0) - r.amount);
+  }
+  const total = [...spent.values()].reduce((a, b) => a + b, 0);
+  const used = [...spent].filter(([, amount]) => amount >= total * 0.1).map(([id]) => first.get(id));
+  const all = [...first.values()].sort();
+  return { first, all: all[0] || today, even: used.sort().at(-1) || all[0] || today };
+}
+function insightBase(s, today, active) {
+  const finder = periodFinder(s, today);
+  const contractOf = /* @__PURE__ */ new Map();
+  for (const c of active)
+    for (const r of c.rows) if (!c.end || r.date <= c.end) contractOf.set(r, c);
+  const main = (cat) => parentOf(s, cat) || cat;
+  const entry = (r, contract, pending = false) => {
+    const cat = r.cat || s.plans?.[contract?.id]?.cat || category(r, s);
+    return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: budgetDate(r) };
+  };
+  const entries = s.rows.filter((r) => !r.transfer && r.amount && budgetDate(r) <= today).map((r) => entry(r, contractOf.get(r)));
+  const open = finder.now?.expected || [];
+  const holds = open.filter((r) => r.pending).map(
+    (r) => entry(
+      r,
+      active.find((c) => c.id === r.matchedContract),
+      true
+    )
+  );
+  const due = open.filter((r) => !r.pending).map((r) => {
+    const item = entry(r.rows[0] || r, r);
+    return { ...item, amount: r.amount, date: r.date < today ? today : r.date };
+  });
+  const history2 = historyStart(s, today);
+  const covered = (from) => (p) => distance(from, p.start) <= startTolerance;
+  function complete(offset2 = 0, limit = 6) {
+    const list = Array.from({ length: limit }, (_, i) => finder.at(offset2 - 1 - i));
+    const even = list.filter(covered(history2.even));
+    const all = list.filter(covered(history2.all));
+    return even.length >= Math.min(2, all.length) ? { list: even, uneven: false } : { list: all, uneven: true };
+  }
+  return { s, today, active, entries, holds, due, contractOf, history: history2, complete, main, ...finder };
+}
+var isExpense = (e) => e.amount < 0 && e.main !== special.savings;
+function categoryComparison(base2, offset2 = 0) {
+  const period = base2.at(offset2);
+  const { list: before, uneven } = base2.complete(offset2);
+  const elapsed = distance(base2.today, period.start) + 1;
+  const groups = /* @__PURE__ */ new Map();
+  const group = (map, name) => {
+    if (!map.has(name))
+      map.set(name, { name, amount: 0, usual: 0, pace: 0, entries: [], children: /* @__PURE__ */ new Map() });
+    return map.get(name);
+  };
+  const add = (e, change) => {
+    const g = group(groups, e.main);
+    change(g);
+    if (e.cat !== e.main) change(group(g.children, e.cat));
+  };
+  const current = offset2 ? base2.entries : [...base2.entries, ...base2.holds];
+  for (const e of current)
+    if (isExpense(e) && within(e.date, period))
+      add(e, (g) => {
+        g.amount -= e.amount;
+        g.entries.push(e);
+      });
+  for (const p of before)
+    for (const e of base2.entries) {
+      if (!isExpense(e) || !within(e.date, p)) continue;
+      const share = -e.amount / before.length;
+      const reached = offset2 || e.contract || distance(e.date, p.start) < elapsed;
+      add(e, (g) => {
+        g.usual += share;
+        if (reached) g.pace += share;
+      });
+    }
+  if (!offset2 && before.length) {
+    for (const e of base2.due)
+      if (isExpense(e)) add(e, (g) => g.pace = Math.max(0, g.pace + e.amount));
+  }
+  const finish = (map) => [...map.values()].map((g) => ({
+    ...g,
+    usual: Math.round(g.usual),
+    pace: Math.round(g.pace),
+    delta: g.amount - Math.round(g.pace),
+    children: finish(g.children)
+  })).filter((g) => g.amount || g.usual).sort((a, b) => b.amount - a.amount || b.usual - a.usual);
+  return { ...period, periods: before.length, uneven, groups: finish(groups) };
+}
+var inCategory = (e, name) => e.cat === name || e.main === name;
+function categoryTrend(base2, name, offset2 = 0, count = 6) {
+  const { list } = base2.complete(offset2, count - 1);
+  return [...list.reverse(), base2.at(offset2)].map((p, i, all) => {
+    const last = i === all.length - 1;
+    const items = (last && !offset2 ? [...base2.entries, ...base2.holds] : base2.entries).filter(
+      (e) => e.amount < 0 && inCategory(e, name) && within(e.date, p)
+    );
+    return { ...p, entries: items, total: 0 - sum(items) };
+  });
+}
+function budgetStatus(base2) {
+  const period = base2.at(0);
+  const elapsed = distance(base2.today, period.start) + 1;
+  const remaining = Math.max(0, distance(period.end, base2.today));
+  return Object.entries(base2.s.budgets || {}).map(([name, limit]) => {
+    const mine = (e) => e.amount < 0 && inCategory(e, name);
+    const entries = [...base2.entries, ...base2.holds].filter(
+      (e) => mine(e) && within(e.date, period)
+    );
+    const due = base2.due.filter(mine);
+    const spent = 0 - sum(entries);
+    const rate = elapsed < 5 ? 0 : -sum(entries.filter((e) => !e.contract)) / elapsed;
+    let total = spent, until = null;
+    const on = (d) => -sum(due.filter((e) => e.date === d));
+    total += on(base2.today);
+    if (spent <= limit && total > limit) until = base2.today;
+    for (let i = 1; i <= remaining; i++) {
+      const d = day(base2.today, i);
+      total += rate + on(d);
+      if (spent <= limit && !until && total > limit) until = d;
+    }
+    return { name, limit, spent, entries, projected: Math.round(total), until };
+  }).sort((a, b) => b.spent / b.limit - a.spent / a.limit);
+}
+function savingsHistory(base2, count = 12) {
+  const savings = new Set(base2.s.accounts.filter((a) => a.kind === "Sparkonto").map((a) => a.id));
+  const measure = (p) => {
+    const items = base2.entries.filter((e) => within(e.date, p));
+    const plain = items.filter((e) => e.main !== special.savings);
+    const income2 = sum(plain.filter((e) => e.amount > 0));
+    const spent = 0 - sum(plain.filter((e) => e.amount < 0));
+    const moved = base2.s.rows.filter(
+      (r) => r.transfer && savings.has(r.account) && within(r.date, p)
+    );
+    const aside = sum(moved) - sum(items.filter((e) => e.main === special.savings));
+    const kept = income2 - spent;
+    return { ...p, income: income2, spent, kept, aside, rate: income2 > 0 ? kept / income2 : null };
+  };
+  const { list, uneven } = base2.complete(0, count);
+  const periods2 = list.reverse().map(measure);
+  const income = periods2.reduce((n, p) => n + p.income, 0);
+  return {
+    periods: periods2,
+    uneven,
+    current: measure(base2.at(0)),
+    rate: income > 0 ? periods2.reduce((n, p) => n + p.kept, 0) / income : null
+  };
+}
+var monthlyCosts = (active) => Math.round(
+  active.filter((c) => c.next && c.amount < 0).reduce((v, c) => v - c.amount / c.interval, 0)
+);
+var regularIncome = [special.salary, "Rente & Pension", "Kindergeld", "Staatliche Leistungen"];
+function monthlyIncome(base2) {
+  const { list } = base2.complete(0, 6);
+  const typical = (accept) => median(
+    list.map(
+      (p) => sum(base2.entries.filter((e) => e.amount > 0 && accept(e) && within(e.date, p)))
+    )
+  );
+  const regular = typical((e) => regularIncome.includes(e.cat));
+  if (regular) return regular;
+  const planned = base2.active.filter((c) => c.next && c.amount > 0);
+  return Math.round(planned.reduce((v, c) => v + c.amount / c.interval, 0)) || typical((e) => e.main !== special.savings);
+}
+function fixedCosts(base2) {
+  const { s, today, active, history: history2 } = base2;
+  const running = active.filter((c) => c.next && c.amount < 0);
+  const total = monthlyCosts(active);
+  const isSaving = (c) => base2.main(c.cat) === special.savings;
+  const from = month(today, -11, 1);
+  const past = contracts(s, today, { includeEnded: true, retainFrom: from }).filter((c) => c.amount < 0 && c.rows.length).map((c) => ({ ...c, rows: [...c.rows].sort((a, b) => a.date.localeCompare(b.date)) }));
+  function costAt(c, start, end) {
+    if (c.end && c.end < start) return 0;
+    const paid = c.rows.filter((r) => r.date <= end).at(-1);
+    if (!paid) {
+      const first = c.rows[0];
+      const known = history2.first.get(first.account) || history2.all;
+      return month(first.date, -c.interval) <= day(known, startTolerance) ? -first.amount / c.interval : 0;
+    }
+    return day(month(paid.date, c.interval), 10) < start ? 0 : -paid.amount / c.interval;
+  }
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const start = month(today, i - 11, 1);
+    const end = day(month(start, 1), -1);
+    const value = i === 11 ? total : Math.round(past.reduce((n, c) => n + costAt(c, start, end), 0));
+    return { start, end, total: value };
+  }).filter((m) => distance(history2.even, m.start) <= startTolerance || m.end >= today);
+  const raised = running.map((c) => {
+    const rows2 = c.rows.filter((r) => r.date >= month(today, -13)).sort((a, b) => a.date.localeCompare(b.date));
+    const [first, last] = [rows2[0], rows2.at(-1)];
+    if (!first || first === last) return null;
+    const change = first.amount - last.amount;
+    const least = Math.max(1, -first.amount * (c.foreign ? 0.1 : 0.01));
+    if (change < least) return null;
+    return {
+      contract: c,
+      since: rows2.find((r) => r.amount === last.amount).date,
+      before: -first.amount,
+      after: -last.amount,
+      yearly: Math.round(change * 12 / c.interval)
+    };
+  }).filter(Boolean).sort((a, b) => b.yearly - a.yearly);
+  const income = monthlyIncome(base2);
+  return {
+    total,
+    yearly: Math.round(running.reduce((v, c) => v - c.amount * 12 / c.interval, 0)),
+    savings: monthlyCosts(running.filter(isSaving)),
+    income,
+    share: income ? total / income : null,
+    count: running.length,
+    months,
+    raised
+  };
+}
+function unusual(base2, days = 30) {
+  const { s, today, entries, history: history2 } = base2;
+  const from = day(today, -days);
+  const spending = entries.filter((e) => e.amount < 0 && e.r.date > day(today, -365));
+  const recent = spending.filter((e) => e.r.date > from);
+  const byPartner = /* @__PURE__ */ new Map(), byCategory = /* @__PURE__ */ new Map();
+  const push = (map, k, e) => map.has(k) ? map.get(k).push(e) : map.set(k, [e]);
+  for (const e of spending) {
+    e.partner ??= partnerName(e.r, s);
+    push(byPartner, e.partner, e);
+    if (!e.contract) push(byCategory, e.cat, e);
+  }
+  const high = [];
+  for (const e of recent) {
+    if (e.contract || e.main === special.savings) continue;
+    const others = (map, k, least) => {
+      const list = map.get(k).filter((x) => x !== e && x.r.date <= e.r.date);
+      return list.length >= least ? median(list.map((x) => -x.amount)) : 0;
+    };
+    const partner = others(byPartner, e.partner, 4);
+    const typical = partner || others(byCategory, e.cat, 8);
+    const factor = partner ? 2.5 : 4;
+    if (typical && -e.amount >= typical * factor && -e.amount - typical >= 3e3)
+      high.push({ r: e.r, typical, partner: !!partner });
+  }
+  const doubled = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const e of recent) {
+    if (seen.has(e) || e.amount > -1e3) continue;
+    const same = byPartner.get(e.partner).filter((x) => x.amount === e.amount && x.r.account === e.r.account);
+    const twin = same.find(
+      (x) => x !== e && !seen.has(x) && Math.abs(distance(x.r.date, e.r.date)) <= 3 && // Two parallel subscriptions at the same price are separate contracts.
+      x.contract?.id === e.contract?.id
+    );
+    if (!twin || !e.contract && same.length > 4) continue;
+    seen.add(e).add(twin);
+    doubled.push([e.r, twin.r].sort((a, b) => b.date.localeCompare(a.date)));
+  }
+  const known = distance(today, history2.even) >= 90;
+  const fresh = known ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).sort((a, b) => b.total - a.total) : [];
+  return { high: high.sort((a, b) => a.r.amount - b.r.amount), doubled, fresh, known, from };
+}
+function yearReview(base2, year2) {
+  const { today, history: history2 } = base2;
+  const start = year2 + "-01-01";
+  const end = year2 + "-12-31" < today ? year2 + "-12-31" : today;
+  const items = base2.entries.filter((e) => within(e.date, { start, end }));
+  const before = { start: year2 - 1 + "-01-01", end: month(end, -12) };
+  const comparable = distance(history2.even, before.start) <= startTolerance;
+  const previous = comparable ? base2.entries.filter((e) => within(e.date, before)) : [];
+  const plain = items.filter((e) => e.main !== special.savings);
+  const spending = plain.filter((e) => e.amount < 0);
+  const total = (list, key2) => {
+    const map = /* @__PURE__ */ new Map();
+    for (const e of list) {
+      const name = key2(e);
+      if (!map.has(name)) map.set(name, { name, total: 0, entries: [] });
+      const g = map.get(name);
+      g.total -= e.amount;
+      g.entries.push(e);
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total);
+  };
+  const earlier = new Map(
+    total(previous.filter(isExpense), (e) => e.main).map((g) => [g.name, g.total])
+  );
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const first = month(start, i);
+    const list = spending.filter((e) => e.date.slice(0, 7) === first.slice(0, 7));
+    return { start: first, total: 0 - sum(list), entries: list };
+  }).filter((m) => m.start <= today);
+  return {
+    year: year2,
+    start,
+    end,
+    // The first known booking, when the year is not covered from the beginning.
+    from: distance(history2.all, start) > startTolerance ? history2.all : null,
+    comparable,
+    income: sum(plain.filter((e) => e.amount > 0)),
+    spent: 0 - sum(spending),
+    previous: 0 - sum(previous.filter(isExpense)),
+    saved: 0 - sum(items.filter((e) => e.main === special.savings)),
+    categories: total(spending, (e) => e.main).map((g) => ({
+      ...g,
+      previous: comparable ? earlier.get(g.name) || 0 : null
+    })),
+    merchants: total(
+      spending.filter((e) => !e.contract),
+      (e) => e.partner ??= partnerName(e.r, base2.s)
+    ).slice(0, 5),
+    largest: spending.filter((e) => !e.contract).sort((a, b) => a.amount - b.amount).slice(0, 5).map((e) => e.r),
+    months,
+    priciest: months.reduce((a, m) => m.total > (a?.total || 0) ? m : a, null)
+  };
+}
+var reserveMonths = 3;
+function emergencyFund(base2) {
+  const { s } = base2;
+  const chosen = (s.reserve?.accounts || []).filter((id) => s.accounts.some((a) => a.id === id));
+  const accounts = s.accounts.filter(
+    (a) => chosen.length ? chosen.includes(a.id) : a.kind === "Sparkonto"
+  );
+  const income = monthlyIncome(base2);
+  const target = income * reserveMonths;
+  const saved2 = Math.max(
+    0,
+    accounts.reduce((n, a) => n + (a.balance || 0), 0)
+  );
+  const ids = new Set(accounts.map((a) => a.id));
+  const { list } = base2.complete(0, 6);
+  const monthly = list.length ? Math.round(
+    sum(s.rows.filter((r) => ids.has(r.account) && list.some((p) => within(r.date, p)))) / list.length
+  ) : 0;
+  const missing = Math.max(0, target - saved2);
+  return {
+    accounts,
+    income,
+    target,
+    saved: saved2,
+    missing,
+    monthly,
+    share: target ? Math.min(1, saved2 / target) : 0,
+    covers: income ? saved2 / income : 0,
+    monthsLeft: missing && monthly > 0 ? Math.ceil(missing / monthly) : null
+  };
+}
+
 // web/ui/state.mjs
 function localDay() {
   const now = /* @__PURE__ */ new Date();
@@ -5415,12 +6050,33 @@ function example() {
     ["Apple Store", -35e3, 23],
     ["Shell", -6520, 24],
     ["Hotel Berlin", -42e3, 29]
-  ])
+  ]) {
     add(n, a, day(today, -i));
+    if (["REWE", "Lidl", "EDEKA", "Restaurant Roma", "Shell", "Zalando", "dm Drogerie"].includes(n))
+      for (let m = 1; m <= 4; m++)
+        add(
+          n,
+          Math.round(a * (0.7 + (i * 7 + m * 13) % 10 / 20)),
+          day(today, -i - 30 * m - i * m % 9)
+        );
+  }
   s.accounts = [
     { id: "main", name: "Girokonto", kind: "Girokonto", balance: s.balance + 18423 },
-    { id: "card", name: "Visa", kind: "Girokonto", balance: -18423 }
+    { id: "card", name: "Visa", kind: "Girokonto", balance: -18423 },
+    { id: "savings", name: "Tagesgeld", kind: "Sparkonto", balance: 64e4 }
   ];
+  s.budgets = { "Essen & Trinken": 45e3, Mobilität: 2e4 };
+  for (let i = 0; i <= 4; i++)
+    for (const [account2, amount] of [
+      ["main", -3e4 - 1e3 * i],
+      ["savings", 3e4 + 1e3 * i]
+    ])
+      s.rows.push({
+        name: "Umbuchung Tagesgeld",
+        date: month(day(today, -12), -i),
+        amount,
+        account: account2
+      });
   s.accounts[0].pending = [
     {
       name: "Bistro am Markt",
@@ -5468,6 +6124,8 @@ var app = {
   contractOrder: "interval",
   contractFilter: "all",
   monthOffset: 0,
+  year: 0,
+  comparison: [],
   merchantFilter: "",
   mode: "real",
   calendarPage: 0,
@@ -6239,8 +6897,8 @@ function index(list) {
   }
   return items;
 }
-function mergeArrays(base, mine, theirs, path) {
-  const [b, m, t] = [base, mine, theirs].map(index);
+function mergeArrays(base2, mine, theirs, path) {
+  const [b, m, t] = [base2, mine, theirs].map(index);
   const reordered = !equal(
     [...m.keys()].filter((k) => b.has(k)),
     [...b.keys()].filter((k) => m.has(k))
@@ -6253,12 +6911,12 @@ function mergeArrays(base, mine, theirs, path) {
   }
   return result;
 }
-function mergeValue(base, mine, theirs, path, key2) {
-  if (equal(mine, theirs) || equal(base, mine)) return theirs;
-  if (equal(base, theirs)) return mine;
+function mergeValue(base2, mine, theirs, path, key2) {
+  if (equal(mine, theirs) || equal(base2, mine)) return theirs;
+  if (equal(base2, theirs)) return mine;
   if (serverOwned.has(key2)) return theirs;
   if (isObject(mine) && isObject(theirs)) {
-    const from = isObject(base) ? base : {};
+    const from = isObject(base2) ? base2 : {};
     const result = {};
     for (const k of /* @__PURE__ */ new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
       const value = mergeValue(from[k], mine[k], theirs[k], path + "." + k, k);
@@ -6267,11 +6925,11 @@ function mergeValue(base, mine, theirs, path, key2) {
     return result;
   }
   if (Array.isArray(mine) && Array.isArray(theirs))
-    return mergeArrays(Array.isArray(base) ? base : [], mine, theirs, path);
+    return mergeArrays(Array.isArray(base2) ? base2 : [], mine, theirs, path);
   throw new MergeConflict(path);
 }
-function mergeStates(base, mine, theirs) {
-  return mergeValue(base, mine, theirs, "state", "");
+function mergeStates(base2, mine, theirs) {
+  return mergeValue(base2, mine, theirs, "state", "");
 }
 
 // shared/password-rule.mjs
@@ -7977,6 +8635,7 @@ function labelForm(old = "") {
         for (const [id, shop] of Object.entries(app.data.shops || {}))
           if (shop.cat === old) removeShop(app.data, id);
         delete app.data.labels[old];
+        if (app.data.budgets) delete app.data.budgets[old];
         app.filter = app.expenseSelection = "";
         save("Kategorie gelöscht");
       },
@@ -8034,8 +8693,8 @@ function chart(n, futureOnly = false, dataSet = app.data, projectionData = null)
   const markers = data.map((p, i) => {
     if (!p.events && i !== past) return "";
     const pos = ' style="left:' + i / end * 100 + "%;top:" + y(p.balance) / 2.05 + '%"';
-    const dot2 = (kind, title) => '<span class="mark ' + kind + '" title="' + title + '"' + pos + "></span>";
-    return (p.events?.some((e) => e.amount < 0) ? dot2("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot2(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot2("bottom", "Tiefster Stand") : "");
+    const dot3 = (kind, title) => '<span class="mark ' + kind + '" title="' + title + '"' + pos + "></span>";
+    return (p.events?.some((e) => e.amount < 0) ? dot3("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot3(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot3("bottom", "Tiefster Stand") : "");
   }).join("");
   window.graph = data;
   return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line(path(0, past)) + line(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
@@ -8079,7 +8738,7 @@ function stats(n) {
   return '<div class="stats">' + [
     ["in", "Einnahmen", inc],
     ["out", "Ausgaben", inc - sum(rows2)],
-    ["Prognose", "In " + n + " Tagen", forecast(app.data, app.today, n).points.at(-1).balance]
+    ["forecast", "In " + n + " Tagen", forecast(app.data, app.today, n).points.at(-1).balance]
   ].map(
     ([k, t, v]) => '<div><i class="' + k + '">' + icon(k) + "</i><div>" + t + "<strong>" + fmt(v) + "</strong></div></div>"
   ).join("") + "</div>";
@@ -8611,9 +9270,19 @@ function clearFilters() {
 function openExpenses(index2) {
   const group = app.expenseList[index2];
   if (!group) return;
-  clearFilters();
-  app.expenseSelection = group.name;
+  openSelection({
+    title: group.name,
+    note: periodsShown[app.period],
+    back: "analysis",
+    find: () => expenseGroups(app.data, app.today, [30, 90, 365][app.period]).find(
+      (g) => g.name === group.name
+    )?.rows || []
+  });
   app.filter = group.name;
+}
+function openSelection(selection) {
+  clearFilters();
+  app.expenseSelection = selection;
   location.hash = "transactions";
   window.scrollTo(0, 0);
 }
@@ -8675,15 +9344,14 @@ function inspectPair(i) {
   };
 }
 function filtered() {
-  const selected = app.expenseSelection ? new Set(
-    expenseGroups(app.data, app.today, [30, 90, 365][app.period]).find(
-      (g) => g.name === app.expenseSelection
-    )?.rows
-  ) : null;
+  const selection = app.expenseSelection;
+  const selected = selection ? new Set(selection.find()) : null;
+  const holdKey = (r) => JSON.stringify([r.account, r.name, r.amount, r.originalDate || r.date]);
+  const heldKeys = new Set([...selected || []].filter((r) => r.pending).map(holdKey));
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
-    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && matchesSearch(r, [shopTitle(r), r.name, r.note || "", r.memo || ""].join(" "), app.query)
+    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) || r.pending && heldKeys.has(holdKey(r)) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && matchesSearch(r, [shopTitle(r), r.name, r.note || "", r.memo || ""].join(" "), app.query)
   );
-  const summary2 = app.merchantFilter ? '<div class="expenseFilter"><span>' + esc(app.merchantFilter) + " · " + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(app.expenseSelection) + " · " + periodsShown[app.period] + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : "";
+  const summary2 = app.merchantFilter ? '<div class="expenseFilter"><span>' + esc(app.merchantFilter) + " · " + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(selection.title) + " · " + esc(selection.note) + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("goto-" + selection.back, icon("back") + "Zurück", "link") + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : "";
   const holds = matches.filter((r) => r.pending);
   const booked = matches.filter((r) => !r.pending);
   return summary2 + (holds.length ? '<h3 class="dayHead">Vorgemerkt</h3>' + rows(holds) : "") + (booked.length || !holds.length ? ledger(booked) : "");
@@ -8736,12 +9404,12 @@ function spendingChart(data, first, selected) {
     { length: ticks + 1 },
     (_, i) => '<div style="bottom:' + height(i * step) + '"><span>' + (i * step / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " €</span></div>"
   ).join("");
-  const columns = data.map((m, i) => {
+  const columns2 = data.map((m, i) => {
     const { d, total } = m;
     const detail = esc(monthDetail(m));
     return '<span role="button" tabindex="0" aria-pressed="' + (i === selected) + '" aria-label="' + detail + '" data-detail="' + detail + '"><i style="height:' + height(total) + '"></i><small>' + date(d, { month: "short" }).slice(0, 1) + (d.slice(5, 7) === "01" ? "<br>" + d.slice(0, 4) : "") + "</small></span>";
   }).join("");
-  return '<div class="txBars' + (selected >= 0 ? " chosen" : "") + '">' + grid + '<div class="txAverage" style="bottom:' + height(average) + '"></div>' + columns + '</div><p class="txMonth" aria-live="polite">' + esc(
+  return '<div class="txBars' + (selected >= 0 ? " chosen" : "") + '">' + grid + '<div class="txAverage" style="bottom:' + height(average) + '"></div>' + columns2 + '</div><p class="txMonth" aria-live="polite">' + esc(
     selected >= 0 ? monthDetail(data[selected]) : "Tippe auf einen Monat für seine Buchungen."
   ) + "</p><p>Ø " + fmt(Math.round(average)) + " pro Monat seit der ersten Ausgabe im Diagramm</p>";
 }
@@ -8990,6 +9658,322 @@ function paymentDialog(arg) {
   );
 }
 
+// web/ui/insights.mjs
+var bases = /* @__PURE__ */ new WeakMap();
+function base() {
+  if (!bases.has(app.active)) bases.set(app.active, insightBase(app.data, app.today, app.active));
+  return bases.get(app.active);
+}
+var periodTitle = (start, opts = { month: "long", year: "numeric" }) => date(day(start, 14), opts);
+var percent = (n) => app.hidden ? "•• %" : Math.round(100 * n).toLocaleString("de-DE") + " %";
+var plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+var dot2 = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
+var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="width:' + (app.hidden ? 0 : Math.round(100 * Math.max(0, Math.min(1, share)))) + '%"></i></span>';
+var lists = [];
+function listButton(title, note, find, content, style) {
+  lists.push({ title, note, find, back: app.page });
+  return btn("entries-" + (lists.length - 1), content, style);
+}
+function openList(index2) {
+  if (!lists[index2]) return;
+  dialog.close();
+  openSelection(lists[index2]);
+}
+function columns(items, format, selected = items.length - 1) {
+  if (app.hidden) return "<p>Das Diagramm ist zusammen mit den Beträgen ausgeblendet.</p>";
+  if (!items.length) return "";
+  const max = Math.max(0, ...items.map((m) => m.value));
+  const min = Math.min(0, ...items.map((m) => m.value));
+  const raw = (max - min) / 3 || 1;
+  const unit = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((n) => n * unit).find((n) => n >= raw);
+  const [low, high] = [Math.floor(min / step) * step, Math.ceil(max / step) * step || step];
+  const place = (v) => 100 * (v - low) / (high - low);
+  const grid = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => {
+    const v = low + i * step;
+    return '<div style="bottom:' + place(v) + '%"><span>' + format(v) + "</span></div>";
+  }).join("");
+  return '<div class="columns">' + grid + items.map(
+    (m, i) => '<button type="button" data-act="column" aria-pressed="' + (i === selected) + '" aria-label="' + esc(m.detail) + '"><i class="' + (m.value < 0 ? "below" : "") + '" style="bottom:' + place(Math.min(0, m.value)) + "%;height:" + (place(Math.abs(m.value)) - place(0)) + '%"></i><small>' + m.label + "</small></button>"
+  ).join("") + '</div><p class="columnDetail" aria-live="polite">' + esc(items[selected]?.detail || "") + "</p>";
+}
+function selectColumn(button) {
+  for (const b of button.parentElement.querySelectorAll("button"))
+    b.ariaPressed = String(b === button);
+  button.parentElement.nextElementSibling.textContent = button.ariaLabel;
+}
+var euros = (n) => (n / 100).toLocaleString("de-DE", { maximumFractionDigits: 0 }) + " €";
+var short = (d) => date(d, { month: "short" }).slice(0, 3);
+var shortPeriod = (d) => periodTitle(d, { month: "short" }).slice(0, 3);
+var stepper = (older, newer, title, last) => '<div class="flex calendarNav"><button type="button" data-act="' + older + '" aria-label="Zurück">‹</button><b>' + title + '</b><button type="button" data-act="' + newer + '" aria-label="Weiter"' + (last ? " disabled" : "") + ">›</button></div>";
+function difference(g) {
+  const least = Math.max(500, g.usual * 0.05);
+  if (Math.abs(g.delta) < least) return "<em>wie üblich</em>";
+  return g.delta > 0 ? '<em class="more">' + fmt(g.delta) + " mehr</em>" : '<em class="less">' + fmt(-g.delta) + " weniger</em>";
+}
+var unevenNote = '<p class="hint">Einige Konten reichen weniger weit zurück als andere. Der Durchschnitt kann deshalb zu niedrig sein.</p>';
+function budgetSection() {
+  const list = budgetStatus(base());
+  const line = (b) => {
+    const left = b.limit - b.spent;
+    const text = left < 0 ? "Um " + fmt(-left) + " überschritten" : "Noch " + fmt(left) + (b.until ? " · bei diesem Tempo am " + date(b.until) + " aufgebraucht" : " · reicht voraussichtlich");
+    return btn(
+      "budget-" + esc(b.name),
+      '<span class="flex"><span>' + dot2(b.name) + esc(labelText(b.name)) + "</span><b>" + fmt(b.spent) + " <small>von " + fmt(b.limit) + "</small></b></span>" + gauge(b.spent / b.limit, left < 0 ? "over" : b.until ? "tight" : "") + '<small class="' + (left < 0 ? "more" : "") + '">' + text + "</small>",
+      "budgetRow"
+    );
+  };
+  return '<section><div class="flex"><h2>Budgets</h2>' + btn("newBudget", icon("plus") + "Budget", "link") + "</div>" + (list.map(line).join("") || "<p>Lege für eine Kategorie eine Obergrenze fest. Piepen zeigt dann, wie viel noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>") + "</section>";
+}
+function spendingPage() {
+  lists = [];
+  const offset2 = app.monthOffset;
+  const { start, end, groups, periods: periods2, uneven } = categoryComparison(base(), offset2);
+  app.comparison = groups;
+  const total = groups.reduce(
+    (t, g) => ({
+      amount: t.amount + g.amount,
+      usual: t.usual + g.usual,
+      pace: t.pace + g.pace,
+      delta: t.delta + g.delta
+    }),
+    { amount: 0, usual: 0, pace: 0, delta: 0 }
+  );
+  const usual = (g) => !periods2 ? "" : offset2 ? "Sonst Ø " + fmt(g.usual) : "Sonst bis heute " + fmt(g.pace) + " · gesamt " + fmt(g.usual);
+  const line = (g, i) => btn(
+    "compareCategory-" + i,
+    dot2(g.name) + "<span>" + esc(labelText(g.name)) + "<small>" + usual(g) + "</small></span><b>" + fmt(g.amount) + (periods2 ? difference(g) : "") + "</b>",
+    "row compareRow"
+  );
+  return (offset2 ? "" : budgetSection()) + "<section><h2>Im Vergleich zu sonst</h2>" + stepper("older", "newer", periodTitle(start), !offset2) + "<p>" + date(start) + " – " + date(end) + " · " + (periods2 ? "verglichen mit dem Durchschnitt aus " + plural(periods2, "Zeitraum", "Zeiträumen") + " davor" : "Für einen Vergleich fehlt noch ein vollständiger Zeitraum davor.") + "</p>" + (periods2 && uneven ? unevenNote : "") + '<div class="compareTotal"><span>Ausgaben<small>' + usual(total) + "</small></span><strong>" + fmt(total.amount) + (periods2 ? difference(total) : "") + "</strong></div>" + (groups.map(line).join("") || "<p>Keine Ausgaben im Zeitraum.</p>") + '<p class="hint">Ohne Umbuchungen und Sparen. Verträge, die noch abgebucht werden, zählen nicht als Ersparnis.</p></section>';
+}
+function categoryDialog(index2) {
+  const g = app.comparison?.[index2];
+  if (!g) return;
+  const offset2 = app.monthOffset;
+  const { start } = base().at(offset2);
+  const trend = categoryTrend(base(), g.name, offset2);
+  const find = (name) => () => categoryTrend(base(), name, offset2, 1)[0].entries.map((e) => e.r);
+  const part = (c) => listButton(
+    c.name,
+    periodTitle(start),
+    find(c.name),
+    dot2(c.name) + "<span>" + esc(labelText(c.name)) + "<small>Sonst Ø " + fmt(c.usual) + "</small></span><b>" + fmt(c.amount) + "</b>",
+    "row compareRow"
+  );
+  const budget = app.data.budgets?.[g.name];
+  modal(
+    esc(labelText(g.name)),
+    columns(
+      trend.map((p) => ({
+        value: p.total,
+        label: shortPeriod(p.start),
+        detail: periodTitle(p.start) + ": " + fmt(p.total) + " · " + plural(p.entries.length, "Buchung", "Buchungen")
+      })),
+      euros
+    ) + (g.children.length ? "<div>" + g.children.map(part).join("") + "</div>" : "") + listButton(
+      g.name,
+      periodTitle(start),
+      find(g.name),
+      "Alle Buchungen anzeigen (" + g.entries.length + ")",
+      "link"
+    ) + btn(
+      "budget-" + esc(g.name),
+      budget ? "Budget ändern (" + fmt(budget) + ")" : "Budget festlegen",
+      "link"
+    )
+  );
+}
+function budgetForm(name = "") {
+  const budgets = app.data.budgets || {};
+  const limit = budgets[name];
+  modal(
+    limit ? "Budget ändern" : "Budget festlegen",
+    "<label>Kategorie" + categoryField("budgetCat", name, "Kategorie wählen") + "</label>" + field(
+      "Obergrenze je Zeitraum in €",
+      "limit",
+      limit ? (limit / 100).toFixed(2).replace(".", ",") : "",
+      'required inputmode="decimal"'
+    ) + '<p id="budgetHint"></p><p>Unterkategorien zählen mit. Der Zeitraum richtet sich nach deiner Einstellung für „Verfügbar“.</p>' + (limit ? btn("removeBudget", "Budget entfernen", "danger") : ""),
+    (f) => {
+      if (!f.budgetCat) throw Error("Bitte wähle eine Kategorie.");
+      const value = cents(f.limit);
+      if (value <= 0) throw Error("Die Obergrenze muss größer als null sein.");
+      const next = { ...app.data.budgets };
+      if (name && name !== f.budgetCat) delete next[name];
+      next[f.budgetCat] = value;
+      app.data.budgets = next;
+      return save("Budget gespeichert");
+    }
+  );
+  const suggest = () => {
+    const chosen = $("#budgetCat").value;
+    const past = chosen ? categoryTrend(base(), chosen, 0, 7).slice(0, -1) : [];
+    const average = past.reduce((n, p) => n + p.total, 0) / past.length;
+    $("#budgetHint").innerHTML = average ? "Bisher gibst du hier im Schnitt " + fmt(Math.round(average)) + " aus. " : "";
+    if (!average) return;
+    const value = Math.ceil(average / 500) * 5;
+    $("#budgetHint").insertAdjacentHTML(
+      "beforeend",
+      btn("useAverage", app.hidden ? "Übernehmen" : value + " € übernehmen", "link")
+    );
+    $("[data-act=useAverage]").onclick = () => dialog.querySelector("[name=limit]").value = value;
+  };
+  $("#budgetCat").onchange = suggest;
+  suggest();
+  if (limit)
+    $("[data-act=removeBudget]").onclick = () => {
+      const { [name]: _, ...rest } = app.data.budgets;
+      app.data.budgets = rest;
+      save("Budget entfernt");
+    };
+}
+function reserveSection() {
+  const fund = emergencyFund(base());
+  const full = fund.target > 0 && fund.saved >= fund.target;
+  const rest = !fund.target ? "Noch kein Monatseinkommen erkannt. Ordne deinem Gehaltseingang die Kategorie Gehalt zu." : !fund.accounts.length ? "Kein Sparkonto vorhanden. Wähle die Konten, auf denen dein Notgroschen liegt." : full ? "Ziel erreicht." : "Es fehlen noch " + fmt(fund.missing) + ". " + (fund.monthsLeft ? "Mit durchschnittlich " + fmt(fund.monthly) + " pro Monat ist er in etwa " + plural(fund.monthsLeft, "Monat", "Monaten") + " voll." : "");
+  return '<section id="reserve"><div class="flex"><h2>Notgroschen</h2>' + btn("reserve", "Konten wählen", "link") + '</div><div class="bigValue"><strong>' + (fund.target ? percent(fund.saved / fund.target) : "–") + "</strong><span>" + fmt(fund.saved) + " von " + (fund.target ? fmt(fund.target) : "–") + "</span></div>" + gauge(fund.share, full ? "full" : "") + "<p>" + rest + "</p>" + (fund.target ? '<p class="hint">Ziel: ' + reserveMonths + " × " + fmt(fund.income) + " übliches Monatseinkommen. " + (fund.accounts.length ? "Gezählt: " + fund.accounts.map((a) => esc(a.name)).join(", ") + "." : "") + "</p>" : "") + "</section>";
+}
+function reserveForm() {
+  const used = new Set(emergencyFund(base()).accounts.map((a) => a.id));
+  modal(
+    "Notgroschen",
+    "<p>Welche Konten gehören zum Notgroschen?</p>" + app.data.accounts.map(
+      (a) => '<label class="check flex"><input type="checkbox" name="account-' + a.id + '"' + (used.has(a.id) ? " checked" : "") + ">" + esc(a.name) + " · " + fmt(a.balance) + "</label>"
+    ).join(""),
+    () => {
+      const accounts = app.data.accounts.map((a) => a.id).filter((id) => dialog.querySelector('[name="account-' + id + '"]').checked);
+      if (!accounts.length) throw Error("Bitte wähle mindestens ein Konto.");
+      app.data.reserve = { ...app.data.reserve, accounts };
+      return save("Notgroschen gespeichert");
+    }
+  );
+}
+function savingsPage() {
+  const { periods: periods2, rate, current, uneven } = savingsHistory(base());
+  const aside = (p) => p.aside > 0 ? " · davon " + fmt(p.aside) + " zurückgelegt" : "";
+  const known = periods2.filter((p) => p.rate !== null);
+  return reserveSection() + "<section><h2>Sparquote</h2>" + (rate === null ? "<p>Dafür braucht Piepen mindestens einen vollständigen Zeitraum mit Einnahmen.</p>" : '<div class="bigValue"><strong>' + percent(rate) + "</strong><span>deiner Einnahmen blieben im Schnitt übrig</span></div>" + columns(
+    known.map((p) => ({
+      value: Math.max(-1, p.rate) * 100,
+      label: shortPeriod(p.start),
+      detail: periodTitle(p.start) + ": " + percent(p.rate) + " · " + fmt(p.kept) + " von " + fmt(p.income) + aside(p)
+    })),
+    (v) => Math.round(v) + " %"
+  ) + (uneven ? unevenNote : "")) + "<p>Laufender Zeitraum seit " + date(current.start) + ": bisher " + fmt(current.kept) + " übrig" + aside(current) + '.</p><p class="hint">Sparpläne und Überweisungen auf Sparkonten gelten als gespart, nicht als ausgegeben.</p></section>';
+}
+function fixedPage() {
+  const f = fixedCosts(base());
+  const plan = (c) => "plan-" + app.active.findIndex((x) => x.id === c.id);
+  return '<section><h2>Laufende Verträge</h2><div class="bigValue"><strong>' + fmt(f.total) + "</strong><span>pro Monat · " + fmt(f.yearly) + " pro Jahr</span></div>" + (f.share === null ? "" : gauge(f.share) + "<p>" + percent(f.share) + " deines üblichen Monatseinkommens von " + fmt(f.income) + "</p>") + (f.savings ? "<p>Davon Sparpläne: " + fmt(f.savings) + "</p>" : "") + btn("goto-contracts", plural(f.count, "Vertrag", "Verträge") + " ansehen", "link") + "</section><section><h2>Verlauf</h2>" + (f.months.length > 1 ? columns(
+    f.months.map((m) => ({
+      value: m.total,
+      label: short(m.start),
+      detail: date(m.start, { month: "long", year: "numeric" }) + ": " + fmt(m.total) + " pro Monat"
+    })),
+    euros
+  ) + '<p class="hint">Vierteljährliche und jährliche Zahlungen sind auf die Monate verteilt.</p>' : "<p>Der Verlauf erscheint, sobald mehrere Monate bekannt sind.</p>") + "</section><section><h2>Teurer geworden</h2>" + (f.raised.map(
+    (r) => btn(
+      plan(r.contract),
+      "<span>" + esc(shopTitle(r.contract)) + "<small>" + fmt(r.before) + " → " + fmt(r.after) + " seit " + date(r.since, { month: "short", year: "numeric" }) + "</small></span><b>" + fmt(r.yearly) + '<em class="more">mehr im Jahr</em></b>',
+      "row compareRow"
+    )
+  ).join("") || "<p>Keiner deiner Verträge ist in den letzten zwölf Monaten teurer geworden.</p>") + "</section>";
+}
+function unusualPage() {
+  lists = [];
+  const u = unusual(base());
+  const none = (text) => "<p>" + text + "</p>";
+  return '<p class="lead">Buchungen seit dem ' + date(u.from, { day: "numeric", month: "long" }) + ". Nichts davon muss falsch sein.</p><section><h2>Mögliche Doppelabbuchungen</h2>" + (u.doubled.map((pair) => '<div class="pairList">' + rows(pair) + "</div>").join("") || none("Keine gefunden.")) + (u.doubled.length ? '<p class="hint">Gleicher Betrag beim selben Empfänger innerhalb von drei Tagen.</p>' : "") + "</section><section><h2>Ungewöhnlich hoch</h2>" + (u.high.map(
+    (h) => rows([h.r]) + '<p class="hint">Üblich ' + (h.partner ? "bei diesem Händler" : "in dieser Kategorie") + ": etwa " + fmt(h.typical) + "</p>"
+  ).join("") || none("Keine gefunden.")) + "</section><section><h2>Neue Händler</h2>" + (!u.known ? none("Dafür braucht Piepen mindestens drei Monate an Buchungen.") : u.fresh.map(
+    (f) => listButton(
+      shopTitle(f.rows[0]),
+      "neu",
+      () => unusual(base()).fresh.find((x) => x.name === f.name)?.rows || [],
+      "<span>" + esc(shopTitle(f.rows[0])) + "<small>" + plural(f.rows.length, "Buchung", "Buchungen") + "</small></span><b>" + fmt(f.total) + "</b>",
+      "row compareRow"
+    )
+  ).join("") || none("Keine neuen Händler.")) + "</section>";
+}
+function yearPage() {
+  lists = [];
+  const now = +app.today.slice(0, 4);
+  const year2 = Math.min(now, app.year || now);
+  const y = yearReview(base(), year2);
+  const first = +base().history.all.slice(0, 4);
+  const change = (value, previous) => {
+    if (previous === null || !y.comparable) return "";
+    const d = value - previous;
+    if (Math.abs(d) < Math.max(500, previous * 0.03)) return "<em>wie im Vorjahr</em>";
+    return d > 0 ? '<em class="more">' + fmt(d) + " mehr</em>" : '<em class="less">' + fmt(-d) + " weniger</em>";
+  };
+  const fact = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
+  const find = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
+  const line = (part) => (g) => listButton(
+    part === "categories" ? g.name : shopTitle(g.entries[0].r),
+    String(year2),
+    find(part, g.name),
+    (part === "categories" ? dot2(g.name) : "") + "<span>" + esc(part === "categories" ? labelText(g.name) : shopTitle(g.entries[0].r)) + "<small>" + plural(g.entries.length, "Buchung", "Buchungen") + "</small></span><b>" + fmt(g.total) + (part === "categories" ? change(g.total, g.previous) : "") + "</b>",
+    "row compareRow"
+  );
+  const nothing = "<p>Keine Ausgaben in diesem Jahr.</p>";
+  return '<section><div class="flex calendarNav"><button type="button" data-act="year-' + (year2 - 1) + '" aria-label="Vorheriges Jahr"' + (year2 <= first ? " disabled" : "") + ">‹</button><b>" + year2 + '</b><button type="button" data-act="year-' + (year2 + 1) + '" aria-label="Nächstes Jahr"' + (year2 >= now ? " disabled" : "") + ">›</button></div>" + (y.from ? "<p>Buchungen erst ab dem " + date(y.from, { day: "numeric", month: "long", year: "numeric" }) + "</p>" : year2 === now ? "<p>Bis heute" + (y.comparable ? ", verglichen mit demselben Zeitraum im Vorjahr" : "") + "</p>" : "") + '<div class="yearFacts">' + fact("Einnahmen", fmt(y.income)) + fact("Ausgaben", fmt(y.spent)) + fact("Übrig", fmt(y.income - y.spent)) + fact("Sparpläne", fmt(y.saved)) + "</div><h3>Ausgaben je Monat</h3>" + (y.priciest ? columns(
+    y.months.map((m) => ({
+      value: m.total,
+      label: short(m.start),
+      detail: date(m.start, { month: "long" }) + ": " + fmt(m.total)
+    })),
+    euros,
+    y.months.indexOf(y.priciest)
+  ) + "<p>Teuerster Monat: " + date(y.priciest.start, { month: "long" }) + " mit " + fmt(y.priciest.total) + "</p>" : nothing) + "</section><section><h2>Kategorien</h2>" + (y.categories.map(line("categories")).join("") || nothing) + "</section><section><h2>Größte Ausgaben</h2>" + (y.largest.length ? rows(y.largest) : nothing) + '<p class="hint">Ohne Verträge</p></section><section><h2>Hier hast du am meisten gelassen</h2>' + (y.merchants.map(line("merchants")).join("") || nothing) + '<p class="hint">Ohne Verträge</p></section>';
+}
+function showYear(year2) {
+  app.year = +year2;
+}
+function insightLinks() {
+  const b = base();
+  const fund = emergencyFund(b);
+  const { rate } = savingsHistory(b);
+  const comparison = categoryComparison(b);
+  const delta = comparison.groups.reduce((n, g) => n + g.delta, 0);
+  const budgets = budgetStatus(b);
+  const over = budgets.filter((x) => x.spent > x.limit).length;
+  const u = unusual(b);
+  const found = u.doubled.length + u.high.length;
+  const line = (page, symbol, title, text, value = "", extra = "") => btn(
+    "goto-" + page,
+    '<span class="badge">' + icon(symbol) + "</span><span>" + title + "<small>" + text + "</small>" + extra + "</span><b>" + value + icon("right") + "</b>",
+    "row"
+  );
+  return '<section class="compact insightLinks">' + line(
+    "savings",
+    "shield",
+    "Notgroschen",
+    fund.target ? fmt(fund.saved) + " von " + fmt(fund.target) : "Noch kein Einkommen erkannt",
+    fund.target ? percent(fund.saved / fund.target) : "",
+    fund.target ? gauge(fund.share, fund.share >= 1 ? "full" : "") : ""
+  ) + line(
+    "spending",
+    "sort",
+    "Ausgaben im Vergleich",
+    comparison.periods ? Math.abs(delta) < 500 ? "Bisher wie üblich" : "Bisher " + (delta > 0 ? "mehr" : "weniger") + " als sonst" : "Noch kein vollständiger Zeitraum",
+    comparison.periods && Math.abs(delta) >= 500 ? fmt(Math.abs(delta)) : ""
+  ) + line(
+    "spending",
+    "tag",
+    "Budgets",
+    !budgets.length ? "Noch keins festgelegt" : over ? over + " von " + budgets.length + " überschritten" : "Alle eingehalten",
+    budgets.length || ""
+  ) + line("savings", "in", "Sparquote", "Durchschnitt", rate === null ? "–" : percent(rate)) + line("fixed", "repeat", "Fixkosten", "Pro Monat", fmt(fixedCosts(b).total)) + line(
+    "unusual",
+    "eye",
+    "Auffälligkeiten",
+    found ? "In den letzten 30 Tagen" : "Nichts gefunden",
+    found || ""
+  ) + line("year", "calendar", "Jahresrückblick", app.today.slice(0, 4)) + "</section>";
+}
+
 // web/ui/analysis.mjs
 function overview() {
   const kinds2 = new Set(app.data.accounts.map(kindKey));
@@ -9022,16 +10006,8 @@ function overview() {
 }
 function statistic() {
   const s = app.data, current = app.monthOffset === 0;
-  const now = available(s, app.today);
+  const { now, at: period, salary: salaryPeriods } = periodFinder(s, app.today);
   const v = current ? now : null;
-  const starts = salaryStarts(s, app.today);
-  const period = (offset2) => {
-    if (offset2) return pastPeriod(starts, app.today, offset2);
-    if (!now) return { start: month(app.today, 0, 1), end: app.today };
-    return { start: now.start, end: now.days ? day(now.date, -1) : app.today };
-  };
-  const title = (start2) => date(day(start2, 14), { month: "long", year: "numeric" });
-  const salaryPeriods = !!starts;
   const { start, end } = period(app.monthOffset);
   const posted = s.rows.filter(
     (r) => budgetDate(r) >= start && budgetDate(r) <= end && budgetDate(r) <= app.today
@@ -9045,7 +10021,7 @@ function statistic() {
     const n = sum(items);
     return '<button data-act="historyMonth-' + (5 - i) + '" class="' + (n < 0 ? "negative" : "green") + '"><small>' + date(d, { month: "short" }) + "</small><b>" + (items.length ? fmt(n) : "–") + "</b></button>";
   }).join("");
-  const nav = '<div class="flex calendarNav">' + btn("older", "‹") + "<b>" + title(start) + '</b><button data-act="newer" ' + (current ? "disabled" : "") + ">›</button></div>";
+  const nav = '<div class="flex calendarNav">' + btn("older", "‹") + "<b>" + periodTitle(start) + '</b><button data-act="newer" ' + (current ? "disabled" : "") + ">›</button></div>";
   const pastHolds = current ? [] : pendingRows(s, app.today).filter(
     (r) => (r.purchaseDate || r.reservedOn) && budgetDate(r) >= start && budgetDate(r) <= end
   );
@@ -9057,9 +10033,9 @@ function statistic() {
   const detail = groups.map(({ name, booked, pending, expected }, i) => {
     const count = booked.length + pending.length + expected.length;
     const label = i === 4 ? count + " ausgeschlossen" : fmt(sum(booked) + sum(pending) + sum(expected));
-    const title2 = "<span>" + name + "</span><b>" + label + "</b>";
-    if (!count) return '<div class="periodEmpty">' + title2 + "</div>";
-    return '<details class="periodBreakdown"><summary>' + title2 + icon("down") + "</summary>" + section(i === 4 ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + section("Vorgemerkt", pending, true) + section(i === 4 ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
+    const title = "<span>" + name + "</span><b>" + label + "</b>";
+    if (!count) return '<div class="periodEmpty">' + title + "</div>";
+    return '<details class="periodBreakdown"><summary>' + title + icon("down") + "</summary>" + section(i === 4 ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + section("Vorgemerkt", pending, true) + section(i === 4 ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
   }).join("");
   return (current && !v ? summary(true) : "") + "<section>" + nav + "<p>" + date(start) + " – " + date(end) + (v && !v.days ? " · Gehalt ausstehend" : "") + "</p>" + bar("Einnahmen", income, "green") + bar("Ausgaben", spent, "negative") + '<div class="flex net">' + (v ? "Frei verfügbar" : pastHolds.length ? "Saldo inkl. Vormerkungen" : "Gebuchter Saldo") + '<strong class="' + (income < spent ? "negative" : "green") + '">' + fmt(income - spent) + "</strong></div>" + (v?.days ? "<p>Ø " + fmt(Math.round(v.free / v.days)) + " pro Tag · " + v.days + " Tage einschließlich heute</p>" : "") + (v ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + "</section><section><h2>Monatlicher Verlauf</h2><p>Gebuchter Saldo je " + (salaryPeriods ? "Gehaltszeitraum" : "Kalendermonat") + ' ohne Umbuchungen</p><div class="monthTrail">' + history2 + "</div></section>";
 }
@@ -9099,7 +10075,13 @@ function reviewPanel() {
   return '<section class="review"><div class="flex"><h2>Prognosevergleich</h2>' + btn("goto-contracts", "Verträge prüfen " + icon("right"), "link") + "</div><p>" + (count ? count - open.length + " von " + count + " Ausgaben der letzten 30 Tage haben eine konkrete Kategorie." : "Keine Ausgaben in diesem Zeitraum.") + "</p>" + (unknown.length ? "<h3>Sonstiges · " + fmt(-sum(open)) + "</h3><p>Wähle eine Buchung aus, um die Kategorie zu ändern. Die höchsten Beträge stehen oben.</p>" + rows(unknown) : "") + savedAccuracy() + audit + "</section>";
 }
 function analysisTabs() {
-  return '<div class="segments" role="group" aria-label="Bereiche der Analysen">' + Object.entries({ analysis: "Überblick", statistics: "Statistik", forecast: "Prognose" }).map(
+  return '<div class="segments" role="group" aria-label="Bereiche der Analysen">' + Object.entries({
+    analysis: "Überblick",
+    spending: "Ausgaben",
+    savings: "Sparen",
+    statistics: "Statistik",
+    forecast: "Prognose"
+  }).map(
     ([page, title]) => '<button type="button" data-act="goto-' + page + '"' + (page === app.page ? ' aria-current="page"' : "") + ">" + title + "</button>"
   ).join("") + "</div>";
 }
@@ -9124,7 +10106,12 @@ var pages = {
   analysis: "Analysen",
   statistics: "Statistik",
   calendar: "Kalender",
-  review: "Prüfen"
+  review: "Prüfen",
+  spending: "Ausgaben",
+  savings: "Sparen",
+  fixed: "Fixkosten",
+  unusual: "Auffälligkeiten",
+  year: "Jahresrückblick"
 };
 var formerPages = Object.fromEntries([
   ...Object.entries(pages).map(([id, title]) => [title.toLowerCase(), id]),
@@ -9133,11 +10120,21 @@ var formerPages = Object.fromEntries([
   ["pruefen", "review"]
 ]);
 var tabs = ["overview", "transactions", "contracts", "analysis"];
-var analyses = ["analysis", "statistics", "forecast"];
+var analyses = ["analysis", "spending", "savings", "statistics", "forecast"];
 var parents = {
   accounts: "overview",
   calendar: "contracts",
-  review: "contracts"
+  review: "contracts",
+  fixed: "analysis",
+  unusual: "analysis",
+  year: "analysis"
+};
+var insightPages = {
+  spending: spendingPage,
+  savings: savingsPage,
+  fixed: fixedPage,
+  unusual: unusualPage,
+  year: yearPage
 };
 function currentPage() {
   const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase();
@@ -9178,7 +10175,7 @@ function renderPage(motion) {
   } else if (app.page === "statistics") {
     body = analysisTabs() + statistic();
   } else if (app.page === "analysis") {
-    body = analysisTabs() + '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo</div><div class="amount">' + fmt(app.data.balance) + "</div></div>" + pick("span", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.span) + '</div><div class="keys">Verlauf <span></span> Prognose</div>' + chart(app.span) + stats(app.span) + "</section>" + donut() + '</div><section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' + btn("review", "30 Tage prüfen " + icon("right"), "link") + "</div></section>";
+    body = analysisTabs() + '<div class="grid"><section><div class="flex"><div><div class="muted">Gesamtsaldo</div><div class="amount">' + fmt(app.data.balance) + "</div></div>" + pick("span", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.span) + '</div><div class="keys">Verlauf <span></span> Prognose</div>' + chart(app.span) + stats(app.span) + "</section>" + donut() + "</div>" + insightLinks() + '<section class="review"><div class="flex"><h2>Wie gut passt die Prognose?</h2>' + btn("review", "30 Tage prüfen " + icon("right"), "link") + "</div></section>";
   } else if (app.page === "transactions") {
     const active = [app.accountFilter, app.filter].filter(Boolean).length;
     const open = app.filtersOpen ?? active > 0;
@@ -9189,6 +10186,8 @@ function renderPage(motion) {
     ) + categoryField("filter", app.filter, "Alle Kategorien", { transfer: true, filter: true }) + '</div></div><div id="results">' + filtered() + "</div></section>";
   } else if (["contracts", "calendar", "review"].includes(app.page)) {
     body = contractPanel();
+  } else if (insightPages[app.page]) {
+    body = (parent ? "" : analysisTabs()) + '<div class="insights">' + insightPages[app.page]() + "</div>";
   } else if (app.page === "accounts") body = accountsPage();
   else body = analysisTabs() + projection();
   $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, "Zurück zu " + pages[parent], "back") : "") + "<h1>" + pages[section] + '</h1><div class="muted">' + date(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (app.page === "contracts" ? btn("newPlan", icon("plus") + "Vertrag hinzufügen", "primary") : syncAction()) + "</div></div>" + (app.data.accounts.some((a) => a.balanceAt === null) ? '<p role="status">Für mindestens ein Konto fehlt der Saldo. Summen und Prognosen sind unvollständig.</p>' : "") + body;
@@ -9827,9 +10826,9 @@ function bankSettings() {
     if (!history2?.checked) return "";
     const when = medium(history2.checked.slice(0, 10));
     if (!history2.delivered) return "Beim letzten Nachladen am " + when + " kamen keine Buchungen.";
-    const short = history2.delivered >= day(history2.checked.slice(0, 10), -95);
+    const short2 = history2.delivered >= day(history2.checked.slice(0, 10), -95);
     if (stored && stored < day(history2.delivered, -7))
-      return "Beim letzten Nachladen am " + when + " gab die Bank nur Umsätze ab " + medium(history2.delivered) + " heraus, also weniger als schon gespeichert." + (short ? " Viele Banken liefern ältere Umsätze nur kurz nach einer neuen Freigabe. Verbinde die Bank dazu neu und lade direkt danach nach." : "");
+      return "Beim letzten Nachladen am " + when + " gab die Bank nur Umsätze ab " + medium(history2.delivered) + " heraus, also weniger als schon gespeichert." + (short2 ? " Viele Banken liefern ältere Umsätze nur kurz nach einer neuen Freigabe. Verbinde die Bank dazu neu und lade direkt danach nach." : "");
     if (history2.requested && history2.delivered > day(history2.requested, 7))
       return "Beim letzten Nachladen am " + when + " war ab " + medium(history2.requested) + " angefragt, die Bank lieferte aber erst ab " + medium(history2.delivered) + ".";
     return history2.requested ? "Beim letzten Nachladen am " + when + " lieferte die Bank den ganzen angefragten Zeitraum." : "Beim letzten Nachladen am " + when + " lieferte die Bank Umsätze ab " + medium(history2.delivered) + ".";
@@ -10190,7 +11189,7 @@ function openModelReview() {
   showTransactions();
 }
 function openPage(name) {
-  if (name === "statistics") {
+  if (name === "statistics" || name === "spending" && !app.expenseSelection) {
     app.monthOffset = 0;
   } else if (name === "forecast") {
     app.scope = "";
@@ -10314,6 +11313,9 @@ var actions = {
     button.hidden = true;
   },
   newPlan: () => manualForm(),
+  newBudget: () => budgetForm(),
+  reserve: () => reserveForm(),
+  column: selectColumn,
   prefCategories: () => manage(),
   pickCategory,
   filters(button) {
@@ -10362,6 +11364,13 @@ var actions = {
   export: exportTransactions
 };
 var actionsWithArgument = {
+  budget: budgetForm,
+  compareCategory: (index2) => categoryDialog(+index2),
+  entries: (index2) => openList(+index2),
+  year(value) {
+    showYear(value);
+    render("week");
+  },
   compare: compareDialog,
   missed: missedDialog,
   rejectMissing,

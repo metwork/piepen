@@ -61,6 +61,7 @@ export function prepare(s) {
   s.labels ??= {}
   Object.setPrototypeOf(s.labels, null)
   s.plans ??= {}
+  if (s.budgets) Object.setPrototypeOf(s.budgets, null)
   migrateLabels(s)
   mergeLabels(s)
   retireLabels(s)

@@ -45,12 +45,34 @@ export function example() {
     ['Apple Store', -35000, 23],
     ['Shell', -6520, 24],
     ['Hotel Berlin', -42000, 29],
-  ])
+  ]) {
     add(n, a, day(today, -i))
+    // Everyday purchases of earlier months, never at the same price or on the same day.
+    if (['REWE', 'Lidl', 'EDEKA', 'Restaurant Roma', 'Shell', 'Zalando', 'dm Drogerie'].includes(n))
+      for (let m = 1; m <= 4; m++)
+        add(
+          n,
+          Math.round(a * (0.7 + ((i * 7 + m * 13) % 10) / 20)),
+          day(today, -i - 30 * m - ((i * m) % 9)),
+        )
+  }
   s.accounts = [
     { id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance + 18423 },
     { id: 'card', name: 'Visa', kind: 'Girokonto', balance: -18423 },
+    { id: 'savings', name: 'Tagesgeld', kind: 'Sparkonto', balance: 640000 },
   ]
+  s.budgets = { 'Essen & Trinken': 45000, Mobilität: 20000 }
+  for (let i = 0; i <= 4; i++)
+    for (const [account, amount] of [
+      ['main', -30000 - 1000 * i],
+      ['savings', 30000 + 1000 * i],
+    ])
+      s.rows.push({
+        name: 'Umbuchung Tagesgeld',
+        date: month(day(today, -12), -i),
+        amount,
+        account,
+      })
   s.accounts[0].pending = [
     {
       name: 'Bistro am Markt',
@@ -101,6 +123,8 @@ export const app = {
   contractOrder: 'interval',
   contractFilter: 'all',
   monthOffset: 0,
+  year: 0,
+  comparison: [],
   merchantFilter: '',
   mode: 'real',
   calendarPage: 0,

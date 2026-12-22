@@ -1,11 +1,11 @@
 # Using Piepen
 
-| Tab          | What you can do                                                                                                                                                                                                                 |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview     | Check available income, open statistics and view transactions for a single account or an entire group.                                                                                                                          |
-| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.                                                                                                         |
-| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                                                                                                                    |
-| Analysis     | Switch between overview, statistics and forecast. Explore balances and spending categories. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
+| Tab          | What you can do                                                                                                                                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview     | Check available income, open statistics and view transactions for a single account or an entire group.                                                                                                                                             |
+| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.                                                                                                                            |
+| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                                                                                                                                       |
+| Analysis     | Switch between overview, spending, savings, statistics and forecast. Explore balances and spending categories. Select a chart segment or category to view matching transactions for the selected period. Reset filters to return to the full list. |
 
 The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, categories, merchants, automatic categorization, accounts, bank history, sign-in and devices, and notifications. Open data and backup to download a backup or export transactions to CSV with an account column.
 
@@ -64,6 +64,20 @@ The server trains in a Node.js worker after bank imports (including historical d
 Multinomial logistic regression uses binary TF-IDF features from merchant names and payment notes (words and character sequences), amount ranges, direction and recurrence. Explicit assignments, learned merchant rules and exact text matches take precedence. With sufficient text overlap and matching direction, a score of at least 85% applies the prediction ahead of approximate spelling matches. Scores from 50% up to that threshold can be reviewed as suggestions.
 
 The displayed accuracy measures a separate test fit that excludes every fifth merchant in sorted order. It counts correct top predictions across held-out transactions, including abstentions as misses, before fitting on all selected examples. Small test sets can fluctuate substantially. A prediction score is not a measured success rate.
+
+## Evaluations
+
+**Analysen** has five tabs. The overview links to every evaluation with its headline figure. All periods follow the setting for available income, except the year in review. Internal transfers never count.
+
+- **Ausgaben** compares each category with the average of up to six complete periods before it. During the current period the comparison uses the usual amount by the same day. Contracts that are still due do not look like savings. Select a category for its course, subcategories and transactions.
+- **Budgets** set a limit per category and period. Subcategories count towards their main category. From the fifth day on Piepen extrapolates the spending so far, adds contracts that are still due and names the day the budget runs out.
+- **Sparquote** is the share of income that was not spent. Savings plans and transfers to savings accounts count as saved.
+- **Notgroschen** aims at three regular monthly incomes. The monthly income is the median of the salary, pension, child benefit and public benefits in up to six complete periods, so a bonus does not raise the target. All savings accounts count unless you select other accounts.
+- **Fixkosten** adds up running contracts per month and year, shows their course over twelve months and lists contracts that became more expensive.
+- **Auffälligkeiten** lists transactions of the last 30 days: the same amount to the same payee within three days, amounts far above the usual ones, and new merchants once three months of history are available.
+- **Jahresrückblick** sums up a calendar year and compares it with the same days of the previous year when that year is fully covered.
+
+An average only uses periods for which all accounts used for everyday spending have transactions. If fewer than two such periods exist, Piepen uses the longer but incomplete history and says so.
 
 ## Available income
 

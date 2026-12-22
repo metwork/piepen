@@ -380,6 +380,10 @@ export function changeLabel(s, old, name, meta) {
     for (const k of Object.keys(s.tags)) if (s.tags[k] === old) s.tags[k] = name
     for (const shop of Object.values(s.shops || {})) if (shop.cat === old) shop.cat = name
     for (const item of Object.values(s.labels)) if (item.parent === old) item.parent = name
+    if (s.budgets && Object.hasOwn(s.budgets, old)) {
+      s.budgets[name] = s.budgets[old]
+      delete s.budgets[old]
+    }
     delete s.labels[old]
   }
   s.labels[name] = meta

@@ -344,6 +344,70 @@ test(
       })
     })
 
+    await t.test('evaluations open their bookings and keep budgets', async () => {
+      await open('analysis')
+      const result = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+        const q = (s) => document.querySelector(s)
+        const go = async (id) => { location.hash = id; await sleep(150) }
+        const links = [...document.querySelectorAll('.insightLinks [data-act]')].map((b) => b.dataset.act)
+        const filled = {}
+        for (const id of ['spending', 'savings', 'fixed', 'unusual', 'year']) {
+          await go(id)
+          filled[id] = !!q('.insights section') && !/NaN|undefined|Infinity/.test(q('main').textContent)
+        }
+        q('[data-act^="entries-"]').click()
+        await sleep(150)
+        const listed = { page: app.page, rows: document.querySelectorAll('#results .row').length > 0 }
+        q('.expenseFilter [data-act="goto-year"]').click()
+        await sleep(150)
+        const back = app.page
+        await go('spending')
+        q('[data-act="older"]').click()
+        q('[data-act="compareCategory-0"]').click()
+        const bars = document.querySelectorAll('dialog .columns button')
+        bars[0].click()
+        const detail = q('dialog .columnDetail').textContent === bars[0].ariaLabel
+        q('dialog [data-act^="entries-"]').click()
+        await sleep(150)
+        q('.expenseFilter [data-act="goto-spending"]').click()
+        await sleep(150)
+        const offset = app.monthOffset
+        q('[data-act="newer"]').click()
+        q('[data-act="budget-Mobilität"]').click()
+        q('dialog [name=limit]').value = '1,50'
+        q('dialog form').requestSubmit()
+        await sleep(300)
+        const over = q('[data-act="budget-Mobilität"]').textContent.includes('überschritten')
+        q('[data-act="budget-Mobilität"]').click()
+        q('[data-act="removeBudget"]').click()
+        await sleep(300)
+        const removed = !q('[data-act="budget-Mobilität"]')
+        await go('savings')
+        q('[data-act="reserve"]').click()
+        q('dialog [name="account-main"]').click()
+        q('dialog form').requestSubmit()
+        await sleep(300)
+        const reserve = app.data.reserve.accounts
+        q('[data-act="eye"]').click()
+        const hidden = !/\\d €/.test(q('main').textContent) && !q('.columns')
+        q('[data-act="eye"]').click()
+        return { links: links.length, filled, listed, back, detail, offset, over, removed, reserve, hidden }`)
+      assert.deepEqual(result, {
+        links: 7,
+        filled: { spending: true, savings: true, fixed: true, unusual: true, year: true },
+        listed: { page: 'transactions', rows: true },
+        back: 'year',
+        detail: true,
+        offset: -1,
+        over: true,
+        removed: true,
+        reserve: ['main', 'savings'],
+        hidden: true,
+      })
+    })
+
     await t.test('a booking opened from a contract leads back to it', async () => {
       await open('contracts')
       const result = await page(`

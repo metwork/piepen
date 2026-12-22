@@ -1,4 +1,19 @@
 // Public interface of the shared calculations. Each topic lives in its own module.
+export {
+  periodFinder,
+  insightBase,
+  categoryComparison,
+  categoryTrend,
+  budgetStatus,
+  savingsHistory,
+  monthlyCosts,
+  monthlyIncome,
+  fixedCosts,
+  unusual,
+  yearReview,
+  emergencyFund,
+  reserveMonths,
+} from './insights.mjs'
 export { special } from './category-names.mjs'
 export { historyRanges, iso, day, month, sum, cents } from './dates.mjs'
 export {

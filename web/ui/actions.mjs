@@ -19,6 +19,14 @@ import {
   rejectSuggestion,
 } from './contracts.mjs'
 import { $, dialog, modal, notice } from './dom.mjs'
+import {
+  budgetForm,
+  categoryDialog,
+  openList,
+  reserveForm,
+  selectColumn,
+  showYear,
+} from './insights.mjs'
 import { toggleAmounts } from './preferences.mjs'
 import { render } from './render.mjs'
 import {
@@ -69,7 +77,8 @@ function openModelReview() {
   showTransactions()
 }
 function openPage(name) {
-  if (name === 'statistics') {
+  // Returning from a list of bookings keeps the period it belongs to.
+  if (name === 'statistics' || (name === 'spending' && !app.expenseSelection)) {
     app.monthOffset = 0
   } else if (name === 'forecast') {
     app.scope = ''
@@ -203,6 +212,9 @@ const actions = {
     button.hidden = true
   },
   newPlan: () => manualForm(),
+  newBudget: () => budgetForm(),
+  reserve: () => reserveForm(),
+  column: selectColumn,
   prefCategories: () => manage(),
   pickCategory,
   filters(button) {
@@ -251,6 +263,13 @@ const actions = {
   export: exportTransactions,
 }
 const actionsWithArgument = {
+  budget: budgetForm,
+  compareCategory: (index) => categoryDialog(+index),
+  entries: (index) => openList(+index),
+  year(value) {
+    showYear(value)
+    render('week')
+  },
   compare: compareDialog,
   missed: missedDialog,
   rejectMissing,
