@@ -1,0 +1,53 @@
+// Booking search. Every word of the query has to match, each in one of three ways:
+// the text (payee, purpose, note), the amount ("29,50", "1.234,50", "-12", "1234")
+// or the date ("17.05.", "17.05.2026", "17.5.26", "05.2026", "2026-05-17").
+
+// Cents for "1.234,50", "1234.50" or "-29,50 €"; whole euros keep exact = false.
+function parseAmount(term) {
+  const text = term.replace(/€$/, '')
+  if (!/^[+-]?\d[\d.,]*$/.test(text)) return null
+  const sign = text[0] === '-' ? -1 : text[0] === '+' ? 1 : 0
+  let digits = text.replace(/^[+-]/, '')
+  if (digits.includes(',')) digits = digits.replace(/\./g, '').replace(',', '.')
+  // "1.234" is a thousands separator, "29.50" a decimal point.
+  else if (/\.\d{3}$/.test(digits) || (digits.match(/\./g) || []).length > 1)
+    digits = digits.replace(/\./g, '')
+  if (!/^\d+(\.\d{1,2})?$/.test(digits)) return null
+  return { cents: Math.round(Number(digits) * 100), exact: digits.includes('.'), sign }
+}
+
+function amountMatches(r, amount) {
+  if (amount.sign && Math.sign(r.amount) !== amount.sign) return false
+  const value = Math.abs(r.amount)
+  return amount.exact ? value === amount.cents : Math.trunc(value / 100) === amount.cents / 100
+}
+
+const year = (y) => (y.length === 2 ? '20' + y : y)
+const two = (n) => n.padStart(2, '0')
+
+// Returns a test for an ISO date, or null when the word is no date.
+function parseDate(term) {
+  let m = term.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/)
+  if (m) return (d) => d.startsWith(m[0])
+  m = term.match(/^(\d{1,2})\.(\d{4})$/)
+  if (m && +m[1] >= 1 && +m[1] <= 12) return (d) => d.startsWith(m[2] + '-' + two(m[1]))
+  m = term.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})?$/) || term.match(/^(\d{1,2})\.(\d{1,2})$/)
+  if (!m || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) return null
+  const tail = '-' + two(m[2]) + '-' + two(m[1])
+  return m[3] ? (d) => d === year(m[3]) + tail : (d) => d.endsWith(tail)
+}
+
+export function matchesSearch(r, text, query) {
+  const haystack = text.toLowerCase()
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((term) => {
+      if (haystack.includes(term)) return true
+      const amount = parseAmount(term)
+      if (amount && amountMatches(r, amount)) return true
+      const date = parseDate(term)
+      return !!date && [r.date, r.purchaseDate, r.reservedOn].some((d) => d && date(d))
+    })
+}

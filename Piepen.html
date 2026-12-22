@@ -3401,12 +3401,12 @@ var sum = (rows2) => rows2.reduce((n, r) => n + r.amount, 0);
 function bankDay(d, direction) {
   if (!direction) return d;
   for (; ; d = day(d, direction)) {
-    const year = +d.slice(0, 4);
-    const century = Math.floor(year / 100), gold = year % 19;
+    const year2 = +d.slice(0, 4);
+    const century = Math.floor(year2 / 100), gold = year2 % 19;
     const h = (19 * gold + century - Math.floor(century / 4) - Math.floor((8 * century + 13) / 25) + 15) % 30;
     const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - gold) / 11));
-    const j = (year + Math.floor(year / 4) + i + 2 - century + Math.floor(century / 4)) % 7;
-    const easter = day(year + "-03-22", i - j);
+    const j = (year2 + Math.floor(year2 / 4) + i + 2 - century + Math.floor(century / 4)) % 7;
+    const easter = day(year2 + "-03-22", i - j);
     if (![0, 6].includes(new Date(d).getUTCDay()) && !["01-01", "05-01", "12-25", "12-26"].includes(d.slice(5)) && d !== day(easter, -2) && d !== day(easter, 1))
       return d;
   }
@@ -4658,8 +4658,8 @@ function purchaseDate(r, today, transactionDate, cardDetails = false) {
   }
   const short = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || "");
   if (short && valid(r.date)) {
-    const year = +r.date.slice(0, 4);
-    for (const y of [year, year - 1]) {
+    const year2 = +r.date.slice(0, 4);
+    for (const y of [year2, year2 - 1]) {
       const d = y + "-" + short[2] + "-" + short[1];
       if (plausible(d)) return d;
     }
@@ -7828,6 +7828,46 @@ function donut() {
   return '<section class="expenses"><div class="flex"><h2>Ausgaben</h2>' + pick("period", periodsShown, app.period) + '</div><div class="ring"><svg viewBox="0 0 100 100" fill="none" stroke-width="11" aria-hidden="true">' + segments + "</svg><div>Gesamt<strong>" + fmt(total) + '</strong></div></div><div class="legendList">' + (legend || "<p>Keine Ausgaben im Zeitraum.</p>") + "</div></section>";
 }
 
+// shared/search.mjs
+function parseAmount(term) {
+  const text = term.replace(/€$/, "");
+  if (!/^[+-]?\d[\d.,]*$/.test(text)) return null;
+  const sign = text[0] === "-" ? -1 : text[0] === "+" ? 1 : 0;
+  let digits = text.replace(/^[+-]/, "");
+  if (digits.includes(",")) digits = digits.replace(/\./g, "").replace(",", ".");
+  else if (/\.\d{3}$/.test(digits) || (digits.match(/\./g) || []).length > 1)
+    digits = digits.replace(/\./g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(digits)) return null;
+  return { cents: Math.round(Number(digits) * 100), exact: digits.includes("."), sign };
+}
+function amountMatches(r, amount) {
+  if (amount.sign && Math.sign(r.amount) !== amount.sign) return false;
+  const value = Math.abs(r.amount);
+  return amount.exact ? value === amount.cents : Math.trunc(value / 100) === amount.cents / 100;
+}
+var year = (y) => y.length === 2 ? "20" + y : y;
+var two = (n) => n.padStart(2, "0");
+function parseDate(term) {
+  let m = term.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
+  if (m) return (d) => d.startsWith(m[0]);
+  m = term.match(/^(\d{1,2})\.(\d{4})$/);
+  if (m && +m[1] >= 1 && +m[1] <= 12) return (d) => d.startsWith(m[2] + "-" + two(m[1]));
+  m = term.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})?$/) || term.match(/^(\d{1,2})\.(\d{1,2})$/);
+  if (!m || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) return null;
+  const tail = "-" + two(m[2]) + "-" + two(m[1]);
+  return m[3] ? (d) => d === year(m[3]) + tail : (d) => d.endsWith(tail);
+}
+function matchesSearch(r, text, query) {
+  const haystack = text.toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((term) => {
+    if (haystack.includes(term)) return true;
+    const amount = parseAmount(term);
+    if (amount && amountMatches(r, amount)) return true;
+    const date2 = parseDate(term);
+    return !!date2 && [r.date, r.purchaseDate, r.reservedOn].some((d) => d && date2(d));
+  });
+}
+
 // web/ui/account-order.mjs
 var byKind = { "@daily": "Tägliche Konten", "@saving": "Sparkonten" };
 var kindKey = (a) => a.kind === "Sparkonto" ? "@saving" : "@daily";
@@ -8241,8 +8281,8 @@ function rows(list, up = false, showDate = true) {
 function dayTitle(value) {
   if (value === app.today) return "Heute";
   if (value === day(app.today, -1)) return "Gestern";
-  const year = value.slice(0, 4) === app.today.slice(0, 4) ? {} : { year: "numeric" };
-  return date(value, { weekday: "short", day: "numeric", month: "long", ...year });
+  const year2 = value.slice(0, 4) === app.today.slice(0, 4) ? {} : { year: "numeric" };
+  return date(value, { weekday: "short", day: "numeric", month: "long", ...year2 });
 }
 function ledger(list) {
   if (!list.length) return rows(list);
@@ -8289,7 +8329,7 @@ function filtered() {
     )?.rows
   ) : null;
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
-    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && (shopTitle(r) + " " + r.name + " " + (r.note || "")).toLowerCase().includes(app.query.toLowerCase())
+    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && matchesSearch(r, [shopTitle(r), r.name, r.note || "", r.memo || ""].join(" "), app.query)
   );
   const summary2 = app.merchantFilter ? '<div class="expenseFilter"><span>' + esc(app.merchantFilter) + " · " + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(app.expenseSelection) + " · " + periodsShown[app.period] + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : "";
   const holds = matches.filter((r) => r.pending);
@@ -8739,7 +8779,7 @@ function renderPage(motion) {
   } else if (app.page === pages[1]) {
     const active = [app.accountFilter, app.filter].filter(Boolean).length;
     const open = app.filtersOpen ?? active > 0;
-    body = (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search ledgerTools"><input type="search" id="query" aria-label="Buchungen suchen" placeholder="Buchungen suchen …" value="' + esc(app.query) + '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' + open + '">' + icon("sort") + "Filter" + (active ? " (" + active + ")" : "") + '</button><div id="filters" class="filters' + (open ? " open" : "") + '">' + pick(
+    body = (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search ledgerTools"><input type="search" id="query" aria-label="Buchungen nach Name, Verwendungszweck, Betrag oder Datum suchen" placeholder="Name, Betrag, Datum …" value="' + esc(app.query) + '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' + open + '">' + icon("sort") + "Filter" + (active ? " (" + active + ")" : "") + '</button><div id="filters" class="filters' + (open ? " open" : "") + '">' + pick(
       "accountFilter",
       { "": "Alle Konten", ...byKind, ...options(app.data.accounts) },
       app.accountFilter

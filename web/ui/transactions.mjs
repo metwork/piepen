@@ -19,6 +19,7 @@ import {
   sum,
 } from '../../shared/engine.mjs'
 import { findShop } from '../../shared/merchants.mjs'
+import { matchesSearch } from '../../shared/search.mjs'
 import { byKind, kindKey } from './account-order.mjs'
 export { byKind, kindKey }
 import { account } from './accounts.mjs'
@@ -207,9 +208,7 @@ export function filtered() {
         : !app.filter ||
           category(r, app.data) === app.filter ||
           parentOf(app.data, category(r, app.data)) === app.filter) &&
-      (shopTitle(r) + ' ' + r.name + ' ' + (r.note || ''))
-        .toLowerCase()
-        .includes(app.query.toLowerCase()),
+      matchesSearch(r, [shopTitle(r), r.name, r.note || '', r.memo || ''].join(' '), app.query),
   )
   const summary = app.merchantFilter
     ? '<div class="expenseFilter"><span>' +

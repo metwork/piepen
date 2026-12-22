@@ -83,7 +83,7 @@ function renderPage(motion) {
     body =
       (app.expenseSelection ? '' : transferPanel()) +
       '<section><div class="flex search ledgerTools">' +
-      '<input type="search" id="query" aria-label="Buchungen suchen" placeholder="Buchungen suchen …" value="' +
+      '<input type="search" id="query" aria-label="Buchungen nach Name, Verwendungszweck, Betrag oder Datum suchen" placeholder="Name, Betrag, Datum …" value="' +
       esc(app.query) +
       '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' +
       open +
