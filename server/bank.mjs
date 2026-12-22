@@ -665,7 +665,10 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       }
       if (fresh) {
         const known = new Set(old.rows.map((r) => r.bankId))
-        counts.added += fresh.rows.filter((r) => !known.has(r.bankId) && !bankNotice(r)).length
+        const added = fresh.rows.filter((r) => !known.has(r.bankId) && !bankNotice(r))
+        counts.added += added.length
+        // The first import brings the whole history. Marking all of it as new helps nobody.
+        if (transactionStamp(old)) store.arrived?.(a.id, added)
         keep(fresh)
         if (fresh.partial) counts.partial++
       }

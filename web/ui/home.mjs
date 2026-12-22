@@ -5,8 +5,10 @@ import { bankAlert, dataState } from './bank-status.mjs'
 import { btn, esc, fmt, icon, panel } from './dom.mjs'
 import { app } from './state.mjs'
 import { byKind, kindKey, paymentRows, rows } from './transactions.mjs'
+import { countCircle, newCounts, withCircle } from './unseen.mjs'
 
 export function overview() {
+  const fresh = newCounts()
   const kinds = new Set(app.data.accounts.map(kindKey))
   const groups = Object.entries(byKind)
     .map(([id, title]) => {
@@ -15,7 +17,10 @@ export function overview() {
       const line = (key, name, balance, symbol, item) =>
         btn(
           'ledger-' + key,
-          ((item && accountBadge(item.id)) || '<span class="badge">' + icon(symbol) + '</span>') +
+          withCircle(
+            (item && accountBadge(item.id)) || '<span class="badge">' + icon(symbol) + '</span>',
+            countCircle(fresh[key]),
+          ) +
             '<span>' +
             esc(name) +
             (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : '') +

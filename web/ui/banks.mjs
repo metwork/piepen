@@ -6,14 +6,13 @@ import {
   bankState,
   isExcluded,
   isHeld,
-  outdated,
   showProgress,
   syncLabel,
 } from './bank-status.mjs'
 import { $, backToSettings, btn, date, esc, field, icon, modal, notice, pick } from './dom.mjs'
 import { fold, plural } from './figures.mjs'
 import { account, app } from './state.mjs'
-import { api, follow, loadBank } from './sync.mjs'
+import { api, follow, loadBank, report } from './sync.mjs'
 
 export function syncAction() {
   if (!app.bankReady) return ''
@@ -38,31 +37,13 @@ export async function synchronize(failedOnly = false) {
     // A one-time import occupies the banks as well, but reports no progress.
     if (!status.progress) return notice('Ein Bankabruf läuft bereits.')
     const result = await follow(status)
-    if (result) notice(outcome(result, failedOnly))
+    if (result) report(result, failedOnly)
   } catch (e) {
     notice(e.message)
   } finally {
     app.progress = null
     showProgress()
   }
-}
-function outcome({ successful, total, partial, paused, added, broken }, failedOnly) {
-  if (broken) return 'Die Bankdaten konnten nicht gespeichert werden.'
-  if (!total && !paused)
-    return failedOnly
-      ? 'Keine fehlgeschlagenen Abrufe offen.'
-      : 'Keine aktiven Konten zum Synchronisieren.'
-  const behind = outdated()
-  return (
-    (added
-      ? plural(added, 'neue Buchung', 'neue Buchungen')
-      : successful || partial
-        ? 'Keine neuen Buchungen'
-        : total
-          ? 'Abruf fehlgeschlagen'
-          : 'Alle Banken pausieren') +
-    (behind ? ' · ' + plural(behind, 'Bank', 'Banken') + ' nicht aktuell' : '')
-  )
 }
 
 // How old the data of an account is. The two parts can differ after a partial fetch.

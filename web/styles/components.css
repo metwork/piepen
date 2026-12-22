@@ -71,6 +71,33 @@ time {
   height: 100%;
   object-fit: contain;
 }
+/* New bookings: a number on the icon of an account, a dot on the icon of a booking. */
+.marked {
+  position: relative;
+  flex: none;
+}
+.marked > b {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 10px;
+  min-width: 10px;
+  border-radius: 10px;
+  background: #d93025;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.marked > .newCount {
+  top: -7px;
+  right: -8px;
+  height: 19px;
+  min-width: 19px;
+  padding: 0 5px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+}
 .rewe {
   font-size: 10px;
   letter-spacing: -0.5px;

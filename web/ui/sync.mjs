@@ -7,14 +7,14 @@ import {
 } from '../../shared/classifier.mjs'
 import { captureForecast, prepare } from '../../shared/engine.mjs'
 import { mergeStates, MergeConflict } from '../../shared/merge.mjs'
-import { showProgress } from './bank-status.mjs'
+import { showProgress, syncResult } from './bank-status.mjs'
 import { $, btn, dialog, esc, field, notice } from './dom.mjs'
-import { plural } from './figures.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 import { resetLists } from './insights.mjs'
 import { render } from './render.mjs'
 import { app, example, localDay, storage } from './state.mjs'
 import { clearFilters } from './transactions.mjs'
+import { updateUnseen } from './unseen.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -143,7 +143,9 @@ export async function loadBank(path = 'state', args = {}, quiet = false) {
       result = await api('state', { version: app.version })
     if (!app.token || app.saving || prior !== app.version) return response
     if (quiet ? editing() : dialog.open && $('dialog form') !== form) return response
+    const marked = updateUnseen(result.unseen)
     const changed =
+      marked ||
       app.bankReady !== result.bank ||
       app.version !== result.version ||
       JSON.stringify(app.links) !== JSON.stringify(result.links)
@@ -189,7 +191,7 @@ async function watch(status) {
     // New bookings appear as soon as their bank has answered.
     if (app.progress.added > seen) {
       seen = app.progress.added
-      await loadBank('state', {}, true).catch(() => {})
+      await loadLatest()
     }
     await sleep(pause)
     if (!app.token) return null
@@ -202,12 +204,25 @@ async function watch(status) {
     }
   }
   app.progress = null
-  await loadBank('state', {}, true).catch(() => {})
+  await loadLatest()
   return status.last?.started === started ? status.last : null
+}
+// Unlike a regular check this one does not skip its turn.
+async function loadLatest() {
+  while (app.bankBusy) await sleep(50)
+  await loadBank('state', {}, true).catch(() => {})
+}
+// Says how a sync ended. Its data waits for an open form or search, and so does the message.
+export async function report(result, failedOnly) {
+  if (editing()) {
+    while (app.token && editing()) await sleep(500)
+    await loadLatest()
+  }
+  if (app.token) notice(syncResult(result, failedOnly))
 }
 // A sync that nobody asked for here only speaks up when it brought something new.
 function announce(result) {
-  if (result?.added) notice(plural(result.added, 'neue Buchung', 'neue Buchungen'))
+  if (result?.added) report(result)
 }
 
 // Asks for fresh data when the app comes to the front. The server decides which banks are due.
@@ -215,7 +230,8 @@ export async function opened() {
   if (!app.token || !app.bankReady || !app.links.length || app.progress || document.hidden) return
   try {
     const status = await api('opened')
-    if (status.progress) announce(await follow(status))
+    const result = status.progress && (await follow(status))
+    if (result) report(result)
   } catch {
     // The regular check reports a lost connection.
   }
@@ -274,6 +290,7 @@ function lockApp() {
   app.historyRange = '1y'
   app.version = -1
   app.links = []
+  app.unseen = new Set()
   app.progress = null
   app.data = example()
   app.demo = true

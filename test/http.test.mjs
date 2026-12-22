@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { json } from 'node:stream/consumers'
 import { setTimeout as delay } from 'node:timers/promises'
 import { totpCode } from '../server/credentials.mjs'
+import { openStore } from '../server/store.mjs'
 
 // Two-factor codes work once each. This hands out the next one the server still accepts.
 function codes(secret) {
@@ -165,6 +166,25 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     // Without bank access there is nothing to fetch or renew.
     for (const action of ['opened', 'status', 'renew'])
       assert.equal((await post(action, {}, one)).status, 503, action)
+  })
+  await t.test('New bookings are seen for all devices at once', async () => {
+    const unseen = async () => (await (await post('state', {}, two)).json()).unseen
+    assert.deepEqual(await unseen(), [])
+    // A second connection to the database stands in for the bank sync.
+    const db = openStore(dir, key)
+    db.put('unseen', ['one/a', 'one/b', 'two/a'])
+    db.close()
+    assert.equal((await post('seen', { bookings: ['one/a'] })).status, 401)
+    for (const bookings of [undefined, null, 'one/a', [1], [['one/a']]])
+      assert.equal((await post('seen', { bookings }, one)).status, 400)
+    assert.deepEqual(await unseen(), ['one/a', 'one/b', 'two/a'])
+    assert.equal((await post('seen', { bookings: ['one/a', 'three/a'] }, one)).status, 200)
+    assert.deepEqual(await unseen(), ['one/b', 'two/a'])
+    // After a long absence the list is longer than other requests may be.
+    const many = [...Array(1000)].map((_, i) => 'one/' + String(i).padStart(64, '0'))
+    assert.equal((await post('seen', { bookings: ['two/a', ...many] }, one)).status, 200)
+    assert.deepEqual(await unseen(), ['one/b'])
+    assert.equal((await post('opening-refresh', { enabled: many }, one)).status, 413)
   })
   const state = {
     accounts: [{ id: 'one', name: 'Test', balance: 10200 }],

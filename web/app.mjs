@@ -16,6 +16,7 @@ import {
   signedIn,
 } from './ui/sync.mjs'
 import { filtered } from './ui/transactions.mjs'
+import { leaveList } from './ui/unseen.mjs'
 
 document.onclick = (e) => {
   const button = e.target.closest('[data-act]')
@@ -97,6 +98,7 @@ window.addEventListener('pageshow', (e) => {
 setInterval(refreshBank, 15000)
 
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leaveList()
   refreshBank()
   opened()
 })

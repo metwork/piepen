@@ -102,7 +102,14 @@ export function bankState(link) {
 }
 const activeStates = () => app.links.map(bankState).filter((s) => s.kind !== 'inactive')
 const isCurrent = (s) => s.kind === 'ok' || s.kind === 'ending'
-export const outdated = () => activeStates().filter((s) => !isCurrent(s)).length
+// "Alle 8 Banken aktuell" or "7 von 8 Banken aktuell"
+function currentBanks(banks) {
+  const { length } = banks
+  const current = banks.filter(isCurrent).length
+  if (length === 1) return current ? 'Bankdaten aktuell' : 'Bankdaten nicht aktuell'
+  if (current < length) return current + ' von ' + length + ' Banken aktuell'
+  return (length === 2 ? 'Beide' : 'Alle ' + length) + ' Banken aktuell'
+}
 
 // The oldest data among the current banks counts, so nothing is missing up to that time.
 function lastUpdate(banks) {
@@ -120,15 +127,10 @@ export function dataState() {
   const banks = activeStates()
   if (!banks.length) return ''
   const time = lastUpdate(banks)
-  const behind = banks.filter((s) => !isCurrent(s)).length
+  const behind = !banks.every(isCurrent)
   return line(
     behind ? 'alert' : 'check',
-    [
-      time ? 'Stand ' + time : 'Noch keine Bankdaten',
-      time && behind ? plural(behind, 'Bank', 'Banken') + ' nicht aktuell' : '',
-    ]
-      .filter(Boolean)
-      .join(' · '),
+    time ? currentBanks(banks) + ' · Stand ' + time : 'Noch keine Bankdaten',
     behind ? 'behind' : '',
   )
 }
@@ -206,23 +208,36 @@ export function bankOverview() {
     )
   const banks = activeStates()
   if (!banks.length) return ''
-  const current = banks.filter(isCurrent).length
   const next = Math.min(...banks.map((s) => s.link.nextSync || Infinity))
   const time = lastUpdate(banks)
   return box(
     '<strong>' +
-      (banks.length === 1
-        ? current
-          ? 'Bankdaten aktuell'
-          : 'Bankdaten nicht aktuell'
-        : current === banks.length && current > 2
-          ? 'Alle ' + current + ' Banken aktuell'
-          : current + ' von ' + banks.length + ' Banken aktuell') +
+      currentBanks(banks) +
       '</strong>' +
       (time ? '<span>Zuletzt ' + time + '</span>' : '') +
       (Number.isFinite(next)
         ? '<span>Nächster Abruf ' + (next > Date.now() ? around(next) : 'in Kürze') + '</span>'
         : ''),
+  )
+}
+
+// What a finished sync has to say: how many banks are current now and what it brought.
+export function syncResult({ successful, total, partial, paused, added, broken }, failedOnly) {
+  if (broken) return 'Die Bankdaten konnten nicht gespeichert werden.'
+  if (!total && !paused)
+    return failedOnly
+      ? 'Keine fehlgeschlagenen Abrufe offen.'
+      : 'Keine aktiven Konten zum Synchronisieren.'
+  return (
+    currentBanks(activeStates()) +
+    ' · ' +
+    (added
+      ? plural(added, 'neue Buchung', 'neue Buchungen')
+      : successful || partial
+        ? 'keine neuen Buchungen'
+        : total
+          ? 'Abruf fehlgeschlagen'
+          : 'Abruf pausiert')
   )
 }
 

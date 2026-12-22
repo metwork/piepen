@@ -188,11 +188,19 @@ const handlers = {
       openingRefresh: db.read('openingRefresh', true),
       attended: !!visitor(req),
       state: version === args.version ? undefined : db.read('finance'),
+      unseen: db.unseen(),
       links,
       progress,
       bank: !!bank,
       publicKey: push.publicKey,
     }
+  },
+  // New bookings stay marked on all devices until one of them has listed them.
+  seen({ bookings }) {
+    if (!Array.isArray(bookings) || bookings.some((key) => typeof key !== 'string'))
+      return failure('Ungültige Buchungen.', 400)
+    db.markSeen(bookings)
+    return { ok: true }
   },
   'history-range'(args) {
     if (!validRange(args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
@@ -257,6 +265,11 @@ const handlers = {
   },
   status: () => bank.status(),
 }
+// Requests are small, except for the whole state and the new bookings of a long absence.
+const sizeLimits = new Map([
+  ['save', 25000000],
+  ['seen', 1000000],
+])
 const unanswered = new Set() // Responses a stop still waits for
 const server = http
   .createServer(async (req, res) => {
@@ -311,7 +324,7 @@ const server = http
         req.setEncoding('utf8')
         for await (const part of req) {
           raw += part
-          if (raw.length > (action === 'save' ? 25000000 : 65536))
+          if (raw.length > (sizeLimits.get(action) ?? 65536))
             return json({ error: 'Datenmenge zu groß.' }, 413)
         }
         let args

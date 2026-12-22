@@ -15,6 +15,7 @@ import { categoryField } from './category-picker.mjs'
 import { $, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
+import { withCircle } from './unseen.mjs'
 
 export function shopBadge(name, brand) {
   // Icons from web/shops/ come first: the merchant's own, else that of a payment service in
@@ -65,10 +66,10 @@ export function shopTitle(r) {
   return shop?.name || paymentTitle(r.name)
 }
 
-export function shopLine(r) {
+export function shopLine(r, mark = '') {
   const name = shopTitle(r)
   return (
-    shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand) +
+    withCircle(shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand), mark) +
     '<span>' +
     esc(name)
   )

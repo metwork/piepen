@@ -29,6 +29,7 @@ import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './dom
 import { account, app } from './state.mjs'
 import { render } from './render.mjs'
 import { save } from './sync.mjs'
+import { markSeen, newDot, refreshCircles } from './unseen.mjs'
 
 export function clearFilters() {
   app.merchantFilter = ''
@@ -67,7 +68,7 @@ export function rows(list, up = false, showDate = true) {
             : up
               ? 'plan-' + app.active.findIndex((item) => item.id === r.id)
               : 'edit-' + app.data.rows.indexOf(r),
-          shopLine(r) +
+          shopLine(r, up || r.pending ? '' : newDot(r)) +
             (c ? icon('repeat') : '') +
             '<small>' +
             sub +
@@ -232,6 +233,7 @@ export function filtered() {
         : ''
   const holds = matches.filter((r) => r.pending)
   const booked = matches.filter((r) => !r.pending)
+  markSeen(booked)
   return (
     summary +
     (holds.length ? '<h3 class="dayHead">Vorgemerkt</h3>' + rows(holds) : '') +
@@ -708,6 +710,8 @@ export function edit(i, back) {
   )
   if (back) $('[data-act="bookingBack"]').onclick = back.open
   wireBookingDialog(r, proposal)
+  markSeen([r])
+  refreshCircles()
 }
 
 // A skipped occurrence is reversible and never edits the underlying contract.

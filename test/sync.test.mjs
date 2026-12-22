@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openStore, changes } from '../server/store.mjs'
 import { pushService } from '../server/access.mjs'
-import { prepare, setContract, contracts, available } from '../shared/engine.mjs'
+import { bookingKey, prepare, setContract, contracts, available } from '../shared/engine.mjs'
 
 const secret = randomBytes(32).toString('hex')
 function fixture(t) {
@@ -261,6 +261,73 @@ test('An excluded first import survives SQLite reopen and can be reactivated', a
   } finally {
     reopened.close()
   }
+})
+
+test('New bookings stay marked until somebody has looked at them', async (t) => {
+  const { db } = fixture(t)
+  const accounts = ['one', 'two'].map((id) => ({ id, uid: id, name: id }))
+  const store = db.bankStore({ accounts: [], links: [{ accounts, until: '2099-01-01' }] })
+  const booking = (reference, name = 'Testladen', amount = '10') => ({
+    entry_reference: reference,
+    booking_date: '2026-03-0' + reference,
+    credit_debit_indicator: 'DBIT',
+    transaction_amount: { currency: 'EUR', amount },
+    creditor: { name },
+  })
+  const lists = { one: [booking('5')], two: [booking('5')] }
+  const bank = banking(
+    async (path) =>
+      path.endsWith('/balances')
+        ? {
+            balances: [{ balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: '1' } }],
+          }
+        : { transactions: lists[path.split('/')[2]] },
+    store,
+  )
+  const marked = () => {
+    const keys = new Set(db.unseen())
+    const rows = db.read('finance').rows.filter((r) => keys.has(bookingKey(r)))
+    assert.equal(rows.length, keys.size)
+    return rows.map((r) => r.account + ' ' + r.date.at(-1)).sort()
+  }
+  await bank.sync(true)
+  assert.deepEqual(marked(), [], 'the first import is the history')
+
+  // Both accounts use the same references, and an empty bank notice needs nobody.
+  lists.one.push(booking('6'), booking('7'), booking('8', 'Rechnungsabschluss', '0'))
+  lists.two.push(booking('6'))
+  await bank.sync()
+  assert.deepEqual(marked(), [], 'nothing was due yet')
+  await bank.sync(true)
+  assert.deepEqual(marked(), ['one 6', 'one 7', 'two 6'])
+  await bank.sync(true)
+  assert.deepEqual(marked(), ['one 6', 'one 7', 'two 6'], 'they stay until they were seen')
+
+  const version = db.version()
+  const six = db.read('finance').rows.find((r) => r.account === 'one' && r.date.endsWith('6'))
+  db.markSeen([bookingKey(six), 'one/unknown'])
+  assert.deepEqual(marked(), ['one 7', 'two 6'])
+  assert.equal(db.version(), version, 'edits on other devices go on undisturbed')
+
+  lists.one.push(booking('4'))
+  assert.equal((await bank.backfill('one', '1y')).added, 1)
+  assert.deepEqual(marked(), ['one 7', 'two 6'], 'an import of older bookings is no news')
+
+  // A result that cannot be stored keeps its marks for the next attempt.
+  lists.one.push(booking('9'))
+  store.data.circular = store.data
+  await assert.rejects(bank.sync(true), /circular/)
+  assert.deepEqual(marked(), ['one 7', 'two 6'])
+  delete store.data.circular
+  store.save()
+  assert.deepEqual(marked(), ['one 7', 'one 9', 'two 6'])
+
+  const state = db.read('finance')
+  state.accounts = state.accounts.filter((a) => a.id === 'one')
+  state.rows = state.rows.filter((r) => r.account === 'one')
+  assert.ok(db.commit(state, db.version()))
+  await bank.sync(true)
+  assert.deepEqual(marked(), ['one 7', 'one 9'], 'the marks of a removed account go with it')
 })
 
 test('Independent balance and transaction snapshots preserve the other half in SQLite', async (t) => {

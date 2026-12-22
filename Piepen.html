@@ -442,6 +442,33 @@ time {
   height: 100%;
   object-fit: contain;
 }
+/* New bookings: a number on the icon of an account, a dot on the icon of a booking. */
+.marked {
+  position: relative;
+  flex: none;
+}
+.marked > b {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 10px;
+  min-width: 10px;
+  border-radius: 10px;
+  background: #d93025;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.marked > .newCount {
+  top: -7px;
+  right: -8px;
+  height: 19px;
+  min-width: 19px;
+  padding: 0 5px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+}
 .rewe {
   font-size: 10px;
   letter-spacing: -0.5px;
@@ -4678,7 +4705,7 @@ function prepare(s) {
     }
   }
   const owner = ownerEvidence(s);
-  const possible = [], pairs = [], seen = /* @__PURE__ */ new Set();
+  const possible = [], pairs = [], seen2 = /* @__PURE__ */ new Set();
   for (const r of s.rows) {
     if (r.amount >= 0 || r.noTransfer) continue;
     for (const p of pos.get(-r.amount) || []) {
@@ -4699,10 +4726,10 @@ function prepare(s) {
     }
   }
   for (const { r, p } of pairs.sort((a, b) => b.score - a.score)) {
-    if (seen.has(p) || seen.has(r)) continue;
+    if (seen2.has(p) || seen2.has(r)) continue;
     p.transfer = r.transfer = true;
-    seen.add(p);
-    seen.add(r);
+    seen2.add(p);
+    seen2.add(r);
     const name = personKey(r.name);
     if (name && name === personKey(p.name)) owner.names.add(name);
     if (r.peer && r.peer === p.own || p.peer && p.peer === r.own) {
@@ -4712,10 +4739,11 @@ function prepare(s) {
   Object.defineProperty(s, "ownerMatch", { configurable: true, value: owner.matches });
   Object.defineProperty(s, "possible", {
     configurable: true,
-    value: possible.filter(({ r, p }) => !seen.has(r) && !seen.has(p)).sort((a, b) => a.gap - b.gap)
+    value: possible.filter(({ r, p }) => !seen2.has(r) && !seen2.has(p)).sort((a, b) => a.gap - b.gap)
   });
   return s;
 }
+var bookingKey = (r) => r.account + "/" + r.bankId;
 function projected(s, id = "") {
   if (!id) return s;
   const account2 = s.accounts.find((a) => a.id === id);
@@ -6119,16 +6147,16 @@ function unusual(base2, days = 30) {
       high.push({ r: e.r, typical, partner: !!partner });
   }
   const doubled = [];
-  const seen = /* @__PURE__ */ new Set();
+  const seen2 = /* @__PURE__ */ new Set();
   for (const e of recent) {
-    if (seen.has(e) || e.amount > -1e3) continue;
+    if (seen2.has(e) || e.amount > -1e3) continue;
     const same = byPartner.get(e.partner).filter((x) => x.amount === e.amount && x.r.account === e.r.account);
     const twin = same.find(
-      (x) => x !== e && !seen.has(x) && Math.abs(distance(x.r.date, e.r.date)) <= 3 && // Two parallel subscriptions at the same price are separate contracts.
+      (x) => x !== e && !seen2.has(x) && Math.abs(distance(x.r.date, e.r.date)) <= 3 && // Two parallel subscriptions at the same price are separate contracts.
       x.contract?.id === e.contract?.id
     );
     if (!twin || !e.contract && same.length > 4) continue;
-    seen.add(e).add(twin);
+    seen2.add(e).add(twin);
     doubled.push([e.r, twin.r].sort((a, b) => b.date.localeCompare(a.date)));
   }
   const known = distance(today, history2.even) >= 90;
@@ -6340,6 +6368,8 @@ var app = {
   accountFilter: "",
   links: [],
   bankBusy: false,
+  // Keys of the bookings that nobody has looked at yet.
+  unseen: /* @__PURE__ */ new Set(),
   // What the running sync has done so far. Null while none is running.
   progress: null,
   openingRefresh: true,
@@ -7917,11 +7947,11 @@ function identity(item) {
   return JSON.stringify(item);
 }
 function index(list) {
-  const seen = /* @__PURE__ */ new Map(), items = /* @__PURE__ */ new Map();
+  const seen2 = /* @__PURE__ */ new Map(), items = /* @__PURE__ */ new Map();
   for (const item of list) {
     const key2 = identity(item);
-    const n = (seen.get(key2) || 0) + 1;
-    seen.set(key2, n);
+    const n = (seen2.get(key2) || 0) + 1;
+    seen2.set(key2, n);
     items.set(key2 + "#" + n, item);
   }
   return items;
@@ -8574,15 +8604,66 @@ function bindChart(g) {
   };
 }
 
+// web/ui/unseen.mjs
+var seen = /* @__PURE__ */ new Set();
+var listed = /* @__PURE__ */ new Set();
+function updateUnseen(keys = []) {
+  const next = new Set(keys.filter((key2) => !seen.has(key2)));
+  const changed = next.size !== app.unseen.size || [...next].some((key2) => !app.unseen.has(key2));
+  app.unseen = next;
+  return changed;
+}
+function markSeen(rows2) {
+  if (!app.unseen.size) return;
+  const keys = rows2.map(bookingKey).filter((key2) => app.unseen.has(key2));
+  if (!keys.length) return;
+  for (const key2 of keys) {
+    app.unseen.delete(key2);
+    seen.add(key2);
+    if (app.page === "transactions") listed.add(key2);
+  }
+  api("seen", { bookings: keys }).catch(() => keys.forEach((key2) => seen.delete(key2)));
+}
+var leaveList = () => listed.clear();
+var circle = (label, text = "") => '<b class="' + (text ? "newCount" : "newDot") + '" role="img" aria-label="' + label + '" title="' + label + '">' + text + "</b>";
+function newCounts() {
+  const counts = {};
+  if (app.unseen.size) {
+    for (const r of app.data.rows)
+      if (app.unseen.has(bookingKey(r)))
+        for (const id of [r.account, kindKey(account(r.account))])
+          counts[id] = (counts[id] || 0) + 1;
+  }
+  return counts;
+}
+var countCircle = (n) => n ? circle(plural(n, "neue Buchung", "neue Buchungen"), n > 99 ? "99+" : n) : "";
+function newDot(r) {
+  const key2 = bookingKey(r);
+  return app.unseen.has(key2) || listed.has(key2) ? circle("Neue Buchung") : "";
+}
+var withCircle = (symbol, mark) => mark ? '<span class="marked">' + symbol + mark + "</span>" : symbol;
+function refreshCircles() {
+  const counts = newCounts();
+  for (const mark of document.querySelectorAll("main .marked > b")) {
+    const { act } = mark.closest("[data-act]").dataset;
+    const id = act.slice(act.indexOf("-") + 1);
+    mark.outerHTML = act.startsWith("ledger-") ? countCircle(counts[id]) : newDot(app.data.rows[id]);
+  }
+}
+
 // web/ui/home.mjs
 function overview() {
+  const fresh = newCounts();
   const kinds2 = new Set(app.data.accounts.map(kindKey));
   const groups = Object.entries(byKind).map(([id, title]) => {
     const list = app.data.accounts.filter((a) => kindKey(a) === id);
     if (!list.length) return "";
     const line = (key2, name, balance, symbol, item) => btn(
       "ledger-" + key2,
-      (item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>") + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
+      withCircle(
+        item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>",
+        countCircle(fresh[key2])
+      ) + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
       "row"
     );
     return '<details class="accounts" open><summary>' + title + icon("down") + "</summary><section>" + (list.length > 1 ? line(
@@ -8848,7 +8929,10 @@ function renderPage(motion) {
   app.data.rows.sort((a, b) => b.date.localeCompare(a.date));
   app.active = paymentContracts(app.data, app.today);
   if (app.page !== "accounts") app.arrangeAccounts = false;
-  if (previous !== app.page) motion = "page";
+  if (previous !== app.page) {
+    motion = "page";
+    leaveList();
+  }
   if (app.page !== "transactions" && app.expenseSelection) clearFilters();
   $("main").dataset.motion = motion;
   $("nav").classList.toggle("arriving", motion === "page");
@@ -8902,7 +8986,7 @@ function rows(list, up = false, showDate = true) {
     const sub = (up ? periods[r.interval] : '<i class="catdot" style="background:' + paint(category(r, app.data)) + '"></i>' + esc(labelText(category(r, app.data)))) + (r.pending ? " · Vorgemerkt" : "") + (app.page === "transactions" ? " · " + esc(account(r.account).name) : "") + (up && r.increase && app.page === "contracts" ? " · Erhöhung um " + fmt(r.increase) : "");
     return btn(
       r.pending ? pendingAction(r) : up ? "plan-" + app.active.findIndex((item) => item.id === r.id) : "edit-" + app.data.rows.indexOf(r),
-      shopLine(r) + (c ? icon("repeat") : "") + "<small>" + sub + "</small></span>" + (showDate ? "<time>" + (!up && r.date === app.today ? "Heute" : date(
+      shopLine(r, up || r.pending ? "" : newDot(r)) + (c ? icon("repeat") : "") + "<small>" + sub + "</small></span>" + (showDate ? "<time>" + (!up && r.date === app.today ? "Heute" : date(
         up && app.page !== "calendar" ? r.next : r.pending ? budgetDate(r) : r.date
       )) + "</time>" : "") + '<b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b>",
       "row" + (up ? " upcoming" : "")
@@ -8964,6 +9048,7 @@ function filtered() {
   const summary2 = app.merchantFilter ? '<div class="expenseFilter"><span>' + esc(app.merchantFilter) + " · " + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(selection.title) + " · " + esc(selection.note) + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("goto-" + selection.back, icon("back") + "Zurück", "link") + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : "";
   const holds = matches.filter((r) => r.pending);
   const booked = matches.filter((r) => !r.pending);
+  markSeen(booked);
   return summary2 + (holds.length ? '<h3 class="dayHead">Vorgemerkt</h3>' + rows(holds) : "") + (booked.length || !holds.length ? ledger(booked) : "");
 }
 function categoryHint(r) {
@@ -9223,6 +9308,8 @@ function edit(i, back) {
   );
   if (back) $('[data-act="bookingBack"]').onclick = back.open;
   wireBookingDialog(r, proposal);
+  markSeen([r]);
+  refreshCircles();
 }
 function pendingAction(r) {
   return "hold-" + pendingRows(app.data, app.today).findIndex(
@@ -9660,7 +9747,8 @@ async function loadBank(path = "state", args = {}, quiet = false) {
     const prior = app.version, result = await api("state", { version: app.version });
     if (!app.token || app.saving || prior !== app.version) return response;
     if (quiet ? editing() : dialog.open && $("dialog form") !== form) return response;
-    const changed = app.bankReady !== result.bank || app.version !== result.version || JSON.stringify(app.links) !== JSON.stringify(result.links);
+    const marked = updateUnseen(result.unseen);
+    const changed = marked || app.bankReady !== result.bank || app.version !== result.version || JSON.stringify(app.links) !== JSON.stringify(result.links);
     app.trainingStatus = result.training || "idle";
     app.historyRange = result.historyRange || "1y";
     app.openingRefresh = result.openingRefresh !== false;
@@ -9690,15 +9778,14 @@ var follow = (status) => following ??= watch(status).finally(() => {
   showProgress();
 });
 async function watch(status) {
-  let seen = 0, misses = 0, started;
+  let seen2 = 0, misses = 0, started;
   for (let pause = 400; status.progress; pause = 1200) {
     app.progress = status.progress;
     started = app.progress.started;
     showProgress();
-    if (app.progress.added > seen) {
-      seen = app.progress.added;
-      await loadBank("state", {}, true).catch(() => {
-      });
+    if (app.progress.added > seen2) {
+      seen2 = app.progress.added;
+      await loadLatest();
     }
     await sleep(pause);
     if (!app.token) return null;
@@ -9710,18 +9797,30 @@ async function watch(status) {
     }
   }
   app.progress = null;
-  await loadBank("state", {}, true).catch(() => {
-  });
+  await loadLatest();
   return status.last?.started === started ? status.last : null;
 }
+async function loadLatest() {
+  while (app.bankBusy) await sleep(50);
+  await loadBank("state", {}, true).catch(() => {
+  });
+}
+async function report(result, failedOnly) {
+  if (editing()) {
+    while (app.token && editing()) await sleep(500);
+    await loadLatest();
+  }
+  if (app.token) notice(syncResult(result, failedOnly));
+}
 function announce(result) {
-  if (result?.added) notice(plural(result.added, "neue Buchung", "neue Buchungen"));
+  if (result?.added) report(result);
 }
 async function opened() {
   if (!app.token || !app.bankReady || !app.links.length || app.progress || document.hidden) return;
   try {
     const status = await api("opened");
-    if (status.progress) announce(await follow(status));
+    const result = status.progress && await follow(status);
+    if (result) report(result);
   } catch {
   }
 }
@@ -9753,6 +9852,7 @@ function lockApp() {
   app.historyRange = "1y";
   app.version = -1;
   app.links = [];
+  app.unseen = /* @__PURE__ */ new Set();
   app.progress = null;
   app.data = example();
   app.demo = true;
@@ -9916,9 +10016,9 @@ function shopTitle(r) {
   if (r.transfer || app.data.plans?.[r.id]?.title || r.amount >= 0) return r.name;
   return shop?.name || paymentTitle(r.name);
 }
-function shopLine(r) {
+function shopLine(r, mark = "") {
   const name = shopTitle(r);
-  return shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand) + "<span>" + esc(name);
+  return withCircle(shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand), mark) + "<span>" + esc(name);
 }
 function manageShops() {
   const list = shopIndex(app.data).list.slice().sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, "de"));
@@ -10232,7 +10332,13 @@ function bankState(link) {
 }
 var activeStates = () => app.links.map(bankState).filter((s) => s.kind !== "inactive");
 var isCurrent = (s) => s.kind === "ok" || s.kind === "ending";
-var outdated = () => activeStates().filter((s) => !isCurrent(s)).length;
+function currentBanks(banks2) {
+  const { length } = banks2;
+  const current = banks2.filter(isCurrent).length;
+  if (length === 1) return current ? "Bankdaten aktuell" : "Bankdaten nicht aktuell";
+  if (current < length) return current + " von " + length + " Banken aktuell";
+  return (length === 2 ? "Beide" : "Alle " + length) + " Banken aktuell";
+}
 function lastUpdate(banks2) {
   const stamps = (list) => list.map((s) => s.stamp).filter(Number.isFinite);
   const current = stamps(banks2.filter(isCurrent));
@@ -10245,13 +10351,10 @@ function dataState() {
   const banks2 = activeStates();
   if (!banks2.length) return "";
   const time = lastUpdate(banks2);
-  const behind = banks2.filter((s) => !isCurrent(s)).length;
+  const behind = !banks2.every(isCurrent);
   return line(
     behind ? "alert" : "check",
-    [
-      time ? "Stand " + time : "Noch keine Bankdaten",
-      time && behind ? plural(behind, "Bank", "Banken") + " nicht aktuell" : ""
-    ].filter(Boolean).join(" · "),
+    time ? currentBanks(banks2) + " · Stand " + time : "Noch keine Bankdaten",
     behind ? "behind" : ""
   );
 }
@@ -10301,12 +10404,17 @@ function bankOverview() {
     );
   const banks2 = activeStates();
   if (!banks2.length) return "";
-  const current = banks2.filter(isCurrent).length;
   const next = Math.min(...banks2.map((s) => s.link.nextSync || Infinity));
   const time = lastUpdate(banks2);
   return box(
-    "<strong>" + (banks2.length === 1 ? current ? "Bankdaten aktuell" : "Bankdaten nicht aktuell" : current === banks2.length && current > 2 ? "Alle " + current + " Banken aktuell" : current + " von " + banks2.length + " Banken aktuell") + "</strong>" + (time ? "<span>Zuletzt " + time + "</span>" : "") + (Number.isFinite(next) ? "<span>Nächster Abruf " + (next > Date.now() ? around(next) : "in Kürze") + "</span>" : "")
+    "<strong>" + currentBanks(banks2) + "</strong>" + (time ? "<span>Zuletzt " + time + "</span>" : "") + (Number.isFinite(next) ? "<span>Nächster Abruf " + (next > Date.now() ? around(next) : "in Kürze") + "</span>" : "")
   );
+}
+function syncResult({ successful, total, partial, paused, added, broken }, failedOnly) {
+  if (broken) return "Die Bankdaten konnten nicht gespeichert werden.";
+  if (!total && !paused)
+    return failedOnly ? "Keine fehlgeschlagenen Abrufe offen." : "Keine aktiven Konten zum Synchronisieren.";
+  return currentBanks(activeStates()) + " · " + (added ? plural(added, "neue Buchung", "neue Buchungen") : successful || partial ? "keine neuen Buchungen" : total ? "Abruf fehlgeschlagen" : "Abruf pausiert");
 }
 var syncLabel = () => app.progress ? "Synchronisiere …" : "Synchronisieren";
 function showProgress() {
@@ -10340,20 +10448,13 @@ async function synchronize(failedOnly = false) {
     const status = await api("sync", { failedOnly });
     if (!status.progress) return notice("Ein Bankabruf läuft bereits.");
     const result = await follow(status);
-    if (result) notice(outcome(result, failedOnly));
+    if (result) report(result, failedOnly);
   } catch (e) {
     notice(e.message);
   } finally {
     app.progress = null;
     showProgress();
   }
-}
-function outcome({ successful, total, partial, paused, added, broken }, failedOnly) {
-  if (broken) return "Die Bankdaten konnten nicht gespeichert werden.";
-  if (!total && !paused)
-    return failedOnly ? "Keine fehlgeschlagenen Abrufe offen." : "Keine aktiven Konten zum Synchronisieren.";
-  const behind = outdated();
-  return (added ? plural(added, "neue Buchung", "neue Buchungen") : successful || partial ? "Keine neuen Buchungen" : total ? "Abruf fehlgeschlagen" : "Alle Banken pausieren") + (behind ? " · " + plural(behind, "Bank", "Banken") + " nicht aktuell" : "");
 }
 function dataStand(a, time) {
   if (!a?.updated) return "Noch kein erfolgreicher Abruf";
@@ -10586,10 +10687,10 @@ function balanceDetails(a) {
   return '<div class="balanceInfo"><strong>' + info.label + "</strong><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b><p>" + info.hint + "</p><small>" + dataStand(a, (stamp) => new Date(stamp).toLocaleString("de-DE")) + "</small>" + (a.shortDays ? "<small>Der erste Buchungsabruf wurde auf " + a.shortDays + " Tage verkürzt. Ältere Buchungen kannst du unter Einstellungen nachladen.</small>" : "") + "</div>";
 }
 function reservationDetails(a) {
-  const report = a.pendingReport;
-  if (!report) return "<p>Vormerkungen wurden noch nicht geprüft.</p>";
+  const report2 = a.pendingReport;
+  if (!report2) return "<p>Vormerkungen wurden noch nicht geprüft.</p>";
   const count = a.pending?.length || 0;
-  return '<details class="holdInfo"><summary>' + (count === 1 ? "1 Vormerkung" : count + " Vormerkungen") + icon("down") + "</summary><p>Geprüft am " + new Date(report.checked).toLocaleString("de-DE") + (report.lastSeen ? ". Zuletzt gemeldet am " + new Date(report.lastSeen).toLocaleDateString("de-DE") : ". Bisher keine gemeldet. Ob die Bank Vormerkungen unterstützt, ist noch offen") + ".</p><small>Bankmeldungen · " + esc(report.PDNG) + " vorläufig (PDNG) · " + esc(report.HOLD) + " reserviert (HOLD)" + (report.skipped ? " · " + esc(report.skipped) + " nicht übernommen" : "") + "</small></details>";
+  return '<details class="holdInfo"><summary>' + (count === 1 ? "1 Vormerkung" : count + " Vormerkungen") + icon("down") + "</summary><p>Geprüft am " + new Date(report2.checked).toLocaleString("de-DE") + (report2.lastSeen ? ". Zuletzt gemeldet am " + new Date(report2.lastSeen).toLocaleDateString("de-DE") : ". Bisher keine gemeldet. Ob die Bank Vormerkungen unterstützt, ist noch offen") + ".</p><small>Bankmeldungen · " + esc(report2.PDNG) + " vorläufig (PDNG) · " + esc(report2.HOLD) + " reserviert (HOLD)" + (report2.skipped ? " · " + esc(report2.skipped) + " nicht übernommen" : "") + "</small></details>";
 }
 var kinds = { Girokonto: "Girokonto", Sparkonto: "Sparkonto" };
 function accountForm(a) {
@@ -10893,13 +10994,13 @@ async function notificationSettings() {
 async function manageAccess() {
   const { devices } = await api("devices");
   const when = (d) => d ? date(d, { dateStyle: "medium" }) : "unbekannt";
-  const seen = (d) => d ? new Date(d).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "unbekannt";
+  const seen2 = (d) => d ? new Date(d).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "unbekannt";
   modal(
     "Anmeldung & Geräte",
     backToSettings() + '<div class="prefPart"><h3>Passwort</h3><p>Beim Ändern werden alle anderen Geräte abgemeldet.</p>' + btn("setPassword", "Passwort ändern") + '</div><div class="prefPart"><h3>Zwei-Faktor-App</h3><p>Aktiv. Neues Handy oder andere App? Richte sie hier neu ein; der bisherige Code gilt danach nicht mehr.</p>' + btn("totpSetup", "Andere App einrichten") + '</div><div class="prefPart"><h3>Angemeldete Geräte</h3>' + devices.map(
       (d, i) => btn(
         "device-" + i,
-        "<span>" + esc(d.device) + (d.current ? " · dieses Gerät" : "") + "<small>Zuletzt aktiv: " + seen(d.seen) + " · " + (d.remember ? "Angemeldet bis " + when(d.until) : "Abmeldung um " + seen(d.until)) + "</small></span><b>Abmelden</b>",
+        "<span>" + esc(d.device) + (d.current ? " · dieses Gerät" : "") + "<small>Zuletzt aktiv: " + seen2(d.seen) + " · " + (d.remember ? "Angemeldet bis " + when(d.until) : "Abmeldung um " + seen2(d.until)) + "</small></span><b>Abmelden</b>",
         "row acct"
       )
     ).join("") + '</div><div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein. Ohne Zugriff hilft das Zurücksetzen auf dem Server: <code>node scripts/reset-access.mjs</code></p>' + btn("lockAll", "Überall abmelden", "danger") + "</div>"
@@ -11335,6 +11436,7 @@ window.addEventListener("pageshow", (e) => {
 });
 setInterval(refreshBank, 15e3);
 document.addEventListener("visibilitychange", () => {
+  if (document.hidden) leaveList();
   refreshBank();
   opened();
 });

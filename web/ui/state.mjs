@@ -131,6 +131,8 @@ export const app = {
   accountFilter: '',
   links: [],
   bankBusy: false,
+  // Keys of the bookings that nobody has looked at yet.
+  unseen: new Set(),
   // What the running sync has done so far. Null while none is running.
   progress: null,
   openingRefresh: true,

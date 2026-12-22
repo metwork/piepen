@@ -1,11 +1,11 @@
 # Using Piepen
 
-| Tab          | What you can do                                                                                                                 |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Overview     | Check available income and how current the bank data is, open the monthly statement and view transactions per account or group. |
-| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.         |
-| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                    |
-| Analysis     | See what came in, what you spent and what is left, month by month. Each evaluation opens on a page of its own.                  |
+| Tab          | What you can do                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview     | Check available income and how current the bank data is, see which accounts have new transactions, open the monthly statement and view transactions per account or group. |
+| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.                                                   |
+| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                                                              |
+| Analysis     | See what came in, what you spent and what is left, month by month. Each evaluation opens on a page of its own.                                                            |
 
 The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, categories, merchants, automatic categorization, accounts, bank history, sign-in and devices, and notifications. Open data and backup to download a backup or export transactions to CSV with an account column.
 
@@ -14,6 +14,10 @@ The eye icon hides all amounts, and the gear icon opens settings. The color sche
 Open **Konten** and select an account to see its reported balance, last successful import and reservation details. Booked balances (ITBD, CLBD) reflect posted transactions. Available balances (ITAV, CLAV) may include overdraft facilities. Expected balances (XPCD) are provisional bank figures. The balance forecast assumes available and expected balances already include holds.
 
 Select **Anordnen** to move an account between groups or change its position. **Fertig** hides these controls. Expand a bank under **Bankverbindungen** to review consent and connection details.
+
+## New transactions
+
+Transactions that arrive with a sync stay marked until you have looked at them. On the overview, a red circle on the icon of an account counts them, and a red dot marks each one in the lists. Opening the transactions of an account clears its circle, **Buchungen** clears all of them, and opening a single transaction clears that one. The dots remain until you leave the list. The server keeps the marks, so all devices show the same. The first import of an account and one-time history imports mark nothing.
 
 ## Categories and internal transfers
 

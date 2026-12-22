@@ -11,7 +11,15 @@ import {
   existsSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { captureForecast, prepare, contracts, applyBank, day, iso } from '../shared/engine.mjs'
+import {
+  captureForecast,
+  prepare,
+  contracts,
+  applyBank,
+  bookingKey,
+  day,
+  iso,
+} from '../shared/engine.mjs'
 
 export function changes(previous, next, today) {
   if (!previous) return []
@@ -144,8 +152,17 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     if (alerts.length) queueMicrotask(() => notify(alerts))
     return true
   }
+  // Keys of the bookings that came with a sync and were not looked at on any device yet.
+  const unseen = () => read('unseen', [])
+  function markSeen(keys) {
+    const seen = new Set(keys)
+    const before = unseen()
+    const rest = before.filter((key) => !seen.has(key))
+    if (rest.length < before.length) put('unseen', rest)
+  }
   function bankStore(initial) {
     const data = read('bank', initial || { accounts: [], links: [] })
+    const arrived = new Set() // New bookings since the last save
     const finance = read('finance')
     // Older versions removed accounts from finance but left successful imports in the bank cache.
     if (finance && !finance.excludedBankIds && version('bank')) {
@@ -206,6 +223,9 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
       previousAccount,
       consents: { read: () => read('consents', []), write: (list) => put('consents', list) },
       isExcluded: (id) => excluded.has(id),
+      arrived(id, rows) {
+        for (const { bankId } of rows) arrived.add(bookingKey({ account: id, bankId }))
+      },
       save() {
         db.exec('BEGIN IMMEDIATE')
         try {
@@ -215,8 +235,19 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
           const changed = data.accounts.filter(
             (a) => !old.accounts.some((o) => o.id === a.id && o.updated === a.updated),
           )
-          if (changed.length) commit(applyBank(old, changed), version(), true)
+          if (changed.length) {
+            const next = applyBank(old, changed)
+            commit(next, version(), true)
+            // Read from the bookings themselves, so removed ones do not stay marked.
+            const marked = new Set([...unseen(), ...arrived])
+            if (marked.size)
+              put(
+                'unseen',
+                next.rows.map(bookingKey).filter((key) => marked.has(key)),
+              )
+          }
           db.exec('COMMIT')
+          arrived.clear()
         } catch (e) {
           db.exec('ROLLBACK')
           throw e
@@ -268,6 +299,8 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     version,
     capture,
     commit,
+    unseen,
+    markSeen,
     bankStore,
     backup,
     restore,

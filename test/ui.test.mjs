@@ -242,7 +242,7 @@ const withBanks = `
   const connect = () => {
     app.base = JSON.stringify(app.data)
     const server = (window.server = {
-      version: 1, state: JSON.parse(app.base), progress: null, last: null, answers: {},
+      version: 1, state: JSON.parse(app.base), progress: null, last: null, unseen: [], answers: {},
     })
     window.network ??= window.fetch
     window.fetch = async (url, { body }) => {
@@ -253,9 +253,11 @@ const withBanks = `
         progress,
         last,
         ...(path === 'state' && {
-          version, bank: true, links: app.links, state: args.version === version ? undefined : state,
+          version, bank: true, links: server.links ?? app.links, unseen: server.unseen,
+          state: args.version === version ? undefined : state,
         }),
       }
+      if (path === 'seen') server.unseen = server.unseen.filter((key) => !args.bookings.includes(key))
       return new Response(JSON.stringify(answer), {
         status, headers: { 'Content-Type': 'application/json' },
       })
@@ -799,13 +801,15 @@ test(
         return [await text('.dataState'), (await text('.bankAlert'))?.replace(/\s+/g, ' ') ?? null]
       }
       const [current, none] = await state("bank('Nordbank'); bank('Musterbank')")
-      assert.match(current, /^Stand heute, \d\d:\d\d$/)
+      assert.match(current, /^Beide Banken aktuell · Stand heute, \d\d:\d\d$/)
       assert.equal(none, null)
+      const [single] = await state("bank('Nordbank')")
+      assert.match(single, /^Bankdaten aktuell · Stand heute, \d\d:\d\d$/)
       const failing = '{ failedCount: 1 }'
       const [recent, quiet] = await state(
         "bank('Nordbank'); bank('Musterbank', " + failing + ', 3)',
       )
-      assert.match(recent, / · 1 Bank nicht aktuell$/)
+      assert.match(recent, /^1 von 2 Banken aktuell · Stand heute, \d\d:\d\d$/)
       assert.equal(quiet, null, 'a bank that failed a few hours ago needs nobody')
       const [, late] = await state("bank('Nordbank'); bank('Musterbank', " + failing + ', 50)')
       assert.match(late, /^Musterbank Keine neuen Daten seit .* Ansehen$/)
@@ -858,12 +862,153 @@ test(
         window.server.progress = null
         window.server.last = { started: 5, successful: 3, total: 3, added: 2 }`)
       await until('.bankOverview', /^Alle 3 Banken aktuell/)
-      assert.equal(await text('[role=status]'), '2 neue Buchungen')
+      assert.equal(await text('[role=status]'), 'Alle 3 Banken aktuell · 2 neue Buchungen')
       assert.deepEqual(await button(), ['Synchronisieren', false])
       await page("window.server.answers.sync = () => { throw TypeError('NetworkError') }")
       await click('[data-act=sync]')
       assert.equal(await text('[role=status]'), 'Server nicht erreichbar.')
       assert.deepEqual(await button(), ['Synchronisieren', false])
+    })
+
+    await bankTest('the end of a sync names the current banks once its data is shown', async () => {
+      await open('overview')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank', {}, 3); bank('Musterbank', {}, 3); bank('Kartenbank', {}, 3)
+          connect()
+          document.querySelector('[role=status]').textContent = ''
+          const { server } = window
+          const running = { started: 5, total: 3, done: 0, added: 0, active: ['bank0'] }
+          server.finish = (last) => {
+            server.progress = null
+            server.last = { started: 5, successful: 3, total: 3, ...last }
+          }
+          server.answers.opened = () => {
+            server.progress = running
+            return { progress: running }
+          }`,
+      )
+      const opened = () => page("(await import('/ui/sync.mjs')).opened()")
+      const toast = '[role=status]'
+      await opened()
+      await until('.dataState', /^0 von 3 Banken fertig$/)
+      assert.equal(await text(toast), '')
+      await page('window.server.finish()')
+      // The refresh on opening also says when there is nothing new.
+      await until(toast, /^Alle 3 Banken aktuell · keine neuen Buchungen$/)
+      await until('.dataState', /^Alle 3 Banken aktuell · Stand heute, /)
+
+      // An open form holds back the new data, so the message waits as well.
+      await page(`
+        document.querySelector('[role=status]').textContent = ''
+        window.server.links = structuredClone((await import('/ui/state.mjs')).app.links)
+        window.server.links[1].failedCount = 1`)
+      await opened()
+      await until('.dataState', /^0 von 3 Banken fertig$/)
+      await click('main [data-act^=edit-]')
+      await page('window.server.finish({ successful: 2, added: 1 })')
+      await page('await new Promise((r) => setTimeout(r, 2500))')
+      assert.equal(await text(toast), '')
+      await click('dialog [data-act=close]')
+      await until(toast, /^2 von 3 Banken aktuell · 1 neue Buchung$/)
+      assert.match(await text('.dataState'), /^2 von 3 Banken aktuell · Stand heute, /)
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('new bookings carry a circle until their list was opened', async () => {
+      await open('overview')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank'); bank('Musterbank'); bank('Kartenbank')
+          const add = (account, n) => {
+            for (let i = 1; i <= n; i++)
+              app.data.rows.push({
+                account, bankId: 'id' + i, date: app.today, name: 'Testladen', note: 'Test ' + i, amount: -10,
+              })
+          }
+          add('bank0', 3); add('bank1', 100)
+          connect()
+          server.unseen = app.data.rows
+            .filter((r) => r.bankId && !(r.account === 'bank0' && r.bankId === 'id3'))
+            .map((r) => r.account + '/' + r.bankId)
+          const { refreshBank } = await import('/ui/sync.mjs')
+          refreshBank()`,
+      )
+      const circles = () =>
+        page(`return [...document.querySelectorAll('.accounts .row')].flatMap((row) => {
+          const circle = row.querySelector('.newCount')
+          return circle
+            ? [[row.dataset.act.slice(7), circle.innerText, circle.getAttribute('aria-label')]]
+            : []
+        })`)
+      await until('.newCount', /./)
+      assert.deepEqual(await circles(), [
+        ['@daily', '99+', '102 neue Buchungen'],
+        ['bank0', '2', '2 neue Buchungen'],
+        ['bank1', '99+', '100 neue Buchungen'],
+      ])
+      const dots = (selector) =>
+        page("return document.querySelectorAll('" + selector + " .newDot').length")
+      const marks = () => page('return window.server.unseen.length')
+
+      // Looking at a single booking is enough for that one. The page stays as it is.
+      const latest = '.homeGrid section'
+      assert.equal(await dots(latest), 3)
+      await page("document.querySelector('.homeGrid').marker = true")
+      await click(latest + ' .row:has(.newDot)')
+      assert.match(await text('dialog'), /^Buchung bearbeiten/)
+      await click('dialog [data-act=close]')
+      assert.equal(await dots(latest), 2)
+      assert.equal(await page("return document.querySelector('.homeGrid').marker"), true)
+      assert.deepEqual(await circles(), [
+        ['@daily', '99+', '101 neue Buchungen'],
+        ['bank0', '1', '1 neue Buchung'],
+        ['bank1', '99+', '100 neue Buchungen'],
+      ])
+      assert.equal(await marks(), 101)
+
+      // The list clears the circle at once, but shows what was new until it is left.
+      await click('[data-act=ledger-bank0]')
+      assert.equal(await dots('#results'), 1)
+      assert.equal(await marks(), 100)
+      await click('#query')
+      await keys('Test')
+      assert.equal(await dots('#results'), 1)
+      await click('[data-act=goto-overview]')
+      assert.deepEqual(await circles(), [
+        ['@daily', '99+', '100 neue Buchungen'],
+        ['bank1', '99+', '100 neue Buchungen'],
+      ])
+      await click('[data-act=ledger-bank0]')
+      assert.equal(await dots('#results'), 0)
+
+      // Another device has opened the list in the meantime.
+      await click('[data-act=goto-overview]')
+      await page(`
+        window.server.unseen = ['bank1/id7']
+        const { refreshBank } = await import('/ui/sync.mjs')
+        refreshBank()
+        await new Promise((r) => setTimeout(r, 300))`)
+      assert.deepEqual(await circles(), [
+        ['@daily', '1', '1 neue Buchung'],
+        ['bank1', '1', '1 neue Buchung'],
+      ])
+      // Without a connection the mark returns with the next check instead of getting lost.
+      await page("window.server.answers.seen = () => { throw TypeError('NetworkError') }")
+      await click('[data-act=ledger-bank1]')
+      await click('[data-act=goto-overview]')
+      assert.deepEqual(await circles(), [])
+      await page(`
+        const { refreshBank } = await import('/ui/sync.mjs')
+        refreshBank()
+        await new Promise((r) => setTimeout(r, 300))`)
+      assert.equal((await circles()).length, 2)
+      await page('delete window.server.answers.seen')
+      await click('[data-act="ledger-@daily"]')
+      assert.equal(await marks(), 0)
+      assert.deepEqual(errors, [])
     })
 
     await bankTest('new bank data waits while a search is being typed', async () => {

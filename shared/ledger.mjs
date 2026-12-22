@@ -131,6 +131,8 @@ export function prepare(s) {
   })
   return s
 }
+// Ids from the bank are only unique within their account.
+export const bookingKey = (r) => r.account + '/' + r.bankId
 export function applyBank(s, accounts) {
   for (const a of accounts) {
     const old = s.accounts.find((x) => x.id === a.id)

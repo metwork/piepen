@@ -19,6 +19,7 @@ import {
 } from './insights.mjs'
 import { app, localDay } from './state.mjs'
 import { byKind, clearFilters, filtered, transferPanel } from './transactions.mjs'
+import { leaveList } from './unseen.mjs'
 
 // Page identifiers appear in the address. The values are the titles shown in the app.
 export const pages = {
@@ -89,7 +90,10 @@ function renderPage(motion) {
   app.data.rows.sort((a, b) => b.date.localeCompare(a.date))
   app.active = paymentContracts(app.data, app.today)
   if (app.page !== 'accounts') app.arrangeAccounts = false
-  if (previous !== app.page) motion = 'page'
+  if (previous !== app.page) {
+    motion = 'page'
+    leaveList()
+  }
   if (app.page !== 'transactions' && app.expenseSelection) clearFilters()
   $('main').dataset.motion = motion
   $('nav').classList.toggle('arriving', motion === 'page')
