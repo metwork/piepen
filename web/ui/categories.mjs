@@ -1,7 +1,7 @@
 import { changeLabel, families, labelNames, parentOf, rules } from '../../shared/engine.mjs'
 import { brandLogos } from '../logos.mjs'
 import { providerSlug } from '../payment-providers.mjs'
-import { shopFiles } from '../shop-files.mjs'
+import { shopFiles, shopIcon } from '../shop-icons.mjs'
 import {
   changeShop,
   findShop,
@@ -26,9 +26,9 @@ export function shopBadge(name, brand) {
     return (
       '<span class="logo imageLogo ' +
       shopFiles[slug] +
-      '" aria-hidden="true"><img src="/shops/' +
-      slug +
-      '.png" alt=""></span>'
+      '" aria-hidden="true"><img src="' +
+      shopIcon(slug) +
+      '" alt=""></span>'
     )
   const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand]
   if (logo) {

@@ -5,9 +5,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const firefox = [
   process.env.FIREFOX,
@@ -203,10 +204,10 @@ async function browser(t) {
     })
     await settle()
   }
-  const open = async (hash) => {
+  const open = async (hash, address = 'http://localhost:' + port + '/') => {
     await send('browsingContext.navigate', {
       context,
-      url: 'http://localhost:' + port + '/#' + hash,
+      url: address + '#' + hash,
       wait: 'complete',
     })
     await page(
@@ -344,6 +345,42 @@ test(
         assert.ok(state.selected, name + ' has no selected tab')
       }
       assert.deepEqual(errors, [])
+    })
+
+    await t.test('the demo file shows its icons without a server and other files', async () => {
+      // Each merchant that has an icon and whether the icon was loaded.
+      const icons = (parent) =>
+        page(`
+        const images = [...document.querySelectorAll('${parent} .imageLogo img')]
+        await Promise.allSettled(images.map((image) => image.decode()))
+        return images.map((image) => [
+          image.parentElement.nextElementSibling.innerText.split('\\n')[0],
+          image.naturalWidth > 0,
+        ])`)
+      await open('transactions')
+      const served = await icons('main')
+      assert.ok(served.length > 20)
+      const folder = mkdtempSync(join(tmpdir(), 'piepen-demo-'))
+      try {
+        const copy = join(folder, 'Piepen.html')
+        copyFileSync('Piepen.html', copy)
+        await open('transactions', pathToFileURL(copy).href)
+        assert.equal(await page('return location.protocol'), 'file:')
+        assert.deepEqual(await icons('main'), served)
+        // The list of all merchants names many more. They have a drawn logo or their initials.
+        await click('[data-act=settings]')
+        await click('[data-act=manageShops]')
+        const listed = await icons('.shopList')
+        assert.ok(listed.length >= new Set(served.map(([name]) => name)).size)
+        assert.ok([...served, ...listed].every(([, loaded]) => loaded))
+        assert.ok(
+          await page('return document.querySelectorAll(".shopList .initials").length > 100'),
+        )
+        assert.deepEqual(errors, [])
+      } finally {
+        await open('overview')
+        rmSync(folder, { recursive: true, force: true })
+      }
     })
 
     await t.test('a transaction dialog opens and closes on a backdrop click', async () => {
