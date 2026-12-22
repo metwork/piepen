@@ -83,7 +83,7 @@ export function partnerName(r, s) {
         'Strom & Gas',
         'Kommunikation',
         'Hosting & Server',
-      ].includes(shop.cat) ||
+      ].includes(shop.kind || shop.cat) ||
       shop.name === 'Vattenfall')
   )
     return shop.name
@@ -328,7 +328,7 @@ function groupRows(s, today) {
 const subscriptionCategories = new Set(['Streaming', 'KI-Abos', 'Hosting & Server'])
 function subscription(r, s) {
   const shop = r.amount < 0 && findShop(r, s)
-  return shop && subscriptionCategories.has(shop.cat) ? shop.id : null
+  return shop && subscriptionCategories.has(shop.kind || shop.cat) ? shop.id : null
 }
 const offset = (older, newer, n) => Math.abs(distance(month(older.date, n), newer.date))
 const closePrice = (a, b) => Math.abs(a.amount - b.amount) <= Math.abs(b.amount) * sameAmount

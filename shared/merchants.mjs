@@ -81,10 +81,17 @@ export function normalizeShop(text) {
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 }
-const catalogue = Object.entries(directory).flatMap(([cat, list]) =>
+// Some lists share a category. Their own name stays as the kind, for subscription checks.
+const sharedCategories = {
+  'KI-Abos': 'Digitale Dienste',
+  Software: 'Digitale Dienste',
+  Körperpflege: 'Drogerie',
+}
+const catalogue = Object.entries(directory).flatMap(([kind, list]) =>
   list.split(';').map((entry) => {
     const [name, ...aliases] = entry.split('|')
-    return { id: normalizeShop(name), name, aliases, cat, brand: name }
+    const cat = sharedCategories[kind] || kind
+    return { id: normalizeShop(name), name, aliases, cat, kind, brand: name }
   }),
 )
 const shopIndexes = new WeakMap()
@@ -183,7 +190,7 @@ const mccGroups = {
   Reisen: '4511 4722 7011',
   Apotheke: '5912',
   'Arzt & Behandlung': '8011 8021 8042 8062',
-  Körperpflege: '7230 7298',
+  Drogerie: '7230 7298',
   Bekleidung: '5611 5621 5641 5651 5661 5691',
   Elektronik: '5732',
   Shopping: '5311 5331 5399',

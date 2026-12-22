@@ -4,15 +4,11 @@ import { findShop, mccCategory } from './merchants.mjs'
 import { key, merchant } from './rows.mjs'
 
 export const rules = {
-  'KI-Abos': /anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai/i,
-  Software:
-    /github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com/i,
+  // AI services, software, cloud storage and other online subscriptions.
+  'Digitale Dienste':
+    /anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai|github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com|\bicloud\b|google one|\bfinanzguru\b|alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
   'Hosting & Server':
     /hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com|namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
-  'Cloud-Dienste': /\bicloud\b|google one/i,
-  'Finanz-Apps': /\bfinanzguru\b/i,
-  'Digitale Dienste':
-    /alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
   Streaming:
     /spotify|netflix|disney\+|prime video|audible|tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
   Gaming:
@@ -44,8 +40,8 @@ export const rules = {
   'Steuern & Abgaben':
     /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
   Sparen: /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
-  Körperpflege:
-    /fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
+  Drogerie:
+    /rossmann|dm drogerie|fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
   Lebensmittel:
     /\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
   Restaurants:
@@ -67,7 +63,6 @@ export const rules = {
   Elektronik: /media\s?markt|saturn|apple store|cyberport|notebooksbilliger|gravis|euronics/i,
   Shopping: /amazon|amzn|ikea|otto\.de/i,
   Haushalt: /$^/,
-  Drogerie: /rossmann|dm drogerie/i,
   Kommunikation: /vodafone|telekom|o2 |telefonica|1&1/i,
   Versicherungen: /versicherung|allianz|huk|axa /i,
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
@@ -101,8 +96,8 @@ const businessTypes = {
     'Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt',
   Restaurants:
     'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
-  Körperpflege:
-    'Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio',
+  Drogerie:
+    'Drogerie Drogeriemarkt Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio',
   'Tanken & Laden': 'Tankstelle Tankautomat Ladestation',
   Auto: 'Autowerkstatt Parkhaus Parkplatz Parkgarage Waschstraße',
   'Taxi & Sharing': 'Mietwagen Carsharing Taxi',
@@ -110,7 +105,6 @@ const businessTypes = {
   Apotheke: 'Apotheke',
   'Arzt & Behandlung': 'Zahnarzt Arztpraxis Physiotherapie Krankenhaus',
   Gesundheit: 'Sanitätshaus Optiker',
-  Drogerie: 'Drogerie Drogeriemarkt',
   Haushalt: 'Reinigung Waschsalon Wäscherei',
   'Strom & Gas': 'Stadtwerke',
   Bekleidung: 'Schuhgeschäft Modehaus Bekleidung',
@@ -278,7 +272,7 @@ export function learn(s, r, cat) {
 }
 // Main categories can be assigned directly, with or without subcategories.
 export const families = {
-  Drogerie: ['Körperpflege'],
+  Drogerie: [],
   Einnahmen: [
     'Gehalt',
     'Erstattungen',
@@ -288,7 +282,7 @@ export const families = {
     'Staatliche Leistungen',
   ],
   'Essen & Trinken': ['Lebensmittel', 'Restaurants'],
-  Finanzen: ['Finanz-Apps', 'Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben', 'Kredit'],
+  Finanzen: ['Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben', 'Kredit'],
   Freizeit: [
     'Streaming',
     'Gaming',
@@ -304,10 +298,7 @@ export const families = {
   Lifestyle: [
     'Shopping',
     'Geschenke & Spenden',
-    'KI-Abos',
-    'Software',
     'Hosting & Server',
-    'Cloud-Dienste',
     'Digitale Dienste',
     'Bekleidung',
     'Elektronik',
@@ -339,7 +330,7 @@ export const everyday = new Set([
   'Bargeld',
 ])
 // Bought often at varying amounts. Repeated equal charges there are no separate contracts.
-export const frequentShops = ['Restaurants', 'Lebensmittel', 'Körperpflege']
+export const frequentShops = ['Restaurants', 'Lebensmittel', 'Drogerie']
 // Spending that only counts as a contract when the amounts stay consistent.
 export const variableSpending = [
   'Lebensmittel',
@@ -352,7 +343,6 @@ export const variableSpending = [
   'Bus & Bahn',
   'Auto',
   'Taxi & Sharing',
-  'Körperpflege',
   'Drogerie',
   'Bargeld',
 ]

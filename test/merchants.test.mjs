@@ -44,8 +44,8 @@ test('Processors, different spellings and specific services use broad categories
     ['PAYPAL *SPOTIFY', '', 'Spotify', 'Streaming'],
     ['AMZN PRIME VIDEO DE', '', 'Amazon Prime Video', 'Streaming'],
     ['UBER *EATS', '', 'Uber Eats', 'Restaurants'],
-    ['STRIPE', 'ANTHROPIC *CLAUDE SUB', 'Anthropic', 'KI-Abos'],
-    ['GitHub Copilot', '', 'GitHub Copilot', 'KI-Abos'],
+    ['STRIPE', 'ANTHROPIC *CLAUDE SUB', 'Anthropic', 'Digitale Dienste'],
+    ['GitHub Copilot', '', 'GitHub Copilot', 'Digitale Dienste'],
     ['Lidl Connect', '', 'Lidl Connect', 'Kommunikation'],
     ['ALDI SUED', '', 'ALDI Süd', 'Lebensmittel'],
   ]) {
@@ -62,8 +62,8 @@ test('Merchant corrections stay separate across payments via the same provider',
     r = debit('PayPal', 'Spotify Premium')
   learn(s, r, 'Freizeit')
   assert.equal(category(debit('SPOTIFY LTD'), s), 'Freizeit')
-  assert.equal(category(debit('PayPal', 'OpenAI'), s), 'KI-Abos')
-  assert.equal(category({ ...r, cat: 'Software' }, s), 'Software')
+  assert.equal(category(debit('PayPal', 'OpenAI'), s), 'Digitale Dienste')
+  assert.equal(category({ ...r, cat: 'Gaming' }, s), 'Gaming')
   assert.equal(category({ ...r, transfer: true }, s), 'Umbuchung')
 })
 test('Custom names and aliases work retroactively, survive serialization and leave contract IDs intact', () => {
@@ -82,11 +82,11 @@ test('Custom names and aliases work retroactively, survive serialization and lea
   assert.equal(findShop(r, s), undefined)
   const a = debit('Anthropic'),
     id = findShop(a, s).id
-  changeShop(s, id, 'Mein Claude', 'Software', ['Claude.ai'])
-  assert.equal(category(a, s), 'Software')
+  changeShop(s, id, 'Mein Claude', 'Bildung', ['Claude.ai'])
+  assert.equal(category(a, s), 'Bildung')
   assert.equal(findShop(a, s).brand, 'Anthropic')
   removeShop(s, id)
-  assert.equal(category(a, s), 'KI-Abos')
+  assert.equal(category(a, s), 'Digitale Dienste')
 })
 test('Bank MCC is a fallback and never overrides a confirmed category or merchant', () => {
   const s = state(),
@@ -106,7 +106,7 @@ test('Renamed built-ins preserve user decisions and bank refresh preserves merch
     rows: [{ ...debit('A'), cat: 'Musik & Streaming' }],
   })
   assert.equal(s.tags.a, 'Restaurants')
-  assert.equal(s.tags.anthropic, 'KI-Abos')
+  assert.equal(s.tags.anthropic, 'Digitale Dienste')
   assert.equal(s.rows[0].cat, 'Streaming')
   changeLabel(s, '', 'Test', { parent: '' })
   changeShop(s, null, 'Muster', 'Test', [])
@@ -295,4 +295,27 @@ test('Older data moves to the new main categories and keeps own placements', () 
       'Wohnen',
     ],
   )
+})
+
+test('Folded subcategories move to their broader category once', () => {
+  const s = prepare({
+    balance: 0,
+    shopSchema: 3,
+    tags: { a: 'KI-Abos', b: 'Körperpflege' },
+    cycles: {},
+    plans: { x: { cat: 'Finanz-Apps' } },
+    labels: { Software: { color: '#123456' }, Eigenes: { parent: 'Cloud-Dienste' } },
+    rows: [{ ...debit('A'), cat: 'Software', ml: { cat: 'Cloud-Dienste', score: 0.9 } }],
+  })
+  assert.equal(s.tags.a, 'Digitale Dienste')
+  assert.equal(s.tags.b, 'Drogerie')
+  assert.equal(s.plans.x.cat, 'Digitale Dienste')
+  assert.equal(s.rows[0].cat, 'Digitale Dienste')
+  assert.equal(s.rows[0].ml.cat, 'Digitale Dienste')
+  assert.equal(s.labels.Software, undefined)
+  assert.equal(s.labels.Eigenes.parent, 'Digitale Dienste')
+  for (const name of ['KI-Abos', 'Software', 'Cloud-Dienste', 'Finanz-Apps', 'Körperpflege'])
+    assert.equal(labelNames(s).includes(name), false, name)
+  // Known AI subscriptions keep their lenient contract detection.
+  assert.equal(findShop(debit('Anthropic'), s).kind, 'KI-Abos')
 })

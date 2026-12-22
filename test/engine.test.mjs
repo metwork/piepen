@@ -369,13 +369,13 @@ test('Spending in the ring and its transactions use the same groups and periods'
     account: 'one',
   })
   const a = row('Hosting & Server', -100, 29),
-    b = row('Software', -200, 0)
+    b = row('Digitale Dienste', -200, 0)
   state.rows = [
     a,
     b,
-    row('Software', 150, 0),
-    row('Software', -300, 30),
-    row('Software', -300, -1),
+    row('Digitale Dienste', 150, 0),
+    row('Digitale Dienste', -300, 30),
+    row('Digitale Dienste', -300, -1),
     row('Umbuchung', -50, 1),
   ]
   prepare(state)
@@ -491,8 +491,8 @@ test('Everyday categories from partner and purpose, with umlauts and their spell
       ['Baeckerei', 'BÄCKEREI', 'BAECKER', 'Ba\u0308ckerei am Bahnhof', 'Backstube', 'Konditorei'],
     ],
     [
-      'Körperpflege',
       'Drogerie',
+      '',
       ['Friseure', 'FRISEURSALON', 'Frisör', 'Frisoer', 'Barber Shop', 'Haarstudio'],
     ],
   ]) {

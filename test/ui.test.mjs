@@ -592,17 +592,17 @@ test(
         'document.querySelector("[name=title0]").value="Cloudspeicher";document.querySelector("[name=title1]").value="Budget-App"',
       )
       await click('[data-for=planCat0]')
-      await keys('cloud-dienste\uE007')
+      await keys('digitale dienste\uE007')
       await click('[data-for=planCat1]')
-      await keys('finanz-apps\uE007')
+      await keys('bankgeb\uE007')
       await click(mainDialog + ' form > .primary')
       assert.deepEqual(
         await page(
           "const {app}=await import('/ui/state.mjs');return app.active.filter(c=>['Cloudspeicher','Budget-App'].includes(c.name)).map(c=>[c.name,c.cat]).sort()",
         ),
         [
-          ['Budget-App', 'Finanz-Apps'],
-          ['Cloudspeicher', 'Cloud-Dienste'],
+          ['Budget-App', 'Bankgebühren'],
+          ['Cloudspeicher', 'Digitale Dienste'],
         ],
       )
       assert.equal(

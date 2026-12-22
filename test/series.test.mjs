@@ -249,8 +249,8 @@ test('Separate subscriptions keep their own names, categories and dates after a 
   assert.equal(distinctBillingDays(a, a), false)
   assert.equal(distinctBillingDays(a, { ...b, rows: b.rows.slice(0, 2) }), false)
   const details = [
-    { title: 'Cloudspeicher', cat: 'Cloud-Dienste' },
-    { title: 'Budget-App', cat: 'Finanz-Apps' },
+    { title: 'Cloudspeicher', cat: 'Digitale Dienste' },
+    { title: 'Budget-App', cat: 'Bankgebühren' },
   ]
   const before = JSON.stringify(s)
   assert.throws(() => decidePair(s, a, b, false, [details[0], { title: ' ' }]))

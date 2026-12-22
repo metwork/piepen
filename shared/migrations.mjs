@@ -79,3 +79,25 @@ export function mergeLabels(s) {
     if (meta.parent) meta.parent = parentOf(s, meta.parent) || meta.parent
   s.shopSchema = 3
 }
+// Narrow subcategories that were folded into broader ones.
+const retiredLabels = {
+  'KI-Abos': 'Digitale Dienste',
+  Software: 'Digitale Dienste',
+  'Cloud-Dienste': 'Digitale Dienste',
+  'Finanz-Apps': 'Digitale Dienste',
+  Körperpflege: 'Drogerie',
+}
+export function retireLabels(s) {
+  if (s.shopSchema >= 4) return
+  const rename = (name) => (Object.hasOwn(retiredLabels, name) ? retiredLabels[name] : name)
+  for (const r of s.rows) {
+    if (r.cat) r.cat = rename(r.cat)
+    if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) }
+  }
+  for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k])
+  for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
+    if (item.cat) item.cat = rename(item.cat)
+  for (const from of Object.keys(retiredLabels)) delete s.labels[from]
+  for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
+  s.shopSchema = 4
+}
