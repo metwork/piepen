@@ -2412,6 +2412,17 @@ form:has(.txSummary) > .primary {
 .reviewEntry .row {
   border: 0;
 }
+/* The whole entry lights up, including the reject link beside the contract. */
+.reviewEntry {
+  margin-inline: -10px;
+  padding-inline: 10px;
+}
+.reviewEntry .row:hover {
+  background: transparent;
+}
+.reviewEntry:has(> .row:hover) {
+  background: var(--soft);
+}
 .reviewEntry .link {
   justify-self: end;
 }
