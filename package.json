@@ -13,11 +13,13 @@
     "test": "node --test",
     "build": "node scripts/build.mjs",
     "format": "prettier --write \"**/*.{mjs,js,css}\"",
-    "format:check": "prettier --check \"**/*.{mjs,js,css}\""
+    "format:check": "prettier --check \"**/*.{mjs,js,css}\"",
+    "bank-icons": "node scripts/bank-icons.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
     "prettier": "3.10.3",
+    "sharp": "0.35.6",
     "yaml": "2.9.1"
   }
 }

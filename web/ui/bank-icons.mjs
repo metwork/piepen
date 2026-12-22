@@ -1,30 +1,20 @@
-import { shopBadge } from './categories.mjs'
+import { bankSlug } from '../bank-list.mjs'
+import { bankFiles } from '../bank-files.mjs'
+import { icon } from './dom.mjs'
 import { app } from './state.mjs'
 
-// Banks with a compact symbol in web/logos.mjs. Others show the logo from Enable Banking.
-const symbols = [
-  [/sparkasse/i, 'Sparkasse'],
-  [/^commerzbank/i, 'Commerzbank'],
-  [/^deutsche bank/i, 'Deutsche Bank'],
-  [/^revolut\b/i, 'Revolut'],
-  [/^bunq\b/i, 'bunq'],
-  [/^wise\b/i, 'Wise'],
-  [/^paypal\b/i, 'PayPal'],
-  [/^american express\b/i, 'American Express'],
-  [/^hsbc\b/i, 'HSBC'],
-  [/^barclays\b/i, 'Barclays'],
-]
-export const bankSymbol = (name) => symbols.find(([pattern]) => pattern.test(name))?.[1]
-
+// Icons ship with Piepen in web/banks/. Other banks show a general bank symbol.
 export function bankBadge(link) {
-  const symbol = bankSymbol(link.name)
-  if (!symbol && link.logo)
-    return (
-      '<span class="logo bankLogo" aria-hidden="true"><img src="/bank-logo/' +
-      encodeURIComponent(link.id) +
-      '" alt=""></span>'
-    )
-  return shopBadge(link.name, symbol)
+  const slug = bankSlug(link.name)
+  if (!slug || !Object.hasOwn(bankFiles, slug))
+    return '<span class="badge" aria-hidden="true">' + icon('bank') + '</span>'
+  return (
+    '<span class="logo bankLogo ' +
+    bankFiles[slug] +
+    '" aria-hidden="true"><img src="/banks/' +
+    slug +
+    '.png" alt=""></span>'
+  )
 }
 // Accounts without a bank connection keep the general account icon.
 export function accountBadge(id) {

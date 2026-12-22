@@ -640,7 +640,6 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         const earliest = fresh.rows.reduce((d, r) => (!d || r.date < d ? r.date : d), null)
         return { added: fresh.rows.length - baseline.rows.length, earliest, history: fresh.history }
       }),
-    links: () => data.links,
     snapshot: () => ({
       accounts: data.accounts,
       links: data.links.map((link) => {

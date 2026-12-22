@@ -37,7 +37,7 @@ There are 14 main categories: Drogerie, Einnahmen, Essen & Trinken, Finanzen, Fr
 
 The local SVG paths and brand colors in `web/logos.mjs` come from [Simple Icons v13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0) ([CC0](https://github.com/simple-icons/simple-icons/blob/13.21.0/LICENSE.md)). Brand marks belong to their respective owners. See the [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/13.21.0/DISCLAIMER.md). Other entries use initials. Displaying logos makes no third-party requests.
 
-Bank accounts and connections show an icon too. Common banks use Simple Icons. For the others the server downloads the logo that Enable Banking lists for the bank, stores it in the encrypted database and serves it only to signed-in devices. A bank without a logo shows initials.
+Bank accounts and connections show an icon too. The icons ship with Piepen in `web/banks/`, so displaying them makes no third-party requests. `web/bank-list.mjs` maps bank names to icons. Banks without an icon show a general bank symbol. `npm run bank-icons` collects the icons again from the banks' own websites, the app icon or favicon each site declares, and stores them as 96 px PNG files; pass slugs to refresh only some banks. Review the result before committing, because websites change. Bank names, logos and icons are trademarks of their respective owners and are shown only to identify the bank.
 
 ## Local category learning
 

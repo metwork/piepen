@@ -3,7 +3,6 @@ import { historyRanges } from './shared/engine.mjs'
 import { openStore } from './server/store.mjs'
 import { access, ensureSetup, pushService, AccessError } from './server/access.mjs'
 import { banking, client, validBackfill, vault } from './server/bank.mjs'
-import { bankLogos } from './server/bank-logos.mjs'
 import { logError } from './server/log.mjs'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
@@ -14,6 +13,7 @@ for (const [prefix, folder] of [
   ['/', 'web/'],
   ['/ui/', 'web/ui/'],
   ['/styles/', 'web/styles/'],
+  ['/banks/', 'web/banks/'],
   ['/shared/', 'shared/'],
 ])
   for (const entry of readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }))
@@ -37,7 +37,7 @@ if (
   (!['127.0.0.1', 'localhost'].includes(base.hostname) && base.protocol !== 'https:')
 )
   throw Error('Ungültiger FM_ORIGIN')
-let bank, db, auth, push, trainer, logos
+let bank, db, auth, push, trainer
 const historyRange = () => db.read('historyRange', '1y')
 let setupLink = null
 if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
@@ -59,13 +59,13 @@ if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
         : null
     const store = db.bankStore(legacy)
     if (legacy) store.save()
-    const api = client(EB_APP_ID, await readFile(EB_KEY_FILE))
-    logos = bankLogos(api, db)
-    bank = banking(api, store, origin + '/callback', historyRange)
-    const tick = () => {
-      bank.sync().catch((e) => logError('Bank sync incomplete', e, 'warn'))
-      logos.refresh(bank.links()).catch((e) => logError('Bank logos incomplete', e, 'warn'))
-    }
+    bank = banking(
+      client(EB_APP_ID, await readFile(EB_KEY_FILE)),
+      store,
+      origin + '/callback',
+      historyRange,
+    )
+    const tick = () => bank.sync().catch((e) => logError('Bank sync incomplete', e, 'warn'))
     tick()
     setInterval(tick, 60000).unref()
   }
@@ -145,10 +145,6 @@ const handlers = {
   state(args) {
     const { links = [], busy = false } = bank?.snapshot() || {}
     const version = db.version()
-    for (const link of bank?.links() || []) {
-      const shown = links.find((l) => l.id === link.id)
-      if (shown) shown.logo = logos.has(link)
-    }
     return {
       version,
       training: trainer.status(),
@@ -295,19 +291,6 @@ http
           ? json({ error: 'Anmeldung fehlgeschlagen.' }, 403)
           : json({ error: 'Anfrage fehlgeschlagen. Bitte Server und Konfiguration prüfen.' }, 502)
       }
-    }
-
-    if (path.startsWith('/bank-logo/')) {
-      // The address reveals a connected bank, so it needs a session like the API.
-      const link =
-        req.method === 'GET' && auth?.session(req)
-          ? bank?.links().find((l) => l.id === path.slice(11))
-          : null
-      const logo = link && logos.get(link)
-      if (!logo) return res.writeHead(404).end()
-      return res
-        .writeHead(200, { 'Content-Type': logo.type, 'Cache-Control': 'private, max-age=86400' })
-        .end(logo.bytes)
     }
 
     const file = assets.get(path)
