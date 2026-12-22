@@ -133,6 +133,8 @@ export function prepare(s) {
 }
 // Ids from the bank are only unique within their account.
 export const bookingKey = (r) => r.account + '/' + r.bankId
+// Bookings have a date but no time. Known ones keep their place and new ones go first, so the
+// latest arrivals stand at the top of their day.
 export function applyBank(s, accounts) {
   for (const a of accounts) {
     const old = s.accounts.find((x) => x.id === a.id)
@@ -141,10 +143,10 @@ export function applyBank(s, accounts) {
     const { rows, ...meta } = a
     if (old) Object.assign(old, meta, { name: old.name, kind: old.kind })
     else s.accounts.push(meta)
-    s.rows = s.rows.filter((r) => r.account !== a.id)
+    const current = new Map()
     for (const r of rows) {
       const prev = prior.get(r.bankId)
-      s.rows.push({
+      current.set(r.bankId, {
         ...r,
         account: a.id,
         cat: prev?.cat,
@@ -155,7 +157,11 @@ export function applyBank(s, accounts) {
         ml: prev?.ml,
       })
     }
+    const kept = s.rows.map((r) => (r.account === a.id ? current.get(r.bankId) : r)).filter(Boolean)
+    const added = [...current.values()].filter((r) => !prior.has(r.bankId))
+    s.rows = [...added, ...kept]
   }
+  s.rows.sort((x, y) => y.date.localeCompare(x.date))
   return prepare(s)
 }
 export function projected(s, id = '') {

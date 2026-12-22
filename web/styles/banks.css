@@ -25,6 +25,11 @@
 .dataState.running svg {
   color: var(--accent);
 }
+.dataState small {
+  display: block;
+  margin-top: 2px;
+  color: inherit;
+}
 .dataState.running > span {
   display: flex;
   flex-wrap: wrap;
@@ -67,7 +72,10 @@
   flex: none;
   height: 38px;
 }
-/* The list on the accounts page */
+/* The list on the accounts page. The start page leads right to it, clear of the header. */
+.bankList {
+  scroll-margin-top: calc(92px + env(safe-area-inset-top));
+}
 .bankList > .flex {
   flex-wrap: wrap;
 }
@@ -267,7 +275,7 @@
   .syncBar i {
     transition: width 0.4s ease-out;
   }
-  .dataState.running svg,
+  .dataState.running svg:first-child,
   .syncRows .running svg {
     animation: piepen-sync 1.2s linear infinite;
   }

@@ -67,6 +67,16 @@ function openPage(name) {
   if (before === location.hash) render()
   window.scrollTo(0, 0)
 }
+// On small screens the bank connections stand below the accounts, otherwise beside them. The
+// page is there once the address has changed.
+function showBanks() {
+  openPage('accounts')
+  const show = () => {
+    const list = $('.bankList')
+    if (list?.getBoundingClientRect().top > innerHeight / 2) list.scrollIntoView()
+  }
+  window.addEventListener('hashchange', show, { once: true })
+}
 async function signOut() {
   try {
     await api('logout')
@@ -200,6 +210,13 @@ const actions = {
     app.rowLimit += 100
     render()
   },
+  newOnly() {
+    app.newOnly = !app.newOnly
+    app.rowLimit = 50
+    render()
+    $('[data-act=newOnly]')?.focus({ preventScroll: true })
+  },
+  showBanks,
   manageShops: () => manageShops(),
   newShop: () => shopForm(),
   newlabel: () => labelForm(),

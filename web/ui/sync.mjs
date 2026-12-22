@@ -12,9 +12,9 @@ import { $, btn, dialog, esc, field, notice } from './dom.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 import { resetLists } from './insights.mjs'
 import { render } from './render.mjs'
-import { app, example, localDay, storage } from './state.mjs'
+import { app, example, localDay, storage, unfolded } from './state.mjs'
 import { clearFilters } from './transactions.mjs'
-import { updateUnseen } from './unseen.mjs'
+import { leaveList, updateUnseen } from './unseen.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -212,13 +212,15 @@ async function loadLatest() {
   while (app.bankBusy) await sleep(50)
   await loadBank('state', {}, true).catch(() => {})
 }
-// Says how a sync ended. Its data waits for an open form or search, and so does the message.
+// Says how a sync ended, once somebody can see it. Its data waits for an open form or search,
+// and so does the message. If the next sync is already running, that one has its own message.
 export async function report(result, failedOnly) {
-  if (editing()) {
-    while (app.token && editing()) await sleep(500)
+  const away = () => document.hidden || editing()
+  if (away()) {
+    while (app.token && away()) await sleep(500)
     await loadLatest()
   }
-  if (app.token) notice(syncResult(result, failedOnly))
+  if (app.token && !app.progress) notice(syncResult(result, failedOnly))
 }
 // A sync that nobody asked for here only speaks up when it brought something new.
 function announce(result) {
@@ -297,10 +299,11 @@ function lockApp() {
   app.active = []
   window.graph = []
   clearFilters()
+  leaveList()
   app.comparison = []
   app.monthOffset = app.year = 0
   app.origin = app.scope = ''
-  app.folds.clear()
+  app.folds = unfolded()
   resetLists()
   dialog.close()
   dialog.innerHTML = ''

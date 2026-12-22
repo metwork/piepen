@@ -17,7 +17,9 @@ Select **Anordnen** to move an account between groups or change its position. **
 
 ## New transactions
 
-Transactions that arrive with a sync stay marked until you have looked at them. On the overview, a red circle on the icon of an account counts them, and a red dot marks each one in the lists. Opening the transactions of an account clears its circle, **Buchungen** clears all of them, and opening a single transaction clears that one. The dots remain until you leave the list. The server keeps the marks, so all devices show the same. The first import of an account and one-time history imports mark nothing.
+Transactions that arrive with a sync stay marked until you have looked at them. A red circle on the tab **Buchungen** counts all of them, and the circles on the overview count them per account. A folded group of accounts shows the number at its title. In the lists, new transactions stand first within their day and carry a red dot. **Nur neue zeigen** at the top of **Buchungen** shows them on their own.
+
+Opening the transactions of an account clears its circle, **Buchungen** clears all of them, and opening a single transaction clears that one. If a list is already open when transactions arrive, they stay marked until you tap, type or scroll. The dots remain until you leave the list or return to the app after more than ten minutes. The server keeps the marks, so all devices show the same. The first import of an account and one-time history imports mark nothing.
 
 ## Categories and internal transfers
 

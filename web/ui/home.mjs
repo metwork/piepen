@@ -1,8 +1,9 @@
 // The start page: available income, accounts, latest bookings and upcoming payments.
 import { available, day, freeShare, scheduledPayments } from '../../shared/engine.mjs'
 import { accountBadge } from './bank-icons.mjs'
-import { bankAlert, dataState } from './bank-status.mjs'
+import { bankAlert, dataState, missingBalance } from './bank-status.mjs'
 import { btn, esc, fmt, icon, panel } from './dom.mjs'
+import { foldState } from './figures.mjs'
 import { app } from './state.mjs'
 import { byKind, kindKey, paymentRows, rows } from './transactions.mjs'
 import { countCircle, newCounts, withCircle } from './unseen.mjs'
@@ -19,7 +20,7 @@ export function overview() {
           'ledger-' + key,
           withCircle(
             (item && accountBadge(item.id)) || '<span class="badge">' + icon(symbol) + '</span>',
-            countCircle(fresh[key]),
+            countCircle(key, fresh),
           ) +
             '<span>' +
             esc(name) +
@@ -32,8 +33,11 @@ export function overview() {
           'row',
         )
       return (
-        '<details class="accounts" open><summary>' +
+        '<details class="accounts"' +
+        foldState(id) +
+        '><summary>' +
         title +
+        countCircle(id, fresh) +
         icon('down') +
         '</summary><section>' +
         (list.length > 1
@@ -52,6 +56,7 @@ export function overview() {
   return (
     dataState() +
     bankAlert() +
+    missingBalance() +
     summary() +
     '<div class="homeGrid"><div>' +
     groups +

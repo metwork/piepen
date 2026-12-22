@@ -26,14 +26,15 @@ import { categoryField } from './category-picker.mjs'
 import { labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
 import { periods } from './contracts.mjs'
 import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './dom.mjs'
+import { plural } from './figures.mjs'
 import { account, app } from './state.mjs'
 import { render } from './render.mjs'
 import { save } from './sync.mjs'
-import { markSeen, newDot, refreshCircles } from './unseen.mjs'
+import { isNew, markSeen, newDot, showList } from './unseen.mjs'
 
 export function clearFilters() {
   app.merchantFilter = ''
-  app.reviewOnly = false
+  app.reviewOnly = app.newOnly = false
   app.filtersOpen = null
   app.rowLimit = 50
   app.accountFilter = app.query = app.filter = app.expenseSelection = ''
@@ -184,6 +185,18 @@ export function inspectPair(i) {
   }
 }
 
+// Names what is new in the list and shows it on its own. New bookings can be days old.
+function newLine(fresh, all) {
+  if (!app.newOnly && (!fresh || fresh === all)) return ''
+  return (
+    '<div class="expenseFilter"><span>' +
+    (fresh ? plural(fresh, 'neue Buchung', 'neue Buchungen') : 'Keine neuen Buchungen') +
+    '</span>' +
+    btn('newOnly', app.newOnly ? 'Alle zeigen' : 'Nur neue zeigen', 'link') +
+    '</div>'
+  )
+}
+
 export function filtered() {
   const selection = app.expenseSelection
   const selected = selection ? new Set(selection.find()) : null
@@ -205,6 +218,8 @@ export function filtered() {
           parentOf(app.data, category(r, app.data)) === app.filter) &&
       matchesSearch(r, [shopTitle(r), r.name, r.note || '', r.memo || ''].join(' '), app.query),
   )
+  const narrowed = app.merchantFilter || app.reviewOnly || selected
+  const fresh = narrowed ? [] : matches.filter((r) => !r.pending && isNew(r))
   const summary = app.merchantFilter
     ? '<div class="expenseFilter"><span>' +
       esc(app.merchantFilter) +
@@ -230,10 +245,11 @@ export function filtered() {
           btn('goto-' + selection.back, icon('back') + 'Zurück', 'link') +
           btn('clearFilters', 'Filter zurücksetzen', 'link') +
           '</div>'
-        : ''
-  const holds = matches.filter((r) => r.pending)
-  const booked = matches.filter((r) => !r.pending)
-  markSeen(booked)
+        : newLine(fresh.length, matches.length)
+  const shown = app.newOnly ? fresh : matches
+  const holds = shown.filter((r) => r.pending)
+  const booked = shown.filter((r) => !r.pending)
+  showList(booked)
   return (
     summary +
     (holds.length ? '<h3 class="dayHead">Vorgemerkt</h3>' + rows(holds) : '') +
@@ -710,8 +726,7 @@ export function edit(i, back) {
   )
   if (back) $('[data-act="bookingBack"]').onclick = back.open
   wireBookingDialog(r, proposal)
-  markSeen([r])
-  refreshCircles()
+  markSeen(r)
 }
 
 // A skipped occurrence is reversible and never edits the underlying contract.

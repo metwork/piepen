@@ -114,7 +114,13 @@ test('Renamed built-ins preserve user decisions and bank refresh preserves merch
   applyBank(s, [
     { id: 'bank', updated: '2026-03-15', balance: 0, rows: [{ ...debit('Muster'), bankId: '1' }] },
   ])
-  assert.equal(category(s.rows.at(-1), s), 'Eigene')
+  assert.equal(
+    category(
+      s.rows.find((r) => r.bankId === '1'),
+      s,
+    ),
+    'Eigene',
+  )
 })
 
 test('Shortened food stand descriptors work without weakening short-word matching', () => {

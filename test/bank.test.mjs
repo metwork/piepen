@@ -26,6 +26,26 @@ test('Learning ignores branch numbers and keeps a local exception', () => {
   assert.equal(category({ ...r, name: 'Shop 5555' }, s), 'Shopping')
   assert.equal(category({ ...r, cat: 'Haushalt' }, s), 'Haushalt')
 })
+test('The latest arrivals stand first within their day and known bookings keep their place', () => {
+  const s = make()
+  s.accounts = []
+  let updated = 0
+  const deliver = (id, ...bookings) => {
+    const rows = bookings.map((key) => ({
+      ...row('2026-03-0' + key[0], -1000, 'Testladen'),
+      bankId: key,
+    }))
+    applyBank(s, [{ id, name: id, updated: ++updated, balance: 0, rows }])
+    return s.rows.map((r) => r.account + r.bankId).join(' ')
+  }
+  assert.equal(deliver('A', '2a', '1a'), 'A2a A1a')
+  assert.equal(deliver('B', '2a', '1a'), 'B2a A2a B1a A1a')
+  s.rows.find((r) => r.account === 'A' && r.bankId === '1a').memo = 'Notiz'
+  // The bank lists its bookings in another order. One is new, one belongs to an older day.
+  assert.equal(deliver('A', '1a', '1b', '2a', '2b'), 'A2b B2a A2a A1b B1a A1a')
+  assert.equal(s.rows.at(-1).memo, 'Notiz')
+  assert.equal(deliver('B', '1a'), 'A2b A2a A1b B1a A1a', 'removed by the bank')
+})
 test('A transfer pairs once, a normal payment stays and a pair can be excluded manually', () => {
   const s = make([
     row(today, -500, 'Übertrag'),

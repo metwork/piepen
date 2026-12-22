@@ -1,4 +1,5 @@
 import { day, iso, month } from '../../shared/engine.mjs'
+import { byKind } from './account-order.mjs'
 
 export function localDay() {
   const now = new Date()
@@ -97,6 +98,8 @@ export function example() {
 export const storage =
   localStorage.getItem('finanzmomo-v1') !== null ? 'finanzmomo-v1' : 'piepen-v1'
 const saved = JSON.parse(localStorage.getItem(storage) || 'null')
+// The account groups are open from the start, all other parts once somebody unfolds them.
+export const unfolded = () => new Set(Object.keys(byKind))
 // Shared UI state. Local variables of a single view stay in their module.
 export const app = {
   today: localDay(),
@@ -105,9 +108,9 @@ export const app = {
   data: saved || example(),
   page: undefined,
   active: undefined,
-  // The tab a detail page was opened from, and the parts unfolded so far.
+  // The tab a detail page was opened from, and the parts that are unfolded.
   origin: '',
-  folds: new Set(),
+  folds: unfolded(),
   horizon: 30,
   hidden: localStorage.getItem('piepen-hidden') === '1',
   theme: localStorage.getItem('piepen-theme') || 'auto',
@@ -117,6 +120,8 @@ export const app = {
   // null opens the filters on small screens only while one is active.
   filtersOpen: null,
   rowLimit: 50,
+  // Shows only what is new in the list of bookings.
+  newOnly: false,
   scope: '',
   suggestions: [],
   categoryList: [],

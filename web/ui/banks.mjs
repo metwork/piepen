@@ -10,7 +10,7 @@ import {
   syncLabel,
 } from './bank-status.mjs'
 import { $, backToSettings, btn, date, esc, field, icon, modal, notice, pick } from './dom.mjs'
-import { fold, plural } from './figures.mjs'
+import { fold, foldState, plural } from './figures.mjs'
 import { account, app } from './state.mjs'
 import { api, follow, loadBank, report } from './sync.mjs'
 
@@ -166,12 +166,9 @@ function bankDetails(link, renewable) {
   )
 }
 function bankRow({ link, text, tone, symbol, renew }) {
-  const id = 'bank-' + link.id
   return (
-    '<div class="bankRow"><details class="bankSchedule" data-fold="' +
-    esc(id) +
-    '"' +
-    (app.folds.has(id) ? ' open' : '') +
+    '<div class="bankRow"><details class="bankSchedule"' +
+    foldState('bank-' + link.id) +
     '><summary>' +
     bankBadge(link) +
     '<span class="bankName"><b>' +

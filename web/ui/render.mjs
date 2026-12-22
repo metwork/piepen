@@ -1,6 +1,7 @@
 import { paymentContracts, prepare, withGroupCache } from '../../shared/engine.mjs'
 import { accountsPage } from './accounts.mjs'
 import { analysisPage, statementPage } from './analysis.mjs'
+import { missingBalance } from './bank-status.mjs'
 import { syncAction } from './banks.mjs'
 import { categoryField } from './category-picker.mjs'
 import { bindChart } from './chart.mjs'
@@ -19,7 +20,7 @@ import {
 } from './insights.mjs'
 import { app, localDay } from './state.mjs'
 import { byKind, clearFilters, filtered, transferPanel } from './transactions.mjs'
-import { leaveList } from './unseen.mjs'
+import { countCircle, leaveList, newCounts } from './unseen.mjs'
 
 // Page identifiers appear in the address. The values are the titles shown in the app.
 export const pages = {
@@ -63,6 +64,8 @@ export const evaluations = {
   year: yearPage,
 }
 const parents = { accounts: 'overview', calendar: 'contracts', review: 'contracts' }
+// Where sums or forecasts need the balance of every account. The overview says so itself.
+const balancePages = ['accounts', 'analysis', 'forecast', 'reserve']
 // A detail page belongs to the tab it was opened from. Everything else is a tab itself.
 function parentPage() {
   if (tabs.includes(app.page)) {
@@ -99,8 +102,15 @@ function renderPage(motion) {
   $('nav').classList.toggle('arriving', motion === 'page')
   const parent = parentPage()
   const selected = parent || app.page
+  const fresh = newCounts()
   $('nav').innerHTML = tabs
-    .map((t) => btn('goto-' + t, icon(t) + pages[t], selected === t ? 'selected' : ''))
+    .map((t) =>
+      btn(
+        'goto-' + t,
+        icon(t) + pages[t] + (t === 'transactions' ? countCircle('@all', fresh) : ''),
+        selected === t ? 'selected' : '',
+      ),
+    )
     .join('')
   $('nav .selected')?.setAttribute('aria-current', 'page')
   $('aside').innerHTML =
@@ -157,9 +167,7 @@ function renderPage(motion) {
       ? btn('newPlan', icon('plus') + 'Vertrag hinzufügen', 'primary')
       : syncAction()) +
     '</div></div>' +
-    (app.data.accounts.some((a) => a.balanceAt === null)
-      ? '<p role="status">Für mindestens ein Konto fehlt der Saldo. Summen und Prognosen sind unvollständig.</p>'
-      : '') +
+    (balancePages.includes(app.page) ? missingBalance() : '') +
     body
   const g = $('.graph')
   if (g) bindChart(g)

@@ -43,12 +43,12 @@ export const splitBar = (parts) =>
         .join('') +
       '</span>'
 
-// A part that stays folded until it is needed and keeps its state across renders.
+// Attributes for a part that stays folded or unfolded across renders.
+export const foldState = (id) => ' data-fold="' + esc(id) + '"' + (app.folds.has(id) ? ' open' : '')
+// A part that stays folded until it is needed.
 export const fold = (id, title, content, note = '') =>
-  '<details class="fold" data-fold="' +
-  id +
-  '"' +
-  (app.folds.has(id) ? ' open' : '') +
+  '<details class="fold"' +
+  foldState(id) +
   '><summary><span>' +
   title +
   (note ? '<small>' + note + '</small>' : '') +

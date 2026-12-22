@@ -1,13 +1,15 @@
-// Bookings that arrived since somebody last looked: a number on each account and a dot on each
-// booking. The server keeps them, so all devices show the same.
+// Bookings that arrived since somebody last looked: a number on each account and on the tab of
+// the bookings, and a dot on each booking. The server keeps them, so all devices show the same.
 import { bookingKey } from '../../shared/engine.mjs'
 import { kindKey } from './account-order.mjs'
+import { esc } from './dom.mjs'
 import { plural } from './figures.mjs'
 import { account, app } from './state.mjs'
 import { api } from './sync.mjs'
 
 const seen = new Set() // Seen on this device. An answer still on its way does not bring them back.
 const listed = new Set() // Seen in the open list, where their dots stay until it is left.
+let waiting = [] // New in the open list, but nobody has used it since they appeared.
 
 // Takes over what the server knows and tells whether that changes anything.
 export function updateUnseen(keys = []) {
@@ -17,23 +19,51 @@ export function updateUnseen(keys = []) {
   return changed
 }
 
-export function markSeen(rows) {
-  if (!app.unseen.size) return
-  const keys = rows.map(bookingKey).filter((key) => app.unseen.has(key))
-  if (!keys.length) return
+// Removes the marks on all devices.
+function settle(keys) {
   for (const key of keys) {
     app.unseen.delete(key)
     seen.add(key)
-    if (app.page === 'transactions') listed.add(key)
   }
+  refreshCircles()
   // Without a connection the next check brings them back, so they are not lost.
   api('seen', { bookings: keys }).catch(() => keys.forEach((key) => seen.delete(key)))
 }
-export const leaveList = () => listed.clear()
+const unseenKeys = (rows) =>
+  app.unseen.size ? rows.map(bookingKey).filter((key) => app.unseen.has(key)) : []
 
-const circle = (label, text = '') =>
+// Opening a single booking is enough for that one.
+export function markSeen(r) {
+  const keys = unseenKeys([r])
+  if (keys.length) settle(keys)
+}
+
+// A list that is merely open somewhere says nothing about whether anybody looks at it. What is
+// new in it waits until somebody opens, touches or scrolls it.
+export function showList(rows) {
+  waiting = unseenKeys(rows)
+}
+export function useList() {
+  if (!waiting.length) return
+  for (const key of waiting) listed.add(key)
+  settle(waiting)
+  waiting = []
+}
+export function leaveList() {
+  listed.clear()
+  waiting = []
+  app.newOnly = false
+}
+
+const isMarked = (key) => app.unseen.has(key) || listed.has(key)
+export const isNew = (r) => (app.unseen.size || listed.size) > 0 && isMarked(bookingKey(r))
+
+// The key names what a mark stands for: a booking, an account, a kind of account or all of them.
+const circle = (key, label, text = '') =>
   '<b class="' +
   (text ? 'newCount' : 'newDot') +
+  '" data-new="' +
+  esc(key) +
   '" role="img" aria-label="' +
   label +
   '" title="' +
@@ -41,31 +71,29 @@ const circle = (label, text = '') =>
   '">' +
   text +
   '</b>'
-// How many there are per account and per kind of account.
 export function newCounts() {
   const counts = {}
   if (app.unseen.size)
     for (const r of app.data.rows)
       if (app.unseen.has(bookingKey(r)))
-        for (const id of [r.account, kindKey(account(r.account))])
-          counts[id] = (counts[id] || 0) + 1
+        for (const key of [r.account, kindKey(account(r.account)), '@all'])
+          counts[key] = (counts[key] || 0) + 1
   return counts
 }
-export const countCircle = (n) =>
-  n ? circle(plural(n, 'neue Buchung', 'neue Buchungen'), n > 99 ? '99+' : n) : ''
-export function newDot(r) {
-  const key = bookingKey(r)
-  return app.unseen.has(key) || listed.has(key) ? circle('Neue Buchung') : ''
+export function countCircle(key, counts) {
+  const n = counts[key]
+  return n ? circle(key, plural(n, 'neue Buchung', 'neue Buchungen'), n > 99 ? '99+' : n) : ''
 }
+export const newDot = (r) => (isNew(r) ? circle(bookingKey(r), 'Neue Buchung') : '')
 export const withCircle = (symbol, mark) =>
   mark ? '<span class="marked">' + symbol + mark + '</span>' : symbol
 
-// Brings the circles behind a dialog up to date without rendering the page again.
-export function refreshCircles() {
+// Brings the marks on screen up to date without rendering the page again.
+function refreshCircles() {
   const counts = newCounts()
-  for (const mark of document.querySelectorAll('main .marked > b')) {
-    const { act } = mark.closest('[data-act]').dataset
-    const id = act.slice(act.indexOf('-') + 1)
-    mark.outerHTML = act.startsWith('ledger-') ? countCircle(counts[id]) : newDot(app.data.rows[id])
+  for (const mark of document.querySelectorAll('[data-new]')) {
+    const key = mark.dataset.new
+    if (mark.matches('.newCount')) mark.outerHTML = countCircle(key, counts)
+    else if (!isMarked(key)) mark.remove()
   }
 }

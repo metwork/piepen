@@ -16,7 +16,7 @@ import {
   signedIn,
 } from './ui/sync.mjs'
 import { filtered } from './ui/transactions.mjs'
-import { leaveList } from './ui/unseen.mjs'
+import { leaveList, useList } from './ui/unseen.mjs'
 
 document.onclick = (e) => {
   const button = e.target.closest('[data-act]')
@@ -73,8 +73,12 @@ document.oninput = ({ target: t }) => {
   if (t.id === 'query') {
     app.query = t.value
     app.rowLimit = 50
-    $('#results').innerHTML = filtered()
+    showResults()
   }
+}
+// Renders the list alone, so the search above it keeps the focus.
+function showResults() {
+  if ($('#results')) $('#results').innerHTML = filtered()
 }
 
 // The setup link carries its token in the fragment, which never reaches server logs.
@@ -89,7 +93,13 @@ if (['#connected', '#error'].includes(location.hash)) {
   history.replaceState(null, '', '#accounts')
 }
 
-window.onhashchange = () => render()
+window.onhashchange = () => {
+  render()
+  useList()
+}
+// These come after the handlers above, so they also cover what a tap has just brought up.
+for (const type of ['pointerdown', 'keydown', 'wheel', 'click', 'change', 'input'])
+  window.addEventListener(type, useList, { passive: true })
 
 window.addEventListener('pageshow', (e) => {
   if (e.persisted && app.managed) location.reload()
@@ -97,8 +107,15 @@ window.addEventListener('pageshow', (e) => {
 
 setInterval(refreshBank, 15000)
 
+// Coming back after more than ten minutes is a new visit. The dots of the last one are gone then.
+const sameVisit = 10 * 60000
+let hiddenSince = 0
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) leaveList()
+  if (document.hidden) hiddenSince = Date.now()
+  else if (Date.now() - hiddenSince > sameVisit) {
+    leaveList()
+    showResults()
+  }
   refreshBank()
   opened()
 })

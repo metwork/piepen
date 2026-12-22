@@ -145,7 +145,9 @@ async function browser(t) {
   const { send, errors } = await launch(t)
   await send('session.subscribe', { events: ['log.entryAdded'] })
   const context = (await send('browsingContext.getTree', {})).contexts[0].context
-  await send('browsingContext.setViewport', { context, viewport: { width: 1000, height: 900 } })
+  const resize = (width = 1000, height = 900) =>
+    send('browsingContext.setViewport', { context, viewport: { width, height } })
+  await resize()
 
   // Runs an async function body in the page and returns its JSON result.
   const page = async (body) => {
@@ -215,7 +217,7 @@ async function browser(t) {
         ' await new Promise((r) => setTimeout(r, 50))',
     )
   }
-  return { page, click, pointer, keys, open, errors }
+  return { page, click, pointer, keys, open, resize, errors }
 }
 
 // A signed-in app with invented banks. Its requests end at window.server instead of the network.
@@ -266,7 +268,7 @@ const withBanks = `
   }
 `
 const withoutBanks = `
-  const { app, example } = await import('/ui/state.mjs')
+  const { app, example, unfolded } = await import('/ui/state.mjs')
   const { render } = await import('/ui/render.mjs')
   const { clearFilters } = await import('/ui/transactions.mjs')
   if (window.network) window.fetch = window.network
@@ -274,7 +276,7 @@ const withoutBanks = `
   Object.assign(app, {
     data: example(), demo: true, managed: false, token: false, bankReady: false, links: [], version: -1,
   })
-  app.folds.clear()
+  app.folds = unfolded()
   document.querySelector('dialog').close()
   render()
 `
@@ -292,7 +294,7 @@ test(
       if (!(error instanceof BrowserUnavailable) || required) throw error
       return t.skip('Firefox did not start: ' + error.message)
     }
-    const { page, click, pointer, keys, open, errors } = session
+    const { page, click, pointer, keys, open, resize, errors } = session
     const text = (selector) =>
       page('return document.querySelector(' + JSON.stringify(selector) + ')?.innerText ?? null')
     // Waits until the text of an element matches, for example after the next poll.
@@ -809,10 +811,19 @@ test(
       const [recent, quiet] = await state(
         "bank('Nordbank'); bank('Musterbank', " + failing + ', 3)',
       )
-      assert.match(recent, /^1 von 2 Banken aktuell · Stand heute, \d\d:\d\d$/)
+      assert.match(
+        recent,
+        /^1 von 2 Banken aktuell · Stand heute, \d\d:\d\d\nMusterbank fehlt, nächster Versuch (morgen )?gegen \d\d:\d\d$/,
+      )
       assert.equal(quiet, null, 'a bank that failed a few hours ago needs nobody')
-      const [, late] = await state("bank('Nordbank'); bank('Musterbank', " + failing + ', 50)')
+      const overdue = '{ failedCount: 1, nextSync: Date.now() - hour }'
+      const [several] = await state(
+        `bank('Nordbank'); bank('Musterbank', ${failing}, 3); bank('Kartenbank', ${overdue}, 3)`,
+      )
+      assert.match(several, /\nMusterbank und Kartenbank fehlen, nächster Versuch in Kürze$/)
+      const [short, late] = await state("bank('Nordbank'); bank('Musterbank', " + failing + ', 50)')
       assert.match(late, /^Musterbank Keine neuen Daten seit .* Ansehen$/)
+      assert.match(short, /^1 von 2 Banken aktuell · Stand heute, \d\d:\d\d$/, 'named once')
       const ending = "{ consent: 'ending', until: iso(9 * 24 + 1) }"
       const [, one] = await state("bank('Nordbank'); bank('Kartenbank', " + ending + ')')
       assert.match(one, /^Kartenbank Freigabe endet in \d+ Tagen Erneuern$/)
@@ -820,8 +831,57 @@ test(
         "bank('Nordbank', " + ending + "); bank('Kartenbank', " + ending + ')',
       )
       assert.equal(both, '2 Freigaben enden bald Nordbank und Kartenbank Ansehen')
+      // On a wide screen the connections stand beside the accounts, on a phone far below them.
+      await state(`for (const name of ['Nord', 'Muster', 'Karten', 'Direkt', 'Spar', 'Taler'])
+        bank(name + 'bank', ${failing}, 50)`)
       await click('.dataState')
-      assert.equal(await page('return location.hash'), '#accounts')
+      assert.deepEqual(await page('return [location.hash, window.scrollY]'), ['#accounts', 0])
+      await resize(390, 720)
+      const top = () =>
+        page("return document.querySelector('.bankList').getBoundingClientRect().top")
+      try {
+        for (const link of ['.dataState', '.bankAlert button']) {
+          await open('overview')
+          await page('window.scrollTo(0, 0)')
+          await click(link)
+          assert.equal(await page('return location.hash'), '#accounts')
+          const [reached, header] = [
+            await top(),
+            await page("return document.querySelector('header').getBoundingClientRect().bottom"),
+          ]
+          assert.ok(reached >= header && reached < header + 40, link + ' leads to ' + reached)
+        }
+        await click('[data-act=goto-overview]')
+        await page(`
+          document.querySelector('.manageBar [data-act=goto-accounts]').click()
+          await new Promise((r) => setTimeout(r, 300))`)
+        assert.ok((await top()) > 720, 'the accounts themselves stand at the top')
+      } finally {
+        await resize()
+      }
+    })
+
+    await bankTest('a missing balance is part of the page and leaves messages alone', async () => {
+      await open('overview')
+      await page(
+        withBanks + "bank('Nordbank'); app.data.accounts.at(-1).balanceAt = null; connect()",
+      )
+      const hint = () =>
+        page(`
+          const box = [...document.querySelectorAll('.bankAlert')].at(-1)
+          return box ? [box.innerText, getComputedStyle(box).position] : null`)
+      const expected = [
+        'Kontostand fehlt\nKonto Nordbank · Summen und Prognosen sind unvollständig.',
+        'static',
+      ]
+      assert.deepEqual(await hint(), expected)
+      await page("(await import('/ui/dom.mjs')).notice('Gespeichert')")
+      assert.equal(await text('[role=status]'), 'Gespeichert')
+      assert.deepEqual(await hint(), expected)
+      await open('forecast')
+      assert.deepEqual(await hint(), expected)
+      await open('transactions')
+      assert.equal(await hint(), null, 'the list of bookings has no balances')
     })
 
     await bankTest('a sync shows its progress, new bookings and a lost connection', async () => {
@@ -913,6 +973,18 @@ test(
       await click('dialog [data-act=close]')
       await until(toast, /^2 von 3 Banken aktuell · 1 neue Buchung$/)
       assert.match(await text('.dataState'), /^2 von 3 Banken aktuell · Stand heute, /)
+
+      // Nobody would see it in the background either.
+      await page("document.querySelector('[role=status]').textContent = ''")
+      await opened()
+      await until('.dataState', /^0 von 3 Banken fertig$/)
+      await page(`
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+        window.server.finish({ added: 2 })
+        await new Promise((r) => setTimeout(r, 2500))`)
+      assert.equal(await text(toast), '')
+      await page('delete document.hidden')
+      await until(toast, /^2 von 3 Banken aktuell · 2 neue Buchungen$/)
       assert.deepEqual(errors, [])
     })
 
@@ -936,19 +1008,22 @@ test(
           const { refreshBank } = await import('/ui/sync.mjs')
           refreshBank()`,
       )
+      // The tab of the bookings counts all of them. It comes first in the page.
       const circles = () =>
-        page(`return [...document.querySelectorAll('.accounts .row')].flatMap((row) => {
-          const circle = row.querySelector('.newCount')
-          return circle
-            ? [[row.dataset.act.slice(7), circle.innerText, circle.getAttribute('aria-label')]]
-            : []
-        })`)
+        page(`return [...document.querySelectorAll('.newCount')]
+          .filter((circle) => circle.checkVisibility())
+          .map((circle) => [circle.dataset.new, circle.innerText, circle.getAttribute('aria-label')])`)
       await until('.newCount', /./)
       assert.deepEqual(await circles(), [
+        ['@all', '99+', '102 neue Buchungen'],
         ['@daily', '99+', '102 neue Buchungen'],
         ['bank0', '2', '2 neue Buchungen'],
         ['bank1', '99+', '100 neue Buchungen'],
       ])
+      assert.equal(
+        await page("return document.querySelector('.newCount').closest('button').dataset.act"),
+        'goto-transactions',
+      )
       const dots = (selector) =>
         page("return document.querySelectorAll('" + selector + " .newDot').length")
       const marks = () => page('return window.server.unseen.length')
@@ -963,6 +1038,7 @@ test(
       assert.equal(await dots(latest), 2)
       assert.equal(await page("return document.querySelector('.homeGrid').marker"), true)
       assert.deepEqual(await circles(), [
+        ['@all', '99+', '101 neue Buchungen'],
         ['@daily', '99+', '101 neue Buchungen'],
         ['bank0', '1', '1 neue Buchung'],
         ['bank1', '99+', '100 neue Buchungen'],
@@ -973,25 +1049,35 @@ test(
       await click('[data-act=ledger-bank0]')
       assert.equal(await dots('#results'), 1)
       assert.equal(await marks(), 100)
+      assert.deepEqual(await circles(), [['@all', '99+', '100 neue Buchungen']])
       await click('#query')
       await keys('Test')
       assert.equal(await dots('#results'), 1)
       await click('[data-act=goto-overview]')
       assert.deepEqual(await circles(), [
+        ['@all', '99+', '100 neue Buchungen'],
         ['@daily', '99+', '100 neue Buchungen'],
         ['bank1', '99+', '100 neue Buchungen'],
       ])
       await click('[data-act=ledger-bank0]')
       assert.equal(await dots('#results'), 0)
 
-      // Another device has opened the list in the meantime.
+      // Another device has opened the list in the meantime. A folded group stays folded when
+      // that arrives, and its title takes over the number.
       await click('[data-act=goto-overview]')
+      await click('.accounts > summary')
       await page(`
         window.server.unseen = ['bank1/id7']
         const { refreshBank } = await import('/ui/sync.mjs')
         refreshBank()
         await new Promise((r) => setTimeout(r, 300))`)
       assert.deepEqual(await circles(), [
+        ['@all', '1', '1 neue Buchung'],
+        ['@daily', '1', '1 neue Buchung'],
+      ])
+      await click('.accounts > summary')
+      assert.deepEqual(await circles(), [
+        ['@all', '1', '1 neue Buchung'],
         ['@daily', '1', '1 neue Buchung'],
         ['bank1', '1', '1 neue Buchung'],
       ])
@@ -1004,10 +1090,99 @@ test(
         const { refreshBank } = await import('/ui/sync.mjs')
         refreshBank()
         await new Promise((r) => setTimeout(r, 300))`)
-      assert.equal((await circles()).length, 2)
+      assert.equal((await circles()).length, 3)
       await page('delete window.server.answers.seen')
       await click('[data-act="ledger-@daily"]')
       assert.equal(await marks(), 0)
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('an open list keeps what is new until somebody uses it', async () => {
+      await open('overview')
+      await page(withBanks + "bank('Nordbank'); connect()")
+      await click('[data-act=goto-transactions]')
+      const arrive = (...ids) =>
+        page(`
+          const { app } = await import('/ui/state.mjs')
+          const { refreshBank } = await import('/ui/sync.mjs')
+          const { server } = window
+          for (const bankId of ${JSON.stringify(ids)}) {
+            server.state.rows.unshift({
+              account: 'bank0', bankId, date: app.today, name: 'Testladen', note: bankId, amount: -10,
+            })
+            server.unseen = [...server.unseen, 'bank0/' + bankId]
+          }
+          server.version++
+          refreshBank()
+          await new Promise((r) => setTimeout(r, 300))`)
+      // What the page shows and what the server still keeps for all devices.
+      const state = () =>
+        page(`return {
+          line: document.querySelector('.expenseFilter')?.innerText.replace(/\\s+/g, ' ') ?? null,
+          dots: document.querySelectorAll('#results .newDot').length,
+          others: !!document.querySelector('#results .row:not(:has(.newDot))'),
+          tab: document.querySelector('nav .newCount')?.innerText ?? null,
+          kept: window.server.unseen.length,
+        }`)
+      const line = (n) => n + ' neue Buchungen Nur neue zeigen'
+      await arrive('a', 'b', 'c')
+      const untouched = { line: line(3), dots: 3, others: true, tab: '3', kept: 3 }
+      assert.deepEqual(await state(), untouched)
+      // A device that is only switched on and off again does not count as a look either.
+      const away = (minutes) =>
+        page(`
+          const change = (hidden) => {
+            Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+            document.dispatchEvent(new Event('visibilitychange'))
+          }
+          const { now } = Date
+          change(true)
+          Date.now = () => now() + ${minutes} * 60000
+          change(false)
+          Date.now = now
+          delete document.hidden
+          await new Promise((r) => setTimeout(r, 300))`)
+      await away(60)
+      assert.deepEqual(await state(), untouched)
+
+      await keys('\uE008')
+      const looked = { ...untouched, tab: null, kept: 0 }
+      assert.deepEqual(await state(), looked)
+      await arrive('d')
+      assert.deepEqual(await state(), {
+        line: line(4),
+        dots: 4,
+        others: true,
+        tab: '1',
+        kept: 1,
+      })
+
+      // Only the new ones, also within a search. The tab leads back to the whole list.
+      await click('.expenseFilter button')
+      const only = {
+        line: '4 neue Buchungen Alle zeigen',
+        dots: 4,
+        others: false,
+        tab: null,
+        kept: 0,
+      }
+      assert.deepEqual(await state(), only)
+      await click('#query')
+      await keys('Miete')
+      assert.equal((await state()).line, 'Keine neuen Buchungen Alle zeigen')
+      await click('[data-act=goto-transactions]')
+      const whole = { ...only, line: line(4), others: true }
+      assert.deepEqual(await state(), whole)
+      await click('.expenseFilter button')
+      await click('.expenseFilter button')
+      assert.deepEqual(await state(), whole)
+
+      // A short look at another app belongs to the same visit, a later one does not.
+      await click('.expenseFilter button')
+      await away(5)
+      assert.deepEqual(await state(), only)
+      await away(15)
+      assert.deepEqual(await state(), { line: null, dots: 0, others: true, tab: null, kept: 0 })
       assert.deepEqual(errors, [])
     })
 

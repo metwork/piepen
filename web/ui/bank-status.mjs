@@ -122,24 +122,43 @@ function lastUpdate(banks) {
 // The line below the title of the start page. It leads to the bank connections.
 export function dataState() {
   const line = (symbol, content, state = '') =>
-    btn('goto-accounts', icon(symbol) + '<span>' + content + '</span>', 'dataState ' + state)
+    btn(
+      'showBanks',
+      icon(symbol) + '<span>' + content + '</span>' + icon('right'),
+      'dataState ' + state,
+    )
   if (app.progress) return line('sync', progressLabel('span') + progressBar(), 'running')
   const banks = activeStates()
   if (!banks.length) return ''
   const time = lastUpdate(banks)
-  const behind = !banks.every(isCurrent)
-  return line(
-    behind ? 'alert' : 'check',
-    time ? currentBanks(banks) + ' · Stand ' + time : 'Noch keine Bankdaten',
-    behind ? 'behind' : '',
+  const state = time ? currentBanks(banks) + ' · Stand ' + time : 'Noch keine Bankdaten'
+  if (banks.every(isCurrent)) return line('check', state)
+  return line('alert', state + missingBanks(banks), 'behind')
+}
+// Names the banks that are not current and when the server tries again. It leaves out what the
+// alert below the line explains already.
+function missingBanks(banks) {
+  const missing = banks.filter((s) => !isCurrent(s) && !needsAttention(s))
+  if (!missing.length) return ''
+  const names = [...new Set(missing.map((s) => s.link.name))]
+  const next = Math.min(...missing.map((s) => s.link.nextSync || Infinity))
+  const retry = Number.isFinite(next)
+    ? ', nächster Versuch ' + (next > Date.now() ? around(next) : 'in Kürze')
+    : ''
+  return (
+    '<small>' +
+    esc(enumerate(names)) +
+    (names.length === 1 ? ' fehlt' : ' fehlen') +
+    retry +
+    '</small>'
   )
 }
 
-// Names what needs a person, or what has kept a bank from updating for a whole day.
+// A bank needs a person for its consent. Any other failure counts after a whole day without data.
+const needsAttention = ({ kind, stamp, renew }) =>
+  renew || (['paused', 'failed'].includes(kind) && !(Date.now() - stamp < aDay))
 export function bankAlert() {
-  const late = ({ kind, stamp }) =>
-    ['paused', 'failed'].includes(kind) && !(Date.now() - stamp < aDay)
-  const issues = activeStates().filter((s) => s.renew || late(s))
+  const issues = activeStates().filter(needsAttention)
   if (!issues.length) return ''
   const single = issues.length === 1 ? issues[0] : null
   return (
@@ -150,8 +169,20 @@ export function bankAlert() {
     '</b><span>' +
     (single ? issueText(single) : esc(enumerate(issues.map((s) => s.link.name)))) +
     '</span></div>' +
-    (single?.renew ? btn('renew-' + single.link.id, 'Erneuern') : btn('goto-accounts', 'Ansehen')) +
+    (single?.renew ? btn('renew-' + single.link.id, 'Erneuern') : btn('showBanks', 'Ansehen')) +
     '</div>'
+  )
+}
+// Sums and forecasts leave out an account without a balance.
+export function missingBalance() {
+  const names = app.data.accounts.filter((a) => a.balanceAt === null).map((a) => a.name)
+  if (!names.length) return ''
+  return (
+    '<div class="bankAlert">' +
+    icon('alert') +
+    '<div><b>Kontostand fehlt</b><span>' +
+    esc(enumerate(names)) +
+    ' · Summen und Prognosen sind unvollständig.</span></div></div>'
   )
 }
 function issueText({ link, kind, text, stamp, renew }) {
