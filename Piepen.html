@@ -8491,11 +8491,7 @@ function paymentLine(r, state, showAccount, owner) {
     showAccount && account(r.account).name,
     owner && "Vertrag " + owner
   ].filter(Boolean);
-  return '<div class="contractPayment" data-state="' + state + '">' + btn(
-    "edit-" + i,
-    "<span>" + date(r.date, { dateStyle: "medium" }) + (details.length ? "<small>" + esc(details.join(" · ")) + "</small>" : "") + (note ? '<small class="paymentNote">' + note + "</small>" : "") + "</span><b>" + fmt(r.amount) + "</b>",
-    "row"
-  ) + '<button type="button" class="gear" data-pay="' + action[0] + "-" + i + '" aria-label="' + action[1] + '" title="' + action[1] + '">' + icon(action[2]) + "</button></div>";
+  return '<div class="contractPayment" data-state="' + state + '"><button type="button" class="row" data-pay="open-' + i + '"><span>' + date(r.date, { dateStyle: "medium" }) + (details.length ? "<small>" + esc(details.join(" · ")) + "</small>" : "") + (note ? '<small class="paymentNote">' + note + "</small>" : "") + "</span><b>" + fmt(r.amount) + '</b></button><button type="button" class="gear" data-pay="' + action[0] + "-" + i + '" aria-label="' + action[1] + '" title="' + action[1] + '">' + icon(action[2]) + "</button></div>";
 }
 function paymentCandidates(c, taken, query) {
   const owners = /* @__PURE__ */ new Map();
@@ -8509,8 +8505,9 @@ function paymentCandidates(c, taken, query) {
   list.sort(query ? (a, b) => b.date.localeCompare(a.date) : (a, b) => score(a) - score(b));
   return list.slice(0, query ? 20 : 6).map((r) => [r, owners.get(r)]);
 }
-function paymentEditor(c) {
-  const removed = /* @__PURE__ */ new Set(), added = [];
+function paymentEditor(c, pending = {}) {
+  const current = (list = []) => list.filter((r) => app.data.rows.includes(r));
+  const removed = new Set(current(pending.removed)), added = current(pending.added);
   const draw = () => {
     const box = $(".contractPayments");
     const list = [...c.rows, ...added].sort((a, b) => b.date.localeCompare(a.date));
@@ -8532,6 +8529,14 @@ function paymentEditor(c) {
     if (!target) return;
     const [act, index2] = target.dataset.pay.split("-");
     const r = app.data.rows[+index2];
+    if (act === "open")
+      return edit(+index2, {
+        label: "Zurück zum Vertrag",
+        open: () => planForm([...app.active, ...app.suggestions].find((x) => x.id === c.id) || c, {
+          removed: [...removed],
+          added
+        })
+      });
     if (act === "take") added.push(r);
     else if (act === "restore") removed.delete(r);
     else if (added.includes(r)) added.splice(added.indexOf(r), 1);
@@ -8552,7 +8557,7 @@ function paymentEditor(c) {
     }
   };
 }
-function planForm(c) {
+function planForm(c, pending) {
   const plan = app.data.plans[c.id] || {};
   if (plan.source) return manualForm(c);
   const { level, reason } = recognitionInfo(c);
@@ -8591,7 +8596,7 @@ function planForm(c) {
     },
     c.manual ? "Speichern" : "Speichern und Vertrag bestätigen"
   );
-  const payments2 = paymentEditor(c);
+  const payments2 = paymentEditor(c, pending);
   $('[data-act="rejectPlan"]').onclick = () => rejectContract(c);
 }
 
@@ -8863,7 +8868,7 @@ function saveBooking(i, r, k, f) {
     else app.data.cycles[k] = +f.cycle;
   }
   app.data.rows[i] = item;
-  save("Buchung gespeichert");
+  return save("Buchung gespeichert");
 }
 function wireBookingDialog(r, { proposal, confirm }) {
   const transfer = $("input[name=transfer]");
@@ -8924,7 +8929,7 @@ function wireBookingDialog(r, { proposal, confirm }) {
       dialog.querySelector("form").requestSubmit();
     };
 }
-function edit(i) {
+function edit(i, back) {
   const r = app.data.rows[i];
   if (!r) return;
   const c = app.active.find((x) => x.rows.includes(r));
@@ -8932,9 +8937,13 @@ function edit(i) {
   const proposal = categoryProposal(r);
   modal(
     "Buchung bearbeiten",
-    bookingHeader(r) + shortPurpose(r.note) + extraDates(r) + categoryPanel(r, proposal) + contractSection(r, c, k) + memoField(r) + merchantHistory(r) + moreOptions(r) + bankDetails(r),
-    (f) => saveBooking(i, r, k, f)
+    (back ? btn("bookingBack", icon("back") + back.label, "link settingsBack") : "") + bookingHeader(r) + shortPurpose(r.note) + extraDates(r) + categoryPanel(r, proposal) + contractSection(r, c, k) + memoField(r) + merchantHistory(r) + moreOptions(r) + bankDetails(r),
+    async (f) => {
+      await saveBooking(i, r, k, f);
+      back?.open();
+    }
   );
+  if (back) $('[data-act="bookingBack"]').onclick = back.open;
   wireBookingDialog(r, proposal);
 }
 function pendingAction(r) {

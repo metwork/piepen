@@ -662,17 +662,17 @@ function paymentLine(r, state, showAccount, owner) {
     '<div class="contractPayment" data-state="' +
     state +
     '">' +
-    btn(
-      'edit-' + i,
-      '<span>' +
-        date(r.date, { dateStyle: 'medium' }) +
-        (details.length ? '<small>' + esc(details.join(' · ')) + '</small>' : '') +
-        (note ? '<small class="paymentNote">' + note + '</small>' : '') +
-        '</span><b>' +
-        fmt(r.amount) +
-        '</b>',
-      'row',
-    ) +
+    // No data-act: the contract dialog opens the booking itself, so it can lead back.
+    '<button type="button" class="row" data-pay="open-' +
+    i +
+    '">' +
+    '<span>' +
+    date(r.date, { dateStyle: 'medium' }) +
+    (details.length ? '<small>' + esc(details.join(' · ')) + '</small>' : '') +
+    (note ? '<small class="paymentNote">' + note + '</small>' : '') +
+    '</span><b>' +
+    fmt(r.amount) +
+    '</b></button>' +
     '<button type="button" class="gear" data-pay="' +
     action[0] +
     '-' +
@@ -711,9 +711,11 @@ function paymentCandidates(c, taken, query) {
 }
 
 // The bookings section of the contract dialog with its pending changes.
-function paymentEditor(c) {
-  const removed = new Set(),
-    added = []
+function paymentEditor(c, pending = {}) {
+  // Rows can be replaced while a booking is open. Only changes to rows that still exist remain.
+  const current = (list = []) => list.filter((r) => app.data.rows.includes(r))
+  const removed = new Set(current(pending.removed)),
+    added = current(pending.added)
   const draw = () => {
     const box = $('.contractPayments')
     const list = [...c.rows, ...added].sort((a, b) => b.date.localeCompare(a.date))
@@ -739,6 +741,15 @@ function paymentEditor(c) {
     if (!target) return
     const [act, index] = target.dataset.pay.split('-')
     const r = app.data.rows[+index]
+    if (act === 'open')
+      return edit(+index, {
+        label: 'Zurück zum Vertrag',
+        open: () =>
+          planForm([...app.active, ...app.suggestions].find((x) => x.id === c.id) || c, {
+            removed: [...removed],
+            added,
+          }),
+      })
     if (act === 'take') added.push(r)
     else if (act === 'restore') removed.delete(r)
     else if (added.includes(r)) added.splice(added.indexOf(r), 1)
@@ -761,7 +772,7 @@ function paymentEditor(c) {
   }
 }
 
-export function planForm(c) {
+export function planForm(c, pending) {
   const plan = app.data.plans[c.id] || {}
   if (plan.source) return manualForm(c)
   const { level, reason } = recognitionInfo(c)
@@ -833,6 +844,6 @@ export function planForm(c) {
     },
     c.manual ? 'Speichern' : 'Speichern und Vertrag bestätigen',
   )
-  const payments = paymentEditor(c)
+  const payments = paymentEditor(c, pending)
   $('[data-act="rejectPlan"]').onclick = () => rejectContract(c)
 }

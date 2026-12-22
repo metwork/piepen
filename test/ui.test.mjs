@@ -344,6 +344,37 @@ test(
       })
     })
 
+    await t.test('a booking opened from a contract leads back to it', async () => {
+      await open('contracts')
+      const result = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { planForm } = await import('/ui/contracts.mjs')
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+        const q = (s) => document.querySelector(s)
+        const title = () => q('dialog h2').textContent
+        planForm([...app.active, ...app.suggestions].find((c) => c.name === 'Spotify Premium'))
+        document.querySelectorAll('[data-pay^="drop-"]')[1].click()
+        q('[data-pay^="open-"]').click()
+        const booking = title()
+        const back = q('[data-act="bookingBack"]').textContent
+        q('[data-act="bookingBack"]').click()
+        const returned = title()
+        const kept = document.querySelectorAll('.contractPayment[data-state="removed"]').length
+        q('[data-pay^="open-"]').click()
+        q('dialog form').requestSubmit()
+        await sleep(300)
+        const saved = { open: q('dialog').open, title: title() }
+        q('dialog').close()
+        return { booking, back, returned, kept, saved }`)
+      assert.deepEqual(result, {
+        booking: 'Buchung bearbeiten',
+        back: 'Zurück zum Vertrag',
+        returned: 'Vertrag bearbeiten',
+        kept: 1,
+        saved: { open: true, title: 'Vertrag bearbeiten' },
+      })
+    })
+
     await t.test('a transfer and its counter booking change together', async () => {
       await open('transactions')
       const result = await page(`

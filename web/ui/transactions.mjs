@@ -619,7 +619,7 @@ function saveBooking(i, r, k, f) {
     else app.data.cycles[k] = +f.cycle
   }
   app.data.rows[i] = item
-  save('Buchung gespeichert')
+  return save('Buchung gespeichert')
 }
 // Keeps the transfer switch, category field and hint in step while the dialog is open.
 function wireBookingDialog(r, { proposal, confirm }) {
@@ -688,7 +688,8 @@ function wireBookingDialog(r, { proposal, confirm }) {
       dialog.querySelector('form').requestSubmit()
     }
 }
-export function edit(i) {
+// With back, the dialog was opened from another one and leads there again, also after saving.
+export function edit(i, back) {
   const r = app.data.rows[i]
   if (!r) return
   const c = app.active.find((x) => x.rows.includes(r))
@@ -696,7 +697,8 @@ export function edit(i) {
   const proposal = categoryProposal(r)
   modal(
     'Buchung bearbeiten',
-    bookingHeader(r) +
+    (back ? btn('bookingBack', icon('back') + back.label, 'link settingsBack') : '') +
+      bookingHeader(r) +
       shortPurpose(r.note) +
       extraDates(r) +
       categoryPanel(r, proposal) +
@@ -705,8 +707,12 @@ export function edit(i) {
       merchantHistory(r) +
       moreOptions(r) +
       bankDetails(r),
-    (f) => saveBooking(i, r, k, f),
+    async (f) => {
+      await saveBooking(i, r, k, f)
+      back?.open()
+    },
   )
+  if (back) $('[data-act="bookingBack"]').onclick = back.open
   wireBookingDialog(r, proposal)
 }
 
