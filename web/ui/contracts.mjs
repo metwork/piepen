@@ -9,9 +9,11 @@ import { special } from '../../shared/engine.mjs'
 import {
   category,
   cents,
+  cycleKey,
   day,
   scheduledPayments,
   paymentKey,
+  partnerName,
   irregular,
   setContract,
   sum,
@@ -19,7 +21,21 @@ import {
 import { account } from './accounts.mjs'
 import { labelText, shopLine } from './categories.mjs'
 import { categoryField } from './category-picker.mjs'
-import { $, btn, date, esc, field, fmt, icon, modal, notice, options, pick } from './dom.mjs'
+import {
+  $,
+  btn,
+  date,
+  dialog,
+  esc,
+  field,
+  fmt,
+  icon,
+  modal,
+  notice,
+  options,
+  pick,
+} from './dom.mjs'
+import { matchesSearch } from '../../shared/search.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
 import { edit, paymentRows } from './transactions.mjs'
@@ -554,7 +570,7 @@ function endField(plan) {
       plan.end || '',
       'type="date" min="1900-01-01" max="9998-12-31"',
     ) +
-    '<small>Letzter Vertragstag einschließlich. Auch ein vergangenes Datum ist möglich. Ohne Datum läuft der Vertrag weiter.</small>' +
+    '<small>Letzter Vertragstag einschließlich, auch in der Vergangenheit. Ohne Datum läuft der Vertrag weiter.</small>' +
     (plan.end ? btn('clearEnd', 'Kündigung zurücknehmen', 'link') : '')
   )
 }
@@ -625,74 +641,186 @@ export function manualForm(c) {
       )
 }
 
-// Every payment of the contract, newest first. Each one opens the booking.
-function contractPayments(c) {
-  const accounts = c.rows.some((r) => r.account !== c.account)
+// One booking in the contract dialog. The date opens the booking, the side button changes
+// whether it belongs to the contract. Changes apply only when the dialog is saved.
+function paymentLine(r, state, showAccount, owner) {
+  const i = app.data.rows.indexOf(r)
+  const action =
+    state === 'removed'
+      ? ['restore', 'Wieder zuordnen', 'plus']
+      : state === 'candidate'
+        ? ['take', 'Diesem Vertrag zuordnen', 'plus']
+        : ['drop', 'Aus dem Vertrag entfernen', 'close']
+  const note = { added: 'Wird zugeordnet', removed: 'Wird entfernt' }[state]
+  // Candidates name partner, account and the contract they belong to so far on one line.
+  const details = [
+    state === 'candidate' && owner !== r.name && r.name,
+    showAccount && account(r.account).name,
+    owner && 'Vertrag ' + owner,
+  ].filter(Boolean)
   return (
-    '<div class="contractPayments">' +
-    c.rows
+    '<div class="contractPayment" data-state="' +
+    state +
+    '">' +
+    btn(
+      'edit-' + i,
+      '<span>' +
+        date(r.date, { dateStyle: 'medium' }) +
+        (details.length ? '<small>' + esc(details.join(' · ')) + '</small>' : '') +
+        (note ? '<small class="paymentNote">' + note + '</small>' : '') +
+        '</span><b>' +
+        fmt(r.amount) +
+        '</b>',
+      'row',
+    ) +
+    '<button type="button" class="gear" data-pay="' +
+    action[0] +
+    '-' +
+    i +
+    '" aria-label="' +
+    action[1] +
+    '" title="' +
+    action[1] +
+    '">' +
+    icon(action[2]) +
+    '</button></div>'
+  )
+}
+
+// Bookings that could join the contract: same direction, not yet part of it.
+function paymentCandidates(c, taken, query) {
+  const owners = new Map()
+  for (const x of [...app.active, ...app.suggestions])
+    if (x !== c) for (const r of x.rows) owners.set(r, x.name)
+  const partner = c.rows[0]?.name.toLowerCase()
+  const list = app.data.rows.filter(
+    (r) =>
+      r.amount &&
+      Math.sign(r.amount) === Math.sign(c.amount) &&
+      !r.transfer &&
+      r.date <= app.today &&
+      !taken.has(r) &&
+      (!query || matchesSearch(r, [r.name, r.note || '', r.memo || ''].join(' '), query)),
+  )
+  // Without a search the closest amounts of the same partner come first.
+  const score = (r) =>
+    (r.name.toLowerCase() === partner ? 0 : 1) * 1e9 +
+    Math.abs(Math.abs(r.amount) - Math.abs(c.amount))
+  list.sort(query ? (a, b) => b.date.localeCompare(a.date) : (a, b) => score(a) - score(b))
+  return list.slice(0, query ? 20 : 6).map((r) => [r, owners.get(r)])
+}
+
+// The bookings section of the contract dialog with its pending changes.
+function paymentEditor(c) {
+  const removed = new Set(),
+    added = []
+  const draw = () => {
+    const box = $('.contractPayments')
+    const list = [...c.rows, ...added].sort((a, b) => b.date.localeCompare(a.date))
+    const showAccount = list.some((r) => r.account !== c.account)
+    box.innerHTML = list
       .map((r) =>
-        btn(
-          'edit-' + app.data.rows.indexOf(r),
-          '<span>' +
-            date(r.date, { dateStyle: 'medium' }) +
-            (accounts ? '<small>' + esc(account(r.account).name) + '</small>' : '') +
-            '</span><b>' +
-            fmt(r.amount) +
-            '</b>' +
-            icon('right'),
-          'row',
+        paymentLine(
+          r,
+          added.includes(r) ? 'added' : removed.has(r) ? 'removed' : 'kept',
+          showAccount,
         ),
       )
-      .join('') +
-    '</div>'
-  )
+      .join('')
+    $('.contractCount').textContent = list.length - removed.size
+    const query = $('#contractSearch').value.trim()
+    const found = paymentCandidates(c, new Set(list), query)
+    $('.contractCandidates').innerHTML = found.length
+      ? found.map(([r, owner]) => paymentLine(r, 'candidate', true, owner)).join('')
+      : '<p class="hint">Keine passende Buchung gefunden.</p>'
+  }
+  dialog.querySelector('form').onclick = (e) => {
+    const target = e.target.closest('[data-pay]')
+    if (!target) return
+    const [act, index] = target.dataset.pay.split('-')
+    const r = app.data.rows[+index]
+    if (act === 'take') added.push(r)
+    else if (act === 'restore') removed.delete(r)
+    else if (added.includes(r)) added.splice(added.indexOf(r), 1)
+    else removed.add(r)
+    draw()
+  }
+  $('#contractSearch').oninput = draw
+  draw()
+  return {
+    count: () => c.rows.length + added.length - removed.size,
+    apply() {
+      // A booking taken from another partner goes back there, any other one leaves the series.
+      for (const r of removed) {
+        const own = cycleKey({ ...r, name: partnerName(r, app.data) })
+        if (r.contractId === c.id && !c.id.startsWith(own)) delete r.contractId
+        else r.contractId = 'none'
+      }
+      for (const r of added) r.contractId = c.id
+    },
+  }
 }
 
 export function planForm(c) {
   const plan = app.data.plans[c.id] || {}
   if (plan.source) return manualForm(c)
+  const { level, reason } = recognitionInfo(c)
   modal(
     c.uncertain ? 'Vertrag prüfen' : 'Vertrag bearbeiten',
-    confidence(c, true) +
-      (c.uncertain ? '<p>Erst nach Bestätigung eingeplant.</p>' : '') +
-      (c.recognition ? '<p>' + esc(c.recognition) + '</p>' : '') +
-      (c.possibleOwner
-        ? '<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>'
-        : '') +
-      '<p>' +
+    '<div class="contractHead"><div><strong>' +
       esc(c.rows[0].name) +
-      ' · ' +
+      '</strong><small>' +
       esc(account(c.account).name) +
-      ' · ' +
-      c.rows.length +
-      ' Buchungen</p>' +
-      contractPayments(c) +
+      '</small></div><strong class="confidenceLevel" data-level="' +
+      level +
+      '">' +
+      level +
+      '</strong><p>' +
+      esc(reason) +
+      (c.uncertain ? ' Erst nach Bestätigung eingeplant.' : '') +
+      (c.recognition ? ' ' + esc(c.recognition) : '') +
+      (c.possibleOwner
+        ? ' Mögliche Eigenzahlung. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.'
+        : '') +
+      '</p></div>' +
+      '<h3 class="contractSection">Buchungen (<span class="contractCount"></span>)</h3>' +
+      '<div class="contractPayments"></div>' +
+      '<details class="contractAdd"><summary>' +
+      icon('plus') +
+      'Buchung hinzufügen</summary>' +
+      '<input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen">' +
+      '<div class="contractCandidates"></div></details>' +
+      '<h3 class="contractSection">Planung</h3>' +
       field('Anzeigename', 'title', c.name, 'required maxlength="200"') +
       contractCategory(plan.cat, c.rows[0]) +
-      '<label>Intervall' +
+      '<div class="contractGrid"><label>Intervall' +
       pick('interval', periods, c.interval) +
       '</label>' +
       field(
-        'Tag im Monat (leer = automatisch)',
+        'Tag im Monat',
         'dom',
         plan.dom || '',
-        'type="number" min="1" max="31"',
+        'type="number" min="1" max="31" placeholder="automatisch"',
       ) +
+      '</div>' +
       field(
-        'Planbetrag in € (leer = automatisch)',
+        'Planbetrag in €',
         'planned',
         plan.amount ? (plan.amount / 100).toFixed(2).replace('.', ',') : '',
-        'inputmode="decimal"',
+        'inputmode="decimal" placeholder="automatisch · ' + fmt(Math.abs(c.amount)) + '"',
       ) +
       endField(plan) +
-      '<p>Änderungen gelten für die Planung. Gebuchte Umsätze bleiben unverändert.</p>' +
       btn('rejectPlan', 'Kein Vertrag', 'danger'),
     (f) => {
       const amount = f.planned ? Math.abs(cents(f.planned)) : 0
       if (f.planned && !amount)
         throw Error('Bitte einen Betrag größer als null angeben oder das Feld leeren.')
       if (!f.title.trim()) throw Error('Bitte einen Anzeigenamen angeben.')
+      if (!payments.count())
+        throw Error(
+          'Ein Vertrag braucht mindestens eine Buchung. Mit „Kein Vertrag“ lehnst du ihn ab.',
+        )
+      payments.apply()
       app.data.plans[c.id] = {
         amount,
         end: f.end,
@@ -705,5 +833,6 @@ export function planForm(c) {
     },
     c.manual ? 'Speichern' : 'Speichern und Vertrag bestätigen',
   )
+  const payments = paymentEditor(c)
   $('[data-act="rejectPlan"]').onclick = () => rejectContract(c)
 }

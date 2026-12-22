@@ -286,6 +286,49 @@ test(
       )
     })
 
+    await t.test('the contract dialog removes and adds bookings on save', async () => {
+      await open('vertraege')
+      const result = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { planForm } = await import('/ui/contracts.mjs')
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+        const q = (s) => document.querySelector(s)
+        const contract = () => [...app.active, ...app.suggestions].find((c) => c.name === 'Spotify Premium')
+        const id = contract().id
+        const rows = contract().rows.length
+        planForm(contract())
+        document.querySelectorAll('[data-pay^="drop-"]')[1].click()
+        q('#contractSearch').value = 'REWE 54,62'
+        q('#contractSearch').dispatchEvent(new Event('input'))
+        q('.contractCandidates [data-pay^="take-"]').click()
+        const count = q('.contractCount').textContent
+        q('dialog form').requestSubmit()
+        await sleep(300)
+        const rewe = app.data.rows.find((r) => r.name === 'REWE' && r.amount === -5462)
+        planForm(contract())
+        while (q('[data-pay^="drop-"]')) q('[data-pay^="drop-"]').click()
+        q('dialog form').requestSubmit()
+        await sleep(100)
+        const error = q('dialog [role=alert]').textContent
+        q('dialog').close()
+        return {
+          rows,
+          count,
+          after: contract().rows.length,
+          rewe: rewe.contractId === id,
+          removed: app.data.rows.filter((r) => r.contractId === 'none').length,
+          error,
+        }`)
+      assert.deepEqual(result, {
+        rows: 5,
+        count: '5',
+        after: 5,
+        rewe: true,
+        removed: 1,
+        error: 'Ein Vertrag braucht mindestens eine Buchung. Mit „Kein Vertrag“ lehnst du ihn ab.',
+      })
+    })
+
     await t.test('a transfer and its counter booking change together', async () => {
       await open('buchungen')
       const result = await page(`

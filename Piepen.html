@@ -2467,40 +2467,118 @@ form:has(.txSummary) > .primary {
 .confidenceLevel[data-level='Bestätigt'] {
   color: var(--mark-low);
 }
-.contractPayments {
+.contractHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.contractHead small {
+  display: block;
+  color: var(--dim);
+}
+.contractHead p {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.contractSection {
+  margin: 18px 0 6px;
+  font-size: 15px;
+}
+.contractPayments,
+.contractCandidates {
   max-height: 232px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin: 0 0 14px;
   border-top: 1px solid var(--line);
 }
-.contractPayments .row {
+.contractPayment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.contractPayment .row {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: auto;
   min-height: 44px;
   margin: 0;
   padding: 8px 2px;
   border: 0;
-  border-bottom: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   font-weight: 400;
 }
-.contractPayments .row span {
+.contractPayment .row span {
   flex: 1;
+  min-width: 0;
   text-align: left;
 }
-.contractPayments .row small {
+.contractPayment .row small {
   display: block;
   color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.contractPayments .row svg {
-  width: 16px;
+.contractPayment .gear {
   flex: none;
+  width: 34px;
+  height: 34px;
+  color: var(--dim);
+}
+.contractPayment[data-state='removed'] .row {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.contractPayment[data-state='removed'] .paymentNote,
+.contractPayment[data-state='removed'] .gear {
+  color: var(--negative);
+}
+.contractPayment[data-state='added'] .paymentNote,
+.contractPayment[data-state='candidate'] .gear {
   color: var(--accent);
+}
+.contractAdd {
+  margin: 4px 0 0;
+}
+.contractAdd summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.contractAdd summary::-webkit-details-marker {
+  display: none;
+}
+.contractAdd summary svg {
+  width: 16px;
+}
+.contractAdd input {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.contractCandidates .hint {
+  margin: 10px 0;
+}
+.contractGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 /* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
@@ -8204,7 +8282,7 @@ function endField(plan) {
     "end",
     plan.end || "",
     'type="date" min="1900-01-01" max="9998-12-31"'
-  ) + "<small>Letzter Vertragstag einschließlich. Auch ein vergangenes Datum ist möglich. Ohne Datum läuft der Vertrag weiter.</small>" + (plan.end ? btn("clearEnd", "Kündigung zurücknehmen", "link") : "");
+  ) + "<small>Letzter Vertragstag einschließlich, auch in der Vergangenheit. Ohne Datum läuft der Vertrag weiter.</small>" + (plan.end ? btn("clearEnd", "Kündigung zurücknehmen", "link") : "");
 }
 function manualForm(c) {
   if (!app.data.accounts.length) return notice("Bitte zuerst unter Konten eine Bank verbinden.");
@@ -8253,37 +8331,103 @@ function manualForm(c) {
       "Löschen"
     );
 }
-function contractPayments(c) {
-  const accounts = c.rows.some((r) => r.account !== c.account);
-  return '<div class="contractPayments">' + c.rows.map(
-    (r) => btn(
-      "edit-" + app.data.rows.indexOf(r),
-      "<span>" + date(r.date, { dateStyle: "medium" }) + (accounts ? "<small>" + esc(account(r.account).name) + "</small>" : "") + "</span><b>" + fmt(r.amount) + "</b>" + icon("right"),
-      "row"
-    )
-  ).join("") + "</div>";
+function paymentLine(r, state, showAccount, owner) {
+  const i = app.data.rows.indexOf(r);
+  const action = state === "removed" ? ["restore", "Wieder zuordnen", "plus"] : state === "candidate" ? ["take", "Diesem Vertrag zuordnen", "plus"] : ["drop", "Aus dem Vertrag entfernen", "close"];
+  const note = { added: "Wird zugeordnet", removed: "Wird entfernt" }[state];
+  const details = [
+    state === "candidate" && owner !== r.name && r.name,
+    showAccount && account(r.account).name,
+    owner && "Vertrag " + owner
+  ].filter(Boolean);
+  return '<div class="contractPayment" data-state="' + state + '">' + btn(
+    "edit-" + i,
+    "<span>" + date(r.date, { dateStyle: "medium" }) + (details.length ? "<small>" + esc(details.join(" · ")) + "</small>" : "") + (note ? '<small class="paymentNote">' + note + "</small>" : "") + "</span><b>" + fmt(r.amount) + "</b>",
+    "row"
+  ) + '<button type="button" class="gear" data-pay="' + action[0] + "-" + i + '" aria-label="' + action[1] + '" title="' + action[1] + '">' + icon(action[2]) + "</button></div>";
+}
+function paymentCandidates(c, taken, query) {
+  const owners = /* @__PURE__ */ new Map();
+  for (const x of [...app.active, ...app.suggestions])
+    if (x !== c) for (const r of x.rows) owners.set(r, x.name);
+  const partner = c.rows[0]?.name.toLowerCase();
+  const list = app.data.rows.filter(
+    (r) => r.amount && Math.sign(r.amount) === Math.sign(c.amount) && !r.transfer && r.date <= app.today && !taken.has(r) && (!query || matchesSearch(r, [r.name, r.note || "", r.memo || ""].join(" "), query))
+  );
+  const score = (r) => (r.name.toLowerCase() === partner ? 0 : 1) * 1e9 + Math.abs(Math.abs(r.amount) - Math.abs(c.amount));
+  list.sort(query ? (a, b) => b.date.localeCompare(a.date) : (a, b) => score(a) - score(b));
+  return list.slice(0, query ? 20 : 6).map((r) => [r, owners.get(r)]);
+}
+function paymentEditor(c) {
+  const removed = /* @__PURE__ */ new Set(), added = [];
+  const draw = () => {
+    const box = $(".contractPayments");
+    const list = [...c.rows, ...added].sort((a, b) => b.date.localeCompare(a.date));
+    const showAccount = list.some((r) => r.account !== c.account);
+    box.innerHTML = list.map(
+      (r) => paymentLine(
+        r,
+        added.includes(r) ? "added" : removed.has(r) ? "removed" : "kept",
+        showAccount
+      )
+    ).join("");
+    $(".contractCount").textContent = list.length - removed.size;
+    const query = $("#contractSearch").value.trim();
+    const found = paymentCandidates(c, new Set(list), query);
+    $(".contractCandidates").innerHTML = found.length ? found.map(([r, owner]) => paymentLine(r, "candidate", true, owner)).join("") : '<p class="hint">Keine passende Buchung gefunden.</p>';
+  };
+  dialog.querySelector("form").onclick = (e) => {
+    const target = e.target.closest("[data-pay]");
+    if (!target) return;
+    const [act, index2] = target.dataset.pay.split("-");
+    const r = app.data.rows[+index2];
+    if (act === "take") added.push(r);
+    else if (act === "restore") removed.delete(r);
+    else if (added.includes(r)) added.splice(added.indexOf(r), 1);
+    else removed.add(r);
+    draw();
+  };
+  $("#contractSearch").oninput = draw;
+  draw();
+  return {
+    count: () => c.rows.length + added.length - removed.size,
+    apply() {
+      for (const r of removed) {
+        const own = cycleKey({ ...r, name: partnerName(r, app.data) });
+        if (r.contractId === c.id && !c.id.startsWith(own)) delete r.contractId;
+        else r.contractId = "none";
+      }
+      for (const r of added) r.contractId = c.id;
+    }
+  };
 }
 function planForm(c) {
   const plan = app.data.plans[c.id] || {};
   if (plan.source) return manualForm(c);
+  const { level, reason } = recognitionInfo(c);
   modal(
     c.uncertain ? "Vertrag prüfen" : "Vertrag bearbeiten",
-    confidence(c, true) + (c.uncertain ? "<p>Erst nach Bestätigung eingeplant.</p>" : "") + (c.recognition ? "<p>" + esc(c.recognition) + "</p>" : "") + (c.possibleOwner ? "<p>Mögliche Eigenzahlung. Bis zur Bestätigung wird diese Serie nicht eingeplant. Mit „Kein Vertrag“ lehnst du den Vorschlag ab.</p>" : "") + "<p>" + esc(c.rows[0].name) + " · " + esc(account(c.account).name) + " · " + c.rows.length + " Buchungen</p>" + contractPayments(c) + field("Anzeigename", "title", c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0]) + "<label>Intervall" + pick("interval", periods, c.interval) + "</label>" + field(
-      "Tag im Monat (leer = automatisch)",
+    '<div class="contractHead"><div><strong>' + esc(c.rows[0].name) + "</strong><small>" + esc(account(c.account).name) + '</small></div><strong class="confidenceLevel" data-level="' + level + '">' + level + "</strong><p>" + esc(reason) + (c.uncertain ? " Erst nach Bestätigung eingeplant." : "") + (c.recognition ? " " + esc(c.recognition) : "") + (c.possibleOwner ? " Mögliche Eigenzahlung. Mit „Kein Vertrag“ lehnst du den Vorschlag ab." : "") + '</p></div><h3 class="contractSection">Buchungen (<span class="contractCount"></span>)</h3><div class="contractPayments"></div><details class="contractAdd"><summary>' + icon("plus") + 'Buchung hinzufügen</summary><input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen"><div class="contractCandidates"></div></details><h3 class="contractSection">Planung</h3>' + field("Anzeigename", "title", c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0]) + '<div class="contractGrid"><label>Intervall' + pick("interval", periods, c.interval) + "</label>" + field(
+      "Tag im Monat",
       "dom",
       plan.dom || "",
-      'type="number" min="1" max="31"'
-    ) + field(
-      "Planbetrag in € (leer = automatisch)",
+      'type="number" min="1" max="31" placeholder="automatisch"'
+    ) + "</div>" + field(
+      "Planbetrag in €",
       "planned",
       plan.amount ? (plan.amount / 100).toFixed(2).replace(".", ",") : "",
-      'inputmode="decimal"'
-    ) + endField(plan) + "<p>Änderungen gelten für die Planung. Gebuchte Umsätze bleiben unverändert.</p>" + btn("rejectPlan", "Kein Vertrag", "danger"),
+      'inputmode="decimal" placeholder="automatisch · ' + fmt(Math.abs(c.amount)) + '"'
+    ) + endField(plan) + btn("rejectPlan", "Kein Vertrag", "danger"),
     (f) => {
       const amount = f.planned ? Math.abs(cents(f.planned)) : 0;
       if (f.planned && !amount)
         throw Error("Bitte einen Betrag größer als null angeben oder das Feld leeren.");
       if (!f.title.trim()) throw Error("Bitte einen Anzeigenamen angeben.");
+      if (!payments2.count())
+        throw Error(
+          "Ein Vertrag braucht mindestens eine Buchung. Mit „Kein Vertrag“ lehnst du ihn ab."
+        );
+      payments2.apply();
       app.data.plans[c.id] = {
         amount,
         end: f.end,
@@ -8296,6 +8440,7 @@ function planForm(c) {
     },
     c.manual ? "Speichern" : "Speichern und Vertrag bestätigen"
   );
+  const payments2 = paymentEditor(c);
   $('[data-act="rejectPlan"]').onclick = () => rejectContract(c);
 }
 
