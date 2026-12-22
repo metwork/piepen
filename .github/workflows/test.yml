@@ -41,6 +41,12 @@ jobs:
           curl --fail --silent --show-error http://localhost:5173/shared/engine.mjs > /dev/null
           docker compose logs piepen | grep -q "Setup link"
           docker compose exec -T piepen node scripts/reset-access.mjs --yes | grep -q "/#setup="
+      # Docker kills a server that ignores the stop signal, which gives exit code 137.
+      - name: Stop the container without a forced kill
+        run: |
+          container=$(docker compose ps --quiet piepen)
+          docker compose stop
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" = 0
       - name: Show logs
         if: failure()
         run: docker compose logs

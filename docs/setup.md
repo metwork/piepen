@@ -27,6 +27,8 @@ git pull --ff-only
 docker compose up -d --build
 ```
 
+When the server stops, it first finishes running requests and the current bank fetch, for at most eight seconds. Other banks that are due follow after the next start.
+
 Installations from before the setup link no longer use `FM_TOKEN`; remove it from `.env`. Without a password, the server prints a setup link at startup. With a password but no authenticator app, Piepen asks for the app after the next sign-in. Passkeys are no longer supported.
 
 ### HTTPS and iPhone installation

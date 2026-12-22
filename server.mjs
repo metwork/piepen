@@ -9,6 +9,7 @@ import { serviceWorker } from './server/worker.mjs'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 // Only files found here at startup can be requested. Everything in web/ and shared/ is public.
 const assets = new Map([['/', new URL('./web/index.html', import.meta.url)]])
 for (const [prefix, folder] of [
@@ -42,6 +43,7 @@ if (
 )
   throw Error('Ungültiger FM_ORIGIN')
 let bank, db, auth, push, trainer
+let delivery // The latest push delivery
 const historyRange = () => db.read('historyRange', '1y')
 let setupLink = null
 if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
@@ -49,7 +51,9 @@ if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
   db = openStore(
     process.env.FM_DATA || 'data',
     FM_KEY,
-    (alerts) => push.notify(alerts).catch((e) => logError('Push failed', e, 'warn')),
+    (alerts) => {
+      delivery = push.notify(alerts).catch((e) => logError('Push failed', e, 'warn'))
+    },
     () => trainer.queue(),
   )
   trainer = createTrainer(db)
@@ -227,8 +231,11 @@ const handlers = {
   },
   status: () => ({ ok: true }),
 }
-http
+const unanswered = new Set() // Responses a stop still waits for
+const server = http
   .createServer(async (req, res) => {
+    unanswered.add(res)
+    res.once('close', () => unanswered.delete(res))
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Cache-Control', 'no-store')
@@ -324,3 +331,17 @@ http
     if (process.env.FM_TOKEN)
       console.log('FM_TOKEN is no longer used and can be removed from .env.')
   })
+// Docker asks for a stop with SIGTERM and kills the process ten seconds later. Until then the
+// bank being fetched and running requests may finish, so nothing is lost or fetched twice.
+async function stop() {
+  server.close()
+  const finish = async () => {
+    await bank?.close()
+    await Promise.all([...unanswered].map((res) => new Promise((done) => res.once('close', done))))
+    await delivery
+  }
+  await Promise.race([finish(), delay(8000)])
+  db?.close()
+  process.exit()
+}
+for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, stop)

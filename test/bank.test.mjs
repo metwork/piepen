@@ -243,6 +243,32 @@ test('Reconnecting waits for a running sync and revokes the replaced consent', a
   assert.equal(store.data.links[0].session, 's3')
 })
 
+test('A stop waits for the bank being fetched and leaves the next one due', async (t) => {
+  const { service, data, calls, api } = retryFixture(t)
+  let release, stored
+  const gate = new Promise((resolve) => (release = resolve))
+  const store = { data, save: async () => (stored = structuredClone(data)) }
+  const slow = banking((path) => gate.then(() => api(path)), store)
+  const sync = slow.sync()
+  let closed = false
+  const close = slow.close().then(() => (closed = true))
+  await new Promise(setImmediate)
+  assert.equal(closed, false)
+  release()
+  await close
+  assert.deepEqual(await sync, { successful: 3, total: 3 })
+  assert.deepEqual(calls, ['a', 'b', 'c'])
+  assert.deepEqual(
+    stored.accounts.map((a) => a.id),
+    ['a', 'b', 'c'],
+  )
+  assert.deepEqual(await slow.sync(), { successful: 0, total: 0 }, 'nothing new starts')
+  // After the restart only the bank that was left out is due.
+  calls.length = 0
+  await banking(api, { data: stored, save: async () => {} }).sync()
+  assert.deepEqual(calls, ['d'])
+  await service.close()
+})
 test('Transactions without an entry reference stay stable when transaction_id changes', async () => {
   const tx = (id, extra = {}) => ({
     transaction_id: id,

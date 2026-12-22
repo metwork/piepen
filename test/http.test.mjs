@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { json } from 'node:stream/consumers'
+import { setTimeout as delay } from 'node:timers/promises'
 import { totpCode } from '../server/credentials.mjs'
 
 // Two-factor codes work once each. This hands out the next one the server still accepts.
@@ -19,21 +22,25 @@ function codes(secret) {
 }
 const password = 'Ein Test-Passwort mit 1 Zahl!'
 
-test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000 }, async (t) => {
+// Starts the server with an empty data folder and waits until it prints the setup link.
+async function start(t, port) {
   const dir = mkdtempSync(join(tmpdir(), 'fm-http-'))
   const key = randomBytes(32).toString('hex')
-  const origin = 'http://localhost:55179'
-  const server = spawn(process.execPath, ['server.mjs'], {
+  const origin = 'http://localhost:' + port
+  // Windows cannot send SIGTERM to a process, so a message raises the signal inside the server.
+  const relay = 'data:text/javascript,process.on("message",(signal)=>process.emit(signal))'
+  const server = spawn(process.execPath, ['--import', relay, 'server.mjs'], {
     env: {
       ...process.env,
       FM_ORIGIN: origin,
-      FM_PORT: '55179',
+      FM_PORT: port,
       FM_BIND: '127.0.0.1',
       FM_DATA: dir,
       FM_KEY: key,
       EB_APP_ID: '',
       EB_KEY_FILE: '',
     },
+    stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     windowsHide: true,
   })
   t.after(async () => {
@@ -52,6 +59,11 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
       if (/#setup=\S+/.test(output)) resolve()
     }),
   )
+  return { dir, key, origin, server, output }
+}
+
+test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000 }, async (t) => {
+  const { dir, key, origin, output } = await start(t, '55179')
   const link = /(\S+#setup=(\S+))/.exec(output)
   assert.ok(link[1].startsWith(origin + '/#setup='), 'the server prints a setup link')
   await t.test('Bank and merchant icons ship as static files', async () => {
@@ -215,6 +227,39 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
   const blocked = await post('login', { password, totp: fresh() })
   assert.equal(blocked.status, 429)
   assert.match((await blocked.json()).error, /Zu viele Fehlversuche/)
+})
+
+test('A stop answers running requests and closes the database', { timeout: 15000 }, async (t) => {
+  const { dir, origin, server } = await start(t, '55180')
+  const ended = once(server, 'exit')
+  const running = request(origin + '/api/session', {
+    method: 'POST',
+    headers: { origin, Expect: '100-continue' },
+  })
+  const answer = new Promise((resolve, reject) =>
+    running.on('response', resolve).on('error', reject),
+  )
+  // The server answers "continue" once it waits for the body.
+  running.flushHeaders()
+  await once(running, 'continue')
+  const reachable = () =>
+    fetch(origin).then(
+      (res) => res.text().then(() => true),
+      () => false,
+    )
+  assert.ok(await reachable())
+  const began = performance.now()
+  server.send('SIGTERM')
+  while (await reachable()) await delay(20)
+  assert.equal(server.exitCode, null, 'the running request keeps the server alive')
+  running.end('{}')
+  const res = await answer
+  assert.equal(res.statusCode, 200)
+  assert.equal((await json(res)).setup, true)
+  assert.deepEqual(await ended, [0, null])
+  assert.ok(performance.now() - began < 5000, 'the server does not wait for its time limit')
+  assert.ok(existsSync(join(dir, 'piepen.sqlite')))
+  assert.equal(existsSync(join(dir, 'piepen.sqlite-wal')), false)
 })
 
 test('Error log keeps the cause but never quotes parsed input', async () => {

@@ -344,6 +344,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
   const { data } = store
   let busy = false,
     running = null,
+    closing = false,
     banks = []
   // Consents in progress. The store keeps them, so a bank redirect still works after a restart.
   const consents = store.consents || {
@@ -611,6 +612,8 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     const counts = { successful: 0, partial: 0, total: 0, paused: 0 }
     const range = getRange()
     for (const link of data.links) {
+      // On a stop the remaining banks stay due and follow after the restart.
+      if (closing) break
       const run = selectAccounts(link, force, failedOnly)
       if (!run) continue
       const { accounts, scheduled, retry } = run
@@ -793,5 +796,10 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         data.accounts = data.accounts.filter((a) => !link.accounts.some((x) => x.id === a.id))
         await store.save()
       }),
+    // Before the server stops: resolves once the running action has stored its result.
+    async close() {
+      closing = true
+      while (busy) await running.catch(() => {})
+    },
   }
 }
