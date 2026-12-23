@@ -7,12 +7,14 @@ import { app } from './state.mjs'
 const dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>'
 const byName = (a, b) => a.localeCompare(b, 'de')
 
-function fieldContent(value, empty) {
-  const parent = value && parentOf(app.data, value)
+// A plain field only names the category in effect, also the automatic one.
+function fieldContent(value, { empty, auto, plain }) {
+  const shown = value || (plain ? auto : '')
+  const parent = !plain && value && parentOf(app.data, value)
   return (
-    (value ? dot(value) : '') +
+    (shown ? dot(shown) : '') +
     '<span>' +
-    esc(value ? labelText(value) : empty) +
+    esc(shown ? labelText(shown) : empty) +
     (parent ? '<small>' + esc(labelText(parent)) + '</small>' : '') +
     '</span>'
   )
@@ -21,11 +23,12 @@ function fieldContent(value, empty) {
 // A form field that opens the category picker. The hidden input carries the value and
 // dispatches "change" like a select. "empty" names the choice without a category. "auto"
 // is the category that applies without a choice; the picker highlights it in the list.
+// "plain" is for a row that explains the choice itself.
 export function categoryField(
   id,
   value,
   empty,
-  { transfer = false, filter = false, auto = '' } = {},
+  { transfer = false, filter = false, auto = '', plain = false } = {},
 ) {
   return (
     '<span class="pick catPick"><input type="hidden" id="' +
@@ -42,8 +45,9 @@ export function categoryField(
     (transfer ? ' data-transfer' : '') +
     (filter ? ' data-filter' : '') +
     (auto ? ' data-auto="' + esc(auto) + '"' : '') +
+    (plain ? ' data-plain' : '') +
     '>' +
-    fieldContent(value, empty) +
+    fieldContent(value, { empty, auto, plain }) +
     '</button>' +
     icon('down') +
     '</span>'
@@ -150,7 +154,8 @@ export function pickCategory(button) {
     const input = document.getElementById(id)
     if (!input || input.value === target.dataset.cat) return
     input.value = target.dataset.cat
-    input.nextElementSibling.innerHTML = fieldContent(input.value, empty)
+    const plain = 'plain' in button.dataset
+    input.nextElementSibling.innerHTML = fieldContent(input.value, { empty, auto, plain })
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
   show()

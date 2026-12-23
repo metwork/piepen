@@ -1758,7 +1758,7 @@ dialog:has(.txSummary) {
 }
 form:has(.txSummary) {
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 14px;
 }
 .txSummary {
   display: grid;
@@ -1788,192 +1788,209 @@ form:has(.txSummary) {
   letter-spacing: -0.6px;
   font-variant-numeric: tabular-nums;
 }
-/* The two sides of a booking, the number of the other one below its name. */
-.txParties {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 6px 14px;
+/* Boxes with one line per fact: what it is on the left, all values on one edge. */
+.txBox {
   margin: 0;
+  padding: 3px 16px;
+  border-radius: 15px;
+  background: var(--soft);
+}
+.txBox > * + * {
+  border-top: 1px solid var(--line);
+}
+.txBox .txRow {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 14px;
+  padding: 11px 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.txRow > :first-child {
+  color: var(--dim);
   font-size: 14px;
 }
-.txParties dt,
-.txParties i {
+.txRow b,
+.txRow dd {
+  font-weight: 600;
+}
+.txRow dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.txRow dd > span {
+  font-weight: 400;
+}
+.txRow i {
   color: var(--dim);
   font-style: normal;
   font-weight: 400;
 }
-.txParties dd {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.txParties small {
+.txRow small {
   display: block;
   margin-top: 2px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+.txRow .link {
+  justify-self: start;
+  height: auto;
+  min-height: 0;
+  font-size: inherit;
+}
+/* Only lines that can be changed have a rule between them. */
+.txFacts {
+  padding-block: 8px;
+}
+.txFacts .txRow {
+  padding: 5px 0;
+  border: 0;
+}
+.txFacts .catdot {
+  margin-right: 8px;
+}
+/* The number of the other side, to be copied as a whole. */
+.txRow dd > small {
   user-select: all;
   -webkit-user-select: all;
 }
-.txBank {
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 12px;
+label.txRow,
+.txRow summary {
+  cursor: pointer;
 }
-.txBank summary,
-.txContract > span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
+.txRow .pick {
+  grid-column: 2 / -1;
 }
-.txBank summary::-webkit-details-marker {
-  display: none;
+.txRow .catPick > button {
+  min-height: 0;
+  padding: 0 28px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: inherit;
 }
-.txBank summary {
-  min-height: 32px;
-}
-.txBank summary svg:last-child {
-  margin-left: auto;
-}
-.txBank[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-.txBank dl {
-  margin: 8px 0 0;
-  background: var(--bg);
-  padding: 12px;
-  border-radius: 10px;
-  font-size: 14px;
-}
-.txBank dt {
+.txRow .catPick svg,
+.txContractBox > summary > svg {
+  width: 17px;
+  height: 17px;
   color: var(--dim);
-  font-size: 12px;
 }
-.txBank dd {
-  margin: 3px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.txBank dd + dt {
-  margin-top: 12px;
-}
-.txCategory {
-  border-radius: 15px;
-  background: var(--soft);
-  padding: 0 16px;
-}
-.txCategory label {
-  padding: 14px 0;
-  gap: 8px;
-}
-.txCategory label > span:first-child {
-  font-size: 13px;
-  color: var(--dim);
+.txRow .catPick svg {
+  right: 0;
 }
 .txHint {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  min-height: 42px;
+  gap: 10px;
+  margin-top: -8px;
+  padding: 0 0 8px 90px;
 }
 .txHint small {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 .txHint .acceptCategory {
-  border: none;
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
   background: var(--raised);
   color: var(--accent);
-  padding: 6px 11px;
-  min-height: 34px;
-  height: auto;
   font-size: 13px;
-  white-space: normal;
-}
-.txShort {
-  color: var(--dim);
-  font-size: 14px;
-  margin: -4px 0 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.txContractBox {
-  border-radius: 15px;
-  background: var(--soft);
-  padding: 0 16px;
 }
 .txContractBox > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 0;
-  cursor: pointer;
   list-style: none;
-  color: var(--text);
-  font-weight: 400;
 }
 .txContractBox > summary::-webkit-details-marker {
   display: none;
 }
-.txContractBox summary small {
-  display: block;
-  font-size: 13px;
-  color: var(--dim);
-  margin-bottom: 4px;
+.txContractBox > summary > svg {
+  align-self: start;
+  margin-top: 2px;
 }
-.txContractLine {
-  display: flex;
-  gap: 8px;
-  font-size: 14px;
-}
-.txContractLine svg {
-  flex: none;
-  margin-top: 1px;
-}
-.txContractLine small {
-  margin: 2px 0 0;
-}
-.txChange {
-  flex: none;
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 600;
-}
-.txContractBox[open] .txChange {
-  visibility: hidden;
+.txContractBox[open] > summary > svg,
+.txMore[open] > summary svg:last-child {
+  transform: rotate(180deg);
 }
 .txContractFields {
-  border-top: 1px solid var(--line);
-  padding: 12px 0;
-  gap: 4px;
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
 }
-.txAddMemo {
+.txContractFields .txRow {
+  align-items: center;
+  padding: 0;
+}
+.txContractFields .txRow > button {
   justify-self: start;
+}
+.txMemo:has(textarea:not([hidden])) {
+  align-items: start;
+}
+.txMemo textarea {
+  grid-column: 2 / -1;
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+  /* Where supported the field starts with one line and grows with the text. */
+  field-sizing: content;
+}
+.txMemo:has(textarea:not([hidden])) > span {
+  padding-top: 9px;
+}
+.txMore > summary {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 2px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
 }
-.txMemo[hidden] {
+.txMore > summary::-webkit-details-marker {
   display: none;
 }
-.txMore .txToggle:last-of-type {
-  border-bottom: 0;
+.txMore > summary svg:last-child {
+  margin-left: auto;
 }
-.txPair {
+.txMore > .txBox {
+  margin-top: 10px;
+}
+.txRaw {
+  padding-block: 12px;
+  font-size: 14px;
+}
+.txRaw > * + * {
+  border: 0;
+}
+.txRaw dt {
+  color: var(--dim);
+  font-size: 13px;
+}
+.txRaw dd {
+  margin: 3px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.txRaw dd + dt {
+  margin-top: 12px;
+}
+.txBox > .txPair {
   display: grid;
   gap: 6px;
-  padding: 4px 0 10px;
-}
-.txPair[hidden] {
-  display: none;
+  padding: 0 0 12px;
+  border: 0;
 }
 .txPair small {
   color: var(--dim);
@@ -1982,31 +1999,15 @@ form:has(.txSummary) {
 .txPair .check {
   font-size: 14px;
 }
-form:has(.txSummary) > .primary {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  box-shadow: 0 0 0 10px var(--card);
-}
-.txHint [hidden] {
-  display: none;
-}
-.txContractFields {
-  display: grid;
-}
-.txToggle,
-.txContractFields .txContract {
+.txToggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-height: 48px;
-  font-size: 14px;
   padding: 7px 0;
-}
-.txToggle {
+  font-size: 14px;
   cursor: pointer;
-  border-bottom: 1px solid var(--border);
 }
 .txToggle input {
   appearance: none;
@@ -2035,18 +2036,19 @@ form:has(.txSummary) > .primary {
 .txToggle input:checked:before {
   transform: translateX(16px);
 }
-.txContractFields .txContract {
-  padding-top: 12px;
-  padding-bottom: 0;
-}
-.txContract .pick {
-  max-width: 65%;
-}
-.txContractFields > button {
-  margin-top: 12px;
-}
 form:has(.txSummary) > .primary {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   height: 46px;
+  /* Covers what scrolls behind the button, also below it down to the edge of the window. */
+  box-shadow:
+    0 0 0 10px var(--card),
+    0 48px 0 10px var(--card);
+}
+.txBox [hidden],
+form:has(.txSummary) > .primary[hidden] {
+  display: none;
 }
 @media (max-width: 500px) {
   dialog:has(.txSummary) {
@@ -2069,8 +2071,8 @@ form:has(.txSummary) > .primary {
   .txSummary b {
     font-size: 18px;
   }
-  .txCategory {
-    padding: 0 12px;
+  .txBox {
+    padding-inline: 12px;
   }
   .txToggle {
     min-height: 52px;
@@ -2082,13 +2084,6 @@ form:has(.txSummary) > .primary {
   }
   .txSummary b {
     grid-column: 2;
-  }
-  .txContractFields .txContract {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .txContract .pick {
-    max-width: none;
   }
 }
 .compact {
@@ -2203,32 +2198,6 @@ form:has(.txSummary) > .primary {
   flex: none;
   margin-top: 1px;
 }
-.pendingFacts {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-  font-size: 14px;
-}
-.pendingFacts dt {
-  color: var(--dim);
-}
-.pendingFacts dd {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.pendingFacts.paymentDates {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px 12px;
-  margin: 0 0 14px;
-}
-.paymentDates dd {
-  text-align: right;
-}
-
 .seriesDetails {
   display: grid;
   gap: 10px;
@@ -2639,9 +2608,6 @@ form:has(.txSummary) > .primary {
   }
   .demo {
     background: #34373a;
-    color: var(--text);
-  }
-  .txBank summary {
     color: var(--text);
   }
 }
@@ -3181,35 +3147,39 @@ label .catPick > button {
   outline: 1px solid var(--accent);
 }
 .merchantTrend {
-  background: var(--bg);
-  border-radius: 16px;
-  padding: 14px;
-  overflow-wrap: anywhere;
+  padding-block: 14px 12px;
 }
-.txPurpose {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.45;
+.merchantTrend > * + * {
+  border: 0;
 }
-.txPurpose small,
-.merchantTrend > b {
-  display: block;
-  margin-bottom: 4px;
+.trendLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.trendLine b {
+  font-weight: 600;
+}
+.trendLine .link {
+  min-height: 0;
+  font-size: inherit;
 }
 .txBars {
   position: relative;
   display: flex;
-  height: 112px;
-  margin: 20px 5.7em 50px 0;
+  height: 92px;
+  margin: 18px 4.2em 48px 0;
   color: var(--dim);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  border-right: 1px dashed var(--border);
 }
 .txBars > div {
   position: absolute;
   width: 100%;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 .txBars > div span {
   position: absolute;
@@ -3224,7 +3194,6 @@ label .catPick > button {
 .txBars > span {
   flex: 1;
   position: relative;
-  border-left: 1px dashed var(--border);
   display: flex;
   align-items: end;
   justify-content: center;
@@ -3251,37 +3220,12 @@ label .catPick > button {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.merchantTrend > small {
-  display: block;
-  color: var(--dim);
-}
-.txMonth {
-  color: var(--text);
-  font-weight: 600;
-}
-textarea[name='memo'] {
-  font: inherit;
-  color: inherit;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  width: 100%;
-  padding: 12px;
-  resize: vertical;
-}
 @media (max-width: 760px) {
   .monthTrail {
     grid-template-columns: repeat(3, 1fr);
   }
-  .txContractFields select,
-  textarea[name='memo'] {
+  .txMemo textarea {
     font-size: 16px;
-    max-width: 100%;
-  }
-  .txContractFields label,
-  .txContractFields .pick {
-    min-width: 0;
-    max-width: 100%;
   }
   dialog:has(.txSummary) {
     max-height: 92dvh;
@@ -7859,12 +7803,13 @@ var shopIcon = (slug) => images[slug];
 // web/ui/category-picker.mjs
 var dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
 var byName = (a, b) => a.localeCompare(b, "de");
-function fieldContent(value, empty2) {
-  const parent = value && parentOf(app.data, value);
-  return (value ? dot(value) : "") + "<span>" + esc(value ? labelText(value) : empty2) + (parent ? "<small>" + esc(labelText(parent)) + "</small>" : "") + "</span>";
+function fieldContent(value, { empty: empty2, auto, plain }) {
+  const shown = value || (plain ? auto : "");
+  const parent = !plain && value && parentOf(app.data, value);
+  return (shown ? dot(shown) : "") + "<span>" + esc(shown ? labelText(shown) : empty2) + (parent ? "<small>" + esc(labelText(parent)) + "</small>" : "") + "</span>";
 }
-function categoryField(id, value, empty2, { transfer = false, filter = false, auto = "" } = {}) {
-  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + ">" + fieldContent(value, empty2) + "</button>" + icon("down") + "</span>";
+function categoryField(id, value, empty2, { transfer = false, filter = false, auto = "", plain = false } = {}) {
+  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + (plain ? " data-plain" : "") + ">" + fieldContent(value, { empty: empty2, auto, plain }) + "</button>" + icon("down") + "</span>";
 }
 var picker;
 function createPicker() {
@@ -7921,7 +7866,8 @@ function pickCategory(button) {
     const input = document.getElementById(id);
     if (!input || input.value === target.dataset.cat) return;
     input.value = target.dataset.cat;
-    input.nextElementSibling.innerHTML = fieldContent(input.value, empty2);
+    const plain = "plain" in button.dataset;
+    input.nextElementSibling.innerHTML = fieldContent(input.value, { empty: empty2, auto, plain });
     input.dispatchEvent(new Event("change", { bubbles: true }));
   };
   show();
@@ -9307,43 +9253,54 @@ function filtered() {
 }
 function categoryHint(r) {
   const info = categoryInfo(r, app.data);
-  if (info.shop) return "Händler erkannt · " + esc(info.match);
-  if (info.mcc) return "Händlercode der Bank · " + esc(info.match);
+  if (info.manual || info.transfer) return "";
+  if (info.shop)
+    return "Händler erkannt" + (info.match === shopTitle(r) ? "" : " · " + esc(info.match));
+  if (info.mcc) return "Händlercode der Bank";
   if (info.model) return "Lokales Modell · Modellwert " + Math.round(100 * info.score) + " %";
   if (info.suggestion)
     return "Modellvorschlag · " + esc(info.suggestion) + " (" + Math.round(100 * info.score) + " %)";
-  if (info.manual) return "Manuell zugeordnet";
-  if (info.transfer) return "Als Umbuchung markiert";
-  if (info.learned) return "Aus deiner Korrektur für diesen Zahlungspartner gelernt";
+  if (info.learned) return "Aus deiner Korrektur gelernt";
   if (!info.match) return "Keine passende Regel gefunden";
   const term = info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? " → " + esc(info.term) : "";
   return "Erkannt an „" + esc(info.match) + "“" + term;
 }
-function paymentDates(r) {
-  const field2 = (label, d) => "<dt>" + label + "</dt><dd>" + date(d, { dateStyle: "medium" }) + "</dd>";
-  const purchase = r.purchaseDate ? field2("Kaufdatum", r.purchaseDate) : r.reservedOn ? field2("Im Budget seit", r.reservedOn) : "";
-  return '<dl class="pendingFacts paymentDates">' + purchase + (r.pending ? r.noBookingEstimate ? "<dt>Voraussichtliche Buchung</dt><dd>Noch offen</dd>" : field2("Voraussichtliche Buchung", r.date) : field2("Buchungsdatum", r.date)) + "</dl>";
-}
-var purposeText = (note) => note?.replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim();
-function paymentPurpose(note) {
-  const purpose2 = purposeText(note);
-  return purpose2 ? '<div class="txPurpose"><small>Verwendungszweck</small>' + esc(purpose2) + "</div>" : "";
+var longDate = (d) => date(d, { day: "numeric", month: "short", year: "numeric" });
+var fact = (label, value) => '<div class="txRow"><dt>' + label + "</dt><dd>" + value + "</dd></div>";
+function otherDates(r) {
+  if (r.pending)
+    return fact(
+      "Buchung",
+      r.noBookingEstimate ? "Noch offen" : "Voraussichtlich " + longDate(r.date)
+    );
+  if (r.purchaseDate && r.purchaseDate !== r.date)
+    return fact("Kaufdatum", longDate(r.purchaseDate));
+  if (r.reservedOn && r.reservedOn !== r.date)
+    return fact("Im Budget", "Seit " + longDate(r.reservedOn));
+  return "";
 }
 function shortPurpose(note) {
-  const words2 = (purposeText(note) || "").split(/\s+/).filter(Boolean);
-  while (words2.length && /\d/.test(words2[0])) words2.shift();
-  return words2.length ? '<p class="txPurpose txShort">„' + esc(words2.join(" ")) + "“</p>" : "";
+  const words2 = (note || "").replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim().split(/\s+/);
+  const first = words2.findIndex((word) => !/\d{12}/.test(word));
+  return words2.slice(Math.max(first, 0)).join(" ");
 }
-var extraDates = (r) => r.pending || r.purchaseDate || r.reservedOn ? paymentDates(r) : "";
+function purposeFact(note) {
+  const text = shortPurpose(note);
+  if (!text) return "";
+  if (text.length <= 240) return fact("Zweck", "<span>" + esc(text) + "</span>");
+  const start = text.slice(0, 160).replace(/\s\S*$/, "");
+  return fact(
+    "Zweck",
+    "<span>" + esc(start) + "<span hidden>" + esc(text.slice(start.length)) + "</span> " + btn("wholePurpose", "… mehr", "link") + "</span>"
+  );
+}
 function monthDetail({ d, items, total }) {
-  const when = date(d, { month: "long", year: "numeric" });
-  if (!items.length) return when + ": keine Buchung";
-  if (items.length === 1) return when + ": 1 Buchung · " + fmt(total);
-  const parts = items.length <= 4 ? items.map((item) => fmt(-item.amount)).join(" + ") + " = " : "zusammen ";
-  return when + ": " + items.length + " Buchungen · " + parts + fmt(total);
+  const parts = items.length > 4 ? items.length + " Buchungen · " : items.length > 1 ? items.map((item) => fmt(-item.amount)).join(" + ") + " = " : "";
+  return date(d, { month: "long" }) + ": " + (items.length ? parts + fmt(total) : "keine Buchung");
 }
-function spendingChart(data, first, selected) {
-  const average = data.reduce((n, m) => n + m.total, 0) / (data.length - first);
+function spendingChart(data, first, selected, others) {
+  const months = data.length - first;
+  const average = months > 1 && data.reduce((n, m) => n + m.total, 0) / months;
   const max = Math.max(...data.map((m) => m.total));
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(max / 4)));
   const step = [1, 2, 2.5, 5, 10].map((n) => unit * n).find((n) => Number.isInteger(n) && n * 4 >= max);
@@ -9358,11 +9315,12 @@ function spendingChart(data, first, selected) {
     const detail = esc(monthDetail(m));
     return '<span role="button" tabindex="0" aria-pressed="' + (i === selected) + '" aria-label="' + detail + '" data-detail="' + detail + '"><i style="height:' + height(total) + '"></i><small>' + date(d, { month: "short" }).slice(0, 1) + (d.slice(5, 7) === "01" ? "<br>" + d.slice(0, 4) : "") + "</small></span>";
   }).join("");
-  return '<div class="txBars' + (selected >= 0 ? " chosen" : "") + '">' + grid + '<div class="txAverage" style="bottom:' + height(average) + '"></div>' + columns2 + '</div><p class="txMonth" aria-live="polite">' + esc(
+  return '<div class="txBox merchantTrend"><div class="trendLine"><b>Ausgaben pro Monat</b>' + (average ? "<small>Ø " + fmt(Math.round(average)) + " seit " + date(data[first].d, { month: "long" }) + "</small>" : "") + '</div><div class="txBars' + (selected >= 0 ? " chosen" : "") + '">' + grid + (average ? '<div class="txAverage" style="bottom:' + height(average) + '"></div>' : "") + columns2 + '</div><div class="trendLine"><b class="txMonth" aria-live="polite">' + esc(
     selected >= 0 ? monthDetail(data[selected]) : "Tippe auf einen Monat für seine Buchungen."
-  ) + "</p><p>Ø " + fmt(Math.round(average)) + " pro Monat seit der ersten Ausgabe im Diagramm</p>";
+  ) + "</b>" + others + "</div></div>";
 }
 function merchantHistory(r) {
+  if (r.transfer) return {};
   const name = partnerName(r, app.data);
   const matches = app.data.rows.filter(
     (item) => !item.transfer && partnerName(item, app.data) === name
@@ -9374,8 +9332,8 @@ function merchantHistory(r) {
   });
   const first = data.findIndex((m) => m.total);
   const selected = data.findIndex((m) => m.items.includes(r));
-  const bars = first < 0 || app.hidden ? "" : spendingChart(data, first, selected);
-  return '<div class="merchantTrend"><b>' + esc(name) + "</b>" + (bars ? "<small>Summe aller Ausgaben pro Monat</small>" : "") + bars + btn("merchantHistory", "Alle Buchungen anzeigen (" + matches.length + ")", "link") + "</div>";
+  const others = matches.length > 1 ? btn("merchantHistory", "Alle " + matches.length + " Buchungen", "link") : "<small>Einzige Buchung</small>";
+  return first < 0 || app.hidden ? { others } : { chart: spendingChart(data, first, selected, others) };
 }
 function contractChoices(r, c) {
   const assignments = {
@@ -9391,7 +9349,7 @@ function contractChoices(r, c) {
 function bookingHeader(r) {
   const title = shopTitle(r);
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand;
-  return '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(r.date, { day: "numeric", month: "short", year: "numeric" }) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
+  return '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + longDate(r.pending ? budgetDate(r) : r.date) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
 }
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r);
@@ -9399,13 +9357,16 @@ function parties(r) {
   const other = esc(id ? account(id).name : name) + number || "<i>Keine Angabe der Bank</i>";
   const own = esc(account(r.account).name);
   const [from2, to] = r.amount < 0 ? [own, other] : [other, own];
-  return '<dl class="txParties"><dt>Von</dt><dd>' + from2 + "</dd><dt>An</dt><dd>" + to + "</dd></dl>";
+  return fact("Von", from2) + fact("An", to);
 }
-function bankDetails(r, shown = "") {
-  const note = r.note === shown ? "" : r.note;
+var bankFacts = (r) => parties(r) + purposeFact(r.note) + otherDates(r);
+function bankData(r) {
+  const words2 = (r.note || "").split(/\s+/).join(" ").trim();
+  const note = words2 === shortPurpose(r.note) ? "" : r.note;
   if (!note && !r.mcc) return "";
-  return '<details class="txBank"><summary>' + icon("list") + "Bankdaten & Verwendungszweck" + icon("down") + "</summary><dl>" + (note ? "<dt>Verwendungszweck</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl></details>";
+  return '<dl class="txBox txRaw">' + (note ? "<dt>Verwendungszweck im Original</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl>";
 }
+var fold2 = (symbol, title, content) => '<details class="txMore"><summary>' + icon(symbol) + title + icon("down") + "</summary>" + content + "</details>";
 function categoryProposal(r) {
   const info = categoryInfo(r, app.data);
   const proposal = info.suggestion || info.cat;
@@ -9416,41 +9377,48 @@ function categoryProposal(r) {
     confirm: !r.cat && !r.transfer && app.data.mlEnabled !== false && ![special.other, special.income, special.salary, special.refunds].includes(proposal)
   };
 }
-function categoryPanel(r, { automatic, suggested, confirm: confirm2 }) {
-  return '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' + categoryField("cat", r.cat || "", labelText(automatic) + " (automatisch)", {
+function categoryRow(r, { automatic, suggested, confirm: confirm2 }) {
+  const hint = categoryHint(r);
+  return '<div class="txCategory"><label class="txRow"><span>Kategorie</span>' + categoryField("cat", r.cat || "", labelText(automatic) + " (automatisch)", {
     transfer: true,
-    auto: automatic
-  }) + '</label><div class="txHint"><small id="txSource" aria-live="polite">' + categoryHint(r) + "</small>" + (confirm2 ? btn(
-    "acceptCategory",
-    suggested ? "Vorschlag übernehmen" : "Kategorie stimmt",
-    "acceptCategory"
-  ) : "") + "</div></div>";
+    auto: automatic,
+    plain: true
+  }) + '</label><div class="txHint"' + (hint ? "" : " hidden") + '><small id="txSource" aria-live="polite">' + hint + "</small>" + (confirm2 ? btn("acceptCategory", suggested ? "Übernehmen" : "Stimmt", "acceptCategory") : "") + "</div></div>";
 }
 var toggle = (name, on, text) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + "></label>";
 function contractSummary(r, c) {
-  if (r.contractId === "none") return "Keinem Vertrag zugeordnet";
   if (!c)
-    return isTopUp(r) ? "Guthabenaufladung · kein automatischer Vertrag" : "Kein Vertrag erkannt";
-  return "<b>" + esc(shopTitle(c)) + "</b> · " + (periods[c.interval] ? periods[c.interval] + " · " : "") + fmt(Math.abs(c.amount)) + (c.next ? "<small>Nächste Zahlung " + date(c.next, { day: "numeric", month: "short" }) + "</small>" : "");
+    return "<i>Keiner</i>" + (isTopUp(r) && r.contractId !== "none" ? "<small>Guthabenaufladung</small>" : "");
+  const letters = (name) => name.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+  const named = !letters(shopTitle(r)).includes(letters(shopTitle(c)));
+  const rhythm = periods[c.interval];
+  const details = [
+    named && rhythm,
+    c.next && "Nächste Zahlung " + date(c.next),
+    c.next && Math.abs(c.amount) !== Math.abs(r.amount) && fmt(Math.abs(c.amount))
+  ].filter(Boolean);
+  return "<b>" + esc(named || !rhythm ? shopTitle(c) : rhythm) + "</b>" + (details.length ? "<small>" + details.join(" · ") + "</small>" : "");
 }
-function contractSection(r, c, k) {
-  return '<details class="txContractBox"><summary><span><small>Vertrag</small><span class="txContractLine">' + icon("repeat") + "<span>" + contractSummary(r, c) + '</span></span></span><span class="txChange">Ändern</span></summary><div class="txContractFields"><label>Vertrag zuordnen' + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + "</div></details>";
+function contractRow(r, c, k) {
+  return '<details class="txContractBox"><summary class="txRow"><span>Vertrag</span><span>' + contractSummary(r, c) + "</span>" + icon("down") + '</summary><div class="txContractFields"><label class="txRow"><span>Zuordnung</span>' + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + "</div></details>";
 }
-function moreOptions(r) {
-  return '<details class="txBank txMore"' + (r.transfer || r.noTraining ? " open" : "") + "><summary>" + icon("settings") + "Weitere Optionen" + icon("down") + "</summary>" + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + pairField(r) + "</details>";
-}
+var moreOptions = (r) => fold2(
+  "settings",
+  "Weitere Optionen",
+  '<div class="txBox">' + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + pairField(r) + "</div>" + bankData(r)
+);
 function pairField(r) {
   const p = counterpart(app.data, r);
   const info = p ? esc(account(p.account).name) + " · " + date(p.date) + " · " + signed(p.amount) : "";
-  return '<div class="txPair" data-paired="' + !!p?.transfer + '"' + (r.transfer ? "" : " hidden") + ">" + (p ? "<small>Gegenbuchung · " + info + '</small><label class="check"><input type="checkbox" name="pairTransfer" checked><span>Ebenfalls als Umbuchung markieren</span></label>' : "<small>Keine Gegenbuchung in deinen Konten gefunden. Das Geld kam von einem Konto außerhalb von Piepen oder ging dorthin.</small>") + "</div>";
+  return '<div class="txPair" data-paired="' + !!p?.transfer + '"' + (r.transfer ? "" : " hidden") + ">" + (p ? "<small>Gegenbuchung · " + info + '</small><label class="check"><input type="checkbox" name="pairTransfer"' + (r.transfer && !p.transfer ? "" : " checked") + "><span>Ebenfalls als Umbuchung markieren</span></label>" : "<small>Keine Gegenbuchung in deinen Konten gefunden. Das Geld kam von einem Konto außerhalb von Piepen oder ging dorthin.</small>") + "</div>";
 }
-function memoField(r) {
-  return (r.memo ? "" : btn("addMemo", icon("plus") + "Notiz hinzufügen", "link txAddMemo")) + '<label class="txMemo"' + (r.memo ? "" : " hidden") + '>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' + esc(r.memo || "") + "</textarea></label>";
+function memoRow(r) {
+  return '<label class="txRow txMemo"><span>Notiz</span>' + (r.memo ? "" : btn("addMemo", "Hinzufügen", "link")) + '<textarea name="memo" rows="2" maxlength="1000"' + (r.memo ? "" : " hidden") + ">" + esc(r.memo || "") + "</textarea></label>";
 }
 function cycleField(c, k) {
   if (c && app.data.plans[k]?.source)
-    return btn("plan-" + app.active.indexOf(c), icon("contracts") + "Vertrag bearbeiten");
-  return '<label class="txContract"><span>' + icon("contracts") + "Turnus</span>" + pick(
+    return '<div class="txRow"><span>Turnus</span>' + btn("plan-" + app.active.indexOf(c), "Vertrag bearbeiten") + "</div>";
+  return '<label class="txRow"><span>Turnus</span>' + pick(
     "cycle",
     {
       "": "Automatisch" + (c && !c.manual ? " · " + periods[c.interval] : ""),
@@ -9498,10 +9466,17 @@ function saveBooking(i, r, k, f) {
   return save("Buchung gespeichert");
 }
 function wireBookingDialog(r, { proposal, confirm: confirm2 }) {
+  const form = dialog.querySelector("form");
+  const saveButton = form.querySelector(":scope > .primary");
+  const memo = $("textarea[name=memo]");
   const transfer = $("input[name=transfer]");
   const pair = $(".txPair");
+  const offerSave = () => saveButton.hidden = false;
+  saveButton.hidden = true;
+  form.oninput = form.onchange = memo.onclick = offerSave;
   const showPair = () => {
     const off = !transfer.checked;
+    $(".txContractBox").hidden = !off;
     pair.hidden = off && (!r.transfer || pair.dataset.paired !== "true");
     const text = pair.querySelector("label span");
     if (text)
@@ -9532,28 +9507,34 @@ function wireBookingDialog(r, { proposal, confirm: confirm2 }) {
   if (addMemo)
     addMemo.onclick = () => {
       addMemo.remove();
-      $(".txMemo").hidden = false;
-      $("textarea[name=memo]").focus();
+      memo.hidden = false;
+      memo.focus();
+      offerSave();
     };
-  $("[data-act=merchantHistory]").onclick = () => {
-    dialog.close();
-    clearFilters();
-    app.merchantFilter = partnerName(r, app.data);
-    if (app.page === "transactions") render();
-    else location.hash = "transactions";
-    window.scrollTo(0, 0);
-  };
+  const others = $("[data-act=merchantHistory]");
+  if (others)
+    others.onclick = () => {
+      dialog.close();
+      clearFilters();
+      app.merchantFilter = partnerName(r, app.data);
+      if (app.page === "transactions") render();
+      else location.hash = "transactions";
+      window.scrollTo(0, 0);
+    };
   $("#cat").onchange = ({ target }) => {
     transfer.checked = target.value === special.transfer;
     showPair();
+    if (transfer.checked !== !!r.transfer && !pair.hidden && pair.querySelector("input"))
+      $(".txMore").open = true;
     const changed = target.value !== (r.cat || "");
-    $("#txSource").innerHTML = changed ? target.value ? "Manuell ausgewählt" : "Automatische Zuordnung" : categoryHint(r);
-    if (confirm2) $("[data-act=acceptCategory]").hidden = changed;
+    const hint = !changed ? categoryHint(r) : target.value ? "" : "Automatische Zuordnung";
+    $("#txSource").innerHTML = hint;
+    $(".txHint").hidden = !hint;
   };
   if (confirm2)
     $("[data-act=acceptCategory]").onclick = () => {
       $("#cat").value = proposal;
-      dialog.querySelector("form").requestSubmit();
+      form.requestSubmit();
     };
 }
 function edit(i, back) {
@@ -9562,9 +9543,10 @@ function edit(i, back) {
   const c = app.active.find((x) => x.rows.includes(r));
   const k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) });
   const proposal = categoryProposal(r);
+  const { chart: chart2 = "", others } = merchantHistory(r);
   modal(
-    "Buchung bearbeiten",
-    (back ? btn("bookingBack", icon("back") + back.label, "link settingsBack") : "") + bookingHeader(r) + shortPurpose(r.note) + parties(r) + extraDates(r) + categoryPanel(r, proposal) + contractSection(r, c, k) + memoField(r) + merchantHistory(r) + moreOptions(r) + bankDetails(r),
+    "Buchung",
+    (back ? btn("bookingBack", icon("back") + back.label, "link settingsBack") : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + contractRow(r, c, k) + memoRow(r) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact("Verlauf", others) : "") + "</dl>" + chart2 + moreOptions(r),
     async (f) => {
       await saveBooking(i, r, k, f);
       back?.open();
@@ -9582,11 +9564,14 @@ function pendingAction(r) {
 function pendingDialog(index2) {
   const r = pendingRows(app.data, app.today)[index2];
   if (!r) return;
-  const title = shopTitle(r);
-  const brand = r.amount < 0 && findShop(r, app.data)?.brand;
+  const cat = category(r, app.data);
+  const more = bankData(r);
   modal(
     "Vorgemerkt",
-    '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + date(budgetDate(r), { day: "numeric", month: "short", year: "numeric" }) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>" + paymentPurpose(r.note) + parties(r) + paymentDates(r) + '<p class="pendingNote">' + icon("clock") + '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p><dl class="pendingFacts"><dt>Kategorie</dt><dd>' + esc(labelText(category(r, app.data))) + "</dd></dl>" + bankDetails(r, purposeText(r.note))
+    bookingHeader(r) + '<dl class="txBox txFacts">' + fact(
+      "Kategorie",
+      '<i class="catdot" style="background:' + paint(cat) + '"></i>' + esc(labelText(cat))
+    ) + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>" + (more && fold2("list", "Bankdaten", more))
   );
 }
 function paymentRows(items, showDate = true) {
@@ -9865,7 +9850,7 @@ function yearPage() {
     if (previous === null || !y.comparable) return "";
     return difference({ delta: value - previous, usual: previous });
   };
-  const fact = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
+  const fact2 = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
   const find = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
   const line = (part) => (g) => listButton(
     part === "categories" ? g.name : shopTitle(g.entries[0].r),
@@ -9881,7 +9866,7 @@ function yearPage() {
     year2,
     ["year-" + (year2 - 1), "Vorheriges Jahr", year2 <= first],
     ["year-" + (year2 + 1), "Nächstes Jahr", year2 >= now]
-  ) + (y.from ? "<p>Buchungen erst ab dem " + date(y.from, { day: "numeric", month: "long", year: "numeric" }) + "</p>" : y.comparable ? "<p>Verglichen mit " + (year2 === now ? "demselben Zeitraum im Vorjahr" : year2 - 1) + "</p>" : "") + '<div class="yearFacts">' + fact("Einnahmen", euros(y.income)) + fact("Ausgaben", euros(y.spent)) + fact("Gespart", euros(y.saved)) + fact("Übrig", euros(y.income - y.spent - y.saved)) + "</div>" + (y.priciest ? "<h3>Ausgaben je Monat</h3>" + columns(
+  ) + (y.from ? "<p>Buchungen erst ab dem " + date(y.from, { day: "numeric", month: "long", year: "numeric" }) + "</p>" : y.comparable ? "<p>Verglichen mit " + (year2 === now ? "demselben Zeitraum im Vorjahr" : year2 - 1) + "</p>" : "") + '<div class="yearFacts">' + fact2("Einnahmen", euros(y.income)) + fact2("Ausgaben", euros(y.spent)) + fact2("Gespart", euros(y.saved)) + fact2("Übrig", euros(y.income - y.spent - y.saved)) + "</div>" + (y.priciest ? "<h3>Ausgaben je Monat</h3>" + columns(
     months.map((m) => ({
       value: m.total,
       label: date(m.start, { month: "short" }).slice(0, 3),
@@ -10766,7 +10751,7 @@ function bankDiagnostics(accounts, time) {
     (e) => "<li><small>" + time(e.at) + " · Konto " + e.number + " · " + modes[e.mode] + (e.visit ? " mit IP-Adresse" : "") + (Number.isFinite(e.durationMs) ? " · " + duration(e.durationMs) : "") + "</small>" + stages[e.stage] + (e.page > 1 ? " (Seite " + e.page + ")" : "") + " · " + esc(e.message) + (e.code ? "<small>" + esc(e.code) + "</small>" : "") + "</li>"
   ).join("") + "</ol></details>";
 }
-function bankDetails2(link, renewable) {
+function bankDetails(link, renewable) {
   const time = (ms) => new Date(ms).toLocaleString("de-DE", {
     day: "2-digit",
     month: "2-digit",
@@ -10783,7 +10768,7 @@ function bankDetails2(link, renewable) {
   return accounts.map(status).join("") + bankDiagnostics(accounts, time) + "<small>" + (accounts.length && link.nextSync ? "Nächster Abruf · " + time(link.nextSync) + "<br>" : "") + "Freigabe bis " + date(link.until.slice(0, 10), { dateStyle: "medium" }) + (link.skipped ? " · " + plural(link.skipped, "Konto", "Konten") + " übersprungen" : "") + '</small><div class="bankActions">' + (renewable ? btn("renew-" + link.id, "Freigabe erneuern", "link") : "") + btn("disconnect-" + link.id, "Verbindung trennen", "danger") + "</div>";
 }
 function bankRow({ link, text, tone, symbol, renew }) {
-  return '<div class="bankRow"><details class="bankSchedule"' + foldState("bank-" + link.id) + "><summary>" + bankBadge(link) + '<span class="bankName"><b>' + esc(link.name) + '</b><small class="' + tone + '">' + (symbol ? icon(symbol) : "") + "<span>" + text + "</span></small></span>" + icon("down") + "</summary><div>" + bankDetails2(link, !renew) + "</div></details>" + (renew ? btn("renew-" + link.id, "Erneuern") : "") + "</div>";
+  return '<div class="bankRow"><details class="bankSchedule"' + foldState("bank-" + link.id) + "><summary>" + bankBadge(link) + '<span class="bankName"><b>' + esc(link.name) + '</b><small class="' + tone + '">' + (symbol ? icon(symbol) : "") + "<span>" + text + "</span></small></span>" + icon("down") + "</summary><div>" + bankDetails(link, !renew) + "</div></details>" + (renew ? btn("renew-" + link.id, "Erneuern") : "") + "</div>";
 }
 function retryAction() {
   if (!app.links.some((l) => l.failedCount && !l.expired && !isHeld(l))) return "";
@@ -11556,6 +11541,11 @@ var actions = {
   column: selectColumn,
   prefCategories: () => manage(),
   pickCategory,
+  wholePurpose(button) {
+    const rest = button.previousElementSibling;
+    rest.hidden = !rest.hidden;
+    button.textContent = rest.hidden ? "… mehr" : "weniger";
+  },
   filters(button) {
     app.filtersOpen = button.ariaExpanded !== "true";
     render();

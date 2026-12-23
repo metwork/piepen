@@ -51,9 +51,6 @@
     background: #34373a;
     color: var(--text);
   }
-  .txBank summary {
-    color: var(--text);
-  }
 }
 /* Settings */
 .prefValue {

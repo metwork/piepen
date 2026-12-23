@@ -21,9 +21,17 @@ Transactions that arrive with a sync stay marked until you have looked at them. 
 
 Opening the transactions of an account clears its circle, **Buchungen** clears all of them, and opening a single transaction clears that one. If a list is already open when transactions arrive, they stay marked until you tap, type or scroll. The dots remain until you leave the list or return to the app after more than ten minutes. The server keeps the marks, so all devices show the same. The first import of an account and one-time history imports mark nothing.
 
-## Sender and recipient
+## Transaction details
 
-Open a transaction to see who paid whom. **Von** and **An** name your account and the other side as the bank reports it. A transfer between your own accounts shows both of them. Where the bank names nobody, as with some interest payments, Piepen says so.
+Select a transaction to open it. The first block holds what you can change: category, contract and note. The reason for an automatic category stands below it. **Speichern** appears with the first change. The second block shows what the bank reports.
+
+**Zweck** leaves out the long reference number that some banks put in front and folds very long texts. The original stands under **Weitere Optionen**, next to the merchant code and the switches for learning and transfers. If you turn a transfer into something else or the other way round, a question about the matching transaction on the other account unfolds there.
+
+The chart adds up what you spent there in each of the last twelve months. The dashed line is the average since the first month with spending. Tap a month to see what it consists of, or open all transactions with this counterparty from the link below. Transfers have neither a chart nor a contract.
+
+### Sender and recipient
+
+**Von** and **An** name your account and the other side as the bank reports it. A transfer between your own accounts shows both of them. Where the bank names nobody, as with some interest payments, Piepen says so.
 
 The account number (IBAN) of the other side stands below its name if the bank delivers one. Card payments usually have none. Click the number, or hold it on a phone, to select all of it for copying.
 
@@ -35,7 +43,7 @@ Piepen checks the counterparty and payment reference locally. Open a transaction
 
 For otherwise unclassified debits, Piepen compares business types across German spelling variants, split words and common compounds. Longer terms allow one missing, extra, replaced or transposed letter. For example, “Getraenkemark” matches “Getränkemarkt” and “Backerei” matches “Bäckerei”. Ambiguous typo matches within a field are discarded. The fallback runs on existing transactions without another bank sync.
 
-When correcting a category, Piepen learns the normalized counterparty name across accounts by default. Clear the learning checkbox for a one-off correction. Learned rules also apply to older automatically classified transactions. An explicit transaction category takes priority.
+When correcting a category, Piepen learns the normalized counterparty name across accounts by default. Turn off learning under **Weitere Optionen** for a one-off correction. Learned rules also apply to older automatically classified transactions. An explicit transaction category takes priority.
 
 An internal transfer requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Each entry can belong to at most one pair.
 

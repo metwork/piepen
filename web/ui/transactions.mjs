@@ -198,72 +198,82 @@ export function filtered() {
   )
 }
 
+// Why Piepen chose the category. A choice of the user and a transfer speak for themselves.
 function categoryHint(r) {
   const info = categoryInfo(r, app.data)
-  if (info.shop) return 'Händler erkannt · ' + esc(info.match)
-  if (info.mcc) return 'Händlercode der Bank · ' + esc(info.match)
+  if (info.manual || info.transfer) return ''
+  if (info.shop)
+    return 'Händler erkannt' + (info.match === shopTitle(r) ? '' : ' · ' + esc(info.match))
+  if (info.mcc) return 'Händlercode der Bank'
   if (info.model) return 'Lokales Modell · Modellwert ' + Math.round(100 * info.score) + ' %'
   if (info.suggestion)
     return 'Modellvorschlag · ' + esc(info.suggestion) + ' (' + Math.round(100 * info.score) + ' %)'
-  if (info.manual) return 'Manuell zugeordnet'
-  if (info.transfer) return 'Als Umbuchung markiert'
-  if (info.learned) return 'Aus deiner Korrektur für diesen Zahlungspartner gelernt'
+  if (info.learned) return 'Aus deiner Korrektur gelernt'
   if (!info.match) return 'Keine passende Regel gefunden'
   const term =
     info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? ' → ' + esc(info.term) : ''
   return 'Erkannt an „' + esc(info.match) + '“' + term
 }
 
-function paymentDates(r) {
-  const field = (label, d) =>
-    '<dt>' + label + '</dt><dd>' + date(d, { dateStyle: 'medium' }) + '</dd>'
-  const purchase = r.purchaseDate
-    ? field('Kaufdatum', r.purchaseDate)
-    : r.reservedOn
-      ? field('Im Budget seit', r.reservedOn)
-      : ''
-  return (
-    '<dl class="pendingFacts paymentDates">' +
-    purchase +
-    (r.pending
-      ? r.noBookingEstimate
-        ? '<dt>Voraussichtliche Buchung</dt><dd>Noch offen</dd>'
-        : field('Voraussichtliche Buchung', r.date)
-      : field('Buchungsdatum', r.date)) +
-    '</dl>'
+const longDate = (d) => date(d, { day: 'numeric', month: 'short', year: 'numeric' })
+// One line of the booking dialog: what it is on the left, the value on the right.
+const fact = (label, value) =>
+  '<div class="txRow"><dt>' + label + '</dt><dd>' + value + '</dd></div>'
+
+// Dates that say more than the one in the header.
+function otherDates(r) {
+  if (r.pending)
+    return fact(
+      'Buchung',
+      r.noBookingEstimate ? 'Noch offen' : 'Voraussichtlich ' + longDate(r.date),
+    )
+  if (r.purchaseDate && r.purchaseDate !== r.date)
+    return fact('Kaufdatum', longDate(r.purchaseDate))
+  if (r.reservedOn && r.reservedOn !== r.date)
+    return fact('Im Budget', 'Seit ' + longDate(r.reservedOn))
+  return ''
+}
+// The purpose without the long reference number some banks put in front, such as
+// "1234567890123/PP.1234.PP/.". Dates, invoice and customer numbers stay.
+function shortPurpose(note) {
+  const words = (note || '')
+    .replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, '')
+    .trim()
+    .split(/\s+/)
+  const first = words.findIndex((word) => !/\d{12}/.test(word))
+  return words.slice(Math.max(first, 0)).join(' ')
+}
+// A very long purpose starts with its first words. The button shows the rest in place.
+function purposeFact(note) {
+  const text = shortPurpose(note)
+  if (!text) return ''
+  if (text.length <= 240) return fact('Zweck', '<span>' + esc(text) + '</span>')
+  const start = text.slice(0, 160).replace(/\s\S*$/, '')
+  return fact(
+    'Zweck',
+    '<span>' +
+      esc(start) +
+      '<span hidden>' +
+      esc(text.slice(start.length)) +
+      '</span> ' +
+      btn('wholePurpose', '… mehr', 'link') +
+      '</span>',
   )
 }
-const purposeText = (note) =>
-  note
-    ?.replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, '')
-    .trim()
-function paymentPurpose(note) {
-  const purpose = purposeText(note)
-  return purpose
-    ? '<div class="txPurpose"><small>Verwendungszweck</small>' + esc(purpose) + '</div>'
-    : ''
-}
-
-// The purpose without the reference number some banks put in front, such as
-// "1234567890123/PP.1234.PP/."; dates, invoice and customer numbers after the text stay.
-function shortPurpose(note) {
-  const words = (purposeText(note) || '').split(/\s+/).filter(Boolean)
-  while (words.length && /\d/.test(words[0])) words.shift()
-  return words.length ? '<p class="txPurpose txShort">„' + esc(words.join(' ')) + '“</p>' : ''
-}
-// The booking date already stands in the header; other dates only show when they add something.
-const extraDates = (r) => (r.pending || r.purchaseDate || r.reservedOn ? paymentDates(r) : '')
-// What a month's bar is made of, for example "2 Buchungen: 4,50 € + 4,50 € = 9,00 €".
+// What a month's bar is made of, for example "Dezember: 4,50 € + 4,50 € = 9,00 €".
 function monthDetail({ d, items, total }) {
-  const when = date(d, { month: 'long', year: 'numeric' })
-  if (!items.length) return when + ': keine Buchung'
-  if (items.length === 1) return when + ': 1 Buchung · ' + fmt(total)
   const parts =
-    items.length <= 4 ? items.map((item) => fmt(-item.amount)).join(' + ') + ' = ' : 'zusammen '
-  return when + ': ' + items.length + ' Buchungen · ' + parts + fmt(total)
+    items.length > 4
+      ? items.length + ' Buchungen · '
+      : items.length > 1
+        ? items.map((item) => fmt(-item.amount)).join(' + ') + ' = '
+        : ''
+  return date(d, { month: 'long' }) + ': ' + (items.length ? parts + fmt(total) : 'keine Buchung')
 }
-function spendingChart(data, first, selected) {
-  const average = data.reduce((n, m) => n + m.total, 0) / (data.length - first)
+function spendingChart(data, first, selected, others) {
+  // The average of a single month would only repeat its bar.
+  const months = data.length - first
+  const average = months > 1 && data.reduce((n, m) => n + m.total, 0) / months
   const max = Math.max(...data.map((m) => m.total))
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(max / 4)))
   const step = [1, 2, 2.5, 5, 10]
@@ -301,25 +311,34 @@ function spendingChart(data, first, selected) {
     })
     .join('')
   return (
-    '<div class="txBars' +
+    '<div class="txBox merchantTrend"><div class="trendLine"><b>Ausgaben pro Monat</b>' +
+    (average
+      ? '<small>Ø ' +
+        fmt(Math.round(average)) +
+        ' seit ' +
+        date(data[first].d, { month: 'long' }) +
+        '</small>'
+      : '') +
+    '</div><div class="txBars' +
     (selected >= 0 ? ' chosen' : '') +
     '">' +
     grid +
-    '<div class="txAverage" style="bottom:' +
-    height(average) +
-    '"></div>' +
+    (average ? '<div class="txAverage" style="bottom:' + height(average) + '"></div>' : '') +
     columns +
-    '</div><p class="txMonth" aria-live="polite">' +
+    '</div><div class="trendLine"><b class="txMonth" aria-live="polite">' +
     esc(
       selected >= 0 ? monthDetail(data[selected]) : 'Tippe auf einen Monat für seine Buchungen.',
     ) +
-    '</p><p>Ø ' +
-    fmt(Math.round(average)) +
-    ' pro Monat seit der ersten Ausgabe im Diagramm</p>'
+    '</b>' +
+    others +
+    '</div></div>'
   )
 }
 
+// The spending with this partner over twelve months. Without anything to draw only the
+// way to the other bookings is left, and transfers have neither.
 function merchantHistory(r) {
+  if (r.transfer) return {}
   const name = partnerName(r, app.data)
   const matches = app.data.rows.filter(
     (item) => !item.transfer && partnerName(item, app.data) === name,
@@ -332,16 +351,13 @@ function merchantHistory(r) {
   const first = data.findIndex((m) => m.total)
   // The month of the opened booking is selected, so its bar explains itself.
   const selected = data.findIndex((m) => m.items.includes(r))
-  const bars = first < 0 || app.hidden ? '' : spendingChart(data, first, selected)
-  return (
-    '<div class="merchantTrend"><b>' +
-    esc(name) +
-    '</b>' +
-    (bars ? '<small>Summe aller Ausgaben pro Monat</small>' : '') +
-    bars +
-    btn('merchantHistory', 'Alle Buchungen anzeigen (' + matches.length + ')', 'link') +
-    '</div>'
-  )
+  const others =
+    matches.length > 1
+      ? btn('merchantHistory', 'Alle ' + matches.length + ' Buchungen', 'link')
+      : '<small>Einzige Buchung</small>'
+  return first < 0 || app.hidden
+    ? { others }
+    : { chart: spendingChart(data, first, selected, others) }
 }
 // Contracts this booking can be assigned to: same account, same direction, still running.
 function contractChoices(r, c) {
@@ -364,7 +380,7 @@ function bookingHeader(r) {
     '<div><strong>' +
     esc(title) +
     '</strong><small>' +
-    date(r.date, { day: 'numeric', month: 'short', year: 'numeric' }) +
+    longDate(r.pending ? budgetDate(r) : r.date) +
     '</small></div>' +
     '<b class="' +
     (r.amount > 0 ? 'green' : '') +
@@ -380,25 +396,29 @@ function parties(r) {
   const other = esc(id ? account(id).name : name) + number || '<i>Keine Angabe der Bank</i>'
   const own = esc(account(r.account).name)
   const [from, to] = r.amount < 0 ? [own, other] : [other, own]
-  return (
-    '<dl class="txParties"><dt>Von</dt><dd>' + from + '</dd><dt>An</dt><dd>' + to + '</dd></dl>'
-  )
+  return fact('Von', from) + fact('An', to)
 }
-// What the bank delivered, without a purpose that already stands above in the same words.
-function bankDetails(r, shown = '') {
-  const note = r.note === shown ? '' : r.note
+const bankFacts = (r) => parties(r) + purposeFact(r.note) + otherDates(r)
+// What the bank delivered beyond these lines: the untouched purpose and the merchant code.
+function bankData(r) {
+  const words = (r.note || '').split(/\s+/).join(' ').trim()
+  const note = words === shortPurpose(r.note) ? '' : r.note
   if (!note && !r.mcc) return ''
   return (
-    '<details class="txBank"><summary>' +
-    icon('list') +
-    'Bankdaten & Verwendungszweck' +
-    icon('down') +
-    '</summary><dl>' +
-    (note ? '<dt>Verwendungszweck</dt><dd>' + esc(note) + '</dd>' : '') +
+    '<dl class="txBox txRaw">' +
+    (note ? '<dt>Verwendungszweck im Original</dt><dd>' + esc(note) + '</dd>' : '') +
     (r.mcc ? '<dt>Händlercode (MCC)</dt><dd>' + esc(r.mcc) + '</dd>' : '') +
-    '</dl></details>'
+    '</dl>'
   )
 }
+const fold = (symbol, title, content) =>
+  '<details class="txMore"><summary>' +
+  icon(symbol) +
+  title +
+  icon('down') +
+  '</summary>' +
+  content +
+  '</details>'
 // The category to show and whether to offer confirming the automatic choice.
 function categoryProposal(r) {
   const info = categoryInfo(r, app.data)
@@ -414,24 +434,21 @@ function categoryProposal(r) {
       ![special.other, special.income, special.salary, special.refunds].includes(proposal),
   }
 }
-function categoryPanel(r, { automatic, suggested, confirm }) {
+function categoryRow(r, { automatic, suggested, confirm }) {
+  const hint = categoryHint(r)
   return (
-    '<div class="txCategory"><label><span>Zugeordnete Kategorie</span>' +
+    '<div class="txCategory"><label class="txRow"><span>Kategorie</span>' +
     categoryField('cat', r.cat || '', labelText(automatic) + ' (automatisch)', {
       transfer: true,
       auto: automatic,
+      plain: true,
     }) +
-    '</label>' +
-    '<div class="txHint"><small id="txSource" aria-live="polite">' +
-    categoryHint(r) +
+    '</label><div class="txHint"' +
+    (hint ? '' : ' hidden') +
+    '><small id="txSource" aria-live="polite">' +
+    hint +
     '</small>' +
-    (confirm
-      ? btn(
-          'acceptCategory',
-          suggested ? 'Vorschlag übernehmen' : 'Kategorie stimmt',
-          'acceptCategory',
-        )
-      : '') +
+    (confirm ? btn('acceptCategory', suggested ? 'Übernehmen' : 'Stimmt', 'acceptCategory') : '') +
     '</div></div>'
   )
 }
@@ -443,54 +460,57 @@ const toggle = (name, on, text) =>
   '" ' +
   (on ? 'checked' : '') +
   '></label>'
+// Name and amount of the contract only stand here when the header does not say them already.
 function contractSummary(r, c) {
-  if (r.contractId === 'none') return 'Keinem Vertrag zugeordnet'
   if (!c)
-    return isTopUp(r) ? 'Guthabenaufladung · kein automatischer Vertrag' : 'Kein Vertrag erkannt'
+    return (
+      '<i>Keiner</i>' +
+      (isTopUp(r) && r.contractId !== 'none' ? '<small>Guthabenaufladung</small>' : '')
+    )
+  const letters = (name) => name.toLowerCase().replace(/[^\p{L}\d]/gu, '')
+  const named = !letters(shopTitle(r)).includes(letters(shopTitle(c)))
+  const rhythm = periods[c.interval]
+  const details = [
+    named && rhythm,
+    c.next && 'Nächste Zahlung ' + date(c.next),
+    c.next && Math.abs(c.amount) !== Math.abs(r.amount) && fmt(Math.abs(c.amount)),
+  ].filter(Boolean)
   return (
     '<b>' +
-    esc(shopTitle(c)) +
-    '</b> · ' +
-    (periods[c.interval] ? periods[c.interval] + ' · ' : '') +
-    fmt(Math.abs(c.amount)) +
-    (c.next
-      ? '<small>Nächste Zahlung ' + date(c.next, { day: 'numeric', month: 'short' }) + '</small>'
-      : '')
+    esc(named || !rhythm ? shopTitle(c) : rhythm) +
+    '</b>' +
+    (details.length ? '<small>' + details.join(' · ') + '</small>' : '')
   )
 }
-// One line names the contract; "Ändern" opens the assignment and the interval.
-function contractSection(r, c, k) {
+// One line names the contract and opens the assignment and the interval.
+function contractRow(r, c, k) {
   return (
-    '<details class="txContractBox"><summary><span><small>Vertrag</small><span class="txContractLine">' +
-    icon('repeat') +
-    '<span>' +
+    '<details class="txContractBox"><summary class="txRow"><span>Vertrag</span><span>' +
     contractSummary(r, c) +
-    '</span></span></span><span class="txChange">Ändern</span></summary><div class="txContractFields">' +
-    '<label>Vertrag zuordnen' +
+    '</span>' +
+    icon('down') +
+    '</summary><div class="txContractFields"><label class="txRow"><span>Zuordnung</span>' +
     pick('assignment', contractChoices(r, c), r.contractId || '') +
     '</label>' +
     cycleField(c, k) +
     '</div></details>'
   )
 }
-// Rarely used switches; they open by themselves when one is not in its usual state.
-function moreOptions(r) {
-  return (
-    '<details class="txBank txMore"' +
-    (r.transfer || r.noTraining ? ' open' : '') +
-    '><summary>' +
-    icon('settings') +
-    'Weitere Optionen' +
-    icon('down') +
-    '</summary>' +
-    toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
-    toggle('transfer', r.transfer, 'Umbuchung') +
-    pairField(r) +
-    '</details>'
+// Rarely used switches and what else the bank delivered.
+const moreOptions = (r) =>
+  fold(
+    'settings',
+    'Weitere Optionen',
+    '<div class="txBox">' +
+      toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
+      toggle('transfer', r.transfer, 'Umbuchung') +
+      pairField(r) +
+      '</div>' +
+      bankData(r),
   )
-}
 // The mirrored booking on another own account, changed together with this one.
 // Shown while the switch is on, or when turning it off would leave the other side marked.
+// An existing transfer whose other side was left out on purpose keeps it that way.
 function pairField(r) {
   const p = counterpart(app.data, r)
   const info = p
@@ -505,17 +525,20 @@ function pairField(r) {
     (p
       ? '<small>Gegenbuchung · ' +
         info +
-        '</small><label class="check"><input type="checkbox" name="pairTransfer" checked><span>Ebenfalls als Umbuchung markieren</span></label>'
+        '</small><label class="check"><input type="checkbox" name="pairTransfer"' +
+        (r.transfer && !p.transfer ? '' : ' checked') +
+        '><span>Ebenfalls als Umbuchung markieren</span></label>'
       : '<small>Keine Gegenbuchung in deinen Konten gefunden. Das Geld kam von einem Konto außerhalb von Piepen oder ging dorthin.</small>') +
     '</div>'
   )
 }
-function memoField(r) {
+function memoRow(r) {
   return (
-    (r.memo ? '' : btn('addMemo', icon('plus') + 'Notiz hinzufügen', 'link txAddMemo')) +
-    '<label class="txMemo"' +
+    '<label class="txRow txMemo"><span>Notiz</span>' +
+    (r.memo ? '' : btn('addMemo', 'Hinzufügen', 'link')) +
+    '<textarea name="memo" rows="2" maxlength="1000"' +
     (r.memo ? '' : ' hidden') +
-    '>Notiz<textarea name="memo" rows="2" maxlength="1000" placeholder="Eigene Notiz …">' +
+    '>' +
     esc(r.memo || '') +
     '</textarea></label>'
   )
@@ -523,11 +546,13 @@ function memoField(r) {
 // A contract with a manual schedule is edited in its own dialog; otherwise the interval is here.
 function cycleField(c, k) {
   if (c && app.data.plans[k]?.source)
-    return btn('plan-' + app.active.indexOf(c), icon('contracts') + 'Vertrag bearbeiten')
+    return (
+      '<div class="txRow"><span>Turnus</span>' +
+      btn('plan-' + app.active.indexOf(c), 'Vertrag bearbeiten') +
+      '</div>'
+    )
   return (
-    '<label class="txContract"><span>' +
-    icon('contracts') +
-    'Turnus</span>' +
+    '<label class="txRow"><span>Turnus</span>' +
     pick(
       'cycle',
       {
@@ -585,11 +610,21 @@ function saveBooking(i, r, k, f) {
 }
 // Keeps the transfer switch, category field and hint in step while the dialog is open.
 function wireBookingDialog(r, { proposal, confirm }) {
+  const form = dialog.querySelector('form')
+  const saveButton = form.querySelector(':scope > .primary')
+  const memo = $('textarea[name=memo]')
   const transfer = $('input[name=transfer]')
   const pair = $('.txPair')
+  // Saving is offered with the first change. A click into the note counts as one, so the
+  // window does not jump while somebody types.
+  const offerSave = () => (saveButton.hidden = false)
+  saveButton.hidden = true
+  form.oninput = form.onchange = memo.onclick = offerSave
   // Turning the switch off offers to reset the other side only while it counts as a transfer.
+  // Transfers belong to no contract.
   const showPair = () => {
     const off = !transfer.checked
+    $('.txContractBox').hidden = !off
     pair.hidden = off && (!r.transfer || pair.dataset.paired !== 'true')
     const text = pair.querySelector('label span')
     if (text)
@@ -622,32 +657,35 @@ function wireBookingDialog(r, { proposal, confirm }) {
   if (addMemo)
     addMemo.onclick = () => {
       addMemo.remove()
-      $('.txMemo').hidden = false
-      $('textarea[name=memo]').focus()
+      memo.hidden = false
+      memo.focus()
+      offerSave()
     }
-  $('[data-act=merchantHistory]').onclick = () => {
-    dialog.close()
-    clearFilters()
-    app.merchantFilter = partnerName(r, app.data)
-    if (app.page === 'transactions') render()
-    else location.hash = 'transactions'
-    window.scrollTo(0, 0)
-  }
+  const others = $('[data-act=merchantHistory]')
+  if (others)
+    others.onclick = () => {
+      dialog.close()
+      clearFilters()
+      app.merchantFilter = partnerName(r, app.data)
+      if (app.page === 'transactions') render()
+      else location.hash = 'transactions'
+      window.scrollTo(0, 0)
+    }
   $('#cat').onchange = ({ target }) => {
     transfer.checked = target.value === special.transfer
     showPair()
+    // The other side would change along, so the question about it must not stay folded.
+    if (transfer.checked !== !!r.transfer && !pair.hidden && pair.querySelector('input'))
+      $('.txMore').open = true
     const changed = target.value !== (r.cat || '')
-    $('#txSource').innerHTML = changed
-      ? target.value
-        ? 'Manuell ausgewählt'
-        : 'Automatische Zuordnung'
-      : categoryHint(r)
-    if (confirm) $('[data-act=acceptCategory]').hidden = changed
+    const hint = !changed ? categoryHint(r) : target.value ? '' : 'Automatische Zuordnung'
+    $('#txSource').innerHTML = hint
+    $('.txHint').hidden = !hint
   }
   if (confirm)
     $('[data-act=acceptCategory]').onclick = () => {
       $('#cat').value = proposal
-      dialog.querySelector('form').requestSubmit()
+      form.requestSubmit()
     }
 }
 // With back, the dialog was opened from another one and leads there again, also after saving.
@@ -657,19 +695,22 @@ export function edit(i, back) {
   const c = app.active.find((x) => x.rows.includes(r))
   const k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) })
   const proposal = categoryProposal(r)
+  const { chart = '', others } = merchantHistory(r)
+  // First what can be changed, then what the bank says.
   modal(
-    'Buchung bearbeiten',
+    'Buchung',
     (back ? btn('bookingBack', icon('back') + back.label, 'link settingsBack') : '') +
       bookingHeader(r) +
-      shortPurpose(r.note) +
-      parties(r) +
-      extraDates(r) +
-      categoryPanel(r, proposal) +
-      contractSection(r, c, k) +
-      memoField(r) +
-      merchantHistory(r) +
-      moreOptions(r) +
-      bankDetails(r),
+      '<div class="txBox">' +
+      categoryRow(r, proposal) +
+      contractRow(r, c, k) +
+      memoRow(r) +
+      '</div><dl class="txBox txFacts">' +
+      bankFacts(r) +
+      (others ? fact('Verlauf', others) : '') +
+      '</dl>' +
+      chart +
+      moreOptions(r),
     async (f) => {
       await saveBooking(i, r, k, f)
       back?.open()
@@ -700,31 +741,21 @@ function pendingAction(r) {
 export function pendingDialog(index) {
   const r = pendingRows(app.data, app.today)[index]
   if (!r) return
-  const title = shopTitle(r)
-  const brand = r.amount < 0 && findShop(r, app.data)?.brand
+  const cat = category(r, app.data)
+  const more = bankData(r)
   modal(
     'Vorgemerkt',
-    '<div class="txSummary">' +
-      shopBadge(title, brand) +
-      '<div><strong>' +
-      esc(title) +
-      '</strong><small>' +
-      date(budgetDate(r), { day: 'numeric', month: 'short', year: 'numeric' }) +
-      '</small></div><b class="' +
-      (r.amount > 0 ? 'green' : '') +
-      '">' +
-      (app.hidden ? fmt(r.amount) : signed(r.amount)) +
-      '</b></div>' +
-      paymentPurpose(r.note) +
-      parties(r) +
-      paymentDates(r) +
-      '<p class="pendingNote">' +
+    bookingHeader(r) +
+      '<dl class="txBox txFacts">' +
+      fact(
+        'Kategorie',
+        '<i class="catdot" style="background:' + paint(cat) + '"></i>' + esc(labelText(cat)),
+      ) +
+      bankFacts(r) +
+      '</dl><p class="pendingNote">' +
       icon('clock') +
       '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>' +
-      '<dl class="pendingFacts"><dt>Kategorie</dt><dd>' +
-      esc(labelText(category(r, app.data))) +
-      '</dd></dl>' +
-      bankDetails(r, purposeText(r.note)),
+      (more && fold('list', 'Bankdaten', more)),
   )
 }
 export function paymentRows(items, showDate = true) {

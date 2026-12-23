@@ -6,7 +6,7 @@ dialog:has(.txSummary) {
 }
 form:has(.txSummary) {
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 14px;
 }
 .txSummary {
   display: grid;
@@ -36,192 +36,209 @@ form:has(.txSummary) {
   letter-spacing: -0.6px;
   font-variant-numeric: tabular-nums;
 }
-/* The two sides of a booking, the number of the other one below its name. */
-.txParties {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 6px 14px;
+/* Boxes with one line per fact: what it is on the left, all values on one edge. */
+.txBox {
   margin: 0;
+  padding: 3px 16px;
+  border-radius: 15px;
+  background: var(--soft);
+}
+.txBox > * + * {
+  border-top: 1px solid var(--line);
+}
+.txBox .txRow {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 14px;
+  padding: 11px 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.txRow > :first-child {
+  color: var(--dim);
   font-size: 14px;
 }
-.txParties dt,
-.txParties i {
+.txRow b,
+.txRow dd {
+  font-weight: 600;
+}
+.txRow dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.txRow dd > span {
+  font-weight: 400;
+}
+.txRow i {
   color: var(--dim);
   font-style: normal;
   font-weight: 400;
 }
-.txParties dd {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.txParties small {
+.txRow small {
   display: block;
   margin-top: 2px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+.txRow .link {
+  justify-self: start;
+  height: auto;
+  min-height: 0;
+  font-size: inherit;
+}
+/* Only lines that can be changed have a rule between them. */
+.txFacts {
+  padding-block: 8px;
+}
+.txFacts .txRow {
+  padding: 5px 0;
+  border: 0;
+}
+.txFacts .catdot {
+  margin-right: 8px;
+}
+/* The number of the other side, to be copied as a whole. */
+.txRow dd > small {
   user-select: all;
   -webkit-user-select: all;
 }
-.txBank {
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 12px;
+label.txRow,
+.txRow summary {
+  cursor: pointer;
 }
-.txBank summary,
-.txContract > span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
+.txRow .pick {
+  grid-column: 2 / -1;
 }
-.txBank summary::-webkit-details-marker {
-  display: none;
+.txRow .catPick > button {
+  min-height: 0;
+  padding: 0 28px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: inherit;
 }
-.txBank summary {
-  min-height: 32px;
-}
-.txBank summary svg:last-child {
-  margin-left: auto;
-}
-.txBank[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-.txBank dl {
-  margin: 8px 0 0;
-  background: var(--bg);
-  padding: 12px;
-  border-radius: 10px;
-  font-size: 14px;
-}
-.txBank dt {
+.txRow .catPick svg,
+.txContractBox > summary > svg {
+  width: 17px;
+  height: 17px;
   color: var(--dim);
-  font-size: 12px;
 }
-.txBank dd {
-  margin: 3px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.txBank dd + dt {
-  margin-top: 12px;
-}
-.txCategory {
-  border-radius: 15px;
-  background: var(--soft);
-  padding: 0 16px;
-}
-.txCategory label {
-  padding: 14px 0;
-  gap: 8px;
-}
-.txCategory label > span:first-child {
-  font-size: 13px;
-  color: var(--dim);
+.txRow .catPick svg {
+  right: 0;
 }
 .txHint {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  min-height: 42px;
+  gap: 10px;
+  margin-top: -8px;
+  padding: 0 0 8px 90px;
 }
 .txHint small {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 .txHint .acceptCategory {
-  border: none;
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
   background: var(--raised);
   color: var(--accent);
-  padding: 6px 11px;
-  min-height: 34px;
-  height: auto;
   font-size: 13px;
-  white-space: normal;
-}
-.txShort {
-  color: var(--dim);
-  font-size: 14px;
-  margin: -4px 0 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.txContractBox {
-  border-radius: 15px;
-  background: var(--soft);
-  padding: 0 16px;
 }
 .txContractBox > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 0;
-  cursor: pointer;
   list-style: none;
-  color: var(--text);
-  font-weight: 400;
 }
 .txContractBox > summary::-webkit-details-marker {
   display: none;
 }
-.txContractBox summary small {
-  display: block;
-  font-size: 13px;
-  color: var(--dim);
-  margin-bottom: 4px;
+.txContractBox > summary > svg {
+  align-self: start;
+  margin-top: 2px;
 }
-.txContractLine {
-  display: flex;
-  gap: 8px;
-  font-size: 14px;
-}
-.txContractLine svg {
-  flex: none;
-  margin-top: 1px;
-}
-.txContractLine small {
-  margin: 2px 0 0;
-}
-.txChange {
-  flex: none;
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 600;
-}
-.txContractBox[open] .txChange {
-  visibility: hidden;
+.txContractBox[open] > summary > svg,
+.txMore[open] > summary svg:last-child {
+  transform: rotate(180deg);
 }
 .txContractFields {
-  border-top: 1px solid var(--line);
-  padding: 12px 0;
-  gap: 4px;
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
 }
-.txAddMemo {
+.txContractFields .txRow {
+  align-items: center;
+  padding: 0;
+}
+.txContractFields .txRow > button {
   justify-self: start;
+}
+.txMemo:has(textarea:not([hidden])) {
+  align-items: start;
+}
+.txMemo textarea {
+  grid-column: 2 / -1;
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+  /* Where supported the field starts with one line and grows with the text. */
+  field-sizing: content;
+}
+.txMemo:has(textarea:not([hidden])) > span {
+  padding-top: 9px;
+}
+.txMore > summary {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 2px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
 }
-.txMemo[hidden] {
+.txMore > summary::-webkit-details-marker {
   display: none;
 }
-.txMore .txToggle:last-of-type {
-  border-bottom: 0;
+.txMore > summary svg:last-child {
+  margin-left: auto;
 }
-.txPair {
+.txMore > .txBox {
+  margin-top: 10px;
+}
+.txRaw {
+  padding-block: 12px;
+  font-size: 14px;
+}
+.txRaw > * + * {
+  border: 0;
+}
+.txRaw dt {
+  color: var(--dim);
+  font-size: 13px;
+}
+.txRaw dd {
+  margin: 3px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.txRaw dd + dt {
+  margin-top: 12px;
+}
+.txBox > .txPair {
   display: grid;
   gap: 6px;
-  padding: 4px 0 10px;
-}
-.txPair[hidden] {
-  display: none;
+  padding: 0 0 12px;
+  border: 0;
 }
 .txPair small {
   color: var(--dim);
@@ -230,31 +247,15 @@ form:has(.txSummary) {
 .txPair .check {
   font-size: 14px;
 }
-form:has(.txSummary) > .primary {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  box-shadow: 0 0 0 10px var(--card);
-}
-.txHint [hidden] {
-  display: none;
-}
-.txContractFields {
-  display: grid;
-}
-.txToggle,
-.txContractFields .txContract {
+.txToggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-height: 48px;
-  font-size: 14px;
   padding: 7px 0;
-}
-.txToggle {
+  font-size: 14px;
   cursor: pointer;
-  border-bottom: 1px solid var(--border);
 }
 .txToggle input {
   appearance: none;
@@ -283,18 +284,19 @@ form:has(.txSummary) > .primary {
 .txToggle input:checked:before {
   transform: translateX(16px);
 }
-.txContractFields .txContract {
-  padding-top: 12px;
-  padding-bottom: 0;
-}
-.txContract .pick {
-  max-width: 65%;
-}
-.txContractFields > button {
-  margin-top: 12px;
-}
 form:has(.txSummary) > .primary {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   height: 46px;
+  /* Covers what scrolls behind the button, also below it down to the edge of the window. */
+  box-shadow:
+    0 0 0 10px var(--card),
+    0 48px 0 10px var(--card);
+}
+.txBox [hidden],
+form:has(.txSummary) > .primary[hidden] {
+  display: none;
 }
 @media (max-width: 500px) {
   dialog:has(.txSummary) {
@@ -317,8 +319,8 @@ form:has(.txSummary) > .primary {
   .txSummary b {
     font-size: 18px;
   }
-  .txCategory {
-    padding: 0 12px;
+  .txBox {
+    padding-inline: 12px;
   }
   .txToggle {
     min-height: 52px;
@@ -330,13 +332,6 @@ form:has(.txSummary) > .primary {
   }
   .txSummary b {
     grid-column: 2;
-  }
-  .txContractFields .txContract {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .txContract .pick {
-    max-width: none;
   }
 }
 .compact {
@@ -451,32 +446,6 @@ form:has(.txSummary) > .primary {
   flex: none;
   margin-top: 1px;
 }
-.pendingFacts {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-  font-size: 14px;
-}
-.pendingFacts dt {
-  color: var(--dim);
-}
-.pendingFacts dd {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.pendingFacts.paymentDates {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px 12px;
-  margin: 0 0 14px;
-}
-.paymentDates dd {
-  text-align: right;
-}
-
 .seriesDetails {
   display: grid;
   gap: 10px;

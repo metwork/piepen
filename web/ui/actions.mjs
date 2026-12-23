@@ -203,6 +203,11 @@ const actions = {
   column: selectColumn,
   prefCategories: () => manage(),
   pickCategory,
+  wholePurpose(button) {
+    const rest = button.previousElementSibling
+    rest.hidden = !rest.hidden
+    button.textContent = rest.hidden ? '… mehr' : 'weniger'
+  },
   filters(button) {
     app.filtersOpen = button.ariaExpanded !== 'true'
     render()
