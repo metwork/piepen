@@ -3844,6 +3844,9 @@ test(
           'Passwort festlegen',
         ])
         assert.deepEqual(await firstLook(), [42, 'password'])
+        // In a wide font the names of the steps wrap, so the page does not get wider.
+        await page("document.querySelector('.setup ol').style.letterSpacing = '3px'")
+        assert.equal((await setupStep())[1], 'Passwort festlegen')
         await click('.setup [name=remember]')
         await choosePassword(password)
         await until('.setup h2', /^Zwei-Faktor-App verbinden$/)

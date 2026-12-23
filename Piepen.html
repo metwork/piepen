@@ -2982,6 +2982,7 @@ dialog .row.acct {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(max-content, 1fr);
+  align-items: start;
   gap: 8px;
   margin: 20px 0 22px;
   padding: 0;
@@ -2999,6 +3000,7 @@ dialog .row.acct {
 .setup ol svg {
   flex: none;
   width: 15px;
+  height: 15px;
   color: var(--accent);
 }
 .setup ol .done {
@@ -3261,6 +3263,10 @@ dialog .row.acct {
   .setup {
     margin: 12px auto;
     padding: 20px 18px 16px;
+  }
+  /* The names of the steps share the width by their length and wrap if it is still too narrow. */
+  .setup ol {
+    grid-auto-columns: auto;
   }
 }
 /* The names of all steps need the whole width. */
