@@ -4,15 +4,8 @@ import { $, closeOnBackdrop, dialog, notice } from './ui/dom.mjs'
 import { rememberFold } from './ui/figures.mjs'
 import { render } from './ui/render.mjs'
 import { app, example } from './ui/state.mjs'
-import {
-  api,
-  opened,
-  refreshBank,
-  requireTwoFactor,
-  showLogin,
-  showSetup,
-  signedIn,
-} from './ui/sync.mjs'
+import { enter } from './ui/sign-in.mjs'
+import { api, opened, refreshBank } from './ui/sync.mjs'
 import { filtered } from './ui/transactions.mjs'
 import { leaveList, useList } from './ui/unseen.mjs'
 
@@ -55,9 +48,10 @@ function showResults() {
   if ($('#results')) $('#results').innerHTML = filtered()
 }
 
-// The setup link carries its token in the fragment, which never reaches server logs.
-const setupToken = location.hash.startsWith('#setup=') ? location.hash.slice(7) : ''
-if (setupToken) history.replaceState(null, '', location.pathname)
+// The setup link carries its token in the fragment, which never reaches server logs. It leaves the
+// address, but a reload in the middle of the setup still finds it.
+if (location.hash.startsWith('#setup='))
+  history.replaceState({ setupToken: location.hash.slice(7) }, '', location.pathname)
 if (['#connected', '#error'].includes(location.hash)) {
   notice(
     location.hash === '#connected'
@@ -68,6 +62,8 @@ if (['#connected', '#error'].includes(location.hash)) {
 }
 
 window.onhashchange = () => {
+  // The setup link, pasted into a tab that already shows Piepen, starts over like in a new one.
+  if (location.hash.startsWith('#setup=')) return location.reload()
   render()
   useList()
 }
@@ -105,9 +101,8 @@ async function startup() {
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
   try {
-    const result = await api('session')
-    app.twoFactor = !!result.twoFactor
-    app.managed = result.managed
+    const session = await api('session')
+    app.managed = session.managed
     if (!app.managed) {
       render()
       return
@@ -115,10 +110,7 @@ async function startup() {
     sessionStorage.removeItem('fm-access')
     app.demo = true
     app.data = example()
-    if (result.authenticated) await signedIn()
-    else if (result.twoFactorMissing) await requireTwoFactor()
-    else if (result.setup) showSetup(setupToken)
-    else showLogin()
+    await enter(session, history.state?.setupToken)
   } catch (e) {
     app.locked = true
     $('main').innerHTML =

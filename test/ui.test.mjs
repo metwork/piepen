@@ -4,11 +4,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
+import { generateKeyPairSync, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { totpCode } from '../server/credentials.mjs'
 
 const firefox = [
   process.env.FIREFOX,
@@ -125,6 +127,47 @@ async function launch(t) {
   }
 }
 
+// A new installation with a data folder of its own. Enable Banking knows one application, which is
+// complete when it is asked for the third time.
+async function newInstallation(t) {
+  const port = 55600 + Math.floor(Math.random() * 400)
+  const origin = 'http://localhost:' + port
+  const data = mkdtempSync(join(tmpdir(), 'piepen-setup-'))
+  const enableBanking = `
+    let asked = 0
+    globalThis.fetch = async (url) => {
+      if (!url.endsWith('/application')) return Response.json({ aspsps: [{ name: 'Nordbank' }] })
+      const active = ++asked > 2
+      const redirect_urls = active ? ['${origin}/callback'] : []
+      return Response.json({ name: 'Testfirma', environment: 'PRODUCTION', redirect_urls, active })
+    }`
+  const server = spawn(
+    process.execPath,
+    ['--import', 'data:text/javascript,' + encodeURIComponent(enableBanking), 'server.mjs'],
+    {
+      env: {
+        ...process.env,
+        FM_ORIGIN: origin,
+        FM_PORT: String(port),
+        FM_BIND: '127.0.0.1',
+        FM_DATA: data,
+        FM_KEY: randomBytes(32).toString('hex'),
+        EB_APP_ID: '',
+        EB_KEY_FILE: '',
+      },
+      windowsHide: true,
+    },
+  )
+  t.after(async () => {
+    const ended = server.exitCode ?? server.signalCode ?? once(server, 'exit')
+    stop(server)
+    await ended
+    rmSync(data, { recursive: true, force: true, maxRetries: 10 })
+  })
+  const [, token] = await output(server, /#setup=(\S+)/)
+  return { address: origin + '/', token }
+}
+
 async function browser(t) {
   const port = 55190 + Math.floor(Math.random() * 400)
   const server = spawn(process.execPath, ['server.mjs'], {
@@ -212,18 +255,17 @@ async function browser(t) {
     })
     await settle()
   }
-  const open = async (hash, address = 'http://localhost:' + port + '/') => {
-    await send('browsingContext.navigate', {
-      context,
-      url: address + '#' + hash,
-      wait: 'complete',
-    })
+  const load = async (method, params) => {
+    await send('browsingContext.' + method, { context, wait: 'complete', ...params })
     await page(
       'for (let i = 0; i < 100 && !document.querySelector("main")?.children.length; i++)' +
         ' await new Promise((r) => setTimeout(r, 50))',
     )
   }
-  return { page, click, pointer, keys, open, resize, errors }
+  const open = (hash, address = 'http://localhost:' + port + '/') =>
+    load('navigate', { url: address + '#' + hash })
+  const reload = () => load('reload')
+  return { page, click, pointer, keys, open, reload, resize, errors }
 }
 
 // Opens bookings that a test adds to the demo.
@@ -422,6 +464,7 @@ const withoutBanks = `
   clearFilters()
   Object.assign(app, {
     data: example(), demo: true, managed: false, token: false, bankReady: false, links: [], version: -1,
+    accessInEnv: false, locked: false,
   })
   app.folds = unfolded()
   document.querySelector('dialog').close()
@@ -441,14 +484,15 @@ test(
       if (!(error instanceof BrowserUnavailable) || required) throw error
       return t.skip('Firefox did not start: ' + error.message)
     }
-    const { page, click, pointer, keys, open, resize, errors } = session
+    const { page, click, pointer, keys, open, reload, resize, errors } = session
     const text = (selector) =>
       page('return document.querySelector(' + JSON.stringify(selector) + ')?.innerText ?? null')
     // Waits until the text of an element matches, for example after the next poll.
     const until = async (selector, pattern) => {
       let found
       for (let i = 0; i < 40; i++) {
-        found = await text(selector)
+        // While the page is loaded anew it cannot answer.
+        found = await text(selector).catch((error) => error.message)
         if (pattern.test(found)) return found
         await sleep(100)
       }
@@ -3513,7 +3557,10 @@ test(
         await page(
           "document.querySelector('[name=password]').value = 'Test'; document.querySelector('dialog form').requestSubmit()",
         )
-        await until('.totpSecret', /^ABCD EFGH$/)
+        await until('dialog .appGuide p', /^Scanne den Code/)
+        await click('.appGuide summary')
+        assert.equal(await visible('.appGuide code'), true)
+        assert.equal(await text('.appGuide code'), 'ABCD EFGH')
         assert.deepEqual(await walk('access', 'settings'), [access, 'Einstellungen'])
 
         // The settings are found again at the place where they were left.
@@ -3601,6 +3648,7 @@ test(
           'Konto → Konto Nordbank',
           'Zeitraum → So weit wie möglich',
           'Bisher gespeichert → noch nichts',
+          'Zugang → Eingerichtet',
         ])
         // The page behind the window tells the new time of the next fetch at once.
         const next = await page(`
@@ -3672,7 +3720,7 @@ test(
           "(await import('/ui/state.mjs')).app.links = []; (await import('/ui/banks.mjs')).bankSettings()",
         )
         assert.equal(
-          (await settingLines()).at(-1),
+          (await settingLines()).at(-2),
           'Zu den Konten / Verbinde dort zuerst eine Bank',
         )
         assert.equal(await visible('dialog [data-act=backfill]'), false)
@@ -3729,6 +3777,368 @@ test(
       await click(saving)
       await until('dialog [role=alert]', /^Testbank in AT$/)
       await click('dialog [data-act=close]')
+      assert.deepEqual(errors, [])
+    })
+
+    // The steps of the setup with a mark for each that is done or on the screen, and its heading.
+    const setupStep = () =>
+      page(`
+        const marks = { done: '✓ ', step: '→ ' }
+        const { scrollWidth, clientWidth } = document.documentElement
+        return [
+          [...document.querySelectorAll('.setup ol li')]
+            .map((li) => (marks[li.className || li.getAttribute('aria-current')] ?? '') + li.innerText)
+            .join(', '),
+          document.querySelector('.setup h2').innerText + (scrollWidth > clientWidth ? ' is too wide' : ''),
+        ]`)
+    // The width of the logo and the field that is ready for typing.
+    const firstLook = () =>
+      page(`
+        const frame = () => new Promise(requestAnimationFrame)
+        await frame()
+        await frame()
+        return [document.querySelector('main img').offsetWidth, document.activeElement.name]`)
+    const next = '.signinForm > .primary'
+    const password = 'Ein Test-Passwort mit 1 Zahl!'
+    const choosePassword = async (first, second = first) => {
+      await typed('.setup [name=password]', first)
+      await typed('.setup [name=repeat]', second)
+      await click(next)
+    }
+    // Chooses a file as the window of the browser would and waits until it was read.
+    const chooseKey = (name, key) =>
+      page(`
+        const files = new DataTransfer()
+        files.items.add(new File([${JSON.stringify(key)}], '${name}'))
+        const input = document.querySelector('.keyFile input')
+        input.files = files.files
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+        while (document.querySelector('.keyFile small').innerText !== '${name}')
+          await new Promise((done) => setTimeout(done, 20))`)
+    const applicationId = '00000000-0000-4000-8000-000000000001'
+
+    await t.test('the setup leads from its link to the first bank', async (t) => {
+      const { address, token } = await newInstallation(t)
+      const message = '.signinForm [role=alert]'
+      try {
+        await resize(320, 800)
+        await open('', address)
+        assert.match(await text('.signin'), /^Piepen einrichten\s+Öffne den Einrichtungslink/)
+        // The link also works in the same tab. Its token does not stay in the address.
+        await page("location.hash = 'setup=" + token + "'").catch(() => {})
+        await until('.setup h2', /^Passwort festlegen$/)
+        assert.equal(await page('return location.href'), address)
+        await choosePassword('zu kurz')
+        await until(message, /^Das Passwort braucht mindestens 16 Zeichen, Zahlen und Sonder/)
+        await choosePassword(password, password + '?')
+        await until(message, /^Die beiden Passwörter sind verschieden\.$/)
+        await choosePassword(password)
+        await until('.setup h2', /^Zwei-Faktor-App verbinden$/)
+
+        // After a reload the setup starts over without needing the link again.
+        await reload()
+        const steps = ['Passwort', 'Zwei-Faktor-App', 'Enable Banking']
+        const [first, second, third] = steps
+        assert.deepEqual(await setupStep(), [
+          ['→ ' + first, second, third].join(', '),
+          'Passwort festlegen',
+        ])
+        assert.deepEqual(await firstLook(), [42, 'password'])
+        await click('.setup [name=remember]')
+        await choosePassword(password)
+        await until('.setup h2', /^Zwei-Faktor-App verbinden$/)
+        assert.deepEqual(await setupStep(), [
+          ['✓ ' + first, '→ ' + second, third].join(', '),
+          'Zwei-Faktor-App verbinden',
+        ])
+        assert.equal(await visible('.appGuide svg'), true)
+        await click('.appGuide summary')
+        const secret = (await text('.appGuide code')).replaceAll(' ', '')
+        await page(`
+          const { fetch } = window
+          window.fetch = (url, options) => {
+            if (url.endsWith('setup-finish')) window.finished = JSON.parse(options.body)
+            return fetch(url, options)
+          }`)
+        await typed('.setup [name=code]', '12345x')
+        await page("document.querySelector('.setup form').noValidate = true")
+        await click(next)
+        await until(message, /Code/)
+        await typed('.setup [name=code]', totpCode(secret, Math.floor(Date.now() / 30000)))
+        await click(next)
+        await until('.setup h2', /^Enable Banking einrichten$/)
+        assert.equal(await page('return window.finished.remember'), false)
+
+        assert.deepEqual(await setupStep(), [
+          ['✓ ' + first, '✓ ' + second, '→ ' + third].join(', '),
+          'Enable Banking einrichten',
+        ])
+        assert.deepEqual(
+          await page(
+            "return [...document.querySelectorAll('.setupEntry')].map((el) => el.innerText)",
+          ),
+          [
+            'Application name und description\nPiepen',
+            'Allowed redirect URLs\n' + address + 'callback',
+            'Privacy URL und Terms URL\n' + address.slice(0, -1),
+            'Email for data protection matters\ndeine E-Mail-Adresse',
+          ],
+        )
+        await page('navigator.clipboard.writeText = async (text) => { window.copied = text }')
+        await click('.setupEntry [aria-label^=Allowed]')
+        assert.equal(await page('return window.copied'), address + 'callback')
+        await until('[role=status]', /^Kopiert$/)
+
+        // What is missing at Enable Banking is still known after a reload.
+        assert.equal(await page("return document.querySelector('" + next + "').disabled"), true)
+        const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+        await chooseKey(applicationId + '.pem', privateKey.export({ type: 'pkcs8', format: 'pem' }))
+        await click(next)
+        const missing =
+          /^Schlüsseldatei passt\s+Anwendung „Testfirma“, Production\s+Ändern\s+Adresse für die Rückkehr fehlt[^]+\/callback\s+Konten noch nicht freigeschaltet/
+        await until('.setupPart', missing)
+        await reload()
+        await until('.setupPart', missing)
+        assert.equal((await setupStep())[1], 'Enable Banking einrichten')
+        await click(next)
+        await until('.setup h2', /^Piepen ist eingerichtet$/)
+        assert.deepEqual(await setupStep(), [
+          steps.map((name) => '✓ ' + name).join(', '),
+          'Piepen ist eingerichtet',
+        ])
+
+        // The access is in use without a restart of the server.
+        await click(next)
+        await until('dialog h2', /^Bank verbinden$/)
+        await click(saving)
+        await until('dialog h2', /^Bank auswählen$/)
+        assert.equal(await page("return document.querySelector('#institution').value"), 'Nordbank')
+
+        // The first sign-in needs the app that was connected just before.
+        await click('dialog [data-act=close]')
+        await click('[data-act=settings]')
+        await click('dialog [data-act=lock]')
+        await until('.signin h1', /^Willkommen zurück$/)
+        assert.equal(await visible('.signin [name=code]'), true)
+        await reload()
+        await until('.signin h1', /^Willkommen zurück$/)
+        assert.deepEqual(await firstLook(), [80, 'password'])
+        assert.deepEqual(errors, [])
+      } finally {
+        await resize()
+        await open('overview')
+      }
+    })
+
+    await bankTest('the access to Enable Banking can be set up later', async () => {
+      await open('overview')
+      const found = (answer) => page('window.found = ' + JSON.stringify(answer))
+      // The answer comes later, with window.answer.
+      const pending = () => page('window.found = new Promise((done) => (window.answer = done))')
+      const application = { name: 'Testfirma', production: true, redirect: true, active: true }
+      await page(
+        withBanks +
+          `
+          connect()
+          Object.assign(window, { asked: [], found: { ready: false } })
+          window.server.settings.bank = app.bankReady = false
+          window.server.answers['check-bank-access'] = (args) => {
+            window.asked.push(args)
+            return window.found
+          }
+          render()`,
+      )
+      const title = 'Enable Banking einrichten'
+      const guide = /^1\. Anwendung anlegen/
+      await resize(320, 700)
+      try {
+        // Three ways lead there: the first bank, the list of the banks and the settings.
+        await click('.head [data-act=connect]')
+        await until('dialog h2', RegExp('^' + title + '$'))
+        assert.equal(await visible('dialog .settingsBack'), false)
+        await click('dialog [data-act=close]')
+        await open('accounts')
+        assert.match(
+          await text('.bankList'),
+          /^Bankverbindungen\s+Dafür braucht Piepen einen Zugang zu Enable Banking\.\s+Einrichten$/,
+        )
+        await click('.bankList [data-act=bankAccess]')
+        await until('dialog h2', RegExp('^' + title + '$'))
+        await click('dialog [data-act=close]')
+        await click('[data-act=settings]')
+        await walk('bankSettings')
+        assert.deepEqual(await settingLines(), ['Zugang / Nötig für jeden Bankabruf → Einrichten'])
+        assert.deepEqual(await walk('bankAccess', 'bankSettings', 'bankAccess'), [
+          title,
+          'Bankabruf',
+          title,
+        ])
+
+        // A file under another name does not tell the application.
+        await chooseKey('key.pem', 'first key')
+        await typed('dialog [name=id]', ' ' + applicationId + ' ')
+        assert.equal(await visible('dialog [name=id]'), true)
+        await found({ ready: false, application: { ...application, production: false } })
+        await click(saving)
+        await until(
+          'dialog .setupPart',
+          /^Schlüsseldatei passt[^]+Sandbox[^]+Nur für Tests geeignet/,
+        )
+        assert.deepEqual(await page('return window.asked.at(-1)'), {
+          id: applicationId,
+          key: 'first key',
+        })
+        assert.equal(await text(saving), 'Neue Anwendung anlegen')
+        await click(saving)
+        await until('dialog .setupPart', guide)
+
+        // What was chosen stays when it is refused. Until the next answer the button rests.
+        await chooseKey(applicationId + '.pem', 'second key')
+        assert.equal(await visible('dialog [name=id]'), false)
+        await found({ status: 400, error: 'Nicht bekannt.' })
+        await click(saving)
+        await until('dialog [role=alert]', /^Nicht bekannt\.$/)
+        assert.match(await text('.keyFile'), /^Schlüsseldatei ausgewählt/)
+        await pending()
+        await click(saving)
+        assert.equal(await page("return document.querySelector('" + saving + "').disabled"), true)
+        assert.equal(await text('dialog [role=alert]'), '')
+        await page('window.answer({ ready: false, application: { active: false } })')
+        await until(
+          'dialog .setupPart',
+          /^Schlüsseldatei passt\s+Ändern\s+Konten noch nicht freigeschaltet/,
+        )
+        await page('window.server.settings.bank = true')
+        await found({ ready: true, application })
+        await click(saving)
+        await until('dialog h2', /^Bank verbinden$/)
+        await until('dialog .settingsFeedback', /^Enable Banking ist eingerichtet$/)
+        assert.deepEqual(await page('return window.asked.at(-1)'), {
+          id: applicationId,
+          key: 'second key',
+        })
+
+        // Banks that are linked already come back with the access.
+        await page(`
+          window.server.links = [{ id: 'one', name: 'Nordbank', until: '2099-01-01', accounts: [] }]
+          ;(await import('/ui/state.mjs')).app.bankReady = false
+          ;(await import('/ui/banks.mjs')).bankSettings()`)
+        assert.deepEqual(await walk('bankAccess'), ['Bankabruf'])
+        await until('dialog .settingsFeedback', /^Enable Banking ist eingerichtet$/)
+        assert.equal((await settingLines()).at(-1), 'Zugang → Eingerichtet')
+
+        // An access in use shows its state and can give way to another one.
+        assert.deepEqual(await walk('bankAccess'), ['Zugang zu Enable Banking'])
+        assert.match(
+          await text('dialog .setupPart'),
+          /^Schlüsseldatei passt\s+Anwendung „Testfirma“, Production\s+Ändern\s+Adresse für die Rückkehr stimmt\s+Konten sind freigeschaltet$/,
+        )
+        assert.deepEqual(await page('return window.asked.at(-1)'), {})
+        assert.equal(await visible(saving), false)
+        await click('dialog [data-act=otherKey]')
+        await until('dialog .setupPart', guide)
+        assert.match(await text('dialog form'), /musst du deine Banken danach neu verbinden\./)
+
+        // Without an answer the stored key is checked again on request.
+        await walk('bankSettings')
+        await found({ status: 502, error: 'Im Moment nicht.' })
+        await walk('bankAccess')
+        await until('dialog [role=alert]', /^Im Moment nicht\.$/)
+        assert.match(await text('dialog .setupPart'), /^Schlüsseldatei ist gespeichert\s+Ändern$/)
+        await found({ ready: true, application })
+        await click(saving)
+        await until('dialog .setupPart', /Konten sind freigeschaltet$/)
+
+        // A window that was closed before the answer stays closed.
+        const closeEarly = async () => {
+          await click('dialog [data-act=close]')
+          await page('window.answer({ ready: false }); await new Promise((r) => setTimeout(r, 50))')
+          assert.equal(await visible('dialog'), false)
+        }
+        await click('dialog [data-act=otherKey]')
+        await chooseKey(applicationId + '.pem', 'third key')
+        await pending()
+        await click(saving)
+        await closeEarly()
+        await page("(await import('/ui/banks.mjs')).bankSettings()")
+        await pending()
+        await click('dialog [data-act=bankAccess]')
+        await closeEarly()
+
+        // An access from the server is not to be changed here.
+        await page(`
+          window.server.settings.accessInEnv = true
+          await (await import('/ui/sync.mjs')).loadBank()
+          ;(await import('/ui/banks.mjs')).bankSettings()`)
+        assert.ok(!(await settingLines()).some((line) => line.startsWith('Zugang')))
+      } finally {
+        await resize()
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('the setup after a reset and of older installations', async () => {
+      await open('overview')
+      await page(
+        withBanks +
+          `
+          connect()
+          Object.assign(window, { asked: [], session: { authenticated: true, twoFactor: true } })
+          const answer = (path, value) =>
+            (window.server.answers[path] = (args) => {
+              window.asked.push(path)
+              return value(args)
+            })
+          const setup = () => ({ secret: 'ABCDEFGH', uri: 'otpauth://totp/Test', qr: '' })
+          answer('setup-start', setup)
+          answer('totp-setup', setup)
+          for (const path of ['setup-finish', 'totp-enable', 'skip-bank-access'])
+            answer(path, () => ({ ok: true }))
+          answer('session', () => window.session)
+          answer('check-bank-access', () => ({ ready: !!window.ready }))`,
+      )
+      const enter = (session, token) =>
+        page(`
+          window.asked.length = 0
+          const { app } = await import('/ui/state.mjs')
+          app.bankReady = false
+          await (await import('/ui/sign-in.mjs')).enter(${JSON.stringify(session)}, '${token}')`)
+      const asked = () => page('return window.asked')
+      const inApp = () => until('.head h1', /^Übersicht$/)
+
+      // The bank access is still there after a reset.
+      await enter({ setup: true, bankStep: false }, 'token')
+      assert.deepEqual(await setupStep(), ['→ Passwort, Zwei-Faktor-App', 'Passwort festlegen'])
+      await choosePassword(password)
+      await until('.setup h2', /^Zwei-Faktor-App verbinden$/)
+      assert.equal(await text(next), 'Einrichtung abschließen')
+      await typed('.setup [name=code]', '123456')
+      await click(next)
+      await inApp()
+      await until('[role=status]', /^Piepen ist eingerichtet$/)
+      assert.deepEqual(await asked(), ['setup-start', 'setup-finish', 'session'])
+
+      // Older installations only miss the app.
+      await enter({ twoFactorMissing: true })
+      assert.match(await text('.signin'), /^Zwei-Faktor-App einrichten\s+Piepen verlangt jetzt/)
+      await typed('.signin [name=code]', '123456')
+      await click(next)
+      await inApp()
+      assert.deepEqual(await asked(), ['totp-setup', 'totp-enable', 'session'])
+
+      // The last step can wait, and after it the banks can wait as well.
+      const last = { authenticated: true, twoFactor: true, bankStep: true }
+      await enter(last)
+      await until('.setup h2', /^Enable Banking einrichten$/)
+      await click('.setup [data-act=skipBankAccess]')
+      await inApp()
+      assert.deepEqual(await asked(), ['check-bank-access', 'skip-bank-access'])
+      await page('window.ready = true')
+      await enter(last)
+      await until('.setup h2', /^Piepen ist eingerichtet$/)
+      await click('.setup [data-act=openApp]')
+      await inApp()
+      assert.equal(await visible('dialog'), false)
       assert.deepEqual(errors, [])
     })
 

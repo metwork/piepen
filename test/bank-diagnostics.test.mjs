@@ -8,6 +8,9 @@ test('Only known provider codes are kept from an error response', async () => {
   assert.equal(await providerCode(reply({ error: 'EXPIRED_SESSION' })), 'EXPIRED_SESSION')
   assert.equal(await providerCode(reply({ error: 'DE89 3704 0044 0532 0130 00' })), undefined)
   assert.equal(await providerCode(reply('<html>')), undefined)
+  // This answer has no field with a code.
+  const unknown = { code: 403, message: 'Application does not exist' }
+  assert.equal(await providerCode(reply(unknown)), 'APPLICATION_DOES_NOT_EXIST')
 })
 
 test('Failures are classified without keeping their messages', () => {

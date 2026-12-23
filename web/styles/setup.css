@@ -1,0 +1,311 @@
+/* The setup of a new installation, connecting an authenticator app and the access to Enable
+   Banking. */
+.setup {
+  max-width: 440px;
+  margin: 5vh auto;
+  padding: 24px 28px 20px;
+  border-top: 5px solid #edb43a;
+}
+.setup h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.setup h1 img {
+  width: 42px;
+}
+/* The steps: a line above each name shows what is done and what is next. */
+.setup ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr);
+  gap: 8px;
+  margin: 20px 0 22px;
+  padding: 0;
+  list-style: none;
+}
+.setup ol li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 4px solid var(--line);
+  color: var(--dim);
+  font-size: 13px;
+}
+.setup ol svg {
+  flex: none;
+  width: 15px;
+  color: var(--accent);
+}
+.setup ol .done {
+  border-color: var(--accent);
+}
+.setup ol [aria-current] {
+  border-color: #edb43a;
+  color: var(--text);
+  font-weight: 600;
+}
+.setup form {
+  margin-top: 12px;
+}
+.setup form > p {
+  text-wrap: balance;
+}
+.setup form > .primary {
+  height: 46px;
+}
+.setup :disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.setup form > .link {
+  justify-self: center;
+  height: 34px;
+  margin-top: -7px;
+  font-size: 14px;
+}
+/* The end of the setup. */
+.setup h2:has(span),
+.setup h2:has(span) + form {
+  text-align: center;
+}
+.setup h2 span {
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+  margin: 14px auto 16px;
+  border-radius: 50%;
+  background: var(--fill);
+  color: white;
+}
+.setup h2 svg {
+  width: 36px;
+  height: 36px;
+}
+/* The code to scan, and beside it the other ways to get the key into the app. */
+.appGuide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.appGuide > :first-child {
+  flex: none;
+  width: 150px;
+  line-height: 0;
+}
+.appGuide > :first-child svg {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.appGuide > :last-child {
+  display: grid;
+  flex: 1 1 130px;
+  gap: 10px;
+  min-width: 0;
+}
+.appGuide a,
+.appGuide summary {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+/* Opens the app on the same device, which only a phone has. */
+@media not (pointer: coarse) {
+  .appGuide a {
+    display: none;
+  }
+}
+.appGuide code {
+  display: block;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  user-select: all;
+}
+/* The access to Enable Banking. */
+.setupPart {
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.setupPart h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.setupPart p {
+  margin: 12px 0 8px;
+}
+.openPanel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.openPanel svg {
+  width: 16px;
+}
+.setupEntry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.setupEntry:last-child {
+  padding-bottom: 0;
+}
+.setupEntry small {
+  font-size: 13px;
+}
+.setupEntry b {
+  grid-row: 2;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Higher than the two lines beside it, without moving them apart. */
+.setupEntry button {
+  grid-area: 1 / 2 / 3 / 3;
+  width: 44px;
+  height: 44px;
+  margin: -5px -13px -5px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+/* The field for the file lies invisibly on the whole box, so files can also be dropped there. */
+.keyFile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1.5px dashed var(--dim);
+  border-radius: 12px;
+}
+.keyFile:hover {
+  background: var(--raised);
+}
+.keyFile:has(:focus-visible) {
+  outline: 3px solid #c78617;
+  outline-offset: 3px;
+}
+.keyFile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.keyFile > svg {
+  flex: none;
+  color: var(--accent);
+}
+.keyFile > span {
+  min-width: 0;
+}
+.keyFile b,
+.setupPart li b {
+  display: block;
+  font-size: 15px;
+}
+.keyFile small,
+.setupPart li small {
+  display: block;
+  margin-top: 2px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .keyFile b span {
+    display: none;
+  }
+}
+.setupPart label {
+  margin-top: 14px;
+}
+.setupPart [hidden] {
+  display: none;
+}
+.setupPart ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setupPart li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+}
+.setupPart li + li {
+  border-top: 1px solid var(--line);
+}
+.setupPart li:first-child {
+  padding-top: 0;
+}
+.setupPart li:last-child {
+  padding-bottom: 0;
+}
+.setupPart li > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.setupPart .fine > svg {
+  color: var(--green);
+}
+.setupPart .open > svg {
+  color: var(--rise);
+}
+.setupPart li > div {
+  flex: 1;
+  min-width: 0;
+}
+/* As high as a finger needs it and still level with the first line. */
+.setupPart li .link {
+  height: 44px;
+  margin: -11px 0;
+}
+.setupPart li .setupEntry {
+  margin-top: 8px;
+  border: 0;
+  padding: 0;
+}
+.setupPart li .openPanel {
+  margin-top: 10px;
+}
+@media (max-width: 500px) {
+  .setup {
+    margin: 12px auto;
+    padding: 20px 18px 16px;
+  }
+}
+/* The names of all steps need the whole width. */
+@media (max-width: 380px) {
+  .setup ol svg {
+    display: none;
+  }
+}

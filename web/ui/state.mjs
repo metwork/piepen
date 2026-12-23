@@ -157,6 +157,8 @@ export const app = {
   version: -1,
   pushKey: '',
   bankReady: false,
+  // Whether the access to Enable Banking is set on the server and not in the app.
+  accessInEnv: false,
   saving: false,
   locked: false,
 }

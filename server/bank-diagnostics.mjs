@@ -2,6 +2,7 @@
 const providerReasons = {
   ACCESS_DENIED: 'Enable Banking verweigert den Zugriff. Prüfe die Berechtigungen der Anwendung.',
   ACCOUNT_DOES_NOT_EXIST: 'Die Bank findet dieses Konto nicht.',
+  APPLICATION_DOES_NOT_EXIST: 'Enable Banking kennt die Anwendung nicht mehr.',
   ASPSP_ACCOUNT_NOT_ACCESSIBLE: 'Das Konto ist nicht verfügbar oder nicht freigegeben.',
   ASPSP_ERROR: 'Enable Banking konnte die Anfrage bei der Bank nicht abschließen.',
   ASPSP_PSU_ACTION_REQUIRED: 'Die Bank verlangt eine Bestätigung durch dich.',
@@ -46,8 +47,10 @@ const statuses = {
 }
 export async function providerCode(response) {
   try {
-    const code = (await response.json())?.error
-    if (typeof code === 'string' && Object.hasOwn(providerReasons, code)) return code
+    const { error, message } = await response.json()
+    // The only known answer that says its reason in the message alone.
+    if (message === 'Application does not exist') return 'APPLICATION_DOES_NOT_EXIST'
+    if (typeof error === 'string' && Object.hasOwn(providerReasons, error)) return error
   } catch {
     // Non-JSON errors still carry a usable HTTP status.
   }

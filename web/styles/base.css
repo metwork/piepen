@@ -3,7 +3,8 @@
   box-sizing: border-box;
 }
 header img,
-.signin img {
+.signin img,
+.setup img {
   border-radius: 24%;
   aspect-ratio: 1;
 }

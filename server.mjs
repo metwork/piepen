@@ -4,6 +4,7 @@ import { openStore } from './server/store.mjs'
 import { access, ensureSetup, pushService } from './server/access.mjs'
 import { RequestError } from './server/errors.mjs'
 import { banking, client, validBackfill, vault } from './server/bank.mjs'
+import { checkAccess } from './server/bank-access.mjs'
 import { logError } from './server/log.mjs'
 import { visitor } from './server/visitor.mjs'
 import { serviceWorker } from './server/worker.mjs'
@@ -56,6 +57,25 @@ const inBackground = (fetching, failed) =>
   })
 const historyRange = () => db.read('historyRange', '1y')
 const syncInterval = () => db.read('syncInterval', '8h')
+const callback = origin + '/callback'
+let ask // Sends a request to Enable Banking
+// Opens the bank connections. A new access takes the place of the one before while they are open.
+function openBank({ id, key }, store) {
+  ask = client(id, key)
+  if (bank) return
+  bank = banking(
+    (...request) => ask(...request),
+    store || db.bankStore(),
+    callback,
+    historyRange,
+    syncInterval,
+  )
+  const tick = () => inBackground(bank.sync(), 'Bank sync incomplete')
+  tick()
+  setInterval(tick, 60000).unref()
+}
+// An access in .env takes precedence over one that was set up in the app.
+const accessInEnv = !!(EB_APP_ID && EB_KEY_FILE)
 let setupLink = null
 if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
   if (!FM_KEY || FM_KEY.length < 32) throw Error('Bitte FM_KEY konfigurieren.')
@@ -63,25 +83,18 @@ if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
   trainer = createTrainer(db)
   auth = access(db, origin)
   setupLink = ensureSetup(db, origin)
+  // The setup of a new installation includes the bank access.
+  if (!db.version('password')) db.put('bankStep', true)
   push = pushService(db, process.env.FM_CONTACT || 'mailto:admin@example.org')
-  if (EB_APP_ID && EB_KEY_FILE) {
+  if (accessInEnv) {
     const legacy =
       !db.version('bank') && existsSync('.finanzmomo.enc')
         ? (await vault('.finanzmomo.enc', FM_KEY)).data
         : null
     const store = db.bankStore(legacy)
     if (legacy) store.save()
-    bank = banking(
-      client(EB_APP_ID, await readFile(EB_KEY_FILE)),
-      store,
-      origin + '/callback',
-      historyRange,
-      syncInterval,
-    )
-    const tick = () => inBackground(bank.sync(), 'Bank sync incomplete')
-    tick()
-    setInterval(tick, 60000).unref()
-  }
+    openBank({ id: EB_APP_ID, key: await readFile(EB_KEY_FILE) }, store)
+  } else if (db.read('bankAccess')?.ready) openBank(db.read('bankAccess'))
   // Runs every hour. Each task does its work once per day and skips the other runs.
   const upkeep = () => {
     try {
@@ -203,6 +216,7 @@ const handlers = {
       links,
       progress,
       bank: !!bank,
+      accessInEnv,
       publicKey: push.publicKey,
     }
   },
@@ -226,6 +240,18 @@ const handlers = {
   'opening-refresh'(args) {
     if (typeof args.enabled !== 'boolean') return failure('Ungültige Einstellung.', 400)
     db.put('openingRefresh', args.enabled)
+    return { ok: true }
+  },
+  // Without arguments it checks the stored access again.
+  async 'check-bank-access'(args) {
+    if (accessInEnv)
+      return failure('Der Zugang steht auf dem Server in der Datei .env. Ändere ihn dort.', 409)
+    const result = await checkAccess(db, args, callback)
+    if (result.ready) openBank(db.read('bankAccess'))
+    return result
+  },
+  'skip-bank-access'() {
+    db.put('bankStep', false)
     return { ok: true }
   },
   async backfill(args, req) {
@@ -354,7 +380,11 @@ const server = http
         } catch {
           return json({ error: 'Ungültige Anfrage.' }, 400)
         }
-        if (accessRoute) return json(await auth.route(action, args, req, res))
+        if (accessRoute) {
+          const answer = await auth.route(action, args, req, res)
+          if (action === 'session') answer.bankStep = !bank && db.read('bankStep', false)
+          return json(answer)
+        }
         const result = await handler(args, req, res)
         return result instanceof Reply ? json(result.body, result.status) : json(result)
       } catch (e) {

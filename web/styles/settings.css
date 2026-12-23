@@ -330,37 +330,3 @@ dialog .row.acct {
     justify-self: end;
   }
 }
-
-/* Sign-in settings */
-.totpSteps {
-  padding-left: 20px;
-  line-height: 1.55;
-}
-.totpSteps li + li {
-  margin-top: 8px;
-}
-.totpSecret {
-  display: block;
-  margin-top: 6px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--soft);
-  font-size: 1.05rem;
-  letter-spacing: 0.06em;
-  user-select: all;
-  word-break: break-all;
-}
-.totpQr {
-  width: 200px;
-  max-width: 100%;
-  margin: 10px 0;
-  line-height: 0;
-}
-.totpQr svg {
-  width: 100%;
-  height: auto;
-  border-radius: 8px;
-}
-.totpSteps a {
-  color: var(--accent);
-}

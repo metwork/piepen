@@ -64,13 +64,17 @@ docker compose logs piepen
 
 In PowerShell, leave out `--user "$(id -u):$(id -g)"`.
 
-1. Open the setup link from the log. It is valid for one hour and works once.
-2. Choose a password and add Piepen to an authenticator app such as Aegis, 2FAS or Google Authenticator.
-3. [Set up Enable Banking](docs/setup.md#enable-banking) and connect your bank.
+Open the setup link from the log. It is valid for one hour and works once. The setup has three steps:
+
+1. Choose a password.
+2. Add Piepen to an authenticator app such as Aegis, 2FAS or Google Authenticator.
+3. [Set up Enable Banking](docs/setup.md#enable-banking), the service that fetches your accounts. This step can wait.
+
+After that you connect your first bank.
 
 `scripts/init.mjs` writes the configuration to `.env`. Keep `FM_KEY` from that file in a safe place. **Backups cannot be restored without it.** Never commit or share `.env` or your bank key.
 
-To use Piepen on your phone, [put it behind HTTPS](docs/setup.md#https-and-iphone-installation).
+To use Piepen on your phone, [put it behind HTTPS](docs/setup.md#https-and-iphone-installation). It is best to do this before you set up Enable Banking, which has to know the address of your installation.
 
 ### Without Docker
 

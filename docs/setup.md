@@ -18,7 +18,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-The first start prints a setup link, valid for one hour. Show it with `docker compose logs piepen`. If it expired, restart the container or run `docker compose exec piepen node scripts/reset-access.mjs`.
+The first start prints a setup link, valid for one hour. Show it with `docker compose logs piepen`. If it expired, restart the container or run `docker compose exec piepen node scripts/reset-access.mjs`. The link leads through the setup in the browser: the password, the authenticator app and the access to [Enable Banking](#enable-banking). The last step can wait.
 
 Compose binds port 5173 to the host's loopback interface and mounts the named volume `finanzdaten` at `/data`. Native Node.js uses `./data`. Moving to Docker requires a backup and the original `FM_KEY`. A new container does not import an existing native database. Run only one server per dataset and keep private files out of the image.
 
@@ -56,11 +56,25 @@ Every new sign-in needs your password (at least 16 characters with letters, digi
 
 Piepen uses the [Account Information API](https://enablebanking.com/docs/api/reference/) for read-only access. Enter banking credentials and authorization codes only in the bank's own consent flow.
 
-1. Register a separate application in the [Enable Banking control panel](https://enablebanking.com/cp/). Leave any existing Actual Budget application unchanged. Use the sandbox for testing. For personal production access, link your own accounts in accordance with the [provider's terms](https://enablebanking.com/terms/). Each additional user needs a separate installation, application and keys.
-2. Register the exact redirect URL `FM_ORIGIN` plus `/callback`. For example, use `https://finance.example.org/callback` or, if accepted, `http://localhost:5173/callback`.
-3. Set `EB_APP_ID` in `.env` to the application ID. Set `EB_KEY_FILE` to the path of the private RSA PEM file **as seen by the server**. For Docker, a protected file at `./secrets/bank.pem` is mounted read-only at `/run/secrets/bank.pem`. For native Node.js, use a private location outside the project. Keep the key and configuration out of Git, chats and issues.
-4. For a fresh native installation without an existing `.env`, you can use `node scripts/setup.mjs` instead of `node scripts/init.mjs`. It prompts for the application ID, PEM path and optional HTTPS origin, then creates the configuration with a new encryption key.
-5. Restart the server or recreate the Compose container. Sign in, open account management, choose a country and bank, then authorize access.
+Your installation needs an application of its own at Enable Banking. The last step of the setup leads you there. If you skipped it, open **Einstellungen → Bankabruf → Zugang**.
+
+1. **Decide on the address.** The application contains the address of your installation, so set up [HTTPS](#https-and-iphone-installation) first if you want it. If the address changes later, add the new `FM_ORIGIN` plus `/callback` to the redirect URLs of the application.
+2. **Register the application.** Piepen opens the [control panel](https://enablebanking.com/cp/applications) and shows what to enter. Choose "Production", because the sandbox has no real banks. After **Register** your browser downloads the private key as a `.pem` file. Leave applications of other programs unchanged. Each additional user needs a separate installation, application and key.
+3. **Choose the key file in Piepen.** Its name contains the application ID. If you renamed it, Piepen asks for the ID. Then it checks the application and tells you what is still missing.
+4. **Link your accounts.** Choose **Activate by linking accounts** in the control panel and link every account that Piepen is supposed to fetch, in accordance with the [provider's terms](https://enablebanking.com/terms/). Check the access in Piepen again afterwards.
+5. **Connect your banks.** Choose **Bank verbinden**, a country and a bank, and authorize access.
+
+Piepen stores the key encrypted. You can delete the downloaded file or keep it in a safe place. To use another application later, choose **Ändern** in the same window and connect your banks again afterwards.
+
+### Access in `.env`
+
+The key can stay in a file on the server instead. Set `EB_APP_ID` in `.env` to the application ID and `EB_KEY_FILE` to the path of the private RSA PEM file **as seen by the server**. For Docker, a protected file at `./secrets/bank.pem` is mounted read-only at `/run/secrets/bank.pem`. For native Node.js, use a private location outside the project. Then restart the server or recreate the Compose container. Keep the key and configuration out of Git, chats and issues.
+
+This access takes precedence over one that was set up in the app, and the app does not offer to change it. It also accepts a sandbox application for testing. To move it into the app, empty both lines in `.env`, restart the server and choose the same key file under **Bankabruf**. Your banks stay connected.
+
+For a fresh native installation without an existing `.env`, you can use `node scripts/setup.mjs` instead of `node scripts/init.mjs`. It prompts for the application ID, PEM path and optional HTTPS origin, then creates the configuration with a new encryption key.
+
+### What a bank delivers
 
 The bank controls which accounts and cards are accessible, how much history it returns, request limits and consent expiration. Regular sync requests all transaction statuses without an upper date limit. It imports booked EUR transactions and keeps a separate snapshot of pending entries (PDNG) and holds (HOLD). Card debits use the purchase date for available income and monthly statistics, while the bank ledger retains the posting date. Piepen prefers the transaction date, then a recognizable card purchase date in the payment description. A pending card debit with neither uses its first observation as a budget fallback. History backfills still request BOOK only. Open **Konten → account → Vormerkungen** to check the last live request, raw status counts, skipped entries and the last positive observation. Zero results do not prove lack of support. Compare with a known outstanding authorization in the banking app. It prefers a booked balance. A fallback balance may include pending transactions or a credit line. Check it against your bank.
 
@@ -107,7 +121,7 @@ Piepen encrypts payloads using AES-256-GCM and derives separate record and backu
 
 - At startup and hourly, the server checks for a backup for the current UTC day. After the first personal dataset exists, it keeps 30 automatic daily backups in the data directory's `backups` folder.
 - Download a manual `.fmb` backup in settings under data and backup. Manual backups also remain on the server until removed separately. Keep an off-server copy.
-- Backups include bank connections, the password hash, the authenticator secret and push subscriptions. They exclude `.env`, the bank PEM, active browser sessions and open setup links. After a restore, sign in with the password and authenticator app from the time of the backup, or run `scripts/reset-access.mjs`. Renew expired bank consent after recovery.
+- Backups include bank connections, an access to Enable Banking that was set up in the app, the password hash, the authenticator secret and push subscriptions. They exclude `.env`, a key file on the server, active browser sessions and open setup links. After a restore, sign in with the password and authenticator app from the time of the backup, or run `scripts/reset-access.mjs`. Renew expired bank consent after recovery.
 
 ### Native restore
 

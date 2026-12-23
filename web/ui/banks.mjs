@@ -1,5 +1,6 @@
 // The bank connections: syncing, their list on the accounts page and their dialogs.
 import { day, historyRanges, syncIntervals } from '../../shared/engine.mjs'
+import { bankAccess } from './bank-access.mjs'
 import { bankBadge } from './bank-icons.mjs'
 import {
   accountName,
@@ -10,7 +11,7 @@ import {
   showProgress,
   syncLabel,
 } from './bank-status.mjs'
-import { $, backToSettings, btn, date, esc, icon, modal, notice, pick } from './dom.mjs'
+import { backToSettings, btn, date, esc, icon, modal, notice, pick } from './dom.mjs'
 import { excludedAccounts } from './excluded-accounts.mjs'
 import { fold, foldState, plural } from './figures.mjs'
 import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
@@ -18,9 +19,10 @@ import { account, app } from './state.mjs'
 import { api, follow, inTurn, loadBank, report } from './sync.mjs'
 
 export function syncAction() {
-  if (!app.bankReady) return ''
+  if (!app.managed) return ''
   if (!app.links.length)
     return app.page === 'accounts' ? '' : btn('connect', 'Bank verbinden', 'primary')
+  if (!app.bankReady) return ''
   return (
     '<button type="button" class="primary" data-act="sync"' +
     (app.progress ? ' disabled' : '') +
@@ -201,6 +203,11 @@ function retryAction() {
     'Fehlgeschlagene erneut abrufen</button>'
   )
 }
+const missingAccess = () =>
+  app.managed
+    ? '<p>Dafür braucht Piepen einen Zugang zu Enable Banking.</p>' +
+      btn('bankAccess', 'Einrichten', 'primary')
+    : '<p>Enable Banking ist nicht eingerichtet.</p>'
 // Banks that need something stand at the top with the reason. The others are folded into one
 // line, because their details are all the same.
 export function bankSection() {
@@ -212,7 +219,7 @@ export function bankSection() {
     '<section class="bankList"><div class="flex"><h2>Bankverbindungen</h2>' +
     (app.bankReady ? btn('connect', icon('plus') + 'Bank verbinden', 'link') : '') +
     '</div>' +
-    (app.bankReady ? bankOverview() : '<p>Enable Banking ist nicht eingerichtet.</p>') +
+    (app.bankReady ? bankOverview() : missingAccess()) +
     retryAction() +
     open.map(bankRow).join('') +
     (others.length < 3
@@ -268,30 +275,35 @@ function olderBookings(accounts) {
   )
 }
 
+// Without the access nothing can be fetched, so it is the only thing to set then.
+function accessGroup() {
+  if (app.accessInEnv) return ''
+  const text = { title: 'Zugang', hint: app.bankReady ? '' : 'Nötig für jeden Bankabruf' }
+  return group(
+    'Enable Banking',
+    pageLine('bankAccess', text, app.bankReady ? 'Eingerichtet' : 'Einrichten'),
+  )
+}
+
 export function bankSettings() {
   const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !isExcluded(a))
   const back = Object.entries(historyRanges).map(([id, name]) => [id, name + ' zurück'])
-  const missing = app.managed
-    ? 'Für den Abruf muss Enable Banking auf dem Server eingerichtet sein.'
-    : 'Den Bankabruf gibt es nur im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.'
-  modal(
+  const firstFetch = choiceLine(
+    'historyRange',
+    { title: 'Erster Abruf', hint: 'Soweit die Bank es erlaubt' },
+    Object.fromEntries(back),
+    app.historyRange,
+  )
+  const form = modal(
     'Bankabruf',
     backToSettings() +
-      (app.bankReady ? automaticFetches() : '') +
-      (app.managed
-        ? group(
-            'Neue Konten',
-            choiceLine(
-              'historyRange',
-              { title: 'Erster Abruf', hint: 'Soweit die Bank es erlaubt' },
-              Object.fromEntries(back),
-              app.historyRange,
-            ),
-          )
+      (app.bankReady
+        ? automaticFetches() + group('Neue Konten', firstFetch) + olderBookings(linked)
         : '') +
-      (app.bankReady ? olderBookings(linked) : '<p>' + missing + '</p>'),
+      (app.managed
+        ? accessGroup()
+        : '<p>Den Bankabruf gibt es nur im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.</p>'),
   )
-  const form = $('dialog form')
   const error = form.querySelector('[role=alert]')
   // Messages stand below what was used, so on a phone they may lie outside the window.
   const tell = (el, message) => {
@@ -427,6 +439,7 @@ const countries = () => {
 }
 
 export function connect() {
+  if (!app.bankReady) return bankAccess()
   modal(
     'Bank verbinden',
     '<label>Land' + pick('country', countries(), 'DE') + '</label>',

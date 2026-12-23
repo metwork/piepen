@@ -367,6 +367,9 @@ form label,
   text-align: center;
   border-top: 5px solid #edb43a;
 }
+.signin img {
+  width: 80px;
+}
 .signin h1 {
   margin-top: 20px;
 }
@@ -466,7 +469,4 @@ dialog .acct span {
 .signin .hint {
   color: var(--dim);
   font-size: 0.9rem;
-}
-.signin .totpSteps {
-  text-align: left;
 }

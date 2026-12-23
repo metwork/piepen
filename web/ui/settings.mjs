@@ -23,7 +23,8 @@ import { setTheme } from './preferences.mjs'
 import { render } from './render.mjs'
 import { choiceLine, group, pageLine, switchLine } from './setting-lines.mjs'
 import { app, contractIdOf, storage } from './state.mjs'
-import { api, inTurn, loadBank, save, showLogin, totpSteps } from './sync.mjs'
+import { appGuide, codeField, showLogin } from './sign-in.mjs'
+import { api, inTurn, loadBank, save } from './sync.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 
 const openReviews = () =>
@@ -483,14 +484,7 @@ export async function manageAccess() {
         const setup = await api('totp-setup', { password: f.password })
         modal(
           'Andere App einrichten',
-          back +
-            totpSteps(setup) +
-            field(
-              'Zwei-Faktor-Code',
-              'code',
-              '',
-              'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"',
-            ),
+          back + appGuide(setup) + codeField('Code aus der App'),
           async (g) => {
             await api('totp-enable', { code: g.code })
             await manageAccess()

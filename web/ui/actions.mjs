@@ -1,5 +1,6 @@
 import { prepare } from '../../shared/engine.mjs'
 import { accountForm, sortAccounts } from './accounts.mjs'
+import { bankAccess, copyText } from './bank-access.mjs'
 import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { pickCategory } from './category-picker.mjs'
 import { manage, manageShops } from './categories.mjs'
@@ -22,8 +23,9 @@ import {
   settings,
   trainNow,
 } from './settings.mjs'
+import { showLogin, skipBankAccess } from './sign-in.mjs'
 import { account, app, example, storage } from './state.mjs'
-import { api, loadBank, save, showLogin } from './sync.mjs'
+import { api, loadBank, save, signedIn } from './sync.mjs'
 import { clearFilters, edit, pendingDialog, paymentDialog } from './transactions.mjs'
 import { confirmPair, rejectPair } from './transfers.mjs'
 
@@ -219,6 +221,10 @@ const actions = {
   dataPrefs: () => dataSettings(),
   notifications: () => notificationSettings(),
   connect: () => connect(),
+  bankAccess: () => bankAccess(),
+  skipBankAccess: () => skipBankAccess(),
+  openApp: () => signedIn(),
+  copyText,
   lock: signOut,
   lockAll: signOutEverywhere,
   access: () => manageAccess(),

@@ -71,6 +71,8 @@ const paths = {
   spark: 'M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 15.5v5M16.5 18h5',
   eyeOff: 'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 3l18 18',
   repeat: 'M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3',
+  copy: 'M9 9h11v11H9z M5 15H4V4h11v1',
+  outside: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
 }
 export const icon = (k) =>
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="' +
@@ -129,6 +131,26 @@ export const quick = (act, title, symbol) =>
   '">' +
   icon(symbol) +
   '</button>'
+// While a form is being processed its button rests. Errors appear in the form itself.
+export function onSubmit(form, submit) {
+  const alert = form.querySelector('[role=alert]')
+  const button = form.querySelector('.primary:not([data-act])')
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    if (!submit) return
+    alert.textContent = ''
+    button.disabled = true
+    try {
+      await submit(Object.fromEntries(new FormData(form)))
+    } catch (error) {
+      alert.textContent = error.message
+    } finally {
+      button.disabled = false
+    }
+  }
+  return form
+}
+// Fills the window, opens it if necessary and returns its form.
 export function modal(title, html, submit, label = 'Speichern') {
   dialog.innerHTML =
     '<form><div class="flex"><h2>' +
@@ -143,16 +165,7 @@ export function modal(title, html, submit, label = 'Speichern') {
   dialog.scrollTop = 0
   if (!dialog.open) dialog.showModal()
   // The sign-in page has a form of its own, so only the dialog's form is meant here.
-  const form = dialog.querySelector('form')
-  form.onsubmit = async (e) => {
-    e.preventDefault()
-    if (!submit) return
-    try {
-      await submit(Object.fromEntries(new FormData(e.target)))
-    } catch (err) {
-      form.querySelector('[role=alert]').textContent = err.message
-    }
-  }
+  return onSubmit(dialog.querySelector('form'), submit)
 }
 
 export const field = (label, name, value = '', extra = 'required') =>

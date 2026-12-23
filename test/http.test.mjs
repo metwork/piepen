@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { generateKeyPairSync, randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,23 +24,27 @@ function codes(secret) {
 const password = 'Ein Test-Passwort mit 1 Zahl!'
 
 const script = (code) => ['--import', 'data:text/javascript,' + encodeURIComponent(code)]
-// Access to Enable Banking with a new key. The requests of the server end at a function that is
-// given as text, because it runs inside the server.
-function bankAccess(dir, answer) {
-  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+const newKey = (type = 'rsa', options = { modulusLength: 2048 }) =>
+  generateKeyPairSync(type, options).privateKey.export({ type: 'pkcs8', format: 'pem' })
+// Access to Enable Banking with a new key.
+function bankAccess(dir) {
   const file = join(dir, 'test.pem')
-  writeFileSync(file, privateKey.export({ type: 'pkcs8', format: 'pem' }))
-  const code =
-    'const answer = ' +
-    answer +
-    '\nglobalThis.fetch = async (url, { headers }) => {' +
-    ' const { status = 200, ...body } = answer(new URL(url).pathname, headers);' +
-    ' return Response.json(body, { status }) }'
-  return { env: { EB_APP_ID: 'test', EB_KEY_FILE: file }, args: script(code) }
+  writeFileSync(file, newKey())
+  return { EB_APP_ID: 'test', EB_KEY_FILE: file }
 }
+// The requests of the server end at a function that is given as text, because it runs inside the
+// server.
+const replaceFetch = (answer) =>
+  script(
+    'const answer = ' +
+      answer +
+      '\nglobalThis.fetch = async (url, { headers }) => {' +
+      ' const { status = 200, ...body } = answer(new URL(url).pathname, headers);' +
+      ' return Response.json(body, { status }) }',
+  )
 // Starts the server and waits until it prints the setup link. The data folder is empty unless it
-// is filled before.
-async function start(t, port, { fill, answer } = {}) {
+// is filled before. Without inEnv nothing but the requests to Enable Banking is replaced.
+async function start(t, port, { fill, answer, inEnv = !!answer } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fm-http-'))
   const key = randomBytes(32).toString('hex')
   const origin = 'http://localhost:' + port
@@ -49,47 +53,61 @@ async function start(t, port, { fill, answer } = {}) {
     fill(db)
     db.close()
   }
-  const bank = answer && bankAccess(dir, answer)
   // Windows cannot send SIGTERM to a process, so a message raises the signal inside the server.
   const relay = script('process.on("message",(signal)=>process.emit(signal))')
-  const server = spawn(process.execPath, [...relay, ...(bank?.args || []), 'server.mjs'], {
-    env: {
-      ...process.env,
-      FM_ORIGIN: origin,
-      FM_PORT: port,
-      FM_BIND: '127.0.0.1',
-      FM_DATA: dir,
-      FM_KEY: key,
-      EB_APP_ID: '',
-      EB_KEY_FILE: '',
-      ...bank?.env,
-    },
-    stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
-    windowsHide: true,
-  })
+  const args = [...relay, ...(answer ? replaceFetch(answer) : []), 'server.mjs']
+  const log = [] // What the server has written to its error log
+  let server
+  // Resolves with the output of the server once that contains what is waited for.
+  function run(expected) {
+    server = spawn(process.execPath, args, {
+      env: {
+        ...process.env,
+        FM_ORIGIN: origin,
+        FM_PORT: port,
+        FM_BIND: '127.0.0.1',
+        FM_DATA: dir,
+        FM_KEY: key,
+        EB_APP_ID: '',
+        EB_KEY_FILE: '',
+        ...(inEnv && bankAccess(dir)),
+      },
+      stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
+      windowsHide: true,
+    })
+    server.stderr.setEncoding('utf8').on('data', (part) => log.push(part))
+    let output = ''
+    return new Promise((resolve) =>
+      server.stdout.setEncoding('utf8').on('data', (part) => {
+        output += part
+        if (expected.test(output)) resolve(output)
+      }),
+    )
+  }
+  async function stop() {
+    if (server.exitCode !== null || server.signalCode) return
+    const done = once(server, 'exit')
+    server.kill()
+    await done
+  }
+  // Starts again with the same data. The setup link only appears as long as there is no password.
+  async function restart(changed) {
+    inEnv = changed?.inEnv ?? inEnv
+    await stop()
+    await run(/localhost/)
+  }
   t.after(async () => {
-    if (server.exitCode === null) {
-      const done = once(server, 'exit')
-      server.kill()
-      await done
-    }
+    await stop()
     rmSync(dir, { recursive: true })
   })
-  let output = ''
-  server.stdout.setEncoding('utf8')
-  await new Promise((resolve) =>
-    server.stdout.on('data', (part) => {
-      output += part
-      if (/#setup=\S+/.test(output)) resolve()
-    }),
-  )
+  const output = await run(/#setup=\S+/)
   const post = (name, body = {}, cookie = '', headers = {}) =>
     fetch(origin + '/api/' + name, {
       method: 'POST',
       headers: { origin, cookie, 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
     })
-  return { dir, key, origin, server, output, post }
+  return { dir, key, origin, server, output, log, post, restart }
 }
 
 // Sets up the access and returns the cookie of the new session.
@@ -389,6 +407,147 @@ test('A chosen interval moves the next fetch of a bank', { timeout: 15000 }, asy
   assert.equal(await wait(), 8)
   await server.post('sync-interval', { interval: '24h' }, cookie)
   assert.equal(await wait(), 24)
+})
+
+// Enable Banking knows these applications. The last digit of the ID says what is wrong with one.
+const applicationId = (digit) => '00000000-0000-4000-8000-00000000000' + digit
+const enableBanking = `(path, { Authorization }) => {
+  const { kid } = JSON.parse(atob(Authorization.split(' ')[1].split('.')[0]))
+  const digit = +kid.at(-1)
+  if (digit === 0) return { status: 403, code: 403, message: 'Application does not exist' }
+  if (digit === 1) throw Error('no connection to 192.0.2.1')
+  if (digit === 2) return { status: 403, code: 403, message: 'Not allowed' }
+  if (path !== '/application') return { aspsps: [{ name: 'Bank ' + digit }] }
+  if (digit === 8) return { active: true }
+  return {
+    kid,
+    name: 'Anwendung ' + digit,
+    environment: digit === 3 ? 'SANDBOX' : 'PRODUCTION',
+    redirect_urls: ['https://example.org', ...(digit === 4 ? [] : ['ORIGIN/callback'])],
+    active: digit !== 5,
+  }
+}`
+
+test('The access to Enable Banking is set up in the app', { timeout: 30000 }, async (t) => {
+  const answer = enableBanking.replace('ORIGIN', 'http://localhost:55183')
+  // This bank was connected while the access was still in .env.
+  const link = { id: 'l', name: 'Nordbank', until: '2099-01-01', attempt: Date.now(), accounts: [] }
+  const fill = (db) => db.put('bank', { accounts: [], links: [link] })
+  const server = await start(t, '55183', { answer, fill, inEnv: false })
+  const { post } = server
+  const key = newKey()
+  let cookie = ''
+  const ask = async (name, body) => {
+    const res = await post(name, body, cookie)
+    return [res.status, await res.json()]
+  }
+  const check = (digit) => ask('check-bank-access', { id: applicationId(digit), key })
+  const step = async () => (await ask('session'))[1].bankStep
+  const ready = async () => (await ask('state'))[1].bank
+  const connected = async () => (await ask('state'))[1].links.map(({ name }) => name)
+
+  assert.equal(await step(), true, 'the setup includes it')
+  assert.equal((await check(6))[0], 401)
+  assert.equal((await ask('skip-bank-access'))[0], 401)
+  cookie = await signIn(server)
+  assert.equal(await step(), true, 'also after a reload')
+  assert.equal(await ready(), false)
+  assert.deepEqual(await connected(), [])
+  assert.equal((await ask('state'))[1].accessInEnv, false)
+  assert.equal((await ask('banks', { country: 'DE' }))[0], 503)
+  assert.deepEqual(await ask('check-bank-access'), [200, { ready: false }], 'nothing is stored')
+
+  const noKey = [400, { error: 'Diese Datei enthält keinen Schlüssel von Enable Banking.' }]
+  const id = applicationId(6)
+  for (const wrong of ['', 'Text', 7, null, newKey('ec', { namedCurve: 'P-256' })])
+    assert.deepEqual(await ask('check-bank-access', { id, key: wrong }), noKey)
+  const noId = [400, { error: 'Die Application ID ist nicht vollständig.' }]
+  for (const wrong of [undefined, '', 6, id + '0', '../' + id])
+    assert.deepEqual(await ask('check-bank-access', { id: wrong, key }), noId)
+  const [unknown, refusal] = await check(0)
+  assert.equal(unknown, 400)
+  assert.match(refusal.error, /^Enable Banking kennt diese Anwendung nicht\./)
+  const [unreachable, failure] = await check(1)
+  assert.equal(unreachable, 502)
+  assert.match(failure.error, /^Enable Banking antwortet im Moment nicht\./)
+  assert.deepEqual(await ask('check-bank-access'), [200, { ready: false }], 'nothing was stored')
+
+  // An application that is not complete yet is stored, so the check goes on without the file.
+  const parts = { production: true, redirect: true, active: true }
+  for (const [digit, missing] of [
+    [2, { name: undefined, production: undefined, redirect: undefined, active: false }],
+    [3, { production: false }],
+    [4, { redirect: false }],
+    [5, { active: false }],
+  ]) {
+    const application = { name: 'Anwendung ' + digit, ...parts, ...missing }
+    const expected = [200, JSON.parse(JSON.stringify({ ready: false, application }))]
+    assert.deepEqual(await check(digit), expected)
+    assert.deepEqual(await ask('check-bank-access'), expected)
+    assert.equal(await ready(), false)
+  }
+  assert.equal(await step(), true)
+
+  const complete = (digit) => [
+    200,
+    { ready: true, application: { name: 'Anwendung ' + digit, ...parts } },
+  ]
+  assert.deepEqual(await check(6), complete(6))
+  assert.equal(await ready(), true, 'without a restart')
+  assert.deepEqual(await connected(), ['Nordbank'], 'it comes back')
+  assert.equal(await step(), false)
+  const banks = () => ask('banks', { country: 'DE' })
+  assert.deepEqual(await banks(), [200, ['Bank 6']])
+
+  // The access in use only gives way to another one that is complete.
+  assert.equal((await check(5))[1].ready, false)
+  assert.deepEqual(await ask('check-bank-access'), complete(6))
+  assert.deepEqual(await banks(), [200, ['Bank 6']])
+  const sparse = [200, { ready: true, application: { active: true } }]
+  assert.deepEqual(await check(8), sparse, 'only a clear no counts')
+  assert.deepEqual(await check(7), complete(7))
+  assert.deepEqual(await banks(), [200, ['Bank 7']])
+
+  const { content } = (await ask('backup'))[1]
+  const copy = join(server.dir, 'copy')
+  mkdirSync(copy)
+  writeFileSync(join(copy, 'backup.fmb'), Buffer.from(content, 'base64'))
+  const db = openStore(copy, server.key)
+  db.restore(join(copy, 'backup.fmb'))
+  assert.deepEqual(db.read('bankAccess'), { id: applicationId(7), key, ready: true })
+  db.close()
+  const log = server.log.join('')
+  assert.equal(log.match(/Bank access check failed/g).length, 2, log)
+  assert.ok(!log.includes('PRIVATE KEY') && !log.includes(applicationId(0)), log)
+
+  await server.restart()
+  assert.equal(await step(), false)
+  assert.equal(await ready(), true, 'also after a restart')
+  assert.deepEqual(await banks(), [200, ['Bank 7']])
+
+  // An access in .env takes precedence and cannot be changed in the app.
+  await server.restart({ inEnv: true })
+  assert.equal((await ask('state'))[1].accessInEnv, true)
+  assert.equal((await check(6))[0], 409)
+})
+
+test('The bank access can wait, and a reset does not ask for it', { timeout: 15000 }, async (t) => {
+  const server = await start(t, '55184')
+  const cookie = await signIn(server)
+  const step = async ({ post }) => (await (await post('session', {}, cookie)).json()).bankStep
+  assert.equal(await step(server), true)
+  assert.equal((await server.post('skip-bank-access', {}, cookie)).status, 200)
+  assert.equal(await step(server), false)
+  await server.restart()
+  assert.equal(await step(server), false, 'also after a restart')
+
+  const fill = (db) => {
+    db.put('password', 'set before')
+    db.put('password', null)
+  }
+  const { post } = await start(t, '55185', { fill })
+  const { setup, bankStep } = await (await post('session')).json()
+  assert.deepEqual({ setup, bankStep }, { setup: true, bankStep: false })
 })
 
 test('A stop answers running requests and closes the database', { timeout: 15000 }, async (t) => {
