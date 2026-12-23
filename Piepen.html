@@ -9707,12 +9707,15 @@ function statementPage() {
     if (!all.length) return '<div class="periodEmpty">' + title + "</div>";
     return '<details class="periodBreakdown"><summary>' + title + icon("down") + "</summary>" + part(ignored ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + part("Vorgemerkt", pending, true) + part(ignored ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
   }).join("");
-  const trail = Array.from({ length: 6 }, (_, i) => {
-    const { start, left: left2 } = periodStatement(b, offset2 + i - 5);
-    const known = b.known(offset2 + i - 5);
-    return '<button type="button" data-act="historyMonth-' + (5 - i) + '" class="' + (!known ? "" : left2 < 0 ? "negative" : "green") + '"' + (known ? "" : " disabled") + "><small>" + periodTitle(start, { month: "short" }) + "</small><b>" + (known ? fmt(left2) : "–") + "</b></button>";
-  }).join("");
-  return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date(p.start) + " – " + date(p.end) + (now && !now.days ? " · Gehalt ausstehend" : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar("Einnahmen", p.income, "green") + bar("Ausgaben", p.spent, "negative") + (p.saved ? bar("Gespart", p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>Ø " + fmt(Math.round(now.free / now.days)) + " pro Tag · " + now.days + " Tage einschließlich heute</p>" : "") + (now ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + "</section><section><h2>Verlauf</h2><p>Was je " + (b.salary ? "Gehaltszeitraum" : "Kalendermonat") + ' übrig war</p><div class="monthTrail">' + trail + "</div></section>";
+  const newest = Math.min(offset2, -1);
+  const past = Array.from({ length: 6 }, (_, i) => newest - 5 + i);
+  const pastButton = (at) => {
+    const { start, left: left2 } = periodStatement(b, at);
+    const known = b.known(at);
+    return '<button type="button" data-act="historyMonth-' + (offset2 - at) + '" class="' + (!known ? "" : left2 < 0 ? "negative" : "green") + '"' + (known ? "" : " disabled") + "><small>" + periodTitle(start, { month: "short" }) + "</small><b>" + (known ? fmt(left2) : "–") + "</b></button>";
+  };
+  const trail = past.some(b.known) ? past.map(pastButton).join("") : "";
+  return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date(p.start) + " – " + date(p.end) + (now && !now.days ? " · Gehalt ausstehend" : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar("Einnahmen", p.income, "green") + bar("Ausgaben", p.spent, "negative") + (p.saved ? bar("Gespart", p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>Ø " + fmt(Math.round(now.free / now.days)) + " pro Tag · " + now.days + " Tage einschließlich heute</p>" : "") + (now ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + "</section>" + (trail && "<section><h2>Verlauf</h2><p>Was je " + (b.salary ? "Gehaltszeitraum" : "Kalendermonat") + ' übrig war</p><div class="monthTrail">' + trail + "</div></section>");
 }
 
 // web/ui/forecast.mjs

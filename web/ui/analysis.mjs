@@ -259,13 +259,15 @@ export function statementPage() {
       )
     })
     .join('')
-  // The periods up to this one. Only complete ones can be compared.
-  const trail = Array.from({ length: 6 }, (_, i) => {
-    const { start, left } = periodStatement(b, offset + i - 5)
-    const known = b.known(offset + i - 5)
+  // The periods up to this one. The current one is not over, so nothing was left of it yet.
+  const newest = Math.min(offset, -1)
+  const past = Array.from({ length: 6 }, (_, i) => newest - 5 + i)
+  const pastButton = (at) => {
+    const { start, left } = periodStatement(b, at)
+    const known = b.known(at)
     return (
       '<button type="button" data-act="historyMonth-' +
-      (5 - i) +
+      (offset - at) +
       '" class="' +
       (!known ? '' : left < 0 ? 'negative' : 'green') +
       '"' +
@@ -276,7 +278,8 @@ export function statementPage() {
       (known ? fmt(left) : '–') +
       '</b></button>'
     )
-  }).join('')
+  }
+  const trail = past.some(b.known) ? past.map(pastButton).join('') : ''
   return (
     (!offset && !now ? missingSalarySection() : '') +
     '<section>' +
@@ -308,11 +311,12 @@ export function statementPage() {
     (now ? btn('settings', 'Zeitraum ändern', 'link') : '') +
     '</section><section><h2>Im Detail</h2>' +
     detail +
-    '</section><section><h2>Verlauf</h2><p>' +
-    'Was je ' +
-    (b.salary ? 'Gehaltszeitraum' : 'Kalendermonat') +
-    ' übrig war</p><div class="monthTrail">' +
-    trail +
-    '</div></section>'
+    '</section>' +
+    (trail &&
+      '<section><h2>Verlauf</h2><p>Was je ' +
+        (b.salary ? 'Gehaltszeitraum' : 'Kalendermonat') +
+        ' übrig war</p><div class="monthTrail">' +
+        trail +
+        '</div></section>')
   )
 }

@@ -632,6 +632,75 @@ test(
       })
     })
 
+    await bookingTest(
+      'the history of the monthly balance holds periods that are over',
+      async () => {
+        await open('statistics')
+        const shown = () =>
+          page(`
+          const text = (el) => el.innerText.replace(/\\s+/g, ' ')
+          return {
+            period: text(document.querySelector('.calendarNav b')),
+            rest: text(document.querySelector('.net')),
+            history: [...document.querySelectorAll('.monthTrail button')].map(text),
+            about: [...document.querySelectorAll('main h2 + p')].map(text),
+          }`)
+        const show = (change) =>
+          page(`
+          const { app } = await import('/ui/state.mjs')
+          const { prepare } = await import('/shared/engine.mjs')
+          ${change}
+          prepare(app.data);
+          (await import('/ui/render.mjs')).render()`)
+        try {
+          for (const [until, name] of [
+            ['month', 'Kalendermonat'],
+            ['salary', 'Gehaltszeitraum'],
+          ]) {
+            await show("app.monthOffset = 0; app.data.availableUntil = '" + until + "'")
+            const now = await shown()
+            assert.match(now.rest, /^Frei verfügbar /)
+            assert.deepEqual(now.about, ['Was je ' + name + ' übrig war'])
+            assert.equal(now.history.length, 6)
+            const month = now.period.slice(0, 3)
+            assert.deepEqual(
+              now.history.filter((line) => line.startsWith(month)),
+              [],
+              month + ' is not over',
+            )
+
+            // The newest one leads to the period before. Its history is the same.
+            await click('.monthTrail button:last-child')
+            const last = await shown()
+            assert.match(last.rest, /^Übrig /)
+            assert.deepEqual(last.history, now.history)
+            const matches = ({ period, rest, history }) =>
+              history.at(-1).startsWith(period.slice(0, 3)) &&
+              history.at(-1).endsWith(rest.replace('Übrig', ''))
+            assert.ok(matches(last), JSON.stringify(last))
+
+            // An older one is the last of its own history.
+            await click('.monthTrail button:nth-child(5)')
+            const older = await shown()
+            assert.ok(matches(older), JSON.stringify(older))
+            assert.equal(older.history.at(-1), now.history[4])
+          }
+
+          // At the beginning there is nothing to look back on.
+          await show(`
+          app.monthOffset = 0
+          app.data.availableUntil = 'month'
+          app.data.rows = app.data.rows.filter((r) => r.date.slice(0, 7) === app.today.slice(0, 7))`)
+          assert.deepEqual(
+            await page("return [...document.querySelectorAll('main h2')].map((x) => x.innerText)"),
+            ['Im Detail'],
+          )
+        } finally {
+          await show('app.monthOffset = 0')
+        }
+        assert.deepEqual(errors, [])
+      },
+    )
     await t.test('evaluations open their bookings and keep budgets', async () => {
       await open('analysis')
       const result = await page(`

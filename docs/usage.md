@@ -99,7 +99,7 @@ The displayed accuracy measures a separate test fit that excludes every fifth me
 
 Spending means the same on every page: booked payments, reservations and contracts still due in the period. Internal transfers and savings do not count as spending.
 
-- **Monatsbilanz** lists every booking behind income, contracts, savings and other spending, and shows what was left in the last six periods.
+- **Monatsbilanz** lists every booking behind income, contracts, savings and other spending, and shows what was left in the last six complete periods.
 - **Ausgaben** compares each category with the median of up to six complete periods before it, so a single large purchase does not shift the usual amount. During the current period the comparison uses the usual amount by the same day. Contracts are compared with their previous price. Select a category for its course, subcategories and transactions.
 - **Budgets** set a limit per category and period. Subcategories count towards their main category, and contracts still due are taken off right away. From the fifth day on Piepen extrapolates the other spending and names the day the budget runs out.
 - **Notgroschen** aims at three regular monthly incomes, rounded up to the next 500 €. The monthly income is the median of the salary, pension, child benefit and public benefits in up to six complete periods, so a bonus does not raise the target. The money on all accounts counts unless you select some of them.
