@@ -161,12 +161,11 @@ function bankDetails(link, renewable) {
     'Freigabe bis ' +
     date(link.until.slice(0, 10), { dateStyle: 'medium' }) +
     (link.skipped ? ' · ' + plural(link.skipped, 'Konto', 'Konten') + ' übersprungen' : '') +
-    '</small>' +
-    bankDiagnostics(accounts, time) +
-    '<div class="bankActions">' +
+    '</small><div class="bankActions">' +
     (renewable ? btn('renew-' + link.id, 'Freigabe erneuern', 'link') : '') +
     btn('disconnect-' + link.id, 'Verbindung trennen', 'danger') +
-    '</div>'
+    '</div>' +
+    bankDiagnostics(accounts, time)
   )
 }
 function bankRow({ link, text, tone, symbol, renew }) {

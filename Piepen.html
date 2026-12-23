@@ -4292,7 +4292,6 @@ label .catPick > button {
   line-height: 1.45;
 }
 .bankSchedule > div {
-  padding-bottom: 14px;
   overflow-wrap: anywhere;
 }
 .bankSchedule > div small {
@@ -4314,7 +4313,7 @@ label .catPick > button {
   margin-top: 8px;
 }
 .bankDiagnostics {
-  margin: 8px 0;
+  border-top: 1px solid var(--border);
 }
 .bankDiagnostics summary {
   color: var(--accent);
@@ -4332,7 +4331,7 @@ label .catPick > button {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 24px;
-  margin-top: 10px;
+  padding: 10px 0;
 }
 .bankActions button {
   height: 40px;
@@ -11749,7 +11748,7 @@ function bankDetails(link, renewable) {
     const imported = account(a.id);
     return '<div class="bankAccountStatus"><b>' + esc(accountName(a)) + "</b><small>" + dataStand(imported, time) + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + (a.retryStages?.length ? " · " + a.retryStages.map((stage) => stages[stage]).join(" und ") : "") + "</small>" : "") + (!imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>";
   };
-  return accounts.map(status).join("") + "<small>" + (accounts.length && link.nextSync ? "Nächster Abruf · " + time(link.nextSync) + "<br>" : "") + "Freigabe bis " + date(link.until.slice(0, 10), { dateStyle: "medium" }) + (link.skipped ? " · " + plural(link.skipped, "Konto", "Konten") + " übersprungen" : "") + "</small>" + bankDiagnostics(accounts, time) + '<div class="bankActions">' + (renewable ? btn("renew-" + link.id, "Freigabe erneuern", "link") : "") + btn("disconnect-" + link.id, "Verbindung trennen", "danger") + "</div>";
+  return accounts.map(status).join("") + "<small>" + (accounts.length && link.nextSync ? "Nächster Abruf · " + time(link.nextSync) + "<br>" : "") + "Freigabe bis " + date(link.until.slice(0, 10), { dateStyle: "medium" }) + (link.skipped ? " · " + plural(link.skipped, "Konto", "Konten") + " übersprungen" : "") + '</small><div class="bankActions">' + (renewable ? btn("renew-" + link.id, "Freigabe erneuern", "link") : "") + btn("disconnect-" + link.id, "Verbindung trennen", "danger") + "</div>" + bankDiagnostics(accounts, time);
 }
 function bankRow({ link, text, tone, symbol, renew }) {
   return '<div class="bankRow"><details class="bankSchedule"' + foldState("bank-" + link.id) + "><summary>" + bankBadge(link) + '<span class="bankName"><b>' + esc(link.name) + '</b><small class="' + tone + '">' + (symbol ? icon(symbol) : "") + "<span>" + text + "</span></small></span>" + icon("down") + "</summary><div>" + bankDetails(link, !renew) + "</div></details>" + (renew ? btn("renew-" + link.id, "Erneuern") : "") + "</div>";

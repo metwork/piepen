@@ -3666,8 +3666,8 @@ test(
         )
         assert.match(
           await page("return document.querySelector('.bankSchedule').innerText"),
-          /Zweitkonto[^]*Nächster Abruf · .*\nFreigabe bis .*\s+Diagnoseprotokoll[^]*Freigabe erneuern\s+Verbindung trennen$/,
-          'the log stands right above the actions',
+          /Zweitkonto[^]*Nächster Abruf · .*\nFreigabe bis .*\s+Freigabe erneuern\s+Verbindung trennen\s+Diagnoseprotokoll[^]*PSU_HEADER_INVALID$/,
+          'the log comes last',
         )
         assert.equal(
           await page(
