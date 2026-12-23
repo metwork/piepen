@@ -4014,6 +4014,36 @@ test(
         assert.equal(new Set(badges.map(([, color]) => color)).size, 3)
       }
     })
+    // The browser draws an open list with the colors of its options. If one of them has no background,
+    // some browsers put it on white, whatever the theme.
+    await bookingTest('the open list of a choice is readable in both themes', async () => {
+      const lists = () =>
+        page(`
+          const { dataset } = document.documentElement
+          const { theme } = dataset
+          const brightness = (color) => {
+            const [r, g, b] = color.match(/[\\d.]+/g).map((part) => (part / 255) ** 2.2)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+          }
+          const contrast = ({ color, backgroundColor }) => {
+            if (backgroundColor.startsWith('rgba')) return 0
+            const [low, high] = [color, backgroundColor].map(brightness).sort((a, b) => a - b)
+            return high / low
+          }
+          const values = ['light', 'dark'].flatMap((mode) => {
+            dataset.theme = mode
+            return [...document.querySelectorAll('dialog option')].map((el) => contrast(getComputedStyle(el)))
+          })
+          dataset.theme = theme
+          return [values.length, Math.min(...values)]`)
+      const settings = "const { settings } = await import('/ui/settings.mjs'); settings()"
+      for (const window of ['openRent()', settings]) {
+        await page(withContracts + window)
+        const [count, contrast] = await lists()
+        assert.ok(count >= 10, window + ' has ' + count + ' options')
+        assert.ok(contrast >= 4.5, window + ' has a contrast of ' + contrast)
+      }
+    })
     await t.test('markup in bank and user text is shown as text everywhere', async () => {
       await open('overview')
       // Bank names, purposes, notes, account and category names are all foreign text.

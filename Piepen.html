@@ -256,6 +256,11 @@ select {
   font-weight: 500;
   width: 100%;
 }
+/* Some choices are transparent. Up to version 156 Chrome opens their list in white, which hides the
+   light text of the dark theme. */
+option {
+  background: var(--card);
+}
 .pick svg {
   pointer-events: none;
   position: absolute;
