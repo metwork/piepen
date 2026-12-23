@@ -179,12 +179,13 @@ async function browser(t) {
     await settle()
   }
   const click = async (selector) => {
+    // The page may be drawn anew during the wait, so the element is looked up again.
     const box = await page(
-      'const el = document.querySelector(' +
+      'const find = () => document.querySelector(' +
         JSON.stringify(selector) +
         ');' +
-        'if (!el) return null; el.scrollIntoView({ block: "nearest" });' +
-        'await new Promise((r) => setTimeout(r, 200)); const b = el.getBoundingClientRect();' +
+        'if (!find()) return null; find().scrollIntoView({ block: "nearest" });' +
+        'await new Promise((r) => setTimeout(r, 200)); const b = find().getBoundingClientRect();' +
         'return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]',
     )
     assert.ok(box, 'Element not found: ' + selector)
