@@ -148,6 +148,11 @@ async function browser(t) {
   const resize = (width = 1000, height = 900) =>
     send('browsingContext.setViewport', { context, viewport: { width, height } })
   await resize()
+  // The app checks the server every 15 seconds, which could happen between any two steps of a
+  // test. Tests that need a check start it themselves.
+  await send('script.addPreloadScript', {
+    functionDeclaration: '() => { window.setInterval = () => 0 }',
+  })
 
   // Runs an async function body in the page and returns its JSON result.
   const page = async (body) => {
