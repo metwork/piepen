@@ -35,6 +35,7 @@ import { labelText, paint, shopBadge, shopLine, shopTitle } from './categories.m
 import { periods } from './contracts.mjs'
 import {
   $,
+  backLink,
   btn,
   date,
   dialog,
@@ -833,7 +834,7 @@ export function edit(i, back, memo) {
   // First what can be changed, then what the bank says.
   modal(
     'Buchung',
-    (back ? btn('bookingBack', icon('back') + back.label, 'link settingsBack') : '') +
+    (back ? backLink('bookingBack', back.label) : '') +
       bookingHeader(r) +
       '<div class="txBox">' +
       categoryRow(r, proposal) +

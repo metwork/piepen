@@ -13,8 +13,9 @@ import {
 import { $, backToSettings, btn, date, esc, field, icon, modal, notice, pick } from './dom.mjs'
 import { excludedAccounts } from './excluded-accounts.mjs'
 import { fold, foldState, plural } from './figures.mjs'
+import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
 import { account, app } from './state.mjs'
-import { api, follow, loadBank, report } from './sync.mjs'
+import { api, follow, inTurn, loadBank, report } from './sync.mjs'
 
 export function syncAction() {
   if (!app.bankReady) return ''
@@ -228,61 +229,103 @@ export function bankSection() {
   )
 }
 
+// What the server fetches on its own, and what it fetches when the app is opened.
+function automaticFetches() {
+  return group(
+    'Automatisch',
+    factLine({ title: 'Alle acht Stunden', hint: 'Im Hintergrund, auch bei geschlossener App' }),
+    switchLine(
+      'openingRefresh',
+      { title: 'Auch beim Öffnen der App', hint: 'Höchstens alle zwei Stunden' },
+      app.openingRefresh,
+    ),
+    '<p>Beim Öffnen gehen deine IP-Adresse und Angaben zum Browser an Enable Banking und die Bank, wie beim Abruf von Hand.</p>',
+    app.attended
+      ? ''
+      : '<p>Im Moment erkennt Piepen keine öffentliche IP-Adresse. Deshalb wird beim Öffnen nichts abgerufen, und Abrufe von Hand zählen zu den wenigen, die Banken im Hintergrund erlauben.</p>',
+  )
+}
+function olderBookings(accounts) {
+  const title = 'Ältere Buchungen nachladen'
+  if (!accounts.length)
+    return group(
+      title,
+      pageLine('goto-accounts', { title: 'Zu den Konten', hint: 'Verbinde dort zuerst eine Bank' }),
+    )
+  const names = accounts.map((a) => [a.id, app.demo ? a.name : accountName(a)])
+  return group(
+    title,
+    choiceLine('historyAccount', { title: 'Konto' }, Object.fromEntries(names), accounts[0].id),
+    choiceLine(
+      'backfillRange',
+      { title: 'Zeitraum' },
+      { max: 'So weit wie möglich', ...historyRanges },
+      'max',
+    ),
+    factLine({ title: 'Bisher gespeichert' }, '<b class="prefValue" id="oldest"></b>'),
+    '<p class="more" id="reach"></p>',
+    '<div class="prefDo">' + btn('backfill', 'Nachladen') + '</div>',
+    '<p class="more" id="historyResult" aria-live="polite"></p>',
+  )
+}
+
 export function bankSettings() {
   const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !isExcluded(a))
-  const names = Object.fromEntries(linked.map((a) => [a.id, app.demo ? a.name : accountName(a)]))
-  const select = pick('historyRange', historyRanges, app.historyRange)
-  const info =
-    'Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.'
-  const reload = linked.length
-    ? '<label>Konto zum Nachladen' +
-      pick('historyAccount', names, linked[0].id) +
-      '</label>' +
-      '<label>Zeitraum zum Nachladen' +
-      pick('backfillRange', { max: 'So weit wie möglich', ...historyRanges }, 'max') +
-      '</label>' +
-      '<p id="oldest"></p><p id="reach"></p><p>Einmaliger Abruf für dieses Konto. Bei „So weit wie möglich“ sucht Enable Banking den längsten Zeitraum, den die Bank anbietet. Der gespeicherte Standard bleibt unverändert.</p>' +
-      btn('backfill', 'Historische Buchungen nachladen') +
-      '<p id="historyResult" aria-live="polite"></p>'
-    : '<p>' +
-      (app.bankReady
-        ? 'Verbinde zuerst eine Bank unter Konten.'
-        : 'Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.') +
-      '</p>'
-  const opening = app.bankReady
-    ? '<label class="check"><input type="checkbox" id="openingRefresh"' +
-      (app.openingRefresh ? ' checked' : '') +
-      '>Beim Öffnen der App aktualisieren</label><p id="openingInfo" aria-live="polite"></p><p>Piepen ruft dann Banken ab, deren letzter Abruf mehr als zwei Stunden zurückliegt. Dabei gehen deine IP-Adresse und Angaben zu deinem Browser an Enable Banking und die Bank, wie beim Synchronisieren von Hand. So zählt der Abruf nicht zu den wenigen, die Banken im Hintergrund erlauben.</p>' +
-      (app.attended
-        ? ''
-        : '<p>Im Moment erkennt Piepen keine öffentliche IP-Adresse. Deshalb wird beim Öffnen nichts abgerufen, und Abrufe von Hand zählen zum Limit.</p>') +
-      '<p>Unabhängig davon ruft der Server die Banken alle acht Stunden ab.</p><hr>'
-    : ''
+  const back = Object.entries(historyRanges).map(([id, name]) => [id, name + ' zurück'])
+  const missing = app.managed
+    ? 'Für den Abruf muss Enable Banking auf dem Server eingerichtet sein.'
+    : 'Den Bankabruf gibt es nur im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.'
   modal(
     'Bankabruf',
     backToSettings() +
-      opening +
-      '<label>Zeitraum beim ersten Abruf' +
-      select +
-      '</label><p>' +
-      info +
-      '</p>' +
+      (app.bankReady ? automaticFetches() : '') +
       (app.managed
-        ? btn('saveRange', 'Als Standard speichern', 'primary') +
-          '<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · ' +
-          historyRanges[app.historyRange] +
-          '</p>'
-        : '<p>Speichern ist nur im Serverbetrieb verfügbar.</p>') +
-      '<hr>' +
-      reload +
-      btn('goto-accounts', 'Zu den Konten', 'link'),
+        ? group(
+            'Neue Konten',
+            choiceLine(
+              'historyRange',
+              { title: 'Erster Abruf', hint: 'Soweit die Bank es erlaubt' },
+              Object.fromEntries(back),
+              app.historyRange,
+            ),
+          )
+        : '') +
+      (app.bankReady ? olderBookings(linked) : '<p>' + missing + '</p>'),
   )
   const form = $('dialog form')
-  const range = form.elements.historyRange
+  const error = form.querySelector('[role=alert]')
+  // Messages stand below what was used, so on a phone they may lie outside the window.
+  const tell = (el, message) => {
+    el.textContent = message
+    el.scrollIntoView({ block: 'nearest' })
+  }
+  // Both are saved as soon as they are changed. If that fails, they show again what is set.
+  for (const [id, path, name] of [
+    ['openingRefresh', 'opening-refresh', 'enabled'],
+    ['historyRange', 'history-range', 'range'],
+  ]) {
+    const control = form.elements[id]
+    if (!control) continue
+    const part = control.type === 'checkbox' ? 'checked' : 'value'
+    control.onchange = () => {
+      const chosen = control[part]
+      error.textContent = ''
+      inTurn(async () => {
+        try {
+          await api(path, { [name]: chosen })
+          app[id] = chosen
+          notice('Gespeichert')
+        } catch (e) {
+          control[part] = app[id]
+          tell(error, 'Nicht gespeichert. ' + e.message)
+        }
+      })
+    }
+  }
   const accountSelect = form.elements.historyAccount
+  if (!accountSelect) return
   const backfillRange = form.elements.backfillRange
   const hint = form.querySelector('#historyResult')
-  const error = form.querySelector('[role=alert]')
   async function run(work) {
     error.textContent = ''
     const controls = form.querySelectorAll('button:not([data-act=close]),select')
@@ -290,38 +333,12 @@ export function bankSettings() {
     try {
       await work()
     } catch (e) {
-      if (hint) hint.textContent = ''
-      error.textContent = e.message
+      hint.textContent = ''
+      tell(error, e.message)
     } finally {
       controls.forEach((el) => (el.disabled = false))
     }
   }
-  if (app.managed)
-    form.querySelector('[data-act=saveRange]').onclick = () =>
-      run(async () => {
-        await api('history-range', { range: range.value })
-        if (!app.token) return
-        app.historyRange = range.value
-        form.querySelector('#rangeInfo').textContent =
-          'Gespeichert · Erstabruf neuer Konten · ' + historyRanges[app.historyRange]
-      })
-  const refresh = form.querySelector('#openingRefresh')
-  if (refresh)
-    refresh.onchange = async () => {
-      const enabled = refresh.checked
-      const info = form.querySelector('#openingInfo')
-      refresh.disabled = true
-      try {
-        await api('opening-refresh', { enabled })
-        app.openingRefresh = enabled
-        info.textContent = 'Gespeichert'
-      } catch (e) {
-        refresh.checked = !enabled
-        info.textContent = 'Nicht gespeichert. ' + e.message
-      }
-      refresh.disabled = false
-    }
-  if (!accountSelect) return
   const medium = (d) => date(d, { dateStyle: 'medium' })
   // What the last one-time import showed about the bank's limit. The earliest stored
   // booking matters: a bank may give a long history right after the authorization and
@@ -367,9 +384,7 @@ export function bankSettings() {
       ?.history
   function showEarliest() {
     const oldest = storedFrom()
-    form.querySelector('#oldest').textContent = oldest
-      ? 'Älteste gespeicherte Buchung: ' + medium(oldest)
-      : 'Noch keine Buchungen gespeichert.'
+    form.querySelector('#oldest').textContent = oldest ? 'ab ' + medium(oldest) : 'noch nichts'
     form.querySelector('#reach').textContent = bankReach(reachOf(), oldest)
     hint.textContent = ''
   }
@@ -380,19 +395,21 @@ export function bankSettings() {
   }
   form.querySelector('[data-act=backfill]').onclick = () =>
     run(async () => {
-      hint.textContent = 'Historische Buchungen werden abgerufen …'
+      tell(hint, 'Ältere Buchungen werden abgerufen …')
       const result = await loadBank('backfill', {
         id: accountSelect.value,
         range: backfillRange.value,
       })
       if (!result || !app.token) return
       showEarliest()
-      hint.textContent =
+      tell(
+        hint,
         result.added === 0
           ? 'Keine neuen Buchungen geliefert.'
           : result.added === 1
             ? 'Eine neue Buchung übernommen.'
-            : result.added + ' neue Buchungen übernommen.'
+            : result.added + ' neue Buchungen übernommen.',
+      )
     })
 }
 

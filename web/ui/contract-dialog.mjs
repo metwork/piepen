@@ -21,6 +21,7 @@ import { labelText, shopBadge, shopTitle } from './categories.mjs'
 import { categoryField, setAutomatic } from './category-picker.mjs'
 import { periods } from './contracts.mjs'
 import {
+  backLink,
   boxAction,
   btn,
   date,
@@ -83,7 +84,7 @@ function removeContract(c, form) {
   const top = dialog.scrollTop
   modal(
     'Vertrag ' + verb + '?',
-    btn('contractBack', icon('back') + 'Zurück zum Vertrag', 'link settingsBack') +
+    backLink('contractBack', 'Zurück zum Vertrag') +
       '<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>',
     () => remove(c),
     verb[0].toUpperCase() + verb.slice(1),

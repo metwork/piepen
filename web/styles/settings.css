@@ -52,28 +52,250 @@
     color: var(--text);
   }
 }
-/* Settings */
+/* Settings: boxes with one line for each setting. The left side says what it is about and what it
+   does, the right side what is set. */
+.settingsBack {
+  justify-self: start;
+}
+.prefs {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.prefGroup {
+  min-width: 0;
+}
+.prefGroup h3 {
+  margin: 0 0 7px 2px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--dim);
+}
+.prefGroup > div,
+.catFamilies {
+  --inset: 14px;
+  --gap: 12px;
+  border-radius: 15px;
+  background: var(--soft);
+}
+/* Between the lines a rule that ends before the edge of the box. The lines themselves reach the
+   edge, so all of it can be tapped. */
+.prefGroup > div > *,
+.catFamily {
+  position: relative;
+}
+.prefGroup > div > * + *::before,
+.catFamily:not([hidden]) ~ .catFamily::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--inset) auto;
+  border-top: 1px solid var(--line);
+}
+.prefGroup .prefRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--gap);
+  width: 100%;
+  height: auto;
+  min-height: 47px;
+  padding: 8px var(--inset);
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+}
+.prefRow > svg {
+  flex: none;
+  color: var(--icon);
+}
+.prefRow > span {
+  flex: 1;
+  min-width: 0;
+}
+.prefRow small {
+  display: block;
+  margin-top: 1px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
 .prefValue {
+  flex: none;
   color: var(--dim);
   font-size: 14px;
   font-weight: 400;
 }
-.prefs .prefPick {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  padding-block: 6px;
-  font-weight: 600;
+.prefValue:empty {
+  display: none;
 }
-.prefPick .pick {
+.prefBadge {
   flex: none;
-  max-width: 60%;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: var(--fill);
+  color: white;
+  font-size: 13px;
+  font-weight: 650;
 }
-.prefPick select {
+.prefRow > svg:last-child {
+  width: 15px;
+  margin-left: -5px;
+  color: var(--dim);
+}
+/* A choice takes the rest of its line. Its value ends where all others end, in front of the arrow. */
+.prefRow > span:has(+ .pick) {
+  flex: 0 1 auto;
+}
+.prefRow > .pick {
+  flex: 1 0 auto;
+  align-self: stretch;
+  max-width: 70%;
+  margin: -8px 0 -8px auto;
+}
+.prefRow select {
+  padding: 0 calc(var(--gap) + 10px) 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 15px;
   font-weight: 400;
+  text-align-last: right;
+  text-overflow: ellipsis;
+}
+.prefRow > .pick > svg {
+  right: 0;
+  color: var(--dim);
+}
+.prefRow:focus-visible,
+.prefRow select:focus-visible {
+  outline-offset: -3px;
+}
+.prefGroup p {
+  padding: 9px var(--inset) 11px;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+/* Belongs to the line above. */
+.prefGroup .more {
+  padding-top: 0;
+}
+.prefGroup .more::before,
+.prefGroup .more:empty {
+  display: none;
+}
+.prefDo {
+  padding: 11px var(--inset);
+}
+.prefDo button {
+  width: 100%;
+  border: 0;
+  background: var(--raised);
 }
 .prefs .sessionAction {
   height: 44px;
+  padding: 0 8px;
+  border: none;
+  color: var(--danger);
+}
+/* Categories: a search, and one block for each main category with its subcategories below. The
+   search may shrink, otherwise it would be wider than a small phone. */
+.catTools {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.catTools input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+.catTools button {
+  flex: none;
+  height: auto;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  gap: 6px;
+}
+.catFamilies [hidden] {
+  display: none;
+}
+.catFamily button {
+  height: auto;
+  border: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.catFamily > button {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px var(--inset);
+  border-radius: 15px;
+  background: none;
+  font-size: 15px;
+  font-weight: 650;
+}
+.catFamily > button .catdot {
+  margin: 0;
+}
+.catFamily > button svg {
+  flex: none;
+  width: 15px;
+  margin-left: auto;
+  color: var(--dim);
+}
+.catFamily > button:focus-visible {
+  outline-offset: -3px;
+}
+.catFamily > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 0 var(--inset) 13px calc(var(--inset) + 20px);
+}
+.catFamily > div button {
+  gap: 0;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: var(--raised);
+  font-weight: 400;
+}
+@media (max-width: 920px) {
+  .catFamily > div button {
+    min-height: 37px;
+  }
+  /* Higher than its text, so it is easy to tap. */
+  form:not(:has(.txSummary)) > .settingsBack {
+    margin-block: -9px;
+  }
+}
+@media (max-width: 760px) {
+  /* Smaller text makes the iPhone zoom in. */
+  .prefRow select {
+    font-size: 16px;
+  }
+}
+@media (max-width: 500px) {
+  dialog:has(.prefs, .settingsBack):not(:has(.txSummary)) {
+    padding: 14px 16px;
+  }
+  .prefs {
+    gap: 14px;
+  }
+  .prefGroup > div,
+  .catFamilies {
+    --inset: 12px;
+    --gap: 9px;
+  }
 }
 .prefPart {
   display: grid;

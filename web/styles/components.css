@@ -408,17 +408,6 @@ header img {
     font-size: 24px;
   }
 }
-.labelbtn {
-  width: 100%;
-  height: auto;
-  min-height: 42px;
-  text-align: left;
-  justify-content: flex-start;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  margin: 3px 0;
-}
-.labelbtn i,
 .catdot {
   display: inline-block;
   width: 10px;

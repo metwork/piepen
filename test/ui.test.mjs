@@ -1531,12 +1531,12 @@ test(
           const { settings } = await import('/ui/settings.mjs')
           const open = () => {
             settings()
-            const line = [...q('dialog').querySelectorAll('button')].map((el) => el.innerText).join()
+            const count = +q('.prefBadge').innerText
             q('dialog').close()
             app.reviewOnly = true
             const list = listed()
             app.reviewOnly = false
-            return [+line.match(/(\\d+) zu prüfen/)[1], list]
+            return [count, list]
           }
           addPerson()
           const before = open()
@@ -3075,6 +3075,572 @@ test(
       )
     })
 
+    // Goes from window to window through their buttons and returns the title of each. None of them
+    // may be wider than the screen.
+    const walk = (...acts) =>
+      page(`
+        const titles = []
+        for (const act of ${JSON.stringify(acts)}) {
+          const form = document.querySelector('dialog form')
+          form.querySelector('[data-act="' + act + '"]').click()
+          for (let i = 0; i < 100 && document.querySelector('dialog form') === form; i++)
+            await new Promise((done) => setTimeout(done, 20))
+          const { scrollWidth, clientWidth } = document.querySelector('dialog')
+          titles.push(
+            document.querySelector('dialog h2').innerText + (scrollWidth > clientWidth ? ' is too wide' : ''),
+          )
+        }
+        return titles`)
+    // One entry per line of the settings: "title / hint → what is set".
+    const settingLines = () =>
+      page(`
+        const set = (row) => {
+          const control = row.querySelector('select, input')
+          if (!control) return row.querySelector('b')?.innerText
+          return control.selectedOptions?.[0].text ?? (control.checked ? 'an' : 'aus')
+        }
+        return [...document.querySelectorAll('dialog .prefRow')].map((row) =>
+          [row.querySelector('span').innerText.replace('\\n', ' / '), set(row)].filter(Boolean).join(' → '),
+        )`)
+    // Each main category with its subcategories, as far as they are visible.
+    const families = () =>
+      page(`
+        return [...document.querySelectorAll('.catFamily')]
+          .map((family) =>
+            [...family.querySelectorAll('button')]
+              .filter((el) => el.checkVisibility())
+              .map((el) => el.innerText.trim()),
+          )
+          .filter((names) => names.length)`)
+    const fill = (event) => (selector, value) =>
+      page(
+        'const el = document.querySelector(' +
+          JSON.stringify(selector) +
+          '); el.value = ' +
+          JSON.stringify(value) +
+          '; el.dispatchEvent(new Event("' +
+          event +
+          '", { bubbles: true }))',
+      )
+    const typed = fill('input')
+    const chosen = fill('change')
+
+    await bankTest('the settings show what is set', async () => {
+      await open('transactions')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          app.data.rows.unshift({
+            account: 'bank0', date: app.today, name: 'Testladen', note: '', amount: -1000,
+          })
+          Object.assign(app, { openingRefresh: true, attended: true })
+          connect()
+          window.server.answers.devices = () => ({ devices: [{ current: true }, {}] })`,
+      )
+      const accounts = await page("return (await import('/ui/state.mjs')).app.data.accounts.length")
+      await click('[data-act=settings]')
+      await until('dialog [data-act=access] b', /^2 angemeldet$/)
+      const count = await text('.prefBadge')
+      assert.match(count, /^[1-9]\d*$/)
+      assert.deepEqual(await settingLines(), [
+        'Farbschema → Wie das Gerät',
+        'Verfügbar bis / Für Übersicht & Analysen → zum Gehalt',
+        'Noch zu prüfen / Buchungen ohne sichere Kategorie → ' + count,
+        'Kategorien',
+        'Händler',
+        'Automatische Zuordnung / Lernt aus deinen Korrekturen → An',
+        'Kontoinhaber / So erkennt Piepen eigene Umbuchungen',
+        'Bankhinweise zeigen / Meldungen ohne Betrag → aus',
+        'Konten → ' + accounts,
+        'Bankabruf → Auch beim Öffnen',
+        'Anmeldung & Geräte → 2 angemeldet',
+        'Benachrichtigungen → Aus',
+        'Daten & Backup',
+      ])
+      // All values end at the same edge, on a phone as well.
+      const edges = () =>
+        page(`
+          const ends = [...document.querySelectorAll('dialog .prefRow :is(b:not(:empty), select)')].map(
+            (el) => el.getBoundingClientRect().right - (parseFloat(getComputedStyle(el).paddingRight) || 0) * el.matches('select'),
+          )
+          return [...new Set(ends.map(Math.round))].length`)
+      assert.equal(await edges(), 1)
+      try {
+        await resize(390, 720)
+        assert.equal(await edges(), 1)
+      } finally {
+        await resize()
+      }
+
+      // The bookings to review are one step away.
+      await click('dialog [data-act=reviewModel]')
+      assert.equal(await visible('dialog'), false)
+      assert.match(await text('.expenseFilter'), new RegExp('^Zu prüfen · ' + count + '\\b'))
+
+      // What cannot be done does not show, and what was changed does.
+      await page(
+        withBookings +
+          "app.data.mlEnabled = app.openingRefresh = false; app.data.availableUntil = 'month'; render()",
+      )
+      await click('[data-act=settings]')
+      const lines = await settingLines()
+      assert.deepEqual(
+        lines.filter((line) => /^(Verfügbar|Noch|Automatische|Bankabruf)/.test(line)),
+        [
+          'Verfügbar bis / Für Übersicht & Analysen → Monatsende',
+          'Automatische Zuordnung / Lernt aus deinen Korrekturen → Aus',
+          'Bankabruf → Alle 8 Stunden',
+        ],
+      )
+      // Without a public address nothing is fetched when the app is opened.
+      await page(
+        "Object.assign((await import('/ui/state.mjs')).app, { openingRefresh: true, attended: false }); (await import('/ui/settings.mjs')).settings()",
+      )
+      assert.ok((await settingLines()).includes('Bankabruf → Alle 8 Stunden'))
+      // Without a server there is nothing to sign out of.
+      await page(
+        "Object.assign((await import('/ui/state.mjs')).app, { managed: false, bankReady: false }); (await import('/ui/settings.mjs')).settings()",
+      )
+      assert.deepEqual((await settingLines()).slice(-3), [
+        'Konten → ' + accounts,
+        'Bankabruf',
+        'Daten & Backup',
+      ])
+      assert.equal(await visible('dialog [data-act=lock]'), false)
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('a choice in the settings is saved and leaves the window as it is', async () => {
+      await open('transactions')
+      await page(withBanks + "bank('Nordbank'); connect()" + saves)
+      const state = () =>
+        page(`
+          const dialog = document.querySelector('dialog')
+          const { showNotices = false, availableUntil = 'salary' } = window.server.state
+          return {
+            top: Math.round(dialog.scrollTop),
+            focus: document.activeElement.id,
+            shown: [dialog.querySelector('#bankNotices').checked, dialog.querySelector('#availableUntil').value],
+            saved: [showNotices, availableUntil],
+          }`)
+      try {
+        await resize(390, 500)
+        await click('[data-act=settings]')
+        await page("document.querySelector('#bankNotices').scrollIntoView({ block: 'nearest' })")
+        const { top } = await state()
+        assert.ok(top > 50, 'the window is scrolled')
+        await click('#bankNotices')
+        await until('dialog .settingsFeedback', /^Bankhinweise werden angezeigt · Synchronisiert$/)
+        assert.deepEqual(await state(), {
+          top,
+          focus: 'bankNotices',
+          shown: [true, 'salary'],
+          saved: [true, 'salary'],
+        })
+
+        // The second change comes while the first one is still being saved.
+        await page(`
+          const change = (id, part, value) => {
+            const el = document.querySelector(id)
+            el[part] = value
+            el.dispatchEvent(new Event('change', { bubbles: true }))
+          }
+          change('#availableUntil', 'value', 'month')
+          change('#bankNotices', 'checked', false)`)
+        await until('dialog .settingsFeedback', /^Bankhinweise ausgeblendet · Synchronisiert$/)
+        const both = { top, focus: 'bankNotices', shown: [false, 'month'], saved: [false, 'month'] }
+        assert.deepEqual(await state(), both)
+
+        // If saving fails, the window shows what is really set and stays where it was.
+        await page(`
+          window.server.answers.save = () => ({ status: 500, error: 'Im Moment nicht.' })
+          document.querySelector('dialog').scrollTop -= 20`)
+        await chosen('#availableUntil', 'salary')
+        await until('dialog .settingsFeedback', /^Speichern nicht bestätigt/)
+        assert.deepEqual(await state(), { ...both, top: top - 20, focus: '' })
+
+        // The color scheme belongs to the device, so the server is not asked.
+        await chosen('#theme', 'dark')
+        assert.deepEqual(
+          await page(
+            "return [localStorage['piepen-theme'], document.documentElement.dataset.theme]",
+          ),
+          ['dark', 'dark'],
+        )
+        assert.equal(await visible('dialog'), true)
+      } finally {
+        await page("(await import('/ui/preferences.mjs')).setTheme('auto')")
+        await resize()
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('every page of the settings leads back step by step', async () => {
+      await open('transactions')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          connect()
+          Object.assign(app, { saved: example(), version: 0 })
+          window.server.version = 0
+          window.server.answers.devices = () => ({
+            devices: [{ id: 'one', device: 'Testgerät', current: true, seen: iso(-1), until: iso(24) }],
+          })
+          window.server.answers['totp-setup'] = () => ({ secret: 'ABCDEFGH', uri: 'otpauth://totp/Test', qr: '' })` +
+          saves,
+      )
+      try {
+        await resize(320, 500)
+        await click('[data-act=settings]')
+        for (const [act, title] of Object.entries({
+          prefCategories: 'Kategorien',
+          manageShops: 'Händler verwalten',
+          modelPrefs: 'Automatische Zuordnung',
+          ownerSettings: 'Kontoinhaber',
+          bankSettings: 'Bankabruf',
+          notifications: 'Benachrichtigungen',
+        }))
+          assert.deepEqual(await walk(act, 'settings'), [title, 'Einstellungen'])
+        const access = 'Anmeldung & Geräte'
+        assert.deepEqual(
+          await walk(
+            'access',
+            'setPassword',
+            'access',
+            'totpSetup',
+            'access',
+            'device-0',
+            'access',
+          ),
+          [
+            access,
+            'Passwort ändern',
+            access,
+            'Andere App einrichten',
+            access,
+            'Gerät abmelden?',
+            access,
+          ],
+        )
+        // The second step of the app leads back as well.
+        await walk('totpSetup')
+        await page(
+          "document.querySelector('[name=password]').value = 'Test'; document.querySelector('dialog form').requestSubmit()",
+        )
+        await until('.totpSecret', /^ABCD EFGH$/)
+        assert.deepEqual(await walk('access', 'settings'), [access, 'Einstellungen'])
+
+        // The settings are found again at the place where they were left.
+        const place = () => page("return Math.round(document.querySelector('dialog').scrollTop)")
+        await page("document.querySelector('dialog').scrollTop = 200")
+        const data = 'Daten & Backup'
+        assert.deepEqual(await walk('dataPrefs', 'migrate', 'dataPrefs', 'settings'), [
+          data,
+          'Lokale Daten übernehmen?',
+          data,
+          'Einstellungen',
+        ])
+        assert.equal(await place(), 200)
+        await page("(await import('/ui/state.mjs')).app.managed = false")
+        assert.deepEqual(await walk('dataPrefs', 'reset', 'dataPrefs', 'settings'), [
+          data,
+          'Alle eigenen Daten löschen?',
+          data,
+          'Einstellungen',
+        ])
+        await page("(await import('/ui/state.mjs')).app.managed = true")
+
+        // Saving leads back as well.
+        await walk('ownerSettings')
+        await click('dialog [name=names]')
+        await keys('Alex Beispiel, Jonas Muster,')
+        await click(saving)
+        await until('dialog .settingsFeedback', /^Kontoinhaber gespeichert · Synchronisiert$/)
+        assert.deepEqual([await text('dialog h2'), await place()], ['Einstellungen', 200])
+        assert.deepEqual(await page('return window.server.state.ownerNames'), [
+          'Alex Beispiel',
+          'Jonas Muster',
+        ])
+        await walk('modelPrefs')
+        await click('#enableModel')
+        await until('dialog .modelStats', /^Status\s+Deaktiviert$/)
+        assert.equal(await page('return window.server.state.mlEnabled'), false)
+
+        // Opened anew they start at the top.
+        await page("document.querySelector('dialog').close()")
+        await click('[data-act=settings]')
+        assert.equal(await place(), 0)
+      } finally {
+        await page("delete (await import('/ui/state.mjs')).app.saved")
+        await resize()
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('changes of the bank sync are saved at once', async () => {
+      await open('accounts')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          bank('Musterbank')
+          Object.assign(app, { openingRefresh: true, attended: true, historyRange: '1y' })
+          connect()
+          window.asked = []
+          for (const path of ['opening-refresh', 'history-range'])
+            window.server.answers[path] = (args) => {
+              window.asked.push(args)
+              return window.refused ? { status: 500, error: 'Im Moment nicht.' } : { ok: true }
+            }`,
+      )
+      try {
+        await click('[data-act=settings]')
+        assert.deepEqual(await walk('bankSettings'), ['Bankabruf'])
+        assert.deepEqual(await settingLines(), [
+          'Alle acht Stunden / Im Hintergrund, auch bei geschlossener App',
+          'Auch beim Öffnen der App / Höchstens alle zwei Stunden → an',
+          'Erster Abruf / Soweit die Bank es erlaubt → 1 Jahr zurück',
+          'Konto → Konto Nordbank',
+          'Zeitraum → So weit wie möglich',
+          'Bisher gespeichert → noch nichts',
+        ])
+        await click('#openingRefresh')
+        await until('dialog .settingsFeedback', /^Gespeichert$/)
+        await chosen('#historyRange', '3y')
+        await until('dialog .settingsFeedback', /^Gespeichert$/)
+        assert.deepEqual(await page('return window.asked'), [{ enabled: false }, { range: '3y' }])
+        assert.deepEqual(await walk('settings'), ['Einstellungen'])
+        assert.ok((await settingLines()).includes('Bankabruf → Alle 8 Stunden'))
+
+        // What was not saved does not stay on screen.
+        await walk('bankSettings')
+        const set = async () =>
+          (await settingLines()).slice(1, 3).map((line) => line.split(' → ')[1])
+        assert.deepEqual(await set(), ['aus', '3 Jahre zurück'])
+        await page('window.refused = true')
+        await click('#openingRefresh')
+        await until('dialog [role=alert]', /^Nicht gespeichert\. Im Moment nicht\.$/)
+        assert.deepEqual(await set(), ['aus', '3 Jahre zurück'])
+        await chosen('#historyRange', '90d')
+        await page(
+          'while (window.asked.length < 4) await new Promise((done) => setTimeout(done, 20))',
+        )
+        await until('dialog [role=alert]', /^Nicht gespeichert\. Im Moment nicht\.$/)
+        assert.deepEqual(await set(), ['aus', '3 Jahre zurück'])
+        await page('window.refused = false')
+        await chosen('#historyRange', '2y')
+        await until('dialog .settingsFeedback', /^Gespeichert$/)
+        assert.equal(await text('dialog [role=alert]'), '')
+        assert.deepEqual(await set(), ['aus', '2 Jahre zurück'])
+
+        // What loading older bookings has brought is in sight.
+        await resize(390, 500)
+        await page(`
+          window.server.answers.backfill = (args) => {
+            window.asked.push(args)
+            return { added: 2 }
+          }`)
+        await click('dialog [data-act=backfill]')
+        await until('#historyResult', /^2 neue Buchungen übernommen\.$/)
+        assert.deepEqual(await page('return window.asked.at(-1)'), { id: 'bank0', range: 'max' })
+        assert.ok(
+          await page(`
+            const bottom = (selector) => document.querySelector(selector).getBoundingClientRect().bottom
+            return bottom('#historyResult') <= bottom('dialog')`),
+        )
+
+        // Without a bank there is nothing to fetch yet, only the way there.
+        await page(
+          "(await import('/ui/state.mjs')).app.links = []; (await import('/ui/banks.mjs')).bankSettings()",
+        )
+        assert.equal(
+          (await settingLines()).at(-1),
+          'Zu den Konten / Verbinde dort zuerst eine Bank',
+        )
+        assert.equal(await visible('dialog [data-act=backfill]'), false)
+        await click('dialog [data-act=goto-accounts]')
+        assert.equal(await visible('dialog'), false)
+      } finally {
+        await page('delete window.refused')
+        await resize()
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('categories stand below their main category and are found again', async () => {
+      await open('transactions')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          // Up to date, so nothing is migrated.
+          app.data.shopSchema = 5
+          app.data.labels = {
+            Verein: { parent: 'Freizeit', color: '#e3a51e', symbol: '🎭' },
+            // Such as after changes on two devices.
+            Garten: { parent: 'Gibt es nicht', color: '', symbol: '' },
+            Beet: { parent: 'Garten', color: '', symbol: '' },
+            Halle: { parent: 'Verein', color: '', symbol: '' },
+          }
+          connect()` +
+          saves,
+      )
+      const place = () =>
+        page(
+          "return [document.querySelector('#findCategory').value, Math.round(document.querySelector('dialog').scrollTop)]",
+        )
+      const saved = (name) =>
+        page('return window.server.state.labels[' + JSON.stringify(name) + '] ?? null')
+      try {
+        await resize(390, 700)
+        await click('[data-act=settings]')
+        await walk('prefCategories')
+        const all = await families()
+        const known = await page(`
+          const { app } = await import('/ui/state.mjs')
+          const { labelNames, parentOf } = await import('/shared/engine.mjs')
+          return labelNames(app.data).map((name) => [name, parentOf(app.data, name)])`)
+        const shown = all.flatMap(([main, ...names]) => [
+          [main, { Garten: 'Gibt es nicht', Halle: 'Verein' }[main] ?? ''],
+          ...names.map((name) => [name.replace('🎭 ', ''), main]),
+        ])
+        assert.deepEqual(shown.sort(), known.sort(), 'each category once, below its main category')
+        // Only a category with a color of its own has a dot.
+        assert.deepEqual(
+          await page(
+            "return [...document.querySelectorAll('.catFamily > div button:has(i)')].map((el) => el.dataset.cat)",
+          ),
+          ['Verein'],
+        )
+
+        await typed('#findCategory', 'VER')
+        assert.deepEqual(await families(), [
+          ['Freizeit', 'Veranstaltungen', '🎭 Verein'],
+          ['Lifestyle', 'Hosting & Server'],
+          ['Versicherungen'],
+        ])
+        await typed('#findCategory', 'freiz')
+        assert.deepEqual(await families(), [all.find(([main]) => main === 'Freizeit')])
+        await typed('#findCategory', 'xyz')
+        assert.deepEqual([await families(), await visible('#noCategories')], [[], true])
+
+        // Back from a category the search is still there.
+        await typed('#findCategory', 'ver')
+        await click('[data-cat=Verein]')
+        assert.equal(await text('dialog h2'), 'Kategorie bearbeiten')
+        assert.deepEqual(await walk('back'), ['Kategorien'])
+        assert.deepEqual([await place(), (await families()).length], [['ver', 0], 3])
+
+        // Saving leads back to the same place.
+        await typed('#findCategory', '')
+        await page("document.querySelector('dialog').scrollTop = 700")
+        await page("document.querySelector('[data-cat=Sport]').click()")
+        await page("document.querySelector('[name=symbol]').value = '⚽'")
+        await click(saving)
+        await until('dialog .settingsFeedback', /^Kategorie gespeichert · Synchronisiert$/)
+        assert.deepEqual(await place(), ['', 700])
+        assert.equal(await text('[data-cat=Sport]'), '⚽ Sport')
+        assert.equal((await saved('Sport')).symbol, '⚽')
+
+        await click('.catTools button')
+        assert.equal(await text('dialog h2'), 'Neue Kategorie')
+        await click('[name=labelName]')
+        await keys('Testgarten')
+        await click(saving)
+        await until('[data-cat=Testgarten]', /^Testgarten$/)
+        assert.ok(await saved('Testgarten'))
+
+        await click('[data-cat=Verein]')
+        assert.deepEqual(await walk('delLabel', 'back', 'delLabel'), [
+          'Kategorie löschen?',
+          'Kategorie bearbeiten',
+          'Kategorie löschen?',
+        ])
+        await click(saving)
+        await until('dialog .settingsFeedback', /^Kategorie gelöscht · Synchronisiert$/)
+        assert.equal(await text('dialog h2'), 'Kategorien')
+        assert.deepEqual([await text('[data-cat=Verein]'), await saved('Verein')], [null, null])
+      } finally {
+        await resize()
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('merchants are found again where the list was left', async () => {
+      await open('transactions')
+      await page(withBanks + "bank('Nordbank'); connect()" + saves)
+      const place = () =>
+        page(`
+          const [query, mine, list] = ['#shopQuery', '#myShops', '.shopList'].map((x) => document.querySelector(x))
+          return [query.value, mine.checked, Math.round(list.scrollTop)]`)
+      await click('[data-act=settings]')
+      await walk('manageShops')
+      await page("document.querySelector('.shopList').scrollTop = 500")
+      assert.deepEqual(await walk('shopItem-20', 'back'), [
+        'Händler bearbeiten',
+        'Händler verwalten',
+      ])
+      assert.deepEqual(await place(), ['', false, 500])
+
+      assert.deepEqual(await walk('newShop'), ['Neuer Händler'])
+      await click('[name=shopName]')
+      await keys('Testladen')
+      await click('[data-for=shopCat]')
+      await keys('lebensm\uE007')
+      await click(saving)
+      await until('dialog .settingsFeedback', /^Händler gespeichert · Synchronisiert$/)
+      assert.deepEqual(await place(), ['', false, 500])
+
+      // The filter and the search stay as well.
+      await click('#myShops')
+      const own = await text('#shopCount')
+      await walk('shopItem-0', 'back')
+      assert.deepEqual([await place(), await text('#shopCount')], [['', true, 0], own])
+      await click('#myShops')
+      await typed('#shopQuery', 'testlad')
+      assert.deepEqual(await walk('shopItem-0', 'resetShop', 'back', 'resetShop'), [
+        'Händler bearbeiten',
+        'Händler entfernen?',
+        'Händler bearbeiten',
+        'Händler entfernen?',
+      ])
+      await click(saving)
+      await until('dialog .settingsFeedback', /^Händlerregel entfernt · Synchronisiert$/)
+      assert.deepEqual(await place(), ['testlad', false, 0])
+      assert.equal(await text('.shopList'), 'Kein passender Händler.')
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('a window closed while it is saving stays closed', async () => {
+      await open('transactions')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          connect()
+          window.server.answers.save = ({ state }) =>
+            new Promise((answer) => {
+              window.answer = () => {
+                window.server.state = state
+                answer({ version: ++window.server.version })
+              }
+            })`,
+      )
+      await click('[data-act=settings]')
+      await walk('prefCategories')
+      await click('[data-cat=Sport]')
+      await page("document.querySelector('[name=symbol]').value = '⚽'")
+      await click(saving)
+      await click('dialog [data-act=close]')
+      await page('window.answer()')
+      await until('[role=status]', /^Kategorie gespeichert · Synchronisiert$/)
+      assert.equal(await visible('dialog'), false)
+      assert.equal(await page('return window.server.state.labels.Sport.symbol'), '⚽')
+      assert.deepEqual(errors, [])
+    })
+
     await t.test(
       'bank details separate diagnostics and allow excluding only missing accounts',
       async () => {
@@ -3153,17 +3719,15 @@ test(
       )
       // Bank notices are shown through a setting, not a filter of the list.
       await click('[data-act="settings"]')
-      await page(
-        'const el=document.querySelector("#bankNotices");el.value="show";el.dispatchEvent(new Event("change",{bubbles:true}));document.querySelector("dialog").close()',
-      )
+      await click('#bankNotices')
+      await click('dialog [data-act=close]')
       assert.equal(
         await page('return document.querySelector("#results").innerText.includes("Testbank")'),
         true,
       )
       await click('[data-act="settings"]')
-      await page(
-        'const el=document.querySelector("#bankNotices");el.value="";el.dispatchEvent(new Event("change",{bubbles:true}));document.querySelector("dialog").close()',
-      )
+      await click('#bankNotices')
+      await click('dialog [data-act=close]')
       assert.equal(
         await page('return document.querySelector("#results").innerText.includes("Testbank")'),
         false,

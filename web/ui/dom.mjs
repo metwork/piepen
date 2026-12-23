@@ -53,6 +53,7 @@ const paths = {
     'M9 5l1-3h4l1 3 3 1 2-.4 2 3.5-2 2v2l2 2-2 3.5-3-.6-2 1-1 3h-4l-1-3-2-1-3 .6-2-3.5 2-2v-2l-2-2L4 5.6 6 6z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
   down: 'M6 9l6 6 6-6',
   right: 'M5 12h14m-6-6 6 6-6 6',
+  next: 'M9 5l7 7-7 7',
   in: 'M18 6 6 18M6 7v11h11',
   out: 'M6 18 18 6M7 6h11v11',
   close: 'M6 6l12 12M6 18 18 6',
@@ -66,6 +67,8 @@ const paths = {
   bell: 'M6 17V10a6 6 0 0 1 12 0v7l2 2H4zM10 22h4',
   key: 'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M11 11l9 9M16 16l3-3',
   pencil: 'M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z M13.5 7l3.5 3.5',
+  person: 'M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20.5c.6-3.8 3.6-6 7.5-6s6.9 2.2 7.5 6',
+  spark: 'M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 15.5v5M16.5 18h5',
   eyeOff: 'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 3l18 18',
   repeat: 'M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3',
 }
@@ -206,6 +209,6 @@ export function offerSaving(used) {
   used?.closest('.txRow, .txToggle, .contractPayment')?.scrollIntoView({ block: 'nearest' })
 }
 export const options = (list) => Object.fromEntries(list.map((a) => [a.id, a.name]))
-export function backToSettings() {
-  return btn('settings', icon('back') + 'Einstellungen', 'link settingsBack')
-}
+// The link at the top of a window that leads back to the one it was opened from.
+export const backLink = (act, title) => btn(act, icon('back') + title, 'link settingsBack')
+export const backToSettings = () => backLink('settings', 'Einstellungen')

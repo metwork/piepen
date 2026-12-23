@@ -323,7 +323,8 @@ output {
   transform: translate(-54%, -50%);
 }
 output,
-[role='status'] {
+[role='status'],
+.settingsFeedback {
   background: linear-gradient(112deg, #0d3534, #145647);
   color: #fff8e6;
   font-size: 13px;
@@ -336,7 +337,9 @@ output {
   top: -18px;
   pointer-events: none;
 }
-[role='status'] {
+/* A notice stands in the same place, whether a window is open or not. */
+[role='status'],
+.settingsFeedback {
   position: fixed;
   bottom: 90px;
   left: 50%;
@@ -779,17 +782,6 @@ header img {
     font-size: 24px;
   }
 }
-.labelbtn {
-  width: 100%;
-  height: auto;
-  min-height: 42px;
-  text-align: left;
-  justify-content: flex-start;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  margin: 3px 0;
-}
-.labelbtn i,
 .catdot {
   display: inline-block;
   width: 10px;
@@ -1150,7 +1142,7 @@ dialog .acct span {
   dialog[open] form {
     animation: piepen-fade 0.15s ease-out;
   }
-  [role='status']:not([hidden]) {
+  :is([role='status'], .settingsFeedback):not([hidden]) {
     animation: piepen-notice 0.18s ease-out;
   }
 }
@@ -1159,20 +1151,6 @@ dialog hr {
   border-top: 1px solid var(--border);
   width: 100%;
   margin: 0;
-}
-:is(#openingInfo, #historyResult):empty {
-  display: none;
-}
-#openingInfo,
-#historyResult,
-#rangeInfo {
-  color: var(--accent);
-}
-dialog button[data-act='backfill'] {
-  white-space: normal;
-  height: auto;
-  min-height: 44px;
-  padding: 8px;
 }
 dialog :disabled {
   opacity: 0.6;
@@ -1460,7 +1438,7 @@ aside {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
-  [role='status'] {
+  :is([role='status'], .settingsFeedback) {
     bottom: calc(94px + env(safe-area-inset-bottom));
   }
   .head .muted {
@@ -1593,73 +1571,8 @@ dialog .gear {
 dialog .gear:hover {
   background: var(--soft);
 }
-dialog [role='alert']:empty,
-.labelbtn[hidden] {
+dialog [role='alert']:empty {
   display: none;
-}
-.settingsBack {
-  justify-self: start;
-}
-.prefs {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
-.prefGroup {
-  min-width: 0;
-}
-.prefGroup h3 {
-  margin: 0 0 7px;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--icon);
-}
-.prefGroup > div {
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.prefRow {
-  width: 100%;
-  height: auto;
-  min-height: 50px;
-  text-align: left;
-  white-space: normal;
-  border: none;
-  border-radius: 0;
-  padding: 12px;
-  gap: 11px;
-  font-size: 15px;
-}
-.prefRow + .prefRow {
-  border-top: 1px solid var(--border);
-}
-.prefRow svg {
-  flex: none;
-  color: var(--icon);
-}
-.prefRow svg:last-child {
-  width: 15px;
-  color: var(--dim);
-}
-.prefRow span {
-  flex: 1;
-}
-.sessionAction {
-  padding: 0 8px;
-  color: var(--danger);
-  border: none;
-}
-.settingsFeedback {
-  color: var(--accent);
-}
-@media (max-width: 500px) {
-  dialog:has(.prefs) {
-    padding: 14px 16px;
-  }
-  .prefs {
-    gap: 14px;
-  }
 }
 .contract .endDate,
 .expected summary {
@@ -2759,28 +2672,250 @@ form:has(.txSummary) > .primary[hidden] {
     color: var(--text);
   }
 }
-/* Settings */
+/* Settings: boxes with one line for each setting. The left side says what it is about and what it
+   does, the right side what is set. */
+.settingsBack {
+  justify-self: start;
+}
+.prefs {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.prefGroup {
+  min-width: 0;
+}
+.prefGroup h3 {
+  margin: 0 0 7px 2px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--dim);
+}
+.prefGroup > div,
+.catFamilies {
+  --inset: 14px;
+  --gap: 12px;
+  border-radius: 15px;
+  background: var(--soft);
+}
+/* Between the lines a rule that ends before the edge of the box. The lines themselves reach the
+   edge, so all of it can be tapped. */
+.prefGroup > div > *,
+.catFamily {
+  position: relative;
+}
+.prefGroup > div > * + *::before,
+.catFamily:not([hidden]) ~ .catFamily::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--inset) auto;
+  border-top: 1px solid var(--line);
+}
+.prefGroup .prefRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--gap);
+  width: 100%;
+  height: auto;
+  min-height: 47px;
+  padding: 8px var(--inset);
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+}
+.prefRow > svg {
+  flex: none;
+  color: var(--icon);
+}
+.prefRow > span {
+  flex: 1;
+  min-width: 0;
+}
+.prefRow small {
+  display: block;
+  margin-top: 1px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
 .prefValue {
+  flex: none;
   color: var(--dim);
   font-size: 14px;
   font-weight: 400;
 }
-.prefs .prefPick {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  padding-block: 6px;
-  font-weight: 600;
+.prefValue:empty {
+  display: none;
 }
-.prefPick .pick {
+.prefBadge {
   flex: none;
-  max-width: 60%;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: var(--fill);
+  color: white;
+  font-size: 13px;
+  font-weight: 650;
 }
-.prefPick select {
+.prefRow > svg:last-child {
+  width: 15px;
+  margin-left: -5px;
+  color: var(--dim);
+}
+/* A choice takes the rest of its line. Its value ends where all others end, in front of the arrow. */
+.prefRow > span:has(+ .pick) {
+  flex: 0 1 auto;
+}
+.prefRow > .pick {
+  flex: 1 0 auto;
+  align-self: stretch;
+  max-width: 70%;
+  margin: -8px 0 -8px auto;
+}
+.prefRow select {
+  padding: 0 calc(var(--gap) + 10px) 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 15px;
   font-weight: 400;
+  text-align-last: right;
+  text-overflow: ellipsis;
+}
+.prefRow > .pick > svg {
+  right: 0;
+  color: var(--dim);
+}
+.prefRow:focus-visible,
+.prefRow select:focus-visible {
+  outline-offset: -3px;
+}
+.prefGroup p {
+  padding: 9px var(--inset) 11px;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+/* Belongs to the line above. */
+.prefGroup .more {
+  padding-top: 0;
+}
+.prefGroup .more::before,
+.prefGroup .more:empty {
+  display: none;
+}
+.prefDo {
+  padding: 11px var(--inset);
+}
+.prefDo button {
+  width: 100%;
+  border: 0;
+  background: var(--raised);
 }
 .prefs .sessionAction {
   height: 44px;
+  padding: 0 8px;
+  border: none;
+  color: var(--danger);
+}
+/* Categories: a search, and one block for each main category with its subcategories below. The
+   search may shrink, otherwise it would be wider than a small phone. */
+.catTools {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.catTools input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+.catTools button {
+  flex: none;
+  height: auto;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  gap: 6px;
+}
+.catFamilies [hidden] {
+  display: none;
+}
+.catFamily button {
+  height: auto;
+  border: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.catFamily > button {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px var(--inset);
+  border-radius: 15px;
+  background: none;
+  font-size: 15px;
+  font-weight: 650;
+}
+.catFamily > button .catdot {
+  margin: 0;
+}
+.catFamily > button svg {
+  flex: none;
+  width: 15px;
+  margin-left: auto;
+  color: var(--dim);
+}
+.catFamily > button:focus-visible {
+  outline-offset: -3px;
+}
+.catFamily > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 0 var(--inset) 13px calc(var(--inset) + 20px);
+}
+.catFamily > div button {
+  gap: 0;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: var(--raised);
+  font-weight: 400;
+}
+@media (max-width: 920px) {
+  .catFamily > div button {
+    min-height: 37px;
+  }
+  /* Higher than its text, so it is easy to tap. */
+  form:not(:has(.txSummary)) > .settingsBack {
+    margin-block: -9px;
+  }
+}
+@media (max-width: 760px) {
+  /* Smaller text makes the iPhone zoom in. */
+  .prefRow select {
+    font-size: 16px;
+  }
+}
+@media (max-width: 500px) {
+  dialog:has(.prefs, .settingsBack):not(:has(.txSummary)) {
+    padding: 14px 16px;
+  }
+  .prefs {
+    gap: 14px;
+  }
+  .prefGroup > div,
+  .catFamilies {
+    --inset: 12px;
+    --gap: 9px;
+  }
 }
 .prefPart {
   display: grid;
@@ -4479,18 +4614,18 @@ function dayGroups(rows2, limit = Infinity) {
   const groups = [];
   let shown = 0;
   for (const r of rows2) {
-    let group = groups.at(-1);
-    if (group?.date !== r.date) {
+    let group2 = groups.at(-1);
+    if (group2?.date !== r.date) {
       if (shown >= limit) break;
-      group = { date: r.date, rows: [] };
-      groups.push(group);
+      group2 = { date: r.date, rows: [] };
+      groups.push(group2);
     }
-    group.rows.push(r);
+    group2.rows.push(r);
     shown++;
   }
-  for (const group of groups) {
-    const counted = group.rows.filter((r) => !r.transfer);
-    group.total = counted.length ? sum(counted) : null;
+  for (const group2 of groups) {
+    const counted = group2.rows.filter((r) => !r.transfer);
+    group2.total = counted.length ? sum(counted) : null;
   }
   return { groups, remaining: rows2.length - shown };
 }
@@ -5009,8 +5144,8 @@ function renameLabels(s) {
 
 // shared/ledger.mjs
 function personKey(name) {
-  const words2 = String(name || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").match(/\p{L}+/gu) || [];
-  return words2.length >= 2 && !words2.some(
+  const words3 = String(name || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").match(/\p{L}+/gu) || [];
+  return words3.length >= 2 && !words3.some(
     (w) => [
       "bank",
       "gmbh",
@@ -5023,11 +5158,11 @@ function personKey(name) {
       "transfer",
       "umbuchung"
     ].includes(w)
-  ) ? words2.sort().join(" ") : "";
+  ) ? words3.sort().join(" ") : "";
 }
 function sameName(a, b) {
-  const words2 = personKey(b.name).split(" ");
-  const shared = personKey(a.name).split(" ").filter((w) => words2.includes(w));
+  const words3 = personKey(b.name).split(" ");
+  const shared = personKey(a.name).split(" ").filter((w) => words3.includes(w));
   return key(a) === key(b) || shared.length > 1;
 }
 function ownerEvidence(s) {
@@ -5482,22 +5617,22 @@ function joinAccountChanges(groups, s) {
     for (const p of parts) p.rows.sort(byDate);
     parts.sort((a, b) => a.rows[0].date.localeCompare(b.rows[0].date));
     for (let i = 1; i < parts.length; i++) {
-      const before = parts[i - 1], after = parts[i];
-      const prev = before.rows.at(-1), first = after.rows[0];
-      if (prev.account === first.account || distance(first.date, prev.date) < 18 || s.cycles[before.id] != null || s.plans?.[before.id])
+      const before2 = parts[i - 1], after = parts[i];
+      const prev = before2.rows.at(-1), first = after.rows[0];
+      if (prev.account === first.account || distance(first.date, prev.date) < 18 || s.cycles[before2.id] != null || s.plans?.[before2.id])
         continue;
       const same = closePrice(first, prev);
       const compatible = intervals.some((n) => {
-        const prior = before.rows.length > 1 && offset(before.rows.at(-2), prev, n) <= 5;
+        const prior = before2.rows.length > 1 && offset(before2.rows.at(-2), prev, n) <= 5;
         const later = after.rows.length > 1 && offset(first, after.rows[1], n) <= 5;
         const delta = offset(prev, first, n);
         if (!prior && !later) return false;
         if (!after.known) return same && delta <= 4 && prior;
         return same && delta <= 16 || delta <= 4 && (prior && later || after.rows.length === 1);
       });
-      if (!compatible || before.rows.length + after.rows.length < 3) continue;
-      after.rows.unshift(...before.rows);
-      groups.delete(before.id);
+      if (!compatible || before2.rows.length + after.rows.length < 3) continue;
+      after.rows.unshift(...before2.rows);
+      groups.delete(before2.id);
     }
   }
   return groups;
@@ -6064,15 +6199,15 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
 function distinctBillingDays(a, b) {
   if (a.interval !== 1 || b.interval !== 1) return false;
   const recent = (c) => new Map(c.rows.slice(0, 6).map((r) => [r.date.slice(0, 7), r.date]));
-  const left = recent(a), right = recent(b);
-  const months = [...left.keys()].filter((m) => right.has(m));
+  const left2 = recent(a), right = recent(b);
+  const months = [...left2.keys()].filter((m) => right.has(m));
   if (months.length < 3) return false;
   const stable = (dates) => {
     const days = months.map((m) => Number(dates.get(m).slice(-2)));
     return Math.max(...days) - Math.min(...days) <= 4;
   };
-  return stable(left) && stable(right) && months.every((m) => {
-    const gap = Math.abs(distance(left.get(m), right.get(m)));
+  return stable(left2) && stable(right) && months.every((m) => {
+    const gap = Math.abs(distance(left2.get(m), right.get(m)));
     const length = distance(m + "-01", month(m + "-01", 1));
     return Math.min(gap, Math.abs(length) - gap) >= 7;
   });
@@ -6406,12 +6541,12 @@ function periodStatement(base2, offset2 = 0) {
 }
 var isExpense = (e) => e.amount < 0 && e.main !== special.savings;
 function expectedPrice(e) {
-  const before = latest(e.contract.rows.filter((r) => r.date < e.r.date));
-  return 0 - (before?.amount ?? e.amount);
+  const before2 = latest(e.contract.rows.filter((r) => r.date < e.r.date));
+  return 0 - (before2?.amount ?? e.amount);
 }
 function categoryComparison(base2, offset2 = 0) {
   const period = base2.at(offset2);
-  const { list: before, uneven } = base2.complete(offset2);
+  const { list: before2, uneven } = base2.complete(offset2);
   const elapsed = offset2 ? Infinity : distance(base2.today, period.start) + 1;
   const create = (name) => ({
     name,
@@ -6419,18 +6554,18 @@ function categoryComparison(base2, offset2 = 0) {
     due: 0,
     entries: [],
     contracts: 0,
-    whole: before.map(() => 0),
-    reached: before.map(() => 0),
+    whole: before2.map(() => 0),
+    reached: before2.map(() => 0),
     children: /* @__PURE__ */ new Map()
   });
-  const group = (map, name) => map.get(name) || map.set(name, create(name)).get(name);
+  const group2 = (map, name) => map.get(name) || map.set(name, create(name)).get(name);
   const all = create("");
   const groups = /* @__PURE__ */ new Map();
   const add = (e, change) => {
-    const g = group(groups, e.main);
+    const g = group2(groups, e.main);
     change(all);
     change(g);
-    if (e.cat !== e.main) change(group(g.children, e.cat));
+    if (e.cat !== e.main) change(group2(g.children, e.cat));
   };
   for (const e of base2.during(offset2).filter(isExpense))
     add(e, (g) => {
@@ -6444,7 +6579,7 @@ function categoryComparison(base2, offset2 = 0) {
       g.due -= e.amount;
       g.contracts += expectedPrice(e);
     });
-  for (const [i, p] of before.entries())
+  for (const [i, p] of before2.entries())
     for (const e of base2.entries)
       if (!e.contract && isExpense(e) && within(e.date, p))
         add(e, (g) => {
@@ -6468,7 +6603,7 @@ function categoryComparison(base2, offset2 = 0) {
   const list = (map) => [...map.values()].map(finish).filter((g) => g.amount || g.usual).sort((a, b) => b.amount - a.amount || b.usual - a.usual);
   return {
     ...period,
-    periods: before.length,
+    periods: before2.length,
     uneven,
     total: finish(all),
     groups: list(groups)
@@ -6633,9 +6768,9 @@ function yearReview(base2, year2) {
   const start = year2 + "-01-01";
   const end = year2 + "-12-31" < today ? year2 + "-12-31" : today;
   const items = base2.entries.filter((e) => within(e.date, { start, end }));
-  const before = { start: year2 - 1 + "-01-01", end: month(end, -12) };
-  const comparable = distance(history2.even, before.start) <= startTolerance;
-  const previous = comparable ? base2.entries.filter((e) => within(e.date, before)) : [];
+  const before2 = { start: year2 - 1 + "-01-01", end: month(end, -12) };
+  const comparable = distance(history2.even, before2.start) <= startTolerance;
+  const previous = comparable ? base2.entries.filter((e) => within(e.date, before2)) : [];
   const plain = items.filter((e) => e.main !== special.savings);
   const spending = plain.filter((e) => e.amount < 0);
   const total = (list, key2) => {
@@ -6869,7 +7004,6 @@ var app = {
   suggestions: [],
   // Contracts whose last debit did not arrive.
   missing: [],
-  categoryList: [],
   contractOrder: "interval",
   contractFilter: "all",
   monthOffset: 0,
@@ -6954,6 +7088,7 @@ var paths = {
   settings: "M9 5l1-3h4l1 3 3 1 2-.4 2 3.5-2 2v2l2 2-2 3.5-3-.6-2 1-1 3h-4l-1-3-2-1-3 .6-2-3.5 2-2v-2l-2-2L4 5.6 6 6z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0",
   down: "M6 9l6 6 6-6",
   right: "M5 12h14m-6-6 6 6-6 6",
+  next: "M9 5l7 7-7 7",
   in: "M18 6 6 18M6 7v11h11",
   out: "M6 18 18 6M7 6h11v11",
   close: "M6 6l12 12M6 18 18 6",
@@ -6967,6 +7102,8 @@ var paths = {
   bell: "M6 17V10a6 6 0 0 1 12 0v7l2 2H4zM10 22h4",
   key: "M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M11 11l9 9M16 16l3-3",
   pencil: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z M13.5 7l3.5 3.5",
+  person: "M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20.5c.6-3.8 3.6-6 7.5-6s6.9 2.2 7.5 6",
+  spark: "M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 15.5v5M16.5 18h5",
   eyeOff: "M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 3l18 18",
   repeat: "M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3"
 };
@@ -7029,9 +7166,8 @@ function offerSaving(used) {
   used?.closest(".txRow, .txToggle, .contractPayment")?.scrollIntoView({ block: "nearest" });
 }
 var options = (list) => Object.fromEntries(list.map((a) => [a.id, a.name]));
-function backToSettings() {
-  return btn("settings", icon("back") + "Einstellungen", "link settingsBack");
-}
+var backLink = (act, title) => btn(act, icon("back") + title, "link settingsBack");
+var backToSettings = () => backLink("settings", "Einstellungen");
 
 // web/bank-list.mjs
 var banks = [
@@ -8304,13 +8440,13 @@ function features(r, recurring) {
 }
 function examples(s) {
   const dates = /* @__PURE__ */ new Map();
-  return s.rows.map((r, index2) => ({ r, index: index2, group: merchantGroup(r, s), label: trainingLabel(r, s) })).sort((a, b) => a.r.date.localeCompare(b.r.date) || a.index - b.index).map(({ r, index: index2, group, label }) => {
-    const id = group + "|" + Math.sign(r.amount) + "|" + r.account;
+  return s.rows.map((r, index2) => ({ r, index: index2, group: merchantGroup(r, s), label: trainingLabel(r, s) })).sort((a, b) => a.r.date.localeCompare(b.r.date) || a.index - b.index).map(({ r, index: index2, group: group2, label }) => {
+    const id = group2 + "|" + Math.sign(r.amount) + "|" + r.account;
     const gap = (Date.parse(r.date) - dates.get(id)) / 864e5;
     if (!r.transfer) dates.set(id, Date.parse(r.date));
     return {
       index: index2,
-      group,
+      group: group2,
       label,
       direction: Math.sign(r.amount),
       recurring: [30, 60, 91, 182, 365].some((d) => Math.abs(gap - d) <= 5)
@@ -8638,7 +8774,7 @@ function removeContract(c, form) {
   const top = dialog.scrollTop;
   modal(
     "Vertrag " + verb + "?",
-    btn("contractBack", icon("back") + "Zurück zum Vertrag", "link settingsBack") + "<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>",
+    backLink("contractBack", "Zurück zum Vertrag") + "<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>",
     () => remove(c),
     verb[0].toUpperCase() + verb.slice(1)
   );
@@ -8790,10 +8926,10 @@ function bookingSummary(rows2) {
   return "<b>" + rows2.length + " seit " + first + "</b><small>Zuletzt " + last + "</small>";
 }
 function currentRows(chosen = []) {
-  const left = chosen.map(rowKey);
+  const left2 = chosen.map(rowKey);
   return app.data.rows.filter((r) => {
-    const i = left.length ? left.indexOf(rowKey(r)) : -1;
-    return i >= 0 && left.splice(i, 1);
+    const i = left2.length ? left2.indexOf(rowKey(r)) : -1;
+    return i >= 0 && left2.splice(i, 1);
   });
 }
 function bookingEditor(box, c, draft, { income, changed, open }) {
@@ -9011,12 +9147,12 @@ function planForm(c, draft = {}) {
     find("confirmPlan").onclick = () => form.requestSubmit();
   } else find("removePlan").onclick = () => removeContract(c, form);
   function openBooking(index2) {
-    const before = app.active;
+    const before2 = app.active;
     const top = dialog.scrollTop;
     edit(index2, {
       label: "Zurück zum Vertrag",
       open() {
-        if (app.active === before) dialog.replaceChildren(form);
+        if (app.active === before2) dialog.replaceChildren(form);
         else {
           const known = [...app.active, ...app.suggestions, ...app.missing];
           const now = known.find((x) => x.id === c.id);
@@ -9215,15 +9351,15 @@ function contractList(items) {
       (c) => (c.amount < 0 && c.cat === special.savings ? 0 : Math.sign(c.amount)) === sign
     );
     if (!list.length) return "";
-    const group = (title, part) => '<div class="flex groupTitle"><b>' + title + " (" + part.length + ")</b>" + (app.contractOrder === "interval" ? "<b>" + fmt(Math.abs(sum(part))) + "</b>" : "") + "</div><section>" + part.map(contractLine).join("") + "</section>";
+    const group2 = (title, part) => '<div class="flex groupTitle"><b>' + title + " (" + part.length + ")</b>" + (app.contractOrder === "interval" ? "<b>" + fmt(Math.abs(sum(part))) + "</b>" : "") + "</div><section>" + part.map(contractLine).join("") + "</section>";
     if (app.contractOrder !== "date")
       list.sort(
         (a, b) => app.contractOrder === "name" ? a.name.localeCompare(b.name, "de") : Math.abs(b.amount) - Math.abs(a.amount)
       );
     return '<h2 class="subhead">' + (sign === 1 ? "Einnahmen" : sign === 0 ? "Sparen & Anlegen" : "Ausgaben") + "</h2>" + (app.contractOrder === "interval" ? Object.entries(periods).map(([n, t]) => {
       const part = list.filter((c) => c.interval === +n);
-      return part.length ? group(t, part) : "";
-    }).join("") : group("Verträge", list));
+      return part.length ? group2(t, part) : "";
+    }).join("") : group2("Verträge", list));
   }).join("");
 }
 function contractPanel() {
@@ -9329,8 +9465,8 @@ function chart(n, dataSet, points) {
   const markers = data.map((p, i) => {
     if (!p.events && i !== past) return "";
     const pos = ' style="left:' + i / end * 100 + "%;top:" + y(p.balance) / 2.05 + '%"';
-    const dot3 = (kind, title) => '<span class="mark ' + kind + '" title="' + title + '"' + pos + "></span>";
-    return (p.events?.some((e) => e.amount < 0) ? dot3("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot3(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot3("bottom", "Tiefster Stand") : "");
+    const dot4 = (kind, title) => '<span class="mark ' + kind + '" title="' + title + '"' + pos + "></span>";
+    return (p.events?.some((e) => e.amount < 0) ? dot4("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot4(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot4("bottom", "Tiefster Stand") : "");
   }).join("");
   window.graph = data;
   return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line2(path(0, past)) + line2(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
@@ -9573,9 +9709,9 @@ function statementPage() {
     return '<details class="periodBreakdown"><summary>' + title + icon("down") + "</summary>" + part(ignored ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + part("Vorgemerkt", pending, true) + part(ignored ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
   }).join("");
   const trail = Array.from({ length: 6 }, (_, i) => {
-    const { start, left } = periodStatement(b, offset2 + i - 5);
+    const { start, left: left2 } = periodStatement(b, offset2 + i - 5);
     const known = b.known(offset2 + i - 5);
-    return '<button type="button" data-act="historyMonth-' + (5 - i) + '" class="' + (!known ? "" : left < 0 ? "negative" : "green") + '"' + (known ? "" : " disabled") + "><small>" + periodTitle(start, { month: "short" }) + "</small><b>" + (known ? fmt(left) : "–") + "</b></button>";
+    return '<button type="button" data-act="historyMonth-' + (5 - i) + '" class="' + (!known ? "" : left2 < 0 ? "negative" : "green") + '"' + (known ? "" : " disabled") + "><small>" + periodTitle(start, { month: "short" }) + "</small><b>" + (known ? fmt(left2) : "–") + "</b></button>";
   }).join("");
   return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date(p.start) + " – " + date(p.end) + (now && !now.days ? " · Gehalt ausstehend" : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar("Einnahmen", p.income, "green") + bar("Ausgaben", p.spent, "negative") + (p.saved ? bar("Gespart", p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>Ø " + fmt(Math.round(now.free / now.days)) + " pro Tag · " + now.days + " Tage einschließlich heute</p>" : "") + (now ? btn("settings", "Zeitraum ändern", "link") : "") + "</section><section><h2>Im Detail</h2>" + detail + "</section><section><h2>Verlauf</h2><p>Was je " + (b.salary ? "Gehaltszeitraum" : "Kalendermonat") + ' übrig war</p><div class="monthTrail">' + trail + "</div></section>";
 }
@@ -9896,9 +10032,9 @@ function otherDates(r) {
   return "";
 }
 function shortPurpose(note) {
-  const words2 = (note || "").replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim().split(/\s+/);
-  const first = words2.findIndex((word) => !/\d{12}/.test(word));
-  return words2.slice(Math.max(first, 0)).join(" ");
+  const words3 = (note || "").replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim().split(/\s+/);
+  const first = words3.findIndex((word) => !/\d{12}/.test(word));
+  return words3.slice(Math.max(first, 0)).join(" ");
 }
 function purposeFact(note) {
   const text = shortPurpose(note);
@@ -9981,8 +10117,8 @@ function parties(r) {
 }
 var bankFacts = (r) => parties(r) + purposeFact(r.note) + otherDates(r);
 function bankData(r) {
-  const words2 = (r.note || "").split(/\s+/).join(" ").trim();
-  const note = words2 === shortPurpose(r.note) ? "" : r.note;
+  const words3 = (r.note || "").split(/\s+/).join(" ").trim();
+  const note = words3 === shortPurpose(r.note) ? "" : r.note;
   if (!note && !r.mcc) return "";
   return '<dl class="txBox txRaw">' + (note ? "<dt>Verwendungszweck im Original</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl>";
 }
@@ -10199,7 +10335,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm: confirm2 }) {
   };
   update();
   const bars = dialog.querySelector(".txBars");
-  const choose = (bar) => {
+  const choose2 = (bar) => {
     if (!bar?.dataset.detail) return;
     for (const other of bars.children)
       if (other.dataset.detail) other.setAttribute("aria-pressed", other === bar);
@@ -10207,11 +10343,11 @@ function wireBookingDialog(r, p, k, { proposal, confirm: confirm2 }) {
     dialog.querySelector(".txMonth").textContent = bar.dataset.detail;
   };
   if (bars) {
-    bars.onclick = (e) => choose(e.target.closest("[data-detail]"));
+    bars.onclick = (e) => choose2(e.target.closest("[data-detail]"));
     bars.onkeydown = (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();
-      choose(e.target.closest("[data-detail]"));
+      choose2(e.target.closest("[data-detail]"));
     };
   }
   const addMemo = $("[data-act=addMemo]");
@@ -10250,7 +10386,7 @@ function edit(i, back, memo) {
   const { chart: chart2 = "", others } = merchantHistory(r);
   modal(
     "Buchung",
-    (back ? btn("bookingBack", icon("back") + back.label, "link settingsBack") : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + pairRow(p) + contractRow(r, c, k) + memoRow(memo) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact("Verlauf", others) : "") + "</dl>" + chart2 + moreOptions(r),
+    (back ? backLink("bookingBack", back.label) : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + pairRow(p) + contractRow(r, c, k) + memoRow(memo) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact("Verlauf", others) : "") + "</dl>" + chart2 + moreOptions(r),
     async (f) => {
       await saveBooking(i, r, k, f);
       back?.open(true);
@@ -10414,11 +10550,11 @@ function categoryDialog(index2) {
 }
 function budgetsPage() {
   const line2 = (b) => {
-    const left = b.limit - b.spent;
-    const state = left < 0 ? "over" : b.until ? "tight" : "";
+    const left2 = b.limit - b.spent;
+    const state = left2 < 0 ? "over" : b.until ? "tight" : "";
     return btn(
       "budget-" + esc(b.name),
-      '<span class="flex"><span>' + dot2(b.name) + esc(labelText(b.name)) + "</span><b>" + (left < 0 ? fmt(-left) + " zu viel" : "Noch " + fmt(left)) + "</b></span>" + gauge(b.spent / b.limit, state) + "<small>" + euros(b.spent) + " von " + euros(b.limit) + (b.until ? " · reicht bei diesem Tempo bis " + date(b.until) : "") + "</small>",
+      '<span class="flex"><span>' + dot2(b.name) + esc(labelText(b.name)) + "</span><b>" + (left2 < 0 ? fmt(-left2) + " zu viel" : "Noch " + fmt(left2)) + "</b></span>" + gauge(b.spent / b.limit, state) + "<small>" + euros(b.spent) + " von " + euros(b.limit) + (b.until ? " · reicht bei diesem Tempo bis " + date(b.until) : "") + "</small>",
       "figureRow"
     );
   };
@@ -10625,7 +10761,12 @@ async function saveMerged() {
       app.base = JSON.stringify(fresh.state);
     }
 }
-async function save(msg) {
+async function save(msg, next) {
+  const proceed = (failed = false) => {
+    if (!next) dialog.close();
+    render();
+    if (next && dialog.open) next(failed);
+  };
   if (app.managed && !app.demo) {
     if (app.saving || app.locked) return;
     app.saving = true;
@@ -10635,11 +10776,9 @@ async function save(msg) {
       app.version = result.version;
       app.data.mlStats = result.mlStats;
       if (result.clearModel) for (const r of app.data.rows) delete r.ml;
-      dialog.close();
-      render();
+      proceed();
       notice(msg + " · Synchronisiert");
     } catch (e) {
-      dialog.close();
       const message = e.status === 409 ? e.message : "Speichern nicht bestätigt. Bitte Daten erneut prüfen.";
       if (!app.locked) {
         try {
@@ -10648,7 +10787,7 @@ async function save(msg) {
           app.base = JSON.stringify(fresh.state ?? null);
           app.data = fresh.state || example();
           app.demo = !fresh.state;
-          render();
+          proceed(true);
         } catch {
           showLogin();
         }
@@ -10672,16 +10811,16 @@ async function save(msg) {
       localStorage.setItem(storage, JSON.stringify(app.data));
       app.saved = app.data;
     } catch {
+      proceed(true);
       notice("Speichern fehlgeschlagen. Bitte Daten exportieren.");
-      dialog.close();
-      render();
       return;
     }
   }
-  dialog.close();
-  render();
+  proceed();
   notice(msg + (app.demo ? " · Demo" : ""));
 }
+var before = Promise.resolve();
+var inTurn = (work) => before = before.then(work, work);
 function unreachable() {
   throw Error("Server nicht erreichbar.");
 }
@@ -10986,7 +11125,7 @@ function shopLine(r, mark = "") {
   const name = shopTitle(r);
   return withCircle(shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand), mark) + "<span>" + esc(name);
 }
-function manageShops() {
+function manageShops({ term = "", own = false, top = 0 } = {}) {
   const list = shopIndex(app.data).list.slice().sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, "de"));
   const counts = /* @__PURE__ */ new Map();
   for (const r of app.data.rows) {
@@ -10999,10 +11138,16 @@ function manageShops() {
     backToSettings() + btn("newShop", icon("plus") + "Händler hinzufügen", "primary") + '<input type="search" id="shopQuery" placeholder="Händler oder Kategorie suchen" aria-label="Händler oder Kategorie suchen"><label class="check"><input type="checkbox" id="myShops">Nur Händler aus meinen Buchungen</label><small id="shopCount" aria-live="polite"></small><div class="shopList"></div>'
   );
   const box = $(".shopList");
+  const search = $("#shopQuery");
+  const mine = $("#myShops");
+  const open = (item) => {
+    const here = { term: search.value, own: mine.checked, top: box.scrollTop };
+    shopForm(item, () => manageShops(here));
+  };
   function refresh() {
-    const q = normalizeShop($("#shopQuery").value);
+    const q = normalizeShop(search.value);
     const items = list.filter(
-      (item) => (!$("#myShops").checked || counts.has(item.id)) && normalizeShop([item.name, ...item.aliases, assigned(item)].join(" ")).includes(q)
+      (item) => (!mine.checked || counts.has(item.id)) && normalizeShop([item.name, ...item.aliases, assigned(item)].join(" ")).includes(q)
     );
     $("#shopCount").textContent = items.length + " von " + list.length + " Händlern";
     box.innerHTML = items.map(
@@ -11012,22 +11157,26 @@ function manageShops() {
         "shopItem"
       )
     ).join("") || "<p>Kein passender Händler.</p>";
+    box.scrollTop = 0;
     box.onclick = (e) => {
       const action = e.target.closest("button")?.dataset.act;
-      if (action) shopForm(items[Number(action.slice(9))]);
+      if (action) open(items[Number(action.slice(9))]);
     };
   }
-  $("#shopQuery").oninput = refresh;
-  $("#myShops").onchange = refresh;
+  $("[data-act=newShop]").onclick = () => open();
+  search.value = term;
+  mine.checked = own;
+  search.oninput = mine.onchange = refresh;
   refresh();
+  box.scrollTop = top;
 }
-function shopForm(item) {
+function shopForm(item, back) {
   const tag = "shop:" + item?.id;
   const reset = item?.edited || app.data.tags[tag];
   const action = item?.brand ? "Standard wiederherstellen" : "Händler entfernen";
   modal(
     item ? "Händler bearbeiten" : "Neuer Händler",
-    btn("manageShops", icon("back") + "Händler", "link settingsBack") + field("Anzeigename", "shopName", item?.name || "", 'required maxlength="90"') + "<label>Kategorie" + categoryField("shopCat", app.data.tags[tag] || item?.cat || "", "Bitte auswählen") + "</label>" + field(
+    backLink("back", "Händler") + field("Anzeigename", "shopName", item?.name || "", 'required maxlength="90"') + "<label>Kategorie" + categoryField("shopCat", app.data.tags[tag] || item?.cat || "", "Bitte auswählen") + "</label>" + field(
       "Weitere Schreibweisen (mit Komma trennen)",
       "aliases",
       item?.aliases.join(", ") || "",
@@ -11036,19 +11185,23 @@ function shopForm(item) {
     (f) => {
       changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(","));
       if (item) delete app.data.tags[tag];
-      return save("Händler gespeichert");
+      return save("Händler gespeichert", back);
     }
   );
+  $("[data-act=back]").onclick = back;
   if (reset)
-    $("[data-act=resetShop]").onclick = () => modal(
-      action + "?",
-      "<p>Die eigene Händlerregel für " + esc(item.name) + " wird entfernt. Deine Buchungen bleiben erhalten.</p>",
-      () => {
-        removeShop(app.data, item.id);
-        return save("Händlerregel entfernt");
-      },
-      action
-    );
+    $("[data-act=resetShop]").onclick = () => {
+      modal(
+        action + "?",
+        backLink("back", "Händler bearbeiten") + "<p>Die eigene Händlerregel für " + esc(item.name) + " wird entfernt. Deine Buchungen bleiben erhalten.</p>",
+        () => {
+          removeShop(app.data, item.id);
+          return save("Händlerregel entfernt", back);
+        },
+        action
+      );
+      $("[data-act=back]").onclick = () => shopForm(item, back);
+    };
 }
 var familyColors = {
   Wohnen: ["home", "#0b7f63"],
@@ -11080,45 +11233,53 @@ function labelText(name) {
   const symbol = app.data.labels[name]?.symbol;
   return (symbol ? symbol + " " : "") + name;
 }
-function categoryOptions() {
-  return Object.fromEntries(
-    labelNames(app.data).map((k) => [
-      k,
-      (parentOf(app.data, k) ? labelText(parentOf(app.data, k)) + " › " : "") + labelText(k)
-    ]).sort((a, b) => a[1].localeCompare(b[1], "de"))
-  );
+var dot3 = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
+function family(main, children) {
+  const entry = (name, content) => '<button type="button" data-cat="' + esc(name) + '">' + content + "</button>";
+  const own = (name) => paint(name) !== paint(main);
+  return '<div class="catFamily">' + entry(main, dot3(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("next")) + (children.length ? "<div>" + children.map((name) => entry(name, (own(name) ? dot3(name) : "") + esc(labelText(name)))).join("") + "</div>" : "") + "</div>";
 }
-function manage() {
-  const options2 = categoryOptions();
-  app.categoryList = Object.keys(options2);
+function manage({ term = "", top = 0 } = {}) {
+  const names = labelNames(app.data).sort((a, b) => a.localeCompare(b, "de"));
+  const parent = (name) => parentOf(app.data, name);
+  const alone = (name) => !names.includes(parent(name));
+  const mains = names.filter((name) => alone(name) || !alone(parent(name)));
+  const inside = (main) => names.filter((name) => parent(name) === main);
   modal(
     "Kategorien",
-    backToSettings() + btn("newlabel", icon("plus") + "Kategorie erstellen", "primary") + '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen"><div class="labelList">' + app.categoryList.map(
-      (k, i) => btn(
-        "label-" + i,
-        '<i style="background:' + paint(k) + '"></i>' + esc(options2[k]),
-        "labelbtn"
-      )
-    ).join("") + '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>'
+    backToSettings() + '<div class="catTools"><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen"><button type="button" class="primary" data-cat="" aria-label="Neue Kategorie">' + icon("plus") + 'Neu</button></div><div class="catFamilies">' + mains.map((main) => family(main, inside(main))).join("") + '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>'
   );
-  $("#findCategory").oninput = (e) => {
-    const term = e.target.value.trim().toLowerCase();
-    let found = false;
-    for (const button of dialog.querySelectorAll(".labelbtn")) {
-      button.hidden = !button.textContent.toLowerCase().includes(term);
-      if (!button.hidden) found = true;
+  const search = $("#findCategory");
+  const list = $(".catFamilies");
+  search.oninput = () => {
+    const typed2 = search.value.trim().toLowerCase();
+    const matches = (el) => el.textContent.toLowerCase().includes(typed2);
+    for (const row of list.children) {
+      const [main, ...children] = row.querySelectorAll("button");
+      for (const child of children) child.hidden = !matches(main) && !matches(child);
+      row.hidden = !matches(main) && children.every((child) => child.hidden);
     }
-    $("#noCategories").hidden = found;
+    list.hidden = [...list.children].every((row) => row.hidden);
+    $("#noCategories").hidden = !list.hidden;
+  };
+  search.value = term;
+  search.oninput();
+  dialog.scrollTop = top;
+  $("dialog form").onclick = (e) => {
+    const name = e.target.closest("[data-cat]")?.dataset.cat;
+    if (name === void 0) return;
+    const here = { term: search.value, top: dialog.scrollTop };
+    labelForm(name, () => manage(here));
   };
 }
-function labelForm(old = "") {
+function labelForm(old, back) {
   const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
   const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
   const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
   const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1];
   modal(
     old ? "Kategorie bearbeiten" : "Neue Kategorie",
-    field("Name", "labelName", old, 'maxlength="40" required ' + (builtin ? "readonly" : "")) + (children ? "<p>Hauptkategorie mit Unterkategorien</p>" : "<label>Gehört zu" + pick(
+    backLink("back", "Kategorien") + field("Name", "labelName", old, 'maxlength="40" required ' + (builtin ? "readonly" : "")) + (children ? "<p>Hauptkategorie mit Unterkategorien</p>" : "<label>Gehört zu" + pick(
       "parent",
       { "": "Eigene Hauptkategorie", ...Object.fromEntries(parents2.map((k) => [k, k])) },
       parentOf(app.data, old)
@@ -11130,29 +11291,33 @@ function labelForm(old = "") {
         symbol: f.symbol.trim()
       });
       app.filter = app.expenseSelection = "";
-      save("Kategorie gespeichert");
+      return save("Kategorie gespeichert", back);
     }
   );
+  $("[data-act=back]").onclick = back;
   if (old && !builtin)
-    $('[data-act="delLabel"]').onclick = () => modal(
-      "Kategorie löschen?",
-      "<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>",
-      () => {
-        for (const r of app.data.rows) if (r.cat === old) delete r.cat;
-        for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat;
-        for (const k of Object.keys(app.data.tags))
-          if (app.data.tags[k] === old) delete app.data.tags[k];
-        for (const item of Object.values(app.data.labels))
-          if (item.parent === old) item.parent = "";
-        for (const [id, shop] of Object.entries(app.data.shops || {}))
-          if (shop.cat === old) removeShop(app.data, id);
-        delete app.data.labels[old];
-        if (app.data.budgets) delete app.data.budgets[old];
-        app.filter = app.expenseSelection = "";
-        save("Kategorie gelöscht");
-      },
-      "Löschen"
-    );
+    $('[data-act="delLabel"]').onclick = () => {
+      modal(
+        "Kategorie löschen?",
+        backLink("back", "Kategorie bearbeiten") + "<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>",
+        () => {
+          for (const r of app.data.rows) if (r.cat === old) delete r.cat;
+          for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat;
+          for (const k of Object.keys(app.data.tags))
+            if (app.data.tags[k] === old) delete app.data.tags[k];
+          for (const item of Object.values(app.data.labels))
+            if (item.parent === old) item.parent = "";
+          for (const [id, shop] of Object.entries(app.data.shops || {}))
+            if (shop.cat === old) removeShop(app.data, id);
+          delete app.data.labels[old];
+          if (app.data.budgets) delete app.data.budgets[old];
+          app.filter = app.expenseSelection = "";
+          return save("Kategorie gelöscht", back);
+        },
+        "Löschen"
+      );
+      $("[data-act=back]").onclick = () => labelForm(old, back);
+    };
 }
 
 // web/ui/figures.mjs
@@ -11176,9 +11341,9 @@ function rememberFold({ target }) {
   if (target.open) app.folds.add(target.dataset.fold);
   else app.folds.delete(target.dataset.fold);
 }
-function stepper(title, before, after) {
+function stepper(title, before2, after) {
   const button = ([act, label, disabled], sign) => '<button type="button" data-act="' + act + '" aria-label="' + label + '"' + (disabled ? " disabled" : "") + ">" + sign + "</button>";
-  return '<div class="flex calendarNav">' + button(before, "‹") + "<b>" + title + "</b>" + button(after, "›") + "</div>";
+  return '<div class="flex calendarNav">' + button(before2, "‹") + "<b>" + title + "</b>" + button(after, "›") + "</div>";
 }
 function periodStepper({ at, history: history2 }) {
   const { start } = at(app.monthOffset);
@@ -11509,6 +11674,14 @@ function excludedDialog(id) {
   if (!a.about) askBank(form, link, a);
 }
 
+// web/ui/setting-lines.mjs
+var words2 = ({ symbol, title, hint }) => (symbol ? icon(symbol) : "") + "<span>" + title + (hint ? "<small>" + hint + "</small>" : "") + "</span>";
+var group = (title, ...lines) => '<div class="prefGroup"><h3>' + title + "</h3><div>" + lines.join("") + "</div></div>";
+var pageLine = (act, text, value = "", look = "prefValue") => btn(act, words2(text) + '<b class="' + look + '">' + value + "</b>" + icon("next"), "prefRow");
+var choiceLine = (id, text, items, value) => '<label class="prefRow">' + words2(text) + pick(id, items, value) + "</label>";
+var switchLine = (id, text, on) => '<label class="prefRow txToggle">' + words2(text) + '<input type="checkbox" id="' + id + '"' + (on ? " checked" : "") + "></label>";
+var factLine = (text, value = "") => '<div class="prefRow">' + words2(text) + value + "</div>";
+
 // web/ui/banks.mjs
 function syncAction() {
   if (!app.bankReady) return "";
@@ -11597,23 +11770,90 @@ function bankSection() {
     open.length && others.every((s) => s.kind === "ok") ? "Alle aktuell" : ""
   )) + excludedAccounts() + "</section>";
 }
+function automaticFetches() {
+  return group(
+    "Automatisch",
+    factLine({ title: "Alle acht Stunden", hint: "Im Hintergrund, auch bei geschlossener App" }),
+    switchLine(
+      "openingRefresh",
+      { title: "Auch beim Öffnen der App", hint: "Höchstens alle zwei Stunden" },
+      app.openingRefresh
+    ),
+    "<p>Beim Öffnen gehen deine IP-Adresse und Angaben zum Browser an Enable Banking und die Bank, wie beim Abruf von Hand.</p>",
+    app.attended ? "" : "<p>Im Moment erkennt Piepen keine öffentliche IP-Adresse. Deshalb wird beim Öffnen nichts abgerufen, und Abrufe von Hand zählen zu den wenigen, die Banken im Hintergrund erlauben.</p>"
+  );
+}
+function olderBookings(accounts) {
+  const title = "Ältere Buchungen nachladen";
+  if (!accounts.length)
+    return group(
+      title,
+      pageLine("goto-accounts", { title: "Zu den Konten", hint: "Verbinde dort zuerst eine Bank" })
+    );
+  const names = accounts.map((a) => [a.id, app.demo ? a.name : accountName(a)]);
+  return group(
+    title,
+    choiceLine("historyAccount", { title: "Konto" }, Object.fromEntries(names), accounts[0].id),
+    choiceLine(
+      "backfillRange",
+      { title: "Zeitraum" },
+      { max: "So weit wie möglich", ...historyRanges },
+      "max"
+    ),
+    factLine({ title: "Bisher gespeichert" }, '<b class="prefValue" id="oldest"></b>'),
+    '<p class="more" id="reach"></p>',
+    '<div class="prefDo">' + btn("backfill", "Nachladen") + "</div>",
+    '<p class="more" id="historyResult" aria-live="polite"></p>'
+  );
+}
 function bankSettings() {
   const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !isExcluded(a));
-  const names = Object.fromEntries(linked.map((a) => [a.id, app.demo ? a.name : accountName(a)]));
-  const select = pick("historyRange", historyRanges, app.historyRange);
-  const info = "Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.";
-  const reload = linked.length ? "<label>Konto zum Nachladen" + pick("historyAccount", names, linked[0].id) + "</label><label>Zeitraum zum Nachladen" + pick("backfillRange", { max: "So weit wie möglich", ...historyRanges }, "max") + '</label><p id="oldest"></p><p id="reach"></p><p>Einmaliger Abruf für dieses Konto. Bei „So weit wie möglich“ sucht Enable Banking den längsten Zeitraum, den die Bank anbietet. Der gespeicherte Standard bleibt unverändert.</p>' + btn("backfill", "Historische Buchungen nachladen") + '<p id="historyResult" aria-live="polite"></p>' : "<p>" + (app.bankReady ? "Verbinde zuerst eine Bank unter Konten." : "Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.") + "</p>";
-  const opening = app.bankReady ? '<label class="check"><input type="checkbox" id="openingRefresh"' + (app.openingRefresh ? " checked" : "") + '>Beim Öffnen der App aktualisieren</label><p id="openingInfo" aria-live="polite"></p><p>Piepen ruft dann Banken ab, deren letzter Abruf mehr als zwei Stunden zurückliegt. Dabei gehen deine IP-Adresse und Angaben zu deinem Browser an Enable Banking und die Bank, wie beim Synchronisieren von Hand. So zählt der Abruf nicht zu den wenigen, die Banken im Hintergrund erlauben.</p>' + (app.attended ? "" : "<p>Im Moment erkennt Piepen keine öffentliche IP-Adresse. Deshalb wird beim Öffnen nichts abgerufen, und Abrufe von Hand zählen zum Limit.</p>") + "<p>Unabhängig davon ruft der Server die Banken alle acht Stunden ab.</p><hr>" : "";
+  const back = Object.entries(historyRanges).map(([id, name]) => [id, name + " zurück"]);
+  const missing = app.managed ? "Für den Abruf muss Enable Banking auf dem Server eingerichtet sein." : "Den Bankabruf gibt es nur im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.";
   modal(
     "Bankabruf",
-    backToSettings() + opening + "<label>Zeitraum beim ersten Abruf" + select + "</label><p>" + info + "</p>" + (app.managed ? btn("saveRange", "Als Standard speichern", "primary") + '<p id="rangeInfo" aria-live="polite">Erstabruf neuer Konten · ' + historyRanges[app.historyRange] + "</p>" : "<p>Speichern ist nur im Serverbetrieb verfügbar.</p>") + "<hr>" + reload + btn("goto-accounts", "Zu den Konten", "link")
+    backToSettings() + (app.bankReady ? automaticFetches() : "") + (app.managed ? group(
+      "Neue Konten",
+      choiceLine(
+        "historyRange",
+        { title: "Erster Abruf", hint: "Soweit die Bank es erlaubt" },
+        Object.fromEntries(back),
+        app.historyRange
+      )
+    ) : "") + (app.bankReady ? olderBookings(linked) : "<p>" + missing + "</p>")
   );
   const form = $("dialog form");
-  const range = form.elements.historyRange;
+  const error = form.querySelector("[role=alert]");
+  const tell = (el, message) => {
+    el.textContent = message;
+    el.scrollIntoView({ block: "nearest" });
+  };
+  for (const [id, path, name] of [
+    ["openingRefresh", "opening-refresh", "enabled"],
+    ["historyRange", "history-range", "range"]
+  ]) {
+    const control = form.elements[id];
+    if (!control) continue;
+    const part = control.type === "checkbox" ? "checked" : "value";
+    control.onchange = () => {
+      const chosen = control[part];
+      error.textContent = "";
+      inTurn(async () => {
+        try {
+          await api(path, { [name]: chosen });
+          app[id] = chosen;
+          notice("Gespeichert");
+        } catch (e) {
+          control[part] = app[id];
+          tell(error, "Nicht gespeichert. " + e.message);
+        }
+      });
+    };
+  }
   const accountSelect = form.elements.historyAccount;
+  if (!accountSelect) return;
   const backfillRange = form.elements.backfillRange;
   const hint = form.querySelector("#historyResult");
-  const error = form.querySelector("[role=alert]");
   async function run(work) {
     error.textContent = "";
     const controls = form.querySelectorAll("button:not([data-act=close]),select");
@@ -11621,36 +11861,12 @@ function bankSettings() {
     try {
       await work();
     } catch (e) {
-      if (hint) hint.textContent = "";
-      error.textContent = e.message;
+      hint.textContent = "";
+      tell(error, e.message);
     } finally {
       controls.forEach((el) => el.disabled = false);
     }
   }
-  if (app.managed)
-    form.querySelector("[data-act=saveRange]").onclick = () => run(async () => {
-      await api("history-range", { range: range.value });
-      if (!app.token) return;
-      app.historyRange = range.value;
-      form.querySelector("#rangeInfo").textContent = "Gespeichert · Erstabruf neuer Konten · " + historyRanges[app.historyRange];
-    });
-  const refresh = form.querySelector("#openingRefresh");
-  if (refresh)
-    refresh.onchange = async () => {
-      const enabled = refresh.checked;
-      const info2 = form.querySelector("#openingInfo");
-      refresh.disabled = true;
-      try {
-        await api("opening-refresh", { enabled });
-        app.openingRefresh = enabled;
-        info2.textContent = "Gespeichert";
-      } catch (e) {
-        refresh.checked = !enabled;
-        info2.textContent = "Nicht gespeichert. " + e.message;
-      }
-      refresh.disabled = false;
-    };
-  if (!accountSelect) return;
   const medium = (d) => date(d, { dateStyle: "medium" });
   function bankReach(history2, stored) {
     if (!history2?.checked) return "";
@@ -11667,7 +11883,7 @@ function bankSettings() {
   const reachOf2 = () => app.links.flatMap((link) => link.accounts || []).find((a) => a.id === accountSelect.value)?.history;
   function showEarliest() {
     const oldest = storedFrom();
-    form.querySelector("#oldest").textContent = oldest ? "Älteste gespeicherte Buchung: " + medium(oldest) : "Noch keine Buchungen gespeichert.";
+    form.querySelector("#oldest").textContent = oldest ? "ab " + medium(oldest) : "noch nichts";
     form.querySelector("#reach").textContent = bankReach(reachOf2(), oldest);
     hint.textContent = "";
   }
@@ -11677,14 +11893,17 @@ function bankSettings() {
     hint.textContent = "";
   };
   form.querySelector("[data-act=backfill]").onclick = () => run(async () => {
-    hint.textContent = "Historische Buchungen werden abgerufen …";
+    tell(hint, "Ältere Buchungen werden abgerufen …");
     const result = await loadBank("backfill", {
       id: accountSelect.value,
       range: backfillRange.value
     });
     if (!result || !app.token) return;
     showEarliest();
-    hint.textContent = result.added === 0 ? "Keine neuen Buchungen geliefert." : result.added === 1 ? "Eine neue Buchung übernommen." : result.added + " neue Buchungen übernommen.";
+    tell(
+      hint,
+      result.added === 0 ? "Keine neuen Buchungen geliefert." : result.added === 1 ? "Eine neue Buchung übernommen." : result.added + " neue Buchungen übernommen."
+    );
   });
 }
 function connect() {
@@ -11722,25 +11941,6 @@ function renewDialog(id) {
 }
 
 // web/ui/accounts.mjs
-function ownerSettings() {
-  modal(
-    "Eigene Namen",
-    "<p>Piepen erkennt Namen aus Umbuchungen. Ergänze hier Schreibweisen aus deinen Kontoauszügen, jeweils mit Vor- und Nachnamen. Trenne mehrere Namen mit Komma.</p>" + field(
-      "Kontoinhabernamen",
-      "names",
-      (app.data.ownerNames || []).join(", "),
-      'maxlength="500"'
-    ) + "<p>Passende automatische Verträge findest du unter Verträge → Prüfen. Bestätigte Verträge bleiben erhalten.</p>",
-    (f) => {
-      app.data.ownerNames = [
-        ...new Set(
-          f.names.split(",").map((x) => x.trim()).filter(Boolean)
-        )
-      ];
-      save("Eigene Namen gespeichert");
-    }
-  );
-}
 function partLabel(a) {
   return a.partial === "balance" ? "Saldo ausstehend" : "Buchungen ausstehend";
 }
@@ -11785,27 +11985,27 @@ function sortAccounts() {
     }
   );
   const box = $("#accountOrder");
-  box.querySelectorAll(".orderGroup").forEach((group, g) => {
+  box.querySelectorAll(".orderGroup").forEach((group2, g) => {
     const list = groups[g].list;
-    const renumber = () => group.querySelectorAll("select").forEach((select, i) => select.selectedIndex = i);
+    const renumber = () => group2.querySelectorAll("select").forEach((select, i) => select.selectedIndex = i);
     function move(from2, to) {
       if (from2 === to) return;
-      const row = group.children[from2];
-      group.insertBefore(row, group.children[to + (from2 < to ? 1 : 0)] || null);
+      const row = group2.children[from2];
+      group2.insertBefore(row, group2.children[to + (from2 < to ? 1 : 0)] || null);
       list.splice(to, 0, ...list.splice(from2, 1));
       renumber();
     }
     renumber();
-    group.onchange = (e) => {
-      move([...group.children].indexOf(e.target.parentElement), e.target.selectedIndex);
+    group2.onchange = (e) => {
+      move([...group2.children].indexOf(e.target.parentElement), e.target.selectedIndex);
       e.target.focus({ preventScroll: true });
       e.target.scrollIntoView({ block: "nearest" });
     };
-    group.onpointerdown = (e) => {
+    group2.onpointerdown = (e) => {
       const handle = e.target.closest(".grip");
       if (!handle || !e.isPrimary || e.button !== 0 || box.classList.contains("sorting")) return;
       e.preventDefault();
-      const row = handle.parentElement, rows2 = [...group.children], from2 = rows2.indexOf(row);
+      const row = handle.parentElement, rows2 = [...group2.children], from2 = rows2.indexOf(row);
       const height = row.getBoundingClientRect().height, start = e.clientY + box.scrollTop;
       let y = e.clientY, to = from2, frame;
       handle.setPointerCapture(e.pointerId);
@@ -11829,9 +12029,9 @@ function sortAccounts() {
           -12,
           Math.min(12, Math.min(0, y - rect.top - 40) + Math.max(0, y - rect.bottom + 40))
         );
-        const before = box.scrollTop;
+        const before2 = box.scrollTop;
         if (speed) box.scrollTop += speed;
-        if (box.scrollTop !== before) {
+        if (box.scrollTop !== before2) {
           preview();
           frame = requestAnimationFrame(scroll);
         }
@@ -11939,6 +12139,14 @@ function modelSettings(message = "") {
     ) : "<small>Keine offenen Buchungen zur Prüfung.</small>") + (!app.managed || !app.demo ? btn("trainModel", "Jetzt trainieren") : "") + "<details><summary>Trainingsdetails</summary>" + metric("Verfügbare Beispiele", live.count) + metric("Verschiedene Händler", live.merchants || 0) + metric("Kategorien", live.categories || 0) + metric("Trainingsbuchungen", stats.ready ? stats.count : 0) + metric("Letztes Training", training) + metric("Neue Korrekturen", stats.pending || 0) + "<p>" + explanation + "</p></details><details><summary>Wie lernt Piepen?</summary><p>Bestätigte Kategorien und deine Händlerregeln liefern die Beispiele. Eigene Vorhersagen lernt das Modell erst nach Bestätigung. Ab einem Modellwert von " + Math.round(modelThreshold * 100) + " % übernimmt Piepen den Vorschlag. Der Wert ist keine garantierte Trefferquote.</p><p>Das Training läuft nach Bankimporten, nach " + correctionLimit + " Korrekturen und täglich " + (app.managed ? "auf deinem Server" : "bei geöffneter App") + ". Piepen nutzt bis zu 4.000 Beispiele, höchstens acht pro Händler. Keine Daten gehen an externe KI-Dienste.</p></details>" : "<p>Deine Regeln und manuellen Kategorien bleiben erhalten.</p>")
   );
   if ($("#trainingMessage") && !message) $("#trainingMessage").hidden = true;
+  $("#enableModel").onchange = ({ target: { checked } }) => inTurn(() => {
+    app.data.mlEnabled = checked;
+    if (!checked) {
+      delete app.data.mlStats;
+      for (const r of app.data.rows) delete r.ml;
+    }
+    return save(checked ? "Modell aktiviert" : "Modell deaktiviert", () => modelSettings());
+  });
 }
 async function trainNow() {
   const button = $("[data-act=trainModel]"), hint = $("#trainingMessage");
@@ -11966,53 +12174,140 @@ async function trainNow() {
     button.disabled = false;
   }
 }
+var left = 0;
+var answers = { access: "", notifications: "" };
+async function showAnswer(act, ask) {
+  try {
+    answers[act] = await ask();
+  } catch {
+    return;
+  }
+  const value = dialog.querySelector(".prefs [data-act=" + act + "] .prefValue");
+  if (value) value.textContent = answers[act];
+}
+function choose({ id, value, checked }) {
+  if (id === "theme") return setTheme(value);
+  inTurn(() => {
+    if (id === "availableUntil") app.data.availableUntil = value;
+    else if (checked) app.data.showNotices = true;
+    else delete app.data.showNotices;
+    const notices = checked ? "Bankhinweise werden angezeigt" : "Bankhinweise ausgeblendet";
+    return save(
+      id === "availableUntil" ? "Zeitraum gespeichert" : notices,
+      (failed) => failed && settings()
+    );
+  });
+}
 function settings() {
-  const row = (action, symbol, title, value = "") => btn(
-    action,
-    icon(symbol) + "<span>" + title + "</span>" + (value ? '<b class="prefValue">' + value + "</b>" : "") + icon("right"),
-    "prefRow"
-  );
-  const choice2 = (id, symbol, title, items, value) => '<label class="prefRow prefPick">' + icon(symbol) + "<span>" + title + "</span>" + pick(id, items, value) + "</label>";
-  const group = (title, content) => '<div class="prefGroup"><h3>' + title + "</h3><div>" + content + "</div></div>";
+  const top = dialog.open ? left : 0;
   const open = openReviews();
-  const learning = app.data.mlEnabled === false ? "Aus" : open ? open + " zu prüfen" : "An";
-  const security = app.managed ? row("access", "key", "Anmeldung & Geräte") + row("notifications", "bell", "Benachrichtigungen") : "";
+  const fetched = app.openingRefresh && app.attended ? "Auch beim Öffnen" : "Alle 8 Stunden";
   modal(
     "Einstellungen",
     '<div class="prefs">' + group(
       "Anzeige",
-      choice2(
+      choiceLine(
         "theme",
-        "moon",
-        "Farbschema",
+        { symbol: "moon", title: "Farbschema" },
         { auto: "Wie das Gerät", light: "Hell", dark: "Dunkel" },
         app.theme
-      ) + choice2(
+      ),
+      choiceLine(
         "availableUntil",
-        "calendar",
-        "Verfügbar",
-        { salary: "Bis zum Gehalt", month: "Bis Monatsende" },
+        { symbol: "calendar", title: "Verfügbar bis", hint: "Für Übersicht & Analysen" },
+        { salary: "zum Gehalt", month: "Monatsende" },
         app.data.availableUntil || "salary"
-      ) + // Zero-amount messages such as an account statement notice.
-      choice2(
-        "bankNotices",
-        "list",
-        "Bankhinweise",
-        { "": "Ausblenden", show: "In Buchungen zeigen" },
-        app.data.showNotices ? "show" : ""
       )
     ) + group(
-      "Kategorien",
-      row("prefCategories", "tag", "Kategorien") + row("manageShops", "shop", "Händler") + row("modelPrefs", "analysis", "Automatische Zuordnung", learning)
+      "Buchungen",
+      open ? pageLine(
+        "reviewModel",
+        {
+          symbol: "check",
+          title: "Noch zu prüfen",
+          hint: "Buchungen ohne sichere Kategorie"
+        },
+        open,
+        "prefBadge"
+      ) : "",
+      pageLine("prefCategories", { symbol: "tag", title: "Kategorien" }),
+      pageLine("manageShops", { symbol: "shop", title: "Händler" }),
+      pageLine(
+        "modelPrefs",
+        {
+          symbol: "spark",
+          title: "Automatische Zuordnung",
+          hint: "Lernt aus deinen Korrekturen"
+        },
+        app.data.mlEnabled === false ? "Aus" : "An"
+      ),
+      pageLine("ownerSettings", {
+        symbol: "person",
+        title: "Kontoinhaber",
+        hint: "So erkennt Piepen eigene Umbuchungen"
+      }),
+      // Such as the notice that a new account statement is there.
+      switchLine(
+        "bankNotices",
+        { symbol: "list", title: "Bankhinweise zeigen", hint: "Meldungen ohne Betrag" },
+        app.data.showNotices
+      )
     ) + group(
       "Konten & Bank",
-      row("ownerSettings", "accounts", "Eigene Namen") + row("goto-accounts", "accounts", "Konten", app.data.accounts.length) + row(
+      pageLine(
+        "goto-accounts",
+        { symbol: "accounts", title: "Konten" },
+        app.data.accounts.length
+      ),
+      pageLine(
         "bankSettings",
-        "sync",
-        "Bankabruf",
-        app.managed ? historyRanges[app.historyRange] : ""
+        { symbol: "sync", title: "Bankabruf" },
+        app.bankReady ? fetched : ""
       )
-    ) + group("Sicherheit & Daten", security + row("dataPrefs", "download", "Daten & Backup")) + (app.managed ? btn("lock", icon("logout") + "Auf diesem Gerät abmelden", "sessionAction") : "") + "</div>"
+    ) + group(
+      "Sicherheit & Daten",
+      app.managed ? pageLine("access", { symbol: "key", title: "Anmeldung & Geräte" }, answers.access) + pageLine(
+        "notifications",
+        { symbol: "bell", title: "Benachrichtigungen" },
+        answers.notifications
+      ) : "",
+      pageLine("dataPrefs", { symbol: "download", title: "Daten & Backup" })
+    ) + (app.managed ? btn("lock", icon("logout") + "Auf diesem Gerät abmelden", "sessionAction") : "") + "</div>"
+  );
+  dialog.scrollTop = top;
+  const remember2 = () => {
+    left = dialog.scrollTop;
+  };
+  const form = $("dialog form");
+  form.onclick = remember2;
+  form.onchange = ({ target }) => {
+    remember2();
+    choose(target);
+  };
+  if (!app.managed) return;
+  showAnswer("access", async () => (await api("devices")).devices.length + " angemeldet");
+  showAnswer(
+    "notifications",
+    async () => pushSupported() && await pushSubscription() ? "An" : "Aus"
+  );
+}
+function ownerSettings() {
+  modal(
+    "Kontoinhaber",
+    backToSettings() + "<p>An den Namen der Kontoinhaber erkennt Piepen Umbuchungen zwischen deinen Konten. Namen aus bisherigen Umbuchungen kennt es schon. Ergänze hier weitere Schreibweisen aus deinen Kontoauszügen, jeweils mit Vor- und Nachnamen. Trenne mehrere mit Komma.</p>" + field(
+      "Namen der Kontoinhaber",
+      "names",
+      (app.data.ownerNames || []).join(", "),
+      'maxlength="500"'
+    ) + "<p>Passende automatische Verträge findest du unter Verträge → Prüfen. Bestätigte Verträge bleiben erhalten.</p>",
+    (f) => {
+      app.data.ownerNames = [
+        ...new Set(
+          f.names.split(",").map((x) => x.trim()).filter(Boolean)
+        )
+      ];
+      return save("Kontoinhaber gespeichert", settings);
+    }
   );
 }
 function dataSettings() {
@@ -12022,7 +12317,7 @@ function dataSettings() {
     "Daten & Backup",
     backToSettings() + "<p>" + status + "</p>" + (app.managed ? part(
       "Backup",
-      "Verschlüsselte Sicherung aller Daten. Zum Wiederherstellen brauchst du auch den FM_KEY aus deiner Serverkonfiguration.",
+      "Dein Server sichert alle Daten jeden Tag verschlüsselt und behält die letzten 30 Sicherungen. Lade ab und zu eine herunter, falls der Server einmal ausfällt. Zum Wiederherstellen brauchst du auch den FM_KEY aus deiner Serverkonfiguration.",
       btn("backup", icon("download") + "Backup herunterladen")
     ) : part(
       "Mehrere Geräte",
@@ -12070,9 +12365,10 @@ async function manageAccess() {
       )
     ).join("") + '</div><div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein. Ohne Zugriff hilft das Zurücksetzen auf dem Server: <code>node scripts/reset-access.mjs</code></p>' + btn("lockAll", "Überall abmelden", "danger") + "</div>"
   );
+  const back = backLink("access", "Anmeldung & Geräte");
   $("[data-act=setPassword]").onclick = () => modal(
     "Passwort ändern",
-    field(
+    back + field(
       "Bisheriges Passwort",
       "current",
       "",
@@ -12100,7 +12396,7 @@ async function manageAccess() {
   );
   $("[data-act=totpSetup]").onclick = () => modal(
     "Andere App einrichten",
-    "<p>Bestätige mit deinem Passwort.</p>" + field(
+    back + "<p>Bestätige mit deinem Passwort.</p>" + field(
       "Passwort",
       "password",
       "",
@@ -12110,7 +12406,7 @@ async function manageAccess() {
       const setup = await api("totp-setup", { password: f.password });
       modal(
         "Andere App einrichten",
-        totpSteps(setup) + field(
+        back + totpSteps(setup) + field(
           "Zwei-Faktor-Code",
           "code",
           "",
@@ -12129,7 +12425,7 @@ async function manageAccess() {
   devices.forEach(
     (d, i) => $("[data-act=device-" + i + "]").onclick = () => modal(
       "Gerät abmelden?",
-      "<p>„" + esc(d.device) + "“" + (d.current ? " ist dieses Gerät. Du wirst sofort abgemeldet." : " muss sich danach neu anmelden.") + "</p>",
+      back + "<p>„" + esc(d.device) + "“" + (d.current ? " ist dieses Gerät. Du wirst sofort abgemeldet." : " muss sich danach neu anmelden.") + "</p>",
       async () => {
         await api("remove-device", { id: d.id });
         if (d.current) return showLogin();
@@ -12214,9 +12510,9 @@ function openPage(name) {
   }
   dialog.close();
   clearFilters();
-  const before = location.hash;
+  const before2 = location.hash;
   location.hash = name;
-  if (before === location.hash) render();
+  if (before2 === location.hash) render();
   window.scrollTo(0, 0);
 }
 function showBanks() {
@@ -12239,11 +12535,12 @@ async function signOutEverywhere() {
   showLogin();
   notice("Alle Geräte abgemeldet");
 }
+var backToData = () => backLink("dataPrefs", "Daten & Backup");
 function migrateDialog() {
   if (app.version !== 0 || !app.saved) return;
   modal(
     "Lokale Daten übernehmen?",
-    "<p>Konten, Umsätze und Regeln werden auf diesem Server gespeichert. Die bisherige lokale Kopie bleibt bestehen.</p>",
+    backToData() + "<p>Konten, Umsätze und Regeln werden auf diesem Server gespeichert. Die bisherige lokale Kopie bleibt bestehen.</p>",
     async () => {
       app.data = prepare(structuredClone(app.saved));
       app.demo = false;
@@ -12289,7 +12586,7 @@ function removeAccountDialog(id) {
 function resetDialog() {
   modal(
     "Alle eigenen Daten löschen?",
-    "<p>Damit gehen alle lokalen Buchungen und Regeln verloren.</p>",
+    backToData() + "<p>Damit gehen alle lokalen Buchungen und Regeln verloren.</p>",
     () => {
       localStorage.removeItem(storage);
       sessionStorage.removeItem("fm-access");
@@ -12358,8 +12655,6 @@ var actions = {
   },
   showBanks,
   manageShops: () => manageShops(),
-  newShop: () => shopForm(),
-  newlabel: () => labelForm(),
   dataPrefs: () => dataSettings(),
   notifications: () => notificationSettings(),
   connect: () => connect(),
@@ -12419,7 +12714,6 @@ var actionsWithArgument = {
     app.mode = name;
     render("plot");
   },
-  label: (index2) => labelForm(app.categoryList[+index2]),
   plan: (index2) => planForm([...app.active, ...app.suggestions][+index2]),
   confirmPair: (index2) => confirmPair(+index2),
   rejectPair: (index2) => rejectPair(+index2),
@@ -12457,30 +12751,6 @@ document.onclick = (e) => {
 closeOnBackdrop(dialog);
 document.onchange = ({ target: t }) => {
   if (t.matches(".accountControls select")) return changeAccountPlacement(t);
-  if (t.id === "enableModel") {
-    app.data.mlEnabled = t.checked;
-    if (!t.checked) {
-      delete app.data.mlStats;
-      for (const r of app.data.rows) delete r.ml;
-    }
-    save(t.checked ? "Modell aktiviert" : "Modell deaktiviert");
-    return;
-  }
-  if (t.id === "availableUntil") {
-    app.data.availableUntil = t.value;
-    save("Zeitraum gespeichert");
-    return;
-  }
-  if (t.id === "theme") {
-    setTheme(t.value);
-    return;
-  }
-  if (t.id === "bankNotices") {
-    if (t.value) app.data.showNotices = true;
-    else delete app.data.showNotices;
-    save(t.value ? "Bankhinweise werden angezeigt" : "Bankhinweise ausgeblendet");
-    return;
-  }
   if (t.id === "accountFilter" || t.id === "filter") app.rowLimit = 50;
   if (t.id === "contractOrder") app.contractOrder = t.value;
   else if (t.id === "contractFilter") app.contractFilter = t.value;

@@ -7,7 +7,7 @@
 | Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                                                              |
 | Analysis     | See what came in, what you spent and what is left, month by month. Each evaluation opens on a page of its own.                                                            |
 
-The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, categories, merchants, automatic categorization, accounts, bank history, sign-in and devices, and notifications. Open data and backup to download a backup or export transactions to CSV with an account column.
+The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, transactions left to review, categories, merchants, automatic categorization, the names of the account holders, bank notices without an amount, accounts, the bank sync, sign-in and devices, and notifications. Whatever you choose directly in the list is saved at once. Open data and backup to download a backup or export transactions to CSV with an account column.
 
 ## Accounts
 
@@ -55,7 +55,7 @@ Pairs with weaker evidence appear under **Mögliche Umbuchungen** at the top of 
 
 ## Merchant directory
 
-Open **Einstellungen → Auswertung → Händler verwalten** to search the local directory, show merchants from your own transactions, edit display names and categories, or enter additional statement aliases separated by commas. Reset an edited built-in to its default or remove a custom entry. Changes are stored with your financial data. They apply to earlier debits as well. Transaction details retain the original bank name and reference. Contract identifiers and transaction IDs stay unchanged.
+Open **Einstellungen → Händler** to search the local directory, show merchants from your own transactions, edit display names and categories, or enter additional statement aliases separated by commas. Reset an edited built-in to its default or remove a custom entry. Changes are stored with your financial data. They apply to earlier debits as well. Transaction details retain the original bank name and reference. Contract identifiers and transaction IDs stay unchanged.
 
 The directory matches whole words and phrases in the payee and then the reference. This can identify a merchant behind PayPal, Klarna, Stripe or SumUp when the statement contains a recognizable name. A processor name alone cannot identify the merchant. Manual assignments take priority. For unknown merchants Piepen also accepts optional four-digit merchant category codes from bank data where supplied. It never interprets a bank transaction code as an MCC. See the [Visa merchant category reference](https://www.visa.com/vcom-assets/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf).
 
@@ -85,7 +85,7 @@ Merchants and common payment services such as PayPal, Klarna or SumUp use icons 
 
 ## Local category learning
 
-Open **Einstellungen → Intelligente Kategorisierung** to enable or disable the model, check training status, start a run or review unresolved transactions. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections and unconfirmed predictions are excluded. Existing merchant rules also supply labels.
+Open **Einstellungen → Automatische Zuordnung** to enable or disable the model, check training status, start a run or review unresolved transactions. As long as there are any, **Einstellungen → Noch zu prüfen** leads straight to them. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections and unconfirmed predictions are excluded. Existing merchant rules also supply labels.
 
 The server trains in a Node.js worker after bank imports (including historical data), after five new corrections and when the previous run is at least 24 hours old (checked on startup and hourly). Removing examples can trigger an earlier refresh. The standalone version trains locally while open. No external ML service, GPU or separate container is required. Each run rebuilds the model from up to 4,000 recent examples, capped at eight per merchant. Scores and statistics are saved alongside the transactions. Model weights are discarded after scoring.
 
@@ -112,7 +112,7 @@ A usual value only considers periods for which all accounts used for everyday sp
 
 ## Available income
 
-Choose the period in settings.
+Choose the period under **Einstellungen → Verfügbar bis**: **Monatsende** for the calendar month or **zum Gehalt** for the pay cycle.
 
 - **Calendar month** starts on the first day of the current month and ends on the last.
 - **Pay cycle** starts on the last booked payday and ends the day before the next expected salary. Without an established series, Piepen estimates the next payday one month after the deposit. If the salary is late, the period only resets when it arrives.
@@ -121,7 +121,7 @@ Available income includes booked cash flow, outstanding recurring payments and c
 
 Each successful live sync replaces the previous reservation snapshot. A stable entry reference already present in booked history wins over a simultaneous hold. Banks that return overlapping records without a common reference can temporarily overstate expenses. Reservations never enter training or recurring payment detection.
 
-Use **Einstellungen → Eigene Namen** for additional full names. Piepen uses linked account identifiers and matched transfers to identify potential own payments. Unconfirmed recurring series matching an owner go to **Verträge → Prüfen** instead of the schedule. Confirm a real contract or reject the suggestion. An unmatched booking still counts.
+Add other spellings of the account holders' full names under **Einstellungen → Kontoinhaber**. Piepen uses linked account identifiers and matched transfers to identify potential own payments. Unconfirmed recurring series matching an owner go to **Verträge → Prüfen** instead of the schedule. Confirm a real contract or reject the suggestion. An unmatched booking still counts.
 
 The available amount uses the selected period. It excludes estimated everyday spending, internal transfers and opening balances. The next salary belongs to the next pay cycle. Expand any nonempty subtotal to inspect booked transactions or individual scheduled payments.
 

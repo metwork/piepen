@@ -110,7 +110,7 @@
   dialog[open] form {
     animation: piepen-fade 0.15s ease-out;
   }
-  [role='status']:not([hidden]) {
+  :is([role='status'], .settingsFeedback):not([hidden]) {
     animation: piepen-notice 0.18s ease-out;
   }
 }
@@ -119,20 +119,6 @@ dialog hr {
   border-top: 1px solid var(--border);
   width: 100%;
   margin: 0;
-}
-:is(#openingInfo, #historyResult):empty {
-  display: none;
-}
-#openingInfo,
-#historyResult,
-#rangeInfo {
-  color: var(--accent);
-}
-dialog button[data-act='backfill'] {
-  white-space: normal;
-  height: auto;
-  min-height: 44px;
-  padding: 8px;
 }
 dialog :disabled {
   opacity: 0.6;

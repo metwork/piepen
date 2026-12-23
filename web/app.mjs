@@ -2,7 +2,6 @@ import { runAction } from './ui/actions.mjs'
 import { changeAccountPlacement } from './ui/accounts.mjs'
 import { $, closeOnBackdrop, dialog, notice } from './ui/dom.mjs'
 import { rememberFold } from './ui/figures.mjs'
-import { setTheme } from './ui/preferences.mjs'
 import { render } from './ui/render.mjs'
 import { app, example } from './ui/state.mjs'
 import {
@@ -10,7 +9,6 @@ import {
   opened,
   refreshBank,
   requireTwoFactor,
-  save,
   showLogin,
   showSetup,
   signedIn,
@@ -27,30 +25,6 @@ closeOnBackdrop(dialog)
 
 document.onchange = ({ target: t }) => {
   if (t.matches('.accountControls select')) return changeAccountPlacement(t)
-  if (t.id === 'enableModel') {
-    app.data.mlEnabled = t.checked
-    if (!t.checked) {
-      delete app.data.mlStats
-      for (const r of app.data.rows) delete r.ml
-    }
-    save(t.checked ? 'Modell aktiviert' : 'Modell deaktiviert')
-    return
-  }
-  if (t.id === 'availableUntil') {
-    app.data.availableUntil = t.value
-    save('Zeitraum gespeichert')
-    return
-  }
-  if (t.id === 'theme') {
-    setTheme(t.value)
-    return
-  }
-  if (t.id === 'bankNotices') {
-    if (t.value) app.data.showNotices = true
-    else delete app.data.showNotices
-    save(t.value ? 'Bankhinweise werden angezeigt' : 'Bankhinweise ausgeblendet')
-    return
-  }
   if (t.id === 'accountFilter' || t.id === 'filter') app.rowLimit = 50
   if (t.id === 'contractOrder') app.contractOrder = t.value
   else if (t.id === 'contractFilter') app.contractFilter = t.value

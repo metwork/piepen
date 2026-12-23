@@ -245,7 +245,7 @@ aside {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
-  [role='status'] {
+  :is([role='status'], .settingsFeedback) {
     bottom: calc(94px + env(safe-area-inset-bottom));
   }
   .head .muted {
@@ -378,73 +378,8 @@ dialog .gear {
 dialog .gear:hover {
   background: var(--soft);
 }
-dialog [role='alert']:empty,
-.labelbtn[hidden] {
+dialog [role='alert']:empty {
   display: none;
-}
-.settingsBack {
-  justify-self: start;
-}
-.prefs {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
-.prefGroup {
-  min-width: 0;
-}
-.prefGroup h3 {
-  margin: 0 0 7px;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--icon);
-}
-.prefGroup > div {
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.prefRow {
-  width: 100%;
-  height: auto;
-  min-height: 50px;
-  text-align: left;
-  white-space: normal;
-  border: none;
-  border-radius: 0;
-  padding: 12px;
-  gap: 11px;
-  font-size: 15px;
-}
-.prefRow + .prefRow {
-  border-top: 1px solid var(--border);
-}
-.prefRow svg {
-  flex: none;
-  color: var(--icon);
-}
-.prefRow svg:last-child {
-  width: 15px;
-  color: var(--dim);
-}
-.prefRow span {
-  flex: 1;
-}
-.sessionAction {
-  padding: 0 8px;
-  color: var(--danger);
-  border: none;
-}
-.settingsFeedback {
-  color: var(--accent);
-}
-@media (max-width: 500px) {
-  dialog:has(.prefs) {
-    padding: 14px 16px;
-  }
-  .prefs {
-    gap: 14px;
-  }
 }
 .contract .endDate,
 .expected summary {

@@ -1,11 +1,11 @@
 import { prepare } from '../../shared/engine.mjs'
-import { accountForm, ownerSettings, sortAccounts } from './accounts.mjs'
+import { accountForm, sortAccounts } from './accounts.mjs'
 import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { pickCategory } from './category-picker.mjs'
-import { labelForm, manage, manageShops, shopForm } from './categories.mjs'
+import { manage, manageShops } from './categories.mjs'
 import { newContract, planForm } from './contract-dialog.mjs'
 import { compareDialog, missedDialog, rejectMissing, rejectSuggestion } from './contracts.mjs'
-import { $, dialog, modal, notice } from './dom.mjs'
+import { $, backLink, dialog, modal, notice } from './dom.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
 import { budgetForm, categoryDialog, openList, reserveForm, showYear } from './insights.mjs'
@@ -18,6 +18,7 @@ import {
   manageAccess,
   modelSettings,
   notificationSettings,
+  ownerSettings,
   settings,
   trainNow,
 } from './settings.mjs'
@@ -85,11 +86,13 @@ async function signOutEverywhere() {
   showLogin()
   notice('Alle Geräte abgemeldet')
 }
+const backToData = () => backLink('dataPrefs', 'Daten & Backup')
 function migrateDialog() {
   if (app.version !== 0 || !app.saved) return
   modal(
     'Lokale Daten übernehmen?',
-    '<p>Konten, Umsätze und Regeln werden auf diesem Server gespeichert. Die bisherige lokale Kopie bleibt bestehen.</p>',
+    backToData() +
+      '<p>Konten, Umsätze und Regeln werden auf diesem Server gespeichert. Die bisherige lokale Kopie bleibt bestehen.</p>',
     async () => {
       app.data = prepare(structuredClone(app.saved))
       app.demo = false
@@ -139,7 +142,7 @@ function removeAccountDialog(id) {
 function resetDialog() {
   modal(
     'Alle eigenen Daten löschen?',
-    '<p>Damit gehen alle lokalen Buchungen und Regeln verloren.</p>',
+    backToData() + '<p>Damit gehen alle lokalen Buchungen und Regeln verloren.</p>',
     () => {
       localStorage.removeItem(storage)
       sessionStorage.removeItem('fm-access')
@@ -213,8 +216,6 @@ const actions = {
   },
   showBanks,
   manageShops: () => manageShops(),
-  newShop: () => shopForm(),
-  newlabel: () => labelForm(),
   dataPrefs: () => dataSettings(),
   notifications: () => notificationSettings(),
   connect: () => connect(),
@@ -274,7 +275,6 @@ const actionsWithArgument = {
     app.mode = name
     render('plot')
   },
-  label: (index) => labelForm(app.categoryList[+index]),
   plan: (index) => planForm([...app.active, ...app.suggestions][+index]),
   confirmPair: (index) => confirmPair(+index),
   rejectPair: (index) => rejectPair(+index),

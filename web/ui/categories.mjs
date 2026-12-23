@@ -12,7 +12,7 @@ import {
   shopSlug,
 } from '../../shared/merchants.mjs'
 import { categoryField } from './category-picker.mjs'
-import { $, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './dom.mjs'
+import { $, backLink, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
 import { withCircle } from './unseen.mjs'
@@ -75,7 +75,9 @@ export function shopLine(r, mark = '') {
   )
 }
 
-export function manageShops() {
+// The way back from a merchant leads to the list as it was left: with its search, its filter and at
+// the same place.
+export function manageShops({ term = '', own = false, top = 0 } = {}) {
   const list = shopIndex(app.data)
     .list.slice()
     .sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, 'de'))
@@ -94,11 +96,17 @@ export function manageShops() {
       '<small id="shopCount" aria-live="polite"></small><div class="shopList"></div>',
   )
   const box = $('.shopList')
+  const search = $('#shopQuery')
+  const mine = $('#myShops')
+  const open = (item) => {
+    const here = { term: search.value, own: mine.checked, top: box.scrollTop }
+    shopForm(item, () => manageShops(here))
+  }
   function refresh() {
-    const q = normalizeShop($('#shopQuery').value)
+    const q = normalizeShop(search.value)
     const items = list.filter(
       (item) =>
-        (!$('#myShops').checked || counts.has(item.id)) &&
+        (!mine.checked || counts.has(item.id)) &&
         normalizeShop([item.name, ...item.aliases, assigned(item)].join(' ')).includes(q),
     )
     $('#shopCount').textContent = items.length + ' von ' + list.length + ' Händlern'
@@ -119,23 +127,27 @@ export function manageShops() {
           ),
         )
         .join('') || '<p>Kein passender Händler.</p>'
+    box.scrollTop = 0
     box.onclick = (e) => {
       const action = e.target.closest('button')?.dataset.act
-      if (action) shopForm(items[Number(action.slice(9))])
+      if (action) open(items[Number(action.slice(9))])
     }
   }
-  $('#shopQuery').oninput = refresh
-  $('#myShops').onchange = refresh
+  $('[data-act=newShop]').onclick = () => open()
+  search.value = term
+  mine.checked = own
+  search.oninput = mine.onchange = refresh
   refresh()
+  box.scrollTop = top
 }
 
-export function shopForm(item) {
+function shopForm(item, back) {
   const tag = 'shop:' + item?.id
   const reset = item?.edited || app.data.tags[tag]
   const action = item?.brand ? 'Standard wiederherstellen' : 'Händler entfernen'
   modal(
     item ? 'Händler bearbeiten' : 'Neuer Händler',
-    btn('manageShops', icon('back') + 'Händler', 'link settingsBack') +
+    backLink('back', 'Händler') +
       field('Anzeigename', 'shopName', item?.name || '', 'required maxlength="90"') +
       '<label>Kategorie' +
       categoryField('shopCat', app.data.tags[tag] || item?.cat || '', 'Bitte auswählen') +
@@ -151,22 +163,26 @@ export function shopForm(item) {
     (f) => {
       changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(','))
       if (item) delete app.data.tags[tag]
-      return save('Händler gespeichert')
+      return save('Händler gespeichert', back)
     },
   )
+  $('[data-act=back]').onclick = back
   if (reset)
-    $('[data-act=resetShop]').onclick = () =>
+    $('[data-act=resetShop]').onclick = () => {
       modal(
         action + '?',
-        '<p>Die eigene Händlerregel für ' +
+        backLink('back', 'Händler bearbeiten') +
+          '<p>Die eigene Händlerregel für ' +
           esc(item.name) +
           ' wird entfernt. Deine Buchungen bleiben erhalten.</p>',
         () => {
           removeShop(app.data, item.id)
-          return save('Händlerregel entfernt')
+          return save('Händlerregel entfernt', back)
         },
         action,
       )
+      $('[data-act=back]').onclick = () => shopForm(item, back)
+    }
 }
 
 // Each main category has its own color. The values are in web/styles/base.css, the dark ones in web/styles/settings.css.
@@ -210,57 +226,81 @@ export function labelText(name) {
   return (symbol ? symbol + ' ' : '') + name
 }
 
-function categoryOptions() {
-  return Object.fromEntries(
-    labelNames(app.data)
-      .map((k) => [
-        k,
-        (parentOf(app.data, k) ? labelText(parentOf(app.data, k)) + ' › ' : '') + labelText(k),
-      ])
-      .sort((a, b) => a[1].localeCompare(b[1], 'de')),
+const dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>'
+// A main category with its subcategories. Those only show a color if they have one of their own.
+function family(main, children) {
+  const entry = (name, content) =>
+    '<button type="button" data-cat="' + esc(name) + '">' + content + '</button>'
+  const own = (name) => paint(name) !== paint(main)
+  return (
+    '<div class="catFamily">' +
+    entry(main, dot(main) + '<span>' + esc(labelText(main)) + '</span>' + icon('next')) +
+    (children.length
+      ? '<div>' +
+        children
+          .map((name) => entry(name, (own(name) ? dot(name) : '') + esc(labelText(name))))
+          .join('') +
+        '</div>'
+      : '') +
+    '</div>'
   )
 }
 
-export function manage() {
-  const options = categoryOptions()
-  app.categoryList = Object.keys(options)
+// The way back from a category leads to the list as it was left: with its search and at the same
+// place.
+export function manage({ term = '', top = 0 } = {}) {
+  const names = labelNames(app.data).sort((a, b) => a.localeCompare(b, 'de'))
+  // Changes from two devices can leave a category without its main category or below a subcategory.
+  // It then stands on its own, so none is missing here.
+  const parent = (name) => parentOf(app.data, name)
+  const alone = (name) => !names.includes(parent(name))
+  const mains = names.filter((name) => alone(name) || !alone(parent(name)))
+  const inside = (main) => names.filter((name) => parent(name) === main)
   modal(
     'Kategorien',
     backToSettings() +
-      btn('newlabel', icon('plus') + 'Kategorie erstellen', 'primary') +
-      '<p>Neue Regeln gelten auch für frühere Buchungen. Manuelle Zuordnungen bleiben bestehen.</p>' +
-      '<input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen">' +
-      '<div class="labelList">' +
-      app.categoryList
-        .map((k, i) =>
-          btn(
-            'label-' + i,
-            '<i style="background:' + paint(k) + '"></i>' + esc(options[k]),
-            'labelbtn',
-          ),
-        )
-        .join('') +
+      '<div class="catTools"><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen">' +
+      '<button type="button" class="primary" data-cat="" aria-label="Neue Kategorie">' +
+      icon('plus') +
+      'Neu</button></div>' +
+      '<div class="catFamilies">' +
+      mains.map((main) => family(main, inside(main))).join('') +
       '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>',
   )
-  $('#findCategory').oninput = (e) => {
-    const term = e.target.value.trim().toLowerCase()
-    let found = false
-    for (const button of dialog.querySelectorAll('.labelbtn')) {
-      button.hidden = !button.textContent.toLowerCase().includes(term)
-      if (!button.hidden) found = true
+  const search = $('#findCategory')
+  const list = $('.catFamilies')
+  // A main category that matches keeps all of its subcategories.
+  search.oninput = () => {
+    const typed = search.value.trim().toLowerCase()
+    const matches = (el) => el.textContent.toLowerCase().includes(typed)
+    for (const row of list.children) {
+      const [main, ...children] = row.querySelectorAll('button')
+      for (const child of children) child.hidden = !matches(main) && !matches(child)
+      row.hidden = !matches(main) && children.every((child) => child.hidden)
     }
-    $('#noCategories').hidden = found
+    list.hidden = [...list.children].every((row) => row.hidden)
+    $('#noCategories').hidden = !list.hidden
+  }
+  search.value = term
+  search.oninput()
+  dialog.scrollTop = top
+  $('dialog form').onclick = (e) => {
+    const name = e.target.closest('[data-cat]')?.dataset.cat
+    if (name === undefined) return
+    const here = { term: search.value, top: dialog.scrollTop }
+    labelForm(name, () => manage(here))
   }
 }
 
-export function labelForm(old = '') {
+function labelForm(old, back) {
   const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old)
   const parents = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old)
   const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old)
   const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1]
   modal(
     old ? 'Kategorie bearbeiten' : 'Neue Kategorie',
-    field('Name', 'labelName', old, 'maxlength="40" required ' + (builtin ? 'readonly' : '')) +
+    backLink('back', 'Kategorien') +
+      field('Name', 'labelName', old, 'maxlength="40" required ' + (builtin ? 'readonly' : '')) +
       (children
         ? '<p>Hauptkategorie mit Unterkategorien</p>'
         : '<label>Gehört zu' +
@@ -280,14 +320,16 @@ export function labelForm(old = '') {
         symbol: f.symbol.trim(),
       })
       app.filter = app.expenseSelection = ''
-      save('Kategorie gespeichert')
+      return save('Kategorie gespeichert', back)
     },
   )
+  $('[data-act=back]').onclick = back
   if (old && !builtin)
-    $('[data-act="delLabel"]').onclick = () =>
+    $('[data-act="delLabel"]').onclick = () => {
       modal(
         'Kategorie löschen?',
-        '<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>',
+        backLink('back', 'Kategorie bearbeiten') +
+          '<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>',
         () => {
           for (const r of app.data.rows) if (r.cat === old) delete r.cat
           for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat
@@ -300,8 +342,10 @@ export function labelForm(old = '') {
           delete app.data.labels[old]
           if (app.data.budgets) delete app.data.budgets[old]
           app.filter = app.expenseSelection = ''
-          save('Kategorie gelöscht')
+          return save('Kategorie gelöscht', back)
         },
         'Löschen',
       )
+      $('[data-act=back]').onclick = () => labelForm(old, back)
+    }
 }

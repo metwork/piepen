@@ -315,7 +315,8 @@ output {
   transform: translate(-54%, -50%);
 }
 output,
-[role='status'] {
+[role='status'],
+.settingsFeedback {
   background: linear-gradient(112deg, #0d3534, #145647);
   color: #fff8e6;
   font-size: 13px;
@@ -328,7 +329,9 @@ output {
   top: -18px;
   pointer-events: none;
 }
-[role='status'] {
+/* A notice stands in the same place, whether a window is open or not. */
+[role='status'],
+.settingsFeedback {
   position: fixed;
   bottom: 90px;
   left: 50%;

@@ -45,7 +45,15 @@ async function saveMerged() {
     }
 }
 
-export async function save(msg) {
+// Closes the window in use. With next it stays open instead, and next draws what follows. It is told
+// whether saving failed.
+export async function save(msg, next) {
+  const proceed = (failed = false) => {
+    if (!next) dialog.close()
+    render()
+    // Nothing follows if the window was closed in the meantime.
+    if (next && dialog.open) next(failed)
+  }
   if (app.managed && !app.demo) {
     if (app.saving || app.locked) return
     app.saving = true
@@ -55,11 +63,9 @@ export async function save(msg) {
       app.version = result.version
       app.data.mlStats = result.mlStats
       if (result.clearModel) for (const r of app.data.rows) delete r.ml
-      dialog.close()
-      render()
+      proceed()
       notice(msg + ' · Synchronisiert')
     } catch (e) {
-      dialog.close()
       const message =
         e.status === 409 ? e.message : 'Speichern nicht bestätigt. Bitte Daten erneut prüfen.'
       if (!app.locked) {
@@ -69,7 +75,7 @@ export async function save(msg) {
           app.base = JSON.stringify(fresh.state ?? null)
           app.data = fresh.state || example()
           app.demo = !fresh.state
-          render()
+          proceed(true)
         } catch {
           showLogin()
         }
@@ -96,16 +102,18 @@ export async function save(msg) {
       localStorage.setItem(storage, JSON.stringify(app.data))
       app.saved = app.data
     } catch {
+      proceed(true)
       notice('Speichern fehlgeschlagen. Bitte Daten exportieren.')
-      dialog.close()
-      render()
       return
     }
   }
-  dialog.close()
-  render()
+  proceed()
   notice(msg + (app.demo ? ' · Demo' : ''))
 }
+// For what is saved as soon as it is chosen. Each change waits for the one before, so quick ones
+// neither get lost nor overtake each other.
+let before = Promise.resolve()
+export const inTurn = (work) => (before = before.then(work, work))
 
 // The browser reports a lost connection in its own words, so they are replaced.
 function unreachable() {

@@ -5,9 +5,10 @@ import {
   trainClassifier,
   trainingStats,
 } from '../../shared/classifier.mjs'
-import { categoryInfo, historyRanges, modelThreshold } from '../../shared/engine.mjs'
+import { categoryInfo, modelThreshold } from '../../shared/engine.mjs'
 import {
   $,
+  backLink,
   backToSettings,
   btn,
   date,
@@ -17,11 +18,12 @@ import {
   icon,
   modal,
   notice,
-  pick,
 } from './dom.mjs'
+import { setTheme } from './preferences.mjs'
 import { render } from './render.mjs'
+import { choiceLine, group, pageLine, switchLine } from './setting-lines.mjs'
 import { app, contractIdOf, storage } from './state.mjs'
-import { api, loadBank, showLogin, totpSteps } from './sync.mjs'
+import { api, inTurn, loadBank, save, showLogin, totpSteps } from './sync.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 
 const openReviews = () =>
@@ -112,6 +114,15 @@ export function modelSettings(message = '') {
         : '<p>Deine Regeln und manuellen Kategorien bleiben erhalten.</p>'),
   )
   if ($('#trainingMessage') && !message) $('#trainingMessage').hidden = true
+  $('#enableModel').onchange = ({ target: { checked } }) =>
+    inTurn(() => {
+      app.data.mlEnabled = checked
+      if (!checked) {
+        delete app.data.mlStats
+        for (const r of app.data.rows) delete r.ml
+      }
+      return save(checked ? 'Modell aktiviert' : 'Modell deaktiviert', () => modelSettings())
+    })
 }
 
 export async function trainNow() {
@@ -144,84 +155,167 @@ export async function trainNow() {
   }
 }
 
-export function settings() {
-  const row = (action, symbol, title, value = '') =>
-    btn(
-      action,
-      icon(symbol) +
-        '<span>' +
-        title +
-        '</span>' +
-        (value ? '<b class="prefValue">' + value + '</b>' : '') +
-        icon('right'),
-      'prefRow',
+// Where the settings were left for one of their pages.
+let left = 0
+// What only the server or the browser can say follows a moment later. Until then a line shows the
+// last answer, so nothing moves on the way back from a page.
+const answers = { access: '', notifications: '' }
+async function showAnswer(act, ask) {
+  try {
+    answers[act] = await ask()
+  } catch {
+    return
+  }
+  const value = dialog.querySelector('.prefs [data-act=' + act + '] .prefValue')
+  if (value) value.textContent = answers[act]
+}
+
+// A choice is saved at once and the window stays as it is. If that fails, the window is drawn
+// again with what is really set.
+function choose({ id, value, checked }) {
+  if (id === 'theme') return setTheme(value)
+  inTurn(() => {
+    if (id === 'availableUntil') app.data.availableUntil = value
+    else if (checked) app.data.showNotices = true
+    else delete app.data.showNotices
+    const notices = checked ? 'Bankhinweise werden angezeigt' : 'Bankhinweise ausgeblendet'
+    return save(
+      id === 'availableUntil' ? 'Zeitraum gespeichert' : notices,
+      (failed) => failed && settings(),
     )
-  const choice = (id, symbol, title, items, value) =>
-    '<label class="prefRow prefPick">' +
-    icon(symbol) +
-    '<span>' +
-    title +
-    '</span>' +
-    pick(id, items, value) +
-    '</label>'
-  const group = (title, content) =>
-    '<div class="prefGroup"><h3>' + title + '</h3><div>' + content + '</div></div>'
+  })
+}
+
+export function settings() {
+  const top = dialog.open ? left : 0
   const open = openReviews()
-  const learning = app.data.mlEnabled === false ? 'Aus' : open ? open + ' zu prüfen' : 'An'
-  const security = app.managed
-    ? row('access', 'key', 'Anmeldung & Geräte') +
-      row('notifications', 'bell', 'Benachrichtigungen')
-    : ''
+  const fetched = app.openingRefresh && app.attended ? 'Auch beim Öffnen' : 'Alle 8 Stunden'
   modal(
     'Einstellungen',
     '<div class="prefs">' +
       group(
         'Anzeige',
-        choice(
+        choiceLine(
           'theme',
-          'moon',
-          'Farbschema',
+          { symbol: 'moon', title: 'Farbschema' },
           { auto: 'Wie das Gerät', light: 'Hell', dark: 'Dunkel' },
           app.theme,
-        ) +
-          choice(
-            'availableUntil',
-            'calendar',
-            'Verfügbar',
-            { salary: 'Bis zum Gehalt', month: 'Bis Monatsende' },
-            app.data.availableUntil || 'salary',
-          ) +
-          // Zero-amount messages such as an account statement notice.
-          choice(
-            'bankNotices',
-            'list',
-            'Bankhinweise',
-            { '': 'Ausblenden', show: 'In Buchungen zeigen' },
-            app.data.showNotices ? 'show' : '',
-          ),
+        ),
+        choiceLine(
+          'availableUntil',
+          { symbol: 'calendar', title: 'Verfügbar bis', hint: 'Für Übersicht & Analysen' },
+          { salary: 'zum Gehalt', month: 'Monatsende' },
+          app.data.availableUntil || 'salary',
+        ),
       ) +
       group(
-        'Kategorien',
-        row('prefCategories', 'tag', 'Kategorien') +
-          row('manageShops', 'shop', 'Händler') +
-          row('modelPrefs', 'analysis', 'Automatische Zuordnung', learning),
+        'Buchungen',
+        open
+          ? pageLine(
+              'reviewModel',
+              {
+                symbol: 'check',
+                title: 'Noch zu prüfen',
+                hint: 'Buchungen ohne sichere Kategorie',
+              },
+              open,
+              'prefBadge',
+            )
+          : '',
+        pageLine('prefCategories', { symbol: 'tag', title: 'Kategorien' }),
+        pageLine('manageShops', { symbol: 'shop', title: 'Händler' }),
+        pageLine(
+          'modelPrefs',
+          {
+            symbol: 'spark',
+            title: 'Automatische Zuordnung',
+            hint: 'Lernt aus deinen Korrekturen',
+          },
+          app.data.mlEnabled === false ? 'Aus' : 'An',
+        ),
+        pageLine('ownerSettings', {
+          symbol: 'person',
+          title: 'Kontoinhaber',
+          hint: 'So erkennt Piepen eigene Umbuchungen',
+        }),
+        // Such as the notice that a new account statement is there.
+        switchLine(
+          'bankNotices',
+          { symbol: 'list', title: 'Bankhinweise zeigen', hint: 'Meldungen ohne Betrag' },
+          app.data.showNotices,
+        ),
       ) +
       group(
         'Konten & Bank',
-        row('ownerSettings', 'accounts', 'Eigene Namen') +
-          row('goto-accounts', 'accounts', 'Konten', app.data.accounts.length) +
-          row(
-            'bankSettings',
-            'sync',
-            'Bankabruf',
-            app.managed ? historyRanges[app.historyRange] : '',
-          ),
+        pageLine(
+          'goto-accounts',
+          { symbol: 'accounts', title: 'Konten' },
+          app.data.accounts.length,
+        ),
+        pageLine(
+          'bankSettings',
+          { symbol: 'sync', title: 'Bankabruf' },
+          app.bankReady ? fetched : '',
+        ),
       ) +
-      group('Sicherheit & Daten', security + row('dataPrefs', 'download', 'Daten & Backup')) +
+      group(
+        'Sicherheit & Daten',
+        app.managed
+          ? pageLine('access', { symbol: 'key', title: 'Anmeldung & Geräte' }, answers.access) +
+              pageLine(
+                'notifications',
+                { symbol: 'bell', title: 'Benachrichtigungen' },
+                answers.notifications,
+              )
+          : '',
+        pageLine('dataPrefs', { symbol: 'download', title: 'Daten & Backup' }),
+      ) +
       (app.managed
         ? btn('lock', icon('logout') + 'Auf diesem Gerät abmelden', 'sessionAction')
         : '') +
       '</div>',
+  )
+  dialog.scrollTop = top
+  // The way back from a page leads to the same place.
+  const remember = () => {
+    left = dialog.scrollTop
+  }
+  const form = $('dialog form')
+  form.onclick = remember
+  form.onchange = ({ target }) => {
+    remember()
+    choose(target)
+  }
+  if (!app.managed) return
+  showAnswer('access', async () => (await api('devices')).devices.length + ' angemeldet')
+  showAnswer('notifications', async () =>
+    pushSupported() && (await pushSubscription()) ? 'An' : 'Aus',
+  )
+}
+
+export function ownerSettings() {
+  modal(
+    'Kontoinhaber',
+    backToSettings() +
+      '<p>An den Namen der Kontoinhaber erkennt Piepen Umbuchungen zwischen deinen Konten. Namen aus bisherigen Umbuchungen kennt es schon. Ergänze hier weitere Schreibweisen aus deinen Kontoauszügen, jeweils mit Vor- und Nachnamen. Trenne mehrere mit Komma.</p>' +
+      field(
+        'Namen der Kontoinhaber',
+        'names',
+        (app.data.ownerNames || []).join(', '),
+        'maxlength="500"',
+      ) +
+      '<p>Passende automatische Verträge findest du unter Verträge → Prüfen. Bestätigte Verträge bleiben erhalten.</p>',
+    (f) => {
+      app.data.ownerNames = [
+        ...new Set(
+          f.names
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        ),
+      ]
+      return save('Kontoinhaber gespeichert', settings)
+    },
   )
 }
 
@@ -242,7 +336,7 @@ export function dataSettings() {
       (app.managed
         ? part(
             'Backup',
-            'Verschlüsselte Sicherung aller Daten. Zum Wiederherstellen brauchst du auch den FM_KEY aus deiner Serverkonfiguration.',
+            'Dein Server sichert alle Daten jeden Tag verschlüsselt und behält die letzten 30 Sicherungen. Lade ab und zu eine herunter, falls der Server einmal ausfällt. Zum Wiederherstellen brauchst du auch den FM_KEY aus deiner Serverkonfiguration.',
             btn('backup', icon('download') + 'Backup herunterladen'),
           )
         : part(
@@ -338,15 +432,17 @@ export async function manageAccess() {
       btn('lockAll', 'Überall abmelden', 'danger') +
       '</div>',
   )
+  const back = backLink('access', 'Anmeldung & Geräte')
   $('[data-act=setPassword]').onclick = () =>
     modal(
       'Passwort ändern',
-      field(
-        'Bisheriges Passwort',
-        'current',
-        '',
-        'type="password" required autocomplete="current-password"',
-      ) +
+      back +
+        field(
+          'Bisheriges Passwort',
+          'current',
+          '',
+          'type="password" required autocomplete="current-password"',
+        ) +
         field(
           'Neues Passwort',
           'password',
@@ -376,7 +472,8 @@ export async function manageAccess() {
   $('[data-act=totpSetup]').onclick = () =>
     modal(
       'Andere App einrichten',
-      '<p>Bestätige mit deinem Passwort.</p>' +
+      back +
+        '<p>Bestätige mit deinem Passwort.</p>' +
         field(
           'Passwort',
           'password',
@@ -387,7 +484,8 @@ export async function manageAccess() {
         const setup = await api('totp-setup', { password: f.password })
         modal(
           'Andere App einrichten',
-          totpSteps(setup) +
+          back +
+            totpSteps(setup) +
             field(
               'Zwei-Faktor-Code',
               'code',
@@ -409,7 +507,8 @@ export async function manageAccess() {
       ($('[data-act=device-' + i + ']').onclick = () =>
         modal(
           'Gerät abmelden?',
-          '<p>„' +
+          back +
+            '<p>„' +
             esc(d.device) +
             '“' +
             (d.current

@@ -5,30 +5,6 @@ import { bankSection, dataStand } from './banks.mjs'
 import { save } from './sync.mjs'
 import { accountGroups, placeAccount, balanceInfo } from './account-order.mjs'
 
-export function ownerSettings() {
-  modal(
-    'Eigene Namen',
-    '<p>Piepen erkennt Namen aus Umbuchungen. Ergänze hier Schreibweisen aus deinen Kontoauszügen, jeweils mit Vor- und Nachnamen. Trenne mehrere Namen mit Komma.</p>' +
-      field(
-        'Kontoinhabernamen',
-        'names',
-        (app.data.ownerNames || []).join(', '),
-        'maxlength="500"',
-      ) +
-      '<p>Passende automatische Verträge findest du unter Verträge → Prüfen. Bestätigte Verträge bleiben erhalten.</p>',
-    (f) => {
-      app.data.ownerNames = [
-        ...new Set(
-          f.names
-            .split(',')
-            .map((x) => x.trim())
-            .filter(Boolean),
-        ),
-      ]
-      save('Eigene Namen gespeichert')
-    },
-  )
-}
 function partLabel(a) {
   return a.partial === 'balance' ? 'Saldo ausstehend' : 'Buchungen ausstehend'
 }
