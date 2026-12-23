@@ -13,17 +13,19 @@ import {
   day,
   dayGroups,
   learn,
+  learnedCategory,
   parentOf,
   payments,
   pendingRows,
   setPaymentExcluded,
   sum,
+  unnamed,
 } from '../../shared/engine.mjs'
 import { findShop } from '../../shared/merchants.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
 import { byKind, kindKey } from './account-order.mjs'
 export { byKind, kindKey }
-import { categoryField } from './category-picker.mjs'
+import { categoryField, setAutomatic } from './category-picker.mjs'
 import { labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
 import { periods } from './contracts.mjs'
 import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './dom.mjs'
@@ -424,7 +426,6 @@ function categoryProposal(r) {
   const info = categoryInfo(r, app.data)
   const proposal = info.suggestion || info.cat
   return {
-    automatic: r.cat ? category({ ...r, cat: '' }, app.data) : info.cat,
     proposal,
     suggested: !!info.suggestion,
     confirm:
@@ -434,24 +435,6 @@ function categoryProposal(r) {
       ![special.other, special.income, special.salary, special.refunds].includes(proposal),
   }
 }
-function categoryRow(r, { automatic, suggested, confirm }) {
-  const hint = categoryHint(r)
-  return (
-    '<div class="txCategory"><label class="txRow"><span>Kategorie</span>' +
-    categoryField('cat', r.cat || '', labelText(automatic) + ' (automatisch)', {
-      transfer: true,
-      auto: automatic,
-      plain: true,
-    }) +
-    '</label><div class="txHint"' +
-    (hint ? '' : ' hidden') +
-    '><small id="txSource" aria-live="polite">' +
-    hint +
-    '</small>' +
-    (confirm ? btn('acceptCategory', suggested ? 'Übernehmen' : 'Stimmt', 'acceptCategory') : '') +
-    '</div></div>'
-  )
-}
 const toggle = (name, on, text) =>
   '<label class="check txToggle">' +
   text +
@@ -460,6 +443,47 @@ const toggle = (name, on, text) =>
   '" ' +
   (on ? 'checked' : '') +
   '></label>'
+// The dialog fills in the reason and the reach of a new category once it is wired.
+function categoryRow(r, { suggested, confirm }) {
+  const whose = r.name === unnamed ? 'ohne Namen' : 'von ' + esc(shopTitle(r))
+  return (
+    '<div class="txCategory"><label class="txRow"><span>Kategorie</span>' +
+    categoryField('cat', r.cat || '', '', { transfer: true, plain: true }) +
+    '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' +
+    (confirm ? btn('acceptCategory', suggested ? 'Übernehmen' : 'Stimmt', 'acceptCategory') : '') +
+    '</div><div class="txOthers">' +
+    toggle(
+      'remember',
+      !r.noTraining,
+      '<span>Auch für andere Buchungen ' + whose + '<small aria-live="polite"></small></span>',
+    ) +
+    '</div></div>'
+  )
+}
+// Whether a new category can apply to the other bookings of the partner too. Transfers never
+// do, and going back to the automatic one only matters if there is a rule to forget.
+const reachesOthers = (r, cat) =>
+  cat !== (r.cat || '') &&
+  ![cat, r.cat].includes(special.transfer) &&
+  !!(cat || learnedCategory(r, app.data))
+// The data as it would be with this category for all bookings of the partner.
+function withRule(r, cat) {
+  const data = { ...app.data, tags: { __proto__: null, ...app.data.tags } }
+  learn(data, r, cat)
+  return data
+}
+// The category this booking gets without a choice of the user.
+function automaticCategory(r, others) {
+  const data = others && reachesOthers(r, '') ? withRule(r, '') : app.data
+  return category({ ...r, cat: '', transfer: false }, data)
+}
+// How many bookings a new category changes besides this one.
+function othersReached(r, cat) {
+  const data = withRule(r, cat)
+  const changed = (x) => x !== r && category(x, data) !== category(x, app.data)
+  const count = app.data.rows.filter(changed).length
+  return count ? count + ' weitere und alle künftigen' : 'Alle künftigen'
+}
 // Name and amount of the contract only stand here when the header does not say them already.
 function contractSummary(r, c) {
   if (!c)
@@ -502,7 +526,6 @@ const moreOptions = (r) =>
     'settings',
     'Weitere Optionen',
     '<div class="txBox">' +
-      toggle('remember', !r.noTraining, 'Für diesen Zahlungspartner lernen') +
       toggle('transfer', r.transfer, 'Umbuchung') +
       pairField(r) +
       '</div>' +
@@ -587,8 +610,7 @@ function saveBooking(i, r, k, f) {
   if (f.cat !== (r.cat || '')) {
     item.noTraining = !f.remember
     delete item.ml
-    if (f.remember && f.cat !== special.transfer && r.cat !== special.transfer)
-      learn(app.data, item, f.cat)
+    if (f.remember && reachesOthers(r, f.cat)) learn(app.data, item, f.cat)
     if (app.demo && f.remember && f.cat !== special.transfer) {
       app.data.mlStats ??= {}
       app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1
@@ -608,11 +630,13 @@ function saveBooking(i, r, k, f) {
   app.data.rows[i] = item
   return save('Buchung gespeichert')
 }
-// Keeps the transfer switch, category field and hint in step while the dialog is open.
+// Keeps all lines in step with the choices while the dialog is open.
 function wireBookingDialog(r, { proposal, confirm }) {
   const form = dialog.querySelector('form')
   const saveButton = form.querySelector(':scope > .primary')
   const memo = $('textarea[name=memo]')
+  const cat = $('#cat')
+  const others = $('input[name=remember]')
   const transfer = $('input[name=transfer]')
   const pair = $('.txPair')
   // Saving is offered with the first change. A click into the note counts as one, so the
@@ -620,11 +644,24 @@ function wireBookingDialog(r, { proposal, confirm }) {
   const offerSave = () => (saveButton.hidden = false)
   saveButton.hidden = true
   form.oninput = form.onchange = memo.onclick = offerSave
-  // Turning the switch off offers to reset the other side only while it counts as a transfer.
-  // Transfers belong to no contract.
-  const showPair = () => {
+  // The category line always shows what saving leads to.
+  const update = () => {
     const off = !transfer.checked
+    const changed = cat.value !== (r.cat || '') || off === !!r.transfer
+    const found = !off && !cat.value
+    setAutomatic('cat', found ? special.transfer : automaticCategory(r, others.checked))
+    const hint = !changed ? categoryHint(r) : off && !cat.value ? 'Automatische Zuordnung' : ''
+    $('#txSource').innerHTML = hint
+    $('.txHint').hidden = !hint
+    const reaches = reachesOthers(r, cat.value)
+    $('.txOthers').hidden = !reaches
+    if (reaches)
+      $('.txOthers small').textContent = others.checked
+        ? othersReached(r, cat.value)
+        : 'Nur diese Buchung'
+    // Transfers belong to no contract.
     $('.txContractBox').hidden = !off
+    // Without the switch the other side is only offered while it still counts as a transfer.
     pair.hidden = off && (!r.transfer || pair.dataset.paired !== 'true')
     const text = pair.querySelector('label span')
     if (text)
@@ -632,11 +669,21 @@ function wireBookingDialog(r, { proposal, confirm }) {
         ? 'Gegenbuchung ebenfalls zurücksetzen'
         : 'Ebenfalls als Umbuchung markieren'
   }
+  others.onchange = update
   transfer.onchange = () => {
-    if (!transfer.checked && $('#cat').value === special.transfer) $('#cat').value = ''
-    showPair()
+    // Back in its first position the switch also brings back the first category.
+    if (transfer.checked === !!r.transfer) cat.value = r.cat || ''
+    else cat.value = transfer.checked ? special.transfer : ''
+    update()
   }
-  showPair()
+  cat.onchange = () => {
+    transfer.checked = cat.value === special.transfer
+    update()
+    // The other side would change along, so the question about it must not stay folded.
+    if (transfer.checked !== !!r.transfer && !pair.hidden && pair.querySelector('input'))
+      $('.txMore').open = true
+  }
+  update()
   const bars = dialog.querySelector('.txBars')
   const choose = (bar) => {
     if (!bar?.dataset.detail) return
@@ -661,9 +708,9 @@ function wireBookingDialog(r, { proposal, confirm }) {
       memo.focus()
       offerSave()
     }
-  const others = $('[data-act=merchantHistory]')
-  if (others)
-    others.onclick = () => {
+  const link = $('[data-act=merchantHistory]')
+  if (link)
+    link.onclick = () => {
       dialog.close()
       clearFilters()
       app.merchantFilter = partnerName(r, app.data)
@@ -671,20 +718,9 @@ function wireBookingDialog(r, { proposal, confirm }) {
       else location.hash = 'transactions'
       window.scrollTo(0, 0)
     }
-  $('#cat').onchange = ({ target }) => {
-    transfer.checked = target.value === special.transfer
-    showPair()
-    // The other side would change along, so the question about it must not stay folded.
-    if (transfer.checked !== !!r.transfer && !pair.hidden && pair.querySelector('input'))
-      $('.txMore').open = true
-    const changed = target.value !== (r.cat || '')
-    const hint = !changed ? categoryHint(r) : target.value ? '' : 'Automatische Zuordnung'
-    $('#txSource').innerHTML = hint
-    $('.txHint').hidden = !hint
-  }
   if (confirm)
     $('[data-act=acceptCategory]').onclick = () => {
-      $('#cat').value = proposal
+      cat.value = proposal
       form.requestSubmit()
     }
 }

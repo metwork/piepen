@@ -245,6 +245,11 @@ const withBookings = `
     app.data.rows.pop()
     pendingDialog(0)
   }
+  // Two bookings that cancel each other out, so Piepen takes them for a transfer.
+  const transferOf = (name) => {
+    booking({ name, account: 'savings', amount: 12300 })
+    return booking({ name, amount: -12300 })
+  }
   // The lines below the header, for example "Von: Girokonto".
   const facts = () =>
     [...document.querySelectorAll('dialog .txFacts .txRow')].map((row) =>
@@ -371,6 +376,17 @@ test(
     const saving = mainDialog + ' form > .primary'
     const visible = (selector) =>
       page('return !!document.querySelector(' + JSON.stringify(selector) + ')?.checkVisibility()')
+    const category = '.txCategory .catPick button'
+    const chooseCategory = async (term) => {
+      await click(category)
+      await keys(term + '\uE007')
+    }
+    const chooseAutomatic = async () => {
+      await click(category)
+      const offered = await text('.catList [data-cat=""]')
+      await click('.catList [data-cat=""]')
+      return offered
+    }
     await open('overview')
     const everyPage = await page('return Object.keys((await import("/ui/render.mjs")).pages)')
 
@@ -1011,7 +1027,7 @@ test(
       await click('.txBars [data-detail]')
       assert.equal(await visible(saving), false, 'looking around changes nothing')
       assert.equal(await visible('.txPair'), false, 'no transfer, no other side')
-      await click('input[name=remember]')
+      await click('input[name=transfer]')
       assert.equal(await visible(saving), true)
 
       // The whole line opens the note. The button comes along before anybody types.
@@ -1041,22 +1057,27 @@ test(
               hint: seen('.txHint'),
               contract: !!seen('.txContractBox'),
               chart: !!seen('.merchantTrend'),
+              others: seen('.txOthers'),
               asks: seen('.txPair label'),
             }`,
         )
-      const choose = async (term) => {
-        await click('.txCategory .catPick button')
-        await keys(term + '\uE007')
+      await page(withBookings + "show(transferOf('Alex Beispiel'))")
+      const transfer = {
+        cat: 'Umbuchung',
+        hint: false,
+        contract: false,
+        chart: false,
+        others: false,
+        asks: false,
       }
-      await page(withBookings + "show(app.data.rows.find((r) => r.name === 'Kartenabrechnung'))")
-      const transfer = { cat: 'Umbuchung', hint: false, contract: false, chart: false, asks: false }
       assert.deepEqual(await state(), transfer)
       // The other side changes along, so the question about it folds out.
-      await choose('restaurants')
+      await chooseCategory('restaurants')
       assert.deepEqual(await state(), {
         ...transfer,
         cat: 'Restaurants',
         contract: true,
+        others: 'Auch für andere Buchungen von Alex Beispiel\nAlle künftigen',
         asks: 'Gegenbuchung ebenfalls zurücksetzen',
       })
 
@@ -1066,13 +1087,13 @@ test(
         hint: 'Händler erkannt\nStimmt',
         contract: true,
         chart: true,
+        others: false,
         asks: false,
       }
       assert.deepEqual(await state(), shop)
-      await choose('umbuchung')
+      await chooseCategory('umbuchung')
       assert.deepEqual(await state(), { ...shop, cat: 'Umbuchung', hint: false, contract: false })
-      await click('.txCategory .catPick button')
-      await click('.catList [data-cat=""]')
+      await chooseAutomatic()
       assert.deepEqual(await state(), shop)
       await click('.acceptCategory')
       const cat = "return app.data.rows.find((r) => r.name === 'Lidl').cat"
@@ -1081,9 +1102,120 @@ test(
       // A choice needs no reason. Going back to the automatic one says so.
       await page(withBookings + "show(booking({ name: 'Lidl', cat: 'Restaurants' }))")
       assert.equal((await state()).hint, false)
-      await click('.txCategory .catPick button')
-      await click('.catList [data-cat=""]')
+      await chooseAutomatic()
       assert.equal((await state()).hint, 'Automatische Zuordnung')
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a new category reaches the other bookings unless switched off', async () => {
+      const label = 'Auch für andere Buchungen von Testladen\n'
+      const others = '.txOthers'
+      const state = async () => [await text(category), await text(others)]
+      const reopen = (n) =>
+        page(withBookings + "show(app.data.rows.filter((r) => r.name === 'Testladen')[" + n + '])')
+      // Three bookings without a choice, one with its own category and one still to come.
+      const saved = async () => {
+        await click(saving)
+        return page(
+          withBookings +
+            `
+            const { category } = await import('/shared/engine.mjs')
+            const mine = app.data.rows.filter((r) => r.name === 'Testladen')
+            const later = { name: 'Testladen', note: '', amount: -100 }
+            return [...mine, later].map((r) => category(r, app.data)).join()`,
+        )
+      }
+      await page(withBookings + "for (const cat of ['', '', '', 'Geschenke']) booking({ cat })")
+
+      await reopen(0)
+      assert.equal(await visible(others), false, 'nothing to spread yet')
+      await chooseCategory('restaurants')
+      assert.deepEqual(await state(), ['Restaurants', label + '2 weitere und alle künftigen'])
+      await click(others + ' input')
+      assert.deepEqual(await state(), ['Restaurants', label + 'Nur diese Buchung'])
+      assert.equal(await saved(), 'Restaurants,Sonstiges,Sonstiges,Geschenke,Sonstiges')
+
+      await reopen(1)
+      await chooseCategory('drogerie')
+      assert.deepEqual(await state(), ['Drogerie', label + '1 weitere und alle künftigen'])
+      assert.equal(await saved(), 'Restaurants,Drogerie,Drogerie,Geschenke,Drogerie')
+
+      // Going back forgets the rule, so the picker and the line name what comes out of it.
+      await reopen(1)
+      assert.equal(await visible(others), false, 'nothing chosen yet')
+      assert.equal(await chooseAutomatic(), 'Sonstiges (automatisch)')
+      assert.deepEqual(await state(), ['Sonstiges', label + '1 weitere und alle künftigen'])
+      await click(others + ' input')
+      assert.deepEqual(await state(), ['Drogerie', label + 'Nur diese Buchung'])
+      await click(others + ' input')
+      assert.equal(await saved(), 'Restaurants,Sonstiges,Sonstiges,Geschenke,Sonstiges')
+
+      // The first one stays an exception. Without a rule there is nothing to forget.
+      await reopen(0)
+      await chooseCategory('drogerie')
+      assert.deepEqual(await state(), ['Drogerie', label + 'Nur diese Buchung'])
+      await chooseAutomatic()
+      assert.equal(await visible(others), false)
+
+      await page(withBookings + 'show(booking({ name: unnamed }))')
+      await chooseCategory('restaurants')
+      assert.equal(await text(others), 'Auch für andere Buchungen ohne Namen\nAlle künftigen')
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the category line shows what saving leads to', async () => {
+      const shown = await page(
+        withBookings +
+          `
+          const { category } = await import('/shared/engine.mjs')
+          const field = () => q('.txCategory .catPick button').innerText.trim()
+          const flip = () => {
+            q('[name=transfer]').click()
+            return field()
+          }
+          const automatic = () => {
+            q('.txCategory .catPick button').click()
+            const choice = q('.catList [data-cat=""]')
+            const offered = choice.innerText.trim()
+            choice.click()
+            return [offered, field()]
+          }
+          const row = (name) => app.data.rows.find((r) => r.name === name && r.amount < 0)
+          const saved = async (name) => {
+            q('dialog form').requestSubmit()
+            while (q('dialog[open]')) await new Promise((done) => setTimeout(done, 20))
+            return category(row(name), app.data)
+          }
+          const flips = async (name) => {
+            show(row(name))
+            return [field(), flip(), flip(), flip(), await saved(name)]
+          }
+          // Piepen finds the first transfer itself, the second one is marked.
+          transferOf('Alex Beispiel')
+          const found = await flips('Alex Beispiel')
+          transferOf('Lena Muster').cat = 'Umbuchung'
+          const marked = await flips('Lena Muster')
+          booking({ name: 'Jonas Muster', cat: 'Geschenke' })
+          const chosen = await flips('Jonas Muster')
+          booking({ name: 'EDEKA Testladen' })
+          const shop = await flips('EDEKA Testladen')
+          show(row('EDEKA Testladen'))
+          const back = [...automatic(), await saved('EDEKA Testladen')]
+          // The rule for the payment service belongs to its other bookings.
+          app.data.tags.paypal = 'Shopping'
+          show(booking({ name: 'PayPal', note: 'Netflix', cat: 'Geschenke' }))
+          const service = [...automatic(), q('.txOthers').hidden, await saved('PayPal')]
+          return { found, marked, chosen, shop, back, service, rule: app.data.tags.paypal }`,
+      )
+      assert.deepEqual(shown, {
+        found: ['Umbuchung', 'Sonstiges', 'Umbuchung', 'Sonstiges', 'Sonstiges'],
+        marked: ['Umbuchung', 'Sonstiges', 'Umbuchung', 'Sonstiges', 'Sonstiges'],
+        chosen: ['Geschenke', 'Umbuchung', 'Geschenke', 'Umbuchung', 'Umbuchung'],
+        shop: ['Lebensmittel', 'Umbuchung', 'Lebensmittel', 'Umbuchung', 'Umbuchung'],
+        back: ['Lebensmittel (automatisch)', 'Lebensmittel', 'Lebensmittel'],
+        service: ['Streaming (automatisch)', 'Streaming', true, 'Streaming'],
+        rule: 'Shopping',
+      })
       assert.deepEqual(errors, [])
     })
 
@@ -1948,6 +2080,7 @@ test(
       await click('[data-act=wholePurpose]')
       assert.match(await text('dialog .txFacts'), /<img[^]*<img[^]*<img[^]*weniger$/)
       assert.equal(await clean(), true, 'whole purpose')
+      assert.match(await page('return document.querySelector(".txOthers").textContent'), /<img/)
       await click('.txCategory .catPick button')
       assert.equal(await clean(), true, 'category picker')
       await page('for (const d of document.querySelectorAll("dialog")) d.close()')

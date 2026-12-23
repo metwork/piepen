@@ -150,6 +150,18 @@ label.txRow,
   color: var(--accent);
   font-size: 13px;
 }
+/* Belongs to the category above. The full width keeps the question on one line. */
+.txOthers .txToggle {
+  min-height: 0;
+  margin-top: -4px;
+  padding: 0 0 11px;
+  line-height: 1.4;
+}
+.txOthers small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+}
 .txContractBox > summary {
   list-style: none;
 }

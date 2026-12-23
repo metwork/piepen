@@ -23,9 +23,9 @@ Opening the transactions of an account clears its circle, **Buchungen** clears a
 
 ## Transaction details
 
-Select a transaction to open it. The first block holds what you can change: category, contract and note. The reason for an automatic category stands below it. **Speichern** appears with the first change. The second block shows what the bank reports.
+Select a transaction to open it. The first block holds what you can change: category, contract and note. The reason for an automatic category stands below it. Once you choose another category, a switch takes its place: **Auch für andere Buchungen von …** decides whether the other transactions with this counterparty follow, and the line below it says how many change. **Speichern** appears with the first change. The second block shows what the bank reports.
 
-**Zweck** leaves out the long reference number that some banks put in front and folds very long texts. The original stands under **Weitere Optionen**, next to the merchant code and the switches for learning and transfers. If you turn a transfer into something else or the other way round, a question about the matching transaction on the other account unfolds there.
+**Zweck** leaves out the long reference number that some banks put in front and folds very long texts. The original stands under **Weitere Optionen**, next to the merchant code and the switch for transfers. If you turn a transfer into something else or the other way round, a question about the matching transaction on the other account unfolds there.
 
 The chart adds up what you spent there in each of the last twelve months. The dashed line is the average since the first month with spending. Tap a month to see what it consists of, or open all transactions with this counterparty from the link below. Transfers have neither a chart nor a contract.
 
@@ -43,7 +43,7 @@ Piepen checks the counterparty and payment reference locally. Open a transaction
 
 For otherwise unclassified debits, Piepen compares business types across German spelling variants, split words and common compounds. Longer terms allow one missing, extra, replaced or transposed letter. For example, “Getraenkemark” matches “Getränkemarkt” and “Backerei” matches “Bäckerei”. Ambiguous typo matches within a field are discarded. The fallback runs on existing transactions without another bank sync.
 
-When correcting a category, Piepen learns the normalized counterparty name across accounts by default. Turn off learning under **Weitere Optionen** for a one-off correction. Learned rules also apply to older automatically classified transactions. An explicit transaction category takes priority.
+When you correct a category, Piepen learns it for the normalized counterparty name across accounts. Turn off **Auch für andere Buchungen von …** for a one-off correction. Going back to the automatic category forgets a learned one the same way. Learned rules also apply to older automatically classified transactions. An explicit transaction category takes priority.
 
 An internal transfer requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Each entry can belong to at most one pair.
 

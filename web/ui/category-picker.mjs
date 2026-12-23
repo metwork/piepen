@@ -45,13 +45,27 @@ export function categoryField(
     (transfer ? ' data-transfer' : '') +
     (filter ? ' data-filter' : '') +
     (auto ? ' data-auto="' + esc(auto) + '"' : '') +
-    (plain ? ' data-plain' : '') +
+    (plain ? ' data-plain="true"' : '') +
     '>' +
     fieldContent(value, { empty, auto, plain }) +
     '</button>' +
     icon('down') +
     '</span>'
   )
+}
+
+function drawField(input) {
+  const button = input.nextElementSibling
+  button.innerHTML = fieldContent(input.value, button.dataset)
+}
+// Names the category that applies without a choice, in the field and in its picker.
+export function setAutomatic(id, auto) {
+  const input = document.getElementById(id)
+  Object.assign(input.nextElementSibling.dataset, {
+    auto,
+    empty: labelText(auto) + ' (automatisch)',
+  })
+  drawField(input)
 }
 
 let picker
@@ -154,8 +168,7 @@ export function pickCategory(button) {
     const input = document.getElementById(id)
     if (!input || input.value === target.dataset.cat) return
     input.value = target.dataset.cat
-    const plain = 'plain' in button.dataset
-    input.nextElementSibling.innerHTML = fieldContent(input.value, { empty, auto, plain })
+    drawField(input)
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
   show()

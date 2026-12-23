@@ -1902,6 +1902,18 @@ label.txRow,
   color: var(--accent);
   font-size: 13px;
 }
+/* Belongs to the category above. The full width keeps the question on one line. */
+.txOthers .txToggle {
+  min-height: 0;
+  margin-top: -4px;
+  padding: 0 0 11px;
+  line-height: 1.4;
+}
+.txOthers small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+}
 .txContractBox > summary {
   list-style: none;
 }
@@ -7809,7 +7821,19 @@ function fieldContent(value, { empty: empty2, auto, plain }) {
   return (shown ? dot(shown) : "") + "<span>" + esc(shown ? labelText(shown) : empty2) + (parent ? "<small>" + esc(labelText(parent)) + "</small>" : "") + "</span>";
 }
 function categoryField(id, value, empty2, { transfer = false, filter = false, auto = "", plain = false } = {}) {
-  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + (plain ? " data-plain" : "") + ">" + fieldContent(value, { empty: empty2, auto, plain }) + "</button>" + icon("down") + "</span>";
+  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + (plain ? ' data-plain="true"' : "") + ">" + fieldContent(value, { empty: empty2, auto, plain }) + "</button>" + icon("down") + "</span>";
+}
+function drawField(input) {
+  const button = input.nextElementSibling;
+  button.innerHTML = fieldContent(input.value, button.dataset);
+}
+function setAutomatic(id, auto) {
+  const input = document.getElementById(id);
+  Object.assign(input.nextElementSibling.dataset, {
+    auto,
+    empty: labelText(auto) + " (automatisch)"
+  });
+  drawField(input);
 }
 var picker;
 function createPicker() {
@@ -7866,8 +7890,7 @@ function pickCategory(button) {
     const input = document.getElementById(id);
     if (!input || input.value === target.dataset.cat) return;
     input.value = target.dataset.cat;
-    const plain = "plain" in button.dataset;
-    input.nextElementSibling.innerHTML = fieldContent(input.value, { empty: empty2, auto, plain });
+    drawField(input);
     input.dispatchEvent(new Event("change", { bubbles: true }));
   };
   show();
@@ -9371,21 +9394,36 @@ function categoryProposal(r) {
   const info = categoryInfo(r, app.data);
   const proposal = info.suggestion || info.cat;
   return {
-    automatic: r.cat ? category({ ...r, cat: "" }, app.data) : info.cat,
     proposal,
     suggested: !!info.suggestion,
     confirm: !r.cat && !r.transfer && app.data.mlEnabled !== false && ![special.other, special.income, special.salary, special.refunds].includes(proposal)
   };
 }
-function categoryRow(r, { automatic, suggested, confirm: confirm2 }) {
-  const hint = categoryHint(r);
-  return '<div class="txCategory"><label class="txRow"><span>Kategorie</span>' + categoryField("cat", r.cat || "", labelText(automatic) + " (automatisch)", {
-    transfer: true,
-    auto: automatic,
-    plain: true
-  }) + '</label><div class="txHint"' + (hint ? "" : " hidden") + '><small id="txSource" aria-live="polite">' + hint + "</small>" + (confirm2 ? btn("acceptCategory", suggested ? "Übernehmen" : "Stimmt", "acceptCategory") : "") + "</div></div>";
-}
 var toggle = (name, on, text) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + "></label>";
+function categoryRow(r, { suggested, confirm: confirm2 }) {
+  const whose = r.name === unnamed ? "ohne Namen" : "von " + esc(shopTitle(r));
+  return '<div class="txCategory"><label class="txRow"><span>Kategorie</span>' + categoryField("cat", r.cat || "", "", { transfer: true, plain: true }) + '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' + (confirm2 ? btn("acceptCategory", suggested ? "Übernehmen" : "Stimmt", "acceptCategory") : "") + '</div><div class="txOthers">' + toggle(
+    "remember",
+    !r.noTraining,
+    "<span>Auch für andere Buchungen " + whose + '<small aria-live="polite"></small></span>'
+  ) + "</div></div>";
+}
+var reachesOthers = (r, cat) => cat !== (r.cat || "") && ![cat, r.cat].includes(special.transfer) && !!(cat || learnedCategory(r, app.data));
+function withRule(r, cat) {
+  const data = { ...app.data, tags: { __proto__: null, ...app.data.tags } };
+  learn(data, r, cat);
+  return data;
+}
+function automaticCategory(r, others) {
+  const data = others && reachesOthers(r, "") ? withRule(r, "") : app.data;
+  return category({ ...r, cat: "", transfer: false }, data);
+}
+function othersReached(r, cat) {
+  const data = withRule(r, cat);
+  const changed = (x) => x !== r && category(x, data) !== category(x, app.data);
+  const count = app.data.rows.filter(changed).length;
+  return count ? count + " weitere und alle künftigen" : "Alle künftigen";
+}
 function contractSummary(r, c) {
   if (!c)
     return "<i>Keiner</i>" + (isTopUp(r) && r.contractId !== "none" ? "<small>Guthabenaufladung</small>" : "");
@@ -9405,7 +9443,7 @@ function contractRow(r, c, k) {
 var moreOptions = (r) => fold2(
   "settings",
   "Weitere Optionen",
-  '<div class="txBox">' + toggle("remember", !r.noTraining, "Für diesen Zahlungspartner lernen") + toggle("transfer", r.transfer, "Umbuchung") + pairField(r) + "</div>" + bankData(r)
+  '<div class="txBox">' + toggle("transfer", r.transfer, "Umbuchung") + pairField(r) + "</div>" + bankData(r)
 );
 function pairField(r) {
   const p = counterpart(app.data, r);
@@ -9450,8 +9488,7 @@ function saveBooking(i, r, k, f) {
   if (f.cat !== (r.cat || "")) {
     item.noTraining = !f.remember;
     delete item.ml;
-    if (f.remember && f.cat !== special.transfer && r.cat !== special.transfer)
-      learn(app.data, item, f.cat);
+    if (f.remember && reachesOthers(r, f.cat)) learn(app.data, item, f.cat);
     if (app.demo && f.remember && f.cat !== special.transfer) {
       app.data.mlStats ??= {};
       app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1;
@@ -9469,24 +9506,44 @@ function wireBookingDialog(r, { proposal, confirm: confirm2 }) {
   const form = dialog.querySelector("form");
   const saveButton = form.querySelector(":scope > .primary");
   const memo = $("textarea[name=memo]");
+  const cat = $("#cat");
+  const others = $("input[name=remember]");
   const transfer = $("input[name=transfer]");
   const pair = $(".txPair");
   const offerSave = () => saveButton.hidden = false;
   saveButton.hidden = true;
   form.oninput = form.onchange = memo.onclick = offerSave;
-  const showPair = () => {
+  const update = () => {
     const off = !transfer.checked;
+    const changed = cat.value !== (r.cat || "") || off === !!r.transfer;
+    const found = !off && !cat.value;
+    setAutomatic("cat", found ? special.transfer : automaticCategory(r, others.checked));
+    const hint = !changed ? categoryHint(r) : off && !cat.value ? "Automatische Zuordnung" : "";
+    $("#txSource").innerHTML = hint;
+    $(".txHint").hidden = !hint;
+    const reaches = reachesOthers(r, cat.value);
+    $(".txOthers").hidden = !reaches;
+    if (reaches)
+      $(".txOthers small").textContent = others.checked ? othersReached(r, cat.value) : "Nur diese Buchung";
     $(".txContractBox").hidden = !off;
     pair.hidden = off && (!r.transfer || pair.dataset.paired !== "true");
     const text = pair.querySelector("label span");
     if (text)
       text.textContent = off ? "Gegenbuchung ebenfalls zurücksetzen" : "Ebenfalls als Umbuchung markieren";
   };
+  others.onchange = update;
   transfer.onchange = () => {
-    if (!transfer.checked && $("#cat").value === special.transfer) $("#cat").value = "";
-    showPair();
+    if (transfer.checked === !!r.transfer) cat.value = r.cat || "";
+    else cat.value = transfer.checked ? special.transfer : "";
+    update();
   };
-  showPair();
+  cat.onchange = () => {
+    transfer.checked = cat.value === special.transfer;
+    update();
+    if (transfer.checked !== !!r.transfer && !pair.hidden && pair.querySelector("input"))
+      $(".txMore").open = true;
+  };
+  update();
   const bars = dialog.querySelector(".txBars");
   const choose = (bar) => {
     if (!bar?.dataset.detail) return;
@@ -9511,9 +9568,9 @@ function wireBookingDialog(r, { proposal, confirm: confirm2 }) {
       memo.focus();
       offerSave();
     };
-  const others = $("[data-act=merchantHistory]");
-  if (others)
-    others.onclick = () => {
+  const link = $("[data-act=merchantHistory]");
+  if (link)
+    link.onclick = () => {
       dialog.close();
       clearFilters();
       app.merchantFilter = partnerName(r, app.data);
@@ -9521,19 +9578,9 @@ function wireBookingDialog(r, { proposal, confirm: confirm2 }) {
       else location.hash = "transactions";
       window.scrollTo(0, 0);
     };
-  $("#cat").onchange = ({ target }) => {
-    transfer.checked = target.value === special.transfer;
-    showPair();
-    if (transfer.checked !== !!r.transfer && !pair.hidden && pair.querySelector("input"))
-      $(".txMore").open = true;
-    const changed = target.value !== (r.cat || "");
-    const hint = !changed ? categoryHint(r) : target.value ? "" : "Automatische Zuordnung";
-    $("#txSource").innerHTML = hint;
-    $(".txHint").hidden = !hint;
-  };
   if (confirm2)
     $("[data-act=acceptCategory]").onclick = () => {
-      $("#cat").value = proposal;
+      cat.value = proposal;
       form.requestSubmit();
     };
 }
