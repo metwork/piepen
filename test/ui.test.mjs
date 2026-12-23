@@ -888,7 +888,7 @@ test(
       const from = [today, 'Von: ' + own]
       assert.deepEqual(shown, {
         expense: [...from, 'An: Jonas Muster\n' + number, 'Zweck: 4711 Konzert'],
-        income: [today, 'Von: Lena Muster\n' + number, 'An: ' + own, 'Verlauf: Einzige Buchung'],
+        income: [today, 'Von: Lena Muster\n' + number, 'An: ' + own],
         transfer: [...from, 'An: Tagesgeld'],
         mirror: [...from, 'An: Tagesgeld'],
         nameless: [...from, 'An: Keine Angabe der Bank'],
@@ -979,20 +979,32 @@ test(
           show(only)
           const many = q('.txMonth').textContent
           // Without a chart the way to the other bookings stays.
+          const bare = () => [!!q('dialog .merchantTrend'), facts().at(-1)]
           app.hidden = true
           show(only)
-          const masked = [!!q('dialog .merchantTrend'), facts().at(-1)]
+          const masked = bare()
           app.hidden = false
-          const refund = booking({ name: 'Testfirma', amount: 700 })
-          booking({ name: 'Testfirma', amount: 900 })
-          show(refund)
-          const income = [!!q('dialog .merchantTrend'), facts().at(-1)]
+          show(booking({ name: 'Testarchiv', date: month(app.today, -12, 1) }))
+          const old = bare()
+          // Money that comes in has a chart of its own. What went the other way is no part of it.
+          const last = month(app.today, -1, 1)
+          const [out, wage] = [[-2000, first], [300000, first], [300000, last]].map(([amount, date]) =>
+            booking({ name: 'Testfirma', amount, date }),
+          )
+          show(wage)
+          const income = { ...chart(), taps: [tap(10), tap(11)] }
+          show(out)
+          const spent = chart().lines
+          // The current month only counts once there is income.
+          booking({ name: 'Testfirma', amount: 30000 })
+          show(booking({ name: 'Testfirma', amount: 1500 }))
+          const arrived = chart().lines
           show(only)
-          const months = [app.today, month(app.today, -1, 1), first].map((d) => date(d, { month: 'long' }))
-          return { single, several, many, masked, income, months }`,
+          const months = [app.today, last, first].map((d) => date(d, { month: 'long' }))
+          return { single, several, many, masked, old, income, spent, arrived, months }`,
       )
       const [now, last, first] = months
-      const title = 'Ausgaben pro Monat'
+      const [title, incoming] = ['Ausgaben pro Monat', 'Einnahmen pro Monat']
       assert.deepEqual(spaced(shown), {
         single: {
           lines: [[title], [now + ': 16,40 €', 'Einzige Buchung']],
@@ -1010,7 +1022,24 @@ test(
         },
         many: now + ': 5 Buchungen · 50,90 €',
         masked: [false, 'Verlauf: Alle 6 Buchungen'],
-        income: [false, 'Verlauf: Alle 2 Buchungen'],
+        old: [false, 'Verlauf: Einzige Buchung'],
+        income: {
+          lines: [
+            [incoming, 'Ø 3.000,00 € seit ' + first],
+            [first + ': 3.000,00 €', 'Alle 3 Buchungen'],
+          ],
+          scale: ['0 €', '1.000 €', '2.000 €', '3.000 €'],
+          average: true,
+          taps: [last + ': 3.000,00 €', now + ': keine Buchung'],
+        },
+        spent: [
+          [title, 'Ø 6,67 € seit ' + first],
+          [first + ': 20,00 €', 'Alle 3 Buchungen'],
+        ],
+        arrived: [
+          [incoming, 'Ø 2.105,00 € seit ' + first],
+          [now + ': 300,00 € + 15,00 € = 315,00 €', 'Alle 5 Buchungen'],
+        ],
       })
       await click('[data-act=merchantHistory]')
       assert.match(await text('.expenseFilter'), /^test cafe · 6/)

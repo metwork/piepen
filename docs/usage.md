@@ -29,7 +29,7 @@ Select a transaction to open it. The first block holds what you can change: cate
 
 A transfer names the matching transaction on your other account as **Gegenbuchung** right below the category. Select that line to open it. The link at the top leads back, and what you changed before without saving is still there. If you turn a transfer into something else or the other way round, the switch **Auch für die Gegenbuchung** decides whether the matching transaction changes along.
 
-The chart adds up what you spent there in each of the last twelve months. The dashed line is the average since the first month with spending. Tap a month to see what it consists of, or open all transactions with this counterparty from the link below. Transfers have neither a chart nor a contract.
+The chart adds up what you spent there in each of the last twelve months. For money you received it shows what this counterparty paid you instead. The dashed line is the average since the first month with a payment. For income the current month only counts once something has arrived. Tap a month to see what it consists of, or open all transactions with this counterparty from the link below. Transfers have neither a chart nor a contract.
 
 ### Sender and recipient
 
@@ -127,7 +127,7 @@ The available amount uses the selected period. It excludes estimated everyday sp
 
 Unpaid dates remain overdue within the current period. The calendar retains each due date. The first future balance in the forecast includes payments already due. Select an occurrence to exclude just that date or restore it in the calendar or the excluded payments list. This does not cancel the contract or hide an actual booking. For a manually scheduled contract the posting must match the account, counterparty and direction, from four days before the due date until the next early payment window.
 
-The estimate covers all accounts and can be negative. An individual checking account may have less money available. **Analysen → Monatsbilanz** separates income, contractual spending, savings, other debits and excluded items. You can add private notes, toggle transfers and view twelve months of spending for a merchant from a transaction. The forecast review shows the average absolute amount error for matched payments.
+The estimate covers all accounts and can be negative. An individual checking account may have less money available. **Analysen → Monatsbilanz** separates income, contractual spending, savings, other debits and excluded items. You can add private notes, toggle transfers and view twelve months of payments with a counterparty from a transaction. The forecast review shows the average absolute amount error for matched payments.
 
 ## Recurring payments
 

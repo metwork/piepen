@@ -9827,11 +9827,12 @@ function purposeFact(note) {
   );
 }
 function monthDetail({ d, items, total }) {
-  const parts = items.length > 4 ? items.length + " Buchungen · " : items.length > 1 ? items.map((item) => fmt(-item.amount)).join(" + ") + " = " : "";
+  const parts = items.length > 4 ? items.length + " Buchungen · " : items.length > 1 ? items.map((item) => fmt(Math.abs(item.amount))).join(" + ") + " = " : "";
   return date(d, { month: "long" }) + ": " + (items.length ? parts + fmt(total) : "keine Buchung");
 }
-function spendingChart(data, first, selected, others) {
-  const months = data.length - first;
+function monthChart(data, { income, first, selected, others }) {
+  const waiting2 = income && !data.at(-1).total;
+  const months = data.length - first - (waiting2 ? 1 : 0);
   const average = months > 1 && data.reduce((n, m) => n + m.total, 0) / months;
   const max = Math.max(...data.map((m) => m.total));
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(max / 4)));
@@ -9847,25 +9848,28 @@ function spendingChart(data, first, selected, others) {
     const detail = esc(monthDetail(m));
     return '<span role="button" tabindex="0" aria-pressed="' + (i === selected) + '" aria-label="' + detail + '" data-detail="' + detail + '"><i style="height:' + height(total) + '"></i><small>' + date(d, { month: "short" }).slice(0, 1) + (d.slice(5, 7) === "01" ? "<br>" + d.slice(0, 4) : "") + "</small></span>";
   }).join("");
-  return '<div class="txBox merchantTrend"><div class="trendLine"><b>Ausgaben pro Monat</b>' + (average ? "<small>Ø " + fmt(Math.round(average)) + " seit " + date(data[first].d, { month: "long" }) + "</small>" : "") + '</div><div class="txBars' + (selected >= 0 ? " chosen" : "") + '">' + grid + (average ? '<div class="txAverage" style="bottom:' + height(average) + '"></div>' : "") + columns2 + '</div><div class="trendLine"><b class="txMonth" aria-live="polite">' + esc(
+  return '<div class="txBox merchantTrend"><div class="trendLine"><b>' + (income ? "Einnahmen" : "Ausgaben") + " pro Monat</b>" + (average ? "<small>Ø " + fmt(Math.round(average)) + " seit " + date(data[first].d, { month: "long" }) + "</small>" : "") + '</div><div class="txBars' + (selected >= 0 ? " chosen" : "") + '">' + grid + (average ? '<div class="txAverage" style="bottom:' + height(average) + '"></div>' : "") + columns2 + '</div><div class="trendLine"><b class="txMonth" aria-live="polite">' + esc(
     selected >= 0 ? monthDetail(data[selected]) : "Tippe auf einen Monat für seine Buchungen."
   ) + "</b>" + others + "</div></div>";
 }
 function merchantHistory(r) {
   if (r.transfer) return {};
   const name = partnerName(r, app.data);
+  const income = r.amount > 0;
   const matches = app.data.rows.filter(
     (item) => !item.transfer && partnerName(item, app.data) === name
   );
   const data = Array.from({ length: 12 }, (_, i) => {
     const d = month(app.today, i - 11, 1);
-    const items = matches.filter((item) => item.date.startsWith(d.slice(0, 7)) && item.amount < 0);
-    return { d, items, total: -sum(items) };
+    const items = matches.filter(
+      (item) => item.date.startsWith(d.slice(0, 7)) && (income ? item.amount > 0 : item.amount < 0)
+    );
+    return { d, items, total: Math.abs(sum(items)) };
   });
   const first = data.findIndex((m) => m.total);
   const selected = data.findIndex((m) => m.items.includes(r));
   const others = matches.length > 1 ? btn("merchantHistory", "Alle " + matches.length + " Buchungen", "link") : "<small>Einzige Buchung</small>";
-  return first < 0 || app.hidden ? { others } : { chart: spendingChart(data, first, selected, others) };
+  return first < 0 || app.hidden ? { others } : { chart: monthChart(data, { income, first, selected, others }) };
 }
 function contractChoices(r, c) {
   const assignments = {

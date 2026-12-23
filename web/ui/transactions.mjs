@@ -277,13 +277,15 @@ function monthDetail({ d, items, total }) {
     items.length > 4
       ? items.length + ' Buchungen · '
       : items.length > 1
-        ? items.map((item) => fmt(-item.amount)).join(' + ') + ' = '
+        ? items.map((item) => fmt(Math.abs(item.amount))).join(' + ') + ' = '
         : ''
   return date(d, { month: 'long' }) + ': ' + (items.length ? parts + fmt(total) : 'keine Buchung')
 }
-function spendingChart(data, first, selected, others) {
+function monthChart(data, { income, first, selected, others }) {
+  // Income mostly comes once a month. Until then the current month would only lower the average.
+  const waiting = income && !data.at(-1).total
   // The average of a single month would only repeat its bar.
-  const months = data.length - first
+  const months = data.length - first - (waiting ? 1 : 0)
   const average = months > 1 && data.reduce((n, m) => n + m.total, 0) / months
   const max = Math.max(...data.map((m) => m.total))
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(max / 4)))
@@ -322,7 +324,9 @@ function spendingChart(data, first, selected, others) {
     })
     .join('')
   return (
-    '<div class="txBox merchantTrend"><div class="trendLine"><b>Ausgaben pro Monat</b>' +
+    '<div class="txBox merchantTrend"><div class="trendLine"><b>' +
+    (income ? 'Einnahmen' : 'Ausgaben') +
+    ' pro Monat</b>' +
     (average
       ? '<small>Ø ' +
         fmt(Math.round(average)) +
@@ -346,18 +350,21 @@ function spendingChart(data, first, selected, others) {
   )
 }
 
-// The spending with this partner over twelve months. Without anything to draw only the
-// way to the other bookings is left, and transfers have neither.
+// What this partner paid or got over twelve months, in the direction of this booking. Without
+// anything to draw only the way to the other bookings is left, and transfers have neither.
 function merchantHistory(r) {
   if (r.transfer) return {}
   const name = partnerName(r, app.data)
+  const income = r.amount > 0
   const matches = app.data.rows.filter(
     (item) => !item.transfer && partnerName(item, app.data) === name,
   )
   const data = Array.from({ length: 12 }, (_, i) => {
     const d = month(app.today, i - 11, 1)
-    const items = matches.filter((item) => item.date.startsWith(d.slice(0, 7)) && item.amount < 0)
-    return { d, items, total: -sum(items) }
+    const items = matches.filter(
+      (item) => item.date.startsWith(d.slice(0, 7)) && (income ? item.amount > 0 : item.amount < 0),
+    )
+    return { d, items, total: Math.abs(sum(items)) }
   })
   const first = data.findIndex((m) => m.total)
   // The month of the opened booking is selected, so its bar explains itself.
@@ -368,7 +375,7 @@ function merchantHistory(r) {
       : '<small>Einzige Buchung</small>'
   return first < 0 || app.hidden
     ? { others }
-    : { chart: spendingChart(data, first, selected, others) }
+    : { chart: monthChart(data, { income, first, selected, others }) }
 }
 // Contracts this booking can be assigned to: same account, same direction, still running.
 function contractChoices(r, c) {
