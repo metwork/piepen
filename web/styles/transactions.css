@@ -10,7 +10,7 @@ form:has(.txSummary) {
   gap: 14px;
 }
 /* Room for the longest label. */
-form:has(.txPair:not([hidden])) {
+form:has(.txPair:not([hidden]), .contractHead) {
   --label: 98px;
 }
 .txSummary {
@@ -127,7 +127,7 @@ label.txRow,
   font-size: inherit;
 }
 .txRow .catPick svg,
-:is(.txContractBox > summary, .txPair > button) > svg {
+:is(.txContractBox > summary, .contractBookings > summary, .txPair > button) > svg {
   width: 17px;
   height: 17px;
   color: var(--dim);
@@ -186,11 +186,11 @@ label.txRow,
 .txContractBox > summary::-webkit-details-marker {
   display: none;
 }
-:is(.txContractBox > summary, .txPair > button) > svg {
+:is(.txContractBox > summary, .contractBookings > summary, .txPair > button) > svg {
   align-self: start;
   margin-top: 2px;
 }
-.txContractBox[open] > summary > svg,
+:is(.txContractBox, .contractBookings)[open] > summary > svg,
 .txMore[open] > summary svg:last-child {
   transform: rotate(180deg);
 }
@@ -300,6 +300,10 @@ label.txRow,
 }
 .txToggle input:checked:before {
   transform: translateX(16px);
+}
+/* The field in use is not hidden behind the button at the lower edge. */
+dialog:has(.txSummary) {
+  scroll-padding-bottom: 84px;
 }
 form:has(.txSummary) > .primary {
   position: sticky;
@@ -708,116 +712,244 @@ form:has(.txSummary) > .primary[hidden] {
 .confidenceLevel[data-level='Bestätigt'] {
   color: var(--mark-low);
 }
-.contractHead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  align-items: center;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--soft);
-}
-.contractHead small {
+
+/* The window of a contract. Its name turns into a field in the same place. */
+.contractHead strong button {
   display: block;
+  max-width: 100%;
+  height: auto;
+  margin: -8px 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  white-space: normal;
+}
+/* The pencil stays with the last word of a long name. */
+.contractHead strong span {
+  position: relative;
+  padding-right: 24px;
+}
+.contractHead strong svg {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  width: 15px;
+  height: 15px;
   color: var(--dim);
 }
-.contractHead p {
-  grid-column: 1 / -1;
-  margin: 4px 0 0;
+.contractHead > input {
+  grid-area: 1 / 2 / auto / -1;
+  height: 40px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.contractHead:has(> input:not([hidden])) > .logo {
+  grid-row: 1 / 3;
+}
+.contractHead [hidden] {
+  display: none;
+}
+.contractAsk {
+  padding-block: 13px 14px;
+}
+.contractAsk > * + * {
+  border: 0;
+}
+.contractAsk b {
+  font-weight: 600;
+}
+.contractAsk p {
+  margin: 4px 0 12px;
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
 }
-.contractSection {
-  margin: 18px 0 6px;
-  font-size: 15px;
+.contractAsk .pairActions {
+  margin: 0;
 }
-.contractPayments,
-.contractCandidates {
-  max-height: 232px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-top: 1px solid var(--line);
+.contractAsk .pairActions button {
+  flex: 1;
+  height: 44px;
+}
+.contractAsk .pairActions button:first-child {
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.contractAsk .pairActions button + button {
+  background: var(--fill);
+  color: white;
+}
+/* Lines whose value is the field itself. The symbol at the end says how it is changed. */
+.txPlain .txRow {
+  row-gap: 2px;
+}
+.txPlain .txRow :is(select, input) {
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  /* The whole height of the line can be tapped. */
+  margin: -11px 0;
+  padding: 11px 28px 11px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: inherit;
+  font-weight: 600;
+}
+/* The ring around the field ends above a hint. */
+.txPlain :is(.txRow, .contractEnd):has(> small) input {
+  margin-bottom: 0;
+  padding-bottom: 1px;
+  outline-offset: 1px;
+}
+/* The browser adds the symbol of a date itself. */
+.txPlain .txRow input[type='date'] {
+  padding-right: 0;
+}
+.txPlain .txRow input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+.txPlain .txRow input:focus::placeholder {
+  color: var(--dim);
+}
+.txPlain .pick > svg {
+  right: 0;
+  width: 17px;
+  height: 17px;
+  color: var(--dim);
+}
+.txPlain label.txRow > small {
+  grid-column: 2 / -1;
+}
+.veiled:not(:focus) {
+  -webkit-text-security: disc;
+}
+.contractEnd {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  row-gap: 2px;
+}
+.contractEnd .gear {
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  margin: -11px -11px -11px 0;
+  padding: 0;
+  color: var(--dim);
+}
+.contractEnd .gear svg {
+  width: 17px;
+}
+.contractEnd small {
+  grid-column: 1 / -1;
+}
+.contractBookings > summary {
+  list-style: none;
+}
+.contractBookings > summary::-webkit-details-marker {
+  display: none;
 }
 .contractPayment {
   display: flex;
   align-items: center;
-  gap: 6px;
-  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  border-top: 1px solid var(--line);
 }
-.contractPayment .row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.contractPayment > button:first-child {
   flex: 1;
+  gap: 10px;
   min-width: 0;
   height: auto;
   min-height: 44px;
-  margin: 0;
-  padding: 8px 2px;
+  padding: 6px 0;
   border: 0;
-  border-radius: 0;
-  background: transparent;
+  background: none;
   font-weight: 400;
+  text-align: left;
+  white-space: normal;
 }
-.contractPayment .row span {
+.contractPayment span {
   flex: 1;
   min-width: 0;
-  text-align: left;
 }
-.contractPayment .row small {
+.contractPayment small {
   display: block;
   color: var(--dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.contractPayment b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .contractPayment .gear {
-  flex: none;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 44px;
+  margin-right: -11px;
+  padding: 0;
   color: var(--dim);
 }
-.contractPayment[data-state='removed'] .row {
-  opacity: 0.55;
+.contractPayment .gear svg {
+  width: 16px;
+}
+.contractPayment[data-state='removed'] > button:first-child {
+  color: var(--dim);
   text-decoration: line-through;
 }
-.contractPayment[data-state='removed'] .paymentNote,
-.contractPayment[data-state='removed'] .gear {
+.contractPayment .paymentNote {
+  display: inline-block;
+  width: 100%;
+  color: var(--accent);
+}
+.contractPayment[data-state='removed'] :is(.paymentNote, .gear) {
   color: var(--negative);
 }
-.contractPayment[data-state='added'] .paymentNote,
 .contractPayment[data-state='candidate'] .gear {
   color: var(--accent);
 }
-.contractAdd {
-  margin: 4px 0 0;
+.contractLinks {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
 }
-.contractAdd summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 0;
-  color: var(--accent);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
+.contractLinks .link {
+  height: 34px;
+  font-size: 14px;
 }
-.contractAdd summary::-webkit-details-marker {
-  display: none;
-}
-.contractAdd summary svg {
+.contractLinks svg {
   width: 16px;
+}
+.contractAdd {
+  padding-bottom: 8px;
 }
 .contractAdd input {
   width: 100%;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+  font-size: 16px;
 }
-.contractCandidates .hint {
+.contractAdd p {
   margin: 10px 0;
 }
-.contractGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.contractRemove {
+  padding: 12px 0 13px;
+}
+.contractRemove .link {
+  height: auto;
+  min-height: 0;
+  color: var(--negative);
+  font-size: 15px;
+}
+.contractRemove small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
 }

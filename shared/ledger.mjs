@@ -183,6 +183,9 @@ export function prepare(s) {
 }
 // Ids from the bank are only unique within their account.
 export const bookingKey = (r) => r.account + '/' + r.bankId
+// Finds a booking again after an edit, also one from a file, which has no id.
+export const rowKey = (r) =>
+  JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount, r.note]])
 // Bookings have a date but no time. Known ones keep their place and new ones go first, so the
 // latest arrivals stand at the top of their day.
 export function applyBank(s, accounts) {

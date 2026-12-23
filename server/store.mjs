@@ -17,15 +17,16 @@ import {
   contracts,
   applyBank,
   bookingKey,
+  rowKey,
   day,
   iso,
 } from '../shared/engine.mjs'
 
 export function changes(previous, next, today) {
   if (!previous) return []
-  const existing = new Set(previous.rows.map(identity))
+  const existing = new Set(previous.rows.map(rowKey))
   const fresh = next.rows.filter(
-    (r) => !existing.has(identity(r)) && !r.transfer && r.amount < 0 && r.date >= day(today, -7),
+    (r) => !existing.has(rowKey(r)) && !r.transfer && r.amount < 0 && r.date >= day(today, -7),
   )
   const current = contracts(next, today)
   const fixed = new Set(current.flatMap((c) => c.rows))
@@ -60,9 +61,6 @@ const bankFields = [
   'purchaseDate',
   'reservedOn',
 ]
-function identity(r) {
-  return JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount, r.note]])
-}
 
 export function openStore(dir, secret, notify = () => {}, scheduleTraining = () => {}) {
   if (!/^[a-f0-9]{64}$/i.test(secret)) throw Error('FM_KEY muss 64 Hexzeichen enthalten.')

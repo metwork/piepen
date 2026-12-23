@@ -23,7 +23,8 @@ export function closeOnBackdrop(el) {
 }
 export const date = (d, opts = { day: 'numeric', month: 'short' }) =>
   new Date(d).toLocaleDateString('de-DE', { ...opts, timeZone: 'UTC' })
-const money = (n) => (n / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
+export const money = (n) =>
+  (n / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
 export const signed = (n) => (n > 0 ? '+' : '') + money(n)
 export const esc = (v) =>
   String(v)
@@ -64,6 +65,7 @@ const paths = {
   shop: 'M4 10v11h16V10M2 10l2-7h16l2 7zM10 21v-6h4v6',
   bell: 'M6 17V10a6 6 0 0 1 12 0v7l2 2H4zM10 22h4',
   key: 'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M11 11l9 9M16 16l3-3',
+  pencil: 'M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z M13.5 7l3.5 3.5',
   eyeOff: 'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 3l18 18',
   repeat: 'M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3',
 }

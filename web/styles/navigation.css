@@ -466,9 +466,6 @@ dialog [role='alert']:empty,
 .expected .periodLine span {
   overflow-wrap: anywhere;
 }
-button[data-act='clearEnd'][hidden] {
-  display: none;
-}
 .modelStats {
   padding: 5px 14px;
   border: 1px solid var(--border);

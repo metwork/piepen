@@ -1681,9 +1681,6 @@ dialog [role='alert']:empty,
 .expected .periodLine span {
   overflow-wrap: anywhere;
 }
-button[data-act='clearEnd'][hidden] {
-  display: none;
-}
 .modelStats {
   padding: 5px 14px;
   border: 1px solid var(--border);
@@ -1762,7 +1759,7 @@ form:has(.txSummary) {
   gap: 14px;
 }
 /* Room for the longest label. */
-form:has(.txPair:not([hidden])) {
+form:has(.txPair:not([hidden]), .contractHead) {
   --label: 98px;
 }
 .txSummary {
@@ -1879,7 +1876,7 @@ label.txRow,
   font-size: inherit;
 }
 .txRow .catPick svg,
-:is(.txContractBox > summary, .txPair > button) > svg {
+:is(.txContractBox > summary, .contractBookings > summary, .txPair > button) > svg {
   width: 17px;
   height: 17px;
   color: var(--dim);
@@ -1938,11 +1935,11 @@ label.txRow,
 .txContractBox > summary::-webkit-details-marker {
   display: none;
 }
-:is(.txContractBox > summary, .txPair > button) > svg {
+:is(.txContractBox > summary, .contractBookings > summary, .txPair > button) > svg {
   align-self: start;
   margin-top: 2px;
 }
-.txContractBox[open] > summary > svg,
+:is(.txContractBox, .contractBookings)[open] > summary > svg,
 .txMore[open] > summary svg:last-child {
   transform: rotate(180deg);
 }
@@ -2052,6 +2049,10 @@ label.txRow,
 }
 .txToggle input:checked:before {
   transform: translateX(16px);
+}
+/* The field in use is not hidden behind the button at the lower edge. */
+dialog:has(.txSummary) {
+  scroll-padding-bottom: 84px;
 }
 form:has(.txSummary) > .primary {
   position: sticky;
@@ -2460,118 +2461,246 @@ form:has(.txSummary) > .primary[hidden] {
 .confidenceLevel[data-level='Bestätigt'] {
   color: var(--mark-low);
 }
-.contractHead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  align-items: center;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--soft);
-}
-.contractHead small {
+
+/* The window of a contract. Its name turns into a field in the same place. */
+.contractHead strong button {
   display: block;
+  max-width: 100%;
+  height: auto;
+  margin: -8px 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  white-space: normal;
+}
+/* The pencil stays with the last word of a long name. */
+.contractHead strong span {
+  position: relative;
+  padding-right: 24px;
+}
+.contractHead strong svg {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  width: 15px;
+  height: 15px;
   color: var(--dim);
 }
-.contractHead p {
-  grid-column: 1 / -1;
-  margin: 4px 0 0;
+.contractHead > input {
+  grid-area: 1 / 2 / auto / -1;
+  height: 40px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.contractHead:has(> input:not([hidden])) > .logo {
+  grid-row: 1 / 3;
+}
+.contractHead [hidden] {
+  display: none;
+}
+.contractAsk {
+  padding-block: 13px 14px;
+}
+.contractAsk > * + * {
+  border: 0;
+}
+.contractAsk b {
+  font-weight: 600;
+}
+.contractAsk p {
+  margin: 4px 0 12px;
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
 }
-.contractSection {
-  margin: 18px 0 6px;
-  font-size: 15px;
+.contractAsk .pairActions {
+  margin: 0;
 }
-.contractPayments,
-.contractCandidates {
-  max-height: 232px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-top: 1px solid var(--line);
+.contractAsk .pairActions button {
+  flex: 1;
+  height: 44px;
+}
+.contractAsk .pairActions button:first-child {
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.contractAsk .pairActions button + button {
+  background: var(--fill);
+  color: white;
+}
+/* Lines whose value is the field itself. The symbol at the end says how it is changed. */
+.txPlain .txRow {
+  row-gap: 2px;
+}
+.txPlain .txRow :is(select, input) {
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  /* The whole height of the line can be tapped. */
+  margin: -11px 0;
+  padding: 11px 28px 11px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: inherit;
+  font-weight: 600;
+}
+/* The ring around the field ends above a hint. */
+.txPlain :is(.txRow, .contractEnd):has(> small) input {
+  margin-bottom: 0;
+  padding-bottom: 1px;
+  outline-offset: 1px;
+}
+/* The browser adds the symbol of a date itself. */
+.txPlain .txRow input[type='date'] {
+  padding-right: 0;
+}
+.txPlain .txRow input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+.txPlain .txRow input:focus::placeholder {
+  color: var(--dim);
+}
+.txPlain .pick > svg {
+  right: 0;
+  width: 17px;
+  height: 17px;
+  color: var(--dim);
+}
+.txPlain label.txRow > small {
+  grid-column: 2 / -1;
+}
+.veiled:not(:focus) {
+  -webkit-text-security: disc;
+}
+.contractEnd {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  row-gap: 2px;
+}
+.contractEnd .gear {
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  margin: -11px -11px -11px 0;
+  padding: 0;
+  color: var(--dim);
+}
+.contractEnd .gear svg {
+  width: 17px;
+}
+.contractEnd small {
+  grid-column: 1 / -1;
+}
+.contractBookings > summary {
+  list-style: none;
+}
+.contractBookings > summary::-webkit-details-marker {
+  display: none;
 }
 .contractPayment {
   display: flex;
   align-items: center;
-  gap: 6px;
-  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  border-top: 1px solid var(--line);
 }
-.contractPayment .row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.contractPayment > button:first-child {
   flex: 1;
+  gap: 10px;
   min-width: 0;
   height: auto;
   min-height: 44px;
-  margin: 0;
-  padding: 8px 2px;
+  padding: 6px 0;
   border: 0;
-  border-radius: 0;
-  background: transparent;
+  background: none;
   font-weight: 400;
+  text-align: left;
+  white-space: normal;
 }
-.contractPayment .row span {
+.contractPayment span {
   flex: 1;
   min-width: 0;
-  text-align: left;
 }
-.contractPayment .row small {
+.contractPayment small {
   display: block;
   color: var(--dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.contractPayment b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .contractPayment .gear {
-  flex: none;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 44px;
+  margin-right: -11px;
+  padding: 0;
   color: var(--dim);
 }
-.contractPayment[data-state='removed'] .row {
-  opacity: 0.55;
+.contractPayment .gear svg {
+  width: 16px;
+}
+.contractPayment[data-state='removed'] > button:first-child {
+  color: var(--dim);
   text-decoration: line-through;
 }
-.contractPayment[data-state='removed'] .paymentNote,
-.contractPayment[data-state='removed'] .gear {
+.contractPayment .paymentNote {
+  display: inline-block;
+  width: 100%;
+  color: var(--accent);
+}
+.contractPayment[data-state='removed'] :is(.paymentNote, .gear) {
   color: var(--negative);
 }
-.contractPayment[data-state='added'] .paymentNote,
 .contractPayment[data-state='candidate'] .gear {
   color: var(--accent);
 }
-.contractAdd {
-  margin: 4px 0 0;
+.contractLinks {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
 }
-.contractAdd summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 0;
-  color: var(--accent);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
+.contractLinks .link {
+  height: 34px;
+  font-size: 14px;
 }
-.contractAdd summary::-webkit-details-marker {
-  display: none;
-}
-.contractAdd summary svg {
+.contractLinks svg {
   width: 16px;
+}
+.contractAdd {
+  padding-bottom: 8px;
 }
 .contractAdd input {
   width: 100%;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+  font-size: 16px;
 }
-.contractCandidates .hint {
+.contractAdd p {
   margin: 10px 0;
 }
-.contractGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.contractRemove {
+  padding: 12px 0 13px;
+}
+.contractRemove .link {
+  height: auto;
+  min-height: 0;
+  color: var(--negative);
+  font-size: 15px;
+}
+.contractRemove small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
 }
 
 /* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
@@ -3241,7 +3370,8 @@ label .catPick > button {
   .monthTrail {
     grid-template-columns: repeat(3, 1fr);
   }
-  .txMemo textarea {
+  .txMemo textarea,
+  .txPlain .txRow :is(select, input) {
     font-size: 16px;
   }
   dialog:has(.txSummary) {
@@ -4945,6 +5075,7 @@ function prepare(s) {
   return s;
 }
 var bookingKey = (r) => r.account + "/" + r.bankId;
+var rowKey = (r) => JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount, r.note]]);
 function projected(s, id = "") {
   if (!id) return s;
   const account2 = s.accounts.find((a) => a.id === id);
@@ -5326,6 +5457,10 @@ function recognitionInfo(c) {
   const reason = recent.length < 3 ? "Erst zwei Buchungen mit passendem Abstand." : !regular ? "Die Zahlungstermine haben sich verschoben." : sameDay && similar ? "Regelmäßig am " + Number(recent[0].date.slice(-2)) + ". des Monats mit ähnlichen Beträgen." : similar ? "Regelmäßige Abstände und ähnliche Beträge." : "Regelmäßige Abstände bei wechselnden Beträgen.";
   return { level: recent.length >= 3 && regular && similar ? "Hoch" : "Mittel", reason };
 }
+function contractName(last, plan, s) {
+  const partner = partnerName(last, s);
+  return plan.source?.name || (["Kontoführung", "Apple Services"].includes(partner) ? partner : last.name);
+}
 function salaryEstimate(rows2) {
   const values = rows2.slice(0, 12).map((r) => r.amount);
   for (let i = 0; i <= 2 && i + 3 <= values.length; i++) {
@@ -5362,7 +5497,7 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
   if (!stable && variable && !plausibleChange) {
     if (known)
       review2(
-        "Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Planbetrag.",
+        "Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Betrag.",
         interval
       );
     return null;
@@ -5374,7 +5509,7 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
     variable,
     moved: pattern.moved,
     skipped,
-    recognition: known ? "Bekannter Abo-Anbieter · " + (variable ? "wechselnde Beträge" : "regelmäßige Zahlungen") : ""
+    recognition: known ? "Bekannter Abo-Anbieter" : ""
   };
 }
 function nextPayment(s, id, rows2, plan, rhythm, { today, cutoff, retainFrom, manual }) {
@@ -5411,7 +5546,7 @@ function describeContract(s, id, rows2, plan, rhythm, timing, history2) {
   const planned = Number.isSafeInteger(plan.amount) && plan.amount > 0 ? Math.sign(last.amount) * plan.amount : salary && rows2.length ? salaryEstimate(rows2) : last.amount;
   return {
     ...last,
-    name: plan.title || plan.source?.name || (["Kontoführung", "Apple Services"].includes(partnerName(last, s)) ? partnerName(last, s) : last.name),
+    name: plan.title || contractName(last, plan, s),
     cat,
     direction: timing.direction,
     reason: plan.amount ? "Manueller Planbetrag" : salary ? planned !== last.amount ? "Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung" : "Letztes Gehalt · Schätzung" : "Letzte Zahlung",
@@ -6564,6 +6699,8 @@ var app = {
   newOnly: false,
   scope: "",
   suggestions: [],
+  // Contracts whose last debit did not arrive.
+  missing: [],
   categoryList: [],
   contractOrder: "interval",
   contractFilter: "all",
@@ -6652,6 +6789,7 @@ var paths = {
   shop: "M4 10v11h16V10M2 10l2-7h16l2 7zM10 21v-6h4v6",
   bell: "M6 17V10a6 6 0 0 1 12 0v7l2 2H4zM10 22h4",
   key: "M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M11 11l9 9M16 16l3-3",
+  pencil: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z M13.5 7l3.5 3.5",
   eyeOff: "M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 3l18 18",
   repeat: "M3 11V9a3 3 0 0 1 3-3h13l-3-3M21 13v2a3 3 0 0 1-3 3H5l3 3"
 };
@@ -7864,20 +8002,20 @@ function pickCategory(button) {
   const names = labelNames(app.data).filter(
     (n) => n !== special.transfer || "transfer" in button.dataset
   );
-  const choice = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === chosen ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span>" + (name && name === auto && !current ? "<em>automatisch</em>" : "") + "</button>";
+  const choice2 = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === chosen ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span>" + (name && name === auto && !current ? "<em>automatisch</em>" : "") + "</button>";
   function grouped() {
     const mains = names.filter((n) => !parentOf(app.data, n)).sort(byName);
-    return (auto && !current ? "" : choice("", empty2)) + mains.map((main) => {
+    return (auto && !current ? "" : choice2("", empty2)) + mains.map((main) => {
       const children = names.filter((n) => parentOf(app.data, n) === main).sort(byName);
-      if (!children.length) return choice(main, labelText(main));
+      if (!children.length) return choice2(main, labelText(main));
       const open = main === chosen || children.includes(chosen);
-      return '<details name="categories"' + (open ? " open" : "") + "><summary>" + dot(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("down") + "</summary>" + choice(main, isFilter ? "Alle in " + main : main + " allgemein") + children.map((n) => choice(n, labelText(n))).join("") + "</details>";
+      return '<details name="categories"' + (open ? " open" : "") + "><summary>" + dot(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("down") + "</summary>" + choice2(main, isFilter ? "Alle in " + main : main + " allgemein") + children.map((n) => choice2(n, labelText(n))).join("") + "</details>";
     }).join("");
   }
   function matching(term) {
     const path = (n) => [parentOf(app.data, n), n].join(" ").toLowerCase();
     const starts = (n) => Number(n.toLowerCase().startsWith(term));
-    return names.filter((n) => path(n).includes(term)).sort((a, b) => starts(b) - starts(a) || byName(a, b)).map((n) => choice(n, labelText(n), parentOf(app.data, n))).join("") || "<p>Keine passende Kategorie.</p>";
+    return names.filter((n) => path(n).includes(term)).sort((a, b) => starts(b) - starts(a) || byName(a, b)).map((n) => choice2(n, labelText(n), parentOf(app.data, n))).join("") || "<p>Keine passende Kategorie.</p>";
   }
   if (!picker) createPicker();
   picker.innerHTML = '<div class="catSearch"><input type="search" placeholder="Kategorie suchen …" aria-label="Kategorie suchen"><button type="button" class="link" data-close autofocus>Abbrechen</button></div><div class="catList"></div>';
@@ -7985,8 +8123,8 @@ function merchantSplit(samples) {
 function fit(samples) {
   const labels = [...new Set(samples.map((x) => x.label))];
   if (labels.length < 2) return null;
-  const directions = new Map(labels.map((label) => [label, /* @__PURE__ */ new Set()]));
-  for (const x of samples) directions.get(x.label).add(x.direction);
+  const directions2 = new Map(labels.map((label) => [label, /* @__PURE__ */ new Set()]));
+  for (const x of samples) directions2.get(x.label).add(x.direction);
   const counts = /* @__PURE__ */ new Map();
   for (const x of samples) for (const term of x.terms) counts.set(term, (counts.get(term) || 0) + 1);
   const limit = Math.min(12e3, Math.floor(15e5 / labels.length));
@@ -8043,7 +8181,7 @@ function fit(samples) {
     if (!v.evidence) return null;
     const p = probabilities(v), score = Math.max(...p);
     const cat = labels[p.indexOf(score)];
-    return directions.get(cat).has(x.direction) ? { cat, score } : null;
+    return directions2.get(cat).has(x.direction) ? { cat, score } : null;
   };
 }
 function trainClassifier(s) {
@@ -8270,6 +8408,434 @@ function matchesSearch(r, text, query) {
   });
 }
 
+// web/ui/contract-dialog.mjs
+var dueState = (c) => app.data.excludedPayments?.includes(paymentKey(c)) ? "Ausgeschlossen am " : c.next < app.today ? "Überfällig seit " : "";
+var endState = (c) => c.end < app.today ? "Beendet am " : "Gekündigt zum ";
+var nearDate = (d) => date(d, {
+  day: "numeric",
+  month: "short",
+  ...Math.abs(distance(app.today, d)) > 330 && { year: "numeric" }
+});
+function dueText(c) {
+  if (c.next) return (dueState(c) || "Nächste Zahlung ") + nearDate(c.next);
+  return c.end ? endState(c) + nearDate(c.end) : "Noch nicht eingeplant";
+}
+function rejectContract(c) {
+  if (!c || app.data.plans[c.id]?.source) return;
+  app.data.cycles[c.id] = 0;
+  delete app.data.plans[c.id];
+  return save((c.manual ? "Vertrag entfernt" : "Kein Vertrag") + " · Buchungen bleiben erhalten");
+}
+function deleteContract(c) {
+  modal(
+    "Vertrag löschen?",
+    "<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>",
+    () => {
+      for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId;
+      delete app.data.plans[c.id];
+      if (c.rows.length) app.data.cycles[c.id] = 0;
+      else delete app.data.cycles[c.id];
+      return save("Vertrag gelöscht");
+    },
+    "Löschen"
+  );
+}
+function newContract() {
+  if (!app.data.accounts.length) return notice("Bitte zuerst unter Konten eine Bank verbinden.");
+  modal(
+    "Vertrag hinzufügen",
+    field("Empfänger oder Absender", "partner", "", 'required maxlength="120"') + field("Anzeigename (optional)", "title", "", 'maxlength="120"') + "<label>Konto" + pick("account", options(app.data.accounts)) + "</label><label>Richtung" + pick("direction", directions) + "</label>" + field("Betrag in €", "planned", "", 'required inputmode="decimal"') + field("Erste Zahlung", "start", day(app.today, 1), 'required type="date" ' + anyDay) + "<label>Turnus" + pick("interval", periods) + "</label><label>Kategorie" + categoryField("planCat", "", "Automatisch") + "</label>" + field("Vertragsende (optional)", "end", "", 'type="date" ' + anyDay) + "<small>Letzter Vertragstag einschließlich. Ohne Datum läuft der Vertrag weiter.</small><p>Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu diesem Vertrag. Der Kontostand bleibt unverändert.</p>",
+    (f) => {
+      setContract(app.data, void 0, manualContract(f, f.title.trim()));
+      return save("Vertrag gespeichert");
+    }
+  );
+}
+var partnerLabel = (income) => income ? "Absender" : "Empfänger";
+var anyDay = 'min="1900-01-01" max="9998-12-31"';
+var directions = { out: "Ausgabe", in: "Einnahme" };
+function manualContract(f, title) {
+  if (!f.partner.trim())
+    throw Error("Bitte den " + partnerLabel(f.direction === "in") + " angeben.");
+  const amount = f.planned.trim() && Math.abs(cents(f.planned));
+  if (!amount) throw Error("Bitte einen Betrag größer als null angeben.");
+  if (!f.start) throw Error("Bitte die erste Zahlung angeben.");
+  return {
+    name: f.partner,
+    account: f.account,
+    amount: f.direction === "in" ? amount : -amount,
+    start: f.start,
+    end: f.end,
+    interval: +f.interval,
+    cat: f.planCat,
+    title
+  };
+}
+var line = (label, value) => '<div class="txRow"><span>' + label + "</span>" + value + "</div>";
+var choice = (label, control, hint = "") => '<label class="txRow"><span>' + label + "</span>" + control + (hint && "<small>" + hint + "</small>") + "</label>";
+var typed = (name, value, extra) => '<span class="pick"><input name="' + name + '" value="' + esc(value) + '" autocomplete="off" ' + extra + ">" + icon("pencil") + "</span>";
+var amountField = (value, extra = "") => typed("planned", value, 'inputmode="decimal" ' + (app.hidden ? 'class="veiled" ' : "") + extra);
+var badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand);
+function contractHeader(c, title, automatic) {
+  const name = shopTitle(c);
+  return '<div class="txSummary contractHead">' + badge(c, name) + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + esc(name) + icon("pencil") + '</span></button></strong><small aria-live="polite">' + dueText(c) + '</small></div><b class="' + (c.amount > 0 ? "green" : "") + '">' + signedAmount(c) + '</b><input name="title" aria-label="Name des Vertrags" autocomplete="off" maxlength="200" value="' + esc(title) + '" placeholder="' + esc(automatic) + '" hidden></div>';
+}
+function contractQuestion(c) {
+  const reasons = [recognitionInfo(c).reason, c.recognition && c.recognition + "."].filter(Boolean);
+  return '<div class="txBox contractAsk"><b>Ist das ein Vertrag?</b><p>' + esc(reasons.join(" ")) + '</p><div class="pairActions">' + btn("rejectPlan", "Kein Vertrag") + btn("confirmPlan", icon("check") + "Bestätigen") + "</div></div>";
+}
+var endLine = (end) => '<div class="txRow"><span>Vertragsende</span>' + btn("addEnd", "Eintragen", "link") + '<span class="contractEnd"><input type="date" name="end" aria-label="Vertragsende" value="' + esc(end) + '" ' + anyDay + ">" + quick("clearEnd", "Vertragsende entfernen", "close") + "<small>Danach plant Piepen keine Zahlung mehr ein.</small></span></div>";
+function belongs(r, c) {
+  const key2 = (x) => cycleKey({ ...x, name: partnerName(x, app.data) });
+  const { source } = app.data.plans[c.id] || {};
+  if (source) return key2(r) === key2(source);
+  return [key2(r), cycleKey(r)].some((id) => c.id.startsWith(id));
+}
+var partnerOf = (c) => (app.data.plans[c.id]?.source || c.rows.find((r) => belongs(r, c)) || c.rows[0]).name;
+function partnerLine(c) {
+  const name = partnerOf(c);
+  const [shown, given] = [shopTitle(c), name].map(letters);
+  return name === unnamed || shown.includes(given) || given.includes(shown) ? "" : line(partnerLabel(c.amount > 0), "<b>" + esc(name) + "</b>");
+}
+var bookingBox = (open) => '<details class="contractBookings"' + (open ? " open" : "") + '><summary class="txRow"><span>Buchungen</span><span class="contractCount"></span>' + icon("down") + '</summary><div class="contractList"></div><div class="contractLinks">' + btn("addBooking", icon("plus") + "Buchung hinzufügen", "link") + btn("olderBookings", "", "link") + '</div><div class="contractAdd" hidden><input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen"><div class="contractList"></div></div></details>';
+var removal = (label) => '<div class="contractRemove">' + btn("removePlan", label, "link") + "<small>Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten.</small></div>";
+function detectedOptions(c, plan, value) {
+  const automatic = (fixed, text) => "Automatisch" + (fixed || !text ? "" : " · " + text);
+  const days = { 0: automatic(plan.dom, c.dom && c.dom + ".") };
+  for (let n = 1; n <= 31; n++) days[n] = n + ".";
+  return choice("Tag im Monat", pick("dom", days, value.dom)) + choice(
+    "Betrag",
+    amountField(
+      value.planned,
+      'placeholder="' + automatic(plan.amount, fmt(Math.abs(c.amount))) + '"'
+    )
+  ) + (c.manual ? removal("Vertrag entfernen") : "");
+}
+var manualOptions = (c, value) => choice(
+  partnerLabel(value.direction === "in"),
+  typed("partner", value.partner, 'maxlength="120"'),
+  "So wie bei der Bank. Daran erkennt Piepen die Buchungen."
+) + // The bookings of a contract tell its direction.
+(c.rows.length ? '<input type="hidden" name="direction" value="' + value.direction + '">' : choice("Richtung", pick("direction", directions, value.direction))) + choice(
+  "Erste Zahlung",
+  '<span class="pick"><input type="date" name="start" value="' + esc(value.start) + '" ' + anyDay + "></span>",
+  "Alle weiteren folgen am gleichen Tag."
+) + removal("Vertrag löschen");
+var savedChoices = (c, plan) => ({
+  title: shopTitle(c),
+  planCat: plan.cat || "",
+  planned: plan.amount ? money(plan.amount) : "",
+  interval: String(c.interval),
+  end: plan.end || "",
+  ...plan.source ? {
+    partner: plan.source.name,
+    account: plan.source.account,
+    direction: plan.source.amount > 0 ? "in" : "out",
+    start: plan.start
+  } : { dom: String(plan.dom || 0) }
+});
+var newestFirst = (a, b) => b.date.localeCompare(a.date);
+function bookingLine(r, state, details) {
+  const i = app.data.rows.indexOf(r);
+  const [act, label, symbol, note] = {
+    kept: ["drop", "Aus dem Vertrag entfernen", "close"],
+    added: ["drop", "Doch nicht hinzufügen", "close", "Wird hinzugefügt"],
+    removed: ["restore", "Doch behalten", "plus", "Wird entfernt"],
+    candidate: ["take", "Zum Vertrag hinzufügen", "plus"]
+  }[state];
+  const text = details.filter(Boolean).join(" · ");
+  return '<div class="contractPayment" data-state="' + state + '"><button type="button" data-pay="open-' + i + '"><span>' + longDate(r.date) + (text && "<small>" + esc(text) + "</small>") + (note ? '<small class="paymentNote">' + note + "</small>" : "") + "</span><b>" + fmt(r.amount) + '</b></button><button type="button" class="gear" data-pay="' + act + "-" + i + '" aria-label="' + label + '" title="' + label + '">' + icon(symbol) + "</button></div>";
+}
+function bookingCandidates(c, income, taken, query) {
+  const owners = /* @__PURE__ */ new Map();
+  for (const x of [...app.active, ...app.suggestions])
+    if (x.id !== c.id) for (const r of x.rows) owners.set(r, shopTitle(x));
+  const partner = partnerOf(c).toLowerCase();
+  const list = app.data.rows.filter(
+    (r) => r.amount && r.amount > 0 === income && !r.transfer && r.date <= app.today && !taken.has(r) && (!query || matchesSearch(r, [r.name, r.note || "", r.memo || ""].join(" "), query))
+  );
+  const score = (r) => (r.name.toLowerCase() === partner ? 0 : 1) * 1e9 + Math.abs(Math.abs(r.amount) - Math.abs(c.amount));
+  list.sort(query ? newestFirst : (a, b) => score(a) - score(b));
+  return list.slice(0, query ? 20 : 6).map((r) => {
+    const owner = owners.get(r);
+    const details = [
+      owner !== r.name && r.name,
+      account(r.account).name,
+      owner && "Vertrag " + owner
+    ];
+    return bookingLine(r, "candidate", details);
+  });
+}
+function bookingSummary(rows2) {
+  if (!rows2.length) return "<i>Keine</i>";
+  const last = nearDate(rows2[0].date);
+  if (rows2.length === 1) return "<b>Eine</b><small>Am " + last + "</small>";
+  const first = date(rows2.at(-1).date, { month: "short", year: "numeric" });
+  return "<b>" + rows2.length + " seit " + first + "</b><small>Zuletzt " + last + "</small>";
+}
+function currentRows(chosen = []) {
+  const left = chosen.map(rowKey);
+  return app.data.rows.filter((r) => {
+    const i = left.length ? left.indexOf(rowKey(r)) : -1;
+    return i >= 0 && left.splice(i, 1);
+  });
+}
+function bookingEditor(box, c, draft, { income, changed, open }) {
+  const removed = new Set(currentRows(draft.removed).filter((r) => c.rows.includes(r)));
+  const added = new Set(currentRows(draft.added).filter((r) => !c.rows.includes(r) && !r.transfer));
+  const assigned = c.rows.filter((r) => r.contractId === c.id);
+  const kept = () => c.rows.filter((r) => !removed.has(r));
+  let rows2 = [...kept(), ...added];
+  let { all } = draft;
+  const [bookings, candidates] = box.querySelectorAll(".contractList");
+  const search = box.querySelector("#contractSearch");
+  const add = box.querySelector("[data-act=addBooking]");
+  const older = box.querySelector("[data-act=olderBookings]");
+  const partner = partnerOf(c);
+  const other = (r) => r.name !== partner && !belongs(r, c) && r.name;
+  const draw = () => {
+    const list = [.../* @__PURE__ */ new Set([...c.rows, ...rows2])].sort(newestFirst);
+    const latest2 = list.filter((r) => !added.has(r)).slice(0, 6);
+    const shown = list.filter((r) => all || latest2.includes(r) || added.has(r) || removed.has(r));
+    const mixed = list.some((r) => r.account !== c.account);
+    const state = (r) => !rows2.includes(r) ? "removed" : c.rows.includes(r) ? "kept" : "added";
+    bookings.innerHTML = shown.map((r) => bookingLine(r, state(r), [other(r), mixed && account(r.account).name])).join("");
+    box.querySelector(".contractCount").innerHTML = bookingSummary(
+      list.filter((r) => rows2.includes(r))
+    );
+    older.hidden = shown.length === list.length;
+    older.textContent = list.length - shown.length + " ältere";
+    if (search.parentElement.hidden) return;
+    candidates.innerHTML = bookingCandidates(c, income(), new Set(list), search.value.trim()).join("") || "<p>Keine passende Buchung gefunden.</p>";
+  };
+  box.onclick = (e) => {
+    const target = e.target.closest("[data-pay]");
+    if (!target) return;
+    const [act, index2] = target.dataset.pay.split("-");
+    if (act === "open") return open(+index2);
+    const r = app.data.rows[index2];
+    const [undone, chosen] = act === "drop" ? [added, removed] : [removed, added];
+    if (!undone.delete(r)) chosen.add(r);
+    changed(target);
+    box.querySelector('.gear[data-pay$="-' + index2 + '"]')?.focus({ preventScroll: true });
+  };
+  older.onclick = () => {
+    all = true;
+    draw();
+  };
+  add.onclick = () => {
+    const { hidden } = search.parentElement;
+    search.parentElement.hidden = !hidden;
+    add.ariaExpanded = hidden;
+    if (!hidden) return;
+    draw();
+    if (matchMedia("(pointer: fine)").matches) search.focus();
+  };
+  search.oninput = draw;
+  search.onkeydown = (e) => {
+    if (e.key === "Enter") e.preventDefault();
+  };
+  draw();
+  return {
+    show(after = [...kept(), ...added]) {
+      rows2 = after;
+      draw();
+    },
+    // Merged contracts list the bookings of the other one last, whatever their date.
+    newest: () => [...kept().slice(0, 1), ...added].sort(
+      (a, b) => app.data.rows.indexOf(a) - app.data.rows.indexOf(b)
+    )[0],
+    draft: () => ({ removed: [...removed], added: [...added], all }),
+    touches: (r) => removed.has(r) || added.has(r),
+    // Both also take a copy of the data with its rows in the same order.
+    release(s) {
+      for (const r of removed) {
+        const row = s.rows[app.data.rows.indexOf(r)];
+        if (assigned.includes(r) && !belongs(r, c)) delete row.contractId;
+        else row.contractId = "none";
+      }
+    },
+    assign(s, id) {
+      for (const r of [...added, ...assigned])
+        if (!removed.has(r) && r.amount > 0 === income())
+          s.rows[app.data.rows.indexOf(r)].contractId = id;
+    }
+  };
+}
+function planForm(c, draft = {}) {
+  const plan = app.data.plans[c.id] || {};
+  const { source } = plan;
+  const saved2 = savedChoices(c, plan);
+  const value = { ...saved2, ...draft.values };
+  const nameBy = (r) => shopTitle({ ...r, name: contractName(r, plan, app.data) });
+  const automatic = category(c.rows[0] || source, app.data);
+  modal(
+    "Vertrag",
+    contractHeader(c, value.title, nameBy(c.rows[0] || source)) + (c.manual ? "" : contractQuestion(c)) + '<div class="txBox txPlain">' + choice(
+      "Kategorie",
+      categoryField("planCat", value.planCat, labelText(automatic) + " (automatisch)", {
+        auto: automatic,
+        plain: true
+      })
+    ) + (source ? choice("Betrag", amountField(value.planned)) : "") + choice("Turnus", pick("interval", periods, value.interval)) + endLine(value.end) + '</div><div class="txBox txPlain">' + (source ? choice("Konto", pick("account", options(app.data.accounts), value.account)) : line("Konto", "<b>" + esc(account(c.account).name) + "</b>") + partnerLine(c)) + bookingBox(!!draft.values) + "</div>" + fold(
+      "settings",
+      "Weitere Optionen",
+      '<div class="txBox txPlain">' + (source ? manualOptions(c, value) : detectedOptions(c, plan, value)) + "</div>"
+    ),
+    (f) => {
+      try {
+        write(copy(), f);
+      } catch (error) {
+        form.querySelector(".txMore").open = true;
+        throw error;
+      }
+      write(app.data, f);
+      return save("Vertrag gespeichert");
+    },
+    c.manual ? "Speichern" : "Speichern und bestätigen"
+  );
+  const form = dialog.querySelector("form");
+  const find = (act) => form.querySelector("[data-act=" + act + "]");
+  const { title, planned, end, direction } = form.elements;
+  const choices = () => Object.fromEntries(new FormData(form));
+  const changes = () => Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved2[name]));
+  const income = () => direction ? direction.value === "in" : c.amount > 0;
+  const bookings = bookingEditor(form.querySelector(".contractBookings"), c, draft, {
+    income,
+    changed: update,
+    open: openBooking
+  });
+  const copy = () => ({
+    ...app.data,
+    plans: { ...app.data.plans },
+    cycles: { ...app.data.cycles },
+    rows: app.data.rows.map((r) => r.contractId === c.id || bookings.touches(r) ? { ...r } : r)
+  });
+  function write(s, f) {
+    let { id } = c;
+    const own = f.title.trim();
+    const titleBy = (r) => own === nameBy(r) ? "" : own;
+    bookings.release(s);
+    if (source) id = setContract(s, id, manualContract(f, titleBy(source)));
+    else {
+      const newest = bookings.newest();
+      const amount = f.planned.trim() && Math.abs(cents(f.planned));
+      if (amount === 0)
+        throw Error("Bitte einen Betrag größer als null angeben oder das Feld leeren.");
+      if (!newest)
+        throw Error(
+          "Ein Vertrag braucht mindestens eine Buchung. " + (c.manual ? "Unter „Weitere Optionen“ kannst du ihn entfernen." : "Mit „Kein Vertrag“ lehnst du ihn ab.")
+        );
+      s.plans[id] = {
+        amount: amount || 0,
+        end: f.end,
+        dom: +f.dom,
+        title: titleBy(newest),
+        cat: f.planCat
+      };
+      s.cycles[id] = +f.interval;
+    }
+    bookings.assign(s, id);
+    return id;
+  }
+  function showOutcome() {
+    const s = copy();
+    let id;
+    try {
+      id = write(s, choices());
+    } catch {
+      return bookings.show();
+    }
+    const next = withGroupCache(() => paymentContracts(s, app.today)).find((x) => x.id === id);
+    if (!next) return bookings.show();
+    bookings.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]));
+    const { title: own, source: partner } = s.plans[id];
+    const name = own || shopTitle(next);
+    find("rename").querySelector("span").firstChild.data = name;
+    form.querySelector(".contractHead > .logo").outerHTML = badge(next, name);
+    form.querySelector(".contractHead small").textContent = dueText(next);
+    setAutomatic("planCat", category(next.rows[0] || partner, s));
+    const amount = form.querySelector(".contractHead > b");
+    amount.textContent = signedAmount(next);
+    amount.className = next.amount > 0 ? "green" : "";
+  }
+  function update(used) {
+    offerSaving(used);
+    try {
+      planned.value &&= money(Math.abs(cents(planned.value)));
+    } catch {
+    }
+    if (source)
+      form.elements.partner.closest("label").firstChild.textContent = partnerLabel(income());
+    showOutcome();
+  }
+  form.oninput = (e) => {
+    if (e.target.name) offerSaving(e.target);
+  };
+  form.onclick = (e) => {
+    if (e.target.matches("input[name]")) offerSaving(e.target);
+  };
+  form.onchange = (e) => {
+    if (e.target.name) update(e.target);
+  };
+  const showEnd = (shown) => {
+    find("addEnd").hidden = shown;
+    end.parentElement.hidden = !shown;
+  };
+  find("addEnd").onclick = () => {
+    showEnd(true);
+    end.focus();
+    try {
+      end.showPicker();
+    } catch {
+    }
+    offerSaving(end);
+  };
+  find("clearEnd").onclick = () => {
+    end.value = "";
+    showEnd(false);
+    find("addEnd").focus({ preventScroll: true });
+    update(find("addEnd"));
+  };
+  const rename = () => {
+    find("rename").hidden = true;
+    title.hidden = false;
+  };
+  find("rename").onclick = () => {
+    rename();
+    title.value = find("rename").textContent;
+    title.focus();
+    title.select();
+    offerSaving(title);
+  };
+  if (!c.manual) {
+    find("rejectPlan").onclick = () => rejectContract(c);
+    find("confirmPlan").onclick = () => form.requestSubmit();
+  } else find("removePlan").onclick = () => source ? deleteContract(c) : rejectContract(c);
+  function openBooking(index2) {
+    const before = app.active;
+    const top = dialog.scrollTop;
+    edit(index2, {
+      label: "Zurück zum Vertrag",
+      open() {
+        if (app.active === before) dialog.replaceChildren(form);
+        else {
+          const known = [...app.active, ...app.suggestions, ...app.missing];
+          const now = known.find((x) => x.id === c.id);
+          if (!now) return dialog.close();
+          planForm(now, { values: changes(), ...bookings.draft() });
+        }
+        dialog.scrollTop = top;
+      }
+    });
+  }
+  showEnd(!!value.end);
+  if (value.title !== saved2.title) rename();
+  form.querySelector(":scope > .primary").hidden = true;
+  const { removed, added } = bookings.draft();
+  if (Object.keys(changes()).length || removed.length || added.length) update();
+}
+
 // web/ui/contracts.mjs
 var periods = {
   1: "Monatlich",
@@ -8282,12 +8848,6 @@ function confidence(c, detail = false) {
   const { level, reason } = recognitionInfo(c);
   return '<small class="confidence">' + (c.manual ? "" : "Erkennungssicherheit: ") + '<strong class="confidenceLevel" data-level="' + level + '">' + level + "</strong>" + (detail ? "<br>" + esc(reason) : "") + "</small>";
 }
-function rejectContract(c) {
-  if (!c || app.data.plans[c.id]?.source) return;
-  app.data.cycles[c.id] = 0;
-  delete app.data.plans[c.id];
-  return save("Kein Vertrag · Buchungen bleiben erhalten");
-}
 function rejectMissing(index2) {
   return rejectContract(app.missing[index2]);
 }
@@ -8299,11 +8859,10 @@ function reviewSuggestion(c, i) {
 }
 function contractLine(c) {
   const index2 = [...app.active, ...app.suggestions].indexOf(c);
-  const omitted = app.data.excludedPayments?.includes(paymentKey(c));
-  const status = c.end ? '<small class="endDate">' + (c.end < app.today ? "Beendet am " : "Gekündigt zum ") + date(c.end, { dateStyle: "medium" }) + "</small>" : "";
+  const status = c.end ? '<small class="endDate">' + endState(c) + date(c.end, { dateStyle: "medium" }) + "</small>" : "";
   return btn(
     "plan-" + index2,
-    shopLine(c) + "<small>" + esc(category(c, app.data)) + (c.possibleOwner ? " · Mögliche Eigenzahlung" : c.uncertain ? " · Vorschlag" : c.next ? (omitted ? " · Ausgeschlossen am " : c.next < app.today ? " · Überfällig seit " : " · ") + date(c.next) : "") + (c.variable ? " · variabel" : "") + "</small>" + confidence(c, app.page === "review") + status + (c.next && c.increase ? '<small class="increase">↗ Um ' + fmt(c.increase) + " erhöht" + (c.foreign ? " · Fremdwährung" : "") + "</small>" : "") + '</span><b class="' + (c.amount > 0 ? "green" : "") + '">' + fmt(c.amount) + "</b>",
+    shopLine(c) + "<small>" + esc(category(c, app.data)) + (c.possibleOwner ? " · Mögliche Eigenzahlung" : c.uncertain ? " · Vorschlag" : c.next ? " · " + dueState(c) + date(c.next) : "") + (c.variable ? " · variabel" : "") + "</small>" + confidence(c, app.page === "review") + status + (c.next && c.increase ? '<small class="increase">↗ Um ' + fmt(c.increase) + " erhöht" + (c.foreign ? " · Fremdwährung" : "") + "</small>" : "") + '</span><b class="' + (c.amount > 0 ? "green" : "") + '">' + fmt(c.amount) + "</b>",
     "row contract"
   );
 }
@@ -8396,7 +8955,7 @@ function compareDialog(index2) {
       "Eigenständige Verträge",
       "<p>Die Namen und Kategorien gelten je Vertrag. Zahlungspartner, gebuchte Umsätze und Termine bleiben erhalten.</p>" + pair.map((c, i) => {
         const plan = app.data.plans[c.id] || {};
-        return '<div class="seriesDetails"><strong>Reihe ' + (i + 1) + " · " + fmt(c.amount) + "</strong><small>" + esc(account(c.account).name) + " · Nächster Termin " + fullDate(c.next) + "</small>" + field("Vertragsname", "title" + i, c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0], "planCat" + i) + "</div>";
+        return '<div class="seriesDetails"><strong>Reihe ' + (i + 1) + " · " + fmt(c.amount) + "</strong><small>" + esc(account(c.account).name) + " · Nächster Termin " + fullDate(c.next) + "</small>" + field("Vertragsname", "title" + i, c.name, 'required maxlength="200"') + contractCategory("planCat" + i, plan.cat, c.rows[0]) + "</div>";
       }).join("") + btn("backCompare", "Zurück zum Vergleich", "link"),
       (f) => {
         decidePair(
@@ -8502,182 +9061,10 @@ function contractPanel() {
     app.contractOrder
   ) + pick("contractFilter", contractFilters, app.contractFilter) + "</div>" + (contractList(shown.filter((c) => c.next)) + archive || "<section>Keine passenden Verträge.</section>");
 }
-function contractCategory(cat, payment, id = "planCat") {
+function contractCategory(id, cat, payment) {
   const detected = payment && category(payment, app.data);
   const automatic = "Automatisch" + (detected ? " · " + labelText(detected) : "");
   return "<label>Vertragskategorie" + categoryField(id, cat || "", automatic, { auto: detected || "" }) + "</label>";
-}
-function endField(plan) {
-  return field(
-    "Vertragsende (optional)",
-    "end",
-    plan.end || "",
-    'type="date" min="1900-01-01" max="9998-12-31"'
-  ) + "<small>Letzter Vertragstag einschließlich, auch in der Vergangenheit. Ohne Datum läuft der Vertrag weiter.</small>" + (plan.end ? btn("clearEnd", "Kündigung zurücknehmen", "link") : "");
-}
-function manualForm(c) {
-  if (!app.data.accounts.length) return notice("Bitte zuerst unter Konten eine Bank verbinden.");
-  const plan = c ? app.data.plans[c.id] : {}, source = plan.source;
-  modal(
-    c ? "Vertrag bearbeiten" : "Vertrag hinzufügen",
-    field("Zahlungspartner", "partner", source?.name || "", 'required maxlength="120"') + field("Anzeigename (optional)", "title", plan.title || "", 'maxlength="120"') + "<label>Konto" + pick("account", options(app.data.accounts), source?.account) + "</label><label>Zahlungsrichtung" + pick("direction", { out: "Ausgabe", in: "Einnahme" }, source?.amount > 0 ? "in" : "out") + "</label>" + field(
-      "Betrag in €",
-      "planned",
-      source ? (plan.amount / 100).toFixed(2).replace(".", ",") : "",
-      'required inputmode="decimal"'
-    ) + field(
-      "Erster Zahlungstermin",
-      "start",
-      plan.start || day(app.today, 1),
-      'required type="date" min="1900-01-01" max="9998-12-31"'
-    ) + "<label>Intervall" + pick("interval", periods, c?.interval || 1) + "</label>" + contractCategory(plan.cat, c?.rows[0] || source) + endField(plan) + "<p>Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu dieser Serie. Der Kontostand bleibt unverändert.</p>" + (c ? btn("removePlan", "Vertrag löschen", "danger") : ""),
-    (f) => {
-      const amount = cents(f.planned);
-      if (amount <= 0) throw Error("Bitte einen positiven Betrag angeben.");
-      const record = {
-        name: f.partner,
-        account: f.account,
-        amount: f.direction === "in" ? amount : -amount,
-        start: f.start,
-        end: f.end,
-        interval: +f.interval,
-        cat: f.planCat,
-        title: f.title.trim()
-      };
-      setContract(app.data, c?.id, record);
-      save("Vertrag gespeichert");
-    }
-  );
-  if (c)
-    $('[data-act="removePlan"]').onclick = () => modal(
-      "Vertrag löschen?",
-      "<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>",
-      () => {
-        for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId;
-        delete app.data.plans[c.id];
-        if (c.rows.length) app.data.cycles[c.id] = 0;
-        else delete app.data.cycles[c.id];
-        save("Vertrag gelöscht");
-      },
-      "Löschen"
-    );
-}
-function paymentLine(r, state, showAccount, owner) {
-  const i = app.data.rows.indexOf(r);
-  const action = state === "removed" ? ["restore", "Wieder zuordnen", "plus"] : state === "candidate" ? ["take", "Diesem Vertrag zuordnen", "plus"] : ["drop", "Aus dem Vertrag entfernen", "close"];
-  const note = { added: "Wird zugeordnet", removed: "Wird entfernt" }[state];
-  const details = [
-    state === "candidate" && owner !== r.name && r.name,
-    showAccount && account(r.account).name,
-    owner && "Vertrag " + owner
-  ].filter(Boolean);
-  return '<div class="contractPayment" data-state="' + state + '"><button type="button" class="row" data-pay="open-' + i + '"><span>' + date(r.date, { dateStyle: "medium" }) + (details.length ? "<small>" + esc(details.join(" · ")) + "</small>" : "") + (note ? '<small class="paymentNote">' + note + "</small>" : "") + "</span><b>" + fmt(r.amount) + '</b></button><button type="button" class="gear" data-pay="' + action[0] + "-" + i + '" aria-label="' + action[1] + '" title="' + action[1] + '">' + icon(action[2]) + "</button></div>";
-}
-function paymentCandidates(c, taken, query) {
-  const owners = /* @__PURE__ */ new Map();
-  for (const x of [...app.active, ...app.suggestions])
-    if (x !== c) for (const r of x.rows) owners.set(r, x.name);
-  const partner = c.rows[0]?.name.toLowerCase();
-  const list = app.data.rows.filter(
-    (r) => r.amount && Math.sign(r.amount) === Math.sign(c.amount) && !r.transfer && r.date <= app.today && !taken.has(r) && (!query || matchesSearch(r, [r.name, r.note || "", r.memo || ""].join(" "), query))
-  );
-  const score = (r) => (r.name.toLowerCase() === partner ? 0 : 1) * 1e9 + Math.abs(Math.abs(r.amount) - Math.abs(c.amount));
-  list.sort(query ? (a, b) => b.date.localeCompare(a.date) : (a, b) => score(a) - score(b));
-  return list.slice(0, query ? 20 : 6).map((r) => [r, owners.get(r)]);
-}
-function paymentEditor(c, pending = {}) {
-  const current = (list = []) => list.filter((r) => app.data.rows.includes(r));
-  const removed = new Set(current(pending.removed)), added = current(pending.added);
-  const draw = () => {
-    const box = $(".contractPayments");
-    const list = [...c.rows, ...added].sort((a, b) => b.date.localeCompare(a.date));
-    const showAccount = list.some((r) => r.account !== c.account);
-    box.innerHTML = list.map(
-      (r) => paymentLine(
-        r,
-        added.includes(r) ? "added" : removed.has(r) ? "removed" : "kept",
-        showAccount
-      )
-    ).join("");
-    $(".contractCount").textContent = list.length - removed.size;
-    const query = $("#contractSearch").value.trim();
-    const found = paymentCandidates(c, new Set(list), query);
-    $(".contractCandidates").innerHTML = found.length ? found.map(([r, owner]) => paymentLine(r, "candidate", true, owner)).join("") : '<p class="hint">Keine passende Buchung gefunden.</p>';
-  };
-  dialog.querySelector("form").onclick = (e) => {
-    const target = e.target.closest("[data-pay]");
-    if (!target) return;
-    const [act, index2] = target.dataset.pay.split("-");
-    const r = app.data.rows[+index2];
-    if (act === "open")
-      return edit(+index2, {
-        label: "Zurück zum Vertrag",
-        open: () => planForm([...app.active, ...app.suggestions].find((x) => x.id === c.id) || c, {
-          removed: [...removed],
-          added
-        })
-      });
-    if (act === "take") added.push(r);
-    else if (act === "restore") removed.delete(r);
-    else if (added.includes(r)) added.splice(added.indexOf(r), 1);
-    else removed.add(r);
-    draw();
-  };
-  $("#contractSearch").oninput = draw;
-  draw();
-  return {
-    count: () => c.rows.length + added.length - removed.size,
-    apply() {
-      for (const r of removed) {
-        const own = cycleKey({ ...r, name: partnerName(r, app.data) });
-        if (r.contractId === c.id && !c.id.startsWith(own)) delete r.contractId;
-        else r.contractId = "none";
-      }
-      for (const r of added) r.contractId = c.id;
-    }
-  };
-}
-function planForm(c, pending) {
-  const plan = app.data.plans[c.id] || {};
-  if (plan.source) return manualForm(c);
-  const { level, reason } = recognitionInfo(c);
-  modal(
-    c.uncertain ? "Vertrag prüfen" : "Vertrag bearbeiten",
-    '<div class="contractHead"><div><strong>' + esc(c.rows[0].name) + "</strong><small>" + esc(account(c.account).name) + '</small></div><strong class="confidenceLevel" data-level="' + level + '">' + level + "</strong><p>" + esc(reason) + (c.uncertain ? " Erst nach Bestätigung eingeplant." : "") + (c.recognition ? " " + esc(c.recognition) : "") + (c.possibleOwner ? " Mögliche Eigenzahlung. Mit „Kein Vertrag“ lehnst du den Vorschlag ab." : "") + '</p></div><h3 class="contractSection">Buchungen (<span class="contractCount"></span>)</h3><div class="contractPayments"></div><details class="contractAdd"><summary>' + icon("plus") + 'Buchung hinzufügen</summary><input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen"><div class="contractCandidates"></div></details><h3 class="contractSection">Planung</h3>' + field("Anzeigename", "title", c.name, 'required maxlength="200"') + contractCategory(plan.cat, c.rows[0]) + '<div class="contractGrid"><label>Intervall' + pick("interval", periods, c.interval) + "</label>" + field(
-      "Tag im Monat",
-      "dom",
-      plan.dom || "",
-      'type="number" min="1" max="31" placeholder="automatisch"'
-    ) + "</div>" + field(
-      "Planbetrag in €",
-      "planned",
-      plan.amount ? (plan.amount / 100).toFixed(2).replace(".", ",") : "",
-      'inputmode="decimal" placeholder="automatisch · ' + fmt(Math.abs(c.amount)) + '"'
-    ) + endField(plan) + btn("rejectPlan", "Kein Vertrag", "danger"),
-    (f) => {
-      const amount = f.planned ? Math.abs(cents(f.planned)) : 0;
-      if (f.planned && !amount)
-        throw Error("Bitte einen Betrag größer als null angeben oder das Feld leeren.");
-      if (!f.title.trim()) throw Error("Bitte einen Anzeigenamen angeben.");
-      if (!payments2.count())
-        throw Error(
-          "Ein Vertrag braucht mindestens eine Buchung. Mit „Kein Vertrag“ lehnst du ihn ab."
-        );
-      payments2.apply();
-      app.data.plans[c.id] = {
-        amount,
-        end: f.end,
-        dom: +f.dom,
-        title: f.title.trim(),
-        cat: f.planCat
-      };
-      app.data.cycles[c.id] = +f.interval;
-      save("Vertrag gespeichert");
-    },
-    c.manual ? "Speichern" : "Speichern und Vertrag bestätigen"
-  );
-  const payments2 = paymentEditor(c, pending);
-  $('[data-act="rejectPlan"]').onclick = () => rejectContract(c);
 }
 
 // web/ui/chart.mjs
@@ -8697,11 +9084,11 @@ function sparkline(dataSet, past, points) {
   const [min, max] = [Math.min(...values), Math.max(...values)];
   const x = (i) => 100 * i / (data.length - 1);
   const y = (i) => max === min ? 50 : 92 - 84 * (values[i] - min) / (max - min);
-  const line = (from2, to, color, dash = "") => '<path d="M' + Array.from(
+  const line2 = (from2, to, color, dash = "") => '<path d="M' + Array.from(
     { length: to - from2 + 1 },
     (_, i) => [x(from2 + i), y(from2 + i)].map((v) => v.toFixed(1)).join(" ")
   ).join(" L") + '" stroke="var(' + color + ')" vector-effect="non-scaling-stroke"' + dash + "/>";
-  return '<span class="sparkline" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-width="2">' + line(past, data.length - 1, "--forecast", ' stroke-dasharray="5 4"') + line(0, past, "--history") + '</svg><i style="left:' + x(past) + "%;top:" + y(past) + '%"></i></span>';
+  return '<span class="sparkline" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-width="2">' + line2(past, data.length - 1, "--forecast", ' stroke-dasharray="5 4"') + line2(0, past, "--history") + '</svg><i style="left:' + x(past) + "%;top:" + y(past) + '%"></i></span>';
 }
 function chart(n, dataSet, points) {
   const past = Math.round(n / 2);
@@ -8731,7 +9118,7 @@ function chart(n, dataSet, points) {
     { length: 5 },
     (_, i) => '<small style="top:' + (14 + 44 * i) / 2.05 + '%">' + (app.hidden ? "•••" : ((top - i * step) / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " €") + '</small><i style="top:' + (14 + 44 * i) / 2.05 + '%"></i>'
   ).join("");
-  const line = (d, attr = "") => '<path d="' + d + '" stroke="var(' + (attr ? "--forecast" : "--history") + ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
+  const line2 = (d, attr = "") => '<path d="' + d + '" stroke="var(' + (attr ? "--forecast" : "--history") + ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
   const times = Array.from({ length: 6 }, (_, i) => Math.round(i * end / 5)).filter(
     (i) => !past || Math.abs(i - past) > end * 0.09
   );
@@ -8748,7 +9135,7 @@ function chart(n, dataSet, points) {
     return (p.events?.some((e) => e.amount < 0) ? dot3("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot3(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot3("bottom", "Tiefster Stand") : "");
   }).join("");
   window.graph = data;
-  return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line(path(0, past)) + line(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
+  return '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line2(path(0, past)) + line2(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
 }
 function dayItems(p) {
   return [...p.events, ...p.estimates].map(
@@ -8856,7 +9243,7 @@ function overview() {
   const groups = Object.entries(byKind).map(([id, title]) => {
     const list = app.data.accounts.filter((a) => kindKey(a) === id);
     if (!list.length) return "";
-    const line = (key2, name, balance, symbol, item) => btn(
+    const line2 = (key2, name, balance, symbol, item) => btn(
       "ledger-" + key2,
       withCircle(
         item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>",
@@ -8864,12 +9251,12 @@ function overview() {
       ) + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
       "row"
     );
-    return '<details class="accounts"' + foldState(id) + "><summary>" + title + countCircle(id, fresh) + icon("down") + "</summary><section>" + (list.length > 1 ? line(
+    return '<details class="accounts"' + foldState(id) + "><summary>" + title + countCircle(id, fresh) + icon("down") + "</summary><section>" + (list.length > 1 ? line2(
       id,
       id === "@saving" ? "Alle Sparkonten" : "Alle täglichen Konten",
       list.reduce((v, a) => v + a.balance, 0),
       "list"
-    ) : "") + list.map((a) => line(a.id, a.name, a.balance, "accounts", a)).join("") + "</section></details>";
+    ) : "") + list.map((a) => line2(a.id, a.name, a.balance, "accounts", a)).join("") + "</section></details>";
   }).join("");
   return dataState() + bankAlert() + missingBalance() + summary() + '<div class="homeGrid"><div>' + groups + (kinds2.size > 1 ? '<section class="totals">' + btn(
     "goto-transactions",
@@ -8898,10 +9285,10 @@ var restTitle = (p) => p.now ? "Frei verfügbar" : "Übrig";
 function periodCard() {
   const b = base();
   const p = periodStatement(b, app.monthOffset);
-  const line = (label, amount, style = "") => '<span class="' + style + '">' + label + "<b>" + fmt(amount) + "</b></span>";
+  const line2 = (label, amount, style = "") => '<span class="' + style + '">' + label + "<b>" + fmt(amount) + "</b></span>";
   return '<section class="periodCard">' + periodStepper(b) + btn(
     "goto-statistics",
-    line("Einnahmen", p.income) + line("Ausgaben", 0 - p.spent) + (p.saved ? line("Gespart", 0 - p.saved) : "") + line(restTitle(p), p.left, "rest" + (p.left < 0 && !app.hidden ? " negative" : "")),
+    line2("Einnahmen", p.income) + line2("Ausgaben", 0 - p.spent) + (p.saved ? line2("Gespart", 0 - p.saved) : "") + line2(restTitle(p), p.left, "rest" + (p.left < 0 && !app.hidden ? " negative" : "")),
     "sumLines"
   ) + '<div class="flex"><p class="hint">' + (!b.known(app.monthOffset) ? incomplete(b) : p.expected ? "Mit allen bis " + date(p.end) + " erwarteten Zahlungen" : "") + "</p>" + btn("goto-statistics", "Im Detail " + icon("right"), "link") + "</div></section>";
 }
@@ -9024,12 +9411,12 @@ function forecastPage() {
     ["prevWeek", "Vorherige Woche", !start],
     ["nextWeek", "Nächste Woche", start + 7 >= app.horizon]
   );
-  return '<section><div class="pickPair">' + pick("scope", { "": "Alle Konten", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.events.find((e) => e.salary).date) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div>" + fold("forecast", "Wie wird gerechnet?", explanation) + '</section><section class="folds">' + fold("days", "Tag für Tag", controls + calendar, "Erwarteter Kontostand am Ende jedes Tages") + fold(
+  return '<section><div class="pickPair">' + pick("scope", { "": "Alle Konten", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.events.find((e) => e.salary).date) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div>" + fold2("forecast", "Wie wird gerechnet?", explanation) + '</section><section class="folds">' + fold2("days", "Tag für Tag", controls + calendar, "Erwarteter Kontostand am Ende jedes Tages") + fold2(
     "payments",
     "Erwartete Zahlungen",
     paymentRows(events) || "<p>Keine Termine.</p>",
     plural(events.length, "Zahlung", "Zahlungen") + " bis " + date(points.at(-1).date)
-  ) + (app.scope ? "" : fold(
+  ) + (app.scope ? "" : fold2(
     "accuracy",
     "Wie gut passt die Prognose?",
     accuracyPanel(),
@@ -9081,7 +9468,7 @@ function suggestion({ r, p }, i) {
 function transferPanel() {
   const { possible } = app.data;
   if (!possible.length) return "";
-  return '<section class="folds">' + fold(
+  return '<section class="folds">' + fold2(
     "transfers",
     "Mögliche Umbuchungen",
     "<p>Gleicher Betrag auf zwei deiner Konten. Bestätigst du, zählt er nicht mehr als Einnahme und Ausgabe.</p>" + possible.map(suggestion).join(""),
@@ -9395,7 +9782,13 @@ function bankData(r) {
   if (!note && !r.mcc) return "";
   return '<dl class="txBox txRaw">' + (note ? "<dt>Verwendungszweck im Original</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl>";
 }
-var fold2 = (symbol, title, content) => '<details class="txMore"><summary>' + icon(symbol) + title + icon("down") + "</summary>" + content + "</details>";
+var fold = (symbol, title, content) => '<details class="txMore"><summary>' + icon(symbol) + title + icon("down") + "</summary>" + content + "</details>";
+function offerSaving(used) {
+  const button = dialog.querySelector("form > .primary");
+  if (!button.hidden) return;
+  button.hidden = false;
+  used?.closest(".txRow, .txToggle, .contractPayment")?.scrollIntoView({ block: "nearest" });
+}
 function categoryProposal(r) {
   const info = categoryInfo(r, app.data);
   const proposal = info.suggestion || info.cat;
@@ -9444,10 +9837,10 @@ function pairRow(p) {
     '<span>Auch für die Gegenbuchung<small aria-live="polite"></small></span>'
   ) + "</div>";
 }
+var letters = (name) => name.toLowerCase().replace(/[^\p{L}\d]/gu, "");
 function contractSummary(r, c) {
   if (!c)
     return "<i>Keiner</i>" + (isTopUp(r) && r.contractId !== "none" ? "<small>Guthabenaufladung</small>" : "");
-  const letters = (name) => name.toLowerCase().replace(/[^\p{L}\d]/gu, "");
   const named = !letters(shopTitle(r)).includes(letters(shopTitle(c)));
   const rhythm = periods[c.interval];
   const details = [
@@ -9460,7 +9853,7 @@ function contractSummary(r, c) {
 function contractRow(r, c, k) {
   return '<details class="txContractBox"><summary class="txRow"><span>Vertrag</span><span>' + contractSummary(r, c) + "</span>" + icon("down") + '</summary><div class="txContractFields"><label class="txRow"><span>Zuordnung</span>' + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + "</div></details>";
 }
-var moreOptions = (r) => fold2(
+var moreOptions = (r) => fold(
   "settings",
   "Weitere Optionen",
   '<div class="txBox">' + toggle("transfer", r.transfer, "Umbuchung") + "</div>" + bankData(r)
@@ -9513,15 +9906,13 @@ function saveBooking(i, r, k, f) {
 }
 function wireBookingDialog(r, p, { proposal, confirm: confirm2 }) {
   const form = dialog.querySelector("form");
-  const saveButton = form.querySelector(":scope > .primary");
   const memo = $("textarea[name=memo]");
   const cat = $("#cat");
   const others = $("input[name=remember]");
   const transfer = $("input[name=transfer]");
   const both = $("input[name=pairTransfer]");
-  const offerSave = () => saveButton.hidden = false;
-  saveButton.hidden = true;
-  form.oninput = form.onchange = memo.onclick = offerSave;
+  form.querySelector(":scope > .primary").hidden = true;
+  form.oninput = form.onchange = memo.onclick = (e) => offerSaving(e.target);
   const update = () => {
     const off = !transfer.checked;
     const changed = cat.value !== (r.cat || "") || off === !!r.transfer;
@@ -9575,7 +9966,7 @@ function wireBookingDialog(r, p, { proposal, confirm: confirm2 }) {
       addMemo.remove();
       memo.hidden = false;
       memo.focus();
-      offerSave();
+      offerSaving(memo);
     };
   const link = $("[data-act=merchantHistory]");
   if (link)
@@ -9641,7 +10032,7 @@ function pendingDialog(index2) {
     bookingHeader(r) + '<dl class="txBox txFacts">' + fact(
       "Kategorie",
       '<i class="catdot" style="background:' + paint(cat) + '"></i>' + esc(labelText(cat))
-    ) + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>" + (more && fold2("list", "Bankdaten", more))
+    ) + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>" + (more && fold("list", "Bankdaten", more))
   );
 }
 function paymentRows(items, showDate = true) {
@@ -9713,18 +10104,18 @@ function spendingPage() {
   const known = periods2 > 1;
   const spent = groups.filter((g) => g.amount);
   const most = Math.max(1, ...spent.map((g) => Math.max(g.amount, known ? g.pace : 0)));
-  const line = (g) => btn(
+  const line2 = (g) => btn(
     "compareCategory-" + groups.indexOf(g),
     '<span class="flex"><span>' + dot2(g.name) + esc(labelText(g.name)) + "</span><b>" + fmt(g.amount) + "</b></span>" + usualBar(g.name, g.amount / most, known && g.pace / most) + (known ? "<small>" + (g.pace ? "Sonst " + euros(g.pace) : "Sonst meist nichts") + (notable(g) ? " · " + difference(g) : "") + "</small>" : ""),
     "figureRow"
   );
   const others = groups.filter((g) => !g.amount);
-  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">Darin ' + euros(total.due) + " für Verträge, die noch abgebucht werden</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>sonst' + (app.monthOffset ? "" : " bis zum selben Tag") + "</p>" : "") + (spent.map(line).join("") || "<p>Keine Ausgaben im Zeitraum.</p>") + (known && others.length ? fold(
+  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">Darin ' + euros(total.due) + " für Verträge, die noch abgebucht werden</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>sonst' + (app.monthOffset ? "" : " bis zum selben Tag") + "</p>" : "") + (spent.map(line2).join("") || "<p>Keine Ausgaben im Zeitraum.</p>") + (known && others.length ? fold2(
     "unused",
     "Diesmal ohne Ausgaben",
-    others.map(line).join(""),
+    others.map(line2).join(""),
     others.map((g) => esc(g.name)).join(", ")
-  ) : "") + fold(
+  ) : "") + fold2(
     "comparison",
     "Wie wird verglichen?",
     (known ? "<p>„Sonst“ ist der mittlere Wert aus " + periods2 + " Zeiträumen davor. Ein einzelner großer Einkauf verschiebt ihn nicht. Im laufenden Zeitraum zählt nur, was sonst bis zum selben Tag ausgegeben war. Verträge werden mit ihrem letzten Preis verglichen.</p>" + (uneven ? unevenNote : "") : "<p>Für einen Vergleich braucht Piepen mindestens zwei vollständige Zeiträume davor.</p>") + "<p>Verträge zählen schon vor der Abbuchung. Umbuchungen und Sparen gehören nicht zu den Ausgaben.</p>"
@@ -9768,7 +10159,7 @@ function categoryDialog(index2) {
   );
 }
 function budgetsPage() {
-  const line = (b) => {
+  const line2 = (b) => {
     const left = b.limit - b.spent;
     const state = left < 0 ? "over" : b.until ? "tight" : "";
     return btn(
@@ -9778,7 +10169,7 @@ function budgetsPage() {
     );
   };
   const list = budgetStatus(base());
-  return "<section>" + (list.map(line).join("") || "<p>Ein Budget ist eine Obergrenze für eine Kategorie. Piepen zeigt, wie viel davon noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>") + btn("newBudget", icon("plus") + "Budget festlegen", list.length ? "link" : "primary") + (list.length ? fold(
+  return "<section>" + (list.map(line2).join("") || "<p>Ein Budget ist eine Obergrenze für eine Kategorie. Piepen zeigt, wie viel davon noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>") + btn("newBudget", icon("plus") + "Budget festlegen", list.length ? "link" : "primary") + (list.length ? fold2(
     "budgets",
     "Wie wird gerechnet?",
     "<p>Unterkategorien zählen mit. Verträge, die noch abgebucht werden, sind schon abgezogen. Das Tempo schätzt Piepen ab dem fünften Tag aus deinen übrigen Ausgaben.</p>"
@@ -9834,12 +10225,12 @@ function reservePage() {
   if (!target)
     return "<section><p>Der Notgroschen richtet sich nach deinem Monatseinkommen. Noch ist keines erkannt. Ordne deinem Gehaltseingang die Kategorie Gehalt zu.</p></section>";
   const text = missing ? "Es fehlen noch " + euros(missing) + "." + (monthsLeft ? " Üblicherweise kommen " + euros(monthly) + " im Monat dazu. So ist das Ziel in etwa " + plural(monthsLeft, "Monat", "Monaten") + " erreicht." : "") : "Ziel erreicht." + (saved2 > target ? " Du hast " + euros(saved2 - target) + " mehr." : "");
-  const line = (a) => '<div class="row">' + (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + "</span><b>" + fmt(a.balance || 0) + "</b></div>";
-  return '<section><div class="bigValue"><strong>' + euros(saved2) + "</strong><span>von " + euros(target) + "</span></div>" + gauge(fund.share, missing ? "" : "full") + "<p>" + text + "</p>" + fold(
+  const line2 = (a) => '<div class="row">' + (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + "</span><b>" + fmt(a.balance || 0) + "</b></div>";
+  return '<section><div class="bigValue"><strong>' + euros(saved2) + "</strong><span>von " + euros(target) + "</span></div>" + gauge(fund.share, missing ? "" : "full") + "<p>" + text + "</p>" + fold2(
     "reserve",
     "Wie wird das Ziel berechnet?",
     "<p>" + reserveMonths + " × " + fmt(income) + " übliches Monatseinkommen sind " + fmt(income * reserveMonths) + ", aufgerundet auf " + euros(target) + ". Einmalige Einnahmen wie ein Bonus zählen nicht mit.</p>"
-  ) + '</section><section><div class="flex"><h2>' + (fund.selected ? "Gewählte Konten" : "Alle Konten zählen mit") + "</h2>" + btn("reserve", "Ändern", "link") + "</div>" + fund.accounts.map(line).join("") + (fund.selected ? "" : '<p class="hint">Auch das Geld für den laufenden Monat ist darin enthalten. Liegt dein Notgroschen auf einem eigenen Konto, wähle nur dieses aus.</p>') + "</section>";
+  ) + '</section><section><div class="flex"><h2>' + (fund.selected ? "Gewählte Konten" : "Alle Konten zählen mit") + "</h2>" + btn("reserve", "Ändern", "link") + "</div>" + fund.accounts.map(line2).join("") + (fund.selected ? "" : '<p class="hint">Auch das Geld für den laufenden Monat ist darin enthalten. Liegt dein Notgroschen auf einem eigenen Konto, wähle nur dieses aus.</p>') + "</section>";
 }
 function reserveForm() {
   const used = new Set(emergencyFund(base()).accounts.map((a) => a.id));
@@ -9867,7 +10258,7 @@ function savingsPage() {
       detail: periodTitle(p.start) + ": " + percent(p.rate) + " · " + fmt(p.kept) + " von " + fmt(p.income)
     })),
     (v) => Math.round(v) + " %"
-  ) + fold(
+  ) + fold2(
     "savings",
     "Wie wird gerechnet?",
     "<p>Die Quote ist der Teil der Einnahmen, den du nicht ausgegeben hast. Sparpläne und Überweisungen auf eigene Konten gelten als gespart.</p><p>Oben steht der mittlere Wert aus " + plural(periods2.length, "Zeitraum", "Zeiträumen") + ". Ein einzelner großer Einkauf oder ein Bonus verschiebt ihn nicht.</p>" + (uneven ? unevenNote : "")
@@ -9903,7 +10294,7 @@ function unusualPage() {
   const nothing = !u.doubled.length && !u.high.length;
   return (nothing ? "<section><h2>Nichts Auffälliges</h2><p>Seit dem " + date(u.from, { day: "numeric", month: "long" }) + " gab es weder mögliche Doppelabbuchungen noch ungewöhnlich hohe Beträge.</p></section>" : "") + (u.doubled.length ? "<section><h2>Möglicherweise doppelt</h2><p>Gleicher Betrag beim selben Empfänger innerhalb von drei Tagen</p>" + u.doubled.map((pair) => '<div class="pairList">' + rows(pair) + "</div>").join("") + "</section>" : "") + (u.high.length ? "<section><h2>Ungewöhnlich hoch</h2>" + u.high.map(
     (h) => rows([h.r]) + '<p class="hint">Sonst etwa ' + euros(h.typical) + (h.partner ? " bei diesem Händler" : " in dieser Kategorie") + "</p>"
-  ).join("") + "</section>" : "") + (u.fresh.length ? '<section class="folds">' + fold(
+  ).join("") + "</section>" : "") + (u.fresh.length ? '<section class="folds">' + fold2(
     "fresh",
     "Neue Händler",
     u.fresh.map(fresh).join(""),
@@ -9922,7 +10313,7 @@ function yearPage() {
   };
   const fact2 = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
   const find = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
-  const line = (part) => (g) => listButton(
+  const line2 = (part) => (g) => listButton(
     part === "categories" ? g.name : shopTitle(g.entries[0].r),
     String(year2),
     find(part, g.name),
@@ -9930,7 +10321,7 @@ function yearPage() {
     "row compareRow"
   );
   const nothing = "<p>Keine Ausgaben in diesem Jahr.</p>";
-  const categories = y.categories.map(line("categories"));
+  const categories = y.categories.map(line2("categories"));
   const months = y.months.filter((m) => !y.from || m.end >= y.from);
   return "<section>" + stepper(
     year2,
@@ -9944,12 +10335,12 @@ function yearPage() {
     })),
     euros,
     months.indexOf(y.priciest)
-  ) : "") + "</section><section><h2>Kategorien</h2>" + (categories.slice(0, 5).join("") || nothing) + (categories.length > 5 ? fold(
+  ) : "") + "</section><section><h2>Kategorien</h2>" + (categories.slice(0, 5).join("") || nothing) + (categories.length > 5 ? fold2(
     "yearCategories",
     "Weitere Kategorien",
     categories.slice(5).join(""),
     String(categories.length - 5)
-  ) : "") + "</section>" + (y.largest.length ? "<section><h2>Größte Ausgaben</h2><p>Ohne Verträge</p>" + rows(y.largest) + "</section><section><h2>Hier hast du am meisten gelassen</h2><p>Ohne Verträge</p>" + y.merchants.map(line("merchants")).join("") + "</section>" : "");
+  ) : "") + "</section>" + (y.largest.length ? "<section><h2>Größte Ausgaben</h2><p>Ohne Verträge</p>" + rows(y.largest) + "</section><section><h2>Hier hast du am meisten gelassen</h2><p>Ohne Verträge</p>" + y.merchants.map(line2("merchants")).join("") + "</section>" : "");
 }
 function showYear(year2) {
   app.year = +year2;
@@ -10324,8 +10715,8 @@ function shopBadge(name, brand) {
     const bg = 0.299 * r + 0.587 * g + 0.114 * b > 170 ? "#172e30" : "#fff";
     return '<span class="logo shopLogo" aria-hidden="true" style="background:' + bg + '"><svg viewBox="0 0 24 24" fill="#' + hex + '"><path d="' + path + '"/></svg></span>';
   }
-  const letters = name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
-  return '<span class="logo initials" aria-hidden="true">' + esc(letters || "?") + "</span>";
+  const letters2 = name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+  return '<span class="logo initials" aria-hidden="true">' + esc(letters2 || "?") + "</span>";
 }
 function shopTitle(r) {
   if (!r.transfer && r.amount < 0 && !app.data.plans?.[r.id]?.title) {
@@ -10524,7 +10915,7 @@ var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="
 var usualBar = (name, share, usual) => '<span class="usualBar"><i style="width:' + width(share) + "%;background:" + paint(name) + '"></i>' + (usual && !app.hidden ? '<b style="left:' + width(usual) + '%"></b>' : "") + "</span>";
 var splitBar = (parts) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
 var foldState = (id) => ' data-fold="' + esc(id) + '"' + (app.folds.has(id) ? " open" : "");
-var fold = (id, title, content, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
+var fold2 = (id, title, content, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
 function rememberFold({ target }) {
   if (!target.dataset?.fold) return;
   if (target.open) app.folds.add(target.dataset.fold);
@@ -10667,18 +11058,18 @@ function lastUpdate(banks2) {
   return Number.isFinite(time) ? clock(time) : "";
 }
 function dataState() {
-  const line = (symbol, content, state2 = "") => btn(
+  const line2 = (symbol, content, state2 = "") => btn(
     "showBanks",
     icon(symbol) + "<span>" + content + "</span>" + icon("right"),
     "dataState " + state2
   );
-  if (app.progress) return line("sync", progressLabel("span") + progressBar(), "running");
+  if (app.progress) return line2("sync", progressLabel("span") + progressBar(), "running");
   const banks2 = activeStates();
   if (!banks2.length) return "";
   const time = lastUpdate(banks2);
   const state = time ? currentBanks(banks2) + " · Stand " + time : "Noch keine Bankdaten";
-  if (banks2.every(isCurrent)) return line("check", state);
-  return line("alert", state + missingBanks(banks2), "behind");
+  if (banks2.every(isCurrent)) return line2("check", state);
+  return line2("alert", state + missingBanks(banks2), "behind");
 }
 function missingBanks(banks2) {
   const missing = banks2.filter((s) => !isCurrent(s) && !needsAttention(s));
@@ -10860,7 +11251,7 @@ function bankSection() {
   const open = ["bad", "warn"].flatMap((tone) => states.filter((s) => s.tone === tone));
   const others = states.filter((s) => !s.tone);
   const rows2 = others.map(bankRow).join("");
-  return '<section class="bankList"><div class="flex"><h2>Bankverbindungen</h2>' + (app.bankReady ? btn("connect", icon("plus") + "Bank verbinden", "link") : "") + "</div>" + (app.bankReady ? bankOverview() : "<p>Enable Banking ist nicht eingerichtet.</p>") + retryAction() + open.map(bankRow).join("") + (others.length < 3 ? rows2 : fold(
+  return '<section class="bankList"><div class="flex"><h2>Bankverbindungen</h2>' + (app.bankReady ? btn("connect", icon("plus") + "Bank verbinden", "link") : "") + "</div>" + (app.bankReady ? bankOverview() : "<p>Enable Banking ist nicht eingerichtet.</p>") + retryAction() + open.map(bankRow).join("") + (others.length < 3 ? rows2 : fold2(
     "banks",
     open.length ? others.length + " weitere Banken" : "Alle Banken anzeigen",
     rows2,
@@ -11241,7 +11632,7 @@ function settings() {
     icon(symbol) + "<span>" + title + "</span>" + (value ? '<b class="prefValue">' + value + "</b>" : "") + icon("right"),
     "prefRow"
   );
-  const choice = (id, symbol, title, items, value) => '<label class="prefRow prefPick">' + icon(symbol) + "<span>" + title + "</span>" + pick(id, items, value) + "</label>";
+  const choice2 = (id, symbol, title, items, value) => '<label class="prefRow prefPick">' + icon(symbol) + "<span>" + title + "</span>" + pick(id, items, value) + "</label>";
   const group = (title, content) => '<div class="prefGroup"><h3>' + title + "</h3><div>" + content + "</div></div>";
   const open = app.data.rows.filter((r) => needsReview(r, app.data)).length;
   const learning = app.data.mlEnabled === false ? "Aus" : open ? open + " zu prüfen" : "An";
@@ -11250,20 +11641,20 @@ function settings() {
     "Einstellungen",
     '<div class="prefs">' + group(
       "Anzeige",
-      choice(
+      choice2(
         "theme",
         "moon",
         "Farbschema",
         { auto: "Wie das Gerät", light: "Hell", dark: "Dunkel" },
         app.theme
-      ) + choice(
+      ) + choice2(
         "availableUntil",
         "calendar",
         "Verfügbar",
         { salary: "Bis zum Gehalt", month: "Bis Monatsende" },
         app.data.availableUntil || "salary"
       ) + // Zero-amount messages such as an account statement notice.
-      choice(
+      choice2(
         "bankNotices",
         "list",
         "Bankhinweise",
@@ -11601,11 +11992,7 @@ var actions = {
     clearFilters();
     render();
   },
-  clearEnd(button) {
-    dialog.querySelector("[name=end]").value = "";
-    button.hidden = true;
-  },
-  newPlan: () => manualForm(),
+  newPlan: () => newContract(),
   newBudget: () => budgetForm(),
   reserve: () => reserveForm(),
   column: selectColumn,

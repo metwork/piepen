@@ -537,6 +537,14 @@ export function recognitionInfo(c) {
   return { level: recent.length >= 3 && regular && similar ? 'Hoch' : 'Mittel', reason }
 }
 
+// The partner as contracts name them without a title of the user.
+export function contractName(last, plan, s) {
+  const partner = partnerName(last, s)
+  return (
+    plan.source?.name ||
+    (['Kontoführung', 'Apple Services'].includes(partner) ? partner : last.name)
+  )
+}
 function salaryEstimate(rows) {
   const values = rows.slice(0, 12).map((r) => r.amount)
   // Up to two higher deposits may include bonuses. Never skip a lower paycheck.
@@ -589,7 +597,7 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
   if (!stable && variable && !plausibleChange) {
     if (known)
       review(
-        'Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Planbetrag.',
+        'Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Betrag.',
         interval,
       )
     return null
@@ -606,9 +614,7 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
     variable,
     moved: pattern.moved,
     skipped,
-    recognition: known
-      ? 'Bekannter Abo-Anbieter · ' + (variable ? 'wechselnde Beträge' : 'regelmäßige Zahlungen')
-      : '',
+    recognition: known ? 'Bekannter Abo-Anbieter' : '',
   }
 }
 // Works out the next due date: the day of month, a usual shift around weekends and the first
@@ -665,12 +671,7 @@ function describeContract(s, id, rows, plan, rhythm, timing, history) {
         : last.amount
   return {
     ...last,
-    name:
-      plan.title ||
-      plan.source?.name ||
-      (['Kontoführung', 'Apple Services'].includes(partnerName(last, s))
-        ? partnerName(last, s)
-        : last.name),
+    name: plan.title || contractName(last, plan, s),
     cat,
     direction: timing.direction,
     reason: plan.amount

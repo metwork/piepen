@@ -124,6 +124,8 @@ export const app = {
   newOnly: false,
   scope: '',
   suggestions: [],
+  // Contracts whose last debit did not arrive.
+  missing: [],
   categoryList: [],
   contractOrder: 'interval',
   contractFilter: 'all',

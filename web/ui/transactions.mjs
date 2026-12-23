@@ -218,8 +218,8 @@ function categoryHint(r) {
   return 'Erkannt an „' + esc(info.match) + '“' + term
 }
 
-const longDate = (d) => date(d, { day: 'numeric', month: 'short', year: 'numeric' })
-const signedAmount = (r) => (app.hidden ? fmt(0) : signed(r.amount))
+export const longDate = (d) => date(d, { day: 'numeric', month: 'short', year: 'numeric' })
+export const signedAmount = (r) => (app.hidden ? fmt(0) : signed(r.amount))
 // One line of the booking dialog: what it is on the left, the value on the right.
 const fact = (label, value) =>
   '<div class="txRow"><dt>' + label + '</dt><dd>' + value + '</dd></div>'
@@ -415,7 +415,7 @@ function bankData(r) {
     '</dl>'
   )
 }
-const fold = (symbol, title, content) =>
+export const fold = (symbol, title, content) =>
   '<details class="txMore"><summary>' +
   icon(symbol) +
   title +
@@ -423,6 +423,14 @@ const fold = (symbol, title, content) =>
   '</summary>' +
   content +
   '</details>'
+// Saving is offered with the first change. The button takes the lower edge of the window, so the
+// line in use moves above it.
+export function offerSaving(used) {
+  const button = dialog.querySelector('form > .primary')
+  if (!button.hidden) return
+  button.hidden = false
+  used?.closest('.txRow, .txToggle, .contractPayment')?.scrollIntoView({ block: 'nearest' })
+}
 // The category to show and whether to offer confirming the automatic choice.
 function categoryProposal(r) {
   const info = categoryInfo(r, app.data)
@@ -519,6 +527,8 @@ function pairRow(p) {
     '</div>'
   )
 }
+// Names are compared without spaces, signs and capitals.
+export const letters = (name) => name.toLowerCase().replace(/[^\p{L}\d]/gu, '')
 // Name and amount of the contract only stand here when the header does not say them already.
 function contractSummary(r, c) {
   if (!c)
@@ -526,7 +536,6 @@ function contractSummary(r, c) {
       '<i>Keiner</i>' +
       (isTopUp(r) && r.contractId !== 'none' ? '<small>Guthabenaufladung</small>' : '')
     )
-  const letters = (name) => name.toLowerCase().replace(/[^\p{L}\d]/gu, '')
   const named = !letters(shopTitle(r)).includes(letters(shopTitle(c)))
   const rhythm = periods[c.interval]
   const details = [
@@ -635,17 +644,14 @@ function saveBooking(i, r, k, f) {
 // Keeps all lines in step with the choices while the dialog is open.
 function wireBookingDialog(r, p, { proposal, confirm }) {
   const form = dialog.querySelector('form')
-  const saveButton = form.querySelector(':scope > .primary')
   const memo = $('textarea[name=memo]')
   const cat = $('#cat')
   const others = $('input[name=remember]')
   const transfer = $('input[name=transfer]')
   const both = $('input[name=pairTransfer]')
-  // Saving is offered with the first change. A click into the note counts as one, so the
-  // window does not jump while somebody types.
-  const offerSave = () => (saveButton.hidden = false)
-  saveButton.hidden = true
-  form.oninput = form.onchange = memo.onclick = offerSave
+  form.querySelector(':scope > .primary').hidden = true
+  // A click into the note counts as a change, so the window does not jump while somebody types.
+  form.oninput = form.onchange = memo.onclick = (e) => offerSaving(e.target)
   // The category line always shows what saving leads to.
   const update = () => {
     const off = !transfer.checked
@@ -710,7 +716,7 @@ function wireBookingDialog(r, p, { proposal, confirm }) {
       addMemo.remove()
       memo.hidden = false
       memo.focus()
-      offerSave()
+      offerSaving(memo)
     }
   const link = $('[data-act=merchantHistory]')
   if (link)

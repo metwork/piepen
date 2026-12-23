@@ -3,14 +3,8 @@ import { accountForm, ownerSettings, sortAccounts } from './accounts.mjs'
 import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { pickCategory } from './category-picker.mjs'
 import { labelForm, manage, manageShops, shopForm } from './categories.mjs'
-import {
-  manualForm,
-  planForm,
-  compareDialog,
-  missedDialog,
-  rejectMissing,
-  rejectSuggestion,
-} from './contracts.mjs'
+import { newContract, planForm } from './contract-dialog.mjs'
+import { compareDialog, missedDialog, rejectMissing, rejectSuggestion } from './contracts.mjs'
 import { $, dialog, modal, notice } from './dom.mjs'
 import { selectColumn } from './figures.mjs'
 import { budgetForm, categoryDialog, openList, reserveForm, showYear } from './insights.mjs'
@@ -193,11 +187,7 @@ const actions = {
     clearFilters()
     render()
   },
-  clearEnd(button) {
-    dialog.querySelector('[name=end]').value = ''
-    button.hidden = true
-  },
-  newPlan: () => manualForm(),
+  newPlan: () => newContract(),
   newBudget: () => budgetForm(),
   reserve: () => reserveForm(),
   column: selectColumn,

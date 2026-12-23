@@ -34,6 +34,7 @@ export {
   prepare,
   applyBank,
   bookingKey,
+  rowKey,
   projected,
   counterpart,
   otherSide,

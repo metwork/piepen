@@ -363,7 +363,8 @@
   .monthTrail {
     grid-template-columns: repeat(3, 1fr);
   }
-  .txMemo textarea {
+  .txMemo textarea,
+  .txPlain .txRow :is(select, input) {
     font-size: 16px;
   }
   dialog:has(.txSummary) {
