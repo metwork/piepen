@@ -5,8 +5,10 @@
 Create `.env` before starting Compose. If Node.js is unavailable on the host, initialize a new installation with Docker from the project directory.
 
 ```sh
-docker run --rm -v "${PWD}:/app" -w /app node:24-bookworm-slim node scripts/init.mjs
+docker run --rm --user "$(id -u):$(id -g)" -v "${PWD}:/app" -w /app node:24-bookworm-slim node scripts/init.mjs
 ```
+
+In PowerShell, leave out `--user "$(id -u):$(id -g)"`. On Linux it makes sure that `.env` belongs to you and not to root.
 
 Stop any local server using port 5173. Start Piepen and check its status.
 
@@ -42,6 +44,13 @@ Use an HTTPS origin reachable from your phone. On an iPhone, `localhost` points 
 5. In settings, open notifications, turn them on and send a test notification. See [WebKit's guide to Web Push for Home Screen apps on iOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
 The service worker caches static assets only. Sign-in and access to server data require a connection.
+
+## Sign-in and lost access
+
+Every new sign-in needs your password (at least 16 characters with letters, digits and special characters) and a six-digit code from your authenticator app (TOTP). The password is stored as a salted scrypt hash, and each code works once. Own devices stay signed in for 30 days; untick the box on a shared computer and the sign-in ends after 12 hours. Sign-ins survive server restarts. After five wrong attempts, each further attempt waits twice as long, up to 15 minutes.
+
+- **Lost device.** Sign it out in the device list under **Einstellungen → Anmeldung & Geräte**. A new phone gets the app there too, after confirming the password.
+- **Forgotten password or lost authenticator app.** Run the reset on the server. It removes the password, the app and every sign-in, and prints a new setup link. With Docker: `docker compose exec piepen node scripts/reset-access.mjs`. Natively: `node scripts/reset-access.mjs` in the Piepen folder. The server can keep running.
 
 ## Enable Banking
 

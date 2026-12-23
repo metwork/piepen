@@ -1,18 +1,80 @@
+<div align="center">
+
+<img src="docs/images/logo.png" width="128" alt="Piepen logo: a small bird with a coin in its beak">
+
 # Piepen
 
-Piepen is a self-hosted personal finance app for one person using multiple devices. It tracks euro accounts, categorizes transactions, detects recurring payments and forecasts how much income remains. The interface is in German.
+**Your accounts, contracts and forecasts in one place. On your own server.**
 
-- **Bank sync** with read-only access through Enable Banking
-- **Contracts and forecasts** for the next 30 to 90 days
-- **Local category learning** without external AI services
-- **Password and two-factor sign-in**, device sync and push notifications
-- **Encrypted storage and backups** using AES-256-GCM
+[Try it](#try-it) · [Quick start](#quick-start) · [Using Piepen](docs/usage.md) · [Setup and operation](docs/setup.md)
 
-Open `Piepen.html` for a demo with fictional data. It stores its own data unencrypted in the browser and has no bank access or sync.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
+  <img src="docs/images/overview-light.png" width="880" alt="The overview with the amount left until the next salary, the balance of each account and the latest transactions">
+</picture>
+
+</div>
+
+Piepen is a personal finance app for one person on all of their devices. It fetches the transactions of your euro accounts, sorts them into categories, finds your contracts and shows how much of your income is left. The interface is in German. So is the name: _piepen_ means to chirp, and _Piepen_ is slang for money.
+
+## What it does
+
+- **Knows what is left.** See how much you can still spend until the end of the month or the next salary. Contracts that are still due are already taken off.
+- **Fetches transactions on its own.** Piepen reads your bank accounts through [Enable Banking](https://enablebanking.com/), every eight hours and when you open the app.
+- **Finds contracts.** It recognizes recurring payments, shows when the next one is due and points out price increases.
+- **Looks ahead.** The forecast shows your balance for the next 30, 60 or 90 days and its lowest point.
+- **Explains your spending.** Compare categories with your usual amounts, set budgets, and check your emergency fund, savings rate, fixed costs and the year in review.
+- **Sorts by itself.** A merchant directory and a model that learns from your corrections assign the categories, without any external AI service.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/phones-dark.png">
+  <img src="docs/images/phones-light.png" width="880" alt="Transactions, contracts, evaluations and the forecast on a phone">
+</picture>
+
+_Transactions, contracts, evaluations and forecast on the phone. All pictures show fictional data._
+
+</div>
+
+Add Piepen to the home screen of your phone and it works like any other app, with notifications about higher contract debits, unusual spending and bank consents that are about to end.
+
+## Your data
+
+- Everything is stored on your server and encrypted with AES-256-GCM, and so are the daily backups.
+- Every new sign-in takes a password and a code from an authenticator app.
+- Bank access is read-only.
+- Logos and icons ship with the app, so showing them contacts nobody.
+
+## Try it
+
+Open [`Piepen.html`](Piepen.html), choose **Download raw file** and open the file in your browser. It shows the app with fictional data and needs no server. What you enter there stays unencrypted in that browser, and there is no bank access or sync.
 
 ## Quick start
 
-You need Node.js 24.
+You need Docker with Compose.
+
+```sh
+git clone https://github.com/metwork/piepen.git
+cd piepen
+docker run --rm --user "$(id -u):$(id -g)" -v "${PWD}:/app" -w /app node:24-bookworm-slim node scripts/init.mjs
+docker compose up -d --build
+docker compose logs piepen
+```
+
+In PowerShell, leave out `--user "$(id -u):$(id -g)"`.
+
+1. Open the setup link from the log. It is valid for one hour and works once.
+2. Choose a password and add Piepen to an authenticator app such as Aegis, 2FAS or Google Authenticator.
+3. [Set up Enable Banking](docs/setup.md#enable-banking) and connect your bank.
+
+`scripts/init.mjs` writes the configuration to `.env`. Keep `FM_KEY` from that file in a safe place. **Backups cannot be restored without it.** Never commit or share `.env` or your bank key.
+
+To use Piepen on your phone, [put it behind HTTPS](docs/setup.md#https-and-iphone-installation).
+
+### Without Docker
+
+You need Node.js 24. The server prints the setup link when it starts.
 
 ```sh
 npm ci
@@ -20,24 +82,11 @@ node scripts/init.mjs
 node server.mjs
 ```
 
-1. Open the setup link the server prints at startup. It is valid for one hour and works once.
-2. Choose a password and add Piepen to an authenticator app such as Aegis, 2FAS or Google Authenticator.
-3. [Set up Enable Banking](docs/setup.md#enable-banking) and connect your bank.
-
-Keep `FM_KEY` in a safe place. **Backups cannot be restored without it.** Never commit or share `.env` or your bank key.
-
-To use Docker instead, run `docker compose up -d --build` after creating `.env`. See [setup and operation](docs/setup.md) for HTTPS, iPhone installation, updates and recovery.
-
-**Sign-in:** Every new sign-in needs your password (at least 16 characters with letters, digits and special characters) and a six-digit code from your authenticator app (TOTP). The password is stored as a salted scrypt hash, and each code works once. Own devices stay signed in for 30 days; untick the box on a shared computer and the sign-in ends after 12 hours. Sign-ins survive server restarts. After five wrong attempts, each further attempt waits twice as long, up to 15 minutes.
-
-**Lost device:** Sign it out in the device list under **Einstellungen → Anmeldung & Geräte**. A new phone gets the app there too, after confirming the password.
-
-**Forgot the password or lost the authenticator app:** Run the reset on the server. It removes password, app and every sign-in, and prints a new setup link. With Docker: `docker compose exec piepen node scripts/reset-access.mjs`. Natively: `node scripts/reset-access.mjs` in the Piepen folder. The server can keep running.
-
 ## Documentation
 
-- [Setup and operation](docs/setup.md) covers Docker, HTTPS, bank access and backups.
-- [Using Piepen](docs/usage.md) explains categories, contracts, forecasts, sync and notifications.
+- [Using Piepen](docs/usage.md) explains categories, contracts, forecasts, evaluations and notifications.
+- [Setup and operation](docs/setup.md) covers Docker, HTTPS, bank access, updates and backups.
+- [Sign-in and lost access](docs/setup.md#sign-in-and-lost-access) helps with a lost device or a forgotten password.
 
 ## Development
 
@@ -61,4 +110,4 @@ All files in `web/` and `shared/` are publicly served. The server fills in the s
 
 ## License
 
-No open-source license has been selected yet.
+No open-source license has been selected yet. Names, logos and icons of banks and merchants are trademarks of their respective owners.
