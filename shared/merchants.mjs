@@ -21,7 +21,7 @@ const directory = {
     'Uber|Uber Trip;Bolt.eu;Free Now|Freenow;nextbike;Lime Bike;Tier Mobility;Voi Technology;Sixt;Europcar;Hertz;Miles Mobility;Share Now;Cambio Carsharing',
   'Tanken & Laden':
     'Aral;Shell;Esso;TotalEnergies;JET Tankstelle;AVIA;Agip;OMV;Orlen;Westfalen Tankstelle;HEM Tankstelle;Star Tankstelle;EnBW mobility+;IONITY;Tesla Supercharger',
-  Auto: 'EasyPark;Parkster;APCOA;Contipark;ATU Auto;Carglass;TÜV Süd;TÜV Nord;DEKRA;ADAC',
+  Auto: 'EasyPark;Parkster;APCOA;Contipark;ATU Auto;Carglass;TÜV Süd;TÜV Nord;DEKRA;ADAC;ACE Auto Club Europa|Auto Club Europa;AvD Automobilclub|Automobilclub von Deutschland',
   Shopping:
     'Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Otto.de|Otto Versand;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;Galaxus;eBay;Etsy;AliExpress;Temu;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action Deutschland;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Bergfreunde;Globetrotter;Thomann;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex',
   Bekleidung:
@@ -29,9 +29,10 @@ const directory = {
   Elektronik:
     'MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Samsung Electronics',
   'Bücher & Zeitungen': 'Hugendubel;Thalia',
-  Drogerie: 'dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky',
+  Drogerie:
+    'dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky;Rituals',
+  Friseur: 'Klier;Super Cut;HairExpress;Haarwerk',
   Kinder: 'JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind',
-  Körperpflege: 'Rituals;Klier;Super Cut;HairExpress;Haarwerk',
   'Internet & Mobilfunk':
     'Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL',
   'Baumarkt & Einrichtung':
@@ -43,7 +44,7 @@ const directory = {
   Freizeit:
     'CinemaxX;CineStar;UCI Kino;Kinopolis;Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Komoot',
   Sport:
-    'McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;Strava;Freeletics;Peloton',
+    'McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;RSG Group;Kieser Training;INJOY;Holmes Place;Mrs.Sporty|MrsSporty;Bodystreet;Hansefit;ClassPass;Strava;Freeletics;Peloton',
   Reisen:
     'Booking.com;Airbnb;Expedia;Hotels.com;HRS.de;Trivago;TUI Deutschland;Lufthansa;Eurowings;Ryanair;easyJet;Condor Flugdienst;Turkish Airlines;Air France;British Airways;KLM;Emirates;Wizz Air;Motel One;Premier Inn;Marriott;Hilton;Accor;ibis Hotel;AIDA Cruises;Mein Schiff',
   Gesundheit: 'Apollo Optik',
@@ -55,15 +56,18 @@ const directory = {
     'Udemy;Coursera;Skillshare;Duolingo;Babbel;LinkedIn Learning;Blinkist;MasterClass;DataCamp;Codecademy;Busuu',
   Veranstaltungen: 'Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse',
   Versicherungen:
-    'Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Helvetia;Volkswohl Bund',
+    'Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;energie-BKK;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Helvetia;Volkswohl Bund',
   Sparen:
     'Scalable Capital;Robinhood|Robinhood Europe;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward;Bausparkasse Schwäbisch Hall|Schwäbisch Hall;LBS Landesbausparkasse|Landesbausparkasse;Wüstenrot Bausparkasse;Vanguard',
   'Geschenke & Spenden':
     'Pro Asyl;Ärzte ohne Grenzen|Arzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt|Brot fur die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia;CDU;CSU;SPD;FDP;AfD;Bündnis 90|Bundnis 90|Die Grünen;Die Linke Landesverband|Die Linke Kreisverband|Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht',
+  // The names of some unions contain words of other categories, such as "Bahn".
+  Mitgliedschaft:
+    'ver.di|Vereinte Dienstleistungsgewerkschaft;IG Metall;IG BCE;IG BAU|IG Bauen-Agrar-Umwelt;Eisenbahn- und Verkehrsgewerkschaft;Gewerkschaft NGG|Gewerkschaft Nahrung-Genuss-Gaststätten;Marburger Bund;Sozialverband VdK;Sozialverband Deutschland|SoVD',
   Rundfunkbeitrag:
     'Rundfunkbeitrag|ARD ZDF Deutschlandradio Beitragsservice|Rundfunk ARD ZDF DRadio',
   Sonstiges:
-    'Deutsche Post|Deutsche Post AG;DHL|DHL Paket;Hermes Germany|myHermes|Hermes Logistik;DPD Deutschland|DPD;GLS Paket|General Logistics Systems;UPS Deutschland|United Parcel Service;ver.di|Vereinte Dienstleistungsgewerkschaft;IG Metall;IG BCE;CHECK24',
+    'Deutsche Post|Deutsche Post AG;DHL|DHL Paket;Hermes Germany|myHermes|Hermes Logistik;DPD Deutschland|DPD;GLS Paket|General Logistics Systems;UPS Deutschland|United Parcel Service;CHECK24',
 }
 
 export function normalizeShop(text) {
@@ -85,7 +89,6 @@ export function normalizeShop(text) {
 const sharedCategories = {
   'KI-Abos': 'Digitale Dienste',
   Software: 'Digitale Dienste',
-  Körperpflege: 'Drogerie',
 }
 const catalogue = Object.entries(directory).flatMap(([kind, list]) =>
   list.split(';').map((entry) => {
@@ -190,13 +193,15 @@ const mccGroups = {
   Reisen: '4511 4722 7011',
   Apotheke: '5912',
   'Arzt & Behandlung': '8011 8021 8042 8062',
-  Drogerie: '7230 7298',
+  Drogerie: '7298',
+  Friseur: '7230',
   Bekleidung: '5611 5621 5641 5651 5661 5691',
   Elektronik: '5732',
   Shopping: '5311 5331 5399',
   Tierarzt: '0742',
   'Futter & Bedarf': '5995',
   Sport: '7997',
+  Mitgliedschaft: '8641 8699',
   Freizeit: '7832',
   Gaming: '5816',
   'Internet & Mobilfunk': '4814',

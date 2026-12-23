@@ -41,7 +41,7 @@ Older versions of Piepen kept only a hash of this number. The next sync fills it
 
 ## Categories and internal transfers
 
-Piepen checks the counterparty and payment reference locally. Open a transaction to see the matching text or the source of the assignment. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to personal care. Create categories and subcategories with colors and symbols. Subcategories use the color of their main category unless you choose another one. Filtering a parent includes its children.
+Piepen checks the counterparty and payment reference locally. Open a transaction to see the matching text or the source of the assignment. For example, “Imbiss” maps to dining, “Baeckerei” to groceries and “Friseure” to hairdressers. Create categories and subcategories with colors and symbols. Subcategories use the color of their main category unless you choose another one. Filtering a parent includes its children.
 
 For otherwise unclassified debits, Piepen compares business types across German spelling variants, split words and common compounds. Longer terms allow one missing, extra, replaced or transposed letter. For example, “Getraenkemark” matches “Getränkemarkt” and “Backerei” matches “Bäckerei”. Ambiguous typo matches within a field are discarded. The fallback runs on existing transactions without another bank sync.
 
@@ -59,7 +59,7 @@ Open **Einstellungen → Auswertung → Händler verwalten** to search the local
 
 The directory matches whole words and phrases in the payee and then the reference. This can identify a merchant behind PayPal, Klarna, Stripe or SumUp when the statement contains a recognizable name. A processor name alone cannot identify the merchant. Manual assignments take priority. For unknown merchants Piepen also accepts optional four-digit merchant category codes from bank data where supplied. It never interprets a bank transaction code as an MCC. See the [Visa merchant category reference](https://www.visa.com/vcom-assets/content/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf).
 
-Groceries and bakeries use **Lebensmittel**. Cafés, restaurants and food delivery use **Restaurants**. Music and video services share **Streaming**. AI services, software, cloud storage and other online subscriptions use **Digitale Dienste**. Drugstores and hairdressers use **Drogerie**. Electricity and gas suppliers use **Strom & Gas**, rent uses **Miete**. Brokers and savings plans use the main category **Sparen**, which keeps them apart from everyday spending. Donations and party contributions use **Geschenke & Spenden**, taxes use **Steuern & Abgaben**, the broadcasting fee uses **Rundfunkbeitrag**, and cash withdrawals use **Bargeld**. Assignments to the former categories **KI-Abos**, **Software**, **Cloud-Dienste** and **Finanz-Apps** migrate to **Digitale Dienste**, and **Körperpflege** migrates to **Drogerie**. The former categories **Geschenke** and **Domains** migrate to **Geschenke & Spenden** and **Hosting & Server**.
+Groceries and bakeries use **Lebensmittel**. Cafés, restaurants and food delivery use **Restaurants**. Music and video services share **Streaming**. AI services, software, cloud storage and other online subscriptions use **Digitale Dienste**. Drugstores, cosmetic studios and nail studios use **Drogerie**, hairdressers use **Friseur**. Dues of clubs and unions use **Mitgliedschaft**, while gyms use **Sport**. Electricity and gas suppliers use **Strom & Gas**, rent uses **Miete**. Brokers and savings plans use the main category **Sparen**, which keeps them apart from everyday spending. Donations and party contributions use **Geschenke & Spenden**, taxes use **Steuern & Abgaben**, the broadcasting fee uses **Rundfunkbeitrag**, and cash withdrawals use **Bargeld**. Assignments to the former categories **KI-Abos**, **Software**, **Cloud-Dienste** and **Finanz-Apps** migrate to **Digitale Dienste**, and **Körperpflege** migrates to **Drogerie**. The former categories **Geschenke** and **Domains** migrate to **Geschenke & Spenden** and **Hosting & Server**.
 
 There are 14 main categories: Drogerie, Einnahmen, Essen & Trinken, Finanzen, Freizeit, Gesundheit, Haustiere, Kinder, Lifestyle, Mobilität, Sonstiges, Sparen, Versicherungen and Wohnen. Data from older versions moves to this structure once. Subcategories that you placed elsewhere stay there, and you can change the main category of each subcategory in the settings.
 
@@ -71,8 +71,8 @@ Several main categories have subcategories that Piepen fills automatically:
 - **Gesundheit:** Apotheke, Arzt & Behandlung
 - **Haustiere:** Futter & Bedarf, Tierarzt
 - **Kinder:** Kinderbetreuung, Schule & Förderung
-- **Freizeit:** also Sport and Bücher & Zeitungen
-- **Lifestyle:** also Bekleidung and Elektronik
+- **Freizeit:** also Sport, Bücher & Zeitungen and Mitgliedschaft
+- **Lifestyle:** also Bekleidung, Elektronik and Friseur
 - **Finanzen:** also Kredit
 
 Bookings that Piepen categorized automatically move to the matching subcategory. Your own assignments and learned merchant rules stay as they are.

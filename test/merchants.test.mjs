@@ -198,6 +198,62 @@ test('Income, housing, mobility and health use their subcategories', () => {
   assert.equal(parentOf(s, 'Tanken & Laden'), 'Mobilität')
   assert.ok(labelNames(s).includes('Strom & Gas'))
 })
+test('The dues of a club are a membership unless the payment says what it is for', () => {
+  const s = state()
+  for (const [name, note, expected] of [
+    ['TSV Musterstadt', 'Mitgliedsbeitrag 2026', 'Mitgliedschaft'],
+    ['TSV Musterstadt e.V.', 'Beitrag 2026', 'Mitgliedschaft'],
+    ['Muster eV', 'Jahresbeitrag', 'Mitgliedschaft'],
+    ['Muster', 'MITGLIEDSBEITRAEGE', 'Mitgliedschaft'],
+    ['Muster', 'Mitgl.-Beitrag', 'Mitgliedschaft'],
+    ['Tennisclub Muster', 'Vereinsbeitrag', 'Mitgliedschaft'],
+    ['Sportverein Musterstadt', '', 'Mitgliedschaft'],
+    ['Gewerkschaft Muster', '', 'Mitgliedschaft'],
+    ['Vereinte Dienstleistungsgewerkschaft', '', 'Mitgliedschaft'],
+    // Their names contain words of other categories.
+    ['Eisenbahn- und Verkehrsgewerkschaft', '', 'Mitgliedschaft'],
+    ['Gewerkschaft Nahrung-Genuss-Gaststätten', '', 'Mitgliedschaft'],
+    ['Fitnessstudio Muster', 'Mitgliedsbeitrag', 'Sport'],
+    ['McFIT', 'Mitgliedschaft', 'Sport'],
+    // Gyms often charge under the name of their company.
+    ['RSG Group GmbH', 'Mitgliedsbeitrag', 'Sport'],
+    ['Yogastudio Muster', 'Mitgliedschaft', 'Sport'],
+    ['Muster Krankenversicherung', 'Mitgliedsbeitrag', 'Versicherungen'],
+    ['Muster BKK', 'Mitgliedsbeitrag', 'Versicherungen'],
+    ['Meine Krankenkasse', 'Beitrag', 'Versicherungen'],
+    ['ADAC e.V.', 'Mitgliedsbeitrag', 'Auto'],
+    ['Auto Club Europa e.V.', 'Beitrag', 'Auto'],
+    ['Förderverein Muster', 'Mitgliedsbeitrag', 'Geschenke & Spenden'],
+    // These only look alike. A "Bauverein" lets flats, and BKK is also the airport of Bangkok.
+    ['Alex Beispiel', 'wie vereinbart', 'Sonstiges'],
+    ['Muster Vereinsbank', '', 'Sonstiges'],
+    ['Bankverein Muster', '', 'Sonstiges'],
+    ['Bauverein Muster', 'Nutzungsgebühr', 'Sonstiges'],
+    ['Bau-Verein Muster', '', 'Sonstiges'],
+    ['Bau- und Sparverein Muster', '', 'Sonstiges'],
+    ['Muster', 'Mitgliedsnummer 4711', 'Sonstiges'],
+    ['Muster GmbH', 'Beitrag 2026', 'Sonstiges'],
+    ['Muster e.V.', 'Elternbeitrag', 'Sonstiges'],
+    ['MUSTER SHOP BKK', '', 'Sonstiges'],
+  ])
+    assert.equal(category(debit(name, note), s), expected, name + ' ' + note)
+  assert.equal(parentOf(s, 'Mitgliedschaft'), 'Freizeit')
+  // The reason below the category shows whole words.
+  for (const word of ['Mitgliedsbeiträge', 'Vereinsbeitrag'])
+    assert.equal(categoryInfo(debit('Muster', word + ' 2026'), s).match, word)
+  assert.equal(
+    category({ name: 'Sportverein Muster', note: 'Honorar', amount: 20000 }, s),
+    'Einnahmen',
+  )
+  for (const [mcc, expected] of [
+    ['8641', 'Mitgliedschaft'],
+    ['7230', 'Friseur'],
+    ['7298', 'Drogerie'],
+  ])
+    assert.equal(category({ ...debit('XYZ'), mcc }, s), expected, mcc)
+  assert.equal(category(debit('Klier'), s), 'Friseur')
+  assert.equal(category(debit('Rituals'), s), 'Drogerie')
+})
 test('Merged built-ins keep assignments, colors and subcategories in older data', () => {
   const s = prepare({
     balance: 0,

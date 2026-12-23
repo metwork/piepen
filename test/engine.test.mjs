@@ -450,10 +450,22 @@ test('Everyday categories from partner and purpose, with umlauts and their spell
       ['Baeckerei', 'BÄCKEREI', 'BAECKER', 'Ba\u0308ckerei am Bahnhof', 'Backstube', 'Konditorei'],
     ],
     [
-      'Drogerie',
-      '',
-      ['Friseure', 'FRISEURSALON', 'Frisör', 'Frisoer', 'Barber Shop', 'Haarstudio'],
+      'Friseur',
+      'Lifestyle',
+      [
+        'Friseure',
+        'FRISEURSALON',
+        'Frisör',
+        'Frisoer',
+        'Frisierstube',
+        'Barber Shop',
+        'Haarstudio',
+        'Haarmoden',
+        'HAIRLICH',
+        'Coiffeur',
+      ],
     ],
+    ['Drogerie', '', ['Drogerie', 'Friseurbedarf', 'Kosmetikstudio', 'Nagelstudio']],
   ]) {
     assert.equal(parentOf(state, expected), parent)
     for (const word of words) {

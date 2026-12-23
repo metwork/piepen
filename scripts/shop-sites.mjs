@@ -271,7 +271,7 @@ export const shopSites = {
   Flaconi: 'www.flaconi.de',
   Fielmann: 'www.fielmann.de',
   'Mister Spex': 'www.misterspex.de',
-  // Drogerie, Kinder, Körperpflege
+  // Drogerie, Kinder, Friseur
   'Müller Drogerie': 'www.mueller.de',
   Budni: 'www.budni.de',
   BabyOne: 'www.babyone.de',

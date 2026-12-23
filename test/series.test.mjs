@@ -422,6 +422,30 @@ test('Retail spending stays out of review unless there is strong subscription ev
     assert.equal(contracts(s, today).length, 1)
   }
 })
+test('Visits to a hairdresser are no contract, the dues of a club are one', () => {
+  const found = (name, note, payments) => {
+    const s = state()
+    s.rows = payments.map(([date, amount]) => ({ ...row(name, amount, '01-01', note), date }))
+    const active = contracts(s, today)
+    return [active.map((c) => c.interval), irregular(s, today, active).length]
+  }
+  const monthly = ['2026-12-05', '2026-11-05', '2026-10-05']
+  for (const name of ['Friseur Beispiel', 'Barber Beispiel'])
+    for (const amounts of [
+      [-3500, -3500, -3500],
+      [-3500, -4800, -2900],
+    ]) {
+      const visits = monthly.map((date, i) => [date, amounts[i]])
+      assert.deepEqual(found(name, 'Kartenzahlung', visits), [[], 0], name)
+    }
+  const dues = monthly.map((date) => [date, -1500])
+  assert.deepEqual(found('Musikverein Beispiel', 'Beitrag', dues), [[1], 0])
+  const yearly = [
+    ['2026-03-02', -6000],
+    ['2025-03-03', -6000],
+  ]
+  assert.deepEqual(found('TSV Beispiel', 'Mitgliedsbeitrag', yearly), [[12], 0])
+})
 
 // Bookings of one person: something monthly and whatever else there is.
 const person = 'Alex Beispiel'

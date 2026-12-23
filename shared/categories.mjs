@@ -40,8 +40,9 @@ export const rules = {
   'Steuern & Abgaben':
     /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
   Sparen: /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
-  Drogerie:
-    /rossmann|dm drogerie|fris(?:eur|ör|oer)|haarschnitt|haarsalon|haarstudio|hairstyl|barber[ -]?shop|\bbarbier\b|kosmetikstudio|nagelstudio/i,
+  Friseur:
+    /fris(?:eur|ör|oer)(?![ -]?bedarf)|fris(?:ier|ur)|coiff(?:eur|euse|ure)|haar(?:schnitt|salon|studio|design|moden?|atelier|werk|lounge|kunst|zeit|genau|scharf)|\bhair|hairstyl|\bbarbers?\b|barbershop|\bbarbier\b/i,
+  Drogerie: /rossmann|dm drogerie|fris(?:eur|ör|oer)[ -]?bedarf|kosmetikstudio|nagelstudio/i,
   Lebensmittel:
     /\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
   Restaurants:
@@ -55,7 +56,7 @@ export const rules = {
   Auto: /parkhaus|parkplatz|parkgeb(?:ü|ue)hr|parkschein|easypark|parkster|paybyphone|autowerkstatt|kfz-werkstatt|\bt(?:ü|ue)v\b|dekra|\badac\b|waschstra(?:ß|ss)e|autow(?:ä|ae)sche/i,
   Mobilität: /mobilität/i,
   Sport:
-    /fitness|fitx|mcfit|\bgym\b|gymondo|clever fit|urban sports|wellpass|sportverein|turnverein|kletterhalle|boulder|schwimmbad|hallenbad/i,
+    /fitness|fitx|mcfit|\bgym\b|gymondo|clever fit|urban sports|wellpass|crossfit|\byoga|pilates|kletterhalle|boulder|schwimmbad|hallenbad/i,
   Freizeit: /kino|audible|prime video/i,
   Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
   Bekleidung:
@@ -64,10 +65,15 @@ export const rules = {
   Shopping: /amazon|amzn|ikea|otto\.de/i,
   Haushalt: /$^/,
   'Internet & Mobilfunk': /vodafone|telekom|o2 |telefonica|1&1/i,
-  Versicherungen: /versicherung|allianz|huk|axa /i,
+  // The dues of a health insurer. The letters BKK also stand for Bangkok.
+  Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|huk|axa /i,
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
   'Arzt & Behandlung': /(?:a|ä|ae)rzt|praxis|klinik|krankenhaus|physiotherap|heilpraktik|doctolib/i,
   Gesundheit: /optiker|sanit(?:ä|ae)tshaus|h(?:ö|oe)rger(?:ä|ae)t/i,
+  // Says how something is paid for, not what it is. So a gym, an insurance or a charity goes
+  // first. Some housing cooperatives call themselves "Bauverein", and they collect rent.
+  Mitgliedschaft:
+    /mitgl(?:ied(?:s|er)?|\.)?[ .-]*(?:beitr[a-zä]*|geb(?:ü|ue)hr)|mitgliedschaft|membership|(?:vereins|[ck]lub)[ -]?beitr[a-zä]*|\b(?:(?:halb)?jahres)?beitr[a-zä]*(?<=\be\.? ?v\b.*)|gewerkschaft|verein\b(?<!(?:bank|bau|spar|wohn)[ -]?verein)/i,
   // Income only. Checked before every other rule for incoming money.
   Kindergeld: /kindergeld|familienkasse/i,
   'Staatliche Leistungen':
@@ -96,8 +102,8 @@ const businessTypes = {
     'Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt',
   Restaurants:
     'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
-  Drogerie:
-    'Drogerie Drogeriemarkt Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Kosmetikstudio Nagelstudio',
+  Friseur: 'Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Coiffeur',
+  Drogerie: 'Drogerie Drogeriemarkt Kosmetikstudio Nagelstudio',
   'Tanken & Laden': 'Tankstelle Tankautomat Ladestation',
   Auto: 'Autowerkstatt Parkhaus Parkplatz Parkgarage Waschstraße',
   'Taxi & Sharing': 'Mietwagen Carsharing Taxi',
@@ -187,8 +193,9 @@ const incomeRules = [
 const categoryRules = Object.entries(rules)
   .filter(([cat]) => !incomeRules.includes(cat))
   .flatMap((rule) => (rule[0] === 'Haushalt' ? [['Strom & Gas', energy], rule] : [rule]))
-// Interest, dividends and cash deposits are income, not savings or withdrawals.
-const spendingOnly = new Set([special.savings, special.cash])
+// Interest, dividends and cash deposits are income, not savings or withdrawals. A club that pays
+// someone does not charge a membership.
+const spendingOnly = new Set([special.savings, special.cash, 'Mitgliedschaft'])
 const automaticMatches = new WeakMap()
 function classifyText(r) {
   const text = (r.name + ' ' + (r.note || '')).normalize('NFC')
@@ -295,6 +302,7 @@ export const families = {
     'Bildung',
     'Sport',
     'Bücher & Zeitungen',
+    'Mitgliedschaft',
   ],
   Gesundheit: ['Apotheke', 'Arzt & Behandlung'],
   Haustiere: ['Futter & Bedarf', 'Tierarzt'],
@@ -306,6 +314,7 @@ export const families = {
     'Digitale Dienste',
     'Bekleidung',
     'Elektronik',
+    'Friseur',
   ],
   Mobilität: ['Tanken & Laden', 'Bus & Bahn', 'Auto', 'Taxi & Sharing'],
   Sonstiges: [],
@@ -324,6 +333,7 @@ export const families = {
 // Regular payments in these categories are everyday spending or income, not likely contracts.
 export const everyday = new Set([
   'Drogerie',
+  'Friseur',
   'Einnahmen',
   'Essen & Trinken',
   'Haustiere',
@@ -334,7 +344,7 @@ export const everyday = new Set([
   'Bargeld',
 ])
 // Bought often at varying amounts. Repeated equal charges there are no separate contracts.
-export const frequentShops = ['Restaurants', 'Lebensmittel', 'Drogerie']
+export const frequentShops = ['Restaurants', 'Lebensmittel', 'Drogerie', 'Friseur']
 // Spending that only counts as a contract when the amounts stay consistent.
 export const variableSpending = [
   'Lebensmittel',
@@ -348,6 +358,7 @@ export const variableSpending = [
   'Auto',
   'Taxi & Sharing',
   'Drogerie',
+  'Friseur',
   'Bargeld',
 ]
 export function parentOf(s, name) {
