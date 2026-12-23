@@ -1,5 +1,5 @@
 // The bank connections: syncing, their list on the accounts page and their dialogs.
-import { day, historyRanges } from '../../shared/engine.mjs'
+import { day, historyRanges, syncIntervals } from '../../shared/engine.mjs'
 import { bankBadge } from './bank-icons.mjs'
 import {
   accountName,
@@ -232,13 +232,14 @@ export function bankSection() {
 function automaticFetches() {
   return group(
     'Automatisch',
-    factLine({ title: 'Alle acht Stunden', hint: 'Im Hintergrund, auch bei geschlossener App' }),
+    choiceLine('syncInterval', { title: 'Im Hintergrund' }, syncIntervals, app.syncInterval),
+    '<p class="more">Auch bei geschlossener App. Viele Banken erlauben das höchstens viermal am Tag.</p>',
     switchLine(
       'openingRefresh',
       { title: 'Auch beim Öffnen der App', hint: 'Höchstens alle zwei Stunden' },
       app.openingRefresh,
     ),
-    '<p>Beim Öffnen gehen deine IP-Adresse und Angaben zum Browser an Enable Banking und die Bank, wie beim Abruf von Hand.</p>',
+    '<p class="more">Beim Öffnen gehen deine IP-Adresse und Angaben zum Browser an Enable Banking und die Bank, wie beim Abruf von Hand.</p>',
     app.attended
       ? ''
       : '<p>Im Moment erkennt Piepen keine öffentliche IP-Adresse. Deshalb wird beim Öffnen nichts abgerufen, und Abrufe von Hand zählen zu den wenigen, die Banken im Hintergrund erlauben.</p>',
@@ -298,8 +299,9 @@ export function bankSettings() {
     el.textContent = message
     el.scrollIntoView({ block: 'nearest' })
   }
-  // Both are saved as soon as they are changed. If that fails, they show again what is set.
+  // These are saved as soon as they are changed. If that fails, they show again what is set.
   for (const [id, path, name] of [
+    ['syncInterval', 'sync-interval', 'interval'],
     ['openingRefresh', 'opening-refresh', 'enabled'],
     ['historyRange', 'history-range', 'range'],
   ]) {
@@ -314,6 +316,8 @@ export function bankSettings() {
           await api(path, { [name]: chosen })
           app[id] = chosen
           notice('Gespeichert')
+          // The page behind the window names the next fetch.
+          if (id === 'syncInterval') await loadBank().catch(() => {})
         } catch (e) {
           control[part] = app[id]
           tell(error, 'Nicht gespeichert. ' + e.message)

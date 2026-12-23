@@ -4,7 +4,8 @@ import { $, btn, esc, icon } from './dom.mjs'
 import { plural } from './figures.mjs'
 import { account, app } from './state.mjs'
 
-const aDay = 86400000
+const anHour = 3600000
+const aDay = 24 * anHour
 
 function moment(ms) {
   const at = new Date(ms),
@@ -55,6 +56,10 @@ function completeAt({ id }) {
   return a ? Math.min(at(a.balanceAt), at(a.transactionsAt)) : NaN
 }
 
+// Data is old after a day. If the server fetches only once a day, half a day more leaves time for
+// the next fetch.
+const oldAfter = () => Math.max(aDay, 1.5 * parseInt(app.syncInterval) * anHour)
+
 // What a connection needs, if anything. States with a tone want attention.
 export function bankState(link) {
   const accounts = link.accounts.filter((a) => !isExcluded(a))
@@ -98,7 +103,7 @@ export function bankState(link) {
   }
   if (!Number.isFinite(stamp)) return state('new', 'Erster Abruf steht aus')
   if (renew) return state('ending', consentEnd(link), 'warn', 'clock')
-  if (Date.now() - stamp > aDay)
+  if (Date.now() - stamp > oldAfter())
     return state('stale', 'Keine neuen Daten seit ' + clock(stamp), 'warn', 'clock')
   return state('ok', 'Stand ' + clock(stamp))
 }
@@ -156,9 +161,9 @@ function missingBanks(banks) {
   )
 }
 
-// A bank needs a person for its consent. Any other failure counts after a whole day without data.
+// A bank needs a person for its consent. Any other failure counts once the data is old.
 const needsAttention = ({ kind, stamp, renew }) =>
-  renew || (['paused', 'failed'].includes(kind) && !(Date.now() - stamp < aDay))
+  renew || (['paused', 'failed'].includes(kind) && !(Date.now() - stamp < oldAfter()))
 export function bankAlert() {
   const issues = activeStates().filter(needsAttention)
   if (!issues.length) return ''

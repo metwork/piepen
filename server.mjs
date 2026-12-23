@@ -1,5 +1,5 @@
 import { createTrainer } from './server/training.mjs'
-import { historyRanges } from './shared/engine.mjs'
+import { historyRanges, syncIntervals } from './shared/engine.mjs'
 import { openStore } from './server/store.mjs'
 import { access, ensureSetup, pushService } from './server/access.mjs'
 import { RequestError } from './server/errors.mjs'
@@ -55,6 +55,7 @@ const inBackground = (fetching, failed) =>
     if (e.message !== 'busy') logError(failed, e, 'warn')
   })
 const historyRange = () => db.read('historyRange', '1y')
+const syncInterval = () => db.read('syncInterval', '8h')
 let setupLink = null
 if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
   if (!FM_KEY || FM_KEY.length < 32) throw Error('Bitte FM_KEY konfigurieren.')
@@ -75,6 +76,7 @@ if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
       store,
       origin + '/callback',
       historyRange,
+      syncInterval,
     )
     const tick = () => inBackground(bank.sync(), 'Bank sync incomplete')
     tick()
@@ -124,7 +126,7 @@ const bankActions = new Set([
   'excludeBank',
   'describeAccount',
 ])
-const validRange = (range) => typeof range === 'string' && Object.hasOwn(historyRanges, range)
+const isOffered = (choices, value) => typeof value === 'string' && Object.hasOwn(choices, value)
 const bankErrors = {
   busy: 'Ein Bankabruf läuft bereits. Bitte später erneut versuchen.',
   'not connected': 'Dieses Konto ist nicht mehr verbunden.',
@@ -193,6 +195,7 @@ const handlers = {
       version,
       training: trainer.status(),
       historyRange: historyRange(),
+      syncInterval: syncInterval(),
       openingRefresh: db.read('openingRefresh', true),
       attended: !!visitor(req),
       state: version === args.version ? undefined : db.read('finance'),
@@ -211,8 +214,13 @@ const handlers = {
     return { ok: true }
   },
   'history-range'(args) {
-    if (!validRange(args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
+    if (!isOffered(historyRanges, args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
     db.put('historyRange', args.range)
+    return { ok: true }
+  },
+  'sync-interval'(args) {
+    if (!isOffered(syncIntervals, args.interval)) return failure('Ungültiger Abstand.', 400)
+    db.put('syncInterval', args.interval)
     return { ok: true }
   },
   'opening-refresh'(args) {

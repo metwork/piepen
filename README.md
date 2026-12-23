@@ -20,7 +20,7 @@ Piepen is a personal finance app for one person on all of their devices. It fetc
 ## What it does
 
 - **Knows what is left.** See how much you can still spend until the end of the month or the next salary. Contracts that are still due are already taken off.
-- **Fetches transactions on its own.** Piepen reads your bank accounts through [Enable Banking](https://enablebanking.com/), every eight hours and when you open the app.
+- **Fetches transactions on its own.** Piepen reads your bank accounts through [Enable Banking](https://enablebanking.com/), every eight hours or at the interval you choose, and when you open the app.
 - **Finds contracts.** It recognizes recurring payments, shows when the next one is due and points out price increases.
 - **Looks ahead.** The forecast shows your balance for the next 30, 60 or 90 days and its lowest point.
 - **Explains your spending.** Compare categories with your usual amounts, set budgets, and check your emergency fund, savings rate, fixed costs and the year in review.

@@ -143,6 +143,8 @@ export const app = {
   unseen: new Set(),
   // What the running sync has done so far. Null while none is running.
   progress: null,
+  // How often the server fetches on its own.
+  syncInterval: '8h',
   openingRefresh: true,
   // Whether the server sees a public address, so that a fetch counts as asked for.
   attended: false,

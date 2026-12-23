@@ -840,10 +840,37 @@ test('An existing 429 starts with the remaining part of the original eight hours
     error: 'Enable Banking HTTP 429 · Account',
     attempt: Date.now() - 3 * hour,
   })
-  const service = banking(api, { data, save: async () => {} })
+  // The chosen interval says nothing about how long a limit lasts.
+  const service = banking(api, { data, save: async () => {} }, '', undefined, () => '24h')
   assert.equal(service.snapshot().links[0].nextSync, Date.now() + 5 * hour)
   await service.sync(true, true)
   assert.deepEqual(calls, [])
+})
+test('A chosen interval counts from the last fetch and applies at once', async (t) => {
+  const { data, calls, api } = retryFixture(t)
+  let interval = '6h'
+  const service = banking(api, { data, save: async () => {} }, '', undefined, () => interval)
+  const next = () => service.snapshot().links.map((link) => (link.nextSync - Date.now()) / hour)
+  const fetched = async () => {
+    calls.length = 0
+    await service.sync()
+    return calls.sort().join('')
+  }
+  assert.equal(await fetched(), 'abcd', 'the first fetch waits for nothing')
+  assert.deepEqual(next(), [6, 6])
+  t.mock.timers.tick(6 * hour - 1)
+  assert.equal(await fetched(), '')
+  t.mock.timers.tick(1)
+  assert.equal(await fetched(), 'abcd')
+  interval = '24h'
+  assert.deepEqual(next(), [24, 24])
+  t.mock.timers.tick(13 * hour)
+  assert.equal(await fetched(), '')
+  // A shorter interval that has passed already makes the banks due.
+  interval = '12h'
+  assert.deepEqual(next(), [-1, -1])
+  assert.equal(await fetched(), 'abcd')
+  assert.deepEqual(next(), [12, 12])
 })
 test('HTTP client forwards the provider cooldown without exposing the response body', async (t) => {
   const timeout = t.mock.method(AbortSignal, 'timeout')

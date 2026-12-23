@@ -16,7 +16,7 @@ export {
   reserveMonths,
 } from './insights.mjs'
 export { special } from './category-names.mjs'
-export { historyRanges, iso, day, month, sum, cents } from './dates.mjs'
+export { historyRanges, syncIntervals, iso, day, month, sum, cents } from './dates.mjs'
 export {
   rules,
   learnedCategory,

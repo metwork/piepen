@@ -373,6 +373,7 @@ const withBanks = `
   const iso = (hours) => new Date(Date.now() + hours * hour).toISOString()
   Object.assign(app, {
     data: example(), demo: false, managed: true, token: true, bankReady: true, links: [], version: 1,
+    syncInterval: '8h',
   })
   const bank = (name, link = {}, age = 0) => {
     const id = 'bank' + app.links.length
@@ -390,6 +391,7 @@ const withBanks = `
     app.base = JSON.stringify(app.data)
     const server = (window.server = {
       version: 1, state: JSON.parse(app.base), progress: null, last: null, unseen: [], answers: {},
+      settings: {},
     })
     window.network ??= window.fetch
     window.fetch = async (url, { body }) => {
@@ -401,7 +403,7 @@ const withBanks = `
         last,
         ...(path === 'state' && {
           version, bank: true, links: server.links ?? app.links, unseen: server.unseen,
-          state: args.version === version ? undefined : state,
+          state: args.version === version ? undefined : state, ...server.settings,
         }),
       }
       if (path === 'seen') server.unseen = server.unseen.filter((key) => !args.bookings.includes(key))
@@ -2549,6 +2551,20 @@ test(
       const [short, late] = await state("bank('Nordbank'); bank('Musterbank', " + failing + ', 50)')
       assert.match(late, /^Musterbank Keine neuen Daten seit .* Ansehen$/)
       assert.match(short, /^1 von 2 Banken aktuell · Stand heute, \d\d:\d\d$/, 'named once')
+      // Where the server fetches once a day, older data is still current.
+      for (const [interval, age, line, alert] of [
+        ['8h', 23, /^Bankdaten aktuell/, false],
+        ['8h', 25, /^Bankdaten nicht aktuell/, true],
+        ['12h', 25, /^Bankdaten nicht aktuell/, true],
+        ['24h', 35, /^Bankdaten aktuell/, false],
+        ['24h', 37, /^Bankdaten nicht aktuell/, true],
+      ]) {
+        const chosen = `app.syncInterval = '${interval}';`
+        const [old] = await state(`${chosen} bank('Nordbank', {}, ${age})`)
+        assert.match(old, line, interval + ', ' + age)
+        const [, warning] = await state(`${chosen} bank('Nordbank', ${failing}, ${age})`)
+        assert.equal(!!warning, alert, interval + ', ' + age)
+      }
       const ending = "{ consent: 'ending', until: iso(9 * 24 + 1) }"
       const [, one] = await state("bank('Nordbank'); bank('Kartenbank', " + ending + ')')
       assert.match(one, /^Kartenbank Freigabe endet in \d+ Tagen Erneuern$/)
@@ -3208,7 +3224,6 @@ test(
           app.data.rows.unshift({
             account: 'bank0', date: app.today, name: 'Testladen', note: '', amount: -1000,
           })
-          Object.assign(app, { openingRefresh: true, attended: true })
           connect()
           window.server.answers.devices = () => ({ devices: [{ current: true }, {}] })`,
       )
@@ -3227,7 +3242,7 @@ test(
         'Kontoinhaber / So erkennt Piepen eigene Umbuchungen',
         'Bankhinweise zeigen / Meldungen ohne Betrag → aus',
         'Konten → ' + accounts,
-        'Bankabruf → Auch beim Öffnen',
+        'Bankabruf → Alle 8 Stunden',
         'Anmeldung & Geräte → 2 angemeldet',
         'Benachrichtigungen → Aus',
         'Daten & Backup',
@@ -3255,7 +3270,7 @@ test(
       // What cannot be done does not show, and what was changed does.
       await page(
         withBookings +
-          "app.data.mlEnabled = app.openingRefresh = false; app.data.availableUntil = 'month'; render()",
+          "app.data.mlEnabled = false; app.data.availableUntil = 'month'; app.syncInterval = '12h'; render()",
       )
       await click('[data-act=settings]')
       const lines = await settingLines()
@@ -3264,14 +3279,9 @@ test(
         [
           'Verfügbar bis / Für Übersicht & Analysen → Monatsende',
           'Automatische Zuordnung / Lernt aus deinen Korrekturen → Aus',
-          'Bankabruf → Alle 8 Stunden',
+          'Bankabruf → Alle 12 Stunden',
         ],
       )
-      // Without a public address nothing is fetched when the app is opened.
-      await page(
-        "Object.assign((await import('/ui/state.mjs')).app, { openingRefresh: true, attended: false }); (await import('/ui/settings.mjs')).settings()",
-      )
-      assert.ok((await settingLines()).includes('Bankabruf → Alle 8 Stunden'))
       // Without a server there is nothing to sign out of.
       await page(
         "Object.assign((await import('/ui/state.mjs')).app, { managed: false, bankReady: false }); (await import('/ui/settings.mjs')).settings()",
@@ -3463,51 +3473,83 @@ test(
           Object.assign(app, { openingRefresh: true, attended: true, historyRange: '1y' })
           connect()
           window.asked = []
-          for (const path of ['opening-refresh', 'history-range'])
-            window.server.answers[path] = (args) => {
+          const { answers, settings } = window.server
+          for (const [path, id, name] of [
+            ['sync-interval', 'syncInterval', 'interval'],
+            ['opening-refresh', 'openingRefresh', 'enabled'],
+            ['history-range', 'historyRange', 'range'],
+          ])
+            answers[path] = (args) => {
               window.asked.push(args)
-              return window.refused ? { status: 500, error: 'Im Moment nicht.' } : { ok: true }
+              if (window.refused) return { status: 500, error: 'Im Moment nicht.' }
+              settings[id] = args[name]
+              return { ok: true }
             }`,
       )
+      // What the server was told, once it is this much.
+      const asked = (count) =>
+        page(`
+          while (window.asked.length < ${count}) await new Promise((done) => setTimeout(done, 20))
+          return window.asked`)
       try {
         await click('[data-act=settings]')
         assert.deepEqual(await walk('bankSettings'), ['Bankabruf'])
         assert.deepEqual(await settingLines(), [
-          'Alle acht Stunden / Im Hintergrund, auch bei geschlossener App',
+          'Im Hintergrund → Alle 8 Stunden',
           'Auch beim Öffnen der App / Höchstens alle zwei Stunden → an',
           'Erster Abruf / Soweit die Bank es erlaubt → 1 Jahr zurück',
           'Konto → Konto Nordbank',
           'Zeitraum → So weit wie möglich',
           'Bisher gespeichert → noch nichts',
         ])
+        // The page behind the window tells the new time of the next fetch at once.
+        const next = await page(`
+          const nextSync = Date.now() + 24 * 3600000
+          window.server.links = window.server.state.accounts
+            .filter((a) => a.bank)
+            .map(({ id, name }) => ({ id, name, until: '2099-01-01', nextSync, accounts: [{ id, name }] }))
+          return new Date(nextSync).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })`)
+        await chosen('#syncInterval', '24h')
+        await until('dialog .settingsFeedback', /^Gespeichert$/)
+        await until('.bankOverview', new RegExp('Nächster Abruf morgen gegen ' + next + '$'))
         await click('#openingRefresh')
-        await until('dialog .settingsFeedback', /^Gespeichert$/)
         await chosen('#historyRange', '3y')
-        await until('dialog .settingsFeedback', /^Gespeichert$/)
-        assert.deepEqual(await page('return window.asked'), [{ enabled: false }, { range: '3y' }])
+        assert.deepEqual(await asked(3), [{ interval: '24h' }, { enabled: false }, { range: '3y' }])
         assert.deepEqual(await walk('settings'), ['Einstellungen'])
-        assert.ok((await settingLines()).includes('Bankabruf → Alle 8 Stunden'))
+        assert.ok((await settingLines()).includes('Bankabruf → Alle 24 Stunden'))
 
         // What was not saved does not stay on screen.
         await walk('bankSettings')
         const set = async () =>
-          (await settingLines()).slice(1, 3).map((line) => line.split(' → ')[1])
-        assert.deepEqual(await set(), ['aus', '3 Jahre zurück'])
+          (await settingLines()).slice(0, 3).map((line) => line.split(' → ')[1])
+        const saved = ['Alle 24 Stunden', 'aus', '3 Jahre zurück']
+        assert.deepEqual(await set(), saved)
         await page('window.refused = true')
-        await click('#openingRefresh')
-        await until('dialog [role=alert]', /^Nicht gespeichert\. Im Moment nicht\.$/)
-        assert.deepEqual(await set(), ['aus', '3 Jahre zurück'])
-        await chosen('#historyRange', '90d')
-        await page(
-          'while (window.asked.length < 4) await new Promise((done) => setTimeout(done, 20))',
-        )
-        await until('dialog [role=alert]', /^Nicht gespeichert\. Im Moment nicht\.$/)
-        assert.deepEqual(await set(), ['aus', '3 Jahre zurück'])
+        for (const [count, change] of [
+          [4, () => chosen('#syncInterval', '6h')],
+          [5, () => click('#openingRefresh')],
+          [6, () => chosen('#historyRange', '90d')],
+        ]) {
+          await change()
+          await asked(count)
+          await until('dialog [role=alert]', /^Nicht gespeichert\. Im Moment nicht\.$/)
+          assert.deepEqual(await set(), saved)
+        }
         await page('window.refused = false')
         await chosen('#historyRange', '2y')
         await until('dialog .settingsFeedback', /^Gespeichert$/)
         assert.equal(await text('dialog [role=alert]'), '')
-        assert.deepEqual(await set(), ['aus', '2 Jahre zurück'])
+        assert.deepEqual(await set(), ['Alle 24 Stunden', 'aus', '2 Jahre zurück'])
+
+        // What was chosen on another device arrives with the next check.
+        await click('dialog [data-act=close]')
+        await page(
+          "window.server.settings.syncInterval = '6h'; await (await import('/ui/sync.mjs')).refreshBank()",
+        )
+        await click('[data-act=settings]')
+        assert.ok((await settingLines()).includes('Bankabruf → Alle 6 Stunden'))
+        await walk('bankSettings')
+        assert.deepEqual(await set(), ['Alle 6 Stunden', 'aus', '2 Jahre zurück'])
 
         // What loading older bookings has brought is in sight.
         await resize(390, 500)

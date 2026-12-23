@@ -5,7 +5,7 @@ import {
   trainClassifier,
   trainingStats,
 } from '../../shared/classifier.mjs'
-import { categoryInfo, modelThreshold } from '../../shared/engine.mjs'
+import { categoryInfo, modelThreshold, syncIntervals } from '../../shared/engine.mjs'
 import {
   $,
   backLink,
@@ -189,7 +189,6 @@ function choose({ id, value, checked }) {
 export function settings() {
   const top = dialog.open ? left : 0
   const open = openReviews()
-  const fetched = app.openingRefresh && app.attended ? 'Auch beim Öffnen' : 'Alle 8 Stunden'
   modal(
     'Einstellungen',
     '<div class="prefs">' +
@@ -255,7 +254,7 @@ export function settings() {
         pageLine(
           'bankSettings',
           { symbol: 'sync', title: 'Bankabruf' },
-          app.bankReady ? fetched : '',
+          app.bankReady ? syncIntervals[app.syncInterval] : '',
         ),
       ) +
       group(

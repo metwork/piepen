@@ -357,7 +357,6 @@ async function readTransactions(api, a, old, today, range, historical = false, s
   }
 }
 const hour = 3600000
-const interval = 8 * hour
 // Opening the app refreshes data older than this. A bank that did not accept a visit is left
 // out for a week.
 const openingInterval = 2 * hour
@@ -372,8 +371,10 @@ function retryDeadline(error, strikes) {
     return Math.max(now + 60000, deadline)
   return now + Math.min(24, 8 * 2 ** (strikes - 1)) * hour
 }
-export function banking(api, store, redirect, getRange = () => '1y') {
+export function banking(api, store, redirect, getRange = () => '1y', getInterval = () => '8h') {
   const { data } = store
+  // When the server fetches again on its own. The choice can change at any time.
+  const nextRegular = (link) => (link.attempt || 0) + parseInt(getInterval()) * hour
   let busy = false,
     running = null,
     closing = false,
@@ -428,7 +429,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
   // Legacy links only retained the last error. Retry their active accounts once.
   for (const link of data.links) {
     if (link.error?.startsWith('Enable Banking HTTP 429') && !link.retryAt && link.attempt) {
-      link.retryAt = link.attempt + interval
+      link.retryAt = link.attempt + 8 * hour
       link.strikes = 1
     }
   }
@@ -604,7 +605,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     e.providerCode === 'ASPSP_RATE_LIMIT_EXCEEDED'
   function retryPlan(link, a) {
     const due = link.retryAt || a.retryDue
-    if (!due || due >= Date.parse(link.until) || (!link.retryAt && due >= link.attempt + interval))
+    if (!due || due >= Date.parse(link.until) || (!link.retryAt && due >= nextRegular(link)))
       return {}
     const retryStages = Object.keys(a.failures || {}).filter(
       (stage) => link.retryAt || transient(a.failures[stage]),
@@ -616,8 +617,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     const expired = Date.parse(link.until) <= Date.now()
     const active = link.accounts.some(enabled)
     const failedCount = failed(link).length
-    const regular = (link.attempt || 0) + interval
-    const earliest = Math.min(regular, ...failed(link).map((a) => a.retryDue ?? Infinity))
+    const earliest = Math.min(nextRegular(link), ...failed(link).map((a) => a.retryDue ?? Infinity))
     const due = link.retryAt && failedCount ? link.retryAt : Math.max(earliest, link.retryAt || 0)
     return {
       pausedUntil,
@@ -650,7 +650,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
       const accounts = link.accounts.filter(enabled)
       return accounts.length ? { accounts } : null
     }
-    const regularDue = !link.attempt || link.attempt + interval <= Date.now()
+    const regularDue = nextRegular(link) <= Date.now()
     const scheduled = !force && !regularDue && !link.retryAt
     const retry = failedOnly || (!force && !regularDue)
     if (retry && (expired || !failedCount)) return null

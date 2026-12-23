@@ -92,6 +92,14 @@ async function start(t, port, { fill, answer } = {}) {
   return { dir, key, origin, server, output, post }
 }
 
+// Sets up the access and returns the cookie of the new session.
+async function signIn({ output, post }) {
+  const [, token] = /#setup=(\S+)/.exec(output)
+  const { secret } = await (await post('setup-start', { token })).json()
+  const login = await post('setup-finish', { token, password, totp: codes(secret)() })
+  return login.headers.get('set-cookie').split(';')[0]
+}
+
 test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000 }, async (t) => {
   const { dir, key, origin, output, post } = await start(t, '55179')
   const link = /(\S+#setup=(\S+))/.exec(output)
@@ -177,6 +185,16 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     assert.equal((await post('history-range', { range: '5y' }, one)).status, 200)
     assert.equal((await (await post('state', {}, two)).json()).historyRange, '5y')
     assert.equal((await post('backfill', { range: '5y' }, one)).status, 503)
+  })
+  await t.test('The interval of the regular sync is a setting for all devices', async () => {
+    const setting = async () => (await (await post('state', {}, two)).json()).syncInterval
+    assert.equal(await setting(), '8h')
+    assert.equal((await post('sync-interval', { interval: '6h' })).status, 401)
+    for (const interval of ['4h', 8, null, ['6h'], 'constructor'])
+      assert.equal((await post('sync-interval', { interval }, one)).status, 400)
+    assert.equal(await setting(), '8h')
+    assert.equal((await post('sync-interval', { interval: '12h' }, one)).status, 200)
+    assert.equal(await setting(), '12h')
   })
   await t.test('The refresh on opening is a setting for all devices', async () => {
     const setting = async () => (await (await post('state', {}, two)).json()).openingRefresh
@@ -301,17 +319,15 @@ test('An excluded account tells what it is and keeps its name', { timeout: 15000
   const accounts = ['card', 'gone'].map((id) => ({ id, uid: id, name: 'Alex Beispiel · ' + id }))
   const links = [{ id: 'l', name: 'Kartenbank', until: '2099-01-01', accounts }]
   const finance = { accounts: [], rows: [], tags: {}, cycles: {} }
-  const { output, post } = await start(t, '55181', {
+  const server = await start(t, '55181', {
     answer,
     fill(db) {
       db.put('bank', { accounts: [], links })
       db.commit({ ...finance, excludedBankIds: ['card', 'gone'] }, 0)
     },
   })
-  const [, token] = /#setup=(\S+)/.exec(output)
-  const { secret } = await (await post('setup-start', { token })).json()
-  const login = await post('setup-finish', { token, password, totp: codes(secret)() })
-  const cookie = login.headers.get('set-cookie').split(';')[0]
+  const { post } = server
+  const cookie = await signIn(server)
   // A proxy tells the address of the person who asks.
   const visit = { 'X-Forwarded-For': '203.0.113.7', 'User-Agent': 'Test' }
   const ask = async (id) => {
@@ -355,6 +371,24 @@ test('An excluded account tells what it is and keeps its name', { timeout: 15000
   )
   assert.deepEqual(after.accountNames, {})
   assert.deepEqual(after.excludedBankIds, ['gone'])
+})
+
+test('A chosen interval moves the next fetch of a bank', { timeout: 15000 }, async (t) => {
+  const attempt = Date.now()
+  const accounts = [{ id: 'one', uid: 'one', name: 'Konto' }]
+  const links = [{ id: 'l', name: 'Nordbank', until: '2099-01-01', attempt, accounts }]
+  const server = await start(t, '55182', {
+    answer: '() => ({ status: 500 })',
+    fill: (db) => db.put('bank', { accounts: [], links }),
+  })
+  const cookie = await signIn(server)
+  const wait = async () => {
+    const state = await (await server.post('state', {}, cookie)).json()
+    return (state.links[0].nextSync - attempt) / 3600000
+  }
+  assert.equal(await wait(), 8)
+  await server.post('sync-interval', { interval: '24h' }, cookie)
+  assert.equal(await wait(), 24)
 })
 
 test('A stop answers running requests and closes the database', { timeout: 15000 }, async (t) => {

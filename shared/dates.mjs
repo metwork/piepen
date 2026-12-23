@@ -8,6 +8,13 @@ export const historyRanges = {
   '3y': '3 Jahre',
   '5y': '5 Jahre',
 }
+// How often the server fetches on its own. Many banks allow only four such fetches a day.
+export const syncIntervals = {
+  '6h': 'Alle 6 Stunden',
+  '8h': 'Alle 8 Stunden',
+  '12h': 'Alle 12 Stunden',
+  '24h': 'Alle 24 Stunden',
+}
 export const dayMs = 86400000
 export const iso = (d) => d.toISOString().slice(0, 10)
 export const day = (date, n) => iso(new Date(Date.parse(date) + dayMs * n))
