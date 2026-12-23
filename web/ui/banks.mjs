@@ -10,7 +10,7 @@ import {
   showProgress,
   syncLabel,
 } from './bank-status.mjs'
-import { $, backToSettings, btn, date, esc, field, icon, modal, notice, pick } from './dom.mjs'
+import { $, backToSettings, btn, date, esc, icon, modal, notice, pick } from './dom.mjs'
 import { excludedAccounts } from './excluded-accounts.mjs'
 import { fold, foldState, plural } from './figures.mjs'
 import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
@@ -412,13 +412,23 @@ export function bankSettings() {
     })
 }
 
+// The countries Enable Banking covers, under their German names.
+const countries = () => {
+  const names = new Intl.DisplayNames('de', { type: 'region' })
+  return Object.fromEntries(
+    'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'
+      .split(' ')
+      .map((code) => [code, names.of(code)])
+      .sort(([, a], [, b]) => a.localeCompare(b, 'de')),
+  )
+}
+
 export function connect() {
   modal(
     'Bank verbinden',
-    field('Ländercode', 'country', 'DE', 'required pattern="[A-Za-z]{2}"'),
-    async (f) => {
-      const country = f.country.toUpperCase(),
-        names = await api('banks', { country })
+    '<label>Land' + pick('country', countries(), 'DE') + '</label>',
+    async ({ country }) => {
+      const names = await api('banks', { country })
       if (!names.length) throw Error('Keine Banken gefunden.')
       modal(
         'Bank auswählen',

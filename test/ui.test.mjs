@@ -391,7 +391,7 @@ const withBanks = `
       const path = url.split('/api/')[1]
       const args = JSON.parse(body)
       const { progress, last, version, state } = server
-      const { status = 200, ...answer } = (await server.answers[path]?.(args)) ?? {
+      const answer = (await server.answers[path]?.(args)) ?? {
         progress,
         last,
         ...(path === 'state' && {
@@ -401,7 +401,7 @@ const withBanks = `
       }
       if (path === 'seen') server.unseen = server.unseen.filter((key) => !args.bookings.includes(key))
       return new Response(JSON.stringify(answer), {
-        status, headers: { 'Content-Type': 'application/json' },
+        status: answer.status, headers: { 'Content-Type': 'application/json' },
       })
     }
     render()
@@ -3466,6 +3466,53 @@ test(
         await page('delete window.refused')
         await resize()
       }
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('a bank is connected by its country and its name', async () => {
+      await open('accounts')
+      await page(
+        withBanks +
+          `
+          connect()
+          Object.assign(window.server.answers, {
+            banks: ({ country }) =>
+              ({ DE: [], AT: ['Musterbank', 'Testbank'] })[country] ?? { error: country, status: 400 },
+            connect: ({ country, name }) => ({ error: name + ' in ' + country, status: 400 }),
+          })`,
+      )
+      await click('[data-act=connect]')
+      const shown = () =>
+        page(`
+          const select = document.querySelector('dialog label select')
+          return [
+            document.querySelector('dialog h2').innerText,
+            select.closest('label').firstChild.data,
+            select.selectedOptions[0].text,
+          ]`)
+      assert.deepEqual(await shown(), ['Bank verbinden', 'Land', 'Deutschland'])
+      assert.equal(
+        await page(
+          "return [...document.querySelectorAll('#country option')].map((x) => x.text).join(' ')",
+        ),
+        'Belgien Bulgarien Dänemark Deutschland Estland Finnland Frankreich Griechenland Irland ' +
+          'Island Italien Kroatien Lettland Liechtenstein Litauen Luxemburg Malta Niederlande ' +
+          'Norwegen Österreich Polen Portugal Rumänien Schweden Slowakei Slowenien Spanien ' +
+          'Tschechien Ungarn Zypern',
+      )
+
+      // A country without banks can be exchanged for another one.
+      await click(saving)
+      await until('dialog [role=alert]', /^Keine Banken gefunden\.$/)
+      await chosen('#country', 'AT')
+      assert.deepEqual(await shown(), ['Bank verbinden', 'Land', 'Österreich'])
+      await click(saving)
+      await until('dialog h2', /^Bank auswählen$/)
+      assert.deepEqual(await shown(), ['Bank auswählen', 'Bank', 'Musterbank'])
+      await chosen('#institution', 'Testbank')
+      await click(saving)
+      await until('dialog [role=alert]', /^Testbank in AT$/)
+      await click('dialog [data-act=close]')
       assert.deepEqual(errors, [])
     })
 
