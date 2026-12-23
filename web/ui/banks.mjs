@@ -239,10 +239,9 @@ function automaticFetches() {
       { title: 'Auch beim Öffnen der App', hint: 'Höchstens alle zwei Stunden' },
       app.openingRefresh,
     ),
-    '<p class="more">Beim Öffnen gehen deine IP-Adresse und Angaben zum Browser an Enable Banking und die Bank, wie beim Abruf von Hand.</p>',
     app.attended
       ? ''
-      : '<p>Im Moment erkennt Piepen keine öffentliche IP-Adresse. Deshalb wird beim Öffnen nichts abgerufen, und Abrufe von Hand zählen zu den wenigen, die Banken im Hintergrund erlauben.</p>',
+      : '<p class="more">Im Moment erkennt Piepen keine öffentliche IP-Adresse. Deshalb wird beim Öffnen nichts abgerufen, und Abrufe von Hand zählen zu den wenigen, die Banken im Hintergrund erlauben.</p>',
   )
 }
 function olderBookings(accounts) {
