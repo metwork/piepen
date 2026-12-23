@@ -122,7 +122,7 @@ function summary() {
       ? '<span class="meter' +
         (!app.hidden && v.free < 0 ? ' deficit' : '') +
         '"><i style="width:' +
-        (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v)) +
+        (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v, app.contractOf)) +
         '%"></i></span>'
       : '<small>' + missingSalary + '</small>')
   return btn('goto-statistics', content, 'summaryCard')

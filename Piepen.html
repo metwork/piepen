@@ -4645,9 +4645,11 @@ function learnedCategory(r, s) {
   return s.tags[merchant(r)] || s.tags[key(r)];
 }
 var modelThreshold = 0.85;
-function categoryInfo(r, s) {
+function categoryInfo(r, s, contractId) {
   if (r.transfer) return { cat: special.transfer, transfer: true };
   if (r.cat) return { cat: r.cat, manual: true };
+  const agreed = s.plans?.[contractId]?.cat;
+  if (agreed) return { cat: agreed, contract: true };
   const learned = learnedCategory(r, s);
   if (learned) return { cat: learned, learned: true };
   if (r.amount < 0) {
@@ -4672,8 +4674,8 @@ function categoryInfo(r, s) {
   if (score >= modelThreshold) return { cat, model: true, score };
   return score >= 0.5 ? { ...result, suggestion: cat, score } : result;
 }
-function category(r, s) {
-  return categoryInfo(r, s).cat;
+function category(r, s, contractId) {
+  return categoryInfo(r, s, contractId).cat;
 }
 function learn(s, r, cat) {
   const shop = findShop(r, s);
@@ -5155,30 +5157,61 @@ function purpose(r) {
   const text = r.note || "";
   return text.match(/\b(miete|strom|gas|nebenkosten|kaltmiete|warmmiete)\b/i)?.[0].toLowerCase() || text.match(/mandatereference:\s*([^,\s]+)/i)?.[1] || "";
 }
-function trackRows(rows2) {
+var byDate = (a, b) => a.date.localeCompare(b.date);
+function trackCost({ rows: rows2, due }, r, at, now) {
+  const i = due.findIndex((d) => Math.abs(d - at) <= 5);
+  if (i < 0) return Infinity;
+  const prev = rows2.at(-1);
+  if (now <= due[i] + 5 && Math.abs(r.amount) * 2 < Math.abs(prev.amount)) return Infinity;
+  const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount);
+  const a = purpose(r), b = purpose(prev);
+  const other = a && b && a !== b;
+  if (other && diff > sameAmount) return Infinity;
+  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + intervals[i];
+}
+function trackRows(rows2, today) {
   const tracks = [];
-  for (const r of rows2.slice().sort((a, b) => a.date.localeCompare(b.date))) {
-    let best, score = Infinity;
-    for (const t of tracks) {
-      const prev = t.at(-1), gap = distance(r.date, prev.date);
-      if (gap < 22 || gap > 372) continue;
-      const n = Math.round(gap / 30.44);
-      if (!intervals.includes(n)) continue;
-      const delta = Math.abs(distance(month(prev.date, n), r.date));
-      if (delta > 5) continue;
-      const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount);
-      const a = purpose(r), b = purpose(prev);
-      if (a && b && a !== b && diff > sameAmount) continue;
-      const cost = delta + Math.min(diff * 12, 8) + (a && b && a !== b ? 6 : 0) + n;
-      if (cost < score) {
-        score = cost;
-        best = t;
-      }
+  const sorted = rows2.slice().sort(byDate);
+  const dayOf = (date2) => Date.parse(date2) / dayMs;
+  const days = sorted.map((r) => dayOf(r.date));
+  const now = dayOf(today);
+  const search = (i, taken) => {
+    let best = { cost: Infinity };
+    for (const track of tracks) {
+      const cost = taken?.has(track) ? Infinity : trackCost(track, sorted[i], days[i], now);
+      if (cost < best.cost) best = { track, cost, size: track.rows.length };
     }
-    if (best) best.push(r);
-    else tracks.push([r]);
+    return best;
+  };
+  const found = [];
+  const nearest = (i) => {
+    const last = found[i];
+    return last && last.track?.rows.length === last.size ? last : found[i] = search(i);
+  };
+  const waits = ({ track, cost }, i) => {
+    for (let j = i + 1; j < sorted.length && days[j] - days[i] <= 10; j++) {
+      const other = nearest(j);
+      if (other.track === track && other.cost < cost) return true;
+    }
+    return false;
+  };
+  for (const [i, r] of sorted.entries()) {
+    const taken = /* @__PURE__ */ new Set();
+    let best = nearest(i);
+    while (best.track && waits(best, i)) best = search(i, taken.add(best.track));
+    const track = best.track || { rows: [] };
+    if (!best.track) tracks.push(track);
+    track.rows.push(r);
+    track.due = intervals.map((n) => dayOf(month(r.date, n)));
   }
-  return tracks;
+  return tracks.map((t) => withoutFalseStart(t.rows));
+}
+function withoutFalseStart(rows2) {
+  const steady2 = (r, i) => rows2[i + 2] && closePrice(rows2[i + 1], r) && closePrice(rows2[i + 2], r);
+  const first = rows2.findIndex(steady2);
+  const share = (r) => Math.abs(r.amount / rows2[first].amount);
+  const other = (r) => share(r) < 0.5 || share(r) > 2;
+  return first > 0 && rows2.slice(0, first).every(other) ? rows2.slice(first) : rows2;
 }
 var groupCache = null;
 function withGroupCache(run) {
@@ -5234,15 +5267,13 @@ function partnerBuckets(s, today, add) {
   }
   return buckets;
 }
+var dayGap = (date2, dom) => Math.min(...[-1, 0, 1].map((n) => Math.abs(distance(month(date2, n, dom), date2))));
 function assignManual(rows2, manual, add) {
   const rest = [];
   for (const r of rows2) {
     let match, best = Infinity;
     for (const [id, p] of manual) {
-      const dom = +p.start.slice(-2);
-      const delta = Math.min(
-        ...[-1, 0, 1].map((n) => Math.abs(distance(month(r.date, n, dom), r.date)))
-      );
+      const delta = dayGap(r.date, +p.start.slice(-2));
       const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount;
       const cost = delta + Math.min(diff * 20, 15);
       if (cost < best && (diff < 0.16 || delta <= 4 && diff <= 0.5)) {
@@ -5255,17 +5286,26 @@ function assignManual(rows2, manual, add) {
   }
   return rest;
 }
-function recurringTracks(rest, canonical, s, generic) {
+function recurringTracks(rest, canonical, s, generic, today, known) {
   const cat = category(rest[0], s);
   const canSplit = rest[0].amount > 0 || !everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat);
-  const tracks = canSplit && rest.length >= 3 && rest.slice().sort((a, b) => a.date.localeCompare(b.date)).some((r, i, sorted) => i && distance(r.date, sorted[i - 1].date) < 19) ? trackRows(rest) : [];
+  const sorted = rest.slice().sort(byDate);
+  const crowded = sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19);
+  const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : [];
   const recurring = tracks.filter(
     (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount)
   );
-  const split = recurring.length >= 2 && (rest[0].amount > 0 || recurring.length <= 6 && recurring.some(
+  const split = recurring.length >= 2 && (rest[0].amount > 0 || (known || recurring.length <= 6) && recurring.some(
     (t) => t.length >= 3 || purpose(t[0]) || t[0].amount !== recurring[0][0].amount || canonical !== cycleKey(t[0])
   )) || recurring.length && (rest[0].amount > 0 || generic);
-  return { recurring, split };
+  const single = crowded ? recurring.length === 1 && recurring[0] : sorted;
+  return { recurring, split, single };
+}
+function withoutOthers(rest, recurring) {
+  const [track] = recurring;
+  const recent = track?.slice(-3);
+  if (recurring.length !== 1 || recent.some((r) => !closePrice(r, recent[0]))) return rest;
+  return rest.filter((r) => track.some((x) => x === r || closePrice(x, r)));
 }
 function savedContractIds(s) {
   return /* @__PURE__ */ new Set([
@@ -5283,12 +5323,33 @@ function savedContractIds(s) {
     })
   ]);
 }
+function savedStarts(s) {
+  return [...savedContractIds(s)].sort().flatMap((id) => {
+    const [, base2, date2, amount] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)$/.exec(id) || [];
+    return base2 ? [{ id, base: base2, date: date2, amount: +amount }] : [];
+  });
+}
+var begins = (r, start) => r.date === start.date && r.amount === start.amount;
+function seriesOf(s, start, series) {
+  const same = (r) => begins(r, start);
+  const goesOn = (r, i) => closePrice(r, start) || !i && s.cycles[start.id] !== 0 && intervals.some((n) => offset(start, r, n) <= 5);
+  const day2 = +start.date.slice(-2);
+  const gap = (t) => Math.min(...t.filter(goesOn).map((r) => dayGap(r.date, day2)));
+  return series.find(([r]) => same(r)) || series.find((t) => t.some(same)) || series.filter((t) => gap(t) <= 5).sort((x, y) => gap(x) - gap(y))[0];
+}
+function savedId(s, starts, series, rows2) {
+  const own = starts.filter((x) => seriesOf(s, x, series) === rows2);
+  const present = own.filter((x) => rows2.some((r) => begins(r, x)));
+  const list = present.length ? present : own;
+  return (list.findLast((x) => s.cycles[x.id] !== 0) || list[0])?.id;
+}
 function groupRows(s, today) {
   const groups = /* @__PURE__ */ new Map();
   const add = (id, r) => {
     if (!groups.has(id)) groups.set(id, []);
     if (r) groups.get(id).push(r);
   };
+  const saved2 = savedStarts(s);
   for (const [canonical, { rows: rows2, manual }] of partnerBuckets(s, today, add)) {
     let rest = assignManual(rows2, manual, add);
     if (!rest.length) continue;
@@ -5308,23 +5369,24 @@ function groupRows(s, today) {
       if (payments2.length !== rest.length) rest = payments2;
     }
     const generic = /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0]);
-    const { recurring, split } = recurringTracks(rest, canonical, s, generic);
+    const starts = saved2.filter((x) => x.base === base2);
+    const known = starts.length > 0;
+    const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known);
     if (generic && !pinned.length && !manual.length) continue;
+    if (!split) rest = withoutOthers(rest, recurring);
     if (!split && !manual.length) {
-      for (const r of rest) add(base2, r);
+      const id = !pinned.length && single && savedId(s, starts, [single], single) || base2;
+      for (const r of rest) add(id, r);
       continue;
     }
-    const savedIds = savedContractIds(s);
+    const series = split ? recurring : [rest.slice().sort(byDate)];
     const used = /* @__PURE__ */ new Set();
-    const candidates = split ? recurring : [rest.slice().sort((a, b) => a.date.localeCompare(b.date))];
     if (pinned.length && s.plans?.[base2]?.amount)
-      candidates.sort(
+      series.sort(
         (a, b) => Number(b.some((r) => Math.abs(r.amount) === s.plans[base2].amount)) - Number(a.some((r) => Math.abs(r.amount) === s.plans[base2].amount))
       );
-    for (const t of candidates) {
-      const first = t[0];
-      const suffix = "|" + first.date + "|" + first.amount;
-      let id = t.map((r) => base2 + "|" + r.date + "|" + r.amount).find((key2) => savedIds.has(key2) && !used.has(key2)) || base2 + suffix;
+    for (const t of series) {
+      let id = savedId(s, starts, series, t) || base2 + "|" + t[0].date + "|" + t[0].amount;
       if (pinned.length && !used.size) id = base2;
       if (used.has(id)) id += "|" + used.size;
       used.add(id);
@@ -5356,7 +5418,7 @@ function joinAccountChanges(groups, s) {
   }
   for (const parts of byPartner.values()) {
     if (parts.length < 2) continue;
-    for (const p of parts) p.rows.sort((a, b) => a.date.localeCompare(b.date));
+    for (const p of parts) p.rows.sort(byDate);
     parts.sort((a, b) => a.rows[0].date.localeCompare(b.rows[0].date));
     for (let i = 1; i < parts.length; i++) {
       const before = parts[i - 1], after = parts[i];
@@ -5397,10 +5459,9 @@ function singleGap(rows2, known) {
   if (intervals.includes(n) && gaps.every((g) => g === n || g === 2 * n) && gaps.filter((g) => g === 2 * n).length === 1)
     return n;
 }
-function casualPurchase(rows2, s) {
+function casualPurchase(rows2, s, cat) {
   const last = rows2[0];
   if (last.amount >= 0) return false;
-  const cat = category(last, s);
   if (!frequentShops.includes(cat) && !["Shopping", "Bekleidung", "Elektronik", "Drogerie", "Bargeld"].includes(cat) && parentOf(s, cat) !== "Haustiere" && cat !== "Haustiere" && parentOf(s, cat) !== "Essen & Trinken")
     return false;
   const recent = rows2.slice(0, 6);
@@ -5476,13 +5537,14 @@ function salaryEstimate(rows2) {
 }
 function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
   const [last, prev] = rows2;
-  if (!prev || casualPurchase(rows2, s)) return null;
+  const cat = plan.cat ? "" : category(last, s);
+  if (!prev || casualPurchase(rows2, s, cat)) return null;
   const review2 = (reviewReason, interval2) => {
     if (!plan.end && day(month(last.date, interval2), 5) >= (retainFrom || today))
       ownerReview?.push({ ...last, id, rows: rows2, interval: interval2, uncertain: true, reviewReason });
   };
   const known = subscription(last, s);
-  const pattern = last.amount < 0 && (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s)))) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
+  const pattern = last.amount < 0 && (everyday.has(cat) || everyday.has(parentOf(s, cat))) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
   const { interval } = pattern;
   if (!interval) return null;
   const skipped = !!pattern.skipped;
@@ -5502,7 +5564,7 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
       );
     return null;
   }
-  if (!consistent && last.amount < 0 && variableSpending.includes(category(last, s)) && !/abo|subscription|deutschlandticket/i.test(last.name + " " + (last.note || "")))
+  if (!consistent && last.amount < 0 && variableSpending.includes(cat) && !/abo|subscription|deutschlandticket/i.test(last.name + " " + (last.note || "")))
     return null;
   return {
     interval,
@@ -5626,6 +5688,32 @@ function contracts(s, today, {
   }
   return list.sort((a, b) => (a.next || "9999").localeCompare(b.next || "9999"));
 }
+function steady(rows2, today) {
+  const tracks = trackRows(rows2, today);
+  const enough = Math.min(3, Math.max(...tracks.map((t) => t.length)));
+  const regular = tracks.filter((t) => t.length >= enough).flat();
+  return rows2.filter((r) => r.contractId || regular.some((x) => x === r || closePrice(x, r)));
+}
+function bookingContracts(s, today, active) {
+  const result = /* @__PURE__ */ new Map();
+  const add = (id, rows2, end) => {
+    for (const r of rows2) if (!end || r.date <= end) result.set(r, id);
+  };
+  for (const [id, rows2] of contractGroups(s, today)) {
+    const { cat, end } = s.plans?.[id] || {};
+    if (cat) add(id, steady(rows2, today), end);
+  }
+  for (const c of active) add(c.id, c.rows, c.end);
+  return result;
+}
+function dropContract(s, id, rows2) {
+  const { cat } = s.plans[id] || {};
+  if (cat) {
+    for (const r of rows2) if (!r.cat) Object.assign(r, { cat, noTraining: true });
+  }
+  delete s.plans[id];
+  s.cycles[id] = 0;
+}
 function archiveFor(s, today) {
   if (!s.archive?.length) return [];
   const ids = JSON.stringify((s.accounts || []).map((a) => a.id).sort());
@@ -5653,16 +5741,17 @@ function paymentStart(s, today) {
   return incomePeriod(s, today)?.start || month(today, 0, 1);
 }
 function salaryDeposits(s, today) {
-  const salaries = contracts(s, today).filter(
-    (c) => c.amount > 0 && category(c, s) === special.salary
-  );
+  const active = contracts(s, today);
+  const contractOf = bookingContracts(s, today, active);
+  const salaries = active.filter((c) => c.amount > 0 && category(c, s) === special.salary);
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])));
   const byId = new Map(salaries.map((c) => [c.id, c]));
   const deposits = s.rows.filter((r) => {
     if (r.transfer || r.amount <= 0 || r.date > today) return false;
     const id = salaryRows.get(r) ?? cycleKey(r);
     if (s.plans?.[id]?.end && !byId.has(id)) return false;
-    return s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === special.salary);
+    const cat = category(r, s, contractOf.get(r));
+    return s.cycles[id] !== 0 && (byId.has(id) || cat === special.salary);
   });
   return { salaries, salaryRows, byId, deposits };
 }
@@ -5727,7 +5816,7 @@ function irregular(s, today, active) {
     if (!rows2 || rows2.length < 3) continue;
     rows2.sort((a, b) => b.date.localeCompare(a.date));
     const last = rows2[0], cat = category(last, s);
-    if (last.date < day(today, -100) || casualPurchase(rows2, s) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
+    if (last.date < day(today, -100) || casualPurchase(rows2, s, cat) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
       continue;
     const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs;
     const gaps = [gap(last, rows2[1]), gap(rows2[1], rows2[2])];
@@ -5820,7 +5909,7 @@ function dailyProfile(s, today, recent, fixed, days, active) {
   const deviation = Math.sqrt(
     sorted.reduce((v, w) => v + (Math.min(w, cap) - mean) ** 2, 0) / (sorted.length || 1)
   );
-  const spread = sorted.length < 4 || !mean ? 0.45 : Math.min(0.6, Math.max(0.15, deviation / mean));
+  const spread2 = sorted.length < 4 || !mean ? 0.45 : Math.min(0.6, Math.max(0.15, deviation / mean));
   function costs(date2) {
     const items = [];
     for (const g of groups.values()) {
@@ -5838,7 +5927,7 @@ function dailyProfile(s, today, recent, fixed, days, active) {
     }
     return items;
   }
-  return { costs, spread };
+  return { costs, spread: spread2 };
 }
 function paymentContracts(s, today, start = paymentStart(s, today)) {
   return contracts(s, today, { includeEnded: true, includeToday: true, retainFrom: start });
@@ -5969,6 +6058,8 @@ function decidePair(s, keep, other, merge, details) {
     if (target === other.id) s.mergedContracts[id] = keep.id;
   s.mergedContracts[other.id] = keep.id;
   s.cycles[keep.id] = keep.interval;
+  const cat = s.plans?.[keep.id]?.cat || s.plans?.[other.id]?.cat;
+  if (cat) s.plans[keep.id] = { ...s.plans[keep.id], cat };
 }
 function missingDebits(s, today) {
   const start = day(today, -45);
@@ -6002,7 +6093,7 @@ function forecast(s, today, n, mode = "real", startOfPeriod = paymentStart(s, to
   const recent = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= today);
   const first = recent.reduce((a, r) => r.date < a ? r.date : a, today);
   const days = Math.max(1, 1 + distance(today, first));
-  const { costs, spread } = mode === "fixed" ? { spread: 0 } : dailyProfile(s, today, recent, fixed, days, active);
+  const { costs, spread: spread2 } = mode === "fixed" ? { spread: 0 } : dailyProfile(s, today, recent, fixed, days, active);
   let balance = s.balance, low = balance, high = balance, total = 0;
   const points = [];
   for (let i = 1; i <= n; i++) {
@@ -6011,16 +6102,16 @@ function forecast(s, today, n, mode = "real", startOfPeriod = paymentStart(s, to
     const items = mode === "fixed" ? [] : costs(date2);
     const estimates = items.map(({ name, value }) => ({
       name,
-      amount: -Math.round(value * (mode === "safe" ? 1 + spread : 1))
+      amount: -Math.round(value * (mode === "safe" ? 1 + spread2 : 1))
     })).filter((r) => r.amount);
     const variable = sum(estimates), known = sum(events);
     total += variable;
     balance += known + variable;
-    low += known - items.reduce((v, r) => v + Math.round(r.value * (1 + spread)), 0);
-    high += known - items.reduce((v, r) => v + Math.round(r.value * (1 - spread)), 0);
+    low += known - items.reduce((v, r) => v + Math.round(r.value * (1 + spread2)), 0);
+    high += known - items.reduce((v, r) => v + Math.round(r.value * (1 - spread2)), 0);
     points.push({ date: date2, balance, events, estimates, variable, low, high });
   }
-  return { points, daily: Math.round(total / n), days, spread };
+  return { points, daily: Math.round(total / n), days, spread: spread2 };
 }
 function captureForecast(s, today) {
   const archive = archiveFor(s, today);
@@ -6073,11 +6164,11 @@ function available(s, today) {
     free: income + incoming - spent - fixed
   };
 }
-function review(s, today) {
+function review(s, today, contractOf = /* @__PURE__ */ new Map()) {
   const cutoff = day(today, -30);
   const recent = s.rows.filter((r) => r.date > cutoff && r.date <= today);
   const spending = recent.filter((r) => !r.transfer && r.amount < 0);
-  const open = spending.filter((r) => category(r, s) === special.other);
+  const open = spending.filter((r) => category(r, s, contractOf.get(r)) === special.other);
   const result = { count: spending.length, open, comparison: null };
   const history2 = s.rows.filter((r) => r.date <= cutoff).map((r) => ({ ...r }));
   if (!history2.some((r) => r.date <= day(cutoff, -29))) return result;
@@ -6114,7 +6205,7 @@ function coverage(balance, points) {
   const low = points.reduce((min, p) => p.balance < min.balance ? p : min, { balance });
   return { low, first: balance < 0 ? { balance } : points.find((p) => p.balance < 0) };
 }
-function statementGroups(s, active, posted, expected, excluded) {
+function statementGroups(s, active, posted, expected, excluded, contractOf = /* @__PURE__ */ new Map()) {
   const fixed = new Map(
     active.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end).map((r) => [r, c]))
   );
@@ -6128,7 +6219,7 @@ function statementGroups(s, active, posted, expected, excluded) {
   const isSaving = (cat) => (parentOf(s, cat) || cat) === special.savings;
   for (const r of posted) {
     const c = fixed.get(r);
-    const index2 = r.transfer ? 4 : r.amount > 0 ? 0 : isSaving(category(r, s)) || c && isSaving(c.cat) ? 2 : c ? 1 : 3;
+    const index2 = r.transfer ? 4 : r.amount > 0 ? 0 : isSaving(category(r, s, contractOf.get(r))) || c && isSaving(c.cat) ? 2 : c ? 1 : 3;
     groups[index2].booked.push(r);
   }
   for (const r of expected) {
@@ -6138,8 +6229,8 @@ function statementGroups(s, active, posted, expected, excluded) {
   groups[4].expected.push(...excluded);
   return groups;
 }
-function freeShare(s, active, v) {
-  const other = statementGroups(s, active, v.booked, v.expected, v.excluded)[3];
+function freeShare(s, active, v, contractOf) {
+  const other = statementGroups(s, active, v.booked, v.expected, v.excluded, contractOf)[3];
   const room = v.free - sum(other.booked) - sum(other.pending) - sum(other.expected);
   return room > 0 ? Math.min(1, Math.max(0, v.free / room)) : 0;
 }
@@ -6181,20 +6272,19 @@ function historyStart(s, today) {
 }
 function insightBase(s, today, active) {
   const finder = periodFinder(s, today);
-  const contractOf = /* @__PURE__ */ new Map();
-  for (const c of active)
-    for (const r of c.rows) if (!c.end || r.date <= c.end) contractOf.set(r, c);
+  const contractOf = bookingContracts(s, today, active);
   const byId = new Map(active.map((c) => [c.id, c]));
   const main = (cat) => parentOf(s, cat) || cat;
-  const entry = (r, contract, pending = false) => {
-    const cat = r.cat || s.plans?.[contract?.id]?.cat || category(r, s);
+  const entry = (r, id, pending = false) => {
+    const cat = category(r, s, id);
+    const contract = byId.get(id);
     return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: budgetDate(r) };
   };
-  const hold = (r) => entry(r, byId.get(r.matchedContract), true);
+  const hold = (r) => entry(r, r.matchedContract, true);
   const entries = s.rows.filter((r) => !r.transfer && r.amount && budgetDate(r) <= today).map((r) => entry(r, contractOf.get(r)));
   const open = finder.now?.expected || [];
   const holds = open.filter((r) => r.pending);
-  const due = open.filter((r) => !r.pending).map((r) => ({ ...entry(r, r), date: r.date < today ? today : r.date }));
+  const due = open.filter((r) => !r.pending).map((r) => ({ ...entry(r, r.id), date: r.date < today ? today : r.date }));
   const reserved = pendingRows(s, today).filter((r) => r.purchaseDate || r.reservedOn);
   const held = (offset2) => offset2 ? reserved.filter((r) => within(budgetDate(r), finder.at(offset2))) : holds;
   const history2 = historyStart(s, today);
@@ -6210,7 +6300,21 @@ function insightBase(s, today, active) {
     return [...entries.filter((e) => within(e.date, period)), ...held(offset2).map(hold)];
   };
   const known = (offset2) => covered(history2.all)(finder.at(offset2));
-  return { s, today, active, entries, due, history: history2, known, held, during, complete, main, ...finder };
+  return {
+    s,
+    today,
+    active,
+    contractOf,
+    entries,
+    due,
+    history: history2,
+    known,
+    held,
+    during,
+    complete,
+    main,
+    ...finder
+  };
 }
 function periodStatement(base2, offset2 = 0) {
   const { s, today, active } = base2;
@@ -6222,7 +6326,8 @@ function periodStatement(base2, offset2 = 0) {
     active,
     booked,
     now?.expected || base2.held(offset2),
-    now?.excluded || []
+    now?.excluded || [],
+    base2.contractOf
   );
   const [income, contracts2, saved2, other] = groups.map(
     (g) => sum(g.booked) + sum(g.pending) + sum(g.expected)
@@ -6683,6 +6788,8 @@ var app = {
   data: saved || example(),
   page: void 0,
   active: void 0,
+  // The id of the contract for each booking that belongs to one.
+  contractOf: /* @__PURE__ */ new Map(),
   // The tab a detail page was opened from, and the parts that are unfolded.
   origin: "",
   folds: unfolded(),
@@ -6733,6 +6840,15 @@ var app = {
   locked: false
 };
 Object.setPrototypeOf(app.data.tags, null);
+var holdKey = (r) => JSON.stringify([r.account, r.name, r.amount, r.originalDate || r.date]);
+function setContracts(active) {
+  app.active = active;
+  app.contractOf = bookingContracts(app.data, app.today, active);
+  for (const r of scheduledPayments(app.data, app.today, day(app.today, 31), active))
+    if (r.matchedContract) app.contractOf.set(holdKey(r), r.matchedContract);
+}
+var contractIdOf = (r) => app.contractOf.get(r.pending ? holdKey(r) : r);
+var bookingsOf = (id) => app.data.rows.filter((r) => app.contractOf.get(r) === id);
 var account = (id) => app.data.accounts.find((a) => a.id === id);
 
 // web/ui/dom.mjs
@@ -8235,10 +8351,10 @@ function installClassifier(s, result) {
 function needsDailyTraining(s, now = Date.now()) {
   return !!s?.rows.length && s.mlEnabled !== false && (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 864e5);
 }
-function needsReview(r, s) {
+function needsReview(r, s, contractId) {
   if (r.transfer || r.cat || s.mlEnabled === false) return false;
-  const info = categoryInfo(r, s);
-  return !info.learned && !info.model && (!info.match || !!info.suggestion);
+  const info = categoryInfo(r, s, contractId);
+  return !info.contract && !info.learned && !info.model && (!info.match || !!info.suggestion);
 }
 function updateTraining(state, previous, imported = false) {
   if (state.mlEnabled === false || !state.rows.length) {
@@ -8422,8 +8538,7 @@ function dueText(c) {
 }
 function rejectContract(c) {
   if (!c || app.data.plans[c.id]?.source) return;
-  app.data.cycles[c.id] = 0;
-  delete app.data.plans[c.id];
+  dropContract(app.data, c.id, bookingsOf(c.id));
   return save((c.manual ? "Vertrag entfernt" : "Kein Vertrag") + " · Buchungen bleiben erhalten");
 }
 function deleteContract(c) {
@@ -8431,10 +8546,9 @@ function deleteContract(c) {
     "Vertrag löschen?",
     "<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>",
     () => {
+      dropContract(app.data, c.id, bookingsOf(c.id));
       for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId;
-      delete app.data.plans[c.id];
-      if (c.rows.length) app.data.cycles[c.id] = 0;
-      else delete app.data.cycles[c.id];
+      if (!c.rows.length) delete app.data.cycles[c.id];
       return save("Vertrag gelöscht");
     },
     "Löschen"
@@ -9276,7 +9390,7 @@ function summary() {
   const v = available(app.data, app.today);
   const title = "Verfügbar bis " + (app.data.availableUntil === "month" ? "Monatsende" : "zum Gehalt");
   const remaining = !v ? "Zeitraum wählen" : !v.days ? "Gehalt ausstehend" : v.days + " " + (v.days === 1 ? "Tag" : "Tage");
-  const content = '<span class="flex"><b>' + title + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v)) + '%"></i></span>' : "<small>" + missingSalary + "</small>");
+  const content = '<span class="flex"><b>' + title + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v, app.contractOf)) + '%"></i></span>' : "<small>" + missingSalary + "</small>");
   return btn("goto-statistics", content, "summaryCard");
 }
 
@@ -9388,14 +9502,14 @@ function forecastPage() {
   const data = projected(app.data, app.scope);
   if (data === app.data) app.scope = "";
   const result = forecast(data, app.today, app.horizon, app.mode, paymentStart(app.data, app.today));
-  const { points, days, spread } = result;
+  const { points, days, spread: spread2 } = result;
   const { low, first } = coverage(data.balance, points);
   const label = first ? first.date ? "Unter null ab " + date(first.date) : "Heute unter null" : "Durchgehend gedeckt";
   const salary = points.find((p) => p.events.some((e) => e.salary));
   const scenarios = Object.entries({ fixed: "Fixkosten", real: "Realistisch", safe: "Vorsichtig" }).map(
     ([v, name]) => '<button type="button" aria-pressed="' + (v === app.mode) + '" data-act="mode-' + v + '">' + name + "</button>"
   ).join("");
-  const range = Math.round(spread * 100);
+  const range = Math.round(spread2 * 100);
   const everyday2 = 0 - points.reduce((v, p) => v + p.variable, 0);
   const included = data.accounts.some(
     (a) => a.pending?.length && ["ITAV", "CLAV", "XPCD"].includes(a.balanceType)
@@ -9437,12 +9551,12 @@ function savedAccuracy() {
   ).join("");
 }
 function accuracyPanel() {
-  const { count, open, comparison: c } = review(app.data, app.today);
+  const { count, open, comparison: c } = review(app.data, app.today, app.contractOf);
   const audit = c ? "<h3>Rückrechnung · 30 Tage</h3><p>Vor 30 Tagen hätte Piepen mit " + fmt(c.estimate) + " gerechnet. Tatsächlich sind es " + fmt(app.data.balance) + ". Abweichung: " + fmt(Math.abs(app.data.balance - c.estimate)) + " " + (app.data.balance === c.estimate ? "" : app.data.balance > c.estimate ? "mehr" : "weniger") + ".</p><p>" + (c.due ? c.hits + " von " + c.due + " erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht." + (c.hits ? " Mittlere absolute Abweichung pro Treffer " + fmt(Math.round(c.amountError / c.hits)) + "." : "") : "Keine abschließend prüfbaren regelmäßigen Zahlungen.") + "</p><p>Rückrechnung mit heutigen Regeln, " + c.days + " Tagen Vorgeschichte und dem aus den Umsätzen rekonstruierten Startsaldo. Die letzten vier Tage bleiben beim Terminvergleich offen. Fehlende Umsätze können das Ergebnis verzerren.</p>" : "<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>";
   return savedAccuracy() + audit + "<h3>Kategorien</h3><p>" + (count ? count - open.length + " von " + count + " Ausgaben der letzten 30 Tage haben eine konkrete Kategorie." : "Keine Ausgaben in diesem Zeitraum.") + " Je mehr davon, desto genauer die Schätzung.</p>" + (open.length ? rows([...open].sort((a, b) => a.amount - b.amount).slice(0, 5)) + listButton(
     "Sonstiges",
     "letzte 30 Tage",
-    () => review(app.data, app.today).open,
+    () => review(app.data, app.today, app.contractOf).open,
     "Alle ohne Kategorie anzeigen (" + open.length + ")",
     "link"
   ) : "");
@@ -9559,7 +9673,7 @@ function renderPage(motion) {
   prepare(app.data);
   app.page = currentPage();
   app.data.rows.sort((a, b) => b.date.localeCompare(a.date));
-  app.active = paymentContracts(app.data, app.today);
+  setContracts(paymentContracts(app.data, app.today));
   if (app.page !== "accounts") app.arrangeAccounts = false;
   if (previous !== app.page) {
     motion = "page";
@@ -9619,10 +9733,13 @@ function openSelection(selection) {
   location.hash = "transactions";
   window.scrollTo(0, 0);
 }
+var bookingInfo = (r) => categoryInfo(r, app.data, contractIdOf(r));
+var bookingCategory = (r) => bookingInfo(r).cat;
 function rows(list, up = false, showDate = true) {
   return list.map((r) => {
     const c = app.active.find((c2) => c2.rows.includes(r));
-    const sub = (up ? periods[r.interval] : '<i class="catdot" style="background:' + paint(category(r, app.data)) + '"></i>' + esc(labelText(category(r, app.data)))) + (r.pending ? " · Vorgemerkt" : "") + (app.page === "transactions" ? " · " + esc(account(r.account).name) : "") + (up && r.increase && app.page === "contracts" ? " · Erhöhung um " + fmt(r.increase) : "");
+    const cat = bookingCategory(r);
+    const sub = (up ? periods[r.interval] : '<i class="catdot" style="background:' + paint(cat) + '"></i>' + esc(labelText(cat))) + (r.pending ? " · Vorgemerkt" : "") + (app.page === "transactions" ? " · " + esc(account(r.account).name) : "") + (up && r.increase && app.page === "contracts" ? " · Erhöhung um " + fmt(r.increase) : "");
     return btn(
       r.pending ? pendingAction(r) : up ? "plan-" + app.active.findIndex((item) => item.id === r.id) : "edit-" + app.data.rows.indexOf(r),
       shopLine(r, up || r.pending ? "" : newDot(r)) + (c ? icon("repeat") : "") + "<small>" + sub + "</small></span>" + (showDate ? "<time>" + (!up && r.date === app.today ? "Heute" : date(
@@ -9652,10 +9769,9 @@ function newLine(fresh, all) {
 function filtered() {
   const selection = app.expenseSelection;
   const selected = selection ? new Set(selection.find()) : null;
-  const holdKey = (r) => JSON.stringify([r.account, r.name, r.amount, r.originalDate || r.date]);
   const heldKeys = new Set([...selected || []].filter((r) => r.pending).map(holdKey));
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
-    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data)) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) || r.pending && heldKeys.has(holdKey(r)) : !app.filter || category(r, app.data) === app.filter || parentOf(app.data, category(r, app.data)) === app.filter) && matchesSearch(r, [shopTitle(r), r.name, r.note || "", r.memo || ""].join(" "), app.query)
+    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data, contractIdOf(r))) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) || r.pending && heldKeys.has(holdKey(r)) : !app.filter || bookingCategory(r) === app.filter || parentOf(app.data, bookingCategory(r)) === app.filter) && matchesSearch(r, [shopTitle(r), r.name, r.note || "", r.memo || ""].join(" "), app.query)
   );
   const narrowed = app.merchantFilter || app.reviewOnly || selected;
   const fresh = narrowed ? [] : matches.filter((r) => !r.pending && isNew(r));
@@ -9666,9 +9782,9 @@ function filtered() {
   showList(booked);
   return summary2 + (holds.length ? '<h3 class="dayHead">Vorgemerkt</h3>' + rows(holds) : "") + (booked.length || !holds.length ? ledger(booked) : "");
 }
-function categoryHint(r) {
-  const info = categoryInfo(r, app.data);
-  if (info.manual || info.transfer) return "";
+function categoryHint(r, contractId) {
+  const info = categoryInfo({ ...r, cat: "", transfer: false }, app.data, contractId);
+  if (info.contract) return "Kategorie des Vertrags";
   if (info.shop)
     return "Händler erkannt" + (info.match === shopTitle(r) ? "" : " · " + esc(info.match));
   if (info.mcc) return "Händlercode der Bank";
@@ -9790,37 +9906,49 @@ function offerSaving(used) {
   used?.closest(".txRow, .txToggle, .contractPayment")?.scrollIntoView({ block: "nearest" });
 }
 function categoryProposal(r) {
-  const info = categoryInfo(r, app.data);
+  const info = bookingInfo(r);
   const proposal = info.suggestion || info.cat;
   return {
     proposal,
     suggested: !!info.suggestion,
-    confirm: !r.cat && !r.transfer && app.data.mlEnabled !== false && ![special.other, special.income, special.salary, special.refunds].includes(proposal)
+    confirm: !r.cat && !r.transfer && !info.contract && app.data.mlEnabled !== false && ![special.other, special.income, special.salary, special.refunds].includes(proposal)
   };
 }
 var toggle = (name, on, text) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + "></label>";
 function categoryRow(r, { suggested, confirm: confirm2 }) {
-  const whose = r.name === unnamed ? "ohne Namen" : "von " + esc(shopTitle(r));
   return '<div class="txCategory"><label class="txRow"><span>Kategorie</span>' + categoryField("cat", r.cat || "", "", { transfer: true, plain: true }) + '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' + (confirm2 ? btn("acceptCategory", suggested ? "Übernehmen" : "Stimmt", "acceptCategory") : "") + '</div><div class="txOthers">' + toggle(
     "remember",
     !r.noTraining,
-    "<span>Auch für andere Buchungen " + whose + '<small aria-live="polite"></small></span>'
+    "<span>" + esc(followers(r)) + '<small aria-live="polite"></small></span>'
   ) + "</div></div>";
 }
-var reachesOthers = (r, cat) => cat !== (r.cat || "") && ![cat, r.cat].includes(special.transfer) && !!(cat || learnedCategory(r, app.data));
-function withRule(r, cat) {
-  const data = { ...app.data, tags: { __proto__: null, ...app.data.tags } };
-  learn(data, r, cat);
+var followers = (r, reach) => "Auch für andere Buchungen " + (reach === "contract" ? "dieses Vertrags" : r.name === unnamed ? "ohne Namen" : "von " + shopTitle(r));
+function reachOf(r, cat, contractId) {
+  if (cat === (r.cat || "") || [cat, r.cat].includes(special.transfer)) return "";
+  const agreed = app.data.plans[contractId]?.cat;
+  if (contractId && cat) return cat === agreed ? "" : "contract";
+  return cat || !agreed && learnedCategory(r, app.data) ? "partner" : "";
+}
+function spread(s, r, cat, contractId) {
+  const reach = reachOf(r, cat, contractId);
+  if (reach === "contract") s.plans[contractId] = { ...s.plans[contractId], cat };
+  else if (reach) learn(s, r, cat);
+}
+function withFollowers(r, cat, contractId) {
+  const { tags, plans } = app.data;
+  const data = { ...app.data, tags: { __proto__: null, ...tags }, plans: { ...plans } };
+  spread(data, r, cat, contractId);
   return data;
 }
-function automaticCategory(r, others) {
-  const data = others && reachesOthers(r, "") ? withRule(r, "") : app.data;
-  return category({ ...r, cat: "", transfer: false }, data);
+function automaticCategory(r, others, contractId) {
+  const data = others ? withFollowers(r, "", contractId) : app.data;
+  return category({ ...r, cat: "", transfer: false }, data, contractId);
 }
-function othersReached(r, cat) {
-  const data = withRule(r, cat);
-  const changed = (x) => x !== r && category(x, data) !== category(x, app.data);
+function othersReached(r, cat, contractOf, future) {
+  const data = withFollowers(r, cat, contractOf.get(r));
+  const changed = (x) => x !== r && category(x, data, contractOf.get(x)) !== category(x, app.data, app.contractOf.get(x));
   const count = app.data.rows.filter(changed).length;
+  if (!future) return count ? count + " weitere" : "";
   return count ? count + " weitere und alle künftigen" : "Alle künftigen";
 }
 function pairRow(p) {
@@ -9840,7 +9968,7 @@ function pairRow(p) {
 var letters = (name) => name.toLowerCase().replace(/[^\p{L}\d]/gu, "");
 function contractSummary(r, c) {
   if (!c)
-    return "<i>Keiner</i>" + (isTopUp(r) && r.contractId !== "none" ? "<small>Guthabenaufladung</small>" : "");
+    return (contractIdOf(r) ? "<i>Zurzeit nicht aktiv</i>" : "<i>Keiner</i>") + (isTopUp(r) && r.contractId !== "none" ? "<small>Guthabenaufladung</small>" : "");
   const named = !letters(shopTitle(r)).includes(letters(shopTitle(c)));
   const rhythm = periods[c.interval];
   const details = [
@@ -9874,64 +10002,106 @@ function cycleField(c, k) {
     app.data.cycles[k] ?? ""
   ) + "</label>";
 }
+var sameAssignment = (r, f) => f.assignment === (r.contractId || "");
+var newInterval = (r, k, f) => sameAssignment(r, f) && f.cycle !== void 0 && f.cycle !== String(app.data.cycles[k] ?? "") && !app.data.plans[k]?.source;
+function writeContract(s, item, r, k, f) {
+  if (f.assignment && !f.transfer) item.contractId = f.assignment;
+  else delete item.contractId;
+  if (!newInterval(r, k, f)) return;
+  if (f.cycle === "0")
+    dropContract(
+      s,
+      k,
+      s.rows.filter((x) => app.contractOf.get(x === item ? r : x) === k)
+    );
+  else if (f.cycle) s.cycles[k] = +f.cycle;
+  else {
+    const { cat } = s.plans[k] || {};
+    delete s.cycles[k];
+    delete s.plans[k];
+    if (cat) s.plans[k] = { cat };
+  }
+}
+function contractsAfter(r, k, { cycle, ...f }) {
+  if (cycle !== "0") f.cycle = cycle;
+  const item = { ...r, transfer: !!f.transfer, cat: r.transfer ? "" : r.cat };
+  const moved = item.transfer !== !!r.transfer || !sameAssignment(r, f);
+  if (!moved && !newInterval(r, k, f)) return app.contractOf;
+  const { cycles, plans, rows: rows2 } = app.data;
+  const s = { ...app.data, cycles: { ...cycles }, plans: { ...plans } };
+  s.rows = rows2.map((x) => x === r ? item : x);
+  writeContract(s, item, r, k, f);
+  const contractOf = withGroupCache(
+    () => bookingContracts(s, app.today, paymentContracts(s, app.today))
+  );
+  return contractOf.set(r, contractOf.get(item));
+}
 function saveBooking(i, r, k, f) {
   const item = { ...r };
   item.memo = f.memo.trim();
-  if (f.assignment) item.contractId = f.assignment;
-  else delete item.contractId;
   if (f.transfer && !r.transfer) f.cat = special.transfer;
   if (!f.transfer && f.cat === special.transfer) f.cat = "";
   item.cat = f.cat;
   item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
-  if (f.transfer) delete item.contractId;
+  const contractId = contractsAfter(r, k, f).get(r);
   const p = counterpart(app.data, r);
   if (p && (f.transfer ? !p.transfer : r.transfer))
     setTransfer(p, f.pairTransfer ? f.transfer : p.transfer);
   if (f.cat !== (r.cat || "")) {
     item.noTraining = !f.remember;
     delete item.ml;
-    if (f.remember && reachesOthers(r, f.cat)) learn(app.data, item, f.cat);
-    if (app.demo && f.remember && f.cat !== special.transfer) {
+    if (f.remember) spread(app.data, r, f.cat, contractId);
+    if (f.cat && f.cat === app.data.plans[contractId]?.cat) item.cat = "";
+    else if (app.demo && f.remember && f.cat !== special.transfer) {
       app.data.mlStats ??= {};
       app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1;
     }
   }
-  if (f.assignment === (r.contractId || "") && f.cycle !== void 0 && f.cycle !== String(app.data.cycles[k] ?? "") && !app.data.plans[k]?.source) {
-    if (f.cycle === "" || f.cycle === "0") delete app.data.plans[k];
-    if (f.cycle === "") delete app.data.cycles[k];
-    else app.data.cycles[k] = +f.cycle;
-  }
   app.data.rows[i] = item;
+  writeContract(app.data, item, r, k, f);
   return save("Buchung gespeichert");
 }
-function wireBookingDialog(r, p, { proposal, confirm: confirm2 }) {
+function wireBookingDialog(r, p, k, { proposal, confirm: confirm2 }) {
   const form = dialog.querySelector("form");
   const memo = $("textarea[name=memo]");
   const cat = $("#cat");
   const others = $("input[name=remember]");
   const transfer = $("input[name=transfer]");
   const both = $("input[name=pairTransfer]");
+  const { assignment, cycle } = form.elements;
   form.querySelector(":scope > .primary").hidden = true;
   form.oninput = form.onchange = memo.onclick = (e) => offerSaving(e.target);
   const update = () => {
     const off = !transfer.checked;
     const changed = cat.value !== (r.cat || "") || off === !!r.transfer;
     const found = !off && !cat.value;
-    setAutomatic("cat", found ? special.transfer : automaticCategory(r, others.checked));
-    const hint = !changed ? categoryHint(r) : off && !cat.value ? "Automatische Zuordnung" : "";
+    const contractOf = contractsAfter(r, k, {
+      transfer: !off,
+      assignment: assignment.value,
+      cycle: cycle?.value
+    });
+    const contractId = contractOf.get(r);
+    const agreed = !!app.data.plans[contractId]?.cat;
+    setAutomatic("cat", found ? special.transfer : automaticCategory(r, others.checked, contractId));
+    const reason = changed && !agreed ? "Automatische Zuordnung" : categoryHint(r, contractId);
+    const hint = off && !cat.value ? reason : "";
     $("#txSource").innerHTML = hint;
     $(".txHint").hidden = !hint;
-    const reaches = reachesOthers(r, cat.value);
-    $(".txOthers").hidden = !reaches;
-    if (reaches)
-      $(".txOthers small").textContent = others.checked ? othersReached(r, cat.value) : "Nur diese Buchung";
+    if (confirm2) $("[data-act=acceptCategory]").hidden = agreed;
+    const reach = reachOf(r, cat.value, contractId);
+    const lasting = reach !== "contract" || cycle?.value !== "0";
+    const reached = reach && othersReached(r, cat.value, contractOf, lasting);
+    $(".txOthers").hidden = !reached;
+    $(".txOthers span").firstChild.data = followers(r, reach);
+    $(".txOthers small").textContent = others.checked ? reached : "Nur diese Buchung";
     $(".txContractBox").hidden = !off;
     $(".txPair").hidden = off && !(r.transfer && p);
     if (!p) return;
     $(".txPair .txToggle").hidden = !off && p.transfer;
     $(".txPair .txToggle small").textContent = !both.checked ? "Nur diese Buchung" : off ? "Beide sind keine Umbuchung mehr" : "Beide sind eine Umbuchung";
   };
-  others.onchange = update;
+  others.onchange = assignment.onchange = update;
+  if (cycle) cycle.onchange = update;
   if (p) both.onchange = update;
   transfer.onchange = () => {
     if (transfer.checked === !!r.transfer) cat.value = r.cat || "";
@@ -9990,7 +10160,7 @@ function edit(i, back, memo) {
   const saved2 = r.memo || "";
   memo ??= saved2;
   const c = app.active.find((x) => x.rows.includes(r));
-  const k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) });
+  const k = c?.id || contractIdOf(r) || cycleKey({ ...r, name: partnerName(r, app.data) });
   const p = counterpart(app.data, r);
   const proposal = categoryProposal(r);
   const { chart: chart2 = "", others } = merchantHistory(r);
@@ -10003,7 +10173,7 @@ function edit(i, back, memo) {
     }
   );
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open();
-  wireBookingDialog(r, p, proposal);
+  wireBookingDialog(r, p, k, proposal);
   if (memo !== saved2) dialog.querySelector("form > .primary").hidden = false;
   if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back);
   markSeen(r);
@@ -10025,7 +10195,7 @@ function pendingAction(r) {
 function pendingDialog(index2) {
   const r = pendingRows(app.data, app.today)[index2];
   if (!r) return;
-  const cat = category(r, app.data);
+  const cat = bookingCategory(r);
   const more = bankData(r);
   modal(
     "Vorgemerkt",
@@ -10567,6 +10737,7 @@ function lockApp() {
   app.data = example();
   app.demo = true;
   app.active = [];
+  app.contractOf = /* @__PURE__ */ new Map();
   window.graph = [];
   clearFilters();
   leaveList();
@@ -11327,11 +11498,11 @@ function bankSettings() {
     return history2.requested ? "Beim letzten Nachladen am " + when + " lieferte die Bank den ganzen angefragten Zeitraum." : "Beim letzten Nachladen am " + when + " lieferte die Bank Umsätze ab " + medium(history2.delivered) + ".";
   }
   const storedFrom = () => app.demo ? null : app.data.rows.findLast((r) => r.account === accountSelect.value)?.date;
-  const reachOf = () => app.links.flatMap((link) => link.accounts || []).find((a) => a.id === accountSelect.value)?.history;
+  const reachOf2 = () => app.links.flatMap((link) => link.accounts || []).find((a) => a.id === accountSelect.value)?.history;
   function showEarliest() {
     const oldest = storedFrom();
     form.querySelector("#oldest").textContent = oldest ? "Älteste gespeicherte Buchung: " + medium(oldest) : "Noch keine Buchungen gespeichert.";
-    form.querySelector("#reach").textContent = bankReach(reachOf(), oldest);
+    form.querySelector("#reach").textContent = bankReach(reachOf2(), oldest);
     hint.textContent = "";
   }
   showEarliest();
@@ -11579,11 +11750,14 @@ systemDark.addEventListener("change", applyTheme);
 applyTheme();
 
 // web/ui/settings.mjs
+var openReviews = () => app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length;
 function modelSettings(message = "") {
   const enabled = app.data.mlEnabled !== false;
   const live = trainingStats(app.data), stats = app.data.mlStats || {}, evaluation = stats.validation;
-  const count = app.data.rows.filter((r) => needsReview(r, app.data)).length;
-  const classified = app.data.rows.filter((r) => categoryInfo(r, app.data).model).length;
+  const count = openReviews();
+  const classified = app.data.rows.filter(
+    (r) => categoryInfo(r, app.data, contractIdOf(r)).model
+  ).length;
   const metric = (label, value) => '<div class="flex periodLine"><span>' + label + "</span><b>" + esc(value) + "</b></div>";
   const ready = live.categories >= 2 && live.merchants >= 6;
   const status = !enabled ? "Deaktiviert" : app.trainingStatus === "running" ? "Training läuft …" : app.trainingStatus === "failed" ? "Training fehlgeschlagen" : stats.ready ? "Aktiv" : ready ? "Bereit zum Trainieren" : "Lernphase";
@@ -11634,7 +11808,7 @@ function settings() {
   );
   const choice2 = (id, symbol, title, items, value) => '<label class="prefRow prefPick">' + icon(symbol) + "<span>" + title + "</span>" + pick(id, items, value) + "</label>";
   const group = (title, content) => '<div class="prefGroup"><h3>' + title + "</h3><div>" + content + "</div></div>";
-  const open = app.data.rows.filter((r) => needsReview(r, app.data)).length;
+  const open = openReviews();
   const learning = app.data.mlEnabled === false ? "Aus" : open ? open + " zu prüfen" : "An";
   const security = app.managed ? row("access", "key", "Anmeldung & Geräte") + row("notifications", "bell", "Benachrichtigungen") : "";
   modal(

@@ -6,6 +6,7 @@ import {
   cents,
   cycleKey,
   day,
+  dropContract,
   partnerName,
   paymentContracts,
   paymentKey,
@@ -34,7 +35,7 @@ import {
   pick,
   quick,
 } from './dom.mjs'
-import { account, app } from './state.mjs'
+import { account, app, bookingsOf } from './state.mjs'
 import { save } from './sync.mjs'
 import { edit, fold, letters, longDate, offerSaving, signedAmount } from './transactions.mjs'
 
@@ -61,8 +62,7 @@ function dueText(c) {
 
 export function rejectContract(c) {
   if (!c || app.data.plans[c.id]?.source) return
-  app.data.cycles[c.id] = 0
-  delete app.data.plans[c.id]
+  dropContract(app.data, c.id, bookingsOf(c.id))
   return save((c.manual ? 'Vertrag entfernt' : 'Kein Vertrag') + ' · Buchungen bleiben erhalten')
 }
 function deleteContract(c) {
@@ -70,10 +70,9 @@ function deleteContract(c) {
     'Vertrag löschen?',
     '<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>',
     () => {
+      dropContract(app.data, c.id, bookingsOf(c.id))
       for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId
-      delete app.data.plans[c.id]
-      if (c.rows.length) app.data.cycles[c.id] = 0
-      else delete app.data.cycles[c.id]
+      if (!c.rows.length) delete app.data.cycles[c.id]
       return save('Vertrag gelöscht')
     },
     'Löschen',

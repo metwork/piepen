@@ -297,6 +297,7 @@ function lockApp() {
   app.data = example()
   app.demo = true
   app.active = []
+  app.contractOf = new Map()
   window.graph = []
   clearFilters()
   leaveList()

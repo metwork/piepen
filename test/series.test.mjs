@@ -13,6 +13,9 @@ import {
   forecast,
   paymentContracts,
   category,
+  contractGroups,
+  cycleKey,
+  day,
 } from '../shared/engine.mjs'
 const today = '2026-12-20'
 const state = () =>
@@ -418,4 +421,312 @@ test('Retail spending stays out of review unless there is strong subscription ev
     s.rows = ['09-05', '10-05', '11-05', '12-05'].map((d) => row(name, -450, d))
     assert.equal(contracts(s, today).length, 1)
   }
+})
+
+// Bookings of one person: something monthly and whatever else there is.
+const person = 'Alex Beispiel'
+const payment = (date, amount, note) => ({ ...row(person, amount, '01-01', note), date })
+const monthly = (amount, last, count = 8, note) =>
+  Array.from({ length: count }, (_, i) => payment(month(last, -i), amount, note))
+const single = (sign, list) => list.map(([date, amount]) => payment(date, amount * sign))
+const personState = (...rows) => {
+  const s = state()
+  s.rows = rows.flat().sort((a, b) => b.date.localeCompare(a.date))
+  return s
+}
+const sameRows = (found, rows, hint) => {
+  assert.ok(found, hint)
+  assert.deepEqual(
+    [found.length, found.filter((r) => rows.includes(r)).length],
+    [rows.length, rows.length],
+    hint,
+  )
+}
+// Some come a few days before the monthly payment, one of them with more than half of it.
+const others = [
+  ['2026-12-14', 2300],
+  ['2026-11-22', 4100],
+  ['2026-11-15', 40000],
+  ['2026-10-26', 1750],
+  ['2026-10-04', 3600],
+]
+test('Other payments of the same person stay out of a series', () => {
+  for (const sign of [1, -1]) {
+    const rent = monthly(65000 * sign, '2026-12-19')
+    // Two payments a month apart each before the first one do not begin the series.
+    const before = [
+      ['2026-04-17', 2100],
+      ['2026-03-18', 900],
+    ]
+    const s = personState(rent, single(sign, [...others, ...before]))
+    const list = paymentContracts(s, today)
+    assert.deepEqual(
+      list.map((c) => [c.amount, c.next]),
+      [[65000 * sign, '2027-01-19']],
+    )
+    sameRows(list[0].rows, rent)
+  }
+})
+test('A series stays complete on every day while other payments arrive', () => {
+  // No three of them are a month apart.
+  const more = [
+    ['2026-10-04', 3600],
+    ['2026-11-22', 4100],
+    ['2026-12-29', 2600],
+    ['2027-01-15', 3100],
+    ['2027-02-04', 5200],
+    ['2027-02-18', 2000],
+    ['2027-02-23', 1500],
+  ]
+  for (const sign of [1, -1]) {
+    const rent = monthly(65000 * sign, '2027-02-19', 10)
+    const all = [...rent, ...single(sign, more)]
+    for (let at = today; at < '2027-03-01'; at = day(at, 1)) {
+      const list = paymentContracts(personState(all.filter((r) => r.date <= at)), at)
+      assert.equal(list.length, 1, at)
+      sameRows(
+        list[0].rows,
+        rent.filter((r) => r.date <= at),
+        at,
+      )
+    }
+  }
+})
+test('Parallel series of one person are told apart', () => {
+  const crossing = (days, amount, note) =>
+    days.map((d, i) => payment('2026-' + String(i + 5).padStart(2, '0') + '-' + d, amount, note))
+  const [one, two] = [
+    ['03', '06', '03', '06', '03', '06', '03', '06'],
+    ['06', '03', '06', '03', '06', '03', '06', '03'],
+  ]
+  const near = [
+    ['07', '03', '03', '03', '03', '03', '03', '03'],
+    ['05', '05', '05', '05', '05', '05', '05', '05'],
+  ]
+  for (const [name, series] of Object.entries({
+    amount: [crossing(one, -65000), crossing(two, -48000)],
+    purpose: [crossing(one, -65000, 'Miete'), crossing(two, -65000, 'Strom')],
+    day: near.map((days) => crossing(days, -65000)),
+    // One ended two months ago. What comes now belongs to the one that goes on.
+    interval: [
+      ['2026-04-12', '2026-05-12', '2026-06-12'],
+      [
+        '2026-04-15',
+        '2026-05-15',
+        '2026-06-15',
+        '2026-07-14',
+        '2026-08-13',
+        '2026-09-13',
+        '2026-10-13',
+      ],
+    ].map((dates) => dates.map((d) => payment(d, -65000))),
+    // Another purpose with another amount begins something new.
+    'new purpose': [
+      monthly(-65000, '2026-08-03', 6, 'Miete'),
+      monthly(-9000, '2026-12-03', 4, 'Strom'),
+      monthly(-3000, '2026-12-14', 9),
+    ],
+  })) {
+    const groups = [...contractGroups(personState(...series), today).values()]
+    for (const rows of series)
+      sameRows(
+        groups.find((g) => g.includes(rows[1])),
+        rows,
+        name,
+      )
+  }
+})
+test('What happens to fit before a series does not begin it', () => {
+  for (const sign of [1, -1]) {
+    const around = [
+      ['2026-11-22', 1100],
+      ['2026-10-26', 900],
+    ]
+    const found = (amount, first, count = 8) => {
+      const regular = monthly(amount * sign, '2026-12-19', count)
+      const before = payment(month(regular.at(-1).date, -1), first * sign)
+      const list = paymentContracts(personState(regular, before, single(sign, around)), today)
+      assert.equal(list.length, 1)
+      return list[0].rows.includes(before)
+    }
+    assert.equal(found(65000, 2300), false)
+    assert.equal(found(4500, 40000), false)
+    // A lower price at the beginning is another matter. Two payments alone are no series yet.
+    assert.equal(found(6500, 5000), true)
+    if (sign > 0) assert.equal(found(6500, 2300, 2), true)
+  }
+})
+test('A price that falls by more than half and a late payment stay in the series', () => {
+  const [now, before] = [monthly(-4000, '2026-12-03', 3), monthly(-10000, '2026-09-03', 5)]
+  const late = payment('2026-07-19', -10000)
+  const rows = [...now, ...before.filter((r) => r.date !== '2026-07-03'), late]
+  const [c, more] = paymentContracts(personState(rows, single(-1, [['2026-11-20', 1500]])), today)
+  assert.deepEqual([c.amount, more], [-4000, undefined])
+  sameRows(c.rows, rows)
+})
+test('Varying payments become no contract because three dates happen to fit', () => {
+  const s = personState(
+    single(-1, [
+      ['2026-12-10', 2000],
+      ['2026-11-11', 9000],
+      ['2026-10-10', 4100],
+      ['2026-11-28', 3300],
+      ['2026-09-21', 1200],
+      ['2026-08-03', 5200],
+      ['2026-06-15', 800],
+      ['2026-05-26', 700],
+    ]),
+  )
+  assert.deepEqual(paymentContracts(s, today), [])
+})
+// Two series with the same person. The first one has settings.
+function twoSeries(sign, last = '2026-12-14', amount = 4500, count = 8) {
+  const rent = monthly(65000 * sign, '2026-12-03')
+  const second = monthly(amount * sign, last, count)
+  const s = personState(rent, second)
+  const { id } = paymentContracts(s, today).find((c) => c.rows.includes(rent.at(-1)))
+  s.plans[id] = { title: 'Miete' }
+  const found = () => paymentContracts(s, today).find((c) => c.id === id)?.rows
+  return { s, rent, second, id, found }
+}
+const takeOut = (rows) => rows.forEach((r) => (r.contractId = 'none'))
+const isIn = (r) => r.contractId !== 'none'
+test('A series keeps its settings whatever is taken out', () => {
+  for (const sign of [1, -1]) {
+    for (const change of [
+      ({ rent }) => takeOut(rent.slice(-1)),
+      ({ rent }) => takeOut(rent.slice(-5)),
+      ({ rent, id }) => (rent.at(-1).contractId = id),
+      ({ second }) => second.forEach((r) => (r.transfer = true)),
+      // Another payment on that day takes the first place.
+      ({ s, rent }) => takeOut(rent.slice(-1)) || s.rows.push(payment('2026-05-03', 48000 * sign)),
+    ]) {
+      const x = twoSeries(sign)
+      change(x)
+      const rows = x.found()?.filter((r) => x.rent.includes(r))
+      sameRows(rows, x.rent.filter(isIn), String(change))
+    }
+    // A rejected one does not come back either.
+    for (const change of [
+      ({ second }) => takeOut(second),
+      ({ rent, second }) => takeOut([...second, rent.at(-1)]),
+    ]) {
+      const x = twoSeries(sign)
+      delete x.s.plans[x.id]
+      x.s.cycles[x.id] = 0
+      change(x)
+      assert.deepEqual(paymentContracts(x.s, today), [], String(change))
+    }
+  }
+})
+test('A series keeps its settings when it begins earlier or later than before', () => {
+  for (const sign of [1, -1]) {
+    const rent = monthly(65000 * sign, '2026-12-03', 4)
+    const s = personState(
+      rent,
+      single(sign, [
+        ['2026-08-05', 2300],
+        ['2026-11-20', 1500],
+      ]),
+    )
+    const ids = () => paymentContracts(s, today).map((c) => c.id)
+    const id = (r) => cycleKey(r) + '|' + r.date + '|' + r.amount
+    // Settings from a time when a payment that only happened to fit still began the series.
+    s.plans[id(s.rows.at(-1))] = { title: 'Miete' }
+    assert.deepEqual(ids(), [id(s.rows.at(-1))])
+    s.plans = { [id(rent.at(-1))]: { title: 'Miete' } }
+    s.rows.push(...monthly(50000 * sign, '2026-08-03', 6))
+    assert.deepEqual(ids(), [id(rent.at(-1))])
+  }
+})
+test('The settings of a series go to no other one', () => {
+  for (const sign of [1, -1]) {
+    // Equal amounts a few days apart, or on the same day but one of them began later.
+    for (const [last, count] of [
+      ['2026-12-06', 8],
+      ['2026-12-03', 5],
+    ]) {
+      const x = twoSeries(sign, last, 65000, count)
+      const other = paymentContracts(x.s, today).find((c) => c.id !== x.id)
+      x.s.plans[other.id] = { title: 'Garage' }
+      const sizes = Object.fromEntries(
+        paymentContracts(x.s, today).map((c) => [c.id, c.rows.length]),
+      )
+      assert.deepEqual(sizes, { [x.id]: 8, [other.id]: count })
+      if (count < 8) continue
+      sameRows(x.found(), x.rent)
+      // The one that is left keeps its own settings, with or without its first payment.
+      takeOut(x.second)
+      sameRows(x.found(), x.rent)
+      x.second.forEach((r) => delete r.contractId)
+      delete x.s.plans[other.id]
+      takeOut(x.rent.slice(-1))
+      sameRows(x.found(), x.rent.filter(isIn))
+    }
+    // Nothing of it is left. The other one is on the same day, has the same amount or began a
+    // month after a rejected one.
+    for (const [last, amount, count, rejected] of [
+      ['2026-12-04', 4500, 4],
+      ['2026-12-14', 65000, 4],
+      ['2026-12-04', 4500, 7, true],
+    ]) {
+      const x = twoSeries(sign, last, amount, count)
+      if (rejected) {
+        delete x.s.plans[x.id]
+        x.s.cycles[x.id] = 0
+      }
+      takeOut(x.rent)
+      const list = paymentContracts(x.s, today)
+      assert.deepEqual([list.length, list[0]?.id === x.id], [1, false])
+    }
+    // Single payments do not fill up a contract of which one payment is left.
+    const pair = monthly(65000 * sign, '2026-12-03', 2)
+    const s = personState(pair, single(sign, others))
+    const id = cycleKey(pair[1]) + '|' + pair[1].date + '|' + pair[1].amount
+    s.plans[id] = { title: 'Miete' }
+    s.cycles[id] = 1
+    takeOut(pair.slice(1))
+    assert.deepEqual(
+      (contractGroups(s, today).get(id) || []).filter((r) => r !== pair[0]),
+      [],
+    )
+  }
+})
+test('Settings follow their payment when both series have one on that day of the month', () => {
+  for (const sign of [1, -1]) {
+    const dated = (days) => days.map((d, i) => payment(`2026-0${i + 4}-${d}`, 65000 * sign))
+    const first = dated(['03', '03', '03', '05', '03', '03'])
+    const second = dated(['06', '05', '06', '06', '06', '06'])
+    const s = personState(first, second)
+    const id = cycleKey(second[1]) + '|' + second[1].date + '|' + second[1].amount
+    s.plans[id] = { title: 'Garage' }
+    sameRows(contractGroups(s, '2026-09-20').get(id), second)
+  }
+})
+test('Of several saved identifiers in one series the latest contract counts', () => {
+  const rent = monthly(65000, '2026-12-03')
+  const id = (i) => cycleKey(rent[i]) + '|' + rent[i].date + '|' + rent[i].amount
+  const s = personState(rent)
+  const found = () => paymentContracts(s, today).map((c) => [c.id, c.rows.length])
+  s.cycles[id(2)] = 0
+  assert.deepEqual(found(), [])
+  s.plans[id(6)] = { title: 'Früher' }
+  assert.deepEqual(found(), [[id(6), 8]])
+  s.plans[id(4)] = { title: 'Später' }
+  assert.deepEqual(found(), [[id(4), 8]])
+  s.plans[cycleKey(rent[0])] = { title: 'Alle' }
+  assert.deepEqual(found(), [[cycleKey(rent[0]), 8]])
+})
+test('A person with many series keeps them apart once one of them has settings', () => {
+  const series = [3, 7, 11, 15, 19, 23, 27].map((d, i) =>
+    monthly(-5000 * (i + 1), '2026-11-' + String(d).padStart(2, '0')),
+  )
+  const s = personState(...series)
+  const all = () => contractGroups(s, today)
+  assert.deepEqual([...all().keys()], [cycleKey(s.rows[0])])
+  const rows = series[2]
+  const id = cycleKey(rows[0]) + '|' + rows.at(-1).date + '|' + rows[0].amount
+  s.plans[id] = { title: 'Garage' }
+  sameRows(all().get(id), rows)
+  assert.equal(all().size, 7)
 })

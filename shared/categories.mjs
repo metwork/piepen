@@ -226,9 +226,13 @@ export function learnedCategory(r, s) {
   return s.tags[merchant(r)] || s.tags[key(r)]
 }
 export const modelThreshold = 0.85
-export function categoryInfo(r, s) {
+// The category chosen for a contract applies to its bookings. Finding contracts needs the
+// categories itself, so the id of the contract is only passed along where it is known.
+export function categoryInfo(r, s, contractId) {
   if (r.transfer) return { cat: special.transfer, transfer: true }
   if (r.cat) return { cat: r.cat, manual: true }
+  const agreed = s.plans?.[contractId]?.cat
+  if (agreed) return { cat: agreed, contract: true }
   const learned = learnedCategory(r, s)
   if (learned) return { cat: learned, learned: true }
   if (r.amount < 0) {
@@ -258,8 +262,8 @@ export function categoryInfo(r, s) {
   if (score >= modelThreshold) return { cat, model: true, score }
   return score >= 0.5 ? { ...result, suggestion: cat, score } : result
 }
-export function category(r, s) {
-  return categoryInfo(r, s).cat
+export function category(r, s, contractId) {
+  return categoryInfo(r, s, contractId).cat
 }
 export function learn(s, r, cat) {
   const shop = findShop(r, s)

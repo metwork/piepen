@@ -225,10 +225,10 @@ export function needsDailyTraining(s, now = Date.now()) {
     (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 86400000)
   )
 }
-export function needsReview(r, s) {
+export function needsReview(r, s, contractId) {
   if (r.transfer || r.cat || s.mlEnabled === false) return false
-  const info = categoryInfo(r, s)
-  return !info.learned && !info.model && (!info.match || !!info.suggestion)
+  const info = categoryInfo(r, s, contractId)
+  return !info.contract && !info.learned && !info.model && (!info.match || !!info.suggestion)
 }
 
 // Compare saved assignments rather than counting changes to unrelated settings.

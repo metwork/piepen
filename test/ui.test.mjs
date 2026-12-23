@@ -307,6 +307,56 @@ const withContracts =
   const header = () =>
     ['.contractHead strong', '.contractHead small', '.contractHead > b', '.catPick'].map((s) => q(s).textContent)
 `
+// Somebody who pays the same amount every month and something else in between.
+const withPerson =
+  withContracts +
+  `
+  const { category, cycleKey, partnerName } = await import('/shared/engine.mjs')
+  const { contractIdOf } = await import('/ui/state.mjs')
+  const person = 'Alex Beispiel'
+  const pay = (amount, date) => booking({ name: person, amount, date })
+  const payments = () => app.data.rows.filter((r) => r.name === person)
+  const rents = () => payments().filter((r) => r.amount === 50000)
+  const others = () => payments().filter((r) => r.amount !== 50000)
+  const addPerson = (last = day(app.today, -5)) => {
+    for (let i = 0; i < 6; i++) pay(50000, month(last, -i))
+    pay(2300, day(app.today, -12))
+    pay(4100, day(app.today, -50))
+    pay(-900, day(app.today, -20))
+    prepare(app.data)
+    render()
+  }
+  // How often the list names each category for the payments of this person.
+  const listed = (filter = '') => {
+    Object.assign(app, { merchantFilter: partnerName(rents()[0], app.data), filter })
+    render()
+    Object.assign(app, { merchantFilter: '', filter: '' })
+    const names = [...document.querySelectorAll('main .row small')].map((el) => el.innerText.split(' · ')[0])
+    return Object.fromEntries(Object.entries(Object.groupBy(names, (x) => x)).map(([k, v]) => [k, v.length]))
+  }
+  const plans = () => structuredClone(Object.values(app.data.plans))
+  // Rules that are there since the test began.
+  const rules = () =>
+    Object.fromEntries(Object.entries(app.data.tags).filter(([k, v]) => window.saved.tags[k] !== v))
+  // The category, where it comes from, and whom the switch below it reaches.
+  const state = () => [
+    q('.txCategory .catPick button').innerText.trim(),
+    q('.txHint').hidden ? '' : q('#txSource').innerText,
+    q('.txOthers').hidden ? '' : q('.txOthers').innerText.replace(/^Auch für andere Buchungen /, ''),
+  ]
+  const choose = (name, value) => {
+    set(name, value)
+    return state()
+  }
+  const closed = async () => {
+    while (q('dialog[open]')) await new Promise((done) => setTimeout(done, 20))
+    return [listed(), plans()]
+  }
+  const save = () => {
+    q('dialog form').requestSubmit()
+    return closed()
+  }
+`
 // A signed-in app with invented banks. Its requests end at window.server instead of the network.
 const withBanks = `
   const { app, example } = await import('/ui/state.mjs')
@@ -1158,6 +1208,306 @@ test(
       await chooseCategory('restaurants')
       assert.equal(await text(others), 'Auch für andere Buchungen ohne Namen\nAlle künftigen')
       assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a new category of a contract stays within that contract', async () => {
+      const label = 'Auch für andere Buchungen dieses Vertrags\n'
+      await page(withPerson + 'addPerson(); show(rents()[2])')
+      await chooseCategory('miete')
+      assert.equal(await text('.txOthers'), label + '5 weitere und alle künftigen')
+      await click('.txOthers input')
+      assert.equal(await text('.txOthers'), label + 'Nur diese Buchung')
+      await click('.txOthers input')
+      await click(saving)
+      const shown = await page(
+        withPerson +
+          `
+          const steps = { first: [listed(), listed('Miete'), plans()] }
+          Object.values(app.data.plans)[0].title = 'Wohnung'
+          // All of them follow the next choice, the one that was changed before as well.
+          show(rents()[0])
+          steps.next = [state(), choose('cat', 'Strom & Gas'), ...(await save())]
+          // A single exception, and its way back to the category of the contract.
+          show(rents()[1])
+          set('cat', 'Reisen')
+          q('[name=remember]').click()
+          steps.single = [state(), ...(await save())]
+          show(rents()[1])
+          steps.back = [choose('cat', ''), ...(await save())]
+          rents()[1].cat = 'Reisen'
+          show(rents()[1])
+          steps.same = [choose('cat', 'Strom & Gas'), ...(await save()), rents().some((r) => r.cat)]
+          // A payment outside of the contract reaches the others of the person, but not the contract.
+          show(others()[0])
+          steps.outside = [choose('cat', 'Geschenke & Spenden'), ...(await save())]
+          return { ...steps, rules: rules() }`,
+      )
+      const income = { Einnahmen: 2, Sonstiges: 1 }
+      const [rent, power, gift] = ['Miete', 'Strom & Gas', 'Geschenke & Spenden']
+      const plan = { cat: power, title: 'Wohnung' }
+      const all = [{ [power]: 6, ...income }, [plan]]
+      const hint = 'Kategorie des Vertrags'
+      assert.deepEqual(shown, {
+        first: [{ [rent]: 6, ...income }, { [rent]: 6 }, [{ cat: rent }]],
+        next: [
+          [rent, hint, ''],
+          [power, '', 'dieses Vertrags\n5 weitere und alle künftigen'],
+          ...all,
+        ],
+        single: [
+          ['Reisen', '', 'dieses Vertrags\nNur diese Buchung'],
+          { [power]: 5, Reisen: 1, ...income },
+          [plan],
+        ],
+        back: [[power, hint, ''], ...all],
+        same: [[power, '', ''], ...all, false],
+        outside: [
+          [gift, '', 'von Alex Beispiel\n2 weitere und alle künftigen'],
+          { [power]: 6, [gift]: 3 },
+          [plan],
+        ],
+        rules: { 'alex beispiel': gift },
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a rule for everything somebody pays can still be forgotten', async () => {
+      // As older versions stored it: the category of one payment applied to all of them.
+      const steps = await page(
+        withPerson +
+          `
+          addPerson()
+          rents()[3].cat = app.data.tags['alex beispiel'] = 'Miete'
+          show(rents()[3])
+          const steps = [listed(), choose('cat', ''), ...(await save()), rules()]
+          // Below a contract with its own category the rule makes no difference and stays.
+          app.data.tags['alex beispiel'] = 'Reisen'
+          app.data.plans[contractIdOf(rents()[0])] = { cat: 'Miete' }
+          rents()[3].cat = 'Sport'
+          show(rents()[3])
+          return [...steps, choose('cat', ''), ...(await save()), rules()]`,
+      )
+      assert.deepEqual(steps, [
+        { Miete: 9 },
+        ['Einnahmen', 'Automatische Zuordnung', 'von Alex Beispiel\n8 weitere und alle künftigen'],
+        { Einnahmen: 8, Sonstiges: 1 },
+        [],
+        {},
+        ['Miete', 'Kategorie des Vertrags', ''],
+        { Miete: 6, Reisen: 3 },
+        [{ cat: 'Miete' }],
+        { 'alex beispiel': 'Reisen' },
+      ])
+    })
+
+    await bookingTest('the switch follows the contract chosen in the same window', async () => {
+      const steps = await page(
+        withPerson +
+          `
+          addPerson()
+          const id = contractIdOf(rents()[0])
+          app.data.plans[id] = { cat: 'Miete' }
+          show(rents()[0])
+          const none = [state(), choose('assignment', 'none'), choose('cat', 'Reisen')]
+          show(others()[0])
+          const other = [state(), choose('cat', 'Reisen'), choose('assignment', id), choose('cat', '')]
+          other.push(...(await save()))
+          // Piepen took this one for a transfer. Without that it belongs to the contract.
+          rents()[2].cat = 'Umbuchung'
+          prepare(app.data)
+          render()
+          show(rents()[2])
+          const transfer = [state(), (q('[name=transfer]').click(), state()), ...(await save())]
+          // Until saving nothing changes, not even when no contract becomes a transfer as well.
+          const before = JSON.stringify(app.data)
+          show(rents()[0])
+          choose('cycle', '0')
+          q('[name=transfer]').click()
+          const untouched = JSON.stringify(app.data) === before
+          q('dialog').close()
+          // Piepen finds the interval itself again. Nothing but the category stays.
+          Object.assign(app.data.plans[id], { title: 'Wohnung', amount: 50000 })
+          app.data.cycles[id] = 1
+          render()
+          show(rents()[0])
+          const interval = [choose('cycle', ''), ...(await save()), id in app.data.cycles]
+          // Without the contract the payments keep the category, a new one still reaches them all.
+          show(rents()[0])
+          const dropped = [choose('cat', 'Strom & Gas'), choose('cycle', '0'), ...(await save())]
+          dropped.push(payments().filter((r) => r.cat && r.noTraining).length)
+
+          // The automatic category of a shop is not the one to confirm in a contract.
+          const c = app.active.find((c) => c.account === 'main' && c.amount < 0 && c.next)
+          app.data.plans[c.id] = { ...app.data.plans[c.id], cat: 'Sport' }
+          show(booking({ name: 'REWE', amount: -1234 }))
+          const confirm = () => [state(), q('.acceptCategory').checkVisibility()]
+          const shop = [confirm(), (choose('assignment', c.id), confirm())]
+          return { none, other, transfer, untouched, interval, dropped, shop }`,
+      )
+      const [rent, power] = ['Miete', 'Strom & Gas']
+      const [hint, plain] = ['Kategorie des Vertrags', 'Keine passende Regel gefunden']
+      assert.deepEqual(steps, {
+        none: [
+          [rent, hint, ''],
+          ['Einnahmen', plain, ''],
+          ['Reisen', '', 'von Alex Beispiel\n3 weitere und alle künftigen'],
+        ],
+        other: [
+          ['Einnahmen', plain, ''],
+          ['Reisen', '', 'von Alex Beispiel\n2 weitere und alle künftigen'],
+          ['Reisen', '', 'dieses Vertrags\n6 weitere und alle künftigen'],
+          [rent, hint, ''],
+          { [rent]: 7, Einnahmen: 1, Sonstiges: 1 },
+          [{ cat: rent }],
+        ],
+        transfer: [
+          ['Umbuchung', '', ''],
+          [rent, hint, ''],
+          { [rent]: 7, Einnahmen: 1, Sonstiges: 1 },
+          [{ cat: rent }],
+        ],
+        untouched: true,
+        interval: [
+          [rent, hint, ''],
+          { [rent]: 7, Einnahmen: 1, Sonstiges: 1 },
+          [{ cat: rent }],
+          false,
+        ],
+        dropped: [
+          [power, '', 'dieses Vertrags\n6 weitere und alle künftigen'],
+          [power, '', 'dieses Vertrags\n6 weitere'],
+          { [power]: 7, Einnahmen: 1, Sonstiges: 1 },
+          [],
+          7,
+        ],
+        shop: [
+          [['Lebensmittel', 'Händler erkannt', ''], true],
+          [['Sport', hint, ''], false],
+        ],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('payments keep the category of a contract that is over', async () => {
+      const shown = await page(
+        withPerson +
+          `
+          const running = () => app.active.filter((c) => c.rows.includes(rents()[0]))
+          // The payments stopped months ago, so Piepen expects no further one.
+          addPerson(month(app.today, -4))
+          app.data.plans[cycleKey(rents()[0])] = { cat: 'Miete' }
+          show(rents()[0])
+          const over = [q('.txContractBox summary > span:nth-of-type(2)').innerText, state()]
+          over.push(choose('cat', 'Strom & Gas'), ...(await save()), running().length)
+
+          // Rejecting, removing and deleting a contract leave the category as well.
+          const ends = {}
+          for (const kind of ['rejected', 'removed', 'deleted']) {
+            app.data = structuredClone(window.saved)
+            addPerson()
+            const [{ id }] = running()
+            if (kind === 'deleted') {
+              const plan = { name: person, account: 'main', amount: 50000, start: rents()[5].date }
+              setContract(app.data, null, { ...plan, interval: 1, cat: 'Miete', title: '' })
+            } else {
+              app.data.plans[id] = { cat: 'Miete' }
+              if (kind === 'removed') app.data.cycles[id] = 1
+            }
+            render()
+            planForm(running()[0])
+            press(kind === 'rejected' ? 'rejectPlan' : 'removePlan')
+            if (kind === 'deleted') q('dialog form').requestSubmit()
+            ends[kind] = [...(await closed()), running().length]
+          }
+          return { over, ends }`,
+      )
+      const kept = [{ Miete: 6, Einnahmen: 2, Sonstiges: 1 }, [], 0]
+      const power = 'Strom & Gas'
+      assert.deepEqual(shown, {
+        over: [
+          'Zurzeit nicht aktiv',
+          ['Miete', 'Kategorie des Vertrags', ''],
+          [power, '', 'dieses Vertrags\n5 weitere und alle künftigen'],
+          { [power]: 6, Einnahmen: 2, Sonstiges: 1 },
+          [{ cat: power }],
+          0,
+        ],
+        ends: { rejected: kept, removed: kept, deleted: kept },
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the category of a contract shows on a pending payment as well', async () => {
+      const shown = await page(
+        withPerson +
+          `
+          addPerson(month(app.today, -1))
+          app.data.plans[contractIdOf(rents()[0])] = { cat: 'Miete' }
+          hold({ name: person, amount: 50000 })
+          const lines = () => {
+            dialog.close()
+            const row = [...document.querySelectorAll('main .row small')]
+            return row.map((el) => el.innerText).find((x) => x.includes('Vorgemerkt'))
+          }
+          const { dialog } = await import('/ui/dom.mjs')
+          prepare(app.data)
+          render()
+          pendingDialog(0)
+          const seen = [facts()[0], lines()]
+          // Another amount belongs to no contract.
+          hold({ name: person, amount: 1700 })
+          render()
+          pendingDialog(0)
+          return [...seen, facts()[0], lines()]`,
+      )
+      assert.deepEqual(shown, [
+        'Kategorie: Miete',
+        'Miete · Vorgemerkt · Girokonto',
+        'Kategorie: Einnahmen',
+        'Einnahmen · Vorgemerkt · Girokonto',
+      ])
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('payments of a contract with a category are not left to review', async () => {
+      const shown = await page(
+        withPerson +
+          `
+          const { settings } = await import('/ui/settings.mjs')
+          const open = () => {
+            settings()
+            const line = [...q('dialog').querySelectorAll('button')].map((el) => el.innerText).join()
+            q('dialog').close()
+            app.reviewOnly = true
+            const list = listed()
+            app.reviewOnly = false
+            return [+line.match(/(\\d+) zu prüfen/)[1], list]
+          }
+          addPerson()
+          const before = open()
+          app.data.plans[contractIdOf(rents()[0])] = { cat: 'Miete' }
+          render()
+          const after = open()
+          return [before[0] - after[0], before[1], after[1]]`,
+      )
+      const income = { Einnahmen: 2, Sonstiges: 1 }
+      assert.deepEqual(shown, [6, { ...income, Einnahmen: 8 }, income])
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('confirming a category reaches the whole contract', async () => {
+      await page(withPerson + "show(app.data.rows.find((r) => r.name === 'Netflix'))")
+      assert.equal(await text(category), 'Streaming')
+      await click('.acceptCategory')
+      const stored = await page(
+        withPerson +
+          `
+          const rows = app.data.rows.filter((r) => r.name === 'Netflix')
+          show(rows[1])
+          return [plans(), rules(), rows.some((r) => r.cat), state(), !q('.acceptCategory')]`,
+      )
+      const follows = ['Streaming', 'Kategorie des Vertrags', '']
+      assert.deepEqual(stored, [[{ cat: 'Streaming' }], {}, false, follows, true])
     })
 
     await bookingTest('the category line shows what saving leads to', async () => {

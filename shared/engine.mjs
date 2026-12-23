@@ -42,6 +42,8 @@ export {
 } from './ledger.mjs'
 export {
   setContract,
+  bookingContracts,
+  dropContract,
   partnerName,
   contractGroups,
   contracts,

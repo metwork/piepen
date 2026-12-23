@@ -23,7 +23,7 @@ Opening the transactions of an account clears its circle, **Buchungen** clears a
 
 ## Transaction details
 
-Select a transaction to open it. The first block holds what you can change: category, contract and note. The reason for an automatic category stands below it. Once you choose another category, a switch takes its place: **Auch für andere Buchungen von …** decides whether the other transactions with this counterparty follow, and the line below it says how many change. **Speichern** appears with the first change. The second block shows what the bank reports.
+Select a transaction to open it. The first block holds what you can change: category, contract and note. The reason for an automatic category stands below it. Once you choose another category, a switch takes its place and decides whether other transactions follow. For a payment of a contract it reads **Auch für andere Buchungen dieses Vertrags**, otherwise **Auch für andere Buchungen von …** and covers everything with this counterparty. The line below it says how many change. **Speichern** appears with the first change. The second block shows what the bank reports.
 
 **Zweck** leaves out the long reference number that some banks put in front and folds very long texts. The original stands under **Weitere Optionen**, next to the merchant code and the switch for transfers.
 
@@ -46,6 +46,8 @@ Piepen checks the counterparty and payment reference locally. Open a transaction
 For otherwise unclassified debits, Piepen compares business types across German spelling variants, split words and common compounds. Longer terms allow one missing, extra, replaced or transposed letter. For example, “Getraenkemark” matches “Getränkemarkt” and “Backerei” matches “Bäckerei”. Ambiguous typo matches within a field are discarded. The fallback runs on existing transactions without another bank sync.
 
 When you correct a category, Piepen learns it for the normalized counterparty name across accounts. Turn off **Auch für andere Buchungen von …** for a one-off correction. Going back to the automatic category forgets a learned one the same way. Learned rules also apply to older automatically classified transactions. An explicit transaction category takes priority.
+
+A payment that belongs to a contract passes its category to this contract only. Other payments from or to the same person keep theirs. It is the same category that the window of the contract shows. It covers past and future payments, takes priority over a learned rule and stays with the payments when the contract is over or you remove it.
 
 An internal transfer requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Each entry can belong to at most one pair.
 
@@ -129,11 +131,11 @@ The estimate covers all accounts and can be negative. An individual checking acc
 
 ## Recurring payments
 
-Piepen groups transactions by normalized counterparty, account and direction. It looks for intervals of 1, 2, 3, 6 or 12 months with four days of tolerance. Amount changes over 15% require three regular dates or manual confirmation. Two similar purchases in everyday spending categories generally need a subscription indicator. Review, confirm, edit or reject detected series. Irregular suggestions enter the forecast only after confirmation.
+Piepen groups transactions by normalized counterparty, account and direction. It looks for intervals of 1, 2, 3, 6 or 12 months with four days of tolerance. Amount changes over 15% require three regular dates or manual confirmation. Other payments to or from the same counterparty stay out of a series with a steady amount. Two similar purchases in everyday spending categories generally need a subscription indicator. Review, confirm, edit or reject detected series. Irregular suggestions enter the forecast only after confirmation.
 
 You can also add a contract before the first payment. Choose the account, counterparty, direction, amount, first date and interval. For a salary, choose income and the salary category. Use the bank's counterparty name for matching and a separate display name if needed. Several plans can share an account, counterparty and direction. Their dates and amounts help distinguish them. Add or remove single bookings in the contract when the match is ambiguous. A booking up to four days early can satisfy a scheduled manual payment. Planning creates no transactions and leaves the current balance unchanged.
 
-Select a contract to change it. The top shows its name, amount and next payment and follows every choice, so you see what saving leads to. Select the name to type another one. An empty name brings back the automatic one. **Buchungen** lists what belongs to the contract. Unfold it to open, remove or add bookings. **Weitere Optionen** holds what is rarely needed: a fixed day of the month, a fixed amount and removing the contract. A contract that is not confirmed yet first asks whether it is one and names the reason.
+Select a contract to change it. The top shows its name, amount and next payment and follows every choice, so you see what saving leads to. Select the name to type another one. An empty name brings back the automatic one. **Buchungen** lists what belongs to the contract. Unfold it to open, remove or add bookings. The contract keeps its name and category. **Weitere Optionen** holds what is rarely needed: a fixed day of the month, a fixed amount and removing the contract. A contract that is not confirmed yet first asks whether it is one and names the reason.
 
 For detected series, the account, direction and counterparty come from the bookings. For contracts entered by hand, the amount and account are part of the main lines, and the counterparty, the first payment and deleting the contract are under **Weitere Optionen**. Bookings you assigned yourself stay when you change the counterparty or account.
 

@@ -1,4 +1,4 @@
-import { day, iso, month } from '../../shared/engine.mjs'
+import { bookingContracts, day, iso, month, scheduledPayments } from '../../shared/engine.mjs'
 import { byKind } from './account-order.mjs'
 
 export function localDay() {
@@ -108,6 +108,8 @@ export const app = {
   data: saved || example(),
   page: undefined,
   active: undefined,
+  // The id of the contract for each booking that belongs to one.
+  contractOf: new Map(),
   // The tab a detail page was opened from, and the parts that are unfolded.
   origin: '',
   folds: unfolded(),
@@ -158,4 +160,15 @@ export const app = {
   locked: false,
 }
 Object.setPrototypeOf(app.data.tags, null)
+// Reservations are copied on every read, so they are compared by content.
+export const holdKey = (r) =>
+  JSON.stringify([r.account, r.name, r.amount, r.originalDate || r.date])
+export function setContracts(active) {
+  app.active = active
+  app.contractOf = bookingContracts(app.data, app.today, active)
+  for (const r of scheduledPayments(app.data, app.today, day(app.today, 31), active))
+    if (r.matchedContract) app.contractOf.set(holdKey(r), r.matchedContract)
+}
+export const contractIdOf = (r) => app.contractOf.get(r.pending ? holdKey(r) : r)
+export const bookingsOf = (id) => app.data.rows.filter((r) => app.contractOf.get(r) === id)
 export const account = (id) => app.data.accounts.find((a) => a.id === id)

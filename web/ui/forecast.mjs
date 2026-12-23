@@ -168,7 +168,7 @@ function savedAccuracy() {
 
 // How earlier estimates compare with today, and what makes them less reliable.
 function accuracyPanel() {
-  const { count, open, comparison: c } = review(app.data, app.today)
+  const { count, open, comparison: c } = review(app.data, app.today, app.contractOf)
   const audit = c
     ? '<h3>Rückrechnung · 30 Tage</h3><p>Vor 30 Tagen hätte Piepen mit ' +
       fmt(c.estimate) +
@@ -211,7 +211,7 @@ function accuracyPanel() {
         listButton(
           'Sonstiges',
           'letzte 30 Tage',
-          () => review(app.data, app.today).open,
+          () => review(app.data, app.today, app.contractOf).open,
           'Alle ohne Kategorie anzeigen (' + open.length + ')',
           'link',
         )

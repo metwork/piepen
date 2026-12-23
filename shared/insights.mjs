@@ -2,7 +2,7 @@
 // bookings, the year in review and the emergency fund.
 import { special } from './category-names.mjs'
 import { category, parentOf } from './categories.mjs'
-import { contracts, partnerName, pastPeriod, salaryStarts } from './contracts.mjs'
+import { bookingContracts, contracts, partnerName, pastPeriod, salaryStarts } from './contracts.mjs'
 import { day, distance, month, sum } from './dates.mjs'
 import { available, pendingRows, statementGroups } from './forecast.mjs'
 import { budgetDate } from './purchases.mjs'
@@ -53,16 +53,15 @@ function historyStart(s, today) {
 // Everything the calculations below share, so one page reads the bookings only once.
 export function insightBase(s, today, active) {
   const finder = periodFinder(s, today)
-  const contractOf = new Map()
-  for (const c of active)
-    for (const r of c.rows) if (!c.end || r.date <= c.end) contractOf.set(r, c)
+  const contractOf = bookingContracts(s, today, active)
   const byId = new Map(active.map((c) => [c.id, c]))
   const main = (cat) => parentOf(s, cat) || cat
-  const entry = (r, contract, pending = false) => {
-    const cat = r.cat || s.plans?.[contract?.id]?.cat || category(r, s)
+  const entry = (r, id, pending = false) => {
+    const cat = category(r, s, id)
+    const contract = byId.get(id)
     return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: budgetDate(r) }
   }
-  const hold = (r) => entry(r, byId.get(r.matchedContract), true)
+  const hold = (r) => entry(r, r.matchedContract, true)
   const entries = s.rows
     .filter((r) => !r.transfer && r.amount && budgetDate(r) <= today)
     .map((r) => entry(r, contractOf.get(r)))
@@ -71,7 +70,7 @@ export function insightBase(s, today, active) {
   const holds = open.filter((r) => r.pending)
   const due = open
     .filter((r) => !r.pending)
-    .map((r) => ({ ...entry(r, r), date: r.date < today ? today : r.date }))
+    .map((r) => ({ ...entry(r, r.id), date: r.date < today ? today : r.date }))
   // Reservations count in the period of the purchase, also when that one is over.
   const reserved = pendingRows(s, today).filter((r) => r.purchaseDate || r.reservedOn)
   const held = (offset) =>
@@ -95,7 +94,21 @@ export function insightBase(s, today, active) {
   }
   // Whether the bookings reach back to the beginning of a period.
   const known = (offset) => covered(history.all)(finder.at(offset))
-  return { s, today, active, entries, due, history, known, held, during, complete, main, ...finder }
+  return {
+    s,
+    today,
+    active,
+    contractOf,
+    entries,
+    due,
+    history,
+    known,
+    held,
+    during,
+    complete,
+    main,
+    ...finder,
+  }
 }
 
 // What came in, what was spent and saved, and what is left of one period. The current one
@@ -111,6 +124,7 @@ export function periodStatement(base, offset = 0) {
     booked,
     now?.expected || base.held(offset),
     now?.excluded || [],
+    base.contractOf,
   )
   const [income, contracts, saved, other] = groups.map(
     (g) => sum(g.booked) + sum(g.pending) + sum(g.expected),

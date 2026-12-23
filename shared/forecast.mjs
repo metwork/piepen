@@ -290,6 +290,9 @@ export function decidePair(s, keep, other, merge, details) {
     if (target === other.id) s.mergedContracts[id] = keep.id
   s.mergedContracts[other.id] = keep.id
   s.cycles[keep.id] = keep.interval
+  // The bookings of both follow one category. The chosen series only has to have one.
+  const cat = s.plans?.[keep.id]?.cat || s.plans?.[other.id]?.cat
+  if (cat) s.plans[keep.id] = { ...s.plans[keep.id], cat }
 }
 
 // Look across month boundaries without extending the actual budget or reviving stale series.
@@ -417,11 +420,11 @@ export function available(s, today) {
     free: income + incoming - spent - fixed,
   }
 }
-export function review(s, today) {
+export function review(s, today, contractOf = new Map()) {
   const cutoff = day(today, -30)
   const recent = s.rows.filter((r) => r.date > cutoff && r.date <= today)
   const spending = recent.filter((r) => !r.transfer && r.amount < 0)
-  const open = spending.filter((r) => category(r, s) === special.other)
+  const open = spending.filter((r) => category(r, s, contractOf.get(r)) === special.other)
   const result = { count: spending.length, open, comparison: null }
   const history = s.rows.filter((r) => r.date <= cutoff).map((r) => ({ ...r }))
   if (!history.some((r) => r.date <= day(cutoff, -29))) return result
@@ -481,7 +484,7 @@ export function monthlyGroups(rows, active, start, end) {
 export function expectedIncome(active, today, end) {
   return active.filter((c) => c.amount > 0 && c.next && c.next >= today && c.next <= end)
 }
-export function statementGroups(s, active, posted, expected, excluded) {
+export function statementGroups(s, active, posted, expected, excluded, contractOf = new Map()) {
   const fixed = new Map(
     active.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end).map((r) => [r, c])),
   )
@@ -499,7 +502,7 @@ export function statementGroups(s, active, posted, expected, excluded) {
       ? 4
       : r.amount > 0
         ? 0
-        : isSaving(category(r, s)) || (c && isSaving(c.cat))
+        : isSaving(category(r, s, contractOf.get(r))) || (c && isSaving(c.cat))
           ? 2
           : c
             ? 1
@@ -515,8 +518,8 @@ export function statementGroups(s, active, posted, expected, excluded) {
 }
 // How much of the money for everyday spending is still left, from 0 to 1. That money is
 // the income minus contracts and savings; other spending in the period uses it up.
-export function freeShare(s, active, v) {
-  const other = statementGroups(s, active, v.booked, v.expected, v.excluded)[3]
+export function freeShare(s, active, v, contractOf) {
+  const other = statementGroups(s, active, v.booked, v.expected, v.excluded, contractOf)[3]
   const room = v.free - sum(other.booked) - sum(other.pending) - sum(other.expected)
   return room > 0 ? Math.min(1, Math.max(0, v.free / room)) : 0
 }

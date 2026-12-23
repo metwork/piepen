@@ -18,7 +18,7 @@ import {
   unusualPage,
   yearPage,
 } from './insights.mjs'
-import { app, localDay } from './state.mjs'
+import { app, localDay, setContracts } from './state.mjs'
 import { byKind, clearFilters, filtered } from './transactions.mjs'
 import { transferPanel } from './transfers.mjs'
 import { countCircle, leaveList, newCounts } from './unseen.mjs'
@@ -92,7 +92,7 @@ function renderPage(motion) {
   prepare(app.data)
   app.page = currentPage()
   app.data.rows.sort((a, b) => b.date.localeCompare(a.date))
-  app.active = paymentContracts(app.data, app.today)
+  setContracts(paymentContracts(app.data, app.today))
   if (app.page !== 'accounts') app.arrangeAccounts = false
   if (previous !== app.page) {
     motion = 'page'

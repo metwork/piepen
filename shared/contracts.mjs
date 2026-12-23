@@ -97,33 +97,70 @@ export function purpose(r) {
     ''
   )
 }
-function trackRows(rows) {
+const byDate = (a, b) => a.date.localeCompare(b.date)
+// How well a payment continues a series, by date and amount. Less is better.
+function trackCost({ rows, due }, r, at, now) {
+  const i = due.findIndex((d) => Math.abs(d - at) <= 5)
+  if (i < 0) return Infinity
+  const prev = rows.at(-1)
+  // While the usual payment can still come, less than half of it is something else.
+  if (now <= due[i] + 5 && Math.abs(r.amount) * 2 < Math.abs(prev.amount)) return Infinity
+  const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount)
+  const a = purpose(r),
+    b = purpose(prev)
+  const other = a && b && a !== b
+  if (other && diff > sameAmount) return Infinity
+  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + intervals[i]
+}
+// Sorts the payments of one partner into series. Each continues the one it fits best, unless a
+// payment a few days later fits that one better.
+function trackRows(rows, today) {
   const tracks = []
-  for (const r of rows.slice().sort((a, b) => a.date.localeCompare(b.date))) {
-    let best,
-      score = Infinity
-    for (const t of tracks) {
-      const prev = t.at(-1),
-        gap = distance(r.date, prev.date)
-      if (gap < 22 || gap > 372) continue
-      const n = Math.round(gap / 30.44)
-      if (!intervals.includes(n)) continue
-      const delta = Math.abs(distance(month(prev.date, n), r.date))
-      if (delta > 5) continue
-      const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount)
-      const a = purpose(r),
-        b = purpose(prev)
-      if (a && b && a !== b && diff > sameAmount) continue
-      const cost = delta + Math.min(diff * 12, 8) + (a && b && a !== b ? 6 : 0) + n
-      if (cost < score) {
-        score = cost
-        best = t
-      }
+  const sorted = rows.slice().sort(byDate)
+  const dayOf = (date) => Date.parse(date) / dayMs
+  const days = sorted.map((r) => dayOf(r.date))
+  const now = dayOf(today)
+  const search = (i, taken) => {
+    let best = { cost: Infinity }
+    for (const track of tracks) {
+      const cost = taken?.has(track) ? Infinity : trackCost(track, sorted[i], days[i], now)
+      if (cost < best.cost) best = { track, cost, size: track.rows.length }
     }
-    if (best) best.push(r)
-    else tracks.push([r])
+    return best
   }
-  return tracks
+  // A series that was just continued is not due for a while. So what was found for a payment
+  // stays valid until its own series is taken.
+  const found = []
+  const nearest = (i) => {
+    const last = found[i]
+    return last && last.track?.rows.length === last.size ? last : (found[i] = search(i))
+  }
+  const waits = ({ track, cost }, i) => {
+    for (let j = i + 1; j < sorted.length && days[j] - days[i] <= 10; j++) {
+      const other = nearest(j)
+      if (other.track === track && other.cost < cost) return true
+    }
+    return false
+  }
+  for (const [i, r] of sorted.entries()) {
+    const taken = new Set()
+    let best = nearest(i)
+    while (best.track && waits(best, i)) best = search(i, taken.add(best.track))
+    const track = best.track || { rows: [] }
+    if (!best.track) tracks.push(track)
+    track.rows.push(r)
+    track.due = intervals.map((n) => dayOf(month(r.date, n)))
+  }
+  return tracks.map((t) => withoutFalseStart(t.rows))
+}
+// Payments before a steady series with less than half or more than double its amount only
+// happened to fit its dates.
+function withoutFalseStart(rows) {
+  const steady = (r, i) => rows[i + 2] && closePrice(rows[i + 1], r) && closePrice(rows[i + 2], r)
+  const first = rows.findIndex(steady)
+  const share = (r) => Math.abs(r.amount / rows[first].amount)
+  const other = (r) => share(r) < 0.5 || share(r) > 2
+  return first > 0 && rows.slice(0, first).every(other) ? rows.slice(first) : rows
 }
 // One screen groups the same state several times. withGroupCache keeps the grouping for
 // that pass only, so an edit afterwards can never see an outdated result.
@@ -192,6 +229,9 @@ function partnerBuckets(s, today, add) {
   }
   return buckets
 }
+// Days between a date and the closest one with this day of the month.
+const dayGap = (date, dom) =>
+  Math.min(...[-1, 0, 1].map((n) => Math.abs(distance(month(date, n, dom), date))))
 // Gives each payment to the closest manual schedule by date and amount. Returns the rest.
 function assignManual(rows, manual, add) {
   const rest = []
@@ -199,10 +239,7 @@ function assignManual(rows, manual, add) {
     let match,
       best = Infinity
     for (const [id, p] of manual) {
-      const dom = +p.start.slice(-2)
-      const delta = Math.min(
-        ...[-1, 0, 1].map((n) => Math.abs(distance(month(r.date, n, dom), r.date))),
-      )
+      const delta = dayGap(r.date, +p.start.slice(-2))
       const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount
       const cost = delta + Math.min(diff * 20, 15)
       if (cost < best && (diff < 0.16 || (delta <= 4 && diff <= 0.5))) {
@@ -216,27 +253,21 @@ function assignManual(rows, manual, add) {
   return rest
 }
 // Several contracts with one partner, such as two insurance policies, form separate tracks.
-function recurringTracks(rest, canonical, s, generic) {
+function recurringTracks(rest, canonical, s, generic, today, known) {
   const cat = category(rest[0], s)
   const canSplit =
     rest[0].amount > 0 ||
     (!everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat))
-  const tracks =
-    canSplit &&
-    rest.length >= 3 &&
-    rest
-      .slice()
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .some((r, i, sorted) => i && distance(r.date, sorted[i - 1].date) < 19)
-      ? trackRows(rest)
-      : []
+  const sorted = rest.slice().sort(byDate)
+  const crowded = sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19)
+  const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : []
   const recurring = tracks.filter(
     (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount),
   )
   const split =
     (recurring.length >= 2 &&
       (rest[0].amount > 0 ||
-        (recurring.length <= 6 &&
+        ((known || recurring.length <= 6) &&
           recurring.some(
             (t) =>
               t.length >= 3 ||
@@ -245,7 +276,17 @@ function recurringTracks(rest, canonical, s, generic) {
               canonical !== cycleKey(t[0]),
           )))) ||
     (recurring.length && (rest[0].amount > 0 || generic))
-  return { recurring, split }
+  // Payments that keep their distance are one series at most.
+  const single = crowded ? recurring.length === 1 && recurring[0] : sorted
+  return { recurring, split, single }
+}
+// Beside one series of always the same amount there can be other payments, for example to a
+// person who gets the rent. They are none of its payments.
+function withoutOthers(rest, recurring) {
+  const [track] = recurring
+  const recent = track?.slice(-3)
+  if (recurring.length !== 1 || recent.some((r) => !closePrice(r, recent[0]))) return rest
+  return rest.filter((r) => track.some((x) => x === r || closePrice(x, r)))
 }
 // Contract identifiers the user's settings refer to. Reusing them keeps those settings.
 function savedContractIds(s) {
@@ -264,12 +305,45 @@ function savedContractIds(s) {
     }),
   ])
 }
+// Saved identifiers of single series. Each names the payment its series once began with.
+function savedStarts(s) {
+  return [...savedContractIds(s)].sort().flatMap((id) => {
+    const [, base, date, amount] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)$/.exec(id) || []
+    return base ? [{ id, base, date, amount: +amount }] : []
+  })
+}
+const begins = (r, start) => r.date === start.date && r.amount === start.amount
+// The series a saved identifier belongs to: the one that begins with its payment or has it. If the
+// payment was taken out since, the one that begins on the same day of another month with the same
+// amount. The amount of a contract can differ after one of the usual intervals.
+function seriesOf(s, start, series) {
+  const same = (r) => begins(r, start)
+  const goesOn = (r, i) =>
+    closePrice(r, start) ||
+    (!i && s.cycles[start.id] !== 0 && intervals.some((n) => offset(start, r, n) <= 5))
+  const day = +start.date.slice(-2)
+  const gap = (t) => Math.min(...t.filter(goesOn).map((r) => dayGap(r.date, day)))
+  return (
+    series.find(([r]) => same(r)) ||
+    series.find((t) => t.some(same)) ||
+    series.filter((t) => gap(t) <= 5).sort((x, y) => gap(x) - gap(y))[0]
+  )
+}
+// Of several identifiers in one series the latest counts whose payment is still there. One that is
+// no contract only counts if there is no other.
+function savedId(s, starts, series, rows) {
+  const own = starts.filter((x) => seriesOf(s, x, series) === rows)
+  const present = own.filter((x) => rows.some((r) => begins(r, x)))
+  const list = present.length ? present : own
+  return (list.findLast((x) => s.cycles[x.id] !== 0) || list[0])?.id
+}
 function groupRows(s, today) {
   const groups = new Map()
   const add = (id, r) => {
     if (!groups.has(id)) groups.set(id, [])
     if (r) groups.get(id).push(r)
   }
+  const saved = savedStarts(s)
   for (const [canonical, { rows, manual }] of partnerBuckets(s, today, add)) {
     let rest = assignManual(rows, manual, add)
     if (!rest.length) continue
@@ -291,31 +365,26 @@ function groupRows(s, today) {
     }
     const generic =
       /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0])
-    const { recurring, split } = recurringTracks(rest, canonical, s, generic)
+    const starts = saved.filter((x) => x.base === base)
+    const known = starts.length > 0
+    const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known)
     if (generic && !pinned.length && !manual.length) continue
+    if (!split) rest = withoutOthers(rest, recurring)
     if (!split && !manual.length) {
-      for (const r of rest) add(base, r)
+      const id = (!pinned.length && single && savedId(s, starts, [single], single)) || base
+      for (const r of rest) add(id, r)
       continue
     }
-    // Reuse a saved track identifier when older history is imported.
-    const savedIds = savedContractIds(s)
+    const series = split ? recurring : [rest.slice().sort(byDate)]
     const used = new Set()
-    const candidates = split
-      ? recurring
-      : [rest.slice().sort((a, b) => a.date.localeCompare(b.date))]
     if (pinned.length && s.plans?.[base]?.amount)
-      candidates.sort(
+      series.sort(
         (a, b) =>
           Number(b.some((r) => Math.abs(r.amount) === s.plans[base].amount)) -
           Number(a.some((r) => Math.abs(r.amount) === s.plans[base].amount)),
       )
-    for (const t of candidates) {
-      const first = t[0]
-      const suffix = '|' + first.date + '|' + first.amount
-      let id =
-        t
-          .map((r) => base + '|' + r.date + '|' + r.amount)
-          .find((key) => savedIds.has(key) && !used.has(key)) || base + suffix
+    for (const t of series) {
+      let id = savedId(s, starts, series, t) || base + '|' + t[0].date + '|' + t[0].amount
       if (pinned.length && !used.size) id = base
       if (used.has(id)) id += '|' + used.size
       used.add(id)
@@ -365,7 +434,7 @@ function joinAccountChanges(groups, s) {
   }
   for (const parts of byPartner.values()) {
     if (parts.length < 2) continue
-    for (const p of parts) p.rows.sort((a, b) => a.date.localeCompare(b.date))
+    for (const p of parts) p.rows.sort(byDate)
     parts.sort((a, b) => a.rows[0].date.localeCompare(b.rows[0].date))
     for (let i = 1; i < parts.length; i++) {
       const before = parts[i - 1],
@@ -433,10 +502,9 @@ function singleGap(rows, known) {
 }
 
 // A retail purchase needs stronger evidence than a matching price.
-function casualPurchase(rows, s) {
+function casualPurchase(rows, s, cat) {
   const last = rows[0]
   if (last.amount >= 0) return false
-  const cat = category(last, s)
   if (
     !frequentShops.includes(cat) &&
     !['Shopping', 'Bekleidung', 'Elektronik', 'Drogerie', 'Bargeld'].includes(cat) &&
@@ -568,15 +636,16 @@ function salaryEstimate(rows) {
 // no contract, and reports doubtful candidates for review instead.
 function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
   const [last, prev] = rows
-  if (!prev || casualPurchase(rows, s)) return null
+  // Some categories speak against a contract, but not once the contract has one of its own.
+  const cat = plan.cat ? '' : category(last, s)
+  if (!prev || casualPurchase(rows, s, cat)) return null
   const review = (reviewReason, interval) => {
     if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
       ownerReview?.push({ ...last, id, rows, interval, uncertain: true, reviewReason })
   }
   const known = subscription(last, s)
   const pattern =
-    last.amount < 0 &&
-    (everyday.has(category(last, s)) || everyday.has(parentOf(s, category(last, s))))
+    last.amount < 0 && (everyday.has(cat) || everyday.has(parentOf(s, cat)))
       ? cadence(rows.slice(0, 2), false)
       : cadence(rows, known)
   const { interval } = pattern
@@ -605,7 +674,7 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
   if (
     !consistent &&
     last.amount < 0 &&
-    variableSpending.includes(category(last, s)) &&
+    variableSpending.includes(cat) &&
     !/abo|subscription|deutschlandticket/i.test(last.name + ' ' + (last.note || ''))
   )
     return null
@@ -771,6 +840,35 @@ export function contracts(
   }
   return list.sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999'))
 }
+// The payments of a contract among all of its partner. Others are outside of the rhythm and
+// have another amount, unless the user assigned them.
+function steady(rows, today) {
+  const tracks = trackRows(rows, today)
+  const enough = Math.min(3, Math.max(...tracks.map((t) => t.length)))
+  const regular = tracks.filter((t) => t.length >= enough).flat()
+  return rows.filter((r) => r.contractId || regular.some((x) => x === r || closePrice(x, r)))
+}
+// The contract of each booking, by its id. One that stopped or is not recognized any more keeps
+// its bookings if there is a category for it. What comes after its end stands alone again.
+export function bookingContracts(s, today, active) {
+  const result = new Map()
+  const add = (id, rows, end) => {
+    for (const r of rows) if (!end || r.date <= end) result.set(r, id)
+  }
+  for (const [id, rows] of contractGroups(s, today)) {
+    const { cat, end } = s.plans?.[id] || {}
+    if (cat) add(id, steady(rows, today), end)
+  }
+  for (const c of active) add(c.id, c.rows, c.end)
+  return result
+}
+// Makes payments no contract any more. They keep the category that was chosen for it.
+export function dropContract(s, id, rows) {
+  const { cat } = s.plans[id] || {}
+  if (cat) for (const r of rows) if (!r.cat) Object.assign(r, { cat, noTraining: true })
+  delete s.plans[id]
+  s.cycles[id] = 0
+}
 export function archiveFor(s, today) {
   if (!s.archive?.length) return []
   const ids = JSON.stringify((s.accounts || []).map((a) => a.id).sort())
@@ -801,16 +899,17 @@ export function paymentStart(s, today) {
 }
 // Salary series and every deposit up to today that counts as salary.
 function salaryDeposits(s, today) {
-  const salaries = contracts(s, today).filter(
-    (c) => c.amount > 0 && category(c, s) === special.salary,
-  )
+  const active = contracts(s, today)
+  const contractOf = bookingContracts(s, today, active)
+  const salaries = active.filter((c) => c.amount > 0 && category(c, s) === special.salary)
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])))
   const byId = new Map(salaries.map((c) => [c.id, c]))
   const deposits = s.rows.filter((r) => {
     if (r.transfer || r.amount <= 0 || r.date > today) return false
     const id = salaryRows.get(r) ?? cycleKey(r)
     if (s.plans?.[id]?.end && !byId.has(id)) return false
-    return s.cycles[id] !== 0 && (byId.has(id) || category(r, s) === special.salary)
+    const cat = category(r, s, contractOf.get(r))
+    return s.cycles[id] !== 0 && (byId.has(id) || cat === special.salary)
   })
   return { salaries, salaryRows, byId, deposits }
 }
@@ -898,7 +997,7 @@ export function irregular(s, today, active) {
       cat = category(last, s)
     if (
       last.date < day(today, -100) ||
-      casualPurchase(rows, s) ||
+      casualPurchase(rows, s, cat) ||
       everyday.has(cat) ||
       everyday.has(parentOf(s, cat))
     )

@@ -20,17 +20,21 @@ import {
   pick,
 } from './dom.mjs'
 import { render } from './render.mjs'
-import { app, storage } from './state.mjs'
+import { app, contractIdOf, storage } from './state.mjs'
 import { api, loadBank, showLogin, totpSteps } from './sync.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 
+const openReviews = () =>
+  app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length
 export function modelSettings(message = '') {
   const enabled = app.data.mlEnabled !== false
   const live = trainingStats(app.data),
     stats = app.data.mlStats || {},
     evaluation = stats.validation
-  const count = app.data.rows.filter((r) => needsReview(r, app.data)).length
-  const classified = app.data.rows.filter((r) => categoryInfo(r, app.data).model).length
+  const count = openReviews()
+  const classified = app.data.rows.filter(
+    (r) => categoryInfo(r, app.data, contractIdOf(r)).model,
+  ).length
   const metric = (label, value) =>
     '<div class="flex periodLine"><span>' + label + '</span><b>' + esc(value) + '</b></div>'
   const ready = live.categories >= 2 && live.merchants >= 6
@@ -162,7 +166,7 @@ export function settings() {
     '</label>'
   const group = (title, content) =>
     '<div class="prefGroup"><h3>' + title + '</h3><div>' + content + '</div></div>'
-  const open = app.data.rows.filter((r) => needsReview(r, app.data)).length
+  const open = openReviews()
   const learning = app.data.mlEnabled === false ? 'Aus' : open ? open + ' zu prüfen' : 'An'
   const security = app.managed
     ? row('access', 'key', 'Anmeldung & Geräte') +
