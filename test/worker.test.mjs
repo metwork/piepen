@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { serviceWorker } from '../server/worker.mjs'
 
-test('The service worker lists app files and renames its cache when one changes', () => {
+test('The service worker lists app files and renames its cache when one changes', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'piepen-worker-'))
+  t.after(() => rmSync(dir, { recursive: true }))
   mkdirSync(join(dir, 'shops'))
   const file = (name, text) => {
     writeFileSync(join(dir, name), text)
