@@ -37,7 +37,7 @@ import {
 } from './dom.mjs'
 import { account, app, bookingsOf } from './state.mjs'
 import { save } from './sync.mjs'
-import { edit, fold, letters, longDate, offerSaving, signedAmount } from './transactions.mjs'
+import { edit, letters, longDate, offerSaving, signedAmount } from './transactions.mjs'
 
 // What is special about the next date, if anything, and what the last day of a contract means.
 export const dueState = (c) =>
@@ -66,17 +66,28 @@ export function rejectContract(c) {
   return save((c.manual ? 'Vertrag entfernt' : 'Kein Vertrag') + ' · Buchungen bleiben erhalten')
 }
 function deleteContract(c) {
+  dropContract(app.data, c.id, bookingsOf(c.id))
+  for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId
+  if (!c.rows.length) delete app.data.cycles[c.id]
+  return save('Vertrag gelöscht')
+}
+// Nothing brings the settings of a contract back, so this asks first.
+function removeContract(c, form) {
+  const [verb, remove] = app.data.plans[c.id]?.source
+    ? ['löschen', deleteContract]
+    : ['entfernen', rejectContract]
+  const top = dialog.scrollTop
   modal(
-    'Vertrag löschen?',
-    '<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>',
-    () => {
-      dropContract(app.data, c.id, bookingsOf(c.id))
-      for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId
-      if (!c.rows.length) delete app.data.cycles[c.id]
-      return save('Vertrag gelöscht')
-    },
-    'Löschen',
+    'Vertrag ' + verb + '?',
+    btn('contractBack', icon('back') + 'Zurück zum Vertrag', 'link settingsBack') +
+      '<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>',
+    () => remove(c),
+    verb[0].toUpperCase() + verb.slice(1),
   )
+  dialog.querySelector('[data-act=contractBack]').onclick = () => {
+    dialog.replaceChildren(form)
+    dialog.scrollTop = top
+  }
 }
 
 // A contract entered by hand, for example before its first payment.
@@ -152,15 +163,16 @@ const amountField = (value, extra = '') =>
   typed('planned', value, 'inputmode="decimal" ' + (app.hidden ? 'class="veiled" ' : '') + extra)
 
 const badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand)
-// Tapping the name turns it into a field. Empty it stands for the automatic name.
+// Tapping the name turns it into a field. Empty it stands for the automatic name. The pencil comes
+// first and is placed at the end by the styles, otherwise Chrome may break the line before it.
 function contractHeader(c, title, automatic) {
   const name = shopTitle(c)
   return (
     '<div class="txSummary contractHead">' +
     badge(c, name) +
     '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' +
-    esc(name) +
     icon('pencil') +
+    esc(name) +
     '</span></button></strong><small aria-live="polite">' +
     dueText(c) +
     '</small></div><b class="' +
@@ -185,6 +197,27 @@ function contractQuestion(c) {
     '</div></div>'
   )
 }
+// Left empty it is the automatic amount, which stands in the header.
+const amountLine = (plan, amount) =>
+  choice('Betrag', amountField(amount, plan.source ? '' : 'placeholder="Automatisch"'))
+const automaticDay = (dom) => 'Automatisch' + (dom ? ' · ' + dom + '.' : '')
+// The day of all payments. A contract entered by hand takes it from the first one.
+function dayLine(c, plan, value) {
+  if (plan.source)
+    return choice(
+      'Erste Zahlung',
+      '<span class="pick"><input type="date" name="start" value="' +
+        esc(value.start) +
+        '" ' +
+        anyDay +
+        '></span>',
+      'Weitere folgen am gleichen Tag.',
+    )
+  // With a fixed day the automatic one is unknown.
+  const days = { 0: automaticDay(!plan.dom && c.dom) }
+  for (let n = 1; n <= 31; n++) days[n] = n + '.'
+  return choice('Tag im Monat', pick('dom', days, value.dom))
+}
 const endLine = (end) =>
   '<div class="txRow"><span>Vertragsende</span>' +
   btn('addEnd', 'Eintragen', 'link') +
@@ -205,14 +238,28 @@ function belongs(r, c) {
 }
 const partnerOf = (c) =>
   (app.data.plans[c.id]?.source || c.rows.find((r) => belongs(r, c)) || c.rows[0]).name
-// The partner as the bank calls them, unless the name in the header says so already.
-function partnerLine(c) {
+// Whose payments these are. For a detected contract the bookings say so.
+function detectedParties(c) {
   const name = partnerOf(c)
   const [shown, given] = [shopTitle(c), name].map(letters)
-  return name === unnamed || shown.includes(given) || given.includes(shown)
-    ? ''
-    : line(partnerLabel(c.amount > 0), '<b>' + esc(name) + '</b>')
+  // The partner as the bank calls them, unless the name in the header says so already.
+  const known = name === unnamed || shown.includes(given) || given.includes(shown)
+  return (
+    line('Konto', '<b>' + esc(account(c.account).name) + '</b>') +
+    (known ? '' : line(partnerLabel(c.amount > 0), '<b>' + esc(name) + '</b>'))
+  )
 }
+const chosenParties = (c, value) =>
+  choice('Konto', pick('account', options(app.data.accounts), value.account)) +
+  choice(
+    partnerLabel(value.direction === 'in'),
+    typed('partner', value.partner, 'maxlength="120"'),
+    'So wie bei der Bank. Daran erkennt Piepen die Buchungen.',
+  ) +
+  // The bookings of a contract tell its direction.
+  (c.rows.length
+    ? '<input type="hidden" name="direction" value="' + value.direction + '">'
+    : choice('Richtung', pick('direction', directions, value.direction)))
 const bookingBox = (open) =>
   '<details class="contractBookings"' +
   (open ? ' open' : '') +
@@ -226,46 +273,9 @@ const bookingBox = (open) =>
   '<div class="contractList"></div></div></details>'
 
 const removal = (label) =>
-  '<div class="contractRemove">' +
+  '<div class="txBox"><div class="contractRemove">' +
   btn('removePlan', label, 'link') +
-  '<small>Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten.</small></div>'
-function detectedOptions(c, plan, value) {
-  // With a fixed day or amount the automatic one is unknown.
-  const automatic = (fixed, text) => 'Automatisch' + (fixed || !text ? '' : ' · ' + text)
-  const days = { 0: automatic(plan.dom, c.dom && c.dom + '.') }
-  for (let n = 1; n <= 31; n++) days[n] = n + '.'
-  return (
-    choice('Tag im Monat', pick('dom', days, value.dom)) +
-    choice(
-      'Betrag',
-      amountField(
-        value.planned,
-        'placeholder="' + automatic(plan.amount, fmt(Math.abs(c.amount))) + '"',
-      ),
-    ) +
-    (c.manual ? removal('Vertrag entfernen') : '')
-  )
-}
-const manualOptions = (c, value) =>
-  choice(
-    partnerLabel(value.direction === 'in'),
-    typed('partner', value.partner, 'maxlength="120"'),
-    'So wie bei der Bank. Daran erkennt Piepen die Buchungen.',
-  ) +
-  // The bookings of a contract tell its direction.
-  (c.rows.length
-    ? '<input type="hidden" name="direction" value="' + value.direction + '">'
-    : choice('Richtung', pick('direction', directions, value.direction))) +
-  choice(
-    'Erste Zahlung',
-    '<span class="pick"><input type="date" name="start" value="' +
-      esc(value.start) +
-      '" ' +
-      anyDay +
-      '></span>',
-    'Alle weiteren folgen am gleichen Tag.',
-  ) +
-  removal('Vertrag löschen')
+  '<small>Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten.</small></div></div>'
 
 // The fields of the window with what is saved, in the form they have there.
 const savedChoices = (c, plan) => ({
@@ -484,30 +494,18 @@ export function planForm(c, draft = {}) {
           plain: true,
         }),
       ) +
-      (source ? choice('Betrag', amountField(value.planned)) : '') +
+      amountLine(plan, value.planned) +
       choice('Turnus', pick('interval', periods, value.interval)) +
+      dayLine(c, plan, value) +
       endLine(value.end) +
       '</div><div class="txBox txPlain">' +
-      (source
-        ? choice('Konto', pick('account', options(app.data.accounts), value.account))
-        : line('Konto', '<b>' + esc(account(c.account).name) + '</b>') + partnerLine(c)) +
+      (source ? chosenParties(c, value) : detectedParties(c)) +
       bookingBox(!!draft.values) +
       '</div>' +
-      fold(
-        'settings',
-        'Weitere Optionen',
-        '<div class="txBox txPlain">' +
-          (source ? manualOptions(c, value) : detectedOptions(c, plan, value)) +
-          '</div>',
-      ),
+      (c.manual ? removal(source ? 'Vertrag löschen' : 'Vertrag entfernen') : ''),
     (f) => {
-      try {
-        // On a copy first, so a mistake changes nothing.
-        write(copy(), f)
-      } catch (error) {
-        form.querySelector('.txMore').open = true
-        throw error
-      }
+      // On a copy first, so a mistake changes nothing.
+      write(copy(), f)
       write(app.data, f)
       return save('Vertrag gespeichert')
     },
@@ -516,7 +514,7 @@ export function planForm(c, draft = {}) {
 
   const form = dialog.querySelector('form')
   const find = (act) => form.querySelector('[data-act=' + act + ']')
-  const { title, planned, end, direction } = form.elements
+  const { title, planned, dom, end, direction } = form.elements
   const choices = () => Object.fromEntries(new FormData(form))
   const changes = () =>
     Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved[name]))
@@ -550,7 +548,7 @@ export function planForm(c, draft = {}) {
         throw Error(
           'Ein Vertrag braucht mindestens eine Buchung. ' +
             (c.manual
-              ? 'Unter „Weitere Optionen“ kannst du ihn entfernen.'
+              ? 'Mit „Vertrag entfernen“ nimmst du ihn aus der Planung.'
               : 'Mit „Kein Vertrag“ lehnst du ihn ab.'),
         )
       s.plans[id] = {
@@ -565,7 +563,7 @@ export function planForm(c, draft = {}) {
     bookings.assign(s, id)
     return id
   }
-  // The header, the automatic category and the bookings always show what saving leads to.
+  // The header, the bookings and what is automatic always show what saving leads to.
   function showOutcome() {
     const s = copy()
     let id
@@ -579,10 +577,11 @@ export function planForm(c, draft = {}) {
     bookings.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]))
     const { title: own, source: partner } = s.plans[id]
     const name = own || shopTitle(next)
-    find('rename').querySelector('span').firstChild.data = name
+    find('rename').querySelector('span').lastChild.data = name
     form.querySelector('.contractHead > .logo').outerHTML = badge(next, name)
     form.querySelector('.contractHead small').textContent = dueText(next)
     setAutomatic('planCat', category(next.rows[0] || partner, s))
+    if (dom?.value === '0') dom.options[0].text = automaticDay(next.dom)
     const amount = form.querySelector('.contractHead > b')
     amount.textContent = signedAmount(next)
     amount.className = next.amount > 0 ? 'green' : ''
@@ -641,7 +640,7 @@ export function planForm(c, draft = {}) {
   if (!c.manual) {
     find('rejectPlan').onclick = () => rejectContract(c)
     find('confirmPlan').onclick = () => form.requestSubmit()
-  } else find('removePlan').onclick = () => (source ? deleteContract(c) : rejectContract(c))
+  } else find('removePlan').onclick = () => removeContract(c, form)
 
   // Leads back to this window as it was left. After something was saved the bookings are others,
   // so it is built anew and only takes over what was changed.

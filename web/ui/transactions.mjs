@@ -429,7 +429,7 @@ function bankData(r) {
     '</dl>'
   )
 }
-export const fold = (symbol, title, content) =>
+const fold = (symbol, title, content) =>
   '<details class="txMore"><summary>' +
   icon(symbol) +
   title +

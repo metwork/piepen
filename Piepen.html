@@ -8542,17 +8542,24 @@ function rejectContract(c) {
   return save((c.manual ? "Vertrag entfernt" : "Kein Vertrag") + " · Buchungen bleiben erhalten");
 }
 function deleteContract(c) {
+  dropContract(app.data, c.id, bookingsOf(c.id));
+  for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId;
+  if (!c.rows.length) delete app.data.cycles[c.id];
+  return save("Vertrag gelöscht");
+}
+function removeContract(c, form) {
+  const [verb, remove] = app.data.plans[c.id]?.source ? ["löschen", deleteContract] : ["entfernen", rejectContract];
+  const top = dialog.scrollTop;
   modal(
-    "Vertrag löschen?",
-    "<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>",
-    () => {
-      dropContract(app.data, c.id, bookingsOf(c.id));
-      for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId;
-      if (!c.rows.length) delete app.data.cycles[c.id];
-      return save("Vertrag gelöscht");
-    },
-    "Löschen"
+    "Vertrag " + verb + "?",
+    btn("contractBack", icon("back") + "Zurück zum Vertrag", "link settingsBack") + "<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>",
+    () => remove(c),
+    verb[0].toUpperCase() + verb.slice(1)
   );
+  dialog.querySelector("[data-act=contractBack]").onclick = () => {
+    dialog.replaceChildren(form);
+    dialog.scrollTop = top;
+  };
 }
 function newContract() {
   if (!app.data.accounts.length) return notice("Bitte zuerst unter Konten eine Bank verbinden.");
@@ -8592,11 +8599,24 @@ var amountField = (value, extra = "") => typed("planned", value, 'inputmode="dec
 var badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand);
 function contractHeader(c, title, automatic) {
   const name = shopTitle(c);
-  return '<div class="txSummary contractHead">' + badge(c, name) + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + esc(name) + icon("pencil") + '</span></button></strong><small aria-live="polite">' + dueText(c) + '</small></div><b class="' + (c.amount > 0 ? "green" : "") + '">' + signedAmount(c) + '</b><input name="title" aria-label="Name des Vertrags" autocomplete="off" maxlength="200" value="' + esc(title) + '" placeholder="' + esc(automatic) + '" hidden></div>';
+  return '<div class="txSummary contractHead">' + badge(c, name) + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + dueText(c) + '</small></div><b class="' + (c.amount > 0 ? "green" : "") + '">' + signedAmount(c) + '</b><input name="title" aria-label="Name des Vertrags" autocomplete="off" maxlength="200" value="' + esc(title) + '" placeholder="' + esc(automatic) + '" hidden></div>';
 }
 function contractQuestion(c) {
   const reasons = [recognitionInfo(c).reason, c.recognition && c.recognition + "."].filter(Boolean);
   return '<div class="txBox contractAsk"><b>Ist das ein Vertrag?</b><p>' + esc(reasons.join(" ")) + '</p><div class="pairActions">' + btn("rejectPlan", "Kein Vertrag") + btn("confirmPlan", icon("check") + "Bestätigen") + "</div></div>";
+}
+var amountLine = (plan, amount) => choice("Betrag", amountField(amount, plan.source ? "" : 'placeholder="Automatisch"'));
+var automaticDay = (dom) => "Automatisch" + (dom ? " · " + dom + "." : "");
+function dayLine(c, plan, value) {
+  if (plan.source)
+    return choice(
+      "Erste Zahlung",
+      '<span class="pick"><input type="date" name="start" value="' + esc(value.start) + '" ' + anyDay + "></span>",
+      "Weitere folgen am gleichen Tag."
+    );
+  const days = { 0: automaticDay(!plan.dom && c.dom) };
+  for (let n = 1; n <= 31; n++) days[n] = n + ".";
+  return choice("Tag im Monat", pick("dom", days, value.dom));
 }
 var endLine = (end) => '<div class="txRow"><span>Vertragsende</span>' + btn("addEnd", "Eintragen", "link") + '<span class="contractEnd"><input type="date" name="end" aria-label="Vertragsende" value="' + esc(end) + '" ' + anyDay + ">" + quick("clearEnd", "Vertragsende entfernen", "close") + "<small>Danach plant Piepen keine Zahlung mehr ein.</small></span></div>";
 function belongs(r, c) {
@@ -8606,35 +8626,20 @@ function belongs(r, c) {
   return [key2(r), cycleKey(r)].some((id) => c.id.startsWith(id));
 }
 var partnerOf = (c) => (app.data.plans[c.id]?.source || c.rows.find((r) => belongs(r, c)) || c.rows[0]).name;
-function partnerLine(c) {
+function detectedParties(c) {
   const name = partnerOf(c);
   const [shown, given] = [shopTitle(c), name].map(letters);
-  return name === unnamed || shown.includes(given) || given.includes(shown) ? "" : line(partnerLabel(c.amount > 0), "<b>" + esc(name) + "</b>");
+  const known = name === unnamed || shown.includes(given) || given.includes(shown);
+  return line("Konto", "<b>" + esc(account(c.account).name) + "</b>") + (known ? "" : line(partnerLabel(c.amount > 0), "<b>" + esc(name) + "</b>"));
 }
-var bookingBox = (open) => '<details class="contractBookings"' + (open ? " open" : "") + '><summary class="txRow"><span>Buchungen</span><span class="contractCount"></span>' + icon("down") + '</summary><div class="contractList"></div><div class="contractLinks">' + btn("addBooking", icon("plus") + "Buchung hinzufügen", "link") + btn("olderBookings", "", "link") + '</div><div class="contractAdd" hidden><input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen"><div class="contractList"></div></div></details>';
-var removal = (label) => '<div class="contractRemove">' + btn("removePlan", label, "link") + "<small>Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten.</small></div>";
-function detectedOptions(c, plan, value) {
-  const automatic = (fixed, text) => "Automatisch" + (fixed || !text ? "" : " · " + text);
-  const days = { 0: automatic(plan.dom, c.dom && c.dom + ".") };
-  for (let n = 1; n <= 31; n++) days[n] = n + ".";
-  return choice("Tag im Monat", pick("dom", days, value.dom)) + choice(
-    "Betrag",
-    amountField(
-      value.planned,
-      'placeholder="' + automatic(plan.amount, fmt(Math.abs(c.amount))) + '"'
-    )
-  ) + (c.manual ? removal("Vertrag entfernen") : "");
-}
-var manualOptions = (c, value) => choice(
+var chosenParties = (c, value) => choice("Konto", pick("account", options(app.data.accounts), value.account)) + choice(
   partnerLabel(value.direction === "in"),
   typed("partner", value.partner, 'maxlength="120"'),
   "So wie bei der Bank. Daran erkennt Piepen die Buchungen."
 ) + // The bookings of a contract tell its direction.
-(c.rows.length ? '<input type="hidden" name="direction" value="' + value.direction + '">' : choice("Richtung", pick("direction", directions, value.direction))) + choice(
-  "Erste Zahlung",
-  '<span class="pick"><input type="date" name="start" value="' + esc(value.start) + '" ' + anyDay + "></span>",
-  "Alle weiteren folgen am gleichen Tag."
-) + removal("Vertrag löschen");
+(c.rows.length ? '<input type="hidden" name="direction" value="' + value.direction + '">' : choice("Richtung", pick("direction", directions, value.direction)));
+var bookingBox = (open) => '<details class="contractBookings"' + (open ? " open" : "") + '><summary class="txRow"><span>Buchungen</span><span class="contractCount"></span>' + icon("down") + '</summary><div class="contractList"></div><div class="contractLinks">' + btn("addBooking", icon("plus") + "Buchung hinzufügen", "link") + btn("olderBookings", "", "link") + '</div><div class="contractAdd" hidden><input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen"><div class="contractList"></div></div></details>';
+var removal = (label) => '<div class="txBox"><div class="contractRemove">' + btn("removePlan", label, "link") + "<small>Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten.</small></div></div>";
 var savedChoices = (c, plan) => ({
   title: shopTitle(c),
   planCat: plan.cat || "",
@@ -8791,18 +8796,9 @@ function planForm(c, draft = {}) {
         auto: automatic,
         plain: true
       })
-    ) + (source ? choice("Betrag", amountField(value.planned)) : "") + choice("Turnus", pick("interval", periods, value.interval)) + endLine(value.end) + '</div><div class="txBox txPlain">' + (source ? choice("Konto", pick("account", options(app.data.accounts), value.account)) : line("Konto", "<b>" + esc(account(c.account).name) + "</b>") + partnerLine(c)) + bookingBox(!!draft.values) + "</div>" + fold(
-      "settings",
-      "Weitere Optionen",
-      '<div class="txBox txPlain">' + (source ? manualOptions(c, value) : detectedOptions(c, plan, value)) + "</div>"
-    ),
+    ) + amountLine(plan, value.planned) + choice("Turnus", pick("interval", periods, value.interval)) + dayLine(c, plan, value) + endLine(value.end) + '</div><div class="txBox txPlain">' + (source ? chosenParties(c, value) : detectedParties(c)) + bookingBox(!!draft.values) + "</div>" + (c.manual ? removal(source ? "Vertrag löschen" : "Vertrag entfernen") : ""),
     (f) => {
-      try {
-        write(copy(), f);
-      } catch (error) {
-        form.querySelector(".txMore").open = true;
-        throw error;
-      }
+      write(copy(), f);
       write(app.data, f);
       return save("Vertrag gespeichert");
     },
@@ -8810,7 +8806,7 @@ function planForm(c, draft = {}) {
   );
   const form = dialog.querySelector("form");
   const find = (act) => form.querySelector("[data-act=" + act + "]");
-  const { title, planned, end, direction } = form.elements;
+  const { title, planned, dom, end, direction } = form.elements;
   const choices = () => Object.fromEntries(new FormData(form));
   const changes = () => Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved2[name]));
   const income = () => direction ? direction.value === "in" : c.amount > 0;
@@ -8838,7 +8834,7 @@ function planForm(c, draft = {}) {
         throw Error("Bitte einen Betrag größer als null angeben oder das Feld leeren.");
       if (!newest)
         throw Error(
-          "Ein Vertrag braucht mindestens eine Buchung. " + (c.manual ? "Unter „Weitere Optionen“ kannst du ihn entfernen." : "Mit „Kein Vertrag“ lehnst du ihn ab.")
+          "Ein Vertrag braucht mindestens eine Buchung. " + (c.manual ? "Mit „Vertrag entfernen“ nimmst du ihn aus der Planung." : "Mit „Kein Vertrag“ lehnst du ihn ab.")
         );
       s.plans[id] = {
         amount: amount || 0,
@@ -8865,10 +8861,11 @@ function planForm(c, draft = {}) {
     bookings.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]));
     const { title: own, source: partner } = s.plans[id];
     const name = own || shopTitle(next);
-    find("rename").querySelector("span").firstChild.data = name;
+    find("rename").querySelector("span").lastChild.data = name;
     form.querySelector(".contractHead > .logo").outerHTML = badge(next, name);
     form.querySelector(".contractHead small").textContent = dueText(next);
     setAutomatic("planCat", category(next.rows[0] || partner, s));
+    if (dom?.value === "0") dom.options[0].text = automaticDay(next.dom);
     const amount = form.querySelector(".contractHead > b");
     amount.textContent = signedAmount(next);
     amount.className = next.amount > 0 ? "green" : "";
@@ -8925,7 +8922,7 @@ function planForm(c, draft = {}) {
   if (!c.manual) {
     find("rejectPlan").onclick = () => rejectContract(c);
     find("confirmPlan").onclick = () => form.requestSubmit();
-  } else find("removePlan").onclick = () => source ? deleteContract(c) : rejectContract(c);
+  } else find("removePlan").onclick = () => removeContract(c, form);
   function openBooking(index2) {
     const before = app.active;
     const top = dialog.scrollTop;
@@ -9525,12 +9522,12 @@ function forecastPage() {
     ["prevWeek", "Vorherige Woche", !start],
     ["nextWeek", "Nächste Woche", start + 7 >= app.horizon]
   );
-  return '<section><div class="pickPair">' + pick("scope", { "": "Alle Konten", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.events.find((e) => e.salary).date) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div>" + fold2("forecast", "Wie wird gerechnet?", explanation) + '</section><section class="folds">' + fold2("days", "Tag für Tag", controls + calendar, "Erwarteter Kontostand am Ende jedes Tages") + fold2(
+  return '<section><div class="pickPair">' + pick("scope", { "": "Alle Konten", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.events.find((e) => e.salary).date) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div>" + fold("forecast", "Wie wird gerechnet?", explanation) + '</section><section class="folds">' + fold("days", "Tag für Tag", controls + calendar, "Erwarteter Kontostand am Ende jedes Tages") + fold(
     "payments",
     "Erwartete Zahlungen",
     paymentRows(events) || "<p>Keine Termine.</p>",
     plural(events.length, "Zahlung", "Zahlungen") + " bis " + date(points.at(-1).date)
-  ) + (app.scope ? "" : fold2(
+  ) + (app.scope ? "" : fold(
     "accuracy",
     "Wie gut passt die Prognose?",
     accuracyPanel(),
@@ -9582,7 +9579,7 @@ function suggestion({ r, p }, i) {
 function transferPanel() {
   const { possible } = app.data;
   if (!possible.length) return "";
-  return '<section class="folds">' + fold2(
+  return '<section class="folds">' + fold(
     "transfers",
     "Mögliche Umbuchungen",
     "<p>Gleicher Betrag auf zwei deiner Konten. Bestätigst du, zählt er nicht mehr als Einnahme und Ausgabe.</p>" + possible.map(suggestion).join(""),
@@ -9902,7 +9899,7 @@ function bankData(r) {
   if (!note && !r.mcc) return "";
   return '<dl class="txBox txRaw">' + (note ? "<dt>Verwendungszweck im Original</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl>";
 }
-var fold = (symbol, title, content) => '<details class="txMore"><summary>' + icon(symbol) + title + icon("down") + "</summary>" + content + "</details>";
+var fold2 = (symbol, title, content) => '<details class="txMore"><summary>' + icon(symbol) + title + icon("down") + "</summary>" + content + "</details>";
 function offerSaving(used) {
   const button = dialog.querySelector("form > .primary");
   if (!button.hidden) return;
@@ -9985,7 +9982,7 @@ function contractSummary(r, c) {
 function contractRow(r, c, k) {
   return '<details class="txContractBox"><summary class="txRow"><span>Vertrag</span><span>' + contractSummary(r, c) + "</span>" + icon("down") + '</summary><div class="txContractFields"><label class="txRow"><span>Zuordnung</span>' + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + "</div></details>";
 }
-var moreOptions = (r) => fold(
+var moreOptions = (r) => fold2(
   "settings",
   "Weitere Optionen",
   '<div class="txBox">' + toggle("transfer", r.transfer, "Umbuchung") + "</div>" + bankData(r)
@@ -10206,7 +10203,7 @@ function pendingDialog(index2) {
     bookingHeader(r) + '<dl class="txBox txFacts">' + fact(
       "Kategorie",
       '<i class="catdot" style="background:' + paint(cat) + '"></i>' + esc(labelText(cat))
-    ) + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>" + (more && fold("list", "Bankdaten", more))
+    ) + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>" + (more && fold2("list", "Bankdaten", more))
   );
 }
 function paymentRows(items, showDate = true) {
@@ -10284,12 +10281,12 @@ function spendingPage() {
     "figureRow"
   );
   const others = groups.filter((g) => !g.amount);
-  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">Darin ' + euros(total.due) + " für Verträge, die noch abgebucht werden</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>sonst' + (app.monthOffset ? "" : " bis zum selben Tag") + "</p>" : "") + (spent.map(line2).join("") || "<p>Keine Ausgaben im Zeitraum.</p>") + (known && others.length ? fold2(
+  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">Darin ' + euros(total.due) + " für Verträge, die noch abgebucht werden</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>sonst' + (app.monthOffset ? "" : " bis zum selben Tag") + "</p>" : "") + (spent.map(line2).join("") || "<p>Keine Ausgaben im Zeitraum.</p>") + (known && others.length ? fold(
     "unused",
     "Diesmal ohne Ausgaben",
     others.map(line2).join(""),
     others.map((g) => esc(g.name)).join(", ")
-  ) : "") + fold2(
+  ) : "") + fold(
     "comparison",
     "Wie wird verglichen?",
     (known ? "<p>„Sonst“ ist der mittlere Wert aus " + periods2 + " Zeiträumen davor. Ein einzelner großer Einkauf verschiebt ihn nicht. Im laufenden Zeitraum zählt nur, was sonst bis zum selben Tag ausgegeben war. Verträge werden mit ihrem letzten Preis verglichen.</p>" + (uneven ? unevenNote : "") : "<p>Für einen Vergleich braucht Piepen mindestens zwei vollständige Zeiträume davor.</p>") + "<p>Verträge zählen schon vor der Abbuchung. Umbuchungen und Sparen gehören nicht zu den Ausgaben.</p>"
@@ -10343,7 +10340,7 @@ function budgetsPage() {
     );
   };
   const list = budgetStatus(base());
-  return "<section>" + (list.map(line2).join("") || "<p>Ein Budget ist eine Obergrenze für eine Kategorie. Piepen zeigt, wie viel davon noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>") + btn("newBudget", icon("plus") + "Budget festlegen", list.length ? "link" : "primary") + (list.length ? fold2(
+  return "<section>" + (list.map(line2).join("") || "<p>Ein Budget ist eine Obergrenze für eine Kategorie. Piepen zeigt, wie viel davon noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>") + btn("newBudget", icon("plus") + "Budget festlegen", list.length ? "link" : "primary") + (list.length ? fold(
     "budgets",
     "Wie wird gerechnet?",
     "<p>Unterkategorien zählen mit. Verträge, die noch abgebucht werden, sind schon abgezogen. Das Tempo schätzt Piepen ab dem fünften Tag aus deinen übrigen Ausgaben.</p>"
@@ -10400,7 +10397,7 @@ function reservePage() {
     return "<section><p>Der Notgroschen richtet sich nach deinem Monatseinkommen. Noch ist keines erkannt. Ordne deinem Gehaltseingang die Kategorie Gehalt zu.</p></section>";
   const text = missing ? "Es fehlen noch " + euros(missing) + "." + (monthsLeft ? " Üblicherweise kommen " + euros(monthly) + " im Monat dazu. So ist das Ziel in etwa " + plural(monthsLeft, "Monat", "Monaten") + " erreicht." : "") : "Ziel erreicht." + (saved2 > target ? " Du hast " + euros(saved2 - target) + " mehr." : "");
   const line2 = (a) => '<div class="row">' + (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + "</span><b>" + fmt(a.balance || 0) + "</b></div>";
-  return '<section><div class="bigValue"><strong>' + euros(saved2) + "</strong><span>von " + euros(target) + "</span></div>" + gauge(fund.share, missing ? "" : "full") + "<p>" + text + "</p>" + fold2(
+  return '<section><div class="bigValue"><strong>' + euros(saved2) + "</strong><span>von " + euros(target) + "</span></div>" + gauge(fund.share, missing ? "" : "full") + "<p>" + text + "</p>" + fold(
     "reserve",
     "Wie wird das Ziel berechnet?",
     "<p>" + reserveMonths + " × " + fmt(income) + " übliches Monatseinkommen sind " + fmt(income * reserveMonths) + ", aufgerundet auf " + euros(target) + ". Einmalige Einnahmen wie ein Bonus zählen nicht mit.</p>"
@@ -10432,7 +10429,7 @@ function savingsPage() {
       detail: periodTitle(p.start) + ": " + percent(p.rate) + " · " + fmt(p.kept) + " von " + fmt(p.income)
     })),
     (v) => Math.round(v) + " %"
-  ) + fold2(
+  ) + fold(
     "savings",
     "Wie wird gerechnet?",
     "<p>Die Quote ist der Teil der Einnahmen, den du nicht ausgegeben hast. Sparpläne und Überweisungen auf eigene Konten gelten als gespart.</p><p>Oben steht der mittlere Wert aus " + plural(periods2.length, "Zeitraum", "Zeiträumen") + ". Ein einzelner großer Einkauf oder ein Bonus verschiebt ihn nicht.</p>" + (uneven ? unevenNote : "")
@@ -10468,7 +10465,7 @@ function unusualPage() {
   const nothing = !u.doubled.length && !u.high.length;
   return (nothing ? "<section><h2>Nichts Auffälliges</h2><p>Seit dem " + date(u.from, { day: "numeric", month: "long" }) + " gab es weder mögliche Doppelabbuchungen noch ungewöhnlich hohe Beträge.</p></section>" : "") + (u.doubled.length ? "<section><h2>Möglicherweise doppelt</h2><p>Gleicher Betrag beim selben Empfänger innerhalb von drei Tagen</p>" + u.doubled.map((pair) => '<div class="pairList">' + rows(pair) + "</div>").join("") + "</section>" : "") + (u.high.length ? "<section><h2>Ungewöhnlich hoch</h2>" + u.high.map(
     (h) => rows([h.r]) + '<p class="hint">Sonst etwa ' + euros(h.typical) + (h.partner ? " bei diesem Händler" : " in dieser Kategorie") + "</p>"
-  ).join("") + "</section>" : "") + (u.fresh.length ? '<section class="folds">' + fold2(
+  ).join("") + "</section>" : "") + (u.fresh.length ? '<section class="folds">' + fold(
     "fresh",
     "Neue Händler",
     u.fresh.map(fresh).join(""),
@@ -10509,7 +10506,7 @@ function yearPage() {
     })),
     euros,
     months.indexOf(y.priciest)
-  ) : "") + "</section><section><h2>Kategorien</h2>" + (categories.slice(0, 5).join("") || nothing) + (categories.length > 5 ? fold2(
+  ) : "") + "</section><section><h2>Kategorien</h2>" + (categories.slice(0, 5).join("") || nothing) + (categories.length > 5 ? fold(
     "yearCategories",
     "Weitere Kategorien",
     categories.slice(5).join(""),
@@ -11090,7 +11087,7 @@ var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="
 var usualBar = (name, share, usual) => '<span class="usualBar"><i style="width:' + width(share) + "%;background:" + paint(name) + '"></i>' + (usual && !app.hidden ? '<b style="left:' + width(usual) + '%"></b>' : "") + "</span>";
 var splitBar = (parts) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
 var foldState = (id) => ' data-fold="' + esc(id) + '"' + (app.folds.has(id) ? " open" : "");
-var fold2 = (id, title, content, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
+var fold = (id, title, content, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
 function rememberFold({ target }) {
   if (!target.dataset?.fold) return;
   if (target.open) app.folds.add(target.dataset.fold);
@@ -11426,7 +11423,7 @@ function bankSection() {
   const open = ["bad", "warn"].flatMap((tone) => states.filter((s) => s.tone === tone));
   const others = states.filter((s) => !s.tone);
   const rows2 = others.map(bankRow).join("");
-  return '<section class="bankList"><div class="flex"><h2>Bankverbindungen</h2>' + (app.bankReady ? btn("connect", icon("plus") + "Bank verbinden", "link") : "") + "</div>" + (app.bankReady ? bankOverview() : "<p>Enable Banking ist nicht eingerichtet.</p>") + retryAction() + open.map(bankRow).join("") + (others.length < 3 ? rows2 : fold2(
+  return '<section class="bankList"><div class="flex"><h2>Bankverbindungen</h2>' + (app.bankReady ? btn("connect", icon("plus") + "Bank verbinden", "link") : "") + "</div>" + (app.bankReady ? bankOverview() : "<p>Enable Banking ist nicht eingerichtet.</p>") + retryAction() + open.map(bankRow).join("") + (others.length < 3 ? rows2 : fold(
     "banks",
     open.length ? others.length + " weitere Banken" : "Alle Banken anzeigen",
     rows2,

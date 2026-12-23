@@ -304,9 +304,11 @@ const withContracts =
       .map((list) => [...list.children].map((line) => line.dataset.state))
       .map((list) => Object.fromEntries(Object.entries(Object.groupBy(list, (x) => x)).map(([k, v]) => [k, v.length])))
   const count = () => q('.contractCount').innerText
-  // Name, next payment, amount and category.
-  const header = () =>
-    ['.contractHead strong', '.contractHead small', '.contractHead > b', '.catPick'].map((s) => q(s).textContent)
+  // Name, next payment, amount, category and the day of the month.
+  const header = () => [
+    ...['.contractHead strong', '.contractHead small', '.contractHead > b', '.catPick'].map((s) => q(s).textContent),
+    q('[name=dom]')?.selectedOptions[0].text,
+  ]
 `
 // Somebody who pays the same amount every month and something else in between.
 const withPerson =
@@ -1446,7 +1448,8 @@ test(
             render()
             planForm(running()[0])
             press(kind === 'rejected' ? 'rejectPlan' : 'removePlan')
-            if (kind === 'deleted') q('dialog form').requestSubmit()
+            // Only the suggestion goes at once.
+            if (kind !== 'rejected') q('dialog form').requestSubmit()
             ends[kind] = [...(await closed()), running().length]
           }
           return { over, ends }`,
@@ -1701,7 +1704,7 @@ test(
           const empty = (name) => {
             openContract(name)
             while (q('.contractBookings [data-pay^="drop-"]')) drop(0)
-            return [count(), submit(), q('.txMore').open]
+            return [count(), submit()]
           }
           const { id } = contract('Netflix')
           app.data.cycles[id] = 1
@@ -1710,11 +1713,10 @@ test(
       )
       const [open1, open2, touched, cycles] = errors
       const error = 'Ein Vertrag braucht mindestens eine Buchung. '
-      assert.deepEqual(open1, ['Keine', error + 'Mit „Kein Vertrag“ lehnst du ihn ab.', true])
+      assert.deepEqual(open1, ['Keine', error + 'Mit „Kein Vertrag“ lehnst du ihn ab.'])
       assert.deepEqual(open2, [
         'Keine',
-        error + 'Unter „Weitere Optionen“ kannst du ihn entfernen.',
-        true,
+        error + 'Mit „Vertrag entfernen“ nimmst du ihn aus der Planung.',
       ])
       assert.equal(touched, false, 'a mistake changes nothing')
       assert.equal(Object.keys(cycles).length, 1)
@@ -1722,7 +1724,7 @@ test(
 
     await bookingTest('the contract window shows what saving leads to', async () => {
       await open('contracts')
-      const outcomes = await page(
+      const { unknown, ...outcomes } = await page(
         withContracts +
           `
           const fresh = structuredClone(app.data)
@@ -1749,16 +1751,31 @@ test(
             app.data.plans[contract(rent).id] = { end: day(app.today, 1) }
             openContract(rent)
           }
+          const lately = () => {
+            openRent()
+            contract(rent).rows[0].date = day(app.today, -2)
+            openContract(rent)
+          }
           // Never the day the rent is due on anyway.
           const other = String(((+day(app.today, -5).slice(8) + 12) % 28) + 1)
+          const fixed = () => {
+            openRent({ confirmed: true })
+            app.data.plans[contract(rent).id] = { dom: +other }
+            openContract(rent)
+            unknown = q('[name=dom]').options[0].text
+          }
+          let unknown
           const cases = {
             interval: [openRent, () => set('interval', '3')],
             day: [openRent, () => set('dom', other)],
+            automatic: [fixed, () => set('dom', '0')],
             amount: [openRent, () => set('planned', '850')],
             ending: [openRent, () => (press('addEnd'), set('end', day(app.today, 1)))],
             ended: [openRent, () => (press('addEnd'), set('end', day(app.today, -1)))],
             resumed: [cancelled, () => press('clearEnd')],
             less: [openRent, () => drop(0)],
+            // The newest booking came later than the others, which moves the day of all.
+            late: [lately, () => drop(0)],
             more: [() => (booking({ amount: -100000 }), openRent()), () => take('Testladen')],
             ownAmount: [byHand, () => set('planned', '300')],
             ownStart: [byHand, () => set('start', day(app.today, 20))],
@@ -1767,13 +1784,17 @@ test(
           }
           const results = {}
           for (const [name, run] of Object.entries(cases)) results[name] = await outcome(...run)
-          return results`,
+          return { ...results, unknown }`,
       )
+      assert.equal(unknown, 'Automatisch', 'a fixed day hides the automatic one')
       for (const [name, [first, shown, saved]] of Object.entries(spaced(outcomes))) {
         assert.deepEqual(shown, saved, name)
         assert.notDeepEqual(shown, first, name)
       }
       const shown = (name) => spaced(outcomes)[name][1]
+      const [late, usual] = spaced(outcomes).late.map((window) => window[4])
+      for (const label of [late, usual]) assert.match(label, /^Automatisch · \d+\.$/)
+      assert.notEqual(late, usual)
       assert.equal(shown('amount')[2], '-850,00 €')
       assert.equal(shown('less')[2], '-900,00 €')
       assert.equal(shown('ownAmount')[2], '-300,00 €')
@@ -1807,7 +1828,6 @@ test(
       ])
         await click(selector)
       await keys('Testladen\uE007')
-      await click('.txMore > summary')
       assert.equal(await visible(saving), false, 'looking around changes nothing')
 
       // The button comes along before anybody types, so the window does not jump.
@@ -1828,7 +1848,6 @@ test(
 
       await page(withContracts + "openContract('Wohnung')")
       assert.equal(await visible(saving), false)
-      await click('.txMore > summary')
       await click('[name=planned]')
       assert.equal(await visible(saving), true)
       await keys('850')
@@ -1999,9 +2018,31 @@ test(
 
       await page(withContracts + "openContract('Spotify Premium')")
       assert.equal(await text(question), null)
-      await click('.txMore > summary')
       assert.equal(await text('[data-act=removePlan]'), 'Vertrag entfernen')
+      // The window comes back as it was left, also with something that is not saved yet.
+      await click('[data-act=addEnd]')
       await click('[data-act=removePlan]')
+      assert.equal(await text(mainDialog + ' h2'), 'Vertrag entfernen?')
+      await click('[data-act=contractBack]')
+      assert.equal(await text(mainDialog + ' h2'), 'Vertrag')
+      assert.equal(await visible('[name=end]'), true)
+      assert.deepEqual(await known(), [true, bookings])
+      const place = await page(
+        withContracts +
+          `
+          const box = q('dialog')
+          box.style.maxHeight = '320px'
+          box.scrollTop = box.scrollHeight
+          const before = box.scrollTop
+          press('removePlan')
+          press('contractBack')
+          const moved = box.scrollTop - before
+          box.style.maxHeight = ''
+          return [before > 0, moved]`,
+      )
+      assert.deepEqual(place, [true, 0])
+      await click('[data-act=removePlan]')
+      await click(saving)
       await until('[role=status]', /^Vertrag entfernt · Buchungen bleiben erhalten/)
       assert.deepEqual(await known(), [null, bookings])
 
@@ -2028,12 +2069,26 @@ test(
 
     await bookingTest('a contract entered by hand has the same window', async () => {
       await open('contracts')
-      const labels = (box) =>
+      const lines = (name) =>
         page(
-          'return [...document.querySelectorAll("' +
-            box +
-            ' .txRow")].map((row) => row.children[0].textContent)',
+          withContracts +
+            'openContract(' +
+            JSON.stringify(name) +
+            `)
+            return [...document.querySelectorAll('form > .txBox .txRow')]
+              .filter((row) => row.checkVisibility())
+              .map((row) => row.children[0].textContent)`,
         )
+      assert.deepEqual(await lines('Spotify Premium'), [
+        'Kategorie',
+        'Betrag',
+        'Turnus',
+        'Tag im Monat',
+        'Vertragsende',
+        'Konto',
+        'Buchungen',
+      ])
+      await click(mainDialog + ' [data-act=close]')
       await click('[data-act=newPlan]')
       await page(
         withContracts +
@@ -2041,16 +2096,17 @@ test(
       )
       await click(saving)
       await until('[role=status]', /^Vertrag gespeichert/)
-      await page(withContracts + "openContract('Bausparen')")
-      assert.deepEqual(await labels('form > .txBox'), [
+      assert.deepEqual(await lines('Bausparen'), [
         'Kategorie',
         'Betrag',
         'Turnus',
+        'Erste Zahlung',
         'Vertragsende',
         'Konto',
+        'Empfänger',
+        'Richtung',
         'Buchungen',
       ])
-      assert.deepEqual(await labels('.txMore'), ['Empfänger', 'Richtung', 'Erste Zahlung'])
       assert.equal(await visible(saving), false)
 
       const seen = await page(
@@ -2058,16 +2114,15 @@ test(
           `
           const tries = {}
           const attempt = (values) => {
-            q('.txMore').open = false
             for (const [name, value] of Object.entries(values)) set(name, value)
-            return [submit(), q('.txMore').open]
+            return submit()
           }
           tries.nobody = attempt({ direction: 'in', partner: ' ' })
           tries.nothing = attempt({ partner: 'Musterbank', planned: '0' })
           tries.never = attempt({ planned: '250', start: '' })
           const label = q('[name=partner]').closest('label').firstChild.textContent
           take('Rückerstattung')
-          tries.fine = [attempt({ planned: '300', start: day(app.today, 5) })[0]]
+          tries.fine = attempt({ planned: '300', start: day(app.today, 5) })
           const c = contract('Bausparen')
           const { source, amount } = app.data.plans[c.id]
           const rows = c.rows.map((r) => r.name)
@@ -2075,10 +2130,10 @@ test(
       )
       assert.deepEqual(seen, {
         tries: {
-          nobody: ['Bitte den Absender angeben.', true],
-          nothing: ['Bitte einen Betrag größer als null angeben.', true],
-          never: ['Bitte die erste Zahlung angeben.', true],
-          fine: [false],
+          nobody: 'Bitte den Absender angeben.',
+          nothing: 'Bitte einen Betrag größer als null angeben.',
+          never: 'Bitte die erste Zahlung angeben.',
+          fine: false,
         },
         label: 'Absender',
         source: { name: 'Musterbank', account: 'main', amount: 30000 },
@@ -2088,7 +2143,6 @@ test(
       })
 
       await page(withContracts + "openContract('Bausparen')")
-      await click('.txMore > summary')
       await click('[data-act=removePlan]')
       assert.equal(await text(mainDialog + ' h2'), 'Vertrag löschen?')
       await click(saving)
@@ -2186,7 +2240,7 @@ test(
           openRent({ confirmed: true })
           app.data.plans[contract(rent).id] = { amount: 87600 }
           openContract(rent)
-          q('.contractBookings').open = q('.txMore').open = true
+          q('.contractBookings').open = true
           press('addBooking')
           const { planned } = q('dialog form').elements
           return [q('dialog').innerText, [planned.value, getComputedStyle(planned).webkitTextSecurity]]`,
