@@ -1757,8 +1757,13 @@ dialog:has(.txSummary) {
   padding: 18px 24px 24px;
 }
 form:has(.txSummary) {
+  --label: 76px;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+}
+/* Room for the longest label. */
+form:has(.txPair:not([hidden])) {
+  --label: 98px;
 }
 .txSummary {
   display: grid;
@@ -1800,7 +1805,7 @@ form:has(.txSummary) {
 }
 .txBox .txRow {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) auto;
+  grid-template-columns: var(--label) minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 14px;
   padding: 11px 0;
@@ -1818,6 +1823,7 @@ form:has(.txSummary) {
   font-weight: 600;
 }
 .txRow dd {
+  grid-column: 2 / -1;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -1873,7 +1879,7 @@ label.txRow,
   font-size: inherit;
 }
 .txRow .catPick svg,
-.txContractBox > summary > svg {
+:is(.txContractBox > summary, .txPair > button) > svg {
   width: 17px;
   height: 17px;
   color: var(--dim);
@@ -1887,7 +1893,7 @@ label.txRow,
   justify-content: space-between;
   gap: 10px;
   margin-top: -8px;
-  padding: 0 0 8px 90px;
+  padding: 0 0 8px calc(var(--label) + 14px);
 }
 .txHint small {
   font-size: 13px;
@@ -1902,17 +1908,29 @@ label.txRow,
   color: var(--accent);
   font-size: 13px;
 }
-/* Belongs to the category above. The full width keeps the question on one line. */
-.txOthers .txToggle {
+/* Belong to the line above. The full width keeps the question on one line. */
+:is(.txOthers, .txPair) .txToggle {
   min-height: 0;
   margin-top: -4px;
   padding: 0 0 11px;
   line-height: 1.4;
 }
-.txOthers small {
+:is(.txOthers, .txPair) .txToggle small {
   display: block;
   color: var(--dim);
   font-size: 13px;
+}
+/* Leads to the other side of the transfer. */
+.txPair > button {
+  width: 100%;
+  height: auto;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.txPair > button:hover > svg {
+  color: var(--accent);
 }
 .txContractBox > summary {
   list-style: none;
@@ -1920,7 +1938,7 @@ label.txRow,
 .txContractBox > summary::-webkit-details-marker {
   display: none;
 }
-.txContractBox > summary > svg {
+:is(.txContractBox > summary, .txPair > button) > svg {
   align-self: start;
   margin-top: 2px;
 }
@@ -1997,19 +2015,6 @@ label.txRow,
 }
 .txRaw dd + dt {
   margin-top: 12px;
-}
-.txBox > .txPair {
-  display: grid;
-  gap: 6px;
-  padding: 0 0 12px;
-  border: 0;
-}
-.txPair small {
-  color: var(--dim);
-  font-size: 13px;
-}
-.txPair .check {
-  font-size: 14px;
 }
 .txToggle {
   display: flex;
@@ -4850,20 +4855,27 @@ function plausiblePair(s, owner) {
   return ({ r, p }) => !elsewhere(r, p) && !elsewhere(p, r) && (sameName(r, p) || [r, p].some((t) => owner.matches(t) || t.name === unnamed) && !purchase(r) && !purchase(p));
 }
 function counterpart(s, r) {
+  if (s.mirrors.has(r)) return s.mirrors.get(r);
   let best;
   for (const p of s.rows) {
     if (!r.amount || p.account === r.account || p.amount !== -r.amount) continue;
+    if (s.mirrors.has(p) || p.noTransfer && !r.noTransfer) continue;
     const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
-    const score = (p.transfer === r.transfer ? 0 : 10) + gap;
-    if (gap <= 4 && (!best || score < best.score)) best = { p, score };
+    if (gap <= 4 && (!best || gap < best.gap)) best = { p, gap };
   }
   return best?.p;
 }
+function setTransfer(r, on) {
+  r.noTransfer = !on;
+  if (on) {
+    r.cat = special.transfer;
+    delete r.contractId;
+  } else if (r.cat === special.transfer) r.cat = "";
+}
 function otherSide(s, r) {
   const linked = ownerEvidence(s).ids.get(r.peer);
-  const mirror = r.transfer && counterpart(s, r);
   return {
-    account: linked && linked !== r.account ? linked : mirror?.transfer ? mirror.account : "",
+    account: linked && linked !== r.account ? linked : s.mirrors.get(r)?.account || "",
     // Without a name from the bank the purpose stands in its place.
     name: r.name === unnamed || r.name === r.note ? "" : r.name,
     // Older bookings only have the hash. A newer one with the same hash knows the number.
@@ -4894,7 +4906,7 @@ function prepare(s) {
     }
   }
   const owner = ownerEvidence(s);
-  const possible = [], pairs = [], seen2 = /* @__PURE__ */ new Set();
+  const possible = [], pairs = [], mirrors = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     if (r.amount >= 0 || r.noTransfer) continue;
     for (const p of pos.get(-r.amount) || []) {
@@ -4915,10 +4927,9 @@ function prepare(s) {
     }
   }
   for (const { r, p } of pairs.sort((a, b) => b.score - a.score)) {
-    if (seen2.has(p) || seen2.has(r)) continue;
+    if (mirrors.has(p) || mirrors.has(r)) continue;
     p.transfer = r.transfer = true;
-    seen2.add(p);
-    seen2.add(r);
+    mirrors.set(p, r).set(r, p);
     const name = personKey(r.name);
     if (name && name === personKey(p.name)) owner.names.add(name);
     if (r.peer && r.peer === p.own || p.peer && p.peer === r.own) {
@@ -4926,9 +4937,10 @@ function prepare(s) {
     }
   }
   Object.defineProperty(s, "ownerMatch", { configurable: true, value: owner.matches });
+  Object.defineProperty(s, "mirrors", { configurable: true, value: mirrors });
   Object.defineProperty(s, "possible", {
     configurable: true,
-    value: possible.filter(({ r, p }) => !seen2.has(r) && !seen2.has(p)).filter(plausiblePair(s, owner)).sort((a, b) => b.r.date.localeCompare(a.r.date) || a.gap - b.gap)
+    value: possible.filter(({ r, p }) => !mirrors.has(r) && !mirrors.has(p)).filter(plausiblePair(s, owner)).sort((a, b) => b.r.date.localeCompare(a.r.date) || a.gap - b.gap)
   });
   return s;
 }
@@ -9089,16 +9101,9 @@ async function decide(i, action, change, message) {
   $('[data-act="' + action + "-" + i + '"]')?.focus({ preventScroll: true });
 }
 var confirm = ({ r, p }) => {
-  for (const t of [r, p]) {
-    t.cat = special.transfer;
-    t.noTransfer = false;
-    delete t.contractId;
-  }
+  for (const t of [r, p]) setTransfer(t, true);
 };
-var reject = ({ r, p }) => {
-  const wrong = app.data.ownerMatch(r) ? p : r;
-  wrong.noTransfer = true;
-};
+var reject = ({ r, p }) => setTransfer(app.data.ownerMatch(r) ? p : r, false);
 var confirmPair = (i) => decide(i, "confirmPair", confirm, "Umbuchung bestätigt");
 var rejectPair = (i) => decide(i, "rejectPair", reject, "Vorschlag abgelehnt");
 
@@ -9289,6 +9294,7 @@ function categoryHint(r) {
   return "Erkannt an „" + esc(info.match) + "“" + term;
 }
 var longDate = (d) => date(d, { day: "numeric", month: "short", year: "numeric" });
+var signedAmount = (r) => app.hidden ? fmt(0) : signed(r.amount);
 var fact = (label, value) => '<div class="txRow"><dt>' + label + "</dt><dd>" + value + "</dd></div>";
 function otherDates(r) {
   if (r.pending)
@@ -9372,7 +9378,7 @@ function contractChoices(r, c) {
 function bookingHeader(r) {
   const title = shopTitle(r);
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand;
-  return '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + longDate(r.pending ? budgetDate(r) : r.date) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(r.amount) : signed(r.amount)) + "</b></div>";
+  return '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + longDate(r.pending ? budgetDate(r) : r.date) + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + signedAmount(r) + "</b></div>";
 }
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r);
@@ -9424,6 +9430,20 @@ function othersReached(r, cat) {
   const count = app.data.rows.filter(changed).length;
   return count ? count + " weitere und alle künftigen" : "Alle künftigen";
 }
+function pairRow(p) {
+  const label = "<span>Gegenbuchung</span>";
+  if (!p)
+    return '<div class="txPair"><div class="txRow">' + label + "<span><i>Keine in deinen Konten</i></span></div></div>";
+  return '<div class="txPair">' + btn(
+    "openPair",
+    label + "<span><b>" + esc(account(p.account).name) + "</b><small>" + date(p.date) + " · " + signedAmount(p) + "</small></span>" + icon("right"),
+    "txRow"
+  ) + toggle(
+    "pairTransfer",
+    true,
+    '<span>Auch für die Gegenbuchung<small aria-live="polite"></small></span>'
+  ) + "</div>";
+}
 function contractSummary(r, c) {
   if (!c)
     return "<i>Keiner</i>" + (isTopUp(r) && r.contractId !== "none" ? "<small>Guthabenaufladung</small>" : "");
@@ -9443,15 +9463,10 @@ function contractRow(r, c, k) {
 var moreOptions = (r) => fold2(
   "settings",
   "Weitere Optionen",
-  '<div class="txBox">' + toggle("transfer", r.transfer, "Umbuchung") + pairField(r) + "</div>" + bankData(r)
+  '<div class="txBox">' + toggle("transfer", r.transfer, "Umbuchung") + "</div>" + bankData(r)
 );
-function pairField(r) {
-  const p = counterpart(app.data, r);
-  const info = p ? esc(account(p.account).name) + " · " + date(p.date) + " · " + signed(p.amount) : "";
-  return '<div class="txPair" data-paired="' + !!p?.transfer + '"' + (r.transfer ? "" : " hidden") + ">" + (p ? "<small>Gegenbuchung · " + info + '</small><label class="check"><input type="checkbox" name="pairTransfer"' + (r.transfer && !p.transfer ? "" : " checked") + "><span>Ebenfalls als Umbuchung markieren</span></label>" : "<small>Keine Gegenbuchung in deinen Konten gefunden. Das Geld kam von einem Konto außerhalb von Piepen oder ging dorthin.</small>") + "</div>";
-}
-function memoRow(r) {
-  return '<label class="txRow txMemo"><span>Notiz</span>' + (r.memo ? "" : btn("addMemo", "Hinzufügen", "link")) + '<textarea name="memo" rows="2" maxlength="1000"' + (r.memo ? "" : " hidden") + ">" + esc(r.memo || "") + "</textarea></label>";
+function memoRow(memo) {
+  return '<label class="txRow txMemo"><span>Notiz</span>' + (memo ? "" : btn("addMemo", "Hinzufügen", "link")) + '<textarea name="memo" rows="2" maxlength="1000"' + (memo ? "" : " hidden") + ">" + esc(memo) + "</textarea></label>";
 }
 function cycleField(c, k) {
   if (c && app.data.plans[k]?.source)
@@ -9476,15 +9491,9 @@ function saveBooking(i, r, k, f) {
   item.cat = f.cat;
   item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
   if (f.transfer) delete item.contractId;
-  const p = f.pairTransfer && counterpart(app.data, r);
-  if (p && f.transfer) {
-    p.cat = special.transfer;
-    p.noTransfer = false;
-    delete p.contractId;
-  } else if (p && r.transfer && p.transfer) {
-    if (p.cat === special.transfer) p.cat = "";
-    p.noTransfer = true;
-  }
+  const p = counterpart(app.data, r);
+  if (p && (f.transfer ? !p.transfer : r.transfer))
+    setTransfer(p, f.pairTransfer ? f.transfer : p.transfer);
   if (f.cat !== (r.cat || "")) {
     item.noTraining = !f.remember;
     delete item.ml;
@@ -9502,14 +9511,14 @@ function saveBooking(i, r, k, f) {
   app.data.rows[i] = item;
   return save("Buchung gespeichert");
 }
-function wireBookingDialog(r, { proposal, confirm: confirm2 }) {
+function wireBookingDialog(r, p, { proposal, confirm: confirm2 }) {
   const form = dialog.querySelector("form");
   const saveButton = form.querySelector(":scope > .primary");
   const memo = $("textarea[name=memo]");
   const cat = $("#cat");
   const others = $("input[name=remember]");
   const transfer = $("input[name=transfer]");
-  const pair = $(".txPair");
+  const both = $("input[name=pairTransfer]");
   const offerSave = () => saveButton.hidden = false;
   saveButton.hidden = true;
   form.oninput = form.onchange = memo.onclick = offerSave;
@@ -9526,22 +9535,22 @@ function wireBookingDialog(r, { proposal, confirm: confirm2 }) {
     if (reaches)
       $(".txOthers small").textContent = others.checked ? othersReached(r, cat.value) : "Nur diese Buchung";
     $(".txContractBox").hidden = !off;
-    pair.hidden = off && (!r.transfer || pair.dataset.paired !== "true");
-    const text = pair.querySelector("label span");
-    if (text)
-      text.textContent = off ? "Gegenbuchung ebenfalls zurücksetzen" : "Ebenfalls als Umbuchung markieren";
+    $(".txPair").hidden = off && !(r.transfer && p);
+    if (!p) return;
+    $(".txPair .txToggle").hidden = !off && p.transfer;
+    $(".txPair .txToggle small").textContent = !both.checked ? "Nur diese Buchung" : off ? "Beide sind keine Umbuchung mehr" : "Beide sind eine Umbuchung";
   };
   others.onchange = update;
+  if (p) both.onchange = update;
   transfer.onchange = () => {
     if (transfer.checked === !!r.transfer) cat.value = r.cat || "";
     else cat.value = transfer.checked ? special.transfer : "";
     update();
+    $(".txCategory").scrollIntoView({ block: "nearest" });
   };
   cat.onchange = () => {
     transfer.checked = cat.value === special.transfer;
     update();
-    if (transfer.checked !== !!r.transfer && !pair.hidden && pair.querySelector("input"))
-      $(".txMore").open = true;
   };
   update();
   const bars = dialog.querySelector(".txBars");
@@ -9584,24 +9593,38 @@ function wireBookingDialog(r, { proposal, confirm: confirm2 }) {
       form.requestSubmit();
     };
 }
-function edit(i, back) {
+function edit(i, back, memo) {
   const r = app.data.rows[i];
   if (!r) return;
+  const saved2 = r.memo || "";
+  memo ??= saved2;
   const c = app.active.find((x) => x.rows.includes(r));
   const k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) });
+  const p = counterpart(app.data, r);
   const proposal = categoryProposal(r);
   const { chart: chart2 = "", others } = merchantHistory(r);
   modal(
     "Buchung",
-    (back ? btn("bookingBack", icon("back") + back.label, "link settingsBack") : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + contractRow(r, c, k) + memoRow(r) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact("Verlauf", others) : "") + "</dl>" + chart2 + moreOptions(r),
+    (back ? btn("bookingBack", icon("back") + back.label, "link settingsBack") : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + pairRow(p) + contractRow(r, c, k) + memoRow(memo) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact("Verlauf", others) : "") + "</dl>" + chart2 + moreOptions(r),
     async (f) => {
       await saveBooking(i, r, k, f);
-      back?.open();
+      back?.open(true);
     }
   );
-  if (back) $('[data-act="bookingBack"]').onclick = back.open;
-  wireBookingDialog(r, proposal);
+  if (back) $('[data-act="bookingBack"]').onclick = () => back.open();
+  wireBookingDialog(r, p, proposal);
+  if (memo !== saved2) dialog.querySelector("form > .primary").hidden = false;
+  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back);
   markSeen(r);
+}
+function openPair(r, p, back) {
+  if (back?.row === p) return back.open();
+  const form = dialog.querySelector("form");
+  edit(app.data.rows.indexOf(p), {
+    label: "Zurück zur Buchung",
+    row: r,
+    open: (saved2) => saved2 ? edit(app.data.rows.indexOf(r), back, form.elements.memo.value) : dialog.replaceChildren(form)
+  });
 }
 function pendingAction(r) {
   return "hold-" + pendingRows(app.data, app.today).findIndex(

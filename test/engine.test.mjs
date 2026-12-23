@@ -4,6 +4,7 @@ import {
   freeShare,
   counterpart,
   otherSide,
+  setTransfer,
   pastPeriod,
   salaryStarts,
   dayGroups,
@@ -865,16 +866,104 @@ test('The counter booking of a transfer is the mirrored amount on another accoun
     rows: [
       { account: 'a', date: '2026-05-17', name: 'Ich', amount: 123450 },
       { account: 'b', date: '2026-05-23', name: 'Ich', amount: -123450 },
+      { account: 'b', date: '2026-05-14', name: 'Ich', amount: -123450 },
       { account: 'b', date: '2026-05-15', name: 'Ich', amount: -123450 },
       { account: 'a', date: '2026-05-16', name: 'Ich', amount: -123450 },
       { account: 'b', date: '2026-05-17', name: 'Café', amount: -425 },
     ],
   })
-  const [income, late, match, same] = state.rows
+  const [income, late, further, match, same, coffee] = state.rows
   assert.equal(counterpart(state, income), match)
   assert.equal(counterpart(state, match), income)
-  assert.ok(late && same)
-  assert.equal(counterpart(state, state.rows[4]), undefined)
+  assert.ok(late && further && same)
+  assert.equal(counterpart(state, coffee), undefined)
+})
+
+test('The two sides of a transfer know each other', () => {
+  const row = (account, day, amount, extra) => ({
+    account,
+    date: '2026-05-' + day,
+    name: 'Umbuchung',
+    amount,
+    ...extra,
+  })
+  const state = prepare({
+    accounts: ['a', 'b', 'c'].map((id) => ({ id, name: id, balance: 0 })),
+    tags: {},
+    rows: [
+      row('b', '13', 5000),
+      row('a', '12', -5000),
+      row('b', '11', 5000),
+      row('a', '10', -5000),
+      row('c', '12', -5000, { name: 'Lena Muster', cat: 'Umbuchung' }),
+    ],
+  })
+  const [in2, out2, in1, out1, elsewhere] = state.rows
+  // The same amount twice within four days, so the closest booking would not always be the right one.
+  for (const [r, p] of [
+    [out1, in1],
+    [out2, in2],
+  ])
+    assert.deepEqual([counterpart(state, r), counterpart(state, p)], [p, r])
+  // A transfer to an account outside does not borrow the other side of another one.
+  assert.equal(elsewhere.transfer, true)
+  assert.equal(counterpart(state, elsewhere), undefined)
+  assert.equal(otherSide(state, elsewhere).account, '')
+  assert.ok(!JSON.stringify(state).includes('mirrors'))
+})
+
+test('A settled transfer stays as it is, whatever fits together', () => {
+  const sides = (name, change) => {
+    const state = prepare({
+      accounts: ['a', 'b'].map((id) => ({ id, name: id, balance: 0 })),
+      tags: {},
+      rows: [
+        { account: 'a', date: '2026-05-12', name, amount: -5000, contractId: 'x' },
+        { account: 'b', date: '2026-05-11', name: 'Lena Muster', amount: 5000 },
+      ],
+    })
+    change(...state.rows)
+    prepare(state)
+    const [r, p] = state.rows
+    const found = [counterpart(state, r) === p, counterpart(state, p) === r]
+    return { transfer: [r.transfer, p.transfer], found }
+  }
+  const both = (r, p, on) => [r, p].forEach((t) => setTransfer(t, on))
+  // Nothing connects these two, so only the user can do it.
+  assert.deepEqual(
+    sides('Testladen', () => {}),
+    { transfer: [false, false], found: [true, true] },
+  )
+  assert.deepEqual(
+    sides('Testladen', (r, p) => both(r, p, true)),
+    { transfer: [true, true], found: [true, true] },
+  )
+  // The second one was ruled out for the first, but can still be connected from its own side.
+  assert.deepEqual(
+    sides('Testladen', (r, p) => (setTransfer(r, true), setTransfer(p, false))),
+    { transfer: [true, false], found: [false, true] },
+  )
+  // Piepen connects these two on its own.
+  assert.deepEqual(
+    sides('Umbuchung', () => {}),
+    { transfer: [true, true], found: [true, true] },
+  )
+  assert.deepEqual(
+    sides('Umbuchung', (r, p) => both(r, p, false)),
+    { transfer: [false, false], found: [true, true] },
+  )
+  assert.deepEqual(
+    sides('Umbuchung', (r, p) => (setTransfer(r, false), setTransfer(p, true))),
+    { transfer: [false, true], found: [true, false] },
+  )
+  const booking = { cat: 'Umbuchung', contractId: 'x' }
+  setTransfer(booking, false)
+  assert.deepEqual(booking, { cat: '', contractId: 'x', noTransfer: true })
+  setTransfer(booking, true)
+  assert.deepEqual(booking, { cat: 'Umbuchung', noTransfer: false })
+  const shopping = { cat: 'Lebensmittel' }
+  setTransfer(shopping, false)
+  assert.equal(shopping.cat, 'Lebensmittel')
 })
 
 test('The other side of a booking is an own account or whoever the bank names', () => {

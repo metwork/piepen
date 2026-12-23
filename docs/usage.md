@@ -25,7 +25,9 @@ Opening the transactions of an account clears its circle, **Buchungen** clears a
 
 Select a transaction to open it. The first block holds what you can change: category, contract and note. The reason for an automatic category stands below it. Once you choose another category, a switch takes its place: **Auch für andere Buchungen von …** decides whether the other transactions with this counterparty follow, and the line below it says how many change. **Speichern** appears with the first change. The second block shows what the bank reports.
 
-**Zweck** leaves out the long reference number that some banks put in front and folds very long texts. The original stands under **Weitere Optionen**, next to the merchant code and the switch for transfers. If you turn a transfer into something else or the other way round, a question about the matching transaction on the other account unfolds there.
+**Zweck** leaves out the long reference number that some banks put in front and folds very long texts. The original stands under **Weitere Optionen**, next to the merchant code and the switch for transfers.
+
+A transfer names the matching transaction on your other account as **Gegenbuchung** right below the category. Select that line to open it. The link at the top leads back, and what you changed before without saving is still there. If you turn a transfer into something else or the other way round, the switch **Auch für die Gegenbuchung** decides whether the matching transaction changes along.
 
 The chart adds up what you spent there in each of the last twelve months. The dashed line is the average since the first month with spending. Tap a month to see what it consists of, or open all transactions with this counterparty from the link below. Transfers have neither a chart nor a contract.
 

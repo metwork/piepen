@@ -687,35 +687,6 @@ test(
       })
     })
 
-    await t.test('a transfer and its counter booking change together', async () => {
-      await open('transactions')
-      const result = await page(`
-        const { app } = await import('/ui/state.mjs')
-        const { edit } = await import('/ui/transactions.mjs')
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-        const sides = () => app.data.rows.filter((r) => r.name === 'Kartenabrechnung').map((r) => r.transfer)
-        const before = sides()
-        edit(app.data.rows.findIndex((r) => r.name === 'Kartenabrechnung'))
-        const shown = document.querySelector('.txPair').textContent.includes('Gegenbuchung')
-        document.querySelector('input[name=transfer]').click()
-        const offer = document.querySelector('.txPair label span').textContent
-        document.querySelector('dialog form').requestSubmit()
-        await sleep(300)
-        const off = sides()
-        edit(app.data.rows.findIndex((r) => r.name === 'Kartenabrechnung'))
-        document.querySelector('input[name=transfer]').click()
-        document.querySelector('dialog form').requestSubmit()
-        await sleep(300)
-        return { before, shown, offer, off, on: sides() }`)
-      assert.deepEqual(result, {
-        before: [true, true],
-        shown: true,
-        offer: 'Gegenbuchung ebenfalls zurücksetzen',
-        off: [false, false],
-        on: [true, true],
-      })
-    })
-
     await bankTest(
       'a transfer that is suggested can be opened, confirmed and rejected',
       async () => {
@@ -1052,13 +1023,15 @@ test(
           withBookings +
             `
             const seen = (selector) => !!q(selector)?.checkVisibility() && q(selector).innerText.trim()
+            const pair = seen('.txPair > .txRow')
             return {
               cat: seen('.txCategory .catPick button'),
               hint: seen('.txHint'),
               contract: !!seen('.txContractBox'),
               chart: !!seen('.merchantTrend'),
               others: seen('.txOthers'),
-              asks: seen('.txPair label'),
+              pair: pair && pair.split('\\n').slice(0, 2).join(' '),
+              asks: seen('.txPair .txToggle'),
             }`,
         )
       await page(withBookings + "show(transferOf('Alex Beispiel'))")
@@ -1068,17 +1041,17 @@ test(
         contract: false,
         chart: false,
         others: false,
+        pair: 'Gegenbuchung Tagesgeld',
         asks: false,
       }
       assert.deepEqual(await state(), transfer)
-      // The other side changes along, so the question about it folds out.
       await chooseCategory('restaurants')
       assert.deepEqual(await state(), {
         ...transfer,
         cat: 'Restaurants',
         contract: true,
         others: 'Auch für andere Buchungen von Alex Beispiel\nAlle künftigen',
-        asks: 'Gegenbuchung ebenfalls zurücksetzen',
+        asks: 'Auch für die Gegenbuchung\nBeide sind keine Umbuchung mehr',
       })
 
       await page(withBookings + "show(booking({ name: 'Lidl' }))")
@@ -1088,11 +1061,18 @@ test(
         contract: true,
         chart: true,
         others: false,
+        pair: false,
         asks: false,
       }
       assert.deepEqual(await state(), shop)
       await chooseCategory('umbuchung')
-      assert.deepEqual(await state(), { ...shop, cat: 'Umbuchung', hint: false, contract: false })
+      assert.deepEqual(await state(), {
+        ...shop,
+        cat: 'Umbuchung',
+        hint: false,
+        contract: false,
+        pair: 'Gegenbuchung Keine in deinen Konten',
+      })
       await chooseAutomatic()
       assert.deepEqual(await state(), shop)
       await click('.acceptCategory')
@@ -1219,20 +1199,158 @@ test(
       assert.deepEqual(errors, [])
     })
 
-    await bookingTest('a rejected side of a transfer is not marked by the way', async () => {
-      const checked = await page(
+    await bookingTest('a transfer names its other side and leads there and back', async () => {
+      const line = '.txPair > .txRow'
+      const back = '[data-act=bookingBack]'
+      const amount = async () => spaced(await text('.txSummary b'))
+      const memo = () => page("return document.querySelector('[name=memo]').value")
+      await page(withBookings + "show(transferOf('Alex Beispiel'))")
+      const today = await page(withBookings + 'return date(app.today)')
+      const named = 'Gegenbuchung\nTagesgeld\n' + today + ' · +123,00 €'
+      assert.equal(spaced(await text(line)), named)
+      const state = async () => [await amount(), await memo(), await text(category)]
+      await click('.txMemo > span')
+      await keys('Für Lena')
+      await chooseCategory('restaurants')
+
+      // Both ways lead back to the window as it was left.
+      for (const way of [line, back]) {
+        await click(line)
+        assert.deepEqual(await state(), ['+123,00 €', '', 'Umbuchung'])
+        assert.match(await text(line), /^Gegenbuchung\nGirokonto\n/)
+        assert.equal(await text(back), 'Zurück zur Buchung')
+        await click(way)
+        assert.deepEqual(await state(), ['-123,00 €', 'Für Lena', 'Restaurants'])
+        assert.deepEqual([await visible(back), await visible(saving)], [false, true])
+      }
+
+      // Saving there leads back as well. The choices of this window are gone, the note is not.
+      await click(line)
+      await chooseCategory('drogerie')
+      await click(saving)
+      await until('[role=status]', /^Buchung gespeichert/)
+      assert.deepEqual(await state(), ['-123,00 €', 'Für Lena', 'Drogerie'])
+      assert.equal(await visible(line), false, 'no transfer any more')
+      await click(saving)
+      const notes =
+        "return app.data.rows.filter((r) => r.name === 'Alex Beispiel').map((r) => r.memo)"
+      assert.deepEqual(await page(withBookings + notes), ['', 'Für Lena'])
+
+      const hidden = await page(
         withBookings +
           `
-          const own = { name: 'Alex Beispiel' }
-          const r = booking({ amount: -12300, cat: 'Umbuchung', ...own })
-          const other = booking({ account: 'savings', amount: 12300, noTransfer: true, ...own })
-          show(r)
-          const rejected = q('[name=pairTransfer]').checked
-          delete other.noTransfer
-          show(r)
-          return [rejected, q('[name=pairTransfer]').checked]`,
+          app.hidden = true
+          show(transferOf('Lena Muster'))
+          app.hidden = false
+          return q('dialog').innerText`,
       )
-      assert.deepEqual(checked, [false, true])
+      assert.match(hidden, /Gegenbuchung\nTagesgeld\n.* · •••• €/)
+      assert.doesNotMatch(hidden, /123/)
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('two steps lead back from the other side to a contract', async () => {
+      const titles = await page(
+        withBookings +
+          `
+          const { planForm } = await import('/ui/contracts.mjs')
+          const r = app.active.find((c) => c.name === 'Spotify Premium').rows[0]
+          booking({ account: 'savings', date: r.date, amount: -r.amount })
+          prepare(app.data)
+          render()
+          planForm(app.active.find((c) => c.name === 'Spotify Premium'))
+          q('[data-pay="open-' + app.data.rows.indexOf(r) + '"]').click()
+          q('[name=transfer]').click()
+          q('[data-act=openPair]').click()
+          const back = () => {
+            const label = q('[data-act=bookingBack]').innerText
+            q('[data-act=bookingBack]').click()
+            return label
+          }
+          return [back(), q('[name=transfer]').checked, back(), q('dialog h2').innerText]`,
+      )
+      assert.deepEqual(titles, [
+        'Zurück zur Buchung',
+        true,
+        'Zurück zum Vertrag',
+        'Vertrag bearbeiten',
+      ])
+    })
+
+    await bookingTest('the other side of a transfer changes along or stays as it is', async () => {
+      const results = await page(
+        withBookings +
+          `
+          // Under one name Piepen takes the two for a transfer, otherwise only the amount fits.
+          const run = async (amount, name, act) => {
+            booking({ account: 'savings', amount, name })
+            show(booking({ amount: -amount, name: 'Lena Muster' }))
+            await act()
+            const toggle = q('.txPair .txToggle')
+            const asked = toggle.checkVisibility() && toggle.innerText.split('\\n')[1]
+            q('dialog form').requestSubmit()
+            while (q('dialog[open]')) await new Promise((done) => setTimeout(done, 20))
+            const [r, p] = [-amount, amount].map((n) => app.data.rows.find((x) => x.amount === n))
+            return [asked, r.transfer, p.transfer, p.cat || '']
+          }
+          const flip = () => q('[name=transfer]').click()
+          const only = () => (flip(), q('[name=pairTransfer]').click())
+          const note = () => (q('[name=memo]').value = 'Sparen')
+          return {
+            on: await run(45600, 'Testladen', flip),
+            onlyOn: await run(45700, 'Testladen', only),
+            off: await run(45800, 'Lena Muster', flip),
+            onlyOff: await run(45900, 'Lena Muster', only),
+            note: await run(46000, 'Lena Muster', note),
+          }`,
+      )
+      assert.deepEqual(results, {
+        on: ['Beide sind eine Umbuchung', true, true, 'Umbuchung'],
+        onlyOn: ['Nur diese Buchung', true, false, ''],
+        off: ['Beide sind keine Umbuchung mehr', false, false, ''],
+        onlyOff: ['Nur diese Buchung', false, true, 'Umbuchung'],
+        note: [false, true, true, ''],
+      })
+
+      const lines = await page(
+        withBookings +
+          `
+          const line = () => q('.txPair > .txRow').innerText.split('\\n')[1]
+          const r = transferOf('Alex Beispiel')
+          const p = app.data.rows.at(-2)
+          p.noTransfer = true
+          r.cat = 'Umbuchung'
+          show(r)
+          const ruledOut = [line(), !!q('[data-act=openPair]')]
+          delete p.noTransfer
+          show(r)
+          return [ruledOut, line()]`,
+      )
+      assert.deepEqual(lines, [['Keine in deinen Konten', false], 'Tagesgeld'])
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the transfer switch shows what it changes at the top', async () => {
+      const seen = await page(
+        withBookings +
+          `
+          show(booking({ name: 'Lidl' }))
+          const box = q('dialog')
+          const visible = () => {
+            const { top, bottom } = q('.txCategory').getBoundingClientRect()
+            const edge = box.getBoundingClientRect()
+            return top >= edge.top && bottom <= edge.bottom
+          }
+          box.style.maxHeight = '320px'
+          q('.txMore').open = true
+          box.scrollTop = box.scrollHeight
+          const before = visible()
+          q('[name=transfer]').click()
+          const after = visible()
+          box.style.maxHeight = ''
+          return { before, after }`,
+      )
+      assert.deepEqual(seen, { before: false, after: true })
     })
 
     await bookingTest('the contract line adds what the header does not say', async () => {
@@ -2024,7 +2142,7 @@ test(
             // A long purpose is cut in two.
             note: (note + ' ').repeat(n ? 1 : 3),
             date: new Date(Date.parse(app.today) - n * 30 * 864e5).toISOString().slice(0, 10),
-            memo: evil,
+            memo: '</textarea>' + evil,
             cat: evil,
           })
         app.data.rows.push({ account: 'main', date: app.today, name: 'Bankbuchung', amount: 999 })
@@ -2084,6 +2202,10 @@ test(
       await click('.txCategory .catPick button')
       assert.equal(await clean(), true, 'category picker')
       await page('for (const d of document.querySelectorAll("dialog")) d.close()')
+      await page('document.querySelector(".pairArrow + .pairSide").click()')
+      assert.match(await page('return document.querySelector(".txPair").textContent'), /<img/)
+      assert.equal(await clean(), true, 'other side of a transfer')
+      await page('document.querySelector("dialog").close()')
       await open('contracts')
       const contract = await page(
         'return [...document.querySelectorAll("main [data-act^=plan-]")]' +

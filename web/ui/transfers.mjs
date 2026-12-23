@@ -1,5 +1,5 @@
 // Suggested transfers between own accounts. The amount matches, the rest is for a person to judge.
-import { special } from '../../shared/engine.mjs'
+import { setTransfer } from '../../shared/engine.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { shopTitle } from './categories.mjs'
 import { $, btn, date, esc, fmt, icon } from './dom.mjs'
@@ -79,16 +79,9 @@ async function decide(i, action, change, message) {
   $('[data-act="' + action + '-' + i + '"]')?.focus({ preventScroll: true })
 }
 const confirm = ({ r, p }) => {
-  for (const t of [r, p]) {
-    t.cat = special.transfer
-    t.noTransfer = false
-    delete t.contractId
-  }
+  for (const t of [r, p]) setTransfer(t, true)
 }
 // A side that leads to the owner can still belong to another booking, so only the other one goes.
-const reject = ({ r, p }) => {
-  const wrong = app.data.ownerMatch(r) ? p : r
-  wrong.noTransfer = true
-}
+const reject = ({ r, p }) => setTransfer(app.data.ownerMatch(r) ? p : r, false)
 export const confirmPair = (i) => decide(i, 'confirmPair', confirm, 'Umbuchung bestätigt')
 export const rejectPair = (i) => decide(i, 'rejectPair', reject, 'Vorschlag abgelehnt')

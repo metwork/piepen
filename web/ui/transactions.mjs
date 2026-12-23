@@ -18,6 +18,7 @@ import {
   payments,
   pendingRows,
   setPaymentExcluded,
+  setTransfer,
   sum,
   unnamed,
 } from '../../shared/engine.mjs'
@@ -218,6 +219,7 @@ function categoryHint(r) {
 }
 
 const longDate = (d) => date(d, { day: 'numeric', month: 'short', year: 'numeric' })
+const signedAmount = (r) => (app.hidden ? fmt(0) : signed(r.amount))
 // One line of the booking dialog: what it is on the left, the value on the right.
 const fact = (label, value) =>
   '<div class="txRow"><dt>' + label + '</dt><dd>' + value + '</dd></div>'
@@ -387,7 +389,7 @@ function bookingHeader(r) {
     '<b class="' +
     (r.amount > 0 ? 'green' : '') +
     '">' +
-    (app.hidden ? fmt(r.amount) : signed(r.amount)) +
+    signedAmount(r) +
     '</b></div>'
   )
 }
@@ -484,6 +486,39 @@ function othersReached(r, cat) {
   const count = app.data.rows.filter(changed).length
   return count ? count + ' weitere und alle künftigen' : 'Alle künftigen'
 }
+// The other side of a transfer. The line leads there, and the switch below it decides whether
+// that booking changes along with this one.
+function pairRow(p) {
+  const label = '<span>Gegenbuchung</span>'
+  if (!p)
+    return (
+      '<div class="txPair"><div class="txRow">' +
+      label +
+      '<span><i>Keine in deinen Konten</i></span></div></div>'
+    )
+  return (
+    '<div class="txPair">' +
+    btn(
+      'openPair',
+      label +
+        '<span><b>' +
+        esc(account(p.account).name) +
+        '</b><small>' +
+        date(p.date) +
+        ' · ' +
+        signedAmount(p) +
+        '</small></span>' +
+        icon('right'),
+      'txRow',
+    ) +
+    toggle(
+      'pairTransfer',
+      true,
+      '<span>Auch für die Gegenbuchung<small aria-live="polite"></small></span>',
+    ) +
+    '</div>'
+  )
+}
 // Name and amount of the contract only stand here when the header does not say them already.
 function contractSummary(r, c) {
   if (!c)
@@ -525,44 +560,16 @@ const moreOptions = (r) =>
   fold(
     'settings',
     'Weitere Optionen',
-    '<div class="txBox">' +
-      toggle('transfer', r.transfer, 'Umbuchung') +
-      pairField(r) +
-      '</div>' +
-      bankData(r),
+    '<div class="txBox">' + toggle('transfer', r.transfer, 'Umbuchung') + '</div>' + bankData(r),
   )
-// The mirrored booking on another own account, changed together with this one.
-// Shown while the switch is on, or when turning it off would leave the other side marked.
-// An existing transfer whose other side was left out on purpose keeps it that way.
-function pairField(r) {
-  const p = counterpart(app.data, r)
-  const info = p
-    ? esc(account(p.account).name) + ' · ' + date(p.date) + ' · ' + signed(p.amount)
-    : ''
-  return (
-    '<div class="txPair" data-paired="' +
-    !!p?.transfer +
-    '"' +
-    (r.transfer ? '' : ' hidden') +
-    '>' +
-    (p
-      ? '<small>Gegenbuchung · ' +
-        info +
-        '</small><label class="check"><input type="checkbox" name="pairTransfer"' +
-        (r.transfer && !p.transfer ? '' : ' checked') +
-        '><span>Ebenfalls als Umbuchung markieren</span></label>'
-      : '<small>Keine Gegenbuchung in deinen Konten gefunden. Das Geld kam von einem Konto außerhalb von Piepen oder ging dorthin.</small>') +
-    '</div>'
-  )
-}
-function memoRow(r) {
+function memoRow(memo) {
   return (
     '<label class="txRow txMemo"><span>Notiz</span>' +
-    (r.memo ? '' : btn('addMemo', 'Hinzufügen', 'link')) +
+    (memo ? '' : btn('addMemo', 'Hinzufügen', 'link')) +
     '<textarea name="memo" rows="2" maxlength="1000"' +
-    (r.memo ? '' : ' hidden') +
+    (memo ? '' : ' hidden') +
     '>' +
-    esc(r.memo || '') +
+    esc(memo) +
     '</textarea></label>'
   )
 }
@@ -598,15 +605,10 @@ function saveBooking(i, r, k, f) {
   item.cat = f.cat
   item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat)
   if (f.transfer) delete item.contractId
-  const p = f.pairTransfer && counterpart(app.data, r)
-  if (p && f.transfer) {
-    p.cat = special.transfer
-    p.noTransfer = false
-    delete p.contractId
-  } else if (p && r.transfer && p.transfer) {
-    if (p.cat === special.transfer) p.cat = ''
-    p.noTransfer = true
-  }
+  // Both answers are kept. Otherwise Piepen would pair or part the two again on its own.
+  const p = counterpart(app.data, r)
+  if (p && (f.transfer ? !p.transfer : r.transfer))
+    setTransfer(p, f.pairTransfer ? f.transfer : p.transfer)
   if (f.cat !== (r.cat || '')) {
     item.noTraining = !f.remember
     delete item.ml
@@ -631,14 +633,14 @@ function saveBooking(i, r, k, f) {
   return save('Buchung gespeichert')
 }
 // Keeps all lines in step with the choices while the dialog is open.
-function wireBookingDialog(r, { proposal, confirm }) {
+function wireBookingDialog(r, p, { proposal, confirm }) {
   const form = dialog.querySelector('form')
   const saveButton = form.querySelector(':scope > .primary')
   const memo = $('textarea[name=memo]')
   const cat = $('#cat')
   const others = $('input[name=remember]')
   const transfer = $('input[name=transfer]')
-  const pair = $('.txPair')
+  const both = $('input[name=pairTransfer]')
   // Saving is offered with the first change. A click into the note counts as one, so the
   // window does not jump while somebody types.
   const offerSave = () => (saveButton.hidden = false)
@@ -661,27 +663,29 @@ function wireBookingDialog(r, { proposal, confirm }) {
         : 'Nur diese Buchung'
     // Transfers belong to no contract.
     $('.txContractBox').hidden = !off
-    // Without the switch the other side is only offered while it still counts as a transfer.
-    pair.hidden = off && (!r.transfer || pair.dataset.paired !== 'true')
-    const text = pair.querySelector('label span')
-    if (text)
-      text.textContent = off
-        ? 'Gegenbuchung ebenfalls zurücksetzen'
-        : 'Ebenfalls als Umbuchung markieren'
+    // A former transfer still names its other side, because that one would change along.
+    $('.txPair').hidden = off && !(r.transfer && p)
+    if (!p) return
+    $('.txPair .txToggle').hidden = !off && p.transfer
+    $('.txPair .txToggle small').textContent = !both.checked
+      ? 'Nur diese Buchung'
+      : off
+        ? 'Beide sind keine Umbuchung mehr'
+        : 'Beide sind eine Umbuchung'
   }
   others.onchange = update
+  if (p) both.onchange = update
   transfer.onchange = () => {
     // Back in its first position the switch also brings back the first category.
     if (transfer.checked === !!r.transfer) cat.value = r.cat || ''
     else cat.value = transfer.checked ? special.transfer : ''
     update()
+    // The switch is at the end of the window and what it changes at the top.
+    $('.txCategory').scrollIntoView({ block: 'nearest' })
   }
   cat.onchange = () => {
     transfer.checked = cat.value === special.transfer
     update()
-    // The other side would change along, so the question about it must not stay folded.
-    if (transfer.checked !== !!r.transfer && !pair.hidden && pair.querySelector('input'))
-      $('.txMore').open = true
   }
   update()
   const bars = dialog.querySelector('.txBars')
@@ -725,11 +729,15 @@ function wireBookingDialog(r, { proposal, confirm }) {
     }
 }
 // With back, the dialog was opened from another one and leads there again, also after saving.
-export function edit(i, back) {
+// The note can differ from the saved one if it was typed before looking at another booking.
+export function edit(i, back, memo) {
   const r = app.data.rows[i]
   if (!r) return
+  const saved = r.memo || ''
+  memo ??= saved
   const c = app.active.find((x) => x.rows.includes(r))
   const k = c?.id || cycleKey({ ...r, name: partnerName(r, app.data) })
+  const p = counterpart(app.data, r)
   const proposal = categoryProposal(r)
   const { chart = '', others } = merchantHistory(r)
   // First what can be changed, then what the bank says.
@@ -739,8 +747,9 @@ export function edit(i, back) {
       bookingHeader(r) +
       '<div class="txBox">' +
       categoryRow(r, proposal) +
+      pairRow(p) +
       contractRow(r, c, k) +
-      memoRow(r) +
+      memoRow(memo) +
       '</div><dl class="txBox txFacts">' +
       bankFacts(r) +
       (others ? fact('Verlauf', others) : '') +
@@ -749,12 +758,29 @@ export function edit(i, back) {
       moreOptions(r),
     async (f) => {
       await saveBooking(i, r, k, f)
-      back?.open()
+      back?.open(true)
     },
   )
-  if (back) $('[data-act="bookingBack"]').onclick = back.open
-  wireBookingDialog(r, proposal)
+  if (back) $('[data-act="bookingBack"]').onclick = () => back.open()
+  wireBookingDialog(r, p, proposal)
+  if (memo !== saved) dialog.querySelector('form > .primary').hidden = false
+  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back)
   markSeen(r)
+}
+// The way back finds this window as it was left. After saving the other side it is built anew,
+// because the choices in it may no longer fit. Only the typed note stays.
+function openPair(r, p, back) {
+  // Each side leads to the other one, so they would pile up.
+  if (back?.row === p) return back.open()
+  const form = dialog.querySelector('form')
+  edit(app.data.rows.indexOf(p), {
+    label: 'Zurück zur Buchung',
+    row: r,
+    open: (saved) =>
+      saved
+        ? edit(app.data.rows.indexOf(r), back, form.elements.memo.value)
+        : dialog.replaceChildren(form),
+  })
 }
 
 // A skipped occurrence is reversible and never edits the underlying contract.

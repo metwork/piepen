@@ -5,8 +5,13 @@ dialog:has(.txSummary) {
   padding: 18px 24px 24px;
 }
 form:has(.txSummary) {
+  --label: 76px;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+}
+/* Room for the longest label. */
+form:has(.txPair:not([hidden])) {
+  --label: 98px;
 }
 .txSummary {
   display: grid;
@@ -48,7 +53,7 @@ form:has(.txSummary) {
 }
 .txBox .txRow {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) auto;
+  grid-template-columns: var(--label) minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 14px;
   padding: 11px 0;
@@ -66,6 +71,7 @@ form:has(.txSummary) {
   font-weight: 600;
 }
 .txRow dd {
+  grid-column: 2 / -1;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -121,7 +127,7 @@ label.txRow,
   font-size: inherit;
 }
 .txRow .catPick svg,
-.txContractBox > summary > svg {
+:is(.txContractBox > summary, .txPair > button) > svg {
   width: 17px;
   height: 17px;
   color: var(--dim);
@@ -135,7 +141,7 @@ label.txRow,
   justify-content: space-between;
   gap: 10px;
   margin-top: -8px;
-  padding: 0 0 8px 90px;
+  padding: 0 0 8px calc(var(--label) + 14px);
 }
 .txHint small {
   font-size: 13px;
@@ -150,17 +156,29 @@ label.txRow,
   color: var(--accent);
   font-size: 13px;
 }
-/* Belongs to the category above. The full width keeps the question on one line. */
-.txOthers .txToggle {
+/* Belong to the line above. The full width keeps the question on one line. */
+:is(.txOthers, .txPair) .txToggle {
   min-height: 0;
   margin-top: -4px;
   padding: 0 0 11px;
   line-height: 1.4;
 }
-.txOthers small {
+:is(.txOthers, .txPair) .txToggle small {
   display: block;
   color: var(--dim);
   font-size: 13px;
+}
+/* Leads to the other side of the transfer. */
+.txPair > button {
+  width: 100%;
+  height: auto;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.txPair > button:hover > svg {
+  color: var(--accent);
 }
 .txContractBox > summary {
   list-style: none;
@@ -168,7 +186,7 @@ label.txRow,
 .txContractBox > summary::-webkit-details-marker {
   display: none;
 }
-.txContractBox > summary > svg {
+:is(.txContractBox > summary, .txPair > button) > svg {
   align-self: start;
   margin-top: 2px;
 }
@@ -245,19 +263,6 @@ label.txRow,
 }
 .txRaw dd + dt {
   margin-top: 12px;
-}
-.txBox > .txPair {
-  display: grid;
-  gap: 6px;
-  padding: 0 0 12px;
-  border: 0;
-}
-.txPair small {
-  color: var(--dim);
-  font-size: 13px;
-}
-.txPair .check {
-  font-size: 14px;
 }
 .txToggle {
   display: flex;

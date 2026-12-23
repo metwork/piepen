@@ -68,24 +68,33 @@ function plausiblePair(s, owner) {
     (sameName(r, p) ||
       ([r, p].some((t) => owner.matches(t) || t.name === unnamed) && !purchase(r) && !purchase(p)))
 }
-// The booking on another own account that mirrors r: the opposite amount at most
-// four days apart. One with the same transfer state is preferred, then the closest.
+// The booking on another own account that mirrors r. The two sides of a transfer know each
+// other. For any other booking it is the closest one with the opposite amount, at most four
+// days apart, that is still free and that the user has not ruled out.
 export function counterpart(s, r) {
+  if (s.mirrors.has(r)) return s.mirrors.get(r)
   let best
   for (const p of s.rows) {
     if (!r.amount || p.account === r.account || p.amount !== -r.amount) continue
+    if (s.mirrors.has(p) || (p.noTransfer && !r.noTransfer)) continue
     const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs
-    const score = (p.transfer === r.transfer ? 0 : 10) + gap
-    if (gap <= 4 && (!best || score < best.score)) best = { p, score }
+    if (gap <= 4 && (!best || gap < best.gap)) best = { p, gap }
   }
   return best?.p
+}
+// Settles whether a booking counts as a transfer, whatever prepare would find on its own.
+export function setTransfer(r, on) {
+  r.noTransfer = !on
+  if (on) {
+    r.cat = special.transfer
+    delete r.contractId
+  } else if (r.cat === special.transfer) r.cat = ''
 }
 // The side of a booking that is not its own account: another own account or whoever the bank names.
 export function otherSide(s, r) {
   const linked = ownerEvidence(s).ids.get(r.peer)
-  const mirror = r.transfer && counterpart(s, r)
   return {
-    account: linked && linked !== r.account ? linked : mirror?.transfer ? mirror.account : '',
+    account: linked && linked !== r.account ? linked : s.mirrors.get(r)?.account || '',
     // Without a name from the bank the purpose stands in its place.
     name: r.name === unnamed || r.name === r.note ? '' : r.name,
     // Older bookings only have the hash. A newer one with the same hash knows the number.
@@ -118,7 +127,7 @@ export function prepare(s) {
   const owner = ownerEvidence(s)
   const possible = [],
     pairs = [],
-    seen = new Set()
+    mirrors = new Map()
   for (const r of s.rows) {
     if (r.amount >= 0 || r.noTransfer) continue
     for (const p of pos.get(-r.amount) || []) {
@@ -150,10 +159,9 @@ export function prepare(s) {
     }
   }
   for (const { r, p } of pairs.sort((a, b) => b.score - a.score)) {
-    if (seen.has(p) || seen.has(r)) continue
+    if (mirrors.has(p) || mirrors.has(r)) continue
     p.transfer = r.transfer = true
-    seen.add(p)
-    seen.add(r)
+    mirrors.set(p, r).set(r, p)
     // Only selected transfer pairs supply aliases. Never infer ownership from a surname alone.
     const name = personKey(r.name)
     if (name && name === personKey(p.name)) owner.names.add(name)
@@ -163,10 +171,11 @@ export function prepare(s) {
   }
   Object.defineProperty(s, 'ownerMatch', { configurable: true, value: owner.matches })
   // Derived references stay out of JSON and backups.
+  Object.defineProperty(s, 'mirrors', { configurable: true, value: mirrors })
   Object.defineProperty(s, 'possible', {
     configurable: true,
     value: possible
-      .filter(({ r, p }) => !seen.has(r) && !seen.has(p))
+      .filter(({ r, p }) => !mirrors.has(r) && !mirrors.has(p))
       .filter(plausiblePair(s, owner))
       .sort((a, b) => b.r.date.localeCompare(a.r.date) || a.gap - b.gap),
   })
