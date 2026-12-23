@@ -2837,7 +2837,7 @@ test(
         const { app } = await import('/ui/state.mjs')
         const { render } = await import('/ui/render.mjs')
         const error={stage:'transactions',mode:'regular',durationMs:1250,page:2,status:422,code:'PSU_HEADER_INVALID',at:Date.now(),message:'HTTP 422 · Test'}
-        app.links=[{name:'Testbank',id:'bank',until:'2099-12-31',failedCount:1,
+        app.links=[{name:'Testbank',id:'bank',until:'2099-12-31',failedCount:1,nextSync:Date.now()+3600000,
           accounts:[app.data.accounts[0],{id:'missing',name:'Zweitkonto',failed:true,retryStages:['transactions'],retryDue:Date.now()+900000,failure:error,diagnostics:[error]}]}]
         render()
         return document.querySelectorAll('[data-act^="excludeBank-"]').length`)
@@ -2851,6 +2851,11 @@ test(
         assert.match(
           await page("return document.querySelector('.bankSchedule').innerText"),
           /Automatischer Neuversuch .*Buchungen/,
+        )
+        assert.match(
+          await page("return document.querySelector('.bankSchedule').innerText"),
+          /Zweitkonto[^]*Nächster Abruf · .*\nFreigabe bis .*\s+Diagnoseprotokoll[^]*Freigabe erneuern\s+Verbindung trennen$/,
+          'the log stands right above the actions',
         )
         assert.equal(
           await page(

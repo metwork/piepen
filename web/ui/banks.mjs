@@ -153,13 +153,14 @@ function bankDetails(link, renewable) {
   }
   return (
     accounts.map(status).join('') +
-    bankDiagnostics(accounts, time) +
     '<small>' +
     (accounts.length && link.nextSync ? 'Nächster Abruf · ' + time(link.nextSync) + '<br>' : '') +
     'Freigabe bis ' +
     date(link.until.slice(0, 10), { dateStyle: 'medium' }) +
     (link.skipped ? ' · ' + plural(link.skipped, 'Konto', 'Konten') + ' übersprungen' : '') +
-    '</small><div class="bankActions">' +
+    '</small>' +
+    bankDiagnostics(accounts, time) +
+    '<div class="bankActions">' +
     (renewable ? btn('renew-' + link.id, 'Freigabe erneuern', 'link') : '') +
     btn('disconnect-' + link.id, 'Verbindung trennen', 'danger') +
     '</div>'
