@@ -1,8 +1,10 @@
 import { special } from './category-names.mjs'
+import { bankNotice } from './contracts.mjs'
 import { findShop } from './merchants.mjs'
 import { merchant, categoryInfo, learnedCategory } from './engine.mjs'
 
 export const correctionLimit = 5
+// The general categories and transfers teach the model nothing.
 const excludedLabels = new Set([
   special.transfer,
   special.other,
@@ -11,11 +13,13 @@ const excludedLabels = new Set([
   special.refunds,
 ])
 
+export const isExample = (cat) => !!cat && !excludedLabels.has(cat)
+
 // Only explicit assignments and user-created merchant rules supply training labels.
 function trainingLabel(r, s) {
   if (r.transfer || r.noTraining) return ''
   const cat = r.cat || learnedCategory(r, s)
-  return cat && !excludedLabels.has(cat) ? cat : ''
+  return isExample(cat) ? cat : ''
 }
 function words(text) {
   return (
@@ -226,7 +230,7 @@ export function needsDailyTraining(s, now = Date.now()) {
   )
 }
 export function needsReview(r, s, contractId) {
-  if (r.transfer || r.cat || s.mlEnabled === false) return false
+  if (r.transfer || r.cat || s.mlEnabled === false || bankNotice(r)) return false
   const info = categoryInfo(r, s, contractId)
   return !info.contract && !info.learned && !info.model && (!info.match || !!info.suggestion)
 }
@@ -241,7 +245,7 @@ export function updateTraining(state, previous, imported = false) {
   const stats = (state.mlStats = { ...previous?.mlStats })
   const corrections = new Map()
   const count = (r, n) => {
-    if (!r.cat || r.noTraining) return
+    if (!isExample(r.cat) || r.noTraining) return
     const key = JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount], r.cat])
     corrections.set(key, (corrections.get(key) || 0) + n)
   }

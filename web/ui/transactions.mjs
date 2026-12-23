@@ -1,7 +1,7 @@
 import { bankNotice, isTopUp } from '../../shared/contracts.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
 import { special } from '../../shared/engine.mjs'
-import { needsReview } from '../../shared/classifier.mjs'
+import { isExample, needsReview } from '../../shared/classifier.mjs'
 import {
   bookingContracts,
   category,
@@ -15,7 +15,6 @@ import {
   dayGroups,
   dropContract,
   learn,
-  learnedCategory,
   parentOf,
   paymentContracts,
   payments,
@@ -234,6 +233,7 @@ function categoryHint(r, contractId) {
   if (info.model) return 'Lokales Modell · Modellwert ' + Math.round(100 * info.score) + ' %'
   if (info.suggestion)
     return 'Modellvorschlag · ' + esc(info.suggestion) + ' (' + Math.round(100 * info.score) + ' %)'
+  if (info.confirmed) return 'Von dir bestätigt'
   if (info.learned) return 'Aus deiner Korrektur gelernt'
   if (!info.match) return 'Keine passende Regel gefunden'
   const term =
@@ -450,19 +450,16 @@ const fold = (symbol, title, content) =>
   '</summary>' +
   content +
   '</details>'
-// The category to show and whether to offer confirming the automatic choice.
+// The category to show and whether to offer confirming the automatic choice. That goes for every
+// booking to check, and for the others if the model can learn from them.
 function categoryProposal(r) {
   const info = bookingInfo(r)
   const proposal = info.suggestion || info.cat
+  const automatic = !r.cat && !r.transfer && !info.contract && app.data.mlEnabled !== false
   return {
     proposal,
     suggested: !!info.suggestion,
-    confirm:
-      !r.cat &&
-      !r.transfer &&
-      !info.contract &&
-      app.data.mlEnabled !== false &&
-      ![special.other, special.income, special.salary, special.refunds].includes(proposal),
+    confirm: automatic && (isExample(proposal) || needsReview(r, app.data, contractIdOf(r))),
   }
 }
 const toggle = (name, on, text) =>
@@ -489,13 +486,15 @@ function categoryRow(r, { suggested, confirm }) {
     '</div></div>'
   )
 }
-const followers = (r, reach) =>
-  'Auch für andere Buchungen ' +
-  (reach === 'contract'
-    ? 'dieses Vertrags'
-    : r.name === unnamed
-      ? 'ohne Namen'
-      : 'von ' + shopTitle(r))
+function followers(r, reach, confirming) {
+  const group =
+    reach === 'contract'
+      ? 'dieses Vertrags'
+      : r.name === unnamed
+        ? 'ohne Namen'
+        : 'von ' + shopTitle(r)
+  return confirming ? 'Auch andere ' + group + ' bestätigen' : 'Auch für andere Buchungen ' + group
+}
 // Which other bookings can follow a new category: those of the contract, or without one those of
 // the partner. Transfers have none. Going back to the automatic category only reaches others if
 // there is a rule for the partner to forget.
@@ -506,7 +505,7 @@ function reachOf(r, cat, contractId) {
   // Confirming dues must not turn the donations to the same payee into dues, or vice versa.
   const info = automaticInfo(r, contractId)
   if (info.byWording && info.cat === cat) return ''
-  return cat || (!agreed && learnedCategory(r, app.data)) ? 'partner' : ''
+  return cat || info.learned ? 'partner' : ''
 }
 // Lets the others follow, in the data or in a copy of it.
 function spread(s, r, cat, contractId) {
@@ -525,14 +524,16 @@ function automaticCategory(r, others, contractId) {
   const data = others ? withFollowers(r, '', contractId) : app.data
   return category({ ...r, cat: '', transfer: false }, data, contractId)
 }
-// How many bookings a new category changes besides this one.
-function othersReached(r, cat, contractOf, future) {
+// How many other bookings a choice changes: their category, or whether they still need a check.
+function othersReached(r, cat, contractOf) {
   const data = withFollowers(r, cat, contractOf.get(r))
-  const changed = (x) =>
-    x !== r && category(x, data, contractOf.get(x)) !== category(x, app.data, app.contractOf.get(x))
-  const count = app.data.rows.filter(changed).length
-  if (!future) return count ? count + ' weitere' : ''
-  return count ? count + ' weitere und alle künftigen' : 'Alle künftigen'
+  const state = (x, s, contracts) => {
+    const contractId = contracts.get(x)
+    return category(x, s, contractId) + needsReview(x, s, contractId)
+  }
+  return app.data.rows.filter(
+    (x) => x !== r && state(x, data, contractOf) !== state(x, app.data, app.contractOf),
+  ).length
 }
 // The other side of a transfer. The line leads there, and the switch below it decides whether
 // that booking changes along with this one.
@@ -705,7 +706,7 @@ function saveBooking(i, r, k, f) {
     if (f.remember) spread(app.data, r, f.cat, contractId)
     // It follows the contract like the others, also when that one gets another category later.
     if (f.cat && f.cat === app.data.plans[contractId]?.cat) item.cat = ''
-    else if (app.demo && f.remember && f.cat !== special.transfer) {
+    else if (app.demo && f.remember && (!f.cat || isExample(f.cat))) {
       app.data.mlStats ??= {}
       app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1
     }
@@ -725,7 +726,11 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
   const { assignment, cycle } = form.elements
   form.querySelector(':scope > .primary').hidden = true
   // A click into the note counts as a change, so the window does not jump while somebody types.
-  form.oninput = form.onchange = memo.onclick = (e) => offerSaving(e.target)
+  // Which others follow is no change by itself.
+  const used = ({ target }) => {
+    if (target !== others) offerSaving(target)
+  }
+  form.oninput = form.onchange = memo.onclick = used
   // The category line always shows what saving leads to.
   const update = () => {
     const off = !transfer.checked
@@ -745,12 +750,19 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     $('#txSource').innerHTML = hint
     $('.txHint').hidden = !hint
     if (confirm) $('[data-act=acceptCategory]').hidden = agreed
-    const reach = reachOf(r, cat.value, contractId)
-    const lasting = reach !== 'contract' || cycle?.value !== '0'
-    const reached = reach && othersReached(r, cat.value, contractOf, lasting)
-    $('.txOthers').hidden = !reached
-    $('.txOthers span').firstChild.data = followers(r, reach)
-    $('.txOthers small').textContent = others.checked ? reached : 'Nur diese Buchung'
+    // Without a choice, the switch belongs to the button that confirms the automatic category.
+    const confirming = confirm && !agreed && !changed
+    const choice = confirming ? proposal : cat.value
+    const reach = reachOf(r, choice, contractId)
+    const count = reach ? othersReached(r, choice, contractOf) : 0
+    const later = reach && (reach !== 'contract' || cycle?.value !== '0')
+    $('.txOthers').hidden = !count && !(later && changed)
+    $('.txOthers span').firstChild.data = followers(r, reach, confirming && !isExample(proposal))
+    $('.txOthers small').textContent = !others.checked
+      ? 'Nur diese Buchung'
+      : !count
+        ? 'Alle künftigen'
+        : count + ' weitere' + (later ? ' und alle künftigen' : '')
     // Transfers belong to no contract.
     $('.txContractBox').hidden = !off
     // A former transfer still names its other side, because that one would change along.

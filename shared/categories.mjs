@@ -259,6 +259,9 @@ export function learnedCategory(r, s) {
     return ''
   return s.tags[merchant(r)] || s.tags[key(r)]
 }
+// Nothing fits these bookings, and the user agreed with the general category. Payments in the other
+// direction are another matter, and whatever Piepen recognizes still comes first.
+const generalRule = (r) => merchant(r) + '|' + Math.sign(r.amount)
 export const modelThreshold = 0.85
 // The category chosen for a contract applies to its bookings. Finding contracts needs the
 // categories itself, so the id of the contract is only passed along where it is known.
@@ -287,6 +290,7 @@ export function categoryInfo(r, s, contractId) {
     result = classifyText(r)
     automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result })
   }
+  if (!result.match && s.tags[generalRule(r)]) return { ...result, learned: true, confirmed: true }
   if (s.mlEnabled === false || !r.ml || (result.match && (!result.term || result.exact)))
     return result
   const { cat, score } = r.ml
@@ -303,13 +307,18 @@ export function category(r, s, contractId) {
   return categoryInfo(r, s, contractId).cat
 }
 export function learn(s, r, cat) {
+  if (cat === special.transfer) return
   const shop = findShop(r, s)
   const tag = shop && r.amount < 0 ? 'shop:' + shop.id : merchant(r)
-  if (cat && cat !== special.transfer) s.tags[tag] = cat
-  else if (!cat) {
-    delete s.tags[tag]
+  delete s.tags[tag]
+  delete s.tags[generalRule(r)]
+  if (!cat) {
     delete s.tags[merchant(r)]
+    return
   }
+  const found = categoryInfo({ ...r, cat: '', transfer: false, ml: undefined }, s)
+  const general = !found.match && !found.learned && found.cat === cat
+  s.tags[general ? generalRule(r) : tag] = cat
 }
 // Main categories can be assigned directly, with or without subcategories.
 export const families = {

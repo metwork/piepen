@@ -1,7 +1,7 @@
 import { createTrainer } from '../server/training.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { categoryInfo } from '../shared/engine.mjs'
+import { categoryInfo, learn } from '../shared/engine.mjs'
 import {
   trainClassifier,
   installClassifier,
@@ -55,6 +55,45 @@ test('Assignments, rules and opt-outs take priority over predictions', () => {
   assert.equal(updateTraining(s, null), false)
   assert.ok(!r.ml && !s.mlStats)
 })
+test('Agreeing with the general category settles only what nothing else fits', () => {
+  const s = { rows: [], tags: { __proto__: null }, labels: {} }
+  const paid = (amount, note = '', ml) =>
+    s.rows.push({ ...row('Alex Beispiel'), amount, note, ...(ml && { ml }) })
+  paid(2500)
+  paid(1700, 'Dein Anteil')
+  paid(900, 'Erstattung')
+  paid(-1200)
+  paid(400, '', { cat: 'Reisen', score: 0.6 })
+  const [first, second, refund] = s.rows
+  const state = () =>
+    s.rows.map((r) => categoryInfo(r, s).cat + (needsReview(r, s) ? '?' : '')).join(' ')
+  const open = 'Einnahmen? Einnahmen? Erstattungen Sonstiges? Einnahmen?'
+  assert.equal(state(), open)
+
+  const agreed = 'Einnahmen Einnahmen Erstattungen Sonstiges? Einnahmen'
+  learn(s, first, 'Einnahmen')
+  assert.equal(state(), agreed)
+  assert.ok(categoryInfo(second, s).confirmed && !categoryInfo(refund, s).confirmed)
+  // The word of the user also counts more than a sure prediction, and it calls for none.
+  s.rows.at(-1).ml.score = 0.97
+  assert.equal(state(), agreed)
+
+  // Another category is a rule for all of them. Agreeing again takes it back.
+  learn(s, second, 'Reisen')
+  assert.equal(state(), 'Reisen Reisen Reisen Reisen Reisen')
+  learn(s, second, 'Einnahmen')
+  assert.equal(state(), agreed)
+  learn(s, second, '')
+  s.rows.at(-1).ml.score = 0.6
+  assert.equal(state(), open)
+  assert.deepEqual({ ...s.tags }, {})
+})
+test('Messages of the bank without an amount need no check', () => {
+  const s = { rows: [], tags: {}, labels: {} }
+  const closing = { ...row('Nordbank'), note: 'Rechnungsabschluss zum Quartal' }
+  assert.equal(needsReview({ ...closing, amount: 0 }, s), false)
+  assert.equal(needsReview({ ...row('Xyzzy'), amount: 0 }, s), true)
+})
 test('Imports, daily runs and five corrections trigger training', () => {
   const s = fixture()
   s.mlStats = { trainedAt: new Date().toISOString() }
@@ -66,6 +105,12 @@ test('Imports, daily runs and five corrections trigger training', () => {
     s.rows.push(row('ABC' + i, 'Mobilität'))
     assert.equal(updateTraining(s, before), i === 5)
   }
+  // There is nothing to learn from the general categories.
+  s.mlStats.pending = 4
+  const before = structuredClone(s)
+  s.rows.push(row('XYZ', 'Sonstiges'))
+  assert.equal(updateTraining(s, before), false)
+  assert.equal(s.mlStats.pending, 4)
   assert.equal(trainClassifier({ rows: s.rows.slice(0, 3), tags: {} }).stats.ready, false)
 })
 

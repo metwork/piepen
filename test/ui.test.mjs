@@ -475,7 +475,7 @@ test(
             withBookings +
               `
               for (const dialog of document.querySelectorAll('dialog')) dialog.close()
-              Object.assign(app, { data: window.saved, hidden: false, merchantFilter: '' })
+              Object.assign(app, { data: window.saved, hidden: false, merchantFilter: '', reviewOnly: false })
               prepare(app.data)
               render()`,
           )
@@ -1285,7 +1285,9 @@ test(
       await page(withBookings + "for (const cat of ['', '', '', 'Geschenke']) booking({ cat })")
 
       await reopen(0)
-      assert.equal(await visible(others), false, 'nothing to spread yet')
+      // Until then it belongs to the button that confirms the automatic category.
+      const confirming = 'Auch andere von Testladen bestätigen\n2 weitere und alle künftigen'
+      assert.deepEqual(await state(), ['Sonstiges', confirming])
       await chooseCategory('restaurants')
       assert.deepEqual(await state(), ['Restaurants', label + '2 weitere und alle künftigen'])
       await click(others + ' input')
@@ -1317,6 +1319,95 @@ test(
       await page(withBookings + 'show(booking({ name: unnamed }))')
       await chooseCategory('restaurants')
       assert.equal(await text(others), 'Auch für andere Buchungen ohne Namen\nAlle künftigen')
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a booking without a matching rule can be confirmed', async () => {
+      const [others, person] = ['.txOthers', 'Alex Beispiel']
+      const show = (n) => page(withPerson + 'show(payments()[' + n + '])')
+      const all = 'Auch andere von Alex Beispiel bestätigen\n2 weitere und alle künftigen'
+      // How many are left to check, in the settings and in the list, and what became of the person.
+      const review = async () => {
+        const [badge, ...rest] = await page(
+          withPerson +
+            `
+            const { settings } = await import('/ui/settings.mjs')
+            settings()
+            const left = +q('.prefBadge').innerText
+            q('dialog').close()
+            app.reviewOnly = true
+            render()
+            return [left, payments().map((r) => category(r, app.data)).join(), rules()]`,
+        )
+        const listed = +(await text('.expenseFilter')).match(/^Zu prüfen · (\d+)/)[1]
+        assert.equal(listed, badge)
+        return [listed, ...rest]
+      }
+      // Three of a kind, one that Piepen recognizes, and one in the other direction.
+      await page(
+        withPerson +
+          `
+          for (const extra of [{}, {}, {}, { note: 'Erstattung' }, { amount: -1700 }])
+            booking({ name: person, amount: 1700, ...extra })
+          booking({ name: 'Testfirma', amount: 20000 })
+          booking({ name: 'Nordbank', amount: 0, note: 'Rechnungsabschluss' })`,
+      )
+      const categories = 'Einnahmen,Einnahmen,Einnahmen,Erstattungen,Sonstiges'
+      const [open] = await review()
+
+      await show(0)
+      assert.equal(await text('.txHint'), 'Keine passende Regel gefunden\nStimmt')
+      assert.equal(await text(others), all)
+      // The switch alone changes nothing that could be saved.
+      await click(others + ' input')
+      assert.match(await text(others), /\nNur diese Buchung$/)
+      assert.equal(await visible(saving), false)
+      await click('.acceptCategory')
+      assert.deepEqual(await review(), [open - 1, categories, {}])
+
+      await show(1)
+      assert.equal(await text(others), all.replace('2 weitere', '1 weitere'))
+      await click('.acceptCategory')
+      const rule = { [person.toLowerCase() + '|1']: 'Einnahmen' }
+      assert.deepEqual(await review(), [open - 3, categories, rule])
+
+      // The one that followed says why. The choice itself can be taken back for both.
+      await show(2)
+      assert.equal(await text('.txHint'), 'Von dir bestätigt')
+      assert.equal(await visible(others), false)
+      await show(1)
+      await chooseAutomatic()
+      assert.equal(
+        await text(others),
+        'Auch für andere Buchungen von Alex Beispiel\n1 weitere und alle künftigen',
+      )
+      await click(saving)
+      assert.deepEqual(await review(), [open - 1, categories, {}])
+
+      // Nobody else follows a single booking, so there is nothing to ask.
+      await page(withPerson + "show(app.data.rows.find((r) => r.name === 'Testfirma'))")
+      assert.equal(await visible(others), false)
+      await click('.acceptCategory')
+      assert.equal((await review())[0], open - 2)
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('confirming names the bookings that get another category by it', async () => {
+      const others = '.txOthers'
+      await page(
+        withBookings +
+          `
+          const ml = { cat: 'Restaurants', score: 0.6 }
+          for (const n of [1, 2, 3]) booking({ ml: { ...ml } })
+          for (const note of ['Miete', '', '']) booking({ name: 'Alex Beispiel', note })
+          show(app.data.rows.find((r) => r.name === 'Testladen'))`,
+      )
+      assert.equal(await text('.txHint'), 'Modellvorschlag · Restaurants (60 %)\nÜbernehmen')
+      const reach = '\n2 weitere und alle künftigen'
+      assert.equal(await text(others), 'Auch für andere Buchungen von Testladen' + reach)
+      await page(withBookings + "show(app.data.rows.find((r) => r.name === 'Alex Beispiel'))")
+      assert.equal(await text('.txHint'), 'Erkannt an „Miete“\nStimmt')
+      assert.equal(await text(others), 'Auch für andere Buchungen von Alex Beispiel' + reach)
       assert.deepEqual(errors, [])
     })
 
@@ -1476,6 +1567,7 @@ test(
       )
       const [rent, power] = ['Miete', 'Strom & Gas']
       const [hint, plain] = ['Kategorie des Vertrags', 'Keine passende Regel gefunden']
+      const both = 'Auch andere von Alex Beispiel bestätigen\n1 weitere und alle künftigen'
       assert.deepEqual(steps, {
         none: [
           [rent, hint, ''],
@@ -1483,7 +1575,7 @@ test(
           ['Reisen', '', 'von Alex Beispiel\n3 weitere und alle künftigen'],
         ],
         other: [
-          ['Einnahmen', plain, ''],
+          ['Einnahmen', plain, both],
           ['Reisen', '', 'von Alex Beispiel\n2 weitere und alle künftigen'],
           ['Reisen', '', 'dieses Vertrags\n6 weitere und alle künftigen'],
           [rent, hint, ''],
@@ -1619,10 +1711,18 @@ test(
           app.data.plans[contractIdOf(rents()[0])] = { cat: 'Miete' }
           render()
           const after = open()
-          return [before[0] - after[0], before[1], after[1]]`,
+          // Without a category of its own, one tap settles the whole contract.
+          app.data.plans = {}
+          show(rents()[0])
+          const reach = q('.txOthers').innerText
+          press('acceptCategory')
+          await closed()
+          return [before[0] - after[0], before[1], after[1], reach, plans(), before[0] - open()[0]]`,
       )
       const income = { Einnahmen: 2, Sonstiges: 1 }
-      assert.deepEqual(shown, [6, { ...income, Einnahmen: 8 }, income])
+      const reach = 'Auch andere dieses Vertrags bestätigen\n5 weitere und alle künftigen'
+      const whole = [reach, [{ cat: 'Einnahmen' }], 6]
+      assert.deepEqual(shown, [6, { ...income, Einnahmen: 8 }, income, ...whole])
       assert.deepEqual(errors, [])
     })
 

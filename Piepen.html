@@ -4843,6 +4843,7 @@ function learnedCategory(r, s) {
     return "";
   return s.tags[merchant(r)] || s.tags[key(r)];
 }
+var generalRule = (r) => merchant(r) + "|" + Math.sign(r.amount);
 var modelThreshold = 0.85;
 function categoryInfo(r, s, contractId) {
   if (r.transfer) return { cat: special.transfer, transfer: true };
@@ -4868,6 +4869,7 @@ function categoryInfo(r, s, contractId) {
     result = classifyText(r);
     automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result });
   }
+  if (!result.match && s.tags[generalRule(r)]) return { ...result, learned: true, confirmed: true };
   if (s.mlEnabled === false || !r.ml || result.match && (!result.term || result.exact))
     return result;
   const { cat, score } = r.ml;
@@ -4880,13 +4882,18 @@ function category(r, s, contractId) {
   return categoryInfo(r, s, contractId).cat;
 }
 function learn(s, r, cat) {
+  if (cat === special.transfer) return;
   const shop = findShop(r, s);
   const tag = shop && r.amount < 0 ? "shop:" + shop.id : merchant(r);
-  if (cat && cat !== special.transfer) s.tags[tag] = cat;
-  else if (!cat) {
-    delete s.tags[tag];
+  delete s.tags[tag];
+  delete s.tags[generalRule(r)];
+  if (!cat) {
     delete s.tags[merchant(r)];
+    return;
   }
+  const found = categoryInfo({ ...r, cat: "", transfer: false, ml: void 0 }, s);
+  const general = !found.match && !found.learned && found.cat === cat;
+  s.tags[general ? generalRule(r) : tag] = cat;
 }
 var families = {
   Drogerie: [],
@@ -8410,10 +8417,11 @@ var excludedLabels = /* @__PURE__ */ new Set([
   special.salary,
   special.refunds
 ]);
+var isExample = (cat) => !!cat && !excludedLabels.has(cat);
 function trainingLabel(r, s) {
   if (r.transfer || r.noTraining) return "";
   const cat = r.cat || learnedCategory(r, s);
-  return cat && !excludedLabels.has(cat) ? cat : "";
+  return isExample(cat) ? cat : "";
 }
 function words(text) {
   return String(text || "").slice(0, 240).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/([aou])e/g, "$1").replace(/\b[a-z]*\d[a-z\d]*\b/g, " ").replace(
@@ -8586,7 +8594,7 @@ function needsDailyTraining(s, now = Date.now()) {
   return !!s?.rows.length && s.mlEnabled !== false && (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 864e5);
 }
 function needsReview(r, s, contractId) {
-  if (r.transfer || r.cat || s.mlEnabled === false) return false;
+  if (r.transfer || r.cat || s.mlEnabled === false || bankNotice(r)) return false;
   const info = categoryInfo(r, s, contractId);
   return !info.contract && !info.learned && !info.model && (!info.match || !!info.suggestion);
 }
@@ -8599,7 +8607,7 @@ function updateTraining(state, previous, imported = false) {
   const stats = state.mlStats = { ...previous?.mlStats };
   const corrections = /* @__PURE__ */ new Map();
   const count = (r, n) => {
-    if (!r.cat || r.noTraining) return;
+    if (!isExample(r.cat) || r.noTraining) return;
     const key2 = JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount], r.cat]);
     corrections.set(key2, (corrections.get(key2) || 0) + n);
   };
@@ -10027,6 +10035,7 @@ function categoryHint(r, contractId) {
   if (info.model) return "Lokales Modell · Modellwert " + Math.round(100 * info.score) + " %";
   if (info.suggestion)
     return "Modellvorschlag · " + esc(info.suggestion) + " (" + Math.round(100 * info.score) + " %)";
+  if (info.confirmed) return "Von dir bestätigt";
   if (info.learned) return "Aus deiner Korrektur gelernt";
   if (!info.match) return "Keine passende Regel gefunden";
   const term = info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? " → " + esc(info.term) : "";
@@ -10141,10 +10150,11 @@ var fold2 = (symbol, title, content) => '<details class="txMore"><summary>' + ic
 function categoryProposal(r) {
   const info = bookingInfo(r);
   const proposal = info.suggestion || info.cat;
+  const automatic = !r.cat && !r.transfer && !info.contract && app.data.mlEnabled !== false;
   return {
     proposal,
     suggested: !!info.suggestion,
-    confirm: !r.cat && !r.transfer && !info.contract && app.data.mlEnabled !== false && ![special.other, special.income, special.salary, special.refunds].includes(proposal)
+    confirm: automatic && (isExample(proposal) || needsReview(r, app.data, contractIdOf(r)))
   };
 }
 var toggle = (name, on, text) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + "></label>";
@@ -10155,14 +10165,17 @@ function categoryRow(r, { suggested, confirm: confirm2 }) {
     "<span>" + esc(followers(r)) + '<small aria-live="polite"></small></span>'
   ) + "</div></div>";
 }
-var followers = (r, reach) => "Auch für andere Buchungen " + (reach === "contract" ? "dieses Vertrags" : r.name === unnamed ? "ohne Namen" : "von " + shopTitle(r));
+function followers(r, reach, confirming) {
+  const group2 = reach === "contract" ? "dieses Vertrags" : r.name === unnamed ? "ohne Namen" : "von " + shopTitle(r);
+  return confirming ? "Auch andere " + group2 + " bestätigen" : "Auch für andere Buchungen " + group2;
+}
 function reachOf(r, cat, contractId) {
   if (cat === (r.cat || "") || [cat, r.cat].includes(special.transfer)) return "";
   const agreed = app.data.plans[contractId]?.cat;
   if (contractId && cat) return cat === agreed ? "" : "contract";
   const info = automaticInfo(r, contractId);
   if (info.byWording && info.cat === cat) return "";
-  return cat || !agreed && learnedCategory(r, app.data) ? "partner" : "";
+  return cat || info.learned ? "partner" : "";
 }
 function spread(s, r, cat, contractId) {
   const reach = reachOf(r, cat, contractId);
@@ -10179,12 +10192,15 @@ function automaticCategory(r, others, contractId) {
   const data = others ? withFollowers(r, "", contractId) : app.data;
   return category({ ...r, cat: "", transfer: false }, data, contractId);
 }
-function othersReached(r, cat, contractOf, future) {
+function othersReached(r, cat, contractOf) {
   const data = withFollowers(r, cat, contractOf.get(r));
-  const changed = (x) => x !== r && category(x, data, contractOf.get(x)) !== category(x, app.data, app.contractOf.get(x));
-  const count = app.data.rows.filter(changed).length;
-  if (!future) return count ? count + " weitere" : "";
-  return count ? count + " weitere und alle künftigen" : "Alle künftigen";
+  const state = (x, s, contracts2) => {
+    const contractId = contracts2.get(x);
+    return category(x, s, contractId) + needsReview(x, s, contractId);
+  };
+  return app.data.rows.filter(
+    (x) => x !== r && state(x, data, contractOf) !== state(x, app.data, app.contractOf)
+  ).length;
 }
 function pairRow(p) {
   const label = "<span>Gegenbuchung</span>";
@@ -10287,7 +10303,7 @@ function saveBooking(i, r, k, f) {
     delete item.ml;
     if (f.remember) spread(app.data, r, f.cat, contractId);
     if (f.cat && f.cat === app.data.plans[contractId]?.cat) item.cat = "";
-    else if (app.demo && f.remember && f.cat !== special.transfer) {
+    else if (app.demo && f.remember && (!f.cat || isExample(f.cat))) {
       app.data.mlStats ??= {};
       app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1;
     }
@@ -10305,7 +10321,10 @@ function wireBookingDialog(r, p, k, { proposal, confirm: confirm2 }) {
   const both = $("input[name=pairTransfer]");
   const { assignment, cycle } = form.elements;
   form.querySelector(":scope > .primary").hidden = true;
-  form.oninput = form.onchange = memo.onclick = (e) => offerSaving(e.target);
+  const used = ({ target }) => {
+    if (target !== others) offerSaving(target);
+  };
+  form.oninput = form.onchange = memo.onclick = used;
   const update = () => {
     const off = !transfer.checked;
     const changed = cat.value !== (r.cat || "") || off === !!r.transfer;
@@ -10323,12 +10342,14 @@ function wireBookingDialog(r, p, k, { proposal, confirm: confirm2 }) {
     $("#txSource").innerHTML = hint;
     $(".txHint").hidden = !hint;
     if (confirm2) $("[data-act=acceptCategory]").hidden = agreed;
-    const reach = reachOf(r, cat.value, contractId);
-    const lasting = reach !== "contract" || cycle?.value !== "0";
-    const reached = reach && othersReached(r, cat.value, contractOf, lasting);
-    $(".txOthers").hidden = !reached;
-    $(".txOthers span").firstChild.data = followers(r, reach);
-    $(".txOthers small").textContent = others.checked ? reached : "Nur diese Buchung";
+    const confirming = confirm2 && !agreed && !changed;
+    const choice2 = confirming ? proposal : cat.value;
+    const reach = reachOf(r, choice2, contractId);
+    const count = reach ? othersReached(r, choice2, contractOf) : 0;
+    const later = reach && (reach !== "contract" || cycle?.value !== "0");
+    $(".txOthers").hidden = !count && !(later && changed);
+    $(".txOthers span").firstChild.data = followers(r, reach, confirming && !isExample(proposal));
+    $(".txOthers small").textContent = !others.checked ? "Nur diese Buchung" : !count ? "Alle künftigen" : count + " weitere" + (later ? " und alle künftigen" : "");
     $(".txContractBox").hidden = !off;
     $(".txPair").hidden = off && !(r.transfer && p);
     if (!p) return;
