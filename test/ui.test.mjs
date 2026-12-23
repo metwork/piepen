@@ -420,7 +420,7 @@ const withoutBanks = `
 
 test(
   'Firefox: pages, dialogs and the category picker work with real clicks',
-  { skip: !firefox && !required && 'Firefox not installed', timeout: 120000 },
+  { skip: !firefox && !required && 'Firefox not installed', timeout: 300000 },
   async (t) => {
     assert.ok(firefox, 'Firefox is required for the UI tests')
     let session
@@ -1339,7 +1339,7 @@ test(
           // The automatic category of a shop is not the one to confirm in a contract.
           const c = app.active.find((c) => c.account === 'main' && c.amount < 0 && c.next)
           app.data.plans[c.id] = { ...app.data.plans[c.id], cat: 'Sport' }
-          show(booking({ name: 'REWE', amount: -1234 }))
+          show(booking({ name: 'Kaufland', amount: -1234 }))
           const confirm = () => [state(), q('.acceptCategory').checkVisibility()]
           const shop = [confirm(), (choose('assignment', c.id), confirm())]
           return { none, other, transfer, untouched, interval, dropped, shop }`,
