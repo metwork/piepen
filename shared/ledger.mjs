@@ -195,7 +195,11 @@ export function applyBank(s, accounts) {
     const prior = new Map(s.rows.filter((r) => r.account === a.id).map((r) => [r.bankId, r]))
     const { rows, ...meta } = a
     if (old) Object.assign(old, meta, { name: old.name, kind: old.kind })
-    else s.accounts.push(meta)
+    else {
+      // The name it had or was given while it was excluded.
+      s.accounts.push({ ...meta, name: s.accountNames?.[a.id] || meta.name })
+      delete s.accountNames?.[a.id]
+    }
     const current = new Map()
     for (const r of rows) {
       const prev = prior.get(r.bankId)

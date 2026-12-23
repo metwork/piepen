@@ -254,6 +254,107 @@ test('Simulated Enable Banking · consent, pages, card, refresh and revocation',
   assert.ok(revoked)
 })
 
+test('What a bank says about an account is stored, but only the end of its number', async () => {
+  let state
+  const store = { data: { accounts: [], links: [] }, save: async () => {} }
+  const holder = { name: 'Alex Beispiel', currency: 'EUR' }
+  const card = (identification) => ({ account_id: { other: { identification } } })
+  const accounts = [
+    {
+      ...holder,
+      uid: '1',
+      details: 'Haushalt',
+      product: 'Giro Plus',
+      cash_account_type: 'CACC',
+      account_id: { iban: 'DE00 1111 2222 3333 4444 55' },
+    },
+    { ...holder, uid: '2', cash_account_type: 'CARD', ...card('5500********4711') },
+    { uid: '3', currency: 'EUR', ...card('5500 1234 **** ****') },
+    { uid: '4', currency: 'EUR', account_id: null, details: null },
+  ]
+  const api = async (path, body) => {
+    if (path.startsWith('/aspsps')) return { aspsps: [{ name: 'Test', country: 'DE' }] }
+    if (path === '/sessions') return { session_id: 's', accounts }
+    state = body.state
+    return { url: 'https://auth.enablebanking.com/test' }
+  }
+  const service = banking(api, store, '')
+  const { nonce } = await service.start('Test', 'DE')
+  await service.finish(state, nonce, 'code')
+  assert.deepEqual(
+    service.snapshot().links[0].accounts.map((a) => a.about),
+    [
+      {
+        type: 'CACC',
+        label: 'Haushalt',
+        product: 'Giro Plus',
+        holder: 'Alex Beispiel',
+        iban: '4455',
+      },
+      { type: 'CARD', holder: 'Alex Beispiel', number: '4711' },
+      {},
+      {},
+    ],
+  )
+  assert.doesNotMatch(JSON.stringify(store.data.links[0].accounts), /1111|2222|3333|5500/)
+})
+
+test('Missing details of an account are asked for once, also when it is excluded', async () => {
+  const account = { id: 'a', uid: 'u/1', name: 'Test' }
+  const link = { id: 'l', name: 'Test', until: '2099-01-01', accounts: [account] }
+  const calls = []
+  let saved = 0,
+    broken = true
+  const api = async (path, body, method, visitor) => {
+    calls.push([path, method, visitor])
+    if (broken) throw Error('Enable Banking HTTP 404')
+    return { name: 'Alex Beispiel', cash_account_type: 'SVGS' }
+  }
+  const save = async () => void saved++
+  const service = banking(api, {
+    data: { links: [link], accounts: [] },
+    save,
+    isExcluded: () => true,
+  })
+  const person = { 'Psu-Ip-Address': '203.0.113.7' }
+  await assert.rejects(service.describe('a', person), /HTTP 404/)
+  assert.deepEqual([account.about, saved], [undefined, 0], 'a failure leaves nothing behind')
+  broken = false
+  const about = { type: 'SVGS', holder: 'Alex Beispiel' }
+  assert.deepEqual(await service.describe('a', person), about)
+  assert.deepEqual(await service.describe('a', person), about)
+  // Neither balance nor bookings are fetched.
+  assert.deepEqual(calls, Array(2).fill(['/accounts/u%2F1/details', 'GET', person]))
+  assert.equal(saved, 1)
+  assert.deepEqual(service.snapshot().links[0].accounts[0].about, about)
+
+  // Nothing is asked without a valid consent or while the bank wants a pause.
+  delete account.about
+  calls.length = 0
+  await assert.rejects(service.describe('b'), /not connected/)
+  link.retryAt = Date.now() + 60000
+  await assert.rejects(service.describe('a'), /HTTP 429/)
+  link.maintenance = true
+  await assert.rejects(service.describe('a'), /HTTP 503/)
+  link.until = '2000-01-01'
+  await assert.rejects(service.describe('a'), /consent expired/)
+  assert.deepEqual(calls, [])
+})
+
+test('An account that comes back has the name it was given while it was excluded', () => {
+  const s = make()
+  s.accountNames = { travel: 'Reisekarte', other: 'Anderes Konto' }
+  const bank = { name: 'Alex Beispiel · a1b2', kind: 'Girokonto', bank: true, balance: 0, rows: [] }
+  const arrive = (id, updated) => applyBank(s, [{ ...bank, id, updated }]).accounts.at(-1)
+  const travel = arrive('travel', '1')
+  assert.equal(travel.name, 'Reisekarte')
+  assert.deepEqual(s.accountNames, { other: 'Anderes Konto' })
+  // From then on it is renamed like any other account.
+  travel.name = 'Urlaub'
+  assert.equal(arrive('travel', '2').name, 'Urlaub')
+  assert.equal(arrive('unknown', '1').name, 'Alex Beispiel · a1b2')
+})
+
 test('Reconnecting does not wait for a running sync, which drops its outdated answer', async () => {
   let state,
     release,

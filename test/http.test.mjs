@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { generateKeyPairSync, randomBytes } from 'node:crypto'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -23,14 +23,36 @@ function codes(secret) {
 }
 const password = 'Ein Test-Passwort mit 1 Zahl!'
 
-// Starts the server with an empty data folder and waits until it prints the setup link.
-async function start(t, port) {
+const script = (code) => ['--import', 'data:text/javascript,' + encodeURIComponent(code)]
+// Access to Enable Banking with a new key. The requests of the server end at a function that is
+// given as text, because it runs inside the server.
+function bankAccess(dir, answer) {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const file = join(dir, 'test.pem')
+  writeFileSync(file, privateKey.export({ type: 'pkcs8', format: 'pem' }))
+  const code =
+    'const answer = ' +
+    answer +
+    '\nglobalThis.fetch = async (url, { headers }) => {' +
+    ' const { status = 200, ...body } = answer(new URL(url).pathname, headers);' +
+    ' return Response.json(body, { status }) }'
+  return { env: { EB_APP_ID: 'test', EB_KEY_FILE: file }, args: script(code) }
+}
+// Starts the server and waits until it prints the setup link. The data folder is empty unless it
+// is filled before.
+async function start(t, port, { fill, answer } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fm-http-'))
   const key = randomBytes(32).toString('hex')
   const origin = 'http://localhost:' + port
+  if (fill) {
+    const db = openStore(dir, key)
+    fill(db)
+    db.close()
+  }
+  const bank = answer && bankAccess(dir, answer)
   // Windows cannot send SIGTERM to a process, so a message raises the signal inside the server.
-  const relay = 'data:text/javascript,process.on("message",(signal)=>process.emit(signal))'
-  const server = spawn(process.execPath, ['--import', relay, 'server.mjs'], {
+  const relay = script('process.on("message",(signal)=>process.emit(signal))')
+  const server = spawn(process.execPath, [...relay, ...(bank?.args || []), 'server.mjs'], {
     env: {
       ...process.env,
       FM_ORIGIN: origin,
@@ -40,6 +62,7 @@ async function start(t, port) {
       FM_KEY: key,
       EB_APP_ID: '',
       EB_KEY_FILE: '',
+      ...bank?.env,
     },
     stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     windowsHide: true,
@@ -60,11 +83,17 @@ async function start(t, port) {
       if (/#setup=\S+/.test(output)) resolve()
     }),
   )
-  return { dir, key, origin, server, output }
+  const post = (name, body = {}, cookie = '', headers = {}) =>
+    fetch(origin + '/api/' + name, {
+      method: 'POST',
+      headers: { origin, cookie, 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    })
+  return { dir, key, origin, server, output, post }
 }
 
 test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000 }, async (t) => {
-  const { dir, key, origin, output } = await start(t, '55179')
+  const { dir, key, origin, output, post } = await start(t, '55179')
   const link = /(\S+#setup=(\S+))/.exec(output)
   assert.ok(link[1].startsWith(origin + '/#setup='), 'the server prints a setup link')
   await t.test('Bank and merchant icons ship as static files', async () => {
@@ -117,13 +146,6 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     ])
       assert.equal((await fetch(origin + path)).status, 404, path)
   })
-  async function post(name, body = {}, cookie = '') {
-    return fetch(origin + '/api/' + name, {
-      method: 'POST',
-      headers: { origin, cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-  }
   assert.equal((await post('state')).status, 401)
   assert.equal((await (await post('session')).json()).setup, true)
   assert.equal((await post('login', { password })).status, 400)
@@ -164,7 +186,7 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     assert.equal((await post('opening-refresh', { enabled: false }, one)).status, 200)
     assert.equal(await setting(), false)
     // Without bank access there is nothing to fetch or renew.
-    for (const action of ['opened', 'status', 'renew'])
+    for (const action of ['opened', 'status', 'renew', 'describeAccount'])
       assert.equal((await post(action, {}, one)).status, 503, action)
   })
   await t.test('New bookings are seen for all devices at once', async () => {
@@ -258,6 +280,81 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
   const blocked = await post('login', { password, totp: fresh() })
   assert.equal(blocked.status, 429)
   assert.match((await blocked.json()).error, /Zu viele Fehlversuche/)
+})
+
+test('An excluded account tells what it is and keeps its name', { timeout: 15000 }, async (t) => {
+  // Every request to the details counts, so a repeated one would show up in the answer.
+  const answer = `(path, headers) => {
+    if (path === '/accounts/gone/details') return { status: 404, error: 'ACCOUNT_DOES_NOT_EXIST' }
+    if (path === '/accounts/card/details') {
+      globalThis.asked = (globalThis.asked || 0) + 1
+      return {
+        name: 'Alex Beispiel', cash_account_type: 'CARD', product: 'Anfrage ' + asked,
+        details: headers['Psu-Ip-Address'],
+      }
+    }
+    if (path === '/accounts/card/balances')
+      return { balances: [{ balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: '12.50' } }] }
+    if (path === '/accounts/card/transactions') return { transactions: [] }
+    return { status: 500 }
+  }`
+  const accounts = ['card', 'gone'].map((id) => ({ id, uid: id, name: 'Alex Beispiel · ' + id }))
+  const links = [{ id: 'l', name: 'Kartenbank', until: '2099-01-01', accounts }]
+  const finance = { accounts: [], rows: [], tags: {}, cycles: {} }
+  const { output, post } = await start(t, '55181', {
+    answer,
+    fill(db) {
+      db.put('bank', { accounts: [], links })
+      db.commit({ ...finance, excludedBankIds: ['card', 'gone'] }, 0)
+    },
+  })
+  const [, token] = /#setup=(\S+)/.exec(output)
+  const { secret } = await (await post('setup-start', { token })).json()
+  const login = await post('setup-finish', { token, password, totp: codes(secret)() })
+  const cookie = login.headers.get('set-cookie').split(';')[0]
+  // A proxy tells the address of the person who asks.
+  const visit = { 'X-Forwarded-For': '203.0.113.7', 'User-Agent': 'Test' }
+  const ask = async (id) => {
+    const res = await post('describeAccount', { id }, cookie, visit)
+    return [res.status, await res.json()]
+  }
+  const state = async () => (await post('state', {}, cookie)).json()
+
+  assert.equal((await post('describeAccount', { id: 'card' })).status, 401)
+  const about = {
+    type: 'CARD',
+    label: '203.0.113.7',
+    product: 'Anfrage 1',
+    holder: 'Alex Beispiel',
+  }
+  assert.deepEqual(await ask('card'), [200, { about }])
+  assert.deepEqual(await ask('card'), [200, { about }], 'the bank is asked once')
+  const refused = { error: 'Die Bank liefert im Moment keine weiteren Angaben.' }
+  assert.deepEqual(await ask('gone'), [502, refused])
+  const unknown = { error: 'Dieses Konto ist nicht mehr verbunden.' }
+  assert.deepEqual(await ask('other'), [502, unknown])
+
+  const before = await state()
+  assert.deepEqual(before.links[0].accounts[0].about, about)
+  assert.deepEqual(before.state.accounts, [])
+  const saved = await post(
+    'save',
+    {
+      version: before.version,
+      state: { ...before.state, excludedBankIds: ['gone'], accountNames: { card: 'Reisekarte' } },
+    },
+    cookie,
+  )
+  assert.equal(saved.status, 200)
+  await post('sync', {}, cookie)
+  while ((await (await post('status', {}, cookie)).json()).progress) await delay(20)
+  const after = (await state()).state
+  assert.deepEqual(
+    after.accounts.map((a) => [a.id, a.name, a.balance]),
+    [['card', 'Reisekarte', 1250]],
+  )
+  assert.deepEqual(after.accountNames, {})
+  assert.deepEqual(after.excludedBankIds, ['gone'])
 })
 
 test('A stop answers running requests and closes the database', { timeout: 15000 }, async (t) => {

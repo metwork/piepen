@@ -33,7 +33,20 @@ export { byKind, kindKey }
 import { categoryField, setAutomatic } from './category-picker.mjs'
 import { labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
 import { periods } from './contracts.mjs'
-import { $, btn, date, dialog, esc, fmt, icon, modal, pick, signed } from './dom.mjs'
+import {
+  $,
+  btn,
+  date,
+  dialog,
+  esc,
+  fact,
+  fmt,
+  icon,
+  modal,
+  offerSaving,
+  pick,
+  signed,
+} from './dom.mjs'
 import { plural } from './figures.mjs'
 import { account, app, contractIdOf, holdKey } from './state.mjs'
 import { render } from './render.mjs'
@@ -227,9 +240,6 @@ function categoryHint(r, contractId) {
 
 export const longDate = (d) => date(d, { day: 'numeric', month: 'short', year: 'numeric' })
 export const signedAmount = (r) => (app.hidden ? fmt(0) : signed(r.amount))
-// One line of the booking dialog: what it is on the left, the value on the right.
-const fact = (label, value) =>
-  '<div class="txRow"><dt>' + label + '</dt><dd>' + value + '</dd></div>'
 
 // Dates that say more than the one in the header.
 function otherDates(r) {
@@ -437,14 +447,6 @@ const fold = (symbol, title, content) =>
   '</summary>' +
   content +
   '</details>'
-// Saving is offered with the first change. The button takes the lower edge of the window, so the
-// line in use moves above it.
-export function offerSaving(used) {
-  const button = dialog.querySelector('form > .primary')
-  if (!button.hidden) return
-  button.hidden = false
-  used?.closest('.txRow, .txToggle, .contractPayment')?.scrollIntoView({ block: 'nearest' })
-}
 // The category to show and whether to offer confirming the automatic choice.
 function categoryProposal(r) {
   const info = bookingInfo(r)

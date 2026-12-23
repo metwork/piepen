@@ -122,14 +122,22 @@ const bankActions = new Set([
   'opened',
   'status',
   'excludeBank',
+  'describeAccount',
 ])
 const validRange = (range) => typeof range === 'string' && Object.hasOwn(historyRanges, range)
-const backfillErrors = {
+const bankErrors = {
   busy: 'Ein Bankabruf läuft bereits. Bitte später erneut versuchen.',
   'not connected': 'Dieses Konto ist nicht mehr verbunden.',
   'consent expired': 'Die Freigabe ist abgelaufen. Erneuere sie unter „Konten“.',
   'Enable Banking HTTP 503': 'Der Bankdienst ist vorübergehend nicht verfügbar.',
   'Enable Banking HTTP 429': 'Das Abruflimit ist erreicht. Bitte später erneut versuchen.',
+}
+// Tells known reasons. The log only gets those and the status of an answer, never other text.
+function bankFailure(e, title, other) {
+  const known = Object.hasOwn(bankErrors, e.message)
+  const safe = known || /^Enable Banking HTTP \d{3}$/.test(e.message)
+  logError(title, Error(safe ? e.message : 'Bank download failed'), 'warn')
+  return failure(known ? bankErrors[e.message] : other, 502)
 }
 // The bank sends the person back to /callback. The cookie shows that it is the same browser.
 function toBank(res, { url, nonce }) {
@@ -218,16 +226,21 @@ const handlers = {
     try {
       return await bank.backfill(args.id, args.range, visitor(req))
     } catch (e) {
-      logError(
+      return bankFailure(
+        e,
         'Backfill failed',
-        Error(Object.hasOwn(backfillErrors, e.message) ? e.message : 'Bank download failed'),
-        'warn',
+        'Nachladen fehlgeschlagen. Prüfe die Bankfreigabe oder wähle einen kürzeren Zeitraum.',
       )
-      return failure(
-        Object.hasOwn(backfillErrors, e.message)
-          ? backfillErrors[e.message]
-          : 'Nachladen fehlgeschlagen. Prüfe die Bankfreigabe oder wähle einen kürzeren Zeitraum.',
-        502,
+    }
+  },
+  async describeAccount(args, req) {
+    try {
+      return { about: await bank.describe(args.id, visitor(req)) }
+    } catch (e) {
+      return bankFailure(
+        e,
+        'Account details failed',
+        'Die Bank liefert im Moment keine weiteren Angaben.',
       )
     }
   },

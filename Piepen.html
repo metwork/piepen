@@ -1759,7 +1759,7 @@ form:has(.txSummary) {
   gap: 14px;
 }
 /* Room for the longest label. */
-form:has(.txPair:not([hidden]), .contractHead) {
+form:has(.txPair:not([hidden]), .nameHead) {
   --label: 98px;
 }
 .txSummary {
@@ -1768,7 +1768,7 @@ form:has(.txPair:not([hidden]), .contractHead) {
   align-items: center;
   gap: 12px;
 }
-.txSummary .logo {
+.txSummary :is(.logo, .badge) {
   width: 46px;
   height: 46px;
   border-radius: 15px;
@@ -2462,8 +2462,8 @@ form:has(.txSummary) > .primary[hidden] {
   color: var(--mark-low);
 }
 
-/* The window of a contract. Its name turns into a field in the same place. */
-.contractHead strong button {
+/* A window whose name can be changed. The name turns into a field in the same place. */
+.nameHead strong button {
   display: block;
   max-width: 100%;
   height: auto;
@@ -2477,11 +2477,11 @@ form:has(.txSummary) > .primary[hidden] {
   white-space: normal;
 }
 /* The pencil stays with the last word of a long name. */
-.contractHead strong span {
+.nameHead strong span {
   position: relative;
   padding-right: 24px;
 }
-.contractHead strong svg {
+.nameHead strong svg {
   position: absolute;
   right: 0;
   bottom: 3px;
@@ -2489,16 +2489,16 @@ form:has(.txSummary) > .primary[hidden] {
   height: 15px;
   color: var(--dim);
 }
-.contractHead > input {
+.nameHead > input {
   grid-area: 1 / 2 / auto / -1;
   height: 40px;
   font-size: 16px;
   font-weight: 600;
 }
-.contractHead:has(> input:not([hidden])) > .logo {
+.nameHead:has(> input:not([hidden])) > :is(.logo, .badge) {
   grid-row: 1 / 3;
 }
-.contractHead [hidden] {
+.nameHead [hidden] {
   display: none;
 }
 .contractAsk {
@@ -2688,16 +2688,18 @@ form:has(.txSummary) > .primary[hidden] {
 .contractAdd p {
   margin: 10px 0;
 }
-.contractRemove {
+.txAction {
   padding: 12px 0 13px;
 }
-.contractRemove .link {
+.txAction .link {
   height: auto;
   min-height: 0;
-  color: var(--negative);
   font-size: 15px;
 }
-.contractRemove small {
+.txAction .danger {
+  color: var(--negative);
+}
+.txAction small {
   display: block;
   margin-top: 3px;
   font-size: 13px;
@@ -4088,7 +4090,7 @@ label .catPick > button {
 .bankDiagnostics summary::-webkit-details-marker {
   display: none;
 }
-.bankSchedule > summary > :is(.logo, .badge) {
+:is(.bankSchedule > summary, .excludedAccount) > :is(.logo, .badge) {
   flex: none;
   width: 36px;
   height: 36px;
@@ -4132,6 +4134,27 @@ label .catPick > button {
 }
 .bankName .warn {
   color: var(--rise);
+}
+/* Looks like a connection, but opens a window. */
+.excludedAccount {
+  height: auto;
+  padding: 12px 0;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 15px;
+  white-space: normal;
+}
+.excludedAccount .bankName small {
+  font-size: 14px;
+}
+.excludedAccount > svg {
+  height: 42px;
+  color: var(--accent);
+}
+.accountNote {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
 }
 .bankSchedule > div {
   padding-bottom: 14px;
@@ -4555,8 +4578,8 @@ var businessTypes = {
 };
 var typeIndex = /* @__PURE__ */ new Map();
 var similarTypes = /* @__PURE__ */ new Map();
-for (const [cat, types] of Object.entries(businessTypes)) {
-  for (const term of types.split(" ")) {
+for (const [cat, types2] of Object.entries(businessTypes)) {
+  for (const term of types2.split(" ")) {
     const word = foldWord(term), entry = { word, term, cat };
     typeIndex.set(word, entry);
     if (word.length < 7) continue;
@@ -6942,6 +6965,31 @@ function modal(title, html, submit, label = "Speichern") {
   };
 }
 var field = (label, name, value = "", extra = "required") => "<label>" + label + '<input name="' + name + '" value="' + esc(value) + '" ' + extra + "></label>";
+var fact = (label, value) => '<div class="txRow"><dt>' + label + "</dt><dd>" + value + "</dd></div>";
+var boxAction = (button, effect) => '<div class="txBox"><div class="txAction">' + button + "<small>" + effect + "</small></div></div>";
+var nameHeader = ({ badge: badge2, name, note, end = "", label, value, automatic }) => '<div class="txSummary nameHead">' + badge2 + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + note + "</small></div>" + end + '<input name="title" aria-label="' + label + '" autocomplete="off" maxlength="200" value="' + esc(value) + '" placeholder="' + esc(automatic) + '" hidden></div>';
+function offerRenaming(form) {
+  const button = form.querySelector("[data-act=rename]");
+  const { title } = form.elements;
+  const show = () => {
+    button.hidden = true;
+    title.hidden = false;
+  };
+  button.onclick = () => {
+    show();
+    title.value = button.textContent;
+    title.focus();
+    title.select();
+    offerSaving(title);
+  };
+  return show;
+}
+function offerSaving(used) {
+  const button = dialog.querySelector("form > .primary");
+  if (!button.hidden) return;
+  button.hidden = false;
+  used?.closest(".txRow, .txToggle, .contractPayment")?.scrollIntoView({ block: "nearest" });
+}
 var options = (list) => Object.fromEntries(list.map((a) => [a.id, a.name]));
 function backToSettings() {
   return btn("settings", icon("back") + "Einstellungen", "link settingsBack");
@@ -8599,7 +8647,15 @@ var amountField = (value, extra = "") => typed("planned", value, 'inputmode="dec
 var badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand);
 function contractHeader(c, title, automatic) {
   const name = shopTitle(c);
-  return '<div class="txSummary contractHead">' + badge(c, name) + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + dueText(c) + '</small></div><b class="' + (c.amount > 0 ? "green" : "") + '">' + signedAmount(c) + '</b><input name="title" aria-label="Name des Vertrags" autocomplete="off" maxlength="200" value="' + esc(title) + '" placeholder="' + esc(automatic) + '" hidden></div>';
+  return nameHeader({
+    badge: badge(c, name),
+    name,
+    note: dueText(c),
+    end: '<b class="' + (c.amount > 0 ? "green" : "") + '">' + signedAmount(c) + "</b>",
+    label: "Name des Vertrags",
+    value: title,
+    automatic
+  });
 }
 function contractQuestion(c) {
   const reasons = [recognitionInfo(c).reason, c.recognition && c.recognition + "."].filter(Boolean);
@@ -8639,7 +8695,10 @@ var chosenParties = (c, value) => choice("Konto", pick("account", options(app.da
 ) + // The bookings of a contract tell its direction.
 (c.rows.length ? '<input type="hidden" name="direction" value="' + value.direction + '">' : choice("Richtung", pick("direction", directions, value.direction)));
 var bookingBox = (open) => '<details class="contractBookings"' + (open ? " open" : "") + '><summary class="txRow"><span>Buchungen</span><span class="contractCount"></span>' + icon("down") + '</summary><div class="contractList"></div><div class="contractLinks">' + btn("addBooking", icon("plus") + "Buchung hinzufügen", "link") + btn("olderBookings", "", "link") + '</div><div class="contractAdd" hidden><input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen"><div class="contractList"></div></div></details>';
-var removal = (label) => '<div class="txBox"><div class="contractRemove">' + btn("removePlan", label, "link") + "<small>Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten.</small></div></div>";
+var removal = (label) => boxAction(
+  btn("removePlan", label, "link danger"),
+  "Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten."
+);
 var savedChoices = (c, plan) => ({
   title: shopTitle(c),
   planCat: plan.cat || "",
@@ -8862,11 +8921,11 @@ function planForm(c, draft = {}) {
     const { title: own, source: partner } = s.plans[id];
     const name = own || shopTitle(next);
     find("rename").querySelector("span").lastChild.data = name;
-    form.querySelector(".contractHead > .logo").outerHTML = badge(next, name);
-    form.querySelector(".contractHead small").textContent = dueText(next);
+    form.querySelector(".nameHead > .logo").outerHTML = badge(next, name);
+    form.querySelector(".nameHead small").textContent = dueText(next);
     setAutomatic("planCat", category(next.rows[0] || partner, s));
     if (dom?.value === "0") dom.options[0].text = automaticDay(next.dom);
-    const amount = form.querySelector(".contractHead > b");
+    const amount = form.querySelector(".nameHead > b");
     amount.textContent = signedAmount(next);
     amount.className = next.amount > 0 ? "green" : "";
   }
@@ -8908,17 +8967,7 @@ function planForm(c, draft = {}) {
     find("addEnd").focus({ preventScroll: true });
     update(find("addEnd"));
   };
-  const rename = () => {
-    find("rename").hidden = true;
-    title.hidden = false;
-  };
-  find("rename").onclick = () => {
-    rename();
-    title.value = find("rename").textContent;
-    title.focus();
-    title.select();
-    offerSaving(title);
-  };
+  const showName = offerRenaming(form);
   if (!c.manual) {
     find("rejectPlan").onclick = () => rejectContract(c);
     find("confirmPlan").onclick = () => form.requestSubmit();
@@ -8941,7 +8990,7 @@ function planForm(c, draft = {}) {
     });
   }
   showEnd(!!value.end);
-  if (value.title !== saved2.title) rename();
+  if (value.title !== saved2.title) showName();
   form.querySelector(":scope > .primary").hidden = true;
   const { removed, added } = bookings.draft();
   if (Object.keys(changes()).length || removed.length || added.length) update();
@@ -9795,7 +9844,6 @@ function categoryHint(r, contractId) {
 }
 var longDate = (d) => date(d, { day: "numeric", month: "short", year: "numeric" });
 var signedAmount = (r) => app.hidden ? fmt(0) : signed(r.amount);
-var fact = (label, value) => '<div class="txRow"><dt>' + label + "</dt><dd>" + value + "</dd></div>";
 function otherDates(r) {
   if (r.pending)
     return fact(
@@ -9900,12 +9948,6 @@ function bankData(r) {
   return '<dl class="txBox txRaw">' + (note ? "<dt>Verwendungszweck im Original</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl>";
 }
 var fold2 = (symbol, title, content) => '<details class="txMore"><summary>' + icon(symbol) + title + icon("down") + "</summary>" + content + "</details>";
-function offerSaving(used) {
-  const button = dialog.querySelector("form > .primary");
-  if (!button.hidden) return;
-  button.hidden = false;
-  used?.closest(".txRow, .txToggle, .contractPayment")?.scrollIntoView({ block: "nearest" });
-}
 function categoryProposal(r) {
   const info = bookingInfo(r);
   const proposal = info.suggestion || info.cat;
@@ -11168,6 +11210,7 @@ function enumerate(names) {
   return parts.length > 1 ? parts.slice(0, -1).join(", ") + " und " + parts.at(-1) : parts.join("");
 }
 var isExcluded = (a) => !!app.data.excludedBankIds?.includes(a.id);
+var accountName = (a) => account(a.id)?.name || app.data.accountNames?.[a.id] || a.name;
 var isHeld = (link) => !!link.pausedUntil && !(link.background && app.attended);
 function completeAt({ id }) {
   const a = account(id);
@@ -11331,6 +11374,100 @@ function showProgress() {
   if ($("[data-act=sync]")) $("[data-act=sync]").innerHTML = icon("sync") + syncLabel();
 }
 
+// web/ui/excluded-accounts.mjs
+var types = {
+  CACC: "Girokonto",
+  CARD: "Kartenkonto",
+  CASH: "Zahlungskonto",
+  LOAN: "Kreditkonto",
+  OTHR: "Sonstiges Konto",
+  SVGS: "Sparkonto"
+};
+var linkedAccounts = () => app.links.flatMap((link) => link.accounts.map((a) => ({ link, a })));
+function excludedAccounts() {
+  const list = linkedAccounts().filter(({ a }) => isExcluded(a));
+  if (!list.length) return "";
+  return '<details class="inactiveBanks"' + foldState("excluded") + "><summary>Vom Abruf ausgeschlossen (" + list.length + ")" + icon("down") + "</summary>" + list.map(
+    ({ link, a }) => btn(
+      "excluded-" + esc(a.id),
+      bankBadge(link) + '<span class="bankName"><b>' + esc(accountName(a)) + "</b><small>" + [esc(link.name), types[a.about?.type]].filter(Boolean).join(" · ") + "</small></span>" + icon("right"),
+      "row excludedAccount"
+    )
+  ).join("") + "</details>";
+}
+function keepName(id, name) {
+  const bankName = linkedAccounts().find(({ a }) => a.id === id)?.a.name;
+  const names = app.data.accountNames ??= {};
+  const own = name.trim();
+  if (own && own !== bankName) names[id] = own;
+  else delete names[id];
+}
+function consentText({ until, expired, consent }) {
+  const day2 = date(until.slice(0, 10), { dateStyle: "medium" });
+  if (expired) return "Abgelaufen am " + day2;
+  return consent === "ended" ? "Beendet" : "Bis " + day2;
+}
+function lastFetch([event]) {
+  const failed = event.status || event.code;
+  return clock(event.at) + (failed ? "<small>" + esc(event.message) + "</small>" : "");
+}
+function facts(link, a) {
+  const { about, diagnostics } = a;
+  const { type, label, product, iban, number, holder } = about || {};
+  const end = (digits) => "Endet auf " + esc(digits);
+  const numberFact = iban ? fact("IBAN", end(iban)) : number ? fact(type === "CARD" ? "Kartennummer" : "Kontonummer", end(number)) : fact("IBAN", "Nennt die Bank nicht");
+  return fact("Bank", esc(link.name)) + (types[type] ? fact("Kontoart", types[type]) : "") + (label ? fact("Bezeichnung", esc(label)) : "") + (product && product !== label ? fact("Produkt", esc(product)) : "") + (about ? numberFact : "") + (holder ? fact("Inhaber", esc(holder)) : "") + fact("Freigabe", consentText(link)) + (diagnostics?.length ? fact("Letzter Abruf", lastFetch(diagnostics)) : "");
+}
+async function askBank(form, link, a) {
+  const note = form.querySelector(".accountNote");
+  note.textContent = "Weitere Angaben werden bei der Bank abgefragt …";
+  note.hidden = false;
+  try {
+    a.about = (await api("describeAccount", { id: a.id })).about;
+    form.querySelector(".txFacts").innerHTML = facts(link, a);
+    note.hidden = true;
+    if (dialog.open && form.isConnected) render();
+  } catch (e) {
+    note.textContent = e.message;
+  }
+}
+async function reactivate(id) {
+  app.data.excludedBankIds = app.data.excludedBankIds.filter((item) => item !== id);
+  await save("Konto aktiviert. Beim nächsten Bankabruf wird es erneut geladen.");
+  await loadBank();
+}
+function excludedDialog(id) {
+  const { link, a } = linkedAccounts().find((x) => x.a.id === id) || {};
+  if (!a) return;
+  const name = accountName(a);
+  modal(
+    "Kontodetails",
+    nameHeader({
+      badge: bankBadge(link),
+      name,
+      note: "Vom Abruf ausgeschlossen",
+      label: "Name des Kontos",
+      value: name,
+      automatic: a.name
+    }) + '<dl class="txBox txFacts">' + facts(link, a) + '</dl><p class="accountNote" aria-live="polite" hidden></p>' + boxAction(
+      btn("reactivate", "Konto wieder aktivieren", "link"),
+      "Piepen ruft dann wieder Saldo und Buchungen ab und rechnet das Konto mit."
+    ),
+    (f) => {
+      keepName(id, f.title);
+      return save("Name gespeichert");
+    }
+  );
+  const form = dialog.querySelector("form");
+  form.querySelector(":scope > .primary").hidden = true;
+  offerRenaming(form);
+  form.querySelector("[data-act=reactivate]").onclick = () => {
+    keepName(id, form.elements.title.value);
+    reactivate(id).catch((e) => notice(e.message));
+  };
+  if (!a.about) askBank(form, link, a);
+}
+
 // web/ui/banks.mjs
 function syncAction() {
   if (!app.bankReady) return "";
@@ -11396,7 +11533,7 @@ function bankDetails(link, renewable) {
   const accounts = link.accounts.filter((a) => !isExcluded(a));
   const status = (a) => {
     const imported = account(a.id);
-    return '<div class="bankAccountStatus"><b>' + esc(imported?.name || a.name) + "</b><small>" + dataStand(imported, time) + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + (a.retryStages?.length ? " · " + a.retryStages.map((stage) => stages[stage]).join(" und ") : "") + "</small>" : "") + (!imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>";
+    return '<div class="bankAccountStatus"><b>' + esc(accountName(a)) + "</b><small>" + dataStand(imported, time) + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + (a.retryStages?.length ? " · " + a.retryStages.map((stage) => stages[stage]).join(" und ") : "") + "</small>" : "") + (!imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>";
   };
   return accounts.map(status).join("") + "<small>" + (accounts.length && link.nextSync ? "Nächster Abruf · " + time(link.nextSync) + "<br>" : "") + "Freigabe bis " + date(link.until.slice(0, 10), { dateStyle: "medium" }) + (link.skipped ? " · " + plural(link.skipped, "Konto", "Konten") + " übersprungen" : "") + "</small>" + bankDiagnostics(accounts, time) + '<div class="bankActions">' + (renewable ? btn("renew-" + link.id, "Freigabe erneuern", "link") : "") + btn("disconnect-" + link.id, "Verbindung trennen", "danger") + "</div>";
 }
@@ -11406,17 +11543,6 @@ function bankRow({ link, text, tone, symbol, renew }) {
 function retryAction() {
   if (!app.links.some((l) => l.failedCount && !l.expired && !isHeld(l))) return "";
   return '<button type="button" class="retryBank" data-act="retryFailed"' + (app.progress ? " disabled" : "") + ">" + icon("sync") + "Fehlgeschlagene erneut abrufen</button>";
-}
-function excludedAccounts() {
-  const excluded = app.links.flatMap((l) => l.accounts || []).filter(isExcluded);
-  if (!excluded.length) return "";
-  return '<details class="inactiveBanks"><summary>Vom Abruf ausgeschlossen (' + excluded.length + ")" + icon("down") + "</summary>" + excluded.map(
-    (a) => btn(
-      "restoreAccount-" + a.id,
-      "<span>" + esc(a.name) + "</span><b>Aktivieren</b>",
-      "row acct"
-    )
-  ).join("") + "</details>";
 }
 function bankSection() {
   const states = app.links.map(bankState);
@@ -11432,9 +11558,7 @@ function bankSection() {
 }
 function bankSettings() {
   const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !isExcluded(a));
-  const names = Object.fromEntries(
-    linked.map((a) => [a.id, !app.demo && account(a.id)?.name || a.name])
-  );
+  const names = Object.fromEntries(linked.map((a) => [a.id, app.demo ? a.name : accountName(a)]));
   const select = pick("historyRange", historyRanges, app.historyRange);
   const info = "Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.";
   const reload = linked.length ? "<label>Konto zum Nachladen" + pick("historyAccount", names, linked[0].id) + "</label><label>Zeitraum zum Nachladen" + pick("backfillRange", { max: "So weit wie möglich", ...historyRanges }, "max") + '</label><p id="oldest"></p><p id="reach"></p><p>Einmaliger Abruf für dieses Konto. Bei „So weit wie möglich“ sucht Enable Banking den längsten Zeitraum, den die Bank anbietet. Der gespeicherte Standard bleibt unverändert.</p>' + btn("backfill", "Historische Buchungen nachladen") + '<p id="historyResult" aria-live="polite"></p>' : "<p>" + (app.bankReady ? "Verbinde zuerst eine Bank unter Konten." : "Für das Nachladen muss Enable Banking auf dem Server eingerichtet sein.") + "</p>";
@@ -12103,7 +12227,11 @@ function removeAccountDialog(id) {
     "Konto entfernen?",
     "<p>Damit werden alle Buchungen des Kontos entfernt." + (app.managed ? " Das betrifft alle synchronisierten Geräte." : "") + (account(id).bank ? " Das Konto bleibt vom Bankabruf ausgeschlossen, bis du es wieder aktivierst." : "") + "</p>",
     () => {
-      if (account(id).bank) (app.data.excludedBankIds ??= []).push(id);
+      if (account(id).bank) {
+        ;
+        (app.data.excludedBankIds ??= []).push(id);
+        keepName(id, account(id).name);
+      }
       for (const [k, p] of Object.entries(app.data.plans))
         if (p.source?.account === id) {
           delete app.data.plans[k];
@@ -12116,11 +12244,6 @@ function removeAccountDialog(id) {
     },
     "Entfernen"
   );
-}
-async function restoreAccount(id) {
-  app.data.excludedBankIds = app.data.excludedBankIds.filter((item) => item !== id);
-  await save("Konto aktiviert. Beim nächsten Bankabruf wird es erneut geladen.");
-  await loadBank();
 }
 function resetDialog() {
   modal(
@@ -12269,7 +12392,7 @@ var actionsWithArgument = {
     if (app.data.excludedBankIds?.includes(id))
       notice("Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.");
   },
-  restoreAccount,
+  excluded: excludedDialog,
   edit: (index2) => edit(+index2)
 };
 async function runAction(button) {

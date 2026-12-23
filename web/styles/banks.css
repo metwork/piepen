@@ -166,7 +166,7 @@
 .bankDiagnostics summary::-webkit-details-marker {
   display: none;
 }
-.bankSchedule > summary > :is(.logo, .badge) {
+:is(.bankSchedule > summary, .excludedAccount) > :is(.logo, .badge) {
   flex: none;
   width: 36px;
   height: 36px;
@@ -210,6 +210,27 @@
 }
 .bankName .warn {
   color: var(--rise);
+}
+/* Looks like a connection, but opens a window. */
+.excludedAccount {
+  height: auto;
+  padding: 12px 0;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 15px;
+  white-space: normal;
+}
+.excludedAccount .bankName small {
+  font-size: 14px;
+}
+.excludedAccount > svg {
+  height: 42px;
+  color: var(--accent);
+}
+.accountNote {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
 }
 .bankSchedule > div {
   padding-bottom: 14px;

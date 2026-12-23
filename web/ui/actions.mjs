@@ -6,6 +6,7 @@ import { labelForm, manage, manageShops, shopForm } from './categories.mjs'
 import { newContract, planForm } from './contract-dialog.mjs'
 import { compareDialog, missedDialog, rejectMissing, rejectSuggestion } from './contracts.mjs'
 import { $, dialog, modal, notice } from './dom.mjs'
+import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
 import { budgetForm, categoryDialog, openList, reserveForm, showYear } from './insights.mjs'
 import { toggleAmounts } from './preferences.mjs'
@@ -118,7 +119,10 @@ function removeAccountDialog(id) {
         : '') +
       '</p>',
     () => {
-      if (account(id).bank) (app.data.excludedBankIds ??= []).push(id)
+      if (account(id).bank) {
+        ;(app.data.excludedBankIds ??= []).push(id)
+        keepName(id, account(id).name)
+      }
       for (const [k, p] of Object.entries(app.data.plans))
         if (p.source?.account === id) {
           delete app.data.plans[k]
@@ -131,11 +135,6 @@ function removeAccountDialog(id) {
     },
     'Entfernen',
   )
-}
-async function restoreAccount(id) {
-  app.data.excludedBankIds = app.data.excludedBankIds.filter((item) => item !== id)
-  await save('Konto aktiviert. Beim nächsten Bankabruf wird es erneut geladen.')
-  await loadBank()
 }
 function resetDialog() {
   modal(
@@ -289,7 +288,7 @@ const actionsWithArgument = {
     if (app.data.excludedBankIds?.includes(id))
       notice('Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.')
   },
-  restoreAccount,
+  excluded: excludedDialog,
   edit: (index) => edit(+index),
 }
 

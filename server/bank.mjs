@@ -27,6 +27,20 @@ const compactIban = (v) => v.replaceAll(' ', '').toUpperCase()
 const ibanHash = (v) => (v ? digest(compactIban(v)) : undefined)
 // Some banks mask the number of the other side. Only a complete one is worth keeping.
 const readableIban = (v) => v && /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/.exec(compactIban(v))?.[0]
+// The end of a number is enough to recognize it. Some banks mask the rest of it.
+const ending = (v) => v && /[A-Z\d]{4}$/.exec(compactIban(v))?.[0]
+// What a bank says about an account itself. Hardly any bank fills in everything.
+const about = (a) => {
+  const known = {
+    type: a.cash_account_type,
+    label: a.details,
+    product: a.product,
+    holder: a.name,
+    iban: ending(a.account_id?.iban),
+    number: ending(a.account_id?.other?.identification),
+  }
+  return Object.fromEntries(Object.entries(known).filter(([, v]) => v))
+}
 export function client(appId, key, transport = fetch) {
   return async (path, body, method = body ? 'POST' : 'GET', visitor = null) => {
     const iat = Math.floor(Date.now() / 1000)
@@ -428,6 +442,12 @@ export function banking(api, store, redirect, getRange = () => '1y') {
     const { pausedUntil } = timing(link)
     return visitor && link.background ? null : pausedUntil
   }
+  // A bank is only asked while its consent is valid and no limit holds it back.
+  function checkAccess(link, visitor) {
+    if (!(Date.parse(link.until) > Date.now())) throw Error('consent expired')
+    if (paused(link, visitor))
+      throw Error(link.maintenance ? 'Enable Banking HTTP 503' : 'Enable Banking HTTP 429')
+  }
   function pause(link, error, ids, visitor) {
     const maintenance = error.message === 'Enable Banking HTTP 503'
     // A visit during a pause cannot prolong it, unless the bank names a new time.
@@ -819,13 +839,11 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         if (!validBackfill(range)) throw Error('Invalid range')
         const link = data.links.find((l) => l.accounts.some((a) => a.id === id))
         if (!link) throw Error('not connected')
-        if (!(Date.parse(link.until) > Date.now())) throw Error('consent expired')
         const a = link.accounts.find((a) => a.id === id)
         if (!enabled(a)) throw Error('not connected')
+        checkAccess(link, visitor)
         const old = cached(a)
         const baseline = previous(a)
-        if (paused(link, visitor))
-          throw Error(link.maintenance ? 'Enable Banking HTTP 503' : 'Enable Banking HTTP 429')
         const job = { a, mode: 'history', session: requests(link, visitor) }
         let fresh
         try {
@@ -847,6 +865,20 @@ export function banking(api, store, redirect, getRange = () => '1y') {
         const earliest = fresh.rows.reduce((d, r) => (!d || r.date < d ? r.date : d), null)
         return { added: fresh.rows.length - baseline.rows.length, earliest, history: fresh.history }
       }, true),
+    // What the bank says about an account. Older connections did not store it, so the bank is asked
+    // once. Neither balance nor bookings are fetched, so this is fine for an excluded account.
+    async describe(id, visitor = null) {
+      const link = data.links.find((l) => l.accounts.some((a) => a.id === id))
+      if (!link) throw Error('not connected')
+      const a = link.accounts.find((a) => a.id === id)
+      if (!a.about) {
+        checkAccess(link, visitor)
+        const path = '/accounts/' + encodeURIComponent(a.uid) + '/details'
+        a.about = about(await requests(link, visitor).get(path))
+        await store.save()
+      }
+      return a.about
+    },
     status,
     snapshot: () => ({
       ...status(),
@@ -867,6 +899,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
           accounts: accounts.map((a) => ({
             id: a.id,
             name: a.name,
+            about: a.about,
             failed: failures.includes(a),
             failure: failures.includes(a) && a.failure ? explain(a.failure) : undefined,
             diagnostics: (a.events || []).map(explain),
@@ -928,6 +961,7 @@ export function banking(api, store, redirect, getRange = () => '1y') {
               ' · ' +
               (a.account_id?.iban?.slice(-4) || id.slice(0, 4)),
             kind,
+            about: about(a),
           }
         })
       for (const link of data.links)

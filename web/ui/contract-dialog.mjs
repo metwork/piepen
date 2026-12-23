@@ -21,6 +21,7 @@ import { labelText, shopBadge, shopTitle } from './categories.mjs'
 import { categoryField, setAutomatic } from './category-picker.mjs'
 import { periods } from './contracts.mjs'
 import {
+  boxAction,
   btn,
   date,
   dialog,
@@ -30,14 +31,17 @@ import {
   icon,
   modal,
   money,
+  nameHeader,
   notice,
+  offerRenaming,
+  offerSaving,
   options,
   pick,
   quick,
 } from './dom.mjs'
 import { account, app, bookingsOf } from './state.mjs'
 import { save } from './sync.mjs'
-import { edit, letters, longDate, offerSaving, signedAmount } from './transactions.mjs'
+import { edit, letters, longDate, signedAmount } from './transactions.mjs'
 
 // What is special about the next date, if anything, and what the last day of a contract means.
 export const dueState = (c) =>
@@ -163,28 +167,17 @@ const amountField = (value, extra = '') =>
   typed('planned', value, 'inputmode="decimal" ' + (app.hidden ? 'class="veiled" ' : '') + extra)
 
 const badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand)
-// Tapping the name turns it into a field. Empty it stands for the automatic name. The pencil comes
-// first and is placed at the end by the styles, otherwise Chrome may break the line before it.
 function contractHeader(c, title, automatic) {
   const name = shopTitle(c)
-  return (
-    '<div class="txSummary contractHead">' +
-    badge(c, name) +
-    '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' +
-    icon('pencil') +
-    esc(name) +
-    '</span></button></strong><small aria-live="polite">' +
-    dueText(c) +
-    '</small></div><b class="' +
-    (c.amount > 0 ? 'green' : '') +
-    '">' +
-    signedAmount(c) +
-    '</b><input name="title" aria-label="Name des Vertrags" autocomplete="off" maxlength="200" value="' +
-    esc(title) +
-    '" placeholder="' +
-    esc(automatic) +
-    '" hidden></div>'
-  )
+  return nameHeader({
+    badge: badge(c, name),
+    name,
+    note: dueText(c),
+    end: '<b class="' + (c.amount > 0 ? 'green' : '') + '">' + signedAmount(c) + '</b>',
+    label: 'Name des Vertrags',
+    value: title,
+    automatic,
+  })
 }
 function contractQuestion(c) {
   const reasons = [recognitionInfo(c).reason, c.recognition && c.recognition + '.'].filter(Boolean)
@@ -273,9 +266,10 @@ const bookingBox = (open) =>
   '<div class="contractList"></div></div></details>'
 
 const removal = (label) =>
-  '<div class="txBox"><div class="contractRemove">' +
-  btn('removePlan', label, 'link') +
-  '<small>Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten.</small></div></div>'
+  boxAction(
+    btn('removePlan', label, 'link danger'),
+    'Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten.',
+  )
 
 // The fields of the window with what is saved, in the form they have there.
 const savedChoices = (c, plan) => ({
@@ -578,11 +572,11 @@ export function planForm(c, draft = {}) {
     const { title: own, source: partner } = s.plans[id]
     const name = own || shopTitle(next)
     find('rename').querySelector('span').lastChild.data = name
-    form.querySelector('.contractHead > .logo').outerHTML = badge(next, name)
-    form.querySelector('.contractHead small').textContent = dueText(next)
+    form.querySelector('.nameHead > .logo').outerHTML = badge(next, name)
+    form.querySelector('.nameHead small').textContent = dueText(next)
     setAutomatic('planCat', category(next.rows[0] || partner, s))
     if (dom?.value === '0') dom.options[0].text = automaticDay(next.dom)
-    const amount = form.querySelector('.contractHead > b')
+    const amount = form.querySelector('.nameHead > b')
     amount.textContent = signedAmount(next)
     amount.className = next.amount > 0 ? 'green' : ''
   }
@@ -626,17 +620,7 @@ export function planForm(c, draft = {}) {
     find('addEnd').focus({ preventScroll: true })
     update(find('addEnd'))
   }
-  const rename = () => {
-    find('rename').hidden = true
-    title.hidden = false
-  }
-  find('rename').onclick = () => {
-    rename()
-    title.value = find('rename').textContent
-    title.focus()
-    title.select()
-    offerSaving(title)
-  }
+  const showName = offerRenaming(form)
   if (!c.manual) {
     find('rejectPlan').onclick = () => rejectContract(c)
     find('confirmPlan').onclick = () => form.requestSubmit()
@@ -663,7 +647,7 @@ export function planForm(c, draft = {}) {
   }
 
   showEnd(!!value.end)
-  if (value.title !== saved.title) rename()
+  if (value.title !== saved.title) showName()
   form.querySelector(':scope > .primary').hidden = true
   const { removed, added } = bookings.draft()
   if (Object.keys(changes()).length || removed.length || added.length) update()

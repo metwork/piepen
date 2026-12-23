@@ -306,7 +306,7 @@ const withContracts =
   const count = () => q('.contractCount').innerText
   // Name, next payment, amount, category and the day of the month.
   const header = () => [
-    ...['.contractHead strong', '.contractHead small', '.contractHead > b', '.catPick'].map((s) => q(s).textContent),
+    ...['.nameHead strong', '.nameHead small', '.nameHead > b', '.catPick'].map((s) => q(s).textContent),
     q('[name=dom]')?.selectedOptions[0].text,
   ]
 `
@@ -391,7 +391,7 @@ const withBanks = `
       const path = url.split('/api/')[1]
       const args = JSON.parse(body)
       const { progress, last, version, state } = server
-      const { status = 200, ...answer } = server.answers[path]?.(args) ?? {
+      const { status = 200, ...answer } = (await server.answers[path]?.(args)) ?? {
         progress,
         last,
         ...(path === 'state' && {
@@ -1877,7 +1877,7 @@ test(
             [...document.querySelectorAll('.txBox > .txRow')]
               .map((row) => row.innerText.split('\\n'))
               .find(([label]) => label === 'Empfänger')?.at(-1)
-          const names = () => [q('.contractHead strong').innerText, partner() || '', app.data.plans[id]?.title]
+          const names = () => [q('.nameHead strong').innerText, partner() || '', app.data.plans[id]?.title]
           const rename = (name) => {
             press('rename')
             set('title', name)
@@ -2883,6 +2883,176 @@ test(
       })
     })
 
+    // A server that keeps what the page saves.
+    const saves = `
+      window.server.answers.save = ({ state }) => {
+        window.server.state = state
+        return { version: ++window.server.version }
+      }`
+    const accountNames = () => page("return (await import('/ui/state.mjs')).app.data.accountNames")
+
+    await bankTest('an excluded account shows what is known and takes another name', async () => {
+      await open('accounts')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          bank('Kartenbank', {
+            until: '2099-06-14T10:00:00Z',
+            accounts: [
+              { id: 'bank1', name: 'Kartenbank' },
+              {
+                id: 'travel', name: 'Alex Beispiel · a1b2',
+                diagnostics: [{ at: Date.now() - 72 * hour, status: 422, message: 'HTTP 422 · Test' }],
+              },
+            ],
+          })
+          app.data.excludedBankIds = ['travel']
+          connect()
+          const about = {
+            type: 'CARD', label: 'Kreditkarte', product: 'Visa', holder: 'Alex Beispiel', number: '4711',
+          }
+          window.asked = []
+          window.server.answers.describeAccount = ({ id }) => {
+            window.asked.push(id)
+            return window.asked.length > 1 ? { about } : { status: 502, error: 'Im Moment nicht.' }
+          }` +
+          saves,
+      )
+      const entry = '.inactiveBanks .excludedAccount'
+      // One line per fact, for example "Bank: Kartenbank".
+      const facts = () =>
+        page(
+          "return [...document.querySelectorAll('dialog .txFacts .txRow')].map((r) => r.innerText.replace('\\n', ': '))",
+        )
+      await click('.inactiveBanks > summary')
+      assert.equal(await text(entry), 'Alex Beispiel · a1b2\nKartenbank')
+
+      // The bank does not answer at first. What Piepen knows itself stands there anyway.
+      await click(entry)
+      await until('.accountNote', /^Im Moment nicht\.$/)
+      const [name, consent, last, ...others] = await facts()
+      assert.deepEqual(
+        [name, consent, others],
+        ['Bank: Kartenbank', 'Freigabe: Bis 14.06.2099', []],
+      )
+      assert.match(last, /^Letzter Abruf: \d+\. \S+( \d{4})?, \d\d:\d\d\nHTTP 422 · Test$/)
+      await click('dialog [data-act=close]')
+
+      // The second time it does. After that nothing is asked again.
+      await click(entry)
+      const known = [
+        'Bank: Kartenbank',
+        'Kontoart: Kartenkonto',
+        'Bezeichnung: Kreditkarte',
+        'Produkt: Visa',
+        'Kartennummer: Endet auf 4711',
+        'Inhaber: Alex Beispiel',
+        'Freigabe: Bis 14.06.2099',
+        last,
+      ]
+      assert.deepEqual(await facts(), known)
+      assert.deepEqual([await visible('.accountNote'), await visible(saving)], [false, false])
+      await page('document.querySelector("dialog").close()')
+      assert.equal(await text(entry), 'Alex Beispiel · a1b2\nKartenbank · Kartenkonto')
+      await click(entry)
+      assert.deepEqual(await facts(), known)
+      assert.deepEqual(await page('return window.asked'), ['travel', 'travel'])
+
+      await click('dialog [data-act=rename]')
+      await keys('Reisekarte')
+      await click(saving)
+      await until('[role=status]', /^Name gespeichert/)
+      assert.deepEqual(await accountNames(), { travel: 'Reisekarte' })
+      assert.equal(await text(entry), 'Reisekarte\nKartenbank · Kartenkonto', 'still unfolded')
+
+      // Left empty it is called what the bank calls it.
+      await click(entry)
+      assert.equal(await text('.nameHead strong'), 'Reisekarte')
+      await click('dialog [data-act=rename]')
+      await keys('\ue003')
+      await click(saving)
+      await until(entry, /^Alex Beispiel · a1b2\nKartenbank · Kartenkonto$/)
+      assert.deepEqual(await accountNames(), {})
+
+      // A name that was typed but not saved is not lost when the account comes back.
+      await click(entry)
+      await click('dialog [data-act=rename]')
+      await keys('Urlaub')
+      await click('dialog [data-act=reactivate]')
+      await until('[role=status]', /^Konto aktiviert\. Beim nächsten Bankabruf/)
+      assert.deepEqual(await page('return window.server.state.excludedBankIds'), [])
+      assert.deepEqual(await accountNames(), { travel: 'Urlaub' })
+      assert.equal(await visible('.inactiveBanks'), false)
+      await click('[data-fold=bank-bank1] > summary')
+      assert.match(
+        await text('[data-fold=bank-bank1]'),
+        /Konto Kartenbank\n[^]*\nUrlaub\nNoch kein erfolgreicher Abruf/,
+      )
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('a late answer about an account does not draw the page again', async () => {
+      await open('accounts')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank', {
+            until: '2099-06-14T10:00:00Z',
+            accounts: [{ id: 'bank0', name: 'Nordbank' }, { id: 'joint', name: 'Testkonto' }],
+          })
+          app.data.excludedBankIds = ['joint']
+          connect()
+          window.asked = 0
+          window.server.answers.describeAccount = () => {
+            window.asked++
+            return new Promise((answer) => (window.answer = answer))
+          }`,
+      )
+      await click('.inactiveBanks > summary')
+      await click('[data-act=excluded-joint]')
+      await click('dialog [data-act=close]')
+      const undisturbed = await page(`
+        const list = document.querySelector('.inactiveBanks')
+        window.answer({ about: { label: 'Haushalt', product: 'Haushalt' } })
+        await new Promise((r) => setTimeout(r, 50))
+        return list.isConnected`)
+      assert.equal(undisturbed, true)
+      // The answer is known now. The product is the same as the label, and there is no number.
+      await click('[data-act=excluded-joint]')
+      assert.equal(
+        await text('dialog .txFacts'),
+        'Bank\nNordbank\nBezeichnung\nHaushalt\nIBAN\nNennt die Bank nicht\nFreigabe\nBis 14.06.2099',
+      )
+      assert.equal(await page('return window.asked'), 1)
+    })
+
+    await bankTest('a removed account stands in the list under the name it had', async () => {
+      await open('accounts')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank'); bank('Musterbank')
+          app.data.accounts.at(-1).name = 'Musterbank'
+          connect()` +
+          saves,
+      )
+      for (const id of ['bank0', 'bank1']) {
+        await click('main [data-act=account-' + id + ']')
+        await click('dialog [data-act=remove-' + id + ']')
+        await click(saving)
+        await until('[role=status]', /^Konto entfernt/)
+        await page("document.querySelector('[role=status]').textContent = ''")
+      }
+      // Only a name that differs from the one of the bank is kept.
+      assert.deepEqual(await accountNames(), { bank0: 'Konto Nordbank' })
+      await click('.inactiveBanks > summary')
+      assert.equal(
+        await text('.inactiveBanks'),
+        'Vom Abruf ausgeschlossen (2)\nKonto Nordbank\nNordbank\nMusterbank\nMusterbank',
+      )
+    })
+
     await t.test(
       'bank details separate diagnostics and allow excluding only missing accounts',
       async () => {
@@ -3127,8 +3297,15 @@ test(
         app.bankReady = true
         app.links = [{
           id: 'evil', name: evil, until: '2099-12-31', consent: 'ending', failedCount: 1,
-          accounts: [{ id: 'evil', name: evil, failed: true, failure: { stage: 'balance', message: evil } }],
+          accounts: [
+            { id: 'evil', name: evil, failed: true, failure: { stage: 'balance', message: evil } },
+            {
+              id: 'away', name: evil, diagnostics: [{ at: Date.now(), status: 500, message: evil }],
+              about: { type: evil, label: evil, product: evil + '2', holder: evil, number: evil },
+            },
+          ],
         }]
+        app.data.excludedBankIds = ['away']
         render()
         app.data.plans[app.active.find((c) => c.name === evil).id] = { title: 'Eigener "><img src=x onerror="window.injected=2">' }
         render()`)
@@ -3152,6 +3329,12 @@ test(
       await click('.bankRow > [data-act=renew-evil]')
       assert.match(await text('dialog'), /Lesezugriff für "><img/)
       assert.equal(await clean(), true, 'consent dialog')
+      await page('document.querySelector("dialog").close()')
+      await click('.inactiveBanks > summary')
+      await click('[data-act=excluded-away]')
+      // The bank, its description, the product, the number, the holder and the last failure.
+      assert.equal((await text('dialog .txFacts')).split('"><i').length - 1, 6)
+      assert.equal(await clean(), true, 'excluded account')
       await page('document.querySelector("dialog").close()')
       await open('transactions')
       assert.match(await page('return document.querySelector(".pair").textContent'), /<img/)

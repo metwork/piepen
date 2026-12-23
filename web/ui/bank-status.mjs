@@ -21,7 +21,7 @@ function moment(ms) {
   }
 }
 // "heute, 14:54" or "24. Dez., 06:54"
-function clock(ms) {
+export function clock(ms) {
   const { day, time } = moment(ms)
   return day + ', ' + time
 }
@@ -43,6 +43,8 @@ function enumerate(names) {
 }
 
 export const isExcluded = (a) => !!app.data.excludedBankIds?.includes(a.id)
+// An account can have a name of its own before it is part of the finances and afterwards.
+export const accountName = (a) => account(a.id)?.name || app.data.accountNames?.[a.id] || a.name
 // A pause because of too many fetches in the background does not hold back a person.
 export const isHeld = (link) => !!link.pausedUntil && !(link.background && app.attended)
 

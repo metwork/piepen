@@ -2,6 +2,7 @@
 import { day, historyRanges } from '../../shared/engine.mjs'
 import { bankBadge } from './bank-icons.mjs'
 import {
+  accountName,
   bankOverview,
   bankState,
   isExcluded,
@@ -10,6 +11,7 @@ import {
   syncLabel,
 } from './bank-status.mjs'
 import { $, backToSettings, btn, date, esc, field, icon, modal, notice, pick } from './dom.mjs'
+import { excludedAccounts } from './excluded-accounts.mjs'
 import { fold, foldState, plural } from './figures.mjs'
 import { account, app } from './state.mjs'
 import { api, follow, loadBank, report } from './sync.mjs'
@@ -130,7 +132,7 @@ function bankDetails(link, renewable) {
     const imported = account(a.id)
     return (
       '<div class="bankAccountStatus"><b>' +
-      esc(imported?.name || a.name) +
+      esc(accountName(a)) +
       '</b><small>' +
       dataStand(imported, time) +
       '</small>' +
@@ -199,27 +201,6 @@ function retryAction() {
     'Fehlgeschlagene erneut abrufen</button>'
   )
 }
-function excludedAccounts() {
-  const excluded = app.links.flatMap((l) => l.accounts || []).filter(isExcluded)
-  if (!excluded.length) return ''
-  return (
-    '<details class="inactiveBanks"><summary>Vom Abruf ausgeschlossen (' +
-    excluded.length +
-    ')' +
-    icon('down') +
-    '</summary>' +
-    excluded
-      .map((a) =>
-        btn(
-          'restoreAccount-' + a.id,
-          '<span>' + esc(a.name) + '</span><b>Aktivieren</b>',
-          'row acct',
-        ),
-      )
-      .join('') +
-    '</details>'
-  )
-}
 // Banks that need something stand at the top with the reason. The others are folded into one
 // line, because their details are all the same.
 export function bankSection() {
@@ -249,9 +230,7 @@ export function bankSection() {
 
 export function bankSettings() {
   const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !isExcluded(a))
-  const names = Object.fromEntries(
-    linked.map((a) => [a.id, (!app.demo && account(a.id)?.name) || a.name]),
-  )
+  const names = Object.fromEntries(linked.map((a) => [a.id, app.demo ? a.name : accountName(a)]))
   const select = pick('historyRange', historyRanges, app.historyRange)
   const info =
     'Die Bank bestimmt, wie weit die Umsätze zurückreichen. Ein kürzerer Zeitraum löscht keine Buchungen.'

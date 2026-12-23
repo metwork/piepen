@@ -10,7 +10,7 @@ form:has(.txSummary) {
   gap: 14px;
 }
 /* Room for the longest label. */
-form:has(.txPair:not([hidden]), .contractHead) {
+form:has(.txPair:not([hidden]), .nameHead) {
   --label: 98px;
 }
 .txSummary {
@@ -19,7 +19,7 @@ form:has(.txPair:not([hidden]), .contractHead) {
   align-items: center;
   gap: 12px;
 }
-.txSummary .logo {
+.txSummary :is(.logo, .badge) {
   width: 46px;
   height: 46px;
   border-radius: 15px;
@@ -713,8 +713,8 @@ form:has(.txSummary) > .primary[hidden] {
   color: var(--mark-low);
 }
 
-/* The window of a contract. Its name turns into a field in the same place. */
-.contractHead strong button {
+/* A window whose name can be changed. The name turns into a field in the same place. */
+.nameHead strong button {
   display: block;
   max-width: 100%;
   height: auto;
@@ -728,11 +728,11 @@ form:has(.txSummary) > .primary[hidden] {
   white-space: normal;
 }
 /* The pencil stays with the last word of a long name. */
-.contractHead strong span {
+.nameHead strong span {
   position: relative;
   padding-right: 24px;
 }
-.contractHead strong svg {
+.nameHead strong svg {
   position: absolute;
   right: 0;
   bottom: 3px;
@@ -740,16 +740,16 @@ form:has(.txSummary) > .primary[hidden] {
   height: 15px;
   color: var(--dim);
 }
-.contractHead > input {
+.nameHead > input {
   grid-area: 1 / 2 / auto / -1;
   height: 40px;
   font-size: 16px;
   font-weight: 600;
 }
-.contractHead:has(> input:not([hidden])) > .logo {
+.nameHead:has(> input:not([hidden])) > :is(.logo, .badge) {
   grid-row: 1 / 3;
 }
-.contractHead [hidden] {
+.nameHead [hidden] {
   display: none;
 }
 .contractAsk {
@@ -939,16 +939,18 @@ form:has(.txSummary) > .primary[hidden] {
 .contractAdd p {
   margin: 10px 0;
 }
-.contractRemove {
+.txAction {
   padding: 12px 0 13px;
 }
-.contractRemove .link {
+.txAction .link {
   height: auto;
   min-height: 0;
-  color: var(--negative);
   font-size: 15px;
 }
-.contractRemove small {
+.txAction .danger {
+  color: var(--negative);
+}
+.txAction small {
   display: block;
   margin-top: 3px;
   font-size: 13px;

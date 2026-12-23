@@ -154,6 +154,57 @@ export function modal(title, html, submit, label = 'Speichern') {
 
 export const field = (label, name, value = '', extra = 'required') =>
   '<label>' + label + '<input name="' + name + '" value="' + esc(value) + '" ' + extra + '></label>'
+// One line of a box: what it is on the left, the value on the right.
+export const fact = (label, value) =>
+  '<div class="txRow"><dt>' + label + '</dt><dd>' + value + '</dd></div>'
+// A box with one action and what it leads to.
+export const boxAction = (button, effect) =>
+  '<div class="txBox"><div class="txAction">' + button + '<small>' + effect + '</small></div></div>'
+// The header of a window whose name can be changed: tapping it turns it into a field. Empty it
+// stands for the automatic name. The pencil comes first and is placed at the end by the styles,
+// otherwise Chrome may break the line before it.
+export const nameHeader = ({ badge, name, note, end = '', label, value, automatic }) =>
+  '<div class="txSummary nameHead">' +
+  badge +
+  '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' +
+  icon('pencil') +
+  esc(name) +
+  '</span></button></strong><small aria-live="polite">' +
+  note +
+  '</small></div>' +
+  end +
+  '<input name="title" aria-label="' +
+  label +
+  '" autocomplete="off" maxlength="200" value="' +
+  esc(value) +
+  '" placeholder="' +
+  esc(automatic) +
+  '" hidden></div>'
+// Returns what shows the field, for a window that opens with a name already typed.
+export function offerRenaming(form) {
+  const button = form.querySelector('[data-act=rename]')
+  const { title } = form.elements
+  const show = () => {
+    button.hidden = true
+    title.hidden = false
+  }
+  button.onclick = () => {
+    show()
+    title.value = button.textContent
+    title.focus()
+    title.select()
+    offerSaving(title)
+  }
+  return show
+}
+// Saving is offered with the first change. The button takes the lower edge of the window, so the
+// line in use moves above it.
+export function offerSaving(used) {
+  const button = dialog.querySelector('form > .primary')
+  if (!button.hidden) return
+  button.hidden = false
+  used?.closest('.txRow, .txToggle, .contractPayment')?.scrollIntoView({ block: 'nearest' })
+}
 export const options = (list) => Object.fromEntries(list.map((a) => [a.id, a.name]))
 export function backToSettings() {
   return btn('settings', icon('back') + 'Einstellungen', 'link settingsBack')
