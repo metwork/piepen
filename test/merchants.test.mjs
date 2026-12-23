@@ -140,9 +140,9 @@ test('Savings, donations, taxes, cash and energy have their own categories', () 
   for (const [name, expected] of [
     ['Trade Republic Bank GmbH', 'Sparen'],
     ['Musterbank ETF Sparplan', 'Sparen'],
-    ['Forderverein Musterhilfe - Arbeitsgem. fur Nachbarn', 'Geschenke & Spenden'],
+    ['Forderverein Musterhilfe - Arbeitsgem. fur Nachbarn', 'Mitgliedschaft'],
     ['NABU.Landesverband Musterland', 'Geschenke & Spenden'],
-    ['Förderverein Grundschule', 'Geschenke & Spenden'],
+    ['Spende Musterhilfe', 'Geschenke & Spenden'],
     ['Finanzamt München', 'Steuern & Abgaben'],
     ['Rundfunk ARD, ZDF, DRadio', 'Rundfunkbeitrag'],
     ['Geldautomat Sparkasse', 'Bargeld'],
@@ -223,7 +223,6 @@ test('The dues of a club are a membership unless the payment says what it is for
     ['Meine Krankenkasse', 'Beitrag', 'Versicherungen'],
     ['ADAC e.V.', 'Mitgliedsbeitrag', 'Auto'],
     ['Auto Club Europa e.V.', 'Beitrag', 'Auto'],
-    ['Förderverein Muster', 'Mitgliedsbeitrag', 'Geschenke & Spenden'],
     // These only look alike. A "Bauverein" lets flats, and BKK is also the airport of Bangkok.
     ['Alex Beispiel', 'wie vereinbart', 'Sonstiges'],
     ['Muster Vereinsbank', '', 'Sonstiges'],
@@ -253,6 +252,54 @@ test('The dues of a club are a membership unless the payment says what it is for
     assert.equal(category({ ...debit('XYZ'), mcc }, s), expected, mcc)
   assert.equal(category(debit('Klier'), s), 'Friseur')
   assert.equal(category(debit('Rituals'), s), 'Drogerie')
+})
+test('Dues and donations to the same payee are told apart', () => {
+  const s = state()
+  const listed = (cat) => shopIndex(s).list.flatMap((shop) => (shop.cat === cat ? shop.name : []))
+  const charities = listed('Geschenke & Spenden')
+  // The friends of a pool or a library are a club as well.
+  const clubs = [...listed('Mitgliedschaft'), 'Förderverein Hallenbad', 'Förderverein Bücherei']
+  const parties =
+    'CDU;CSU;SPD;FDP;AfD;Bündnis 90;Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht'
+  for (const name of parties.split(';'))
+    assert.equal(category(debit(name), s), 'Mitgliedschaft', name)
+  assert.ok(charities.includes('UNICEF'))
+  for (const name of [...clubs, ...charities])
+    for (const [note, expected] of [
+      ['', charities.includes(name) ? 'Geschenke & Spenden' : 'Mitgliedschaft'],
+      ['Mitgliedsbeitrag 2026', 'Mitgliedschaft'],
+      ['Fördermitglied 4711', 'Mitgliedschaft'],
+      ['Beitrag 2026', 'Mitgliedschaft'],
+      ['Spende', 'Geschenke & Spenden'],
+      ['Spende, Ihr Beitrag für Kinder', 'Geschenke & Spenden'],
+      ['Mitgliedsbeitrag und Spende', 'Mitgliedschaft'],
+    ])
+      assert.equal(category(debit(name, note), s), expected, name + ' ' + note)
+  assert.equal(category(debit('Alex Beispiel', 'Beitrag Geschenk'), s), 'Geschenke & Spenden')
+  // Incoming money never pays for a membership.
+  for (const [name, note, expected] of [
+    ['Förderverein Muster', 'Honorar', 'Einnahmen'],
+    ['Alex Beispiel', 'Geschenk Mitgliedschaft', 'Geschenke & Spenden'],
+  ])
+    assert.equal(category({ name, note, amount: 20000 }, s), expected, name)
+  // The card code of a club or charity only decides without a hint as well.
+  for (const [mcc, note, expected] of [
+    ['8641', '', 'Mitgliedschaft'],
+    ['8641', 'Spende', 'Geschenke & Spenden'],
+    ['8398', '', 'Geschenke & Spenden'],
+    ['8398', 'Mitgliedsbeitrag', 'Mitgliedschaft'],
+  ])
+    assert.equal(category({ ...debit('Testladen', note), mcc }, s), expected, mcc + ' ' + note)
+  // The reason names the word that decided, otherwise the payee.
+  assert.deepEqual(categoryInfo(debit('NABU', 'Mitgliedsbeitrag 2026'), s), {
+    cat: 'Mitgliedschaft',
+    match: 'Mitgliedsbeitrag',
+    byWording: true,
+  })
+  assert.ok(categoryInfo(debit('NABU'), s).shop)
+  // A category chosen for the payee applies to all its payments.
+  changeShop(s, 'nabu', 'NABU', 'Geschenke & Spenden', [])
+  assert.equal(category(debit('NABU', 'Mitgliedsbeitrag 2026'), s), 'Geschenke & Spenden')
 })
 test('Merged built-ins keep assignments, colors and subcategories in older data', () => {
   const s = prepare({

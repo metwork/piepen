@@ -222,8 +222,10 @@ export function filtered() {
 }
 
 // Where the category comes from without a choice for this booking.
+const automaticInfo = (r, contractId) =>
+  categoryInfo({ ...r, cat: '', transfer: false }, app.data, contractId)
 function categoryHint(r, contractId) {
-  const info = categoryInfo({ ...r, cat: '', transfer: false }, app.data, contractId)
+  const info = automaticInfo(r, contractId)
   if (info.contract) return 'Kategorie des Vertrags'
   if (info.shop)
     return 'Händler erkannt' + (info.match === shopTitle(r) ? '' : ' · ' + esc(info.match))
@@ -500,6 +502,9 @@ function reachOf(r, cat, contractId) {
   if (cat === (r.cat || '') || [cat, r.cat].includes(special.transfer)) return ''
   const agreed = app.data.plans[contractId]?.cat
   if (contractId && cat) return cat === agreed ? '' : 'contract'
+  // Confirming dues must not turn the donations to the same payee into dues, or vice versa.
+  const info = automaticInfo(r, contractId)
+  if (info.byWording && info.cat === cat) return ''
   return cat || (!agreed && learnedCategory(r, app.data)) ? 'partner' : ''
 }
 // Lets the others follow, in the data or in a copy of it.

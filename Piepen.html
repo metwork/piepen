@@ -4288,9 +4288,9 @@ var directory = {
   Veranstaltungen: "Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse",
   Versicherungen: "Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;energie-BKK;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Helvetia;Volkswohl Bund",
   Sparen: "Scalable Capital;Robinhood|Robinhood Europe;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward;Bausparkasse Schwäbisch Hall|Schwäbisch Hall;LBS Landesbausparkasse|Landesbausparkasse;Wüstenrot Bausparkasse;Vanguard",
-  "Geschenke & Spenden": "Pro Asyl;Ärzte ohne Grenzen|Arzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt|Brot fur die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia;CDU;CSU;SPD;FDP;AfD;Bündnis 90|Bundnis 90|Die Grünen;Die Linke Landesverband|Die Linke Kreisverband|Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht",
+  "Geschenke & Spenden": "Pro Asyl;Ärzte ohne Grenzen|Arzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt|Brot fur die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia",
   // The names of some unions contain words of other categories, such as "Bahn".
-  Mitgliedschaft: "ver.di|Vereinte Dienstleistungsgewerkschaft;IG Metall;IG BCE;IG BAU|IG Bauen-Agrar-Umwelt;Eisenbahn- und Verkehrsgewerkschaft;Gewerkschaft NGG|Gewerkschaft Nahrung-Genuss-Gaststätten;Marburger Bund;Sozialverband VdK;Sozialverband Deutschland|SoVD",
+  Mitgliedschaft: "ver.di|Vereinte Dienstleistungsgewerkschaft;IG Metall;IG BCE;IG BAU|IG Bauen-Agrar-Umwelt;Eisenbahn- und Verkehrsgewerkschaft;Gewerkschaft NGG|Gewerkschaft Nahrung-Genuss-Gaststätten;Marburger Bund;Sozialverband VdK;Sozialverband Deutschland|SoVD;CDU;CSU;SPD;FDP;AfD;Bündnis 90|Bundnis 90|Die Grünen;Die Linke Landesverband|Die Linke Kreisverband|Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht",
   Rundfunkbeitrag: "Rundfunkbeitrag|ARD ZDF Deutschlandradio Beitragsservice|Rundfunk ARD ZDF DRadio",
   Sonstiges: "Deutsche Post|Deutsche Post AG;DHL|DHL Paket;Hermes Germany|myHermes|Hermes Logistik;DPD Deutschland|DPD;GLS Paket|General Logistics Systems;UPS Deutschland|United Parcel Service;CHECK24"
 };
@@ -4509,7 +4509,7 @@ var rules = {
   Bankgebühren: /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
   Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
-  "Geschenke & Spenden": /geschenk|geburtstag|spende|f(?:ö|oe|o)rderverein/i,
+  "Geschenke & Spenden": /geschenk|geburtstag|spende/i,
   "Bücher & Zeitungen": /thalia|hugendubel|buchhandlung|bücherei|zeitung|zeit online|spiegel ?(?:\+|plus)|spiegel online|der spiegel|handelsblatt|readly|tolino|kindle unlimited/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag/i,
   Tierarzt: /tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
@@ -4545,9 +4545,9 @@ var rules = {
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
   "Arzt & Behandlung": /(?:a|ä|ae)rzt|praxis|klinik|krankenhaus|physiotherap|heilpraktik|doctolib/i,
   Gesundheit: /optiker|sanit(?:ä|ae)tshaus|h(?:ö|oe)rger(?:ä|ae)t/i,
-  // Says how something is paid for, not what it is. So a gym, an insurance or a charity goes
-  // first. Some housing cooperatives call themselves "Bauverein", and they collect rent.
-  Mitgliedschaft: /mitgl(?:ied(?:s|er)?|\.)?[ .-]*(?:beitr[a-zä]*|geb(?:ü|ue)hr)|mitgliedschaft|membership|(?:vereins|[ck]lub)[ -]?beitr[a-zä]*|\b(?:(?:halb)?jahres)?beitr[a-zä]*(?<=\be\.? ?v\b.*)|gewerkschaft|verein\b(?<!(?:bank|bau|spar|wohn)[ -]?verein)/i,
+  // Says how something is paid for, not what it is. So a gym or an insurance goes first.
+  // Some housing cooperatives call themselves "Bauverein", and they collect rent.
+  Mitgliedschaft: /\b(?:(?:halb)?jahres)?beitr[a-zä]*(?<=\be\.? ?v\b.*)|gewerkschaft|verein\b(?<!(?:bank|bau|spar|wohn)[ -]?verein)/i,
   // Income only. Checked before every other rule for incoming money.
   Kindergeld: /kindergeld|familienkasse/i,
   "Staatliche Leistungen": /agentur f(?:ü|ue|u)r arbeit|arbeitsagentur|jobcenter|arbeitslosengeld|b(?:ü|ue|u)rgergeld|elterngeld|wohngeld|baf(?:ö|oe|o)g|krankengeld|mutterschaftsgeld/i,
@@ -4635,7 +4635,14 @@ function businessMatch(text) {
   }
   return ambiguous ? null : guess;
 }
-var energy = /stadtwerke|strom|energie|vattenfall|erdgas|gasag|gasversorgung/i;
+var dues = /mitgl(?:ied(?:s|er)?|\.)?[ .-]*(?:beitr[a-zä]*|geb(?:ü|ue)hr)|f(?:ö|oe|o)rdermitglied[a-z]*|mitgliedschaft|membership|(?:vereins|[ck]lub)[ -]?beitr[a-zä]*/i;
+var further = {
+  // Energy words are broad, so they must not precede the more specific rules above "Haushalt".
+  Haushalt: ["Strom & Gas", /stadtwerke|strom|energie|vattenfall|erdgas|gasag|gasversorgung/i],
+  // The friends of a library or a pool are a club, not a library or a pool.
+  "Bücher & Zeitungen": ["Mitgliedschaft", /f(?:ö|oe|o)rderverein/i],
+  Mitgliedschaft: ["Mitgliedschaft", dues]
+};
 var incomeRules = [
   "Kindergeld",
   "Staatliche Leistungen",
@@ -4644,11 +4651,26 @@ var incomeRules = [
   special.salary,
   special.refunds
 ];
-var categoryRules = Object.entries(rules).filter(([cat]) => !incomeRules.includes(cat)).flatMap((rule) => rule[0] === "Haushalt" ? [["Strom & Gas", energy], rule] : [rule]);
+var categoryRules = Object.entries(rules).filter(([cat]) => !incomeRules.includes(cat)).flatMap((rule) => further[rule[0]] ? [further[rule[0]], rule] : [rule]);
 var spendingOnly = /* @__PURE__ */ new Set([special.savings, special.cash, "Mitgliedschaft"]);
 var automaticMatches = /* @__PURE__ */ new WeakMap();
+var textOf = (r) => (r.name + " " + (r.note || "")).normalize("NFC");
+var wordings = [
+  ["Mitgliedschaft", dues],
+  ["Geschenke & Spenden", rules["Geschenke & Spenden"]],
+  ["Mitgliedschaft", /\b(?:monats|quartals|(?:halb)?jahres)?beitr[a-zä]*/i]
+];
+function duesOrDonation(found, r) {
+  if (r.amount > 0 || !wordings.some(([cat]) => cat === found.cat)) return found;
+  const text = textOf(r);
+  for (const [cat, pattern] of wordings) {
+    const hit = pattern.exec(text);
+    if (hit) return { cat, match: hit[0], byWording: true };
+  }
+  return { ...found, byWording: true };
+}
 function classifyText(r) {
-  const text = (r.name + " " + (r.note || "")).normalize("NFC");
+  const text = textOf(r);
   if (r.amount > 0) {
     for (const cat of incomeRules) {
       const hit = rules[cat].exec(text);
@@ -4658,7 +4680,7 @@ function classifyText(r) {
   for (const [cat, pattern] of categoryRules) {
     if (r.amount > 0 && spendingOnly.has(cat)) continue;
     const hit = pattern.exec(text);
-    if (hit) return { cat, match: hit[0] };
+    if (hit) return duesOrDonation({ cat, match: hit[0] }, r);
   }
   if (r.amount < 0) {
     const hit = businessMatch(r.name.normalize("NFC")) || businessMatch((r.note || "").normalize("NFC"));
@@ -4686,9 +4708,12 @@ function categoryInfo(r, s, contractId) {
   if (learned) return { cat: learned, learned: true };
   if (r.amount < 0) {
     const shop = findShop(r, s);
-    if (shop) return { cat: shop.cat, match: shop.name, shop: true };
+    if (shop) {
+      const found = { cat: shop.cat, match: shop.name, shop: true };
+      return shop.edited ? found : duesOrDonation(found, r);
+    }
     const code = mccCategory(r.mcc);
-    if (code) return { cat: code, match: "MCC " + r.mcc, mcc: true };
+    if (code) return duesOrDonation({ cat: code, match: "MCC " + r.mcc, mcc: true }, r);
   }
   const cached = automaticMatches.get(r);
   let result;
@@ -9841,8 +9866,9 @@ function filtered() {
   showList(booked);
   return summary2 + (holds.length ? '<h3 class="dayHead">Vorgemerkt</h3>' + rows(holds) : "") + (booked.length || !holds.length ? ledger(booked) : "");
 }
+var automaticInfo = (r, contractId) => categoryInfo({ ...r, cat: "", transfer: false }, app.data, contractId);
 function categoryHint(r, contractId) {
-  const info = categoryInfo({ ...r, cat: "", transfer: false }, app.data, contractId);
+  const info = automaticInfo(r, contractId);
   if (info.contract) return "Kategorie des Vertrags";
   if (info.shop)
     return "Händler erkannt" + (info.match === shopTitle(r) ? "" : " · " + esc(info.match));
@@ -9983,6 +10009,8 @@ function reachOf(r, cat, contractId) {
   if (cat === (r.cat || "") || [cat, r.cat].includes(special.transfer)) return "";
   const agreed = app.data.plans[contractId]?.cat;
   if (contractId && cat) return cat === agreed ? "" : "contract";
+  const info = automaticInfo(r, contractId);
+  if (info.byWording && info.cat === cat) return "";
   return cat || !agreed && learnedCategory(r, app.data) ? "partner" : "";
 }
 function spread(s, r, cat, contractId) {

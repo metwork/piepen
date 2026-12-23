@@ -450,6 +450,7 @@ export const shopSites = {
   Campact: 'www.campact.de',
   'Sea-Watch': 'sea-watch.org',
   Wikimedia: 'www.wikimedia.de',
+  // Mitgliedschaft
   CDU: 'www.cdu.de',
   CSU: 'www.csu.de',
   SPD: 'www.spd.de',

@@ -1175,8 +1175,10 @@ test(
       await chooseAutomatic()
       assert.deepEqual(await state(), shop)
       await click('.acceptCategory')
-      const cat = "return app.data.rows.find((r) => r.name === 'Lidl').cat"
-      assert.equal(await page(withBookings + cat), 'Lebensmittel')
+      // For later bookings of the shop as well.
+      const kept = "app.data.rows.find((r) => r.name === 'Lidl').cat, app.data.tags['shop:lidl']"
+      const groceries = ['Lebensmittel', 'Lebensmittel']
+      assert.deepEqual(await page(withBookings + 'return [' + kept + ']'), groceries)
 
       // A choice needs no reason. Going back to the automatic one says so.
       await page(withBookings + "show(booking({ name: 'Lidl', cat: 'Restaurants' }))")
@@ -1239,6 +1241,26 @@ test(
       await page(withBookings + 'show(booking({ name: unnamed }))')
       await chooseCategory('restaurants')
       assert.equal(await text(others), 'Auch für andere Buchungen ohne Namen\nAlle künftigen')
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('confirming dues leaves the donations to the same payee alone', async () => {
+      const [dues, gift] = ['Mitgliedschaft', 'Geschenke & Spenden']
+      const own = withPerson + "const own = app.data.rows.filter((r) => r.name === 'NABU');"
+      const saved = () => page(own + 'return [own.map((r) => category(r, app.data)), rules()]')
+      const notes = "['Mitgliedsbeitrag', 'Spende', '', '']"
+      await page(withBookings + 'for (const note of ' + notes + ") booking({ name: 'NABU', note })")
+      for (const n of [0, 1, 2]) {
+        await page(own + 'show(own[' + n + '])')
+        await click('.acceptCategory')
+        assert.deepEqual(await saved(), [[dues, gift, gift, gift], {}])
+      }
+      // Another category than the one Piepen finds still reaches the others.
+      await page(own + 'show(own[3])')
+      await chooseCategory('mitgliedschaft')
+      assert.equal(await text('.txOthers'), 'Auch für andere Buchungen von NABU\nAlle künftigen')
+      await click(saving)
+      assert.deepEqual(await saved(), [[dues, gift, gift, dues], { 'shop:nabu': dues }])
       assert.deepEqual(errors, [])
     })
 

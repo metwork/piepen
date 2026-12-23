@@ -20,7 +20,7 @@ export const rules = {
     /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
   Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
-  'Geschenke & Spenden': /geschenk|geburtstag|spende|f(?:ö|oe|o)rderverein/i,
+  'Geschenke & Spenden': /geschenk|geburtstag|spende/i,
   'Bücher & Zeitungen':
     /thalia|hugendubel|buchhandlung|bücherei|zeitung|zeit online|spiegel ?(?:\+|plus)|spiegel online|der spiegel|handelsblatt|readly|tolino|kindle unlimited/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag/i,
@@ -70,10 +70,10 @@ export const rules = {
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
   'Arzt & Behandlung': /(?:a|ä|ae)rzt|praxis|klinik|krankenhaus|physiotherap|heilpraktik|doctolib/i,
   Gesundheit: /optiker|sanit(?:ä|ae)tshaus|h(?:ö|oe)rger(?:ä|ae)t/i,
-  // Says how something is paid for, not what it is. So a gym, an insurance or a charity goes
-  // first. Some housing cooperatives call themselves "Bauverein", and they collect rent.
+  // Says how something is paid for, not what it is. So a gym or an insurance goes first.
+  // Some housing cooperatives call themselves "Bauverein", and they collect rent.
   Mitgliedschaft:
-    /mitgl(?:ied(?:s|er)?|\.)?[ .-]*(?:beitr[a-zä]*|geb(?:ü|ue)hr)|mitgliedschaft|membership|(?:vereins|[ck]lub)[ -]?beitr[a-zä]*|\b(?:(?:halb)?jahres)?beitr[a-zä]*(?<=\be\.? ?v\b.*)|gewerkschaft|verein\b(?<!(?:bank|bau|spar|wohn)[ -]?verein)/i,
+    /\b(?:(?:halb)?jahres)?beitr[a-zä]*(?<=\be\.? ?v\b.*)|gewerkschaft|verein\b(?<!(?:bank|bau|spar|wohn)[ -]?verein)/i,
   // Income only. Checked before every other rule for incoming money.
   Kindergeld: /kindergeld|familienkasse/i,
   'Staatliche Leistungen':
@@ -179,8 +179,17 @@ function businessMatch(text) {
   }
   return ambiguous ? null : guess
 }
-// Energy words are broad, so they must not precede the more specific rules above "Haushalt".
-const energy = /stadtwerke|strom|energie|vattenfall|erdgas|gasag|gasversorgung/i
+// How a payment names what a club charges its members.
+const dues =
+  /mitgl(?:ied(?:s|er)?|\.)?[ .-]*(?:beitr[a-zä]*|geb(?:ü|ue)hr)|f(?:ö|oe|o)rdermitglied[a-z]*|mitgliedschaft|membership|(?:vereins|[ck]lub)[ -]?beitr[a-zä]*/i
+// Further words of a category. The key names the rule that comes right after them.
+const further = {
+  // Energy words are broad, so they must not precede the more specific rules above "Haushalt".
+  Haushalt: ['Strom & Gas', /stadtwerke|strom|energie|vattenfall|erdgas|gasag|gasversorgung/i],
+  // The friends of a library or a pool are a club, not a library or a pool.
+  'Bücher & Zeitungen': ['Mitgliedschaft', /f(?:ö|oe|o)rderverein/i],
+  Mitgliedschaft: ['Mitgliedschaft', dues],
+}
 // Rules for incoming money only. They run first, in this order.
 const incomeRules = [
   'Kindergeld',
@@ -192,13 +201,31 @@ const incomeRules = [
 ]
 const categoryRules = Object.entries(rules)
   .filter(([cat]) => !incomeRules.includes(cat))
-  .flatMap((rule) => (rule[0] === 'Haushalt' ? [['Strom & Gas', energy], rule] : [rule]))
+  .flatMap((rule) => (further[rule[0]] ? [further[rule[0]], rule] : [rule]))
 // Interest, dividends and cash deposits are income, not savings or withdrawals. A club that pays
 // someone does not charge a membership.
 const spendingOnly = new Set([special.savings, special.cash, 'Mitgliedschaft'])
 const automaticMatches = new WeakMap()
+const textOf = (r) => (r.name + ' ' + (r.note || '')).normalize('NFC')
+// Clubs, parties and charities take dues as well as donations. The wording decides, and the
+// payee only without a hint. "Beitrag" alone counts last, as a donation can be called that too.
+const wordings = [
+  ['Mitgliedschaft', dues],
+  ['Geschenke & Spenden', rules['Geschenke & Spenden']],
+  ['Mitgliedschaft', /\b(?:monats|quartals|(?:halb)?jahres)?beitr[a-zä]*/i],
+]
+// So another payment to the same payee can belong to the other category, which byWording says.
+function duesOrDonation(found, r) {
+  if (r.amount > 0 || !wordings.some(([cat]) => cat === found.cat)) return found
+  const text = textOf(r)
+  for (const [cat, pattern] of wordings) {
+    const hit = pattern.exec(text)
+    if (hit) return { cat, match: hit[0], byWording: true }
+  }
+  return { ...found, byWording: true }
+}
 function classifyText(r) {
-  const text = (r.name + ' ' + (r.note || '')).normalize('NFC')
+  const text = textOf(r)
   if (r.amount > 0) {
     for (const cat of incomeRules) {
       const hit = rules[cat].exec(text)
@@ -208,7 +235,7 @@ function classifyText(r) {
   for (const [cat, pattern] of categoryRules) {
     if (r.amount > 0 && spendingOnly.has(cat)) continue
     const hit = pattern.exec(text)
-    if (hit) return { cat, match: hit[0] }
+    if (hit) return duesOrDonation({ cat, match: hit[0] }, r)
   }
   if (r.amount < 0) {
     const hit =
@@ -244,9 +271,12 @@ export function categoryInfo(r, s, contractId) {
   if (learned) return { cat: learned, learned: true }
   if (r.amount < 0) {
     const shop = findShop(r, s)
-    if (shop) return { cat: shop.cat, match: shop.name, shop: true }
+    if (shop) {
+      const found = { cat: shop.cat, match: shop.name, shop: true }
+      return shop.edited ? found : duesOrDonation(found, r)
+    }
     const code = mccCategory(r.mcc)
-    if (code) return { cat: code, match: 'MCC ' + r.mcc, mcc: true }
+    if (code) return duesOrDonation({ cat: code, match: 'MCC ' + r.mcc, mcc: true }, r)
   }
   // Only cache text matches. User corrections are evaluated on every call.
   const cached = automaticMatches.get(r)
