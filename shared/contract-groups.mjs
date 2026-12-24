@@ -41,6 +41,16 @@ export function payeeName(r, s) {
   const name = partnerName(r, s)
   return serviceOf(name) ? partnerName(paidTo(r, s), s) : name
 }
+// Payments that a service collected for different shops are no contract. Beside three or more at one
+// shop a single other one does not matter.
+export function mixedShops(rows, s) {
+  const names = rows
+    .slice(0, 6)
+    .map((r) => payeeName(r, s))
+    .filter((name) => !serviceOf(name))
+  const most = Math.max(0, ...names.map((name) => names.filter((x) => x === name).length))
+  return names.length - most > (most > 2 ? 1 : 0)
+}
 // Bookings with the same key have the same partner, account and direction.
 export const partnerKey = (r, s) => cycleKey({ ...r, name: partnerName(r, s) })
 export function purpose(r) {
@@ -257,7 +267,8 @@ function keeper(rows, manual, s, today, divide) {
     return (r) => inTime(r) && (planned.has(r) || own.includes(r)) && claims(r)
   })
   // An identifier can name the payment its contract begins with.
-  const named = (r) => known.some(([id]) => id.endsWith('|' + r.date + '|' + r.amount))
+  const named = (r) =>
+    known.some(([id]) => (id + '|').includes('|' + r.date + '|' + r.amount + '|'))
   return (r) => named(r) || contracts.some((keeps) => keeps(r))
 }
 // Whether a payment fits a schedule entered by hand: with about its amount on any day, with up to
@@ -283,14 +294,18 @@ function assignManual(rows, manual, keeps, add) {
   }
   return rest
 }
+// Payments with less than 19 days between some of them are more than one monthly series.
+export function isCrowded(rows) {
+  const sorted = rows.slice().sort(byDate)
+  return sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19)
+}
 // Several contracts with one partner, such as two insurance policies, form separate tracks.
 function recurringTracks(rest, canonical, s, generic, today, known) {
   const cat = category(rest[0], s)
   const canSplit =
     rest[0].amount > 0 ||
     (!everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat))
-  const sorted = rest.slice().sort(byDate)
-  const crowded = sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19)
+  const crowded = isCrowded(rest)
   const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : []
   const recurring = tracks.filter(
     (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount),
@@ -308,7 +323,7 @@ function recurringTracks(rest, canonical, s, generic, today, known) {
           )))) ||
     (recurring.length && (rest[0].amount > 0 || generic))
   // Payments that keep their distance are one series at most.
-  const single = crowded ? recurring.length === 1 && recurring[0] : sorted
+  const single = crowded ? recurring.length === 1 && recurring[0] : rest.slice().sort(byDate)
   return { recurring, split, single }
 }
 // Beside one series of always the same amount there can be other payments, for example to a
@@ -382,13 +397,16 @@ function savedContractIds(s) {
     }),
   ])
 }
-// Saved identifiers of single series. Each names the payment its series once began with.
+// Saved identifiers of single series. Each names the payment its series once began with, or the one
+// with which the user began a contract outside of the others.
 function savedStarts(s) {
   return [...savedContractIds(s)].sort().flatMap((id) => {
-    const [, base, date, amount] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)$/.exec(id) || []
-    return base ? [{ id, base, date, amount: +amount }] : []
+    const [, base, date, amount, own] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)(\|own)?$/.exec(id) || []
+    return base ? [{ id, base, date, amount: +amount, own: !!own }] : []
   })
 }
+export const ownId = (base, r) => base + '|' + r.date + '|' + r.amount + '|own'
+const settled = (s, id) => s.cycles[id] != null || !!s.plans?.[id]
 const begins = (r, start) => r.date === start.date && r.amount === start.amount
 // The series a saved identifier belongs to: the one that begins with its payment or has it. If the
 // payment was taken out since, the one that begins on the same day of another month with the same
@@ -423,7 +441,7 @@ function partnerSeries(s, today, saved, canonical, manual, rest) {
   )
   if (pinned.length > 1) return keys.map((k) => [k, rest.filter((r) => cycleKey(r) === k)])
   const base = pinned[0] || canonical
-  const starts = saved.filter((x) => x.base === base)
+  const starts = saved.filter((x) => x.base === base && !x.own)
   // Without a contract with this partner, only those stay that the user confirmed one by one.
   const rejected = s.cycles[base] === 0
   if (rejected && !starts.some((x) => s.cycles[x.id])) return []
@@ -439,7 +457,7 @@ function partnerSeries(s, today, saved, canonical, manual, rest) {
     /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0])
   const known = starts.length > 0
   const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known)
-  if (generic && !pinned.length && !manual.length) return []
+  if (generic && !pinned.length && !manual.length && !known) return []
   if (!split) rest = withoutOthers(rest, recurring)
   if (!split && !manual.length)
     return allowed([[(!named && single && savedId(s, starts, [single], single)) || base, rest]])
@@ -451,14 +469,53 @@ function partnerSeries(s, today, saved, canonical, manual, rest) {
         Number(b.some((r) => Math.abs(r.amount) === s.plans[base].amount)) -
         Number(a.some((r) => Math.abs(r.amount) === s.plans[base].amount)),
     )
+  // The settings without a date are not for a contract that the user began. A series with several
+  // payments before that one is another contract.
+  const isOwn = (t) =>
+    saved.some((x) => {
+      const paid = x.own && x.base === canonical ? rest.filter((r) => begins(r, x)) : []
+      return paid.length > 0 && paid.every((r) => t.slice(0, 2).includes(r))
+    })
   const divided = series.map((t) => {
     let id = savedId(s, starts, series, t) || base + '|' + t[0].date + '|' + t[0].amount
-    if (named && !used.size) id = base
+    if (named && !used.has(base) && !isOwn(t)) id = base
     if (used.has(id)) id += '|' + used.size
     used.add(id)
     return [id, t]
   })
   return allowed(divided)
+}
+// The payments of a contract that the user began with one outside of the others: this one and what
+// continues it at the same shop. A later payment can have half or double its amount, an earlier one
+// needs about the same. Those of other contracts stay.
+function ownSeries(s, today, start, list, found, assigned) {
+  const same = (r) => begins(r, start)
+  // Of two equal payments on one day it is the one that fits the others less.
+  const company = (r) => {
+    const [id, rows = []] = found.find(([, rows]) => rows.includes(r)) || []
+    return rows.length + (settled(s, id) ? list.length : 0)
+  }
+  const [first = s.rows.find((r) => same(r) && partnerKey(r, s) === start.base)] = list
+    .filter(same)
+    .sort((a, b) => company(a) - company(b))
+  if (!first) return []
+  const shop = payeeName(first, s)
+  const share = (r) => r.amount / first.amount
+  const fits = (r) =>
+    r.date < first.date ? closePrice(first, r) : share(r) >= 0.5 && share(r) <= 2
+  const others = new Set(
+    found
+      .filter(([id, rows]) => settled(s, id) || !(rows.includes(first) || mixedShops(rows, s)))
+      .flatMap(([, rows]) => rows),
+  )
+  const free = list.filter(
+    (r) => r === first || (fits(r) && !others.has(r) && payeeName(r, s) === shop),
+  )
+  const tracks = trackRows(free, today)
+  // If the user took out the payment since, the ones like it remain.
+  const track = tracks.find((t) => t.includes(first)) || seriesOf(s, start, tracks) || []
+  const own = withoutExtras(s, today, start.id, track, assigned)
+  return track.filter((r) => r === first || own.includes(r))
 }
 function groupRows(s, today) {
   const groups = new Map()
@@ -468,11 +525,17 @@ function groupRows(s, today) {
   }
   const saved = savedStarts(s)
   for (const [canonical, { rows, manual }] of partnerBuckets(s, today, add)) {
-    const divide = (list) =>
-      partnerSeries(s, today, saved, canonical, manual, list).map(([id, own]) => [
-        id,
-        withoutExtras(s, today, id, own, groups.get(id)),
-      ])
+    const without = ([id, own]) => [id, withoutExtras(s, today, id, own, groups.get(id))]
+    const divide = (list) => {
+      let found = partnerSeries(s, today, saved, canonical, manual, list).map(without)
+      for (const start of saved) {
+        if (!start.own || start.base !== canonical || !settled(s, start.id)) continue
+        const own = ownSeries(s, today, start, list, found, groups.get(start.id))
+        found = found.map(([id, rows]) => [id, rows.filter((r) => !own.includes(r))])
+        found.push([start.id, own])
+      }
+      return found
+    }
     const keeps = keeper(rows, manual, s, today, divide)
     for (const [id, list] of divide(assignManual(rows, manual, keeps, add)))
       for (const r of list) add(id, r)
@@ -488,8 +551,8 @@ export function subscription(r, s) {
 export const offset = (older, newer, n) => Math.abs(distance(month(older.date, n), newer.date))
 export const closePrice = (a, b) => Math.abs(a.amount - b.amount) <= Math.abs(b.amount) * sameAmount
 
-// A switch requires disjoint histories and evidence of the same cadence or price.
-// Keep the latest account's key so edits, exclusions and future payments stay on that account.
+// A switch requires disjoint histories and evidence of the same cadence or price. The settings of
+// the user stay with the contract, so the identifier that has them counts, else the latest one.
 function joinAccountChanges(groups, s) {
   const byPartner = new Map()
   for (const [id, rows] of groups) {
@@ -527,11 +590,11 @@ function joinAccountChanges(groups, s) {
         after = parts[i]
       const prev = before.rows.at(-1),
         first = after.rows[0]
+      const saved = [before, after].filter((p) => settled(s, p.id))
       if (
         prev.account === first.account ||
         distance(first.date, prev.date) < 18 ||
-        s.cycles[before.id] != null ||
-        s.plans?.[before.id]
+        saved.length > 1
       )
         continue
       const same = closePrice(first, prev)
@@ -548,6 +611,9 @@ function joinAccountChanges(groups, s) {
       if (!compatible || before.rows.length + after.rows.length < 3) continue
       after.rows.unshift(...before.rows)
       groups.delete(before.id)
+      groups.delete(after.id)
+      after.id = (saved[0] || after).id
+      groups.set(after.id, after.rows)
     }
   }
   return groups

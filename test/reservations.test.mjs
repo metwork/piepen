@@ -266,6 +266,60 @@ test('While the salary is late, reserved debits count and credits wait for their
   assert.equal(likeBooked(rows, row(due, -10800), today, extra), 179200)
   assert.equal(available(state(rows, [row(today, 200000, 'Testfirma')], extra), today).free, 190000)
 })
+test('A salary that is only reserved ends the period and counts with its booking', () => {
+  const salary = (date, amount = 200000, more) =>
+    row(date, amount, 'Testfirma', { note: 'Gehalt', ...more })
+  const paid = ['2026-07-28', '2026-08-28'].map((date) => salary(date))
+  const at = (rows, pending, more, day = '2026-09-24') => {
+    const s = state(rows, pending, { availableUntil: 'salary', ...more })
+    const { start, date, days, free } = available(s, day)
+    return [start.slice(5), date.slice(5), days, free]
+  }
+  const usual = ['08-28', '09-28', 4, 200000]
+  assert.deepEqual(at(paid), usual)
+  for (const [date, days] of [
+    ['2026-09-24', 0],
+    ['2026-09-27', 3],
+    ['2026-09-28', 4],
+  ])
+    assert.deepEqual(at(paid, [salary(date)]), ['08-28', date.slice(5), days, 200000], date)
+  // It never makes the period longer, and the booking starts the next one.
+  assert.deepEqual(at(paid, [salary('2026-09-30')]), usual)
+  assert.equal(at([...paid, salary('2026-09-24')])[0], '09-24')
+  // Its partner tells what it is, with a bonus as well. The usual purpose can be missing.
+  const plain = (amount, more) => [salary('2026-09-25', amount, { note: '', ...more })]
+  assert.deepEqual(at(paid, plain(260000)), ['08-28', '09-25', 1, 200000])
+  assert.deepEqual(at(paid, plain(1200, { name: 'Lena Muster' })), ['08-28', '09-28', 4, 201200])
+  // Less than half of it is something else, and so is what goes to the employer.
+  assert.deepEqual(at(paid, plain(90000)), ['08-28', '09-28', 4, 290000])
+  assert.deepEqual(at(paid, plain(-200000)), ['08-28', '09-28', 4, 0])
+  // The employer is known beside a second series as well.
+  const travel = ['2026-06-10', '2026-07-10', '2026-08-10', '2026-09-10'].map((date) =>
+    salary(date, 5000, { note: 'Reisekosten' }),
+  )
+  assert.deepEqual(at([...paid, ...travel], plain(210000)), ['08-28', '09-25', 1, 205000])
+  // One can be booked for a later day already, and another one reserved before.
+  const monday = [...paid, salary('2026-09-28')]
+  assert.deepEqual(at(monday), usual)
+  assert.deepEqual(at(monday, plain(150000)), ['08-28', '09-25', 1, 200000])
+  // Without a contract the category has to do, unless the user rejected the partner.
+  const first = [salary('2026-08-28')]
+  assert.deepEqual(at(first, [salary('2026-09-25')]), ['08-28', '09-25', 1, 200000])
+  const rejected = { cycles: { 'musterwerk|1': 0 } }
+  const other = [salary('2026-09-25', 50000, { name: 'Musterwerk' })]
+  assert.deepEqual(at(first, other), ['08-28', '09-25', 1, 200000])
+  assert.deepEqual(at(first, other, rejected), ['08-28', '09-28', 4, 250000])
+  // One from a second employer a few days later belongs to the same payday.
+  const second = salary('2026-09-07', 50000, { name: 'Musterwerk' })
+  assert.deepEqual(at(paid, [second], {}, '2026-09-04'), ['08-28', '09-28', 24, 250000])
+  // The calendar month does not depend on the salary.
+  assert.deepEqual(at(paid, [salary('2026-09-25')], { availableUntil: 'month' }), [
+    '09-01',
+    '10-01',
+    7,
+    200000,
+  ])
+})
 test('A late debit that is reserved with another amount is not missing', () => {
   const rows = ['2026-06-03', '2026-07-03', '2026-08-03'].map((date) => row(date, -10000))
   rows.push(row('2026-07-20', -700))

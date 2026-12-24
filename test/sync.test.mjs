@@ -73,6 +73,35 @@ test('Price change and unusual expense alerts only for new transactions', () => 
     assert.deepEqual(changes(old, next, today), ['price', 'expense'], today)
   assert.deepEqual(changes(next, next, '2026-03-02'), [])
 })
+test('An unusual expense is compared with the same shop, however it was paid', () => {
+  const paypal = 'PayPal Europe S.a.r.l. et Cie S.C.A'
+  const pay = (shop, amount, date) => ({
+    account: 'main',
+    date,
+    name: paypal,
+    note: `1234567890123/PP.1234.PP/. ${shop}, Ihr Einkauf bei ${shop}`,
+    amount,
+  })
+  const direct = (name, amount, date) => ({ ...pay('', amount, date), name, note: '' })
+  const dates = ['2026-01-07', '2026-01-23', '2026-02-11', '2026-02-20']
+  const old = state()
+  old.rows = dates.flatMap((date, i) => [
+    pay('Testladen', -1000 - i * 100, date),
+    pay('Musikhaus Muster', -15000 - i * 100, date),
+    pay('', -900 - i * 100, date),
+  ])
+  const alerts = (...rows) => changes(old, { ...old, rows: [...old.rows, ...rows] }, '2026-03-02')
+  const at = '2026-03-02'
+  // Twice as much as usual and 50 euros more.
+  assert.deepEqual(alerts(pay('Testladen', -6500, at)), ['expense'])
+  assert.deepEqual(alerts(direct('Testladen', -6500, at)), ['expense'])
+  assert.deepEqual(alerts(pay('Musikhaus Muster', -16000, at)), [])
+  // A new shop has nothing to compare with, and neither has a purchase that names none.
+  for (const shop of ['Buchladen Muster', '']) {
+    assert.deepEqual(alerts(pay(shop, -6500, at)), [], shop)
+    assert.deepEqual(alerts(pay(shop, -31000, at)), ['expense'], shop)
+  }
+})
 test('Push subscriptions · simulated delivery and removal of expired devices', async (t) => {
   const { db } = fixture(t)
   let count = 0

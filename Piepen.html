@@ -5095,16 +5095,18 @@ function classifyText(r) {
   if (station) return { cat: "Bus & Bahn", match: station[0] };
   return { cat: r.amount > 0 ? special.income : special.other };
 }
+var received = "|+";
 function learnedCategory(r, s) {
   const shop = findShop(r, s);
   if (shop && r.amount < 0) {
-    const rule = s.tags["shop:" + shop.id];
-    if (rule || shop.edited || serviceOf(r.name)) return rule || "";
+    const rule2 = s.tags["shop:" + shop.id];
+    if (rule2 || shop.edited || serviceOf(r.name)) return rule2 || "";
   }
   const to = paidTo(r, s);
   if (shop && /^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(to.name) && !findShop({ name: to.name }, s))
     return "";
-  return s.tags[merchant(to)] || s.tags[key(to)];
+  const rule = (side2) => s.tags[merchant(to) + side2] || s.tags[key(to) + side2];
+  return r.amount > 0 && rule(received) || rule("");
 }
 var generalRule = (r, s) => merchant(paidTo(r, s)) + "|" + Math.sign(r.amount);
 var modelThreshold = 0.85;
@@ -5149,11 +5151,12 @@ function learn(s, r, cat) {
   if (cat === special.transfer) return;
   const shop = findShop(r, s);
   const name = merchant(paidTo(r, s));
-  const tag = shop && r.amount < 0 ? "shop:" + shop.id : name;
+  const tag = r.amount > 0 ? name + received : shop ? "shop:" + shop.id : name;
+  const both = r.amount < 0 || !s.tags[tag];
   delete s.tags[tag];
   delete s.tags[generalRule(r, s)];
   if (!cat) {
-    delete s.tags[name];
+    if (both) delete s.tags[name];
     return;
   }
   const found = categoryInfo({ ...r, cat: "", transfer: false, ml: void 0 }, s);
@@ -5298,6 +5301,11 @@ function partnerName(r, s) {
 function payeeName(r, s) {
   const name = partnerName(r, s);
   return serviceOf(name) ? partnerName(paidTo(r, s), s) : name;
+}
+function mixedShops(rows2, s) {
+  const names = rows2.slice(0, 6).map((r) => payeeName(r, s)).filter((name) => !serviceOf(name));
+  const most = Math.max(0, ...names.map((name) => names.filter((x) => x === name).length));
+  return names.length - most > (most > 2 ? 1 : 0);
 }
 var partnerKey = (r, s) => cycleKey({ ...r, name: partnerName(r, s) });
 function purpose(r) {
@@ -5461,7 +5469,7 @@ function keeper(rows2, manual, s, today, divide) {
     const claims = claim(own.filter(inTime), s.cycles[id], toSchedule);
     return (r) => inTime(r) && (planned.has(r) || own.includes(r)) && claims(r);
   });
-  const named = (r) => known.some(([id]) => id.endsWith("|" + r.date + "|" + r.amount));
+  const named = (r) => known.some(([id]) => (id + "|").includes("|" + r.date + "|" + r.amount + "|"));
   return (r) => named(r) || contracts2.some((keeps) => keeps(r));
 }
 var fitsSchedule = (change, days) => change < 0.16 || days <= 4 && change <= 0.5;
@@ -5483,11 +5491,14 @@ function assignManual(rows2, manual, keeps, add) {
   }
   return rest;
 }
+function isCrowded(rows2) {
+  const sorted = rows2.slice().sort(byDate);
+  return sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19);
+}
 function recurringTracks(rest, canonical, s, generic, today, known) {
   const cat = category(rest[0], s);
   const canSplit = rest[0].amount > 0 || !everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat);
-  const sorted = rest.slice().sort(byDate);
-  const crowded = sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19);
+  const crowded = isCrowded(rest);
   const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : [];
   const recurring = tracks.filter(
     (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount)
@@ -5495,7 +5506,7 @@ function recurringTracks(rest, canonical, s, generic, today, known) {
   const split = recurring.length >= 2 && (rest[0].amount > 0 || (known || recurring.length <= 6) && recurring.some(
     (t) => t.length >= 3 || purpose(t[0]) || t[0].amount !== recurring[0][0].amount || canonical !== cycleKey(t[0])
   )) || recurring.length && (rest[0].amount > 0 || generic);
-  const single = crowded ? recurring.length === 1 && recurring[0] : sorted;
+  const single = crowded ? recurring.length === 1 && recurring[0] : rest.slice().sort(byDate);
   return { recurring, split, single };
 }
 function withoutOthers(rest, recurring) {
@@ -5558,10 +5569,12 @@ function savedContractIds(s) {
 }
 function savedStarts(s) {
   return [...savedContractIds(s)].sort().flatMap((id) => {
-    const [, base2, date2, amount] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)$/.exec(id) || [];
-    return base2 ? [{ id, base: base2, date: date2, amount: +amount }] : [];
+    const [, base2, date2, amount, own] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)(\|own)?$/.exec(id) || [];
+    return base2 ? [{ id, base: base2, date: date2, amount: +amount, own: !!own }] : [];
   });
 }
+var ownId = (base2, r) => base2 + "|" + r.date + "|" + r.amount + "|own";
+var settled = (s, id) => s.cycles[id] != null || !!s.plans?.[id];
 var begins = (r, start) => r.date === start.date && r.amount === start.amount;
 function seriesOf(s, start, series) {
   const same = (r) => begins(r, start);
@@ -5584,7 +5597,7 @@ function partnerSeries(s, today, saved2, canonical, manual, rest) {
   );
   if (pinned.length > 1) return keys.map((k) => [k, rest.filter((r) => cycleKey(r) === k)]);
   const base2 = pinned[0] || canonical;
-  const starts = saved2.filter((x) => x.base === base2);
+  const starts = saved2.filter((x) => x.base === base2 && !x.own);
   const rejected = s.cycles[base2] === 0;
   if (rejected && !starts.some((x) => s.cycles[x.id])) return [];
   const allowed = (list) => rejected ? list.filter(([id]) => s.cycles[id]) : list;
@@ -5597,7 +5610,7 @@ function partnerSeries(s, today, saved2, canonical, manual, rest) {
   const generic = /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0]);
   const known = starts.length > 0;
   const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known);
-  if (generic && !pinned.length && !manual.length) return [];
+  if (generic && !pinned.length && !manual.length && !known) return [];
   if (!split) rest = withoutOthers(rest, recurring);
   if (!split && !manual.length)
     return allowed([[!named && single && savedId(s, starts, [single], single) || base2, rest]]);
@@ -5607,14 +5620,40 @@ function partnerSeries(s, today, saved2, canonical, manual, rest) {
     series.sort(
       (a, b) => Number(b.some((r) => Math.abs(r.amount) === s.plans[base2].amount)) - Number(a.some((r) => Math.abs(r.amount) === s.plans[base2].amount))
     );
+  const isOwn = (t) => saved2.some((x) => {
+    const paid = x.own && x.base === canonical ? rest.filter((r) => begins(r, x)) : [];
+    return paid.length > 0 && paid.every((r) => t.slice(0, 2).includes(r));
+  });
   const divided = series.map((t) => {
     let id = savedId(s, starts, series, t) || base2 + "|" + t[0].date + "|" + t[0].amount;
-    if (named && !used.size) id = base2;
+    if (named && !used.has(base2) && !isOwn(t)) id = base2;
     if (used.has(id)) id += "|" + used.size;
     used.add(id);
     return [id, t];
   });
   return allowed(divided);
+}
+function ownSeries(s, today, start, list, found, assigned) {
+  const same = (r) => begins(r, start);
+  const company = (r) => {
+    const [id, rows2 = []] = found.find(([, rows3]) => rows3.includes(r)) || [];
+    return rows2.length + (settled(s, id) ? list.length : 0);
+  };
+  const [first = s.rows.find((r) => same(r) && partnerKey(r, s) === start.base)] = list.filter(same).sort((a, b) => company(a) - company(b));
+  if (!first) return [];
+  const shop = payeeName(first, s);
+  const share = (r) => r.amount / first.amount;
+  const fits = (r) => r.date < first.date ? closePrice(first, r) : share(r) >= 0.5 && share(r) <= 2;
+  const others = new Set(
+    found.filter(([id, rows2]) => settled(s, id) || !(rows2.includes(first) || mixedShops(rows2, s))).flatMap(([, rows2]) => rows2)
+  );
+  const free = list.filter(
+    (r) => r === first || fits(r) && !others.has(r) && payeeName(r, s) === shop
+  );
+  const tracks = trackRows(free, today);
+  const track = tracks.find((t) => t.includes(first)) || seriesOf(s, start, tracks) || [];
+  const own = withoutExtras(s, today, start.id, track, assigned);
+  return track.filter((r) => r === first || own.includes(r));
 }
 function groupRows(s, today) {
   const groups = /* @__PURE__ */ new Map();
@@ -5624,10 +5663,17 @@ function groupRows(s, today) {
   };
   const saved2 = savedStarts(s);
   for (const [canonical, { rows: rows2, manual }] of partnerBuckets(s, today, add)) {
-    const divide = (list) => partnerSeries(s, today, saved2, canonical, manual, list).map(([id, own]) => [
-      id,
-      withoutExtras(s, today, id, own, groups.get(id))
-    ]);
+    const without = ([id, own]) => [id, withoutExtras(s, today, id, own, groups.get(id))];
+    const divide = (list) => {
+      let found = partnerSeries(s, today, saved2, canonical, manual, list).map(without);
+      for (const start of saved2) {
+        if (!start.own || start.base !== canonical || !settled(s, start.id)) continue;
+        const own = ownSeries(s, today, start, list, found, groups.get(start.id));
+        found = found.map(([id, rows3]) => [id, rows3.filter((r) => !own.includes(r))]);
+        found.push([start.id, own]);
+      }
+      return found;
+    };
     const keeps = keeper(rows2, manual, s, today, divide);
     for (const [id, list] of divide(assignManual(rows2, manual, keeps, add)))
       for (const r of list) add(id, r);
@@ -5662,7 +5708,8 @@ function joinAccountChanges(groups, s) {
     for (let i = 1; i < parts.length; i++) {
       const before2 = parts[i - 1], after = parts[i];
       const prev = before2.rows.at(-1), first = after.rows[0];
-      if (prev.account === first.account || distance(first.date, prev.date) < 18 || s.cycles[before2.id] != null || s.plans?.[before2.id])
+      const saved2 = [before2, after].filter((p) => settled(s, p.id));
+      if (prev.account === first.account || distance(first.date, prev.date) < 18 || saved2.length > 1)
         continue;
       const same = closePrice(first, prev);
       const compatible = intervals.some((n) => {
@@ -5676,6 +5723,9 @@ function joinAccountChanges(groups, s) {
       if (!compatible || before2.rows.length + after.rows.length < 3) continue;
       after.rows.unshift(...before2.rows);
       groups.delete(before2.id);
+      groups.delete(after.id);
+      after.id = (saved2[0] || after).id;
+      groups.set(after.id, after.rows);
     }
   }
   return groups;
@@ -5852,6 +5902,16 @@ function splitServiceRules(s) {
   for (const r of chosen.sort((a, b) => a.date.localeCompare(b.date))) learn(s, r, r.cat);
   s.shopSchema = 7;
 }
+function separateIncomeRules(s) {
+  if (s.shopSchema >= 8) return;
+  for (const [k, cat] of Object.entries(s.tags)) {
+    if (cat !== special.income && parentOf(s, cat) !== special.income) continue;
+    if (k.startsWith("shop:") || /\|-?1$/.test(k)) continue;
+    delete s.tags[k];
+    s.tags[k + "|+"] ??= cat;
+  }
+  s.shopSchema = 8;
+}
 
 // shared/ledger.mjs
 function personKey(name) {
@@ -5936,6 +5996,7 @@ function prepare(s) {
   retireLabels(s);
   renameLabels(s);
   splitServiceRules(s);
+  separateIncomeRules(s);
   const pos = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     r.account ??= "main";
@@ -6132,7 +6193,7 @@ function salaryEstimate(rows2) {
 function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
   const [last, prev] = rows2;
   const cat = plan.cat ? "" : category(last, s);
-  if (!prev || casualPurchase(rows2, s, cat)) return null;
+  if (!prev || casualPurchase(rows2, s, cat) || mixedShops(rows2, s)) return null;
   const review2 = (reviewReason, interval2) => {
     if (!plan.end && day(month(last.date, interval2), 5) >= (retainFrom || today))
       ownerReview?.push({ ...last, id, rows: rows2, interval: interval2, reviewReason });
@@ -6298,13 +6359,53 @@ function bookingContracts(s, today, active) {
   for (const c of active) add(c.id, c.rows, c.end);
   return result;
 }
-function dropContract(s, id, rows2) {
+function dropContract(s, id, rows2, today) {
   const { cat } = s.plans[id] || {};
   if (cat) {
     for (const r of rows2) if (!r.cat) Object.assign(r, { cat, noTraining: true });
   }
+  for (const [from2, to] of Object.entries(s.mergedContracts || {}))
+    if (to === id) dropContract(s, from2, [], today);
+  const groups = contractGroups(s, today);
+  const own = (groups.get(id) || []).filter((r) => !r.contractId);
+  const paid = new Map(own.map((r) => [partnerKey(r, s), r]));
   delete s.plans[id];
-  s.cycles[id] = 0;
+  delete s.cycles[id];
+  if (!paid.has(id)) s.cycles[id] = 0;
+  for (const [partner, r] of paid.has(id) ? paid : []) {
+    const others = [...groups.keys()].some((k) => k.startsWith(partner + "|"));
+    s.cycles[others ? partner + "|" + r.date + "|" + r.amount : partner] = 0;
+  }
+}
+function looseId(s, r, active) {
+  const base2 = partnerKey(r, s);
+  const own = ownId(base2, r);
+  const saved2 = Object.keys({ ...s.cycles, ...s.plans }).some(
+    (id) => id.startsWith(base2) && (s.cycles[id] || s.plans[id])
+  );
+  const running = active.some((c) => c.rows.some((x) => partnerKey(x, s) === base2));
+  const shared = saved2 || running || serviceOf(partnerName(r, s)) || s.cycles[own] === 0;
+  return shared ? own : base2;
+}
+function beginContract(s, id, r, interval, today) {
+  const cycles = { ...s.cycles, [id]: interval };
+  const rows2 = contractGroups({ ...s, cycles }, today).get(id);
+  const alone = !rows2?.includes(r) || isCrowded(rows2);
+  s.cycles[alone ? ownId(partnerKey(r, s), r) : id] = interval;
+}
+function leaveAccount(s, account2, today) {
+  const rows2 = s.rows.filter((r) => r.account !== account2);
+  const after = /* @__PURE__ */ new Map();
+  for (const [id, list] of contractGroups({ ...s, rows: rows2 }, today))
+    for (const r of list) after.set(r, id);
+  for (const [id, list] of contractGroups(s, today)) {
+    const to = after.get(list.find((r) => r.account !== account2));
+    if (!to || to === id) continue;
+    for (const saved2 of [s.plans, s.cycles]) {
+      if (id in saved2) saved2[to] = saved2[id];
+      delete saved2[id];
+    }
+  }
 }
 function archiveFor(s, today) {
   if (!s.archive?.length) return [];
@@ -6332,6 +6433,7 @@ function dateBias(s, id, rows2, today, dom) {
 function paymentStart(s, today) {
   return incomePeriod(s, today)?.start || month(today, 0, 1);
 }
+var samePayday = 10;
 function salaryDeposits(s, today) {
   const active = contracts(s, today);
   const contractOf = bookingContracts(s, today, active);
@@ -6343,23 +6445,27 @@ function salaryDeposits(s, today) {
     return { name: partnerName(c.rows[0] || source, s), salary: c.amount };
   });
   const extra = (r) => !salaryRows.has(r) && employers.some(({ name, salary }) => r.amount * 2 < salary && partnerName(r, s) === name);
-  const deposits = s.rows.filter((r) => {
+  const isSalary = (r) => {
     if (r.transfer || r.amount <= 0 || extra(r)) return false;
     const id = salaryRows.get(r) ?? cycleKey(r);
     if (s.plans?.[id]?.end && !byId.has(id)) return false;
     const cat = category(r, s, contractOf.get(r));
     return s.cycles[id] !== 0 && (byId.has(id) || cat === special.salary);
-  });
-  return { salaries, salaryRows, byId, deposits };
+  };
+  const employer = (r) => employers.some(({ name }) => partnerName(r, s) === name);
+  const reserved = (s.accounts || []).flatMap((a) => a.pending || []).filter((r) => isSalary(r) || employer(r) && !extra(r));
+  return { salaries, salaryRows, byId, deposits: s.rows.filter(isSalary), reserved };
 }
 function incomePeriod(s, today) {
   if (s.availableUntil === "month") return { start: month(today, 0, 1), date: month(today, 1, 1) };
-  const { salaries, salaryRows, byId, deposits } = salaryDeposits(s, today);
+  const { salaries, salaryRows, byId, deposits, reserved } = salaryDeposits(s, today);
   const last = deposits.filter((r) => r.date <= today).reduce((a, r) => !a || r.date > a.date ? r : a, void 0);
   if (!last) return null;
+  const [hold] = reserved.map((r) => r.date).filter((d) => distance(d, last.date) > samePayday).sort();
+  const until = (date3) => ({ start: last.date, date: hold < date3 ? hold : date3 });
   const planned = salaries[0]?.next;
   const [ahead] = deposits.map((r) => r.date).filter((d) => d > today).sort();
-  if (ahead) return { start: last.date, date: planned < ahead ? planned : ahead };
+  if (ahead) return until(planned < ahead ? planned : ahead);
   const series = byId.get(salaryRows.get(last) ?? cycleKey(last));
   let date2 = planned || month(last.date, 1);
   if (series) {
@@ -6367,7 +6473,7 @@ function incomePeriod(s, today) {
     const due = plan?.source ? upcoming(plan.start, day(last.date, 4), series.interval) : dueDate(month(last.date, series.interval, series.dom), series.shift, series.direction);
     if (due < date2) date2 = due;
   }
-  return { start: last.date, date: date2 };
+  return until(date2);
 }
 function salaryStarts(s, today) {
   const current = incomePeriod(s, today);
@@ -6378,7 +6484,7 @@ function salaryStarts(s, today) {
   const dates = salaryDeposits(before2, current.start).deposits.map((r) => r.date);
   for (const d of [...new Set(dates)].sort().reverse()) {
     if (d >= current.start) continue;
-    if (distance(starts[0], d) > 10) starts.unshift(d);
+    if (distance(starts[0], d) > samePayday) starts.unshift(d);
     else if (starts.length > 1) starts[0] = d;
   }
   return starts;
@@ -6416,7 +6522,7 @@ function irregular(s, today, active) {
     if (!rows2 || rows2.length < 3) continue;
     rows2.sort((a, b) => b.date.localeCompare(a.date));
     const last = rows2[0], cat = category(last, s);
-    if (last.date < day(today, -100) || casualPurchase(rows2, s, cat) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
+    if (last.date < day(today, -100) || casualPurchase(rows2, s, cat) || mixedShops(rows2, s) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
       continue;
     const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs;
     const gaps = [gap(last, rows2[1]), gap(rows2[1], rows2[2])];
@@ -6602,11 +6708,11 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
       pairs.push({ hold, event, change, days: late < -5 ? 31 - late : Math.abs(late) });
     }
   pairs.sort((a, b) => a.change - b.change || a.days - b.days);
-  const settled = /* @__PURE__ */ new Set();
+  const settled2 = /* @__PURE__ */ new Set();
   for (const { hold, event } of pairs) {
-    if (hold.event || settled.has(event)) continue;
+    if (hold.event || settled2.has(event)) continue;
     hold.event = event;
-    settled.add(event);
+    settled2.add(event);
   }
   const inTime = ({ r, date: date2 }) => date2 <= end || end < today && r.amount < 0;
   const pending = holds.filter(inTime).map(({ r, date: date2, event }) => ({
@@ -6616,7 +6722,7 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
     matchedContract: event?.id,
     cat: event?.cat || category(r, s)
   }));
-  const expected = events.filter((e) => e.date <= end && !settled.has(e));
+  const expected = events.filter((e) => e.date <= end && !settled2.has(e));
   return [...expected, ...pending].sort((a, b) => a.date.localeCompare(b.date));
 }
 function distinctBillingDays(a, b) {
@@ -9416,7 +9522,8 @@ function otherDates(r) {
 function shortPurpose(note) {
   const words3 = (note || "").replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim().split(/\s+/);
   const first = words3.findIndex((word) => !/\d{12}/.test(word));
-  return words3.slice(Math.max(first, 0)).join(" ");
+  const text = words3.slice(Math.max(first, 0)).join(" ");
+  return /[^\s\p{P}]/u.test(text.replace(/\bihr einkauf bei\b|\bpp\.\d+\.pp\b/gi, "")) ? text : "";
 }
 function purposeFact(note) {
   const text = shortPurpose(note);
@@ -9609,7 +9716,7 @@ function cycleField(c, k) {
       0: "Kein Vertrag",
       ...periods
     },
-    app.data.cycles[k] ?? ""
+    String(app.data.cycles[k] ?? "")
   ) + "</label>";
 }
 var sameAssignment = (r, f) => f.assignment === (r.contractId || "");
@@ -9622,9 +9729,12 @@ function writeContract(s, item, r, k, f) {
     dropContract(
       s,
       k,
-      s.rows.filter((x) => app.contractOf.get(x === item ? r : x) === k)
+      s.rows.filter((x) => app.contractOf.get(x === item ? r : x) === k),
+      app.today
     );
-  else if (f.cycle) s.cycles[k] = +f.cycle;
+  else if (f.cycle && (contractIdOf(r) || app.active.some((c) => c.id === k)))
+    s.cycles[k] = +f.cycle;
+  else if (f.cycle) beginContract(s, k, item, +f.cycle, app.today);
   else {
     const { cat } = s.plans[k] || {};
     delete s.cycles[k];
@@ -9781,7 +9891,7 @@ function edit(i, back, memo) {
   const saved2 = r.memo || "";
   memo ??= saved2;
   const c = app.active.find((x) => x.rows.includes(r));
-  const k = c?.id || contractIdOf(r) || cycleKey({ ...r, name: partnerName(r, app.data) });
+  const k = c?.id || contractIdOf(r) || looseId(app.data, r, app.active);
   const p = counterpart(app.data, r);
   const proposal = categoryProposal(r);
   const { chart: chart2 = "", others } = merchantHistory(r);
@@ -10083,11 +10193,11 @@ function dueText(c) {
 }
 function rejectContract(c) {
   if (!c || app.data.plans[c.id]?.source) return;
-  dropContract(app.data, c.id, bookingsOf(c.id));
+  dropContract(app.data, c.id, bookingsOf(c.id), app.today);
   return save((c.manual ? "Vertrag entfernt" : "Kein Vertrag") + " · Buchungen bleiben erhalten");
 }
 function deleteContract(c) {
-  dropContract(app.data, c.id, bookingsOf(c.id));
+  dropContract(app.data, c.id, bookingsOf(c.id), app.today);
   for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId;
   if (!c.rows.length) delete app.data.cycles[c.id];
   return save("Vertrag gelöscht");
@@ -13431,6 +13541,7 @@ function removeAccountDialog(id) {
           delete app.data.plans[k];
           delete app.data.cycles[k];
         }
+      leaveAccount(app.data, id, app.today);
       app.data.accounts = app.data.accounts.filter((x) => x.id !== id);
       app.data.rows = app.data.rows.filter((x) => x.account !== id);
       app.accountFilter = "";

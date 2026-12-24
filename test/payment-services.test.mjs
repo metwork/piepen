@@ -231,7 +231,33 @@ test('The version that only knew the shops behind PayPal left the other rules br
     s.rows.map((r) => category(r, s)),
     ['Elektronik', 'Shopping', 'Haushalt', 'Haushalt', 'Sonstiges', 'Reisen'],
   )
-  assert.equal(s.shopSchema, 7)
+  assert.equal(s.shopSchema, 8)
+})
+
+test('A category for income that applied to payments as well is left to money received', () => {
+  const rows = ['Lena Muster', 'Jonas Muster', 'Testfirma'].flatMap((name) => [
+    booking(name, '', { amount: 1200 }),
+    booking(name),
+  ])
+  // What was agreed for one direction only or chosen for a known shop stays.
+  const others = {
+    testfirma: 'Reisen',
+    'alex beispiel|1': 'Einnahmen',
+    'alex beispiel|-1': 'Sonstiges',
+    'shop:rewe': 'Einnahmen',
+  }
+  const tags = { 'lena muster': 'Einnahmen', 'jonas muster': 'Zuschuss', ...others }
+  const labels = { Zuschuss: { parent: 'Einnahmen' } }
+  const s = state(rows, { shopSchema: 7, tags, labels })
+  assert.deepEqual(
+    s.rows.map((r) => category(r, s)),
+    ['Einnahmen', 'Sonstiges', 'Zuschuss', 'Sonstiges', 'Reisen', 'Reisen'],
+  )
+  const moved = { 'lena muster|+': 'Einnahmen', 'jonas muster|+': 'Zuschuss' }
+  assert.deepEqual({ ...s.tags }, { ...others, ...moved })
+  // It happens once. The user can still choose it for a payment.
+  learn(s, s.rows[1], 'Einnahmen')
+  assert.equal(category(prepare(structuredClone(s)).rows[1], s), 'Einnahmen')
 })
 
 test('The model learns from the shops and never from the payment service', () => {

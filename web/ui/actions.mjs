@@ -1,4 +1,4 @@
-import { prepare } from '../../shared/engine.mjs'
+import { leaveAccount, prepare } from '../../shared/engine.mjs'
 import { accountForm, sortAccounts } from './accounts.mjs'
 import { bankAccess, copyText } from './bank-access.mjs'
 import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
@@ -139,6 +139,7 @@ function removeAccountDialog(id) {
           delete app.data.plans[k]
           delete app.data.cycles[k]
         }
+      leaveAccount(app.data, id, app.today)
       app.data.accounts = app.data.accounts.filter((x) => x.id !== id)
       app.data.rows = app.data.rows.filter((x) => x.account !== id)
       app.accountFilter = ''

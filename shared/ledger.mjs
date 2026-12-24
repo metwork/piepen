@@ -9,6 +9,7 @@ import {
   migrateLabels,
   renameLabels,
   retireLabels,
+  separateIncomeRules,
   splitServiceRules,
 } from './migrations.mjs'
 
@@ -122,6 +123,7 @@ export function prepare(s) {
   retireLabels(s)
   renameLabels(s)
   splitServiceRules(s)
+  separateIncomeRules(s)
   const pos = new Map()
   for (const r of s.rows) {
     r.account ??= 'main'

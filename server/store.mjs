@@ -1,4 +1,5 @@
 import { updateTraining } from '../shared/classifier.mjs'
+import { serviceOf } from '../shared/payment-services.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createCipheriv, createDecipheriv, hkdfSync } from 'node:crypto'
 import {
@@ -17,6 +18,7 @@ import {
   contracts,
   applyBank,
   bookingKey,
+  payeeName,
   rowKey,
   day,
   iso,
@@ -34,10 +36,12 @@ export function changes(previous, next, today) {
   const expenses = previous.rows.filter(
     (r) => !r.transfer && r.amount < 0 && r.date >= day(today, -90),
   )
+  // Behind a payment service the shop counts. If it is not named, there is nothing to compare with.
+  const byPayee = Map.groupBy(fresh.length ? expenses : [], (r) => payeeName(r, next))
   const unusual = fresh.filter((r) => {
     if (fixed.has(r)) return false
-    const amounts = expenses
-      .filter((x) => x.name === r.name)
+    const payee = payeeName(r, next)
+    const amounts = ((!serviceOf(payee) && byPayee.get(payee)) || [])
       .map((x) => -x.amount)
       .sort((a, b) => a - b)
     return (

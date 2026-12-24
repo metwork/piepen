@@ -4,14 +4,14 @@ import { budgetDate } from '../../shared/purchases.mjs'
 import { special } from '../../shared/engine.mjs'
 import { isExample, needsReview } from '../../shared/classifier.mjs'
 import {
+  beginContract,
   bookingContracts,
   category,
   categoryInfo,
   counterpart,
-  cycleKey,
+  looseId,
   month,
   otherSide,
-  partnerName,
   payeeName,
   day,
   dayGroups,
@@ -257,7 +257,9 @@ function shortPurpose(note) {
     .trim()
     .split(/\s+/)
   const first = words.findIndex((word) => !/\d{12}/.test(word))
-  return words.slice(Math.max(first, 0)).join(' ')
+  const text = words.slice(Math.max(first, 0)).join(' ')
+  // PayPal can leave out the shop. The words around it say nothing alone.
+  return /[^\s\p{P}]/u.test(text.replace(/\bihr einkauf bei\b|\bpp\.\d+\.pp\b/gi, '')) ? text : ''
 }
 // A very long purpose starts with its first words. The button shows the rest in place.
 function purposeFact(note) {
@@ -634,7 +636,7 @@ function cycleField(c, k) {
         0: 'Kein Vertrag',
         ...periods,
       },
-      app.data.cycles[k] ?? '',
+      String(app.data.cycles[k] ?? ''),
     ) +
     '</label>'
   )
@@ -656,8 +658,11 @@ function writeContract(s, item, r, k, f) {
       s,
       k,
       s.rows.filter((x) => app.contractOf.get(x === item ? r : x) === k),
+      app.today,
     )
-  else if (f.cycle) s.cycles[k] = +f.cycle
+  else if (f.cycle && (contractIdOf(r) || app.active.some((c) => c.id === k)))
+    s.cycles[k] = +f.cycle
+  else if (f.cycle) beginContract(s, k, item, +f.cycle, app.today)
   else {
     // Piepen finds the interval itself again. Only the category stays.
     const { cat } = s.plans[k] || {}
@@ -840,7 +845,7 @@ export function edit(i, back, memo) {
   const saved = r.memo || ''
   memo ??= saved
   const c = app.active.find((x) => x.rows.includes(r))
-  const k = c?.id || contractIdOf(r) || cycleKey({ ...r, name: partnerName(r, app.data) })
+  const k = c?.id || contractIdOf(r) || looseId(app.data, r, app.active)
   const p = counterpart(app.data, r)
   const proposal = categoryProposal(r)
   const { chart = '', others } = merchantHistory(r)

@@ -54,11 +54,11 @@ function dueText(c) {
 
 export function rejectContract(c) {
   if (!c || app.data.plans[c.id]?.source) return
-  dropContract(app.data, c.id, bookingsOf(c.id))
+  dropContract(app.data, c.id, bookingsOf(c.id), app.today)
   return save((c.manual ? 'Vertrag entfernt' : 'Kein Vertrag') + ' · Buchungen bleiben erhalten')
 }
 function deleteContract(c) {
-  dropContract(app.data, c.id, bookingsOf(c.id))
+  dropContract(app.data, c.id, bookingsOf(c.id), app.today)
   for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId
   if (!c.rows.length) delete app.data.cycles[c.id]
   return save('Vertrag gelöscht')

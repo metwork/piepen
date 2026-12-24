@@ -65,13 +65,18 @@ test('The category of a contract reaches its bookings and no others of the perso
   assert.equal(count(s, 'Miete'), 12)
   for (const [date, amount] of others) assert.equal(categories(s)[date], automatic(amount))
 
-  // A rule for the person fills the rest. What was chosen for a single booking comes first.
+  // Rules for the person fill the rest. What was chosen for a single booking comes first.
   learn(s, s.rows[0], 'Geschenke')
+  learn(
+    s,
+    s.rows.find((r) => r.amount < 0),
+    'Sport',
+  )
   s.rows.find((r) => r.date === '2026-05-03').cat = 'Reisen'
   const shown = categories(s)
   assert.deepEqual(
     ['2026-12-03', '2026-05-03', '2026-12-11', '2026-10-08'].map((d) => shown[d]),
-    ['Miete', 'Reisen', 'Geschenke', 'Geschenke'],
+    ['Miete', 'Reisen', 'Geschenke', 'Sport'],
   )
 
   // The next payment follows as well, a new one beside it does not.
@@ -156,14 +161,14 @@ test('Bookings keep the category when the contract is dropped', () => {
   const s = state(monthly('2026-12-03', 5))
   const { id, rows } = choose(s, 'Miete')
   rows[1].cat = 'Reisen'
-  dropContract(s, id, rows)
+  dropContract(s, id, rows, today)
   assert.deepEqual([s.plans, s.cycles], [{}, { [id]: 0 }])
   assert.equal(paymentContracts(s, today).length, 0)
   assert.deepEqual(Object.values(categories(s)), ['Miete', 'Reisen', 'Miete', 'Miete', 'Miete'])
   // The local model does not learn from it. Without a category nothing is written.
   assert.ok(rows[0].noTraining && !('noTraining' in rows[1]))
   const plain = state(monthly('2026-12-03', 5))
-  dropContract(plain, id, plain.rows)
+  dropContract(plain, id, plain.rows, today)
   assert.ok(plain.rows.every((r) => !r.cat && !r.noTraining))
 })
 

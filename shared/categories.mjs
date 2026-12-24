@@ -248,7 +248,9 @@ function classifyText(r) {
   return { cat: r.amount > 0 ? special.income : special.other }
 }
 // Rules belong to whoever got the money. The bookings of a payment service that names no shop
-// share one.
+// share one. What was chosen for money received has a rule of its own, because payments to the same
+// person are another matter. Without one, a refund follows the purchases.
+const received = '|+'
 export function learnedCategory(r, s) {
   const shop = findShop(r, s)
   if (shop && r.amount < 0) {
@@ -263,7 +265,8 @@ export function learnedCategory(r, s) {
     !findShop({ name: to.name }, s)
   )
     return ''
-  return s.tags[merchant(to)] || s.tags[key(to)]
+  const rule = (side) => s.tags[merchant(to) + side] || s.tags[key(to) + side]
+  return (r.amount > 0 && rule(received)) || rule('')
 }
 // Nothing fits these bookings, and the user agreed with the general category. Payments in the other
 // direction are another matter, and whatever Piepen recognizes still comes first.
@@ -317,11 +320,13 @@ export function learn(s, r, cat) {
   if (cat === special.transfer) return
   const shop = findShop(r, s)
   const name = merchant(paidTo(r, s))
-  const tag = shop && r.amount < 0 ? 'shop:' + shop.id : name
+  const tag = r.amount > 0 ? name + received : shop ? 'shop:' + shop.id : name
+  // Forgetting the rule for money received leaves the one for payments.
+  const both = r.amount < 0 || !s.tags[tag]
   delete s.tags[tag]
   delete s.tags[generalRule(r, s)]
   if (!cat) {
-    delete s.tags[name]
+    if (both) delete s.tags[name]
     return
   }
   const found = categoryInfo({ ...r, cat: '', transfer: false, ml: undefined }, s)

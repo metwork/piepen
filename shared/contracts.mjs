@@ -13,13 +13,17 @@ import {
 import { cycleKey, merchant } from './rows.mjs'
 import { category, everyday, frequentShops, parentOf, variableSpending } from './categories.mjs'
 import { ownerEvidence } from './ledger.mjs'
+import { serviceOf } from './payment-services.mjs'
 import {
   intervals,
   partnerName,
   partnerKey,
   trackRows,
   contractGroups,
+  isCrowded,
   isTopUp,
+  mixedShops,
+  ownId,
   subscription,
   offset,
   closePrice,
@@ -224,7 +228,7 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
   const [last, prev] = rows
   // Some categories speak against a contract, but not once the contract has one of its own.
   const cat = plan.cat ? '' : category(last, s)
-  if (!prev || casualPurchase(rows, s, cat)) return null
+  if (!prev || casualPurchase(rows, s, cat) || mixedShops(rows, s)) return null
   const review = (reviewReason, interval) => {
     if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
       ownerReview?.push({ ...last, id, rows, interval, reviewReason })
@@ -439,11 +443,60 @@ export function bookingContracts(s, today, active) {
   return result
 }
 // Makes payments no contract any more. They keep the category that was chosen for it.
-export function dropContract(s, id, rows) {
+export function dropContract(s, id, rows, today) {
   const { cat } = s.plans[id] || {}
   if (cat) for (const r of rows) if (!r.cat) Object.assign(r, { cat, noTraining: true })
+  for (const [from, to] of Object.entries(s.mergedContracts || {}))
+    if (to === id) dropContract(s, from, [], today)
+  const groups = contractGroups(s, today)
+  // A payment on each account, because the contract can have moved to another one.
+  const own = (groups.get(id) || []).filter((r) => !r.contractId)
+  const paid = new Map(own.map((r) => [partnerKey(r, s), r]))
   delete s.plans[id]
-  s.cycles[id] = 0
+  delete s.cycles[id]
+  if (!paid.has(id)) s.cycles[id] = 0
+  // The identifier of a partner stands for all payments to it. Beside other contracts only this
+  // one ends.
+  for (const [partner, r] of paid.has(id) ? paid : []) {
+    const others = [...groups.keys()].some((k) => k.startsWith(partner + '|'))
+    s.cycles[others ? partner + '|' + r.date + '|' + r.amount : partner] = 0
+  }
+}
+// The identifier for what the user decides about a payment outside of all contracts. The one of the
+// partner stands for all payments to it. So beside other contracts the payment has its own, and
+// behind a payment service as well.
+export function looseId(s, r, active) {
+  const base = partnerKey(r, s)
+  const own = ownId(base, r)
+  const saved = Object.keys({ ...s.cycles, ...s.plans }).some(
+    (id) => id.startsWith(base) && (s.cycles[id] || s.plans[id]),
+  )
+  const running = active.some((c) => c.rows.some((x) => partnerKey(x, s) === base))
+  const shared = saved || running || serviceOf(partnerName(r, s)) || s.cycles[own] === 0
+  return shared ? own : base
+}
+// Makes a payment outside of all contracts one with this interval. All payments to the partner can
+// only be the contract if it holds this one and they keep their distance.
+export function beginContract(s, id, r, interval, today) {
+  const cycles = { ...s.cycles, [id]: interval }
+  const rows = contractGroups({ ...s, cycles }, today).get(id)
+  const alone = !rows?.includes(r) || isCrowded(rows)
+  s.cycles[alone ? ownId(partnerKey(r, s), r) : id] = interval
+}
+// Contracts that go on with another account keep their settings when the first one is removed.
+export function leaveAccount(s, account, today) {
+  const rows = s.rows.filter((r) => r.account !== account)
+  const after = new Map()
+  for (const [id, list] of contractGroups({ ...s, rows }, today))
+    for (const r of list) after.set(r, id)
+  for (const [id, list] of contractGroups(s, today)) {
+    const to = after.get(list.find((r) => r.account !== account))
+    if (!to || to === id) continue
+    for (const saved of [s.plans, s.cycles]) {
+      if (id in saved) saved[to] = saved[id]
+      delete saved[id]
+    }
+  }
 }
 export function archiveFor(s, today) {
   if (!s.archive?.length) return []
@@ -473,7 +526,9 @@ function dateBias(s, id, rows, today, dom) {
 export function paymentStart(s, today) {
   return incomePeriod(s, today)?.start || month(today, 0, 1)
 }
-// Salary series and every deposit that counts as salary.
+// Deposits up to this many days apart, such as from two employers, are one payday.
+const samePayday = 10
+// Salary series and every deposit that counts as salary, booked or only reserved.
 function salaryDeposits(s, today) {
   const active = contracts(s, today)
   const contractOf = bookingContracts(s, today, active)
@@ -488,31 +543,43 @@ function salaryDeposits(s, today) {
   const extra = (r) =>
     !salaryRows.has(r) &&
     employers.some(({ name, salary }) => r.amount * 2 < salary && partnerName(r, s) === name)
-  const deposits = s.rows.filter((r) => {
+  const isSalary = (r) => {
     if (r.transfer || r.amount <= 0 || extra(r)) return false
     const id = salaryRows.get(r) ?? cycleKey(r)
     if (s.plans?.[id]?.end && !byId.has(id)) return false
     const cat = category(r, s, contractOf.get(r))
     return s.cycles[id] !== 0 && (byId.has(id) || cat === special.salary)
-  })
-  return { salaries, salaryRows, byId, deposits }
+  }
+  // A reservation is in no contract yet, so its partner has to do.
+  const employer = (r) => employers.some(({ name }) => partnerName(r, s) === name)
+  const reserved = (s.accounts || [])
+    .flatMap((a) => a.pending || [])
+    .filter((r) => isSalary(r) || (employer(r) && !extra(r)))
+  return { salaries, salaryRows, byId, deposits: s.rows.filter(isSalary), reserved }
 }
 export function incomePeriod(s, today) {
   if (s.availableUntil === 'month') return { start: month(today, 0, 1), date: month(today, 1, 1) }
-  const { salaries, salaryRows, byId, deposits } = salaryDeposits(s, today)
+  const { salaries, salaryRows, byId, deposits, reserved } = salaryDeposits(s, today)
   // The latest deposit; on the same day the first one listed.
   const last = deposits
     .filter((r) => r.date <= today)
     .reduce((a, r) => (!a || r.date > a.date ? r : a), undefined)
   // A planned payment alone never starts a new period.
   if (!last) return null
+  // The next salary ends the period on its day at the latest, even if it is only reserved. It counts
+  // once it is booked, because that starts the next period.
+  const [hold] = reserved
+    .map((r) => r.date)
+    .filter((d) => distance(d, last.date) > samePayday)
+    .sort()
+  const until = (date) => ({ start: last.date, date: hold < date ? hold : date })
   const planned = salaries[0]?.next
   // The next salary can be booked already, for a later day.
   const [ahead] = deposits
     .map((r) => r.date)
     .filter((d) => d > today)
     .sort()
-  if (ahead) return { start: last.date, date: planned < ahead ? planned : ahead }
+  if (ahead) return until(planned < ahead ? planned : ahead)
   const series = byId.get(salaryRows.get(last) ?? cycleKey(last))
   let date = planned || month(last.date, 1)
   // Automatic series roll forward on the due date. Wait for the actual deposit
@@ -524,7 +591,7 @@ export function incomePeriod(s, today) {
       : dueDate(month(last.date, series.interval, series.dom), series.shift, series.direction)
     if (due < date) date = due
   }
-  return { start: last.date, date }
+  return until(date)
 }
 // The days the salary periods start, oldest first and ending with the current one.
 // Deposits a few days apart, such as from two employers, start one period. Null
@@ -541,7 +608,7 @@ export function salaryStarts(s, today) {
   const dates = salaryDeposits(before, current.start).deposits.map((r) => r.date)
   for (const d of [...new Set(dates)].sort().reverse()) {
     if (d >= current.start) continue
-    if (distance(starts[0], d) > 10) starts.unshift(d)
+    if (distance(starts[0], d) > samePayday) starts.unshift(d)
     else if (starts.length > 1) starts[0] = d
   }
   return starts
@@ -592,6 +659,7 @@ export function irregular(s, today, active) {
     if (
       last.date < day(today, -100) ||
       casualPurchase(rows, s, cat) ||
+      mixedShops(rows, s) ||
       everyday.has(cat) ||
       everyday.has(parentOf(s, cat))
     )

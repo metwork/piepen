@@ -1096,6 +1096,9 @@ test(
         reference +
         ' Kauf <Test> RG1/01.12.'
       const long = 'Entgelt '.repeat(40).trim()
+      // PayPal leaves a gap where the name of the shop belongs.
+      const gap = reference + ' , Ihr Einkauf bei'
+      const dots = '1234567890123 PP.1234.PP . ....., Ihr Einkauf bei .....'
       const shown = await page(
         withBookings +
           `
@@ -1103,7 +1106,7 @@ test(
             const purpose = facts().find((line) => line.startsWith('Zweck: '))
             return [purpose?.slice(7), [...document.querySelectorAll('dialog .txRaw dd')].map((el) => el.textContent)]
           }
-          const list = ${JSON.stringify([coded, '1.  Rate 2026', reference, '', long])}
+          const list = ${JSON.stringify([coded, '1.  Rate 2026', reference, '', long, gap, dots, '🎉'])}
           const booked = list.map((note) => {
             show(booking({ note }))
             return read()
@@ -1121,6 +1124,9 @@ test(
           [reference, []],
           [null, []],
           [start + ' … mehr', []],
+          [null, [gap]],
+          [null, [dots]],
+          ['🎉', []],
         ],
         mcc: ['Kauf', ['5411'], 'Händlercode der Bank'],
         pending: ['Kauf <Test> RG1/01.12.', [coded]],
@@ -1560,7 +1566,8 @@ test(
           rents()[1].cat = 'Reisen'
           show(rents()[1])
           steps.same = [choose('cat', 'Strom & Gas'), ...(await save()), rents().some((r) => r.cat)]
-          // A payment outside of the contract reaches the others of the person, but not the contract.
+          // Money received outside of the contract reaches what else the person paid, but neither the
+          // contract nor the payments to the person.
           show(others()[0])
           steps.outside = [choose('cat', 'Geschenke & Spenden'), ...(await save())]
           return { ...steps, rules: rules() }`,
@@ -1585,11 +1592,11 @@ test(
         back: [[power, hint, ''], ...all],
         same: [[power, '', ''], ...all, false],
         outside: [
-          [gift, '', 'von Alex Beispiel\n2 weitere und alle künftigen'],
-          { [power]: 6, [gift]: 3 },
+          [gift, '', 'von Alex Beispiel\n1 weitere und alle künftigen'],
+          { [power]: 6, [gift]: 2, Sonstiges: 1 },
           [plan],
         ],
-        rules: { 'alex beispiel': gift },
+        rules: { 'alex beispiel|+': gift },
       })
       assert.deepEqual(errors, [])
     })
@@ -1674,11 +1681,11 @@ test(
         none: [
           [rent, hint, ''],
           ['Einnahmen', plain, ''],
-          ['Reisen', '', 'von Alex Beispiel\n3 weitere und alle künftigen'],
+          ['Reisen', '', 'von Alex Beispiel\n2 weitere und alle künftigen'],
         ],
         other: [
           ['Einnahmen', plain, both],
-          ['Reisen', '', 'von Alex Beispiel\n2 weitere und alle künftigen'],
+          ['Reisen', '', 'von Alex Beispiel\n1 weitere und alle künftigen'],
           ['Reisen', '', 'dieses Vertrags\n6 weitere und alle künftigen'],
           [rent, hint, ''],
           { [rent]: 7, Einnahmen: 1, Sonstiges: 1 },
@@ -2085,6 +2092,132 @@ test(
       assert.deepEqual(errors, [])
     })
 
+    await bookingTest('a decision about one booking leaves the contracts alone', async () => {
+      // As name, amount and number of payments. The third one has no settings.
+      const before = ['Erster -2000 6', 'Testdienst -1500 6', 'Zweiter -9000 6']
+      const withOwn = [before[0], 'Musterwerk -700 1', ...before.slice(1)]
+      await page(
+        withPayPal +
+          `
+          noBookings()
+          const paid = (name, amount, date) => booking({ name, amount, date })
+          for (let i = 0; i < 6; i++) {
+            paid('Musterwerk', -2000, month(day(app.today, -5), -i))
+            paid('Musterwerk', -9000, month(day(app.today, -20), -i))
+            paid('Testdienst', -1500, month(day(app.today, -8), -i))
+          }
+          paid('Musterwerk', -700, day(app.today, -12))
+          paid('Testdienst', -300, day(app.today, -15))
+          paid('Testarchiv', -3000, day(app.today, -4))
+          paid('Testarchiv', -3000, day(app.today, -10))
+          app.data.rows.sort((a, b) => b.date.localeCompare(a.date))
+          prepare(app.data)
+          render()
+          const titles = { '-2000': 'Erster', '-9000': 'Zweiter' }
+          for (const c of app.active)
+            if (titles[c.amount]) app.data.plans[c.id] = { title: titles[c.amount] }
+          render()`,
+      )
+      const contracts = () =>
+        page(
+          withPayPal +
+            "return app.active.map((c) => [c.name, c.amount, c.rows.length].join(' ')).sort()",
+        )
+      const openLoose = (amount = -700) =>
+        page(
+          withPayPal +
+            `
+            show(app.data.rows.find((r) => r.amount === ${amount}))
+            q('.txContractBox').open = true
+            return [q('.txContractBox b, .txContractBox i').innerText, q('[name=cycle]').value]`,
+        )
+      const chooseCycle = async (value) => {
+        await page(
+          withPayPal +
+            `
+            const cycle = q('[name=cycle]')
+            cycle.value = '${value}'
+            cycle.dispatchEvent(new Event('change', { bubbles: true }))`,
+        )
+        await click(saving)
+        return contracts()
+      }
+      assert.deepEqual(await contracts(), before)
+      assert.deepEqual(await openLoose(), ['Keiner', ''])
+      assert.deepEqual(await chooseCycle('0'), before)
+      assert.deepEqual(await openLoose(), ['Keiner', '0'])
+      assert.deepEqual(await chooseCycle('1'), withOwn)
+      assert.deepEqual(await openLoose(), ['Monatlich', '1'])
+      // Another interval is one for the same contract.
+      assert.deepEqual(await chooseCycle('3'), withOwn)
+      assert.deepEqual(await openLoose(), ['Vierteljährlich', '3'])
+      assert.deepEqual(await chooseCycle(''), before)
+      assert.deepEqual(await openLoose(), ['Keiner', ''])
+      await page(withPayPal + "q('dialog').close()")
+      // A contract stays that nobody has confirmed.
+      assert.deepEqual(await openLoose(-300), ['Keiner', ''])
+      assert.deepEqual(await chooseCycle('0'), before)
+      // Two payments within a week are not both monthly, unless they already were one contract.
+      assert.deepEqual(await openLoose(-3000), ['Keiner', ''])
+      assert.deepEqual(await chooseCycle('1'), [
+        before[0],
+        'Testarchiv -3000 1',
+        ...before.slice(1),
+      ])
+      const cycles = () =>
+        page(
+          withPayPal +
+            "return Object.entries(app.data.cycles).filter(([id]) => id.startsWith('testarchiv'))",
+        )
+      const [[own]] = await cycles()
+      const base = own.split('|', 2).join('|')
+      await page(
+        withPayPal +
+          `
+          delete app.data.cycles['${own}']
+          app.data.cycles['${base}'] = 1
+          render()`,
+      )
+      assert.deepEqual(await openLoose(-3000), ['Monatlich', '1'])
+      assert.deepEqual(await chooseCycle('3'), [
+        before[0],
+        'Testarchiv -3000 2',
+        ...before.slice(1),
+      ])
+      assert.deepEqual(await cycles(), [[base, 3]])
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a contract keeps its name without the account it began with', async () => {
+      await open('accounts')
+      await page(
+        withPayPal +
+          `
+          noBookings()
+          app.data.accounts.push({ id: 'old', name: 'Testkonto', kind: 'Girokonto', balance: 0 })
+          for (let i = 0; i < 8; i++)
+            booking({
+              name: 'Musterwerk',
+              amount: -2000,
+              date: month(day(app.today, -5), -i),
+              account: i < 3 ? 'main' : 'old',
+            })
+          const { partnerKey } = await import('/shared/engine.mjs')
+          app.data.plans[partnerKey(app.data.rows.at(-1), app.data)] = { title: 'Mein Name' }
+          prepare(app.data)
+          render()`,
+      )
+      const contracts = () =>
+        page(withBookings + 'return app.active.map((c) => [c.name, c.rows.length])')
+      assert.deepEqual(await contracts(), [['Mein Name', 8]])
+      await click('main [data-act=account-old]')
+      await click('dialog [data-act=remove-old]')
+      await click(saving)
+      await until('[role=status]', /^Konto entfernt/)
+      assert.deepEqual(await contracts(), [['Mein Name', 3]])
+      assert.deepEqual(errors, [])
+    })
+
     await bookingTest('a contract without a shop still shares its category', async () => {
       const seen = await page(
         withPayPal +
@@ -2142,7 +2275,8 @@ test(
       await chooseCategory('drogerie')
       await click(saving)
       await until('[role=status]', /^Buchung gespeichert/)
-      assert.deepEqual(await state(), ['-123,00 €', 'Für Lena', 'Drogerie'])
+      // What was chosen for money received says nothing about the payment.
+      assert.deepEqual(await state(), ['-123,00 €', 'Für Lena', 'Sonstiges'])
       assert.equal(await visible(line), false, 'no transfer any more')
       await click(saving)
       const notes =

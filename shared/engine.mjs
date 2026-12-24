@@ -49,8 +49,11 @@ export {
 } from './contract-groups.mjs'
 export {
   setContract,
+  beginContract,
   bookingContracts,
   dropContract,
+  leaveAccount,
+  looseId,
   contracts,
   paymentStart,
   pastPeriod,

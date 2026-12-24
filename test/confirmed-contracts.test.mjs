@@ -253,13 +253,14 @@ test('Deleting a contract leaves the other confirmed ones', () => {
   const own = paid(2000, '2026-10-10', 3)
   s.rows.push(...own)
   assert.deepEqual(payments(s, id), written(own))
-  dropContract(s, id, own)
+  dropContract(s, id, own, today)
   // Its payments do not come back as another contract.
   assert.deepEqual(listed(s), [...ids].sort())
   const after = ids.map((id) => payments(s, id))
   assert.deepEqual(after, before)
+  // Those that nobody has confirmed stay as well.
   for (const id of ids) delete s.cycles[id]
-  assert.deepEqual(listed(s), [])
+  assert.deepEqual(listed(s), [...ids].sort())
 })
 test('A contract with an unreadable date does not get in the way of the others', () => {
   const { s, ids } = confirmed(steady())

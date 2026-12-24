@@ -1,4 +1,5 @@
 // One-time upgrades of stored categories from older versions.
+import { special } from './category-names.mjs'
 import { findShop } from './merchants.mjs'
 import { payee, serviceOf } from './payment-services.mjs'
 import { families, learn, learnedCategory, parentOf } from './categories.mjs'
@@ -148,4 +149,16 @@ export function splitServiceRules(s) {
   )
   for (const r of chosen.sort((a, b) => a.date.localeCompare(b.date))) learn(s, r, r.cat)
   s.shopSchema = 7
+}
+// A category for income that was chosen for money received used to apply to payments to the same
+// person as well.
+export function separateIncomeRules(s) {
+  if (s.shopSchema >= 8) return
+  for (const [k, cat] of Object.entries(s.tags)) {
+    if (cat !== special.income && parentOf(s, cat) !== special.income) continue
+    if (k.startsWith('shop:') || /\|-?1$/.test(k)) continue
+    delete s.tags[k]
+    s.tags[k + '|+'] ??= cat
+  }
+  s.shopSchema = 8
 }
