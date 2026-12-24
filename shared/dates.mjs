@@ -45,7 +45,7 @@ export function bankDay(d, direction) {
       30
     const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - gold) / 11))
     const j = (year + Math.floor(year / 4) + i + 2 - century + Math.floor(century / 4)) % 7
-    const easter = day(year + '-03-22', i - j)
+    const easter = day(year + '-03-28', i - j)
     if (
       ![0, 6].includes(new Date(d).getUTCDay()) &&
       !['01-01', '05-01', '12-25', '12-26'].includes(d.slice(5)) &&

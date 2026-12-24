@@ -4841,7 +4841,7 @@ function bankDay(d, direction) {
     const h = (19 * gold + century - Math.floor(century / 4) - Math.floor((8 * century + 13) / 25) + 15) % 30;
     const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - gold) / 11));
     const j = (year2 + Math.floor(year2 / 4) + i + 2 - century + Math.floor(century / 4)) % 7;
-    const easter = day(year2 + "-03-22", i - j);
+    const easter = day(year2 + "-03-28", i - j);
     if (![0, 6].includes(new Date(d).getUTCDay()) && !["01-01", "05-01", "12-25", "12-26"].includes(d.slice(5)) && d !== day(easter, -2) && d !== day(easter, 1))
       return d;
   }
