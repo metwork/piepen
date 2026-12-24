@@ -4849,6 +4849,7 @@ function bankDay(d, direction) {
 function dueDate(nominal, shift, direction) {
   return bankDay(day(nominal, shift), direction);
 }
+var monthsBetween = (from2, to) => 12 * (Number(to.slice(0, 4)) - Number(from2.slice(0, 4))) + Number(to.slice(5, 7)) - Number(from2.slice(5, 7));
 var distance = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / dayMs);
 function cents(v) {
   let a = String(v).replace(/[\s€]/g, "").replace(/EUR/gi, "");
@@ -5276,21 +5277,22 @@ function purpose(r) {
   return text.match(/\b(miete|strom|gas|nebenkosten|kaltmiete|warmmiete)\b/i)?.[0].toLowerCase() || text.match(/mandatereference:\s*([^,\s]+)/i)?.[1] || "";
 }
 var byDate = (a, b) => a.date.localeCompare(b.date);
-function trackCost({ rows: rows2, due }, r, at, now) {
+var dayOf = (date2) => Date.parse(date2) / dayMs;
+function trackCost({ rows: rows2, due, source }, r, at, now) {
   const i = due.findIndex((d) => Math.abs(d - at) <= 5);
   if (i < 0) return Infinity;
-  const prev = rows2.at(-1);
+  const prev = source || rows2.at(-1);
   if (now <= due[i] + 5 && Math.abs(r.amount) * 2 < Math.abs(prev.amount)) return Infinity;
   const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount);
   const a = purpose(r), b = purpose(prev);
   const other = a && b && a !== b;
   if (other && diff > sameAmount) return Infinity;
-  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + intervals[i];
+  const skipped = source ? 1 : intervals[i];
+  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + skipped;
 }
-function trackRows(rows2, today) {
-  const tracks = [];
+function trackRows(rows2, today, schedules = []) {
+  const tracks = schedules.map(({ source, dates }) => ({ source, rows: [], due: dates.map(dayOf) }));
   const sorted = rows2.slice().sort(byDate);
-  const dayOf = (date2) => Date.parse(date2) / dayMs;
   const days = sorted.map((r) => dayOf(r.date));
   const now = dayOf(today);
   const search = (i, taken) => {
@@ -5320,7 +5322,7 @@ function trackRows(rows2, today) {
     const track = best.track || { rows: [] };
     if (!best.track) tracks.push(track);
     track.rows.push(r);
-    track.due = intervals.map((n) => dayOf(month(r.date, n)));
+    track.due = track.source ? track.due.filter((d) => d > days[i] + 5) : intervals.map((n) => dayOf(month(r.date, n)));
   }
   return tracks.map((t) => withoutFalseStart(t.rows));
 }
@@ -5381,7 +5383,59 @@ function partnerBuckets(s, today, add) {
   return buckets;
 }
 var dayGap = (date2, dom) => Math.min(...[-1, 0, 1].map((n) => Math.abs(distance(month(date2, n, dom), date2))));
-function assignManual(rows2, manual, add) {
+function misfit(r, { date: date2, amount }, interval, limit = Infinity) {
+  const diff = Math.abs(r.amount - amount) / Math.abs(amount);
+  const cost = diff && Math.min(5 + diff * 20, 15);
+  if (cost > limit) return cost;
+  const n = Math.round(monthsBetween(date2, r.date) / interval) * interval;
+  return cost + Math.min(...[n - interval, n, n + interval].map((k) => offset({ date: date2 }, r, k)));
+}
+function plannedDates({ start, end }, interval, last) {
+  const dates = [];
+  for (let n = 0, date2 = start; date2 <= last && !(end && date2 > end); date2 = month(start, n)) {
+    dates.push(date2);
+    n += interval;
+  }
+  return dates;
+}
+function claim(own, interval, toSchedule) {
+  const days = own.map((r) => dayOf(r.date));
+  const gap = (r) => Math.min(...own.map((x, i) => x === r ? Infinity : Math.abs(days[i] - dayOf(r.date)))) / interval;
+  const linked = own.filter((r) => gap(r) <= 40);
+  const fits = (r) => {
+    const others = (linked.length ? linked : own).filter((x) => x !== r);
+    const limit = toSchedule(r);
+    return !others.length || others.some((x) => misfit(r, x, interval, limit) <= limit);
+  };
+  return (r) => {
+    const free = gap(r) >= 22;
+    if (own.includes(r)) return free && gap(r) <= 40 || fits(r);
+    return free && fits(r);
+  };
+}
+function keeper(rows2, manual, s, today, divide) {
+  const chosen = (id) => s.mergedContracts?.[id] || id;
+  const confirmed = (list) => divide(list).map(([id, own]) => [chosen(id), own]).filter(([id]) => s.cycles[id] && !s.plans[id]?.source);
+  const known = manual.length ? confirmed(rows2) : [];
+  if (!known.length) return () => false;
+  const first = known.map(([, own]) => own.map((r) => r.date).sort()[0]).sort().at(-1);
+  const schedules = manual.map(([id, plan]) => ({ ...plan, id, interval: s.cycles[id] })).filter((p) => validDate(p.start) && intervals.includes(p.interval)).filter((p) => !known.some(([id]) => id === chosen(p.id))).map((p) => ({
+    interval: p.interval,
+    source: { ...p.source, date: p.start },
+    dates: plannedDates(p, p.interval, day(today, 5)).filter((d) => d > day(first, 5))
+  }));
+  const planned = new Set(trackRows(rows2, today, schedules).slice(0, schedules.length).flat());
+  const toSchedule = (r) => Math.min(...schedules.map((p) => misfit(r, p.source, p.interval)));
+  const contracts2 = confirmed(rows2.filter((r) => !planned.has(r))).map(([id, own]) => {
+    const { end } = s.plans[id] || {};
+    const inTime = (r) => !end || r.date <= end;
+    const claims = claim(own.filter(inTime), s.cycles[id], toSchedule);
+    return (r) => inTime(r) && (planned.has(r) || own.includes(r)) && claims(r);
+  });
+  const named = (r) => known.some(([id]) => id.endsWith("|" + r.date + "|" + r.amount));
+  return (r) => named(r) || contracts2.some((keeps) => keeps(r));
+}
+function assignManual(rows2, manual, keeps, add) {
   const rest = [];
   for (const r of rows2) {
     let match, best = Infinity;
@@ -5394,7 +5448,7 @@ function assignManual(rows2, manual, add) {
         best = cost;
       }
     }
-    if (match) add(match, r);
+    if (match && !keeps(r)) add(match, r);
     else rest.push(r);
   }
   return rest;
@@ -5456,6 +5510,46 @@ function savedId(s, starts, series, rows2) {
   const list = present.length ? present : own;
   return (list.findLast((x) => s.cycles[x.id] !== 0) || list[0])?.id;
 }
+function partnerSeries(s, today, saved2, canonical, manual, rest) {
+  if (!rest.length) return [];
+  const keys = [...new Set(rest.map(cycleKey))];
+  const pinned = [.../* @__PURE__ */ new Set([...keys, canonical])].filter(
+    (k) => !s.plans?.[k]?.source && (s.plans?.[k] || s.cycles[k] != null)
+  );
+  if (pinned.length > 1) return keys.map((k) => [k, rest.filter((r) => cycleKey(r) === k)]);
+  const base2 = pinned[0] || canonical;
+  const starts = saved2.filter((x) => x.base === base2);
+  const rejected = s.cycles[base2] === 0;
+  if (rejected && !starts.some((x) => s.cycles[x.id])) return [];
+  const allowed = (list) => rejected ? list.filter(([id]) => s.cycles[id]) : list;
+  const named = pinned.length > 0 && !rejected;
+  if (!s.cycles[base2] && !rest.some((r) => s.cycles[base2 + "|" + r.date + "|" + r.amount])) {
+    const payments2 = rest.filter((r) => !isTopUp(r));
+    if (!payments2.length) return [];
+    if (payments2.length !== rest.length) rest = payments2;
+  }
+  const generic = /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0]);
+  const known = starts.length > 0;
+  const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known);
+  if (generic && !pinned.length && !manual.length) return [];
+  if (!split) rest = withoutOthers(rest, recurring);
+  if (!split && !manual.length)
+    return allowed([[!named && single && savedId(s, starts, [single], single) || base2, rest]]);
+  const series = split ? recurring : [rest.slice().sort(byDate)];
+  const used = /* @__PURE__ */ new Set();
+  if (named && s.plans?.[base2]?.amount)
+    series.sort(
+      (a, b) => Number(b.some((r) => Math.abs(r.amount) === s.plans[base2].amount)) - Number(a.some((r) => Math.abs(r.amount) === s.plans[base2].amount))
+    );
+  const divided = series.map((t) => {
+    let id = savedId(s, starts, series, t) || base2 + "|" + t[0].date + "|" + t[0].amount;
+    if (named && !used.size) id = base2;
+    if (used.has(id)) id += "|" + used.size;
+    used.add(id);
+    return [id, t];
+  });
+  return allowed(divided);
+}
 function groupRows(s, today) {
   const groups = /* @__PURE__ */ new Map();
   const add = (id, r) => {
@@ -5464,47 +5558,10 @@ function groupRows(s, today) {
   };
   const saved2 = savedStarts(s);
   for (const [canonical, { rows: rows2, manual }] of partnerBuckets(s, today, add)) {
-    let rest = assignManual(rows2, manual, add);
-    if (!rest.length) continue;
-    const keys = [...new Set(rest.map(cycleKey))];
-    const pinned = [.../* @__PURE__ */ new Set([...keys, canonical])].filter(
-      (k) => !s.plans?.[k]?.source && (s.plans?.[k] || s.cycles[k] != null)
-    );
-    if (pinned.length > 1) {
-      for (const r of rest) add(cycleKey(r), r);
-      continue;
-    }
-    const base2 = pinned[0] || canonical;
-    if (s.cycles[base2] === 0) continue;
-    if (!s.cycles[base2] && !rest.some((r) => s.cycles[base2 + "|" + r.date + "|" + r.amount])) {
-      const payments2 = rest.filter((r) => !isTopUp(r));
-      if (!payments2.length) continue;
-      if (payments2.length !== rest.length) rest = payments2;
-    }
-    const generic = /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0]);
-    const starts = saved2.filter((x) => x.base === base2);
-    const known = starts.length > 0;
-    const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known);
-    if (generic && !pinned.length && !manual.length) continue;
-    if (!split) rest = withoutOthers(rest, recurring);
-    if (!split && !manual.length) {
-      const id = !pinned.length && single && savedId(s, starts, [single], single) || base2;
-      for (const r of rest) add(id, r);
-      continue;
-    }
-    const series = split ? recurring : [rest.slice().sort(byDate)];
-    const used = /* @__PURE__ */ new Set();
-    if (pinned.length && s.plans?.[base2]?.amount)
-      series.sort(
-        (a, b) => Number(b.some((r) => Math.abs(r.amount) === s.plans[base2].amount)) - Number(a.some((r) => Math.abs(r.amount) === s.plans[base2].amount))
-      );
-    for (const t of series) {
-      let id = savedId(s, starts, series, t) || base2 + "|" + t[0].date + "|" + t[0].amount;
-      if (pinned.length && !used.size) id = base2;
-      if (used.has(id)) id += "|" + used.size;
-      used.add(id);
-      for (const r of t) add(id, r);
-    }
+    const divide = (list) => partnerSeries(s, today, saved2, canonical, manual, list);
+    const keeps = keeper(rows2, manual, s, today, divide);
+    for (const [id, list] of divide(assignManual(rows2, manual, keeps, add)))
+      for (const r of list) add(id, r);
   }
   return joinAccountChanges(groups, s);
 }
@@ -5885,8 +5942,7 @@ function setContract(s, oldId, { name, account: account2, amount, start, interva
 }
 function upcoming(start, today, interval) {
   if (start > today) return start;
-  const months = (Number(today.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(today.slice(5, 7)) - Number(start.slice(5, 7));
-  const offset2 = Math.floor(months / interval) * interval;
+  const offset2 = Math.floor(monthsBetween(start, today) / interval) * interval;
   const date2 = month(start, offset2);
   return date2 > today ? date2 : month(start, offset2 + interval);
 }
@@ -5905,10 +5961,7 @@ function singleGap(rows2, known) {
     (r) => Math.abs(distance(month(r.date, 0, dom), r.date)) <= tolerance && (closePrice(r, last) || known && Math.abs(r.amount - last.amount) <= Math.abs(last.amount) * 0.35)
   ))
     return;
-  const gaps = recent.slice(1).map((older, i) => {
-    const newer = recent[i];
-    return 12 * (Number(newer.date.slice(0, 4)) - Number(older.date.slice(0, 4))) + Number(newer.date.slice(5, 7)) - Number(older.date.slice(5, 7));
-  });
+  const gaps = recent.slice(1).map((older, i) => monthsBetween(older.date, recent[i].date));
   const n = Math.min(...gaps);
   if (intervals.includes(n) && gaps.every((g) => g === n || g === 2 * n) && gaps.filter((g) => g === 2 * n).length === 1)
     return n;

@@ -1,6 +1,6 @@
 // Which payments belong together as one contract.
 import { findShop } from './merchants.mjs'
-import { day, dayMs, distance, month } from './dates.mjs'
+import { day, dayMs, distance, month, monthsBetween, validDate } from './dates.mjs'
 import { cycleKey, key, merchant } from './rows.mjs'
 import { category, everyday, frequentShops, parentOf } from './categories.mjs'
 
@@ -44,11 +44,12 @@ export function purpose(r) {
   )
 }
 const byDate = (a, b) => a.date.localeCompare(b.date)
+const dayOf = (date) => Date.parse(date) / dayMs
 // How well a payment continues a series, by date and amount. Less is better.
-function trackCost({ rows, due }, r, at, now) {
+function trackCost({ rows, due, source }, r, at, now) {
   const i = due.findIndex((d) => Math.abs(d - at) <= 5)
   if (i < 0) return Infinity
-  const prev = rows.at(-1)
+  const prev = source || rows.at(-1)
   // While the usual payment can still come, less than half of it is something else.
   if (now <= due[i] + 5 && Math.abs(r.amount) * 2 < Math.abs(prev.amount)) return Infinity
   const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount)
@@ -56,14 +57,15 @@ function trackCost({ rows, due }, r, at, now) {
     b = purpose(prev)
   const other = a && b && a !== b
   if (other && diff > sameAmount) return Infinity
-  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + intervals[i]
+  const skipped = source ? 1 : intervals[i]
+  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + skipped
 }
 // Sorts the payments of one partner into series. Each continues the one it fits best, unless a
-// payment a few days later fits that one better.
-export function trackRows(rows, today) {
-  const tracks = []
+// payment a few days later fits that one better. Schedules entered by hand compete for the payments
+// on their dates and come first in the result.
+export function trackRows(rows, today, schedules = []) {
+  const tracks = schedules.map(({ source, dates }) => ({ source, rows: [], due: dates.map(dayOf) }))
   const sorted = rows.slice().sort(byDate)
-  const dayOf = (date) => Date.parse(date) / dayMs
   const days = sorted.map((r) => dayOf(r.date))
   const now = dayOf(today)
   const search = (i, taken) => {
@@ -95,7 +97,9 @@ export function trackRows(rows, today) {
     const track = best.track || { rows: [] }
     if (!best.track) tracks.push(track)
     track.rows.push(r)
-    track.due = intervals.map((n) => dayOf(month(r.date, n)))
+    track.due = track.source
+      ? track.due.filter((d) => d > days[i] + 5)
+      : intervals.map((n) => dayOf(month(r.date, n)))
   }
   return tracks.map((t) => withoutFalseStart(t.rows))
 }
@@ -169,8 +173,85 @@ function partnerBuckets(s, today, add) {
 // Days between a date and the closest one with this day of the month.
 const dayGap = (date, dom) =>
   Math.min(...[-1, 0, 1].map((n) => Math.abs(distance(month(date, n, dom), date))))
+// How far a payment is from a contract that has one on another date: in days and by amount. The
+// same amount outweighs a few days. Above the limit the exact result does not matter.
+function misfit(r, { date, amount }, interval, limit = Infinity) {
+  const diff = Math.abs(r.amount - amount) / Math.abs(amount)
+  const cost = diff && Math.min(5 + diff * 20, 15)
+  if (cost > limit) return cost
+  const n = Math.round(monthsBetween(date, r.date) / interval) * interval
+  return cost + Math.min(...[n - interval, n, n + interval].map((k) => offset({ date }, r, k)))
+}
+// The dates of a schedule up to a day.
+function plannedDates({ start, end }, interval, last) {
+  const dates = []
+  for (let n = 0, date = start; date <= last && !(end && date > end); date = month(start, n)) {
+    dates.push(date)
+    n += interval
+  }
+  return dates
+}
+// Tells whether a contract keeps a payment beside schedules. Its own ones at the usual distance to
+// another are certain. Others stay if they fit it at least as well as a schedule, and one that is
+// not among its own also needs a gap to fill.
+function claim(own, interval, toSchedule) {
+  const days = own.map((r) => dayOf(r.date))
+  // Days to the closest other payment, for each month of the interval.
+  const gap = (r) =>
+    Math.min(...own.map((x, i) => (x === r ? Infinity : Math.abs(days[i] - dayOf(r.date))))) /
+    interval
+  const linked = own.filter((r) => gap(r) <= 40)
+  const fits = (r) => {
+    const others = (linked.length ? linked : own).filter((x) => x !== r)
+    const limit = toSchedule(r)
+    return !others.length || others.some((x) => misfit(r, x, interval, limit) <= limit)
+  }
+  return (r) => {
+    const free = gap(r) >= 22
+    if (own.includes(r)) return (free && gap(r) <= 40) || fits(r)
+    return free && fits(r)
+  }
+}
+// Contracts the user has confirmed keep their payments beside schedules entered by hand. Such a
+// schedule only gets one payment for each of its dates and earlier ones out of the rhythm of a
+// contract, and only what fits it better. Returns whether a payment stays where it is.
+function keeper(rows, manual, s, today, divide) {
+  // Joined contracts are one, with the settings of the chosen one.
+  const chosen = (id) => s.mergedContracts?.[id] || id
+  const confirmed = (list) =>
+    divide(list)
+      .map(([id, own]) => [chosen(id), own])
+      .filter(([id]) => s.cycles[id] && !s.plans[id]?.source)
+  const known = manual.length ? confirmed(rows) : []
+  if (!known.length) return () => false
+  // The first payment of each contract is its own, whenever a schedule starts.
+  const first = known
+    .map(([, own]) => own.map((r) => r.date).sort()[0])
+    .sort()
+    .at(-1)
+  const schedules = manual
+    .map(([id, plan]) => ({ ...plan, id, interval: s.cycles[id] }))
+    .filter((p) => validDate(p.start) && intervals.includes(p.interval))
+    .filter((p) => !known.some(([id]) => id === chosen(p.id)))
+    .map((p) => ({
+      interval: p.interval,
+      source: { ...p.source, date: p.start },
+      dates: plannedDates(p, p.interval, day(today, 5)).filter((d) => d > day(first, 5)),
+    }))
+  const planned = new Set(trackRows(rows, today, schedules).slice(0, schedules.length).flat())
+  const toSchedule = (r) => Math.min(...schedules.map((p) => misfit(r, p.source, p.interval)))
+  const contracts = confirmed(rows.filter((r) => !planned.has(r))).map(([id, own]) => {
+    const { end } = s.plans[id] || {}
+    const inTime = (r) => !end || r.date <= end
+    const claims = claim(own.filter(inTime), s.cycles[id], toSchedule)
+    return (r) => inTime(r) && (planned.has(r) || own.includes(r)) && claims(r)
+  })
+  // An identifier can name the payment its contract begins with.
+  const named = (r) => known.some(([id]) => id.endsWith('|' + r.date + '|' + r.amount))
+  return (r) => named(r) || contracts.some((keeps) => keeps(r))
+}
 // Gives each payment to the closest manual schedule by date and amount. Returns the rest.
-function assignManual(rows, manual, add) {
+function assignManual(rows, manual, keeps, add) {
   const rest = []
   for (const r of rows) {
     let match,
@@ -184,7 +265,7 @@ function assignManual(rows, manual, add) {
         best = cost
       }
     }
-    if (match) add(match, r)
+    if (match && !keeps(r)) add(match, r)
     else rest.push(r)
   }
   return rest
@@ -274,6 +355,52 @@ function savedId(s, starts, series, rows) {
   const list = present.length ? present : own
   return (list.findLast((x) => s.cycles[x.id] !== 0) || list[0])?.id
 }
+// Divides payments of one partner into series and gives each its identifier.
+function partnerSeries(s, today, saved, canonical, manual, rest) {
+  if (!rest.length) return []
+  const keys = [...new Set(rest.map(cycleKey))]
+  const pinned = [...new Set([...keys, canonical])].filter(
+    (k) => !s.plans?.[k]?.source && (s.plans?.[k] || s.cycles[k] != null),
+  )
+  if (pinned.length > 1) return keys.map((k) => [k, rest.filter((r) => cycleKey(r) === k)])
+  const base = pinned[0] || canonical
+  const starts = saved.filter((x) => x.base === base)
+  // Without a contract with this partner, only those stay that the user confirmed one by one.
+  const rejected = s.cycles[base] === 0
+  if (rejected && !starts.some((x) => s.cycles[x.id])) return []
+  const allowed = (list) => (rejected ? list.filter(([id]) => s.cycles[id]) : list)
+  const named = pinned.length > 0 && !rejected
+  // Preserve user-defined schedules and assignments, including split tracks.
+  if (!s.cycles[base] && !rest.some((r) => s.cycles[base + '|' + r.date + '|' + r.amount])) {
+    const payments = rest.filter((r) => !isTopUp(r))
+    if (!payments.length) return []
+    if (payments.length !== rest.length) rest = payments
+  }
+  const generic =
+    /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0])
+  const known = starts.length > 0
+  const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known)
+  if (generic && !pinned.length && !manual.length) return []
+  if (!split) rest = withoutOthers(rest, recurring)
+  if (!split && !manual.length)
+    return allowed([[(!named && single && savedId(s, starts, [single], single)) || base, rest]])
+  const series = split ? recurring : [rest.slice().sort(byDate)]
+  const used = new Set()
+  if (named && s.plans?.[base]?.amount)
+    series.sort(
+      (a, b) =>
+        Number(b.some((r) => Math.abs(r.amount) === s.plans[base].amount)) -
+        Number(a.some((r) => Math.abs(r.amount) === s.plans[base].amount)),
+    )
+  const divided = series.map((t) => {
+    let id = savedId(s, starts, series, t) || base + '|' + t[0].date + '|' + t[0].amount
+    if (named && !used.size) id = base
+    if (used.has(id)) id += '|' + used.size
+    used.add(id)
+    return [id, t]
+  })
+  return allowed(divided)
+}
 function groupRows(s, today) {
   const groups = new Map()
   const add = (id, r) => {
@@ -282,51 +409,10 @@ function groupRows(s, today) {
   }
   const saved = savedStarts(s)
   for (const [canonical, { rows, manual }] of partnerBuckets(s, today, add)) {
-    let rest = assignManual(rows, manual, add)
-    if (!rest.length) continue
-    const keys = [...new Set(rest.map(cycleKey))]
-    const pinned = [...new Set([...keys, canonical])].filter(
-      (k) => !s.plans?.[k]?.source && (s.plans?.[k] || s.cycles[k] != null),
-    )
-    if (pinned.length > 1) {
-      for (const r of rest) add(cycleKey(r), r)
-      continue
-    }
-    const base = pinned[0] || canonical
-    if (s.cycles[base] === 0) continue
-    // Preserve user-defined schedules and assignments, including split tracks.
-    if (!s.cycles[base] && !rest.some((r) => s.cycles[base + '|' + r.date + '|' + r.amount])) {
-      const payments = rest.filter((r) => !isTopUp(r))
-      if (!payments.length) continue
-      if (payments.length !== rest.length) rest = payments
-    }
-    const generic =
-      /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0])
-    const starts = saved.filter((x) => x.base === base)
-    const known = starts.length > 0
-    const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known)
-    if (generic && !pinned.length && !manual.length) continue
-    if (!split) rest = withoutOthers(rest, recurring)
-    if (!split && !manual.length) {
-      const id = (!pinned.length && single && savedId(s, starts, [single], single)) || base
-      for (const r of rest) add(id, r)
-      continue
-    }
-    const series = split ? recurring : [rest.slice().sort(byDate)]
-    const used = new Set()
-    if (pinned.length && s.plans?.[base]?.amount)
-      series.sort(
-        (a, b) =>
-          Number(b.some((r) => Math.abs(r.amount) === s.plans[base].amount)) -
-          Number(a.some((r) => Math.abs(r.amount) === s.plans[base].amount)),
-      )
-    for (const t of series) {
-      let id = savedId(s, starts, series, t) || base + '|' + t[0].date + '|' + t[0].amount
-      if (pinned.length && !used.size) id = base
-      if (used.has(id)) id += '|' + used.size
-      used.add(id)
-      for (const r of t) add(id, r)
-    }
+    const divide = (list) => partnerSeries(s, today, saved, canonical, manual, list)
+    const keeps = keeper(rows, manual, s, today, divide)
+    for (const [id, list] of divide(assignManual(rows, manual, keeps, add)))
+      for (const r of list) add(id, r)
   }
   return joinAccountChanges(groups, s)
 }

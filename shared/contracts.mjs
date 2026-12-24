@@ -1,6 +1,15 @@
 // Recurring payments: detection, manual contracts and their due dates.
 import { special } from './category-names.mjs'
-import { bankDay, day, dayMs, distance, dueDate, month, validDate } from './dates.mjs'
+import {
+  bankDay,
+  day,
+  dayMs,
+  distance,
+  dueDate,
+  month,
+  monthsBetween,
+  validDate,
+} from './dates.mjs'
 import { cycleKey, merchant } from './rows.mjs'
 import { category, everyday, frequentShops, parentOf, variableSpending } from './categories.mjs'
 import { ownerEvidence } from './ledger.mjs'
@@ -57,11 +66,7 @@ export function setContract(s, oldId, { name, account, amount, start, interval, 
 }
 function upcoming(start, today, interval) {
   if (start > today) return start
-  const months =
-    (Number(today.slice(0, 4)) - Number(start.slice(0, 4))) * 12 +
-    Number(today.slice(5, 7)) -
-    Number(start.slice(5, 7))
-  const offset = Math.floor(months / interval) * interval
+  const offset = Math.floor(monthsBetween(start, today) / interval) * interval
   const date = month(start, offset)
   return date > today ? date : month(start, offset + interval)
 }
@@ -91,14 +96,7 @@ function singleGap(rows, known) {
     )
   )
     return
-  const gaps = recent.slice(1).map((older, i) => {
-    const newer = recent[i]
-    return (
-      12 * (Number(newer.date.slice(0, 4)) - Number(older.date.slice(0, 4))) +
-      Number(newer.date.slice(5, 7)) -
-      Number(older.date.slice(5, 7))
-    )
-  })
+  const gaps = recent.slice(1).map((older, i) => monthsBetween(older.date, recent[i].date))
   const n = Math.min(...gaps)
   if (
     intervals.includes(n) &&

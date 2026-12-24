@@ -2664,41 +2664,62 @@ test(
       const seen = await page(
         withMusic +
           `
-          const name = 'Testfirma'
-          const last = day(app.today, -5)
-          for (let i = 0; i < 5; i++) booking({ name, amount: -4500, date: month(last, -i) })
-          prepare(app.data)
-          render()
-          app.data.cycles[contract(name).id] = 1
-          booking({ name, amount: -1200, date: last, contractId: 'none' })
-          prepare(app.data)
-          render()
+          openRent({ confirmed: true })
+          drop(0)
+          submit()
           newContract()
           const now = () => [count().split('\\n')[0], ...states()]
-          const amount = choose('testf')[3]
+          const amount = choose('lena')[3]
           const taken = now()
           set('partner', 'Direktbank')
           const other = now()
-          choose('testf')
+          choose('lena')
           const again = now()
           drop(0)
           const without = now()
-          choose('testf')
+          choose('lena')
           submit()
-          const rows = app.active.filter((c) => c.name === name).map((c) => c.rows.map((r) => r.amount))
+          const rows = app.active.filter((c) => c.name === rent).map((c) => c.rows.map((r) => r.amount))
           rows.sort((a, b) => b.length - a.length)
           return { amount, taken, other, again, without, rows }`,
       )
       const one = ['Eine', { added: 1 }, {}]
       const none = ['Keine', {}, {}]
       assert.deepEqual(spaced(seen), {
-        amount: '12,00 €',
+        amount: '950,00 €',
         taken: one,
         other: none,
         again: one,
         without: none,
-        rows: [Array(5).fill(-4500), [-1200]],
+        rows: [Array(12).fill(-90000), [-95000]],
       })
+    })
+
+    await bookingTest('a new contract leaves a confirmed one its bookings', async () => {
+      await open('contracts')
+      const seen = await page(
+        withMusic +
+          `
+          openRent({ confirmed: true })
+          q('dialog').close()
+          newContract()
+          set('partner', rent)
+          set('planned', '900')
+          set('start', month(day(app.today, -5), 1))
+          press('rename')
+          set('title', 'Garage')
+          const found = count().split('\\n')[0]
+          submit()
+          const rows = () =>
+            ['Garage', rent].map((name) => app.active.find((c) => c.name === name)?.rows.length)
+          const both = rows()
+          openContract('Garage')
+          press('removePlan')
+          submit()
+          return { found, both, left: rows() }`,
+      )
+      assert.deepEqual(seen, { found: 'Keine', both: [0, 13], left: [null, 13] })
+      assert.deepEqual(errors, [])
     })
 
     await bookingTest('a new contract only keeps what differs from its partner', async () => {

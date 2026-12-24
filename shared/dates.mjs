@@ -58,6 +58,11 @@ export function bankDay(d, direction) {
 export function dueDate(nominal, shift, direction) {
   return bankDay(day(nominal, shift), direction)
 }
+// Calendar months between two dates, whatever their days are.
+export const monthsBetween = (from, to) =>
+  12 * (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) +
+  Number(to.slice(5, 7)) -
+  Number(from.slice(5, 7))
 export const distance = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / dayMs)
 export function cents(v) {
   let a = String(v).replace(/[\s€]/g, '').replace(/EUR/gi, '')
