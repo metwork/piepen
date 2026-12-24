@@ -1,4 +1,5 @@
-import { bankNotice, isTopUp } from '../../shared/contracts.mjs'
+import { isTopUp } from '../../shared/contract-groups.mjs'
+import { bankNotice } from '../../shared/contracts.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
 import { special } from '../../shared/engine.mjs'
 import { isExample, needsReview } from '../../shared/classifier.mjs'

@@ -327,7 +327,8 @@ test('Missing debit warnings respect grace, exclusions, dismissal, late bookings
   assert.equal(missingDebits(s, today).length, 0)
 })
 
-import { isTopUp, recognitionReason } from '../shared/contracts.mjs'
+import { isTopUp } from '../shared/contract-groups.mjs'
+import { recognitionReason } from '../shared/contracts.mjs'
 test('Top-ups stay in the ledger without suggesting a recurring plan or a missed debit', () => {
   for (const title of [
     'KANTINE AUFLADUNG GUTHABENKARTE',

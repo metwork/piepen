@@ -40,19 +40,16 @@ export {
   otherSide,
   setTransfer,
 } from './ledger.mjs'
+export { partnerKey, partnerName, contractGroups, withGroupCache } from './contract-groups.mjs'
 export {
   setContract,
   bookingContracts,
   dropContract,
-  partnerKey,
-  partnerName,
-  contractGroups,
   contracts,
   paymentStart,
   pastPeriod,
   salaryStarts,
   irregular,
-  withGroupCache,
 } from './contracts.mjs'
 export {
   paymentContracts,

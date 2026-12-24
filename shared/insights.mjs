@@ -2,7 +2,8 @@
 // bookings, the year in review and the emergency fund.
 import { special } from './category-names.mjs'
 import { category, parentOf } from './categories.mjs'
-import { bookingContracts, contracts, partnerName, pastPeriod, salaryStarts } from './contracts.mjs'
+import { partnerName } from './contract-groups.mjs'
+import { bookingContracts, contracts, pastPeriod, salaryStarts } from './contracts.mjs'
 import { day, distance, month, sum } from './dates.mjs'
 import { available, pendingRows, statementGroups } from './forecast.mjs'
 import { budgetDate } from './purchases.mjs'

@@ -1,10 +1,5 @@
-import { iso, distance } from './dates.mjs'
+import { distance, validDate } from './dates.mjs'
 
-const valid = (d) =>
-  typeof d === 'string' &&
-  /^\d{4}-\d\d-\d\d$/.test(d) &&
-  Number.isFinite(Date.parse(d)) &&
-  iso(new Date(d)) === d
 const card =
   /kaufumsatz|kartenzahlung|karteneinsatz|kartenumsatz|card payment|visa\b|mastercard|apple pay|google pay/i
 export const isCardPayment = (r) => !!r.mcc || card.test((r.name || '') + ' ' + (r.note || ''))
@@ -12,10 +7,10 @@ export const isCardPayment = (r) => !!r.mcc || card.test((r.name || '') + ' ' + 
 // Only use a labelled purchase date. Invoice dates and transfer references are not purchases.
 export function purchaseDate(r, today, transactionDate, cardDetails = false) {
   if (r.amount >= 0 || r.transfer) return
-  if (valid(r.purchaseDate)) return r.purchaseDate
+  if (validDate(r.purchaseDate)) return r.purchaseDate
   if (!cardDetails && !isCardPayment(r)) return
   const plausible = (d) =>
-    valid(d) && d <= today && (!valid(r.date) || Math.abs(distance(r.date, d)) <= 45)
+    validDate(d) && d <= today && (!validDate(r.date) || Math.abs(distance(r.date, d)) <= 45)
   if (plausible(transactionDate)) return transactionDate
   const match =
     /(?:datum|kauf(?:umsatz)?(?: am)?|kartenumsatz vom|kartenzahlung am|vom)\s*:?\s*(\d\d)\.(\d\d)\.(\d{4})(?!\d)/i.exec(
@@ -27,7 +22,7 @@ export function purchaseDate(r, today, transactionDate, cardDetails = false) {
   }
   // Some card descriptions only include a day and month, even across New Year.
   const short = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || '')
-  if (short && valid(r.date)) {
+  if (short && validDate(r.date)) {
     const year = +r.date.slice(0, 4)
     for (const y of [year, year - 1]) {
       const d = y + '-' + short[2] + '-' + short[1]

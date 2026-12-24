@@ -3,14 +3,8 @@ import { budgetDate, cardDates } from './purchases.mjs'
 import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
 import { category, parentOf } from './categories.mjs'
-import {
-  archiveFor,
-  contracts,
-  incomePeriod,
-  partnerName,
-  paymentStart,
-  purpose,
-} from './contracts.mjs'
+import { partnerName, purpose } from './contract-groups.mjs'
+import { archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
 import { prepare } from './ledger.mjs'
 import { unnamed } from './rows.mjs'
 

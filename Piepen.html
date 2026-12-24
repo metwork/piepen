@@ -4822,6 +4822,7 @@ var syncIntervals = {
 var dayMs = 864e5;
 var iso = (d) => d.toISOString().slice(0, 10);
 var day = (date2, n) => iso(new Date(Date.parse(date2) + dayMs * n));
+var validDate = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && iso(new Date(d)) === d;
 function month(date2, n, dom = Number(date2.slice(-2))) {
   const t = new Date(date2);
   t.setUTCDate(1);
@@ -5247,15 +5248,321 @@ function changeLabel(s, old, name, meta) {
   s.labels[name] = meta;
 }
 
+// shared/contract-groups.mjs
+var intervals = [1, 2, 3, 6, 12];
+var sameAmount = 0.15;
+function partnerName(r, s) {
+  const name = merchant(r);
+  if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name + " " + (r.note || "")))
+    return "Kontoführung";
+  if (/^(stok )?staatsoberkasse\b/.test(name)) return name.replace(/^stok /, "");
+  const processor = /^(paypal|klarna|stripe|sumup)\b/.test(name);
+  if (processor && /\bapple (services|com\/bill)\b/i.test(r.note || "")) return "Apple Services";
+  const shop = findShop(r, s);
+  if (shop && (processor || [
+    "Streaming",
+    "KI-Abos",
+    "Wohnen",
+    "Strom & Gas",
+    "Internet & Mobilfunk",
+    "Hosting & Server"
+  ].includes(shop.kind || shop.cat) || shop.name === "Vattenfall"))
+    return shop.name;
+  return name.replace(/\s+(gmbh|ag|se|gmbh & co kg)$/, "");
+}
+var partnerKey = (r, s) => cycleKey({ ...r, name: partnerName(r, s) });
+function purpose(r) {
+  const text = r.note || "";
+  return text.match(/\b(miete|strom|gas|nebenkosten|kaltmiete|warmmiete)\b/i)?.[0].toLowerCase() || text.match(/mandatereference:\s*([^,\s]+)/i)?.[1] || "";
+}
+var byDate = (a, b) => a.date.localeCompare(b.date);
+function trackCost({ rows: rows2, due }, r, at, now) {
+  const i = due.findIndex((d) => Math.abs(d - at) <= 5);
+  if (i < 0) return Infinity;
+  const prev = rows2.at(-1);
+  if (now <= due[i] + 5 && Math.abs(r.amount) * 2 < Math.abs(prev.amount)) return Infinity;
+  const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount);
+  const a = purpose(r), b = purpose(prev);
+  const other = a && b && a !== b;
+  if (other && diff > sameAmount) return Infinity;
+  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + intervals[i];
+}
+function trackRows(rows2, today) {
+  const tracks = [];
+  const sorted = rows2.slice().sort(byDate);
+  const dayOf = (date2) => Date.parse(date2) / dayMs;
+  const days = sorted.map((r) => dayOf(r.date));
+  const now = dayOf(today);
+  const search = (i, taken) => {
+    let best = { cost: Infinity };
+    for (const track of tracks) {
+      const cost = taken?.has(track) ? Infinity : trackCost(track, sorted[i], days[i], now);
+      if (cost < best.cost) best = { track, cost, size: track.rows.length };
+    }
+    return best;
+  };
+  const found = [];
+  const nearest = (i) => {
+    const last = found[i];
+    return last && last.track?.rows.length === last.size ? last : found[i] = search(i);
+  };
+  const waits = ({ track, cost }, i) => {
+    for (let j = i + 1; j < sorted.length && days[j] - days[i] <= 10; j++) {
+      const other = nearest(j);
+      if (other.track === track && other.cost < cost) return true;
+    }
+    return false;
+  };
+  for (const [i, r] of sorted.entries()) {
+    const taken = /* @__PURE__ */ new Set();
+    let best = nearest(i);
+    while (best.track && waits(best, i)) best = search(i, taken.add(best.track));
+    const track = best.track || { rows: [] };
+    if (!best.track) tracks.push(track);
+    track.rows.push(r);
+    track.due = intervals.map((n) => dayOf(month(r.date, n)));
+  }
+  return tracks.map((t) => withoutFalseStart(t.rows));
+}
+function withoutFalseStart(rows2) {
+  const steady2 = (r, i) => rows2[i + 2] && closePrice(rows2[i + 1], r) && closePrice(rows2[i + 2], r);
+  const first = rows2.findIndex(steady2);
+  const share = (r) => Math.abs(r.amount / rows2[first].amount);
+  const other = (r) => share(r) < 0.5 || share(r) > 2;
+  return first > 0 && rows2.slice(0, first).every(other) ? rows2.slice(first) : rows2;
+}
+var groupCache = null;
+function withGroupCache(run) {
+  const outer = groupCache;
+  groupCache ??= /* @__PURE__ */ new WeakMap();
+  try {
+    return run();
+  } finally {
+    groupCache = outer;
+  }
+}
+function contractGroups(s, today) {
+  if (!groupCache) return groupRows(s, today);
+  const byDay = groupCache.get(s) || /* @__PURE__ */ new Map();
+  groupCache.set(s, byDay);
+  if (!byDay.has(today)) byDay.set(today, groupRows(s, today));
+  return new Map([...byDay.get(today)].map(([id, rows2]) => [id, rows2.slice()]));
+}
+function isTopUp(r) {
+  if (r.amount >= 0) return false;
+  const text = (r.name + " " + (r.note || "")).toLowerCase().replace(/[-_./*]+/g, " ");
+  return /\b(?:top\s*up|aufladung|aufladen|guthabenaufladung|guthabenaufladen|kartenaufladung|baraufladung|prepaidaufladung|walletaufladung|mensakartenaufladung)\b/.test(
+    text
+  ) || /\b(?:mensakarte|prepaid|wallet|guthaben)\b.{0,30}\b(?:reload|recharge|aufgeladen|nachladen)\b/.test(
+    text
+  ) || /\b(?:reload|recharge|add funds|load)\b.{0,30}\b(?:wallet|prepaid|balance)\b/.test(text);
+}
+function partnerBuckets(s, today, add) {
+  const buckets = /* @__PURE__ */ new Map();
+  const bucket = (r) => {
+    const id = partnerKey(r, s);
+    if (!buckets.has(id)) buckets.set(id, { rows: [], manual: [] });
+    return buckets.get(id);
+  };
+  for (const [id, p] of Object.entries(s.plans || {})) {
+    if (p.source && s.accounts?.some((a) => a.id === p.source.account)) {
+      bucket(p.source).manual.push([id, p]);
+      add(id);
+    }
+  }
+  for (const r of s.rows) {
+    if (!r.amount || r.transfer || r.date > today) continue;
+    if (r.contractId) {
+      if (r.contractId !== "none") add(r.contractId, r);
+      continue;
+    }
+    bucket(r).rows.push(r);
+  }
+  return buckets;
+}
+var dayGap = (date2, dom) => Math.min(...[-1, 0, 1].map((n) => Math.abs(distance(month(date2, n, dom), date2))));
+function assignManual(rows2, manual, add) {
+  const rest = [];
+  for (const r of rows2) {
+    let match, best = Infinity;
+    for (const [id, p] of manual) {
+      const delta = dayGap(r.date, +p.start.slice(-2));
+      const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount;
+      const cost = delta + Math.min(diff * 20, 15);
+      if (cost < best && (diff < 0.16 || delta <= 4 && diff <= 0.5)) {
+        match = id;
+        best = cost;
+      }
+    }
+    if (match) add(match, r);
+    else rest.push(r);
+  }
+  return rest;
+}
+function recurringTracks(rest, canonical, s, generic, today, known) {
+  const cat = category(rest[0], s);
+  const canSplit = rest[0].amount > 0 || !everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat);
+  const sorted = rest.slice().sort(byDate);
+  const crowded = sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19);
+  const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : [];
+  const recurring = tracks.filter(
+    (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount)
+  );
+  const split = recurring.length >= 2 && (rest[0].amount > 0 || (known || recurring.length <= 6) && recurring.some(
+    (t) => t.length >= 3 || purpose(t[0]) || t[0].amount !== recurring[0][0].amount || canonical !== cycleKey(t[0])
+  )) || recurring.length && (rest[0].amount > 0 || generic);
+  const single = crowded ? recurring.length === 1 && recurring[0] : sorted;
+  return { recurring, split, single };
+}
+function withoutOthers(rest, recurring) {
+  const [track] = recurring;
+  const recent = track?.slice(-3);
+  if (recurring.length !== 1 || recent.some((r) => !closePrice(r, recent[0]))) return rest;
+  return rest.filter((r) => track.some((x) => x === r || closePrice(x, r)));
+}
+function savedContractIds(s) {
+  return /* @__PURE__ */ new Set([
+    ...Object.keys(s.cycles),
+    ...Object.keys(s.mergedContracts || {}),
+    ...Object.values(s.mergedContracts || {}),
+    ...(s.separateContracts || []).flat(),
+    ...Object.keys(s.plans || {}),
+    ...(s.excludedPayments || []).flatMap((value) => {
+      try {
+        return [JSON.parse(value)[0]];
+      } catch {
+        return [];
+      }
+    })
+  ]);
+}
+function savedStarts(s) {
+  return [...savedContractIds(s)].sort().flatMap((id) => {
+    const [, base2, date2, amount] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)$/.exec(id) || [];
+    return base2 ? [{ id, base: base2, date: date2, amount: +amount }] : [];
+  });
+}
+var begins = (r, start) => r.date === start.date && r.amount === start.amount;
+function seriesOf(s, start, series) {
+  const same = (r) => begins(r, start);
+  const goesOn = (r, i) => closePrice(r, start) || !i && s.cycles[start.id] !== 0 && intervals.some((n) => offset(start, r, n) <= 5);
+  const day2 = +start.date.slice(-2);
+  const gap = (t) => Math.min(...t.filter(goesOn).map((r) => dayGap(r.date, day2)));
+  return series.find(([r]) => same(r)) || series.find((t) => t.some(same)) || series.filter((t) => gap(t) <= 5).sort((x, y) => gap(x) - gap(y))[0];
+}
+function savedId(s, starts, series, rows2) {
+  const own = starts.filter((x) => seriesOf(s, x, series) === rows2);
+  const present = own.filter((x) => rows2.some((r) => begins(r, x)));
+  const list = present.length ? present : own;
+  return (list.findLast((x) => s.cycles[x.id] !== 0) || list[0])?.id;
+}
+function groupRows(s, today) {
+  const groups = /* @__PURE__ */ new Map();
+  const add = (id, r) => {
+    if (!groups.has(id)) groups.set(id, []);
+    if (r) groups.get(id).push(r);
+  };
+  const saved2 = savedStarts(s);
+  for (const [canonical, { rows: rows2, manual }] of partnerBuckets(s, today, add)) {
+    let rest = assignManual(rows2, manual, add);
+    if (!rest.length) continue;
+    const keys = [...new Set(rest.map(cycleKey))];
+    const pinned = [.../* @__PURE__ */ new Set([...keys, canonical])].filter(
+      (k) => !s.plans?.[k]?.source && (s.plans?.[k] || s.cycles[k] != null)
+    );
+    if (pinned.length > 1) {
+      for (const r of rest) add(cycleKey(r), r);
+      continue;
+    }
+    const base2 = pinned[0] || canonical;
+    if (s.cycles[base2] === 0) continue;
+    if (!s.cycles[base2] && !rest.some((r) => s.cycles[base2 + "|" + r.date + "|" + r.amount])) {
+      const payments2 = rest.filter((r) => !isTopUp(r));
+      if (!payments2.length) continue;
+      if (payments2.length !== rest.length) rest = payments2;
+    }
+    const generic = /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0]);
+    const starts = saved2.filter((x) => x.base === base2);
+    const known = starts.length > 0;
+    const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known);
+    if (generic && !pinned.length && !manual.length) continue;
+    if (!split) rest = withoutOthers(rest, recurring);
+    if (!split && !manual.length) {
+      const id = !pinned.length && single && savedId(s, starts, [single], single) || base2;
+      for (const r of rest) add(id, r);
+      continue;
+    }
+    const series = split ? recurring : [rest.slice().sort(byDate)];
+    const used = /* @__PURE__ */ new Set();
+    if (pinned.length && s.plans?.[base2]?.amount)
+      series.sort(
+        (a, b) => Number(b.some((r) => Math.abs(r.amount) === s.plans[base2].amount)) - Number(a.some((r) => Math.abs(r.amount) === s.plans[base2].amount))
+      );
+    for (const t of series) {
+      let id = savedId(s, starts, series, t) || base2 + "|" + t[0].date + "|" + t[0].amount;
+      if (pinned.length && !used.size) id = base2;
+      if (used.has(id)) id += "|" + used.size;
+      used.add(id);
+      for (const r of t) add(id, r);
+    }
+  }
+  return joinAccountChanges(groups, s);
+}
+var subscriptionCategories = /* @__PURE__ */ new Set(["Streaming", "KI-Abos", "Hosting & Server"]);
+function subscription(r, s) {
+  const shop = r.amount < 0 && findShop(r, s);
+  return shop && subscriptionCategories.has(shop.kind || shop.cat) ? shop.id : null;
+}
+var offset = (older, newer, n) => Math.abs(distance(month(older.date, n), newer.date));
+var closePrice = (a, b) => Math.abs(a.amount - b.amount) <= Math.abs(b.amount) * sameAmount;
+function joinAccountChanges(groups, s) {
+  const byPartner = /* @__PURE__ */ new Map();
+  for (const [id, rows2] of groups) {
+    if (!rows2.length || rows2[0].amount >= 0 || id.includes("|-1|") || s.plans?.[id]?.source || s.plans?.[id]?.end || rows2.some((r) => r.contractId))
+      continue;
+    const name = partnerName(rows2[0], s);
+    const known = subscription(rows2[0], s);
+    const cat = category(rows2[0], s);
+    if (!name || !known && (everyday.has(cat) || everyday.has(parentOf(s, cat)) || frequentShops.includes(cat) || /^(paypal|klarna|stripe|sumup)\b/i.test(name)))
+      continue;
+    const key2 = JSON.stringify([known, name, known ? null : purpose(rows2[0])]);
+    if (!byPartner.has(key2)) byPartner.set(key2, []);
+    byPartner.get(key2).push({ id, rows: rows2, known });
+  }
+  for (const parts of byPartner.values()) {
+    if (parts.length < 2) continue;
+    for (const p of parts) p.rows.sort(byDate);
+    parts.sort((a, b) => a.rows[0].date.localeCompare(b.rows[0].date));
+    for (let i = 1; i < parts.length; i++) {
+      const before2 = parts[i - 1], after = parts[i];
+      const prev = before2.rows.at(-1), first = after.rows[0];
+      if (prev.account === first.account || distance(first.date, prev.date) < 18 || s.cycles[before2.id] != null || s.plans?.[before2.id])
+        continue;
+      const same = closePrice(first, prev);
+      const compatible = intervals.some((n) => {
+        const prior = before2.rows.length > 1 && offset(before2.rows.at(-2), prev, n) <= 5;
+        const later = after.rows.length > 1 && offset(first, after.rows[1], n) <= 5;
+        const delta = offset(prev, first, n);
+        if (!prior && !later) return false;
+        if (!after.known) return same && delta <= 4 && prior;
+        return same && delta <= 16 || delta <= 4 && (prior && later || after.rows.length === 1);
+      });
+      if (!compatible || before2.rows.length + after.rows.length < 3) continue;
+      after.rows.unshift(...before2.rows);
+      groups.delete(before2.id);
+    }
+  }
+  return groups;
+}
+
 // shared/purchases.mjs
-var valid = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && iso(new Date(d)) === d;
 var card = /kaufumsatz|kartenzahlung|karteneinsatz|kartenumsatz|card payment|visa\b|mastercard|apple pay|google pay/i;
 var isCardPayment = (r) => !!r.mcc || card.test((r.name || "") + " " + (r.note || ""));
 function purchaseDate(r, today, transactionDate, cardDetails = false) {
   if (r.amount >= 0 || r.transfer) return;
-  if (valid(r.purchaseDate)) return r.purchaseDate;
+  if (validDate(r.purchaseDate)) return r.purchaseDate;
   if (!cardDetails && !isCardPayment(r)) return;
-  const plausible = (d) => valid(d) && d <= today && (!valid(r.date) || Math.abs(distance(r.date, d)) <= 45);
+  const plausible = (d) => validDate(d) && d <= today && (!validDate(r.date) || Math.abs(distance(r.date, d)) <= 45);
   if (plausible(transactionDate)) return transactionDate;
   const match = /(?:datum|kauf(?:umsatz)?(?: am)?|kartenumsatz vom|kartenzahlung am|vom)\s*:?\s*(\d\d)\.(\d\d)\.(\d{4})(?!\d)/i.exec(
     r.note || ""
@@ -5265,7 +5572,7 @@ function purchaseDate(r, today, transactionDate, cardDetails = false) {
     if (plausible(d)) return d;
   }
   const short = /KAUFUMSATZ\s+(\d\d)\.(\d\d)(?=\s|$)/i.exec(r.note || "");
-  if (short && valid(r.date)) {
+  if (short && validDate(r.date)) {
     const year2 = +r.date.slice(0, 4);
     for (const y of [year2, year2 - 1]) {
       const d = y + "-" + short[2] + "-" + short[1];
@@ -5544,18 +5851,15 @@ function projected(s, id = "") {
 }
 
 // shared/contracts.mjs
-var intervals = [1, 2, 3, 6, 12];
-var sameAmount = 0.15;
-var validStart = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && iso(new Date(d)) === d;
 function setContract(s, oldId, { name, account: account2, amount, start, interval, cat, title, end }) {
   name = name.trim();
   if (!name || !s.accounts.some((a) => a.id === account2))
     throw Error("Bitte Zahlungspartner und Konto angeben.");
   if (!Number.isSafeInteger(amount) || !amount)
     throw Error("Bitte einen Betrag größer als null angeben.");
-  if (!validStart(start) || !intervals.includes(interval))
+  if (!validDate(start) || !intervals.includes(interval))
     throw Error("Bitte Termin und Intervall prüfen.");
-  if (end && !validStart(end)) throw Error("Bitte das Vertragsende prüfen.");
+  if (end && !validDate(end)) throw Error("Bitte das Vertragsende prüfen.");
   const source = { name, account: account2, amount };
   const base2 = cycleKey(source);
   if (Object.entries(s.plans).some(
@@ -5586,313 +5890,10 @@ function upcoming(start, today, interval) {
   const date2 = month(start, offset2);
   return date2 > today ? date2 : month(start, offset2 + interval);
 }
-function partnerName(r, s) {
-  const name = merchant(r);
-  if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name + " " + (r.note || "")))
-    return "Kontoführung";
-  if (/^(stok )?staatsoberkasse\b/.test(name)) return name.replace(/^stok /, "");
-  const processor = /^(paypal|klarna|stripe|sumup)\b/.test(name);
-  if (processor && /\bapple (services|com\/bill)\b/i.test(r.note || "")) return "Apple Services";
-  const shop = findShop(r, s);
-  if (shop && (processor || [
-    "Streaming",
-    "KI-Abos",
-    "Wohnen",
-    "Strom & Gas",
-    "Internet & Mobilfunk",
-    "Hosting & Server"
-  ].includes(shop.kind || shop.cat) || shop.name === "Vattenfall"))
-    return shop.name;
-  return name.replace(/\s+(gmbh|ag|se|gmbh & co kg)$/, "");
-}
-var partnerKey = (r, s) => cycleKey({ ...r, name: partnerName(r, s) });
-function purpose(r) {
-  const text = r.note || "";
-  return text.match(/\b(miete|strom|gas|nebenkosten|kaltmiete|warmmiete)\b/i)?.[0].toLowerCase() || text.match(/mandatereference:\s*([^,\s]+)/i)?.[1] || "";
-}
-var byDate = (a, b) => a.date.localeCompare(b.date);
-function trackCost({ rows: rows2, due }, r, at, now) {
-  const i = due.findIndex((d) => Math.abs(d - at) <= 5);
-  if (i < 0) return Infinity;
-  const prev = rows2.at(-1);
-  if (now <= due[i] + 5 && Math.abs(r.amount) * 2 < Math.abs(prev.amount)) return Infinity;
-  const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount);
-  const a = purpose(r), b = purpose(prev);
-  const other = a && b && a !== b;
-  if (other && diff > sameAmount) return Infinity;
-  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + intervals[i];
-}
-function trackRows(rows2, today) {
-  const tracks = [];
-  const sorted = rows2.slice().sort(byDate);
-  const dayOf = (date2) => Date.parse(date2) / dayMs;
-  const days = sorted.map((r) => dayOf(r.date));
-  const now = dayOf(today);
-  const search = (i, taken) => {
-    let best = { cost: Infinity };
-    for (const track of tracks) {
-      const cost = taken?.has(track) ? Infinity : trackCost(track, sorted[i], days[i], now);
-      if (cost < best.cost) best = { track, cost, size: track.rows.length };
-    }
-    return best;
-  };
-  const found = [];
-  const nearest = (i) => {
-    const last = found[i];
-    return last && last.track?.rows.length === last.size ? last : found[i] = search(i);
-  };
-  const waits = ({ track, cost }, i) => {
-    for (let j = i + 1; j < sorted.length && days[j] - days[i] <= 10; j++) {
-      const other = nearest(j);
-      if (other.track === track && other.cost < cost) return true;
-    }
-    return false;
-  };
-  for (const [i, r] of sorted.entries()) {
-    const taken = /* @__PURE__ */ new Set();
-    let best = nearest(i);
-    while (best.track && waits(best, i)) best = search(i, taken.add(best.track));
-    const track = best.track || { rows: [] };
-    if (!best.track) tracks.push(track);
-    track.rows.push(r);
-    track.due = intervals.map((n) => dayOf(month(r.date, n)));
-  }
-  return tracks.map((t) => withoutFalseStart(t.rows));
-}
-function withoutFalseStart(rows2) {
-  const steady2 = (r, i) => rows2[i + 2] && closePrice(rows2[i + 1], r) && closePrice(rows2[i + 2], r);
-  const first = rows2.findIndex(steady2);
-  const share = (r) => Math.abs(r.amount / rows2[first].amount);
-  const other = (r) => share(r) < 0.5 || share(r) > 2;
-  return first > 0 && rows2.slice(0, first).every(other) ? rows2.slice(first) : rows2;
-}
-var groupCache = null;
-function withGroupCache(run) {
-  const outer = groupCache;
-  groupCache ??= /* @__PURE__ */ new WeakMap();
-  try {
-    return run();
-  } finally {
-    groupCache = outer;
-  }
-}
-function contractGroups(s, today) {
-  if (!groupCache) return groupRows(s, today);
-  const byDay = groupCache.get(s) || /* @__PURE__ */ new Map();
-  groupCache.set(s, byDay);
-  if (!byDay.has(today)) byDay.set(today, groupRows(s, today));
-  return new Map([...byDay.get(today)].map(([id, rows2]) => [id, rows2.slice()]));
-}
 function bankNotice(r) {
   return r.amount === 0 && /pflichtinformation|rechnungsabschluss|information zur abrechnung|kontoabschluss|abrechnungszeitraum/i.test(
     r.name + " " + (r.note || "")
   );
-}
-function isTopUp(r) {
-  if (r.amount >= 0) return false;
-  const text = (r.name + " " + (r.note || "")).toLowerCase().replace(/[-_./*]+/g, " ");
-  return /\b(?:top\s*up|aufladung|aufladen|guthabenaufladung|guthabenaufladen|kartenaufladung|baraufladung|prepaidaufladung|walletaufladung|mensakartenaufladung)\b/.test(
-    text
-  ) || /\b(?:mensakarte|prepaid|wallet|guthaben)\b.{0,30}\b(?:reload|recharge|aufgeladen|nachladen)\b/.test(
-    text
-  ) || /\b(?:reload|recharge|add funds|load)\b.{0,30}\b(?:wallet|prepaid|balance)\b/.test(text);
-}
-function partnerBuckets(s, today, add) {
-  const buckets = /* @__PURE__ */ new Map();
-  const bucket = (r) => {
-    const id = partnerKey(r, s);
-    if (!buckets.has(id)) buckets.set(id, { rows: [], manual: [] });
-    return buckets.get(id);
-  };
-  for (const [id, p] of Object.entries(s.plans || {})) {
-    if (p.source && s.accounts?.some((a) => a.id === p.source.account)) {
-      bucket(p.source).manual.push([id, p]);
-      add(id);
-    }
-  }
-  for (const r of s.rows) {
-    if (!r.amount || r.transfer || r.date > today) continue;
-    if (r.contractId) {
-      if (r.contractId !== "none") add(r.contractId, r);
-      continue;
-    }
-    bucket(r).rows.push(r);
-  }
-  return buckets;
-}
-var dayGap = (date2, dom) => Math.min(...[-1, 0, 1].map((n) => Math.abs(distance(month(date2, n, dom), date2))));
-function assignManual(rows2, manual, add) {
-  const rest = [];
-  for (const r of rows2) {
-    let match, best = Infinity;
-    for (const [id, p] of manual) {
-      const delta = dayGap(r.date, +p.start.slice(-2));
-      const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount;
-      const cost = delta + Math.min(diff * 20, 15);
-      if (cost < best && (diff < 0.16 || delta <= 4 && diff <= 0.5)) {
-        match = id;
-        best = cost;
-      }
-    }
-    if (match) add(match, r);
-    else rest.push(r);
-  }
-  return rest;
-}
-function recurringTracks(rest, canonical, s, generic, today, known) {
-  const cat = category(rest[0], s);
-  const canSplit = rest[0].amount > 0 || !everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat);
-  const sorted = rest.slice().sort(byDate);
-  const crowded = sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19);
-  const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : [];
-  const recurring = tracks.filter(
-    (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount)
-  );
-  const split = recurring.length >= 2 && (rest[0].amount > 0 || (known || recurring.length <= 6) && recurring.some(
-    (t) => t.length >= 3 || purpose(t[0]) || t[0].amount !== recurring[0][0].amount || canonical !== cycleKey(t[0])
-  )) || recurring.length && (rest[0].amount > 0 || generic);
-  const single = crowded ? recurring.length === 1 && recurring[0] : sorted;
-  return { recurring, split, single };
-}
-function withoutOthers(rest, recurring) {
-  const [track] = recurring;
-  const recent = track?.slice(-3);
-  if (recurring.length !== 1 || recent.some((r) => !closePrice(r, recent[0]))) return rest;
-  return rest.filter((r) => track.some((x) => x === r || closePrice(x, r)));
-}
-function savedContractIds(s) {
-  return /* @__PURE__ */ new Set([
-    ...Object.keys(s.cycles),
-    ...Object.keys(s.mergedContracts || {}),
-    ...Object.values(s.mergedContracts || {}),
-    ...(s.separateContracts || []).flat(),
-    ...Object.keys(s.plans || {}),
-    ...(s.excludedPayments || []).flatMap((value) => {
-      try {
-        return [JSON.parse(value)[0]];
-      } catch {
-        return [];
-      }
-    })
-  ]);
-}
-function savedStarts(s) {
-  return [...savedContractIds(s)].sort().flatMap((id) => {
-    const [, base2, date2, amount] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)$/.exec(id) || [];
-    return base2 ? [{ id, base: base2, date: date2, amount: +amount }] : [];
-  });
-}
-var begins = (r, start) => r.date === start.date && r.amount === start.amount;
-function seriesOf(s, start, series) {
-  const same = (r) => begins(r, start);
-  const goesOn = (r, i) => closePrice(r, start) || !i && s.cycles[start.id] !== 0 && intervals.some((n) => offset(start, r, n) <= 5);
-  const day2 = +start.date.slice(-2);
-  const gap = (t) => Math.min(...t.filter(goesOn).map((r) => dayGap(r.date, day2)));
-  return series.find(([r]) => same(r)) || series.find((t) => t.some(same)) || series.filter((t) => gap(t) <= 5).sort((x, y) => gap(x) - gap(y))[0];
-}
-function savedId(s, starts, series, rows2) {
-  const own = starts.filter((x) => seriesOf(s, x, series) === rows2);
-  const present = own.filter((x) => rows2.some((r) => begins(r, x)));
-  const list = present.length ? present : own;
-  return (list.findLast((x) => s.cycles[x.id] !== 0) || list[0])?.id;
-}
-function groupRows(s, today) {
-  const groups = /* @__PURE__ */ new Map();
-  const add = (id, r) => {
-    if (!groups.has(id)) groups.set(id, []);
-    if (r) groups.get(id).push(r);
-  };
-  const saved2 = savedStarts(s);
-  for (const [canonical, { rows: rows2, manual }] of partnerBuckets(s, today, add)) {
-    let rest = assignManual(rows2, manual, add);
-    if (!rest.length) continue;
-    const keys = [...new Set(rest.map(cycleKey))];
-    const pinned = [.../* @__PURE__ */ new Set([...keys, canonical])].filter(
-      (k) => !s.plans?.[k]?.source && (s.plans?.[k] || s.cycles[k] != null)
-    );
-    if (pinned.length > 1) {
-      for (const r of rest) add(cycleKey(r), r);
-      continue;
-    }
-    const base2 = pinned[0] || canonical;
-    if (s.cycles[base2] === 0) continue;
-    if (!s.cycles[base2] && !rest.some((r) => s.cycles[base2 + "|" + r.date + "|" + r.amount])) {
-      const payments2 = rest.filter((r) => !isTopUp(r));
-      if (!payments2.length) continue;
-      if (payments2.length !== rest.length) rest = payments2;
-    }
-    const generic = /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0]);
-    const starts = saved2.filter((x) => x.base === base2);
-    const known = starts.length > 0;
-    const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known);
-    if (generic && !pinned.length && !manual.length) continue;
-    if (!split) rest = withoutOthers(rest, recurring);
-    if (!split && !manual.length) {
-      const id = !pinned.length && single && savedId(s, starts, [single], single) || base2;
-      for (const r of rest) add(id, r);
-      continue;
-    }
-    const series = split ? recurring : [rest.slice().sort(byDate)];
-    const used = /* @__PURE__ */ new Set();
-    if (pinned.length && s.plans?.[base2]?.amount)
-      series.sort(
-        (a, b) => Number(b.some((r) => Math.abs(r.amount) === s.plans[base2].amount)) - Number(a.some((r) => Math.abs(r.amount) === s.plans[base2].amount))
-      );
-    for (const t of series) {
-      let id = savedId(s, starts, series, t) || base2 + "|" + t[0].date + "|" + t[0].amount;
-      if (pinned.length && !used.size) id = base2;
-      if (used.has(id)) id += "|" + used.size;
-      used.add(id);
-      for (const r of t) add(id, r);
-    }
-  }
-  return joinAccountChanges(groups, s);
-}
-var subscriptionCategories = /* @__PURE__ */ new Set(["Streaming", "KI-Abos", "Hosting & Server"]);
-function subscription(r, s) {
-  const shop = r.amount < 0 && findShop(r, s);
-  return shop && subscriptionCategories.has(shop.kind || shop.cat) ? shop.id : null;
-}
-var offset = (older, newer, n) => Math.abs(distance(month(older.date, n), newer.date));
-var closePrice = (a, b) => Math.abs(a.amount - b.amount) <= Math.abs(b.amount) * sameAmount;
-function joinAccountChanges(groups, s) {
-  const byPartner = /* @__PURE__ */ new Map();
-  for (const [id, rows2] of groups) {
-    if (!rows2.length || rows2[0].amount >= 0 || id.includes("|-1|") || s.plans?.[id]?.source || s.plans?.[id]?.end || rows2.some((r) => r.contractId))
-      continue;
-    const name = partnerName(rows2[0], s);
-    const known = subscription(rows2[0], s);
-    const cat = category(rows2[0], s);
-    if (!name || !known && (everyday.has(cat) || everyday.has(parentOf(s, cat)) || frequentShops.includes(cat) || /^(paypal|klarna|stripe|sumup)\b/i.test(name)))
-      continue;
-    const key2 = JSON.stringify([known, name, known ? null : purpose(rows2[0])]);
-    if (!byPartner.has(key2)) byPartner.set(key2, []);
-    byPartner.get(key2).push({ id, rows: rows2, known });
-  }
-  for (const parts of byPartner.values()) {
-    if (parts.length < 2) continue;
-    for (const p of parts) p.rows.sort(byDate);
-    parts.sort((a, b) => a.rows[0].date.localeCompare(b.rows[0].date));
-    for (let i = 1; i < parts.length; i++) {
-      const before2 = parts[i - 1], after = parts[i];
-      const prev = before2.rows.at(-1), first = after.rows[0];
-      if (prev.account === first.account || distance(first.date, prev.date) < 18 || s.cycles[before2.id] != null || s.plans?.[before2.id])
-        continue;
-      const same = closePrice(first, prev);
-      const compatible = intervals.some((n) => {
-        const prior = before2.rows.length > 1 && offset(before2.rows.at(-2), prev, n) <= 5;
-        const later = after.rows.length > 1 && offset(first, after.rows[1], n) <= 5;
-        const delta = offset(prev, first, n);
-        if (!prior && !later) return false;
-        if (!after.known) return same && delta <= 4 && prior;
-        return same && delta <= 16 || delta <= 4 && (prior && later || after.rows.length === 1);
-      });
-      if (!compatible || before2.rows.length + after.rows.length < 3) continue;
-      after.rows.unshift(...before2.rows);
-      groups.delete(before2.id);
-    }
-  }
-  return groups;
 }
 function singleGap(rows2, known) {
   const recent = rows2.slice(0, 6);
@@ -6026,7 +6027,7 @@ function nextPayment(s, id, rows2, plan, rhythm2, { today, cutoff, retainFrom, m
   const { interval, moved } = rhythm2;
   const last = rows2[0] || plan.source;
   const dates = rows2.slice(0, 2).map((r) => +r.date.slice(-2));
-  const scheduled = plan.source && validStart(plan.start);
+  const scheduled = plan.source && validDate(plan.start);
   const dom = scheduled ? Number(plan.start.slice(-2)) : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) || (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates));
   const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows2, today, dom);
   let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom);
@@ -6110,10 +6111,10 @@ function contracts(s, today, {
     }
     const rhythm2 = intervals.includes(manual) ? { interval: manual, variable: false, moved: false, skipped: false, recognition: "" } : detectRhythm(rows2, s, plan, id, context);
     if (!rhythm2) continue;
-    if (!last || !(plan.source && validStart(plan.start)) && !rows2.length) continue;
+    if (!last || !(plan.source && validDate(plan.start)) && !rows2.length) continue;
     const timing = nextPayment(s, id, rows2, plan, rhythm2, { ...context, manual });
     if (!timing) continue;
-    timing.end = validStart(plan.end) ? plan.end : null;
+    timing.end = validDate(plan.end) ? plan.end : null;
     if (timing.end && (timing.next > timing.end || retainFrom && timing.end < today)) {
       if (!includeEnded) continue;
       timing.next = null;
