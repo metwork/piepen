@@ -286,7 +286,8 @@ function nextPayment(s, id, rows, plan, rhythm, { today, cutoff, retainFrom, man
   const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows, today, dom)
   let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom)
   if (scheduled) {
-    while (nominal <= day(today, 4)) {
+    const latest = rows[0]?.date > today ? rows[0].date : today
+    while (nominal <= day(latest, 4)) {
       const following = month(nominal, interval, dom)
       if (!rows.some((r) => r.date >= day(nominal, -4) && r.date < day(following, -4))) break
       nominal = following
@@ -472,7 +473,7 @@ function dateBias(s, id, rows, today, dom) {
 export function paymentStart(s, today) {
   return incomePeriod(s, today)?.start || month(today, 0, 1)
 }
-// Salary series and every deposit up to today that counts as salary.
+// Salary series and every deposit that counts as salary.
 function salaryDeposits(s, today) {
   const active = contracts(s, today)
   const contractOf = bookingContracts(s, today, active)
@@ -480,7 +481,7 @@ function salaryDeposits(s, today) {
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])))
   const byId = new Map(salaries.map((c) => [c.id, c]))
   const deposits = s.rows.filter((r) => {
-    if (r.transfer || r.amount <= 0 || r.date > today) return false
+    if (r.transfer || r.amount <= 0) return false
     const id = salaryRows.get(r) ?? cycleKey(r)
     if (s.plans?.[id]?.end && !byId.has(id)) return false
     const cat = category(r, s, contractOf.get(r))
@@ -492,11 +493,19 @@ export function incomePeriod(s, today) {
   if (s.availableUntil === 'month') return { start: month(today, 0, 1), date: month(today, 1, 1) }
   const { salaries, salaryRows, byId, deposits } = salaryDeposits(s, today)
   // The latest deposit; on the same day the first one listed.
-  const last = deposits.reduce((a, r) => (!a || r.date > a.date ? r : a), undefined)
+  const last = deposits
+    .filter((r) => r.date <= today)
+    .reduce((a, r) => (!a || r.date > a.date ? r : a), undefined)
   // A planned payment alone never starts a new period.
   if (!last) return null
-  const series = byId.get(salaryRows.get(last) ?? cycleKey(last))
   const planned = salaries[0]?.next
+  // The next salary can be booked already, for a later day.
+  const [ahead] = deposits
+    .map((r) => r.date)
+    .filter((d) => d > today)
+    .sort()
+  if (ahead) return { start: last.date, date: planned < ahead ? planned : ahead }
+  const series = byId.get(salaryRows.get(last) ?? cycleKey(last))
   let date = planned || month(last.date, 1)
   // Automatic series roll forward on the due date. Wait for the actual deposit
   // instead of reserving a second month's expenses when payroll is late.
@@ -518,7 +527,10 @@ export function salaryStarts(s, today) {
   // Walk back from the current start so the periods join it without a gap. In a
   // past cluster the earliest deposit starts the period, so it holds one salary.
   const starts = [current.start]
-  const dates = salaryDeposits(s, current.start).deposits.map((r) => r.date)
+  // A salary that is booked for a later day does not change them.
+  const rows = s.rows.filter((r) => r.date <= current.start)
+  const before = { ...s, ownerMatch: s.ownerMatch, rows }
+  const dates = salaryDeposits(before, current.start).deposits.map((r) => r.date)
   for (const d of [...new Set(dates)].sort().reverse()) {
     if (d >= current.start) continue
     if (distance(starts[0], d) > 10) starts.unshift(d)
@@ -551,8 +563,7 @@ export function irregular(s, today, active) {
   for (const c of review) for (const row of c.rows) covered.add(row)
   const groups = new Map(active.map((c) => [c.id, null]))
   for (const r of s.rows) {
-    if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer || r.date > today)
-      continue
+    if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer) continue
     const k = cycleKey(r)
     if (
       s.cycles[partnerKey(r, s)] === 0 ||

@@ -161,7 +161,7 @@ function partnerBuckets(s, today, add) {
     }
   }
   for (const r of s.rows) {
-    if (!r.amount || r.transfer || r.date > today) continue
+    if (!r.amount || r.transfer) continue
     if (r.contractId) {
       if (r.contractId !== 'none') add(r.contractId, r)
       continue
@@ -224,6 +224,8 @@ function keeper(rows, manual, s, today, divide) {
       .filter(([id]) => s.cycles[id] && !s.plans[id]?.source)
   const known = manual.length ? confirmed(rows) : []
   if (!known.length) return () => false
+  // A payment that is booked for a later day needs its date as well.
+  const latest = rows.reduce((last, r) => (r.date > last ? r.date : last), today)
   // The first payment of each contract is its own, whenever a schedule starts.
   const first = known
     .map(([, own]) => own.map((r) => r.date).sort()[0])
@@ -236,7 +238,7 @@ function keeper(rows, manual, s, today, divide) {
     .map((p) => ({
       interval: p.interval,
       source: { ...p.source, date: p.start },
-      dates: plannedDates(p, p.interval, day(today, 5)).filter((d) => d > day(first, 5)),
+      dates: plannedDates(p, p.interval, day(latest, 5)).filter((d) => d > day(first, 5)),
     }))
   const planned = new Set(trackRows(rows, today, schedules).slice(0, schedules.length).flat())
   const toSchedule = (r) => Math.min(...schedules.map((p) => misfit(r, p.source, p.interval)))

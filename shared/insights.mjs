@@ -6,7 +6,7 @@ import { partnerName } from './contract-groups.mjs'
 import { bookingContracts, contracts, pastPeriod, salaryStarts } from './contracts.mjs'
 import { day, distance, month, sum } from './dates.mjs'
 import { available, pendingRows, statementGroups } from './forecast.mjs'
-import { budgetDate } from './purchases.mjs'
+import { bookedUntil, budgetDate } from './purchases.mjs'
 
 // Banks rarely deliver a booking for the very first day of the requested history.
 const startTolerance = 3
@@ -29,8 +29,9 @@ export function periodFinder(s, today) {
     salary: !!starts,
     at(offset) {
       if (offset) return pastPeriod(starts, today, offset)
-      if (!now) return { start: month(today, 0, 1), end: today }
-      return { start: now.start, end: now.days ? day(now.date, -1) : today }
+      if (now) return { start: now.start, end: now.end }
+      const [end] = [bookedUntil(s, today), day(month(today, 1, 1), -1)].sort()
+      return { start: month(today, 0, 1), end }
     },
   }
 }
@@ -64,7 +65,7 @@ export function insightBase(s, today, active) {
   }
   const hold = (r) => entry(r, r.matchedContract, true)
   const entries = s.rows
-    .filter((r) => !r.transfer && r.amount && budgetDate(r) <= today)
+    .filter((r) => !r.transfer && r.amount)
     .map((r) => entry(r, contractOf.get(r)))
   // What the available income still expects: reservations and contracts that are due.
   const open = finder.now?.expected || []
@@ -115,10 +116,10 @@ export function insightBase(s, today, active) {
 // What came in, what was spent and saved, and what is left of one period. The current one
 // includes everything still expected, so its rest is the available income.
 export function periodStatement(base, offset = 0) {
-  const { s, today, active } = base
+  const { s, active } = base
   const period = base.at(offset)
   const now = offset ? null : base.now
-  const booked = s.rows.filter((r) => budgetDate(r) <= today && within(budgetDate(r), period))
+  const booked = s.rows.filter((r) => within(budgetDate(r), period))
   const groups = statementGroups(
     s,
     active,
@@ -445,7 +446,7 @@ export function yearReview(base, year) {
   const { today, history } = base
   const start = year + '-01-01'
   const end = year + '-12-31' < today ? year + '-12-31' : today
-  const items = base.entries.filter((e) => within(e.date, { start, end }))
+  const items = base.entries.filter((e) => within(e.date, { start, end: year + '-12-31' }))
   const before = { start: year - 1 + '-01-01', end: month(end, -12) }
   const comparable = distance(history.even, before.start) <= startTolerance
   const previous = comparable ? base.entries.filter((e) => within(e.date, before)) : []
@@ -468,7 +469,7 @@ export function yearReview(base, year) {
   const months = Array.from({ length: 12 }, (_, i) => {
     const period = { start: month(start, i), end: day(month(start, i + 1), -1) }
     return { ...period, total: 0 - sum(spending.filter((e) => within(e.date, period))) }
-  }).filter((m) => m.start <= today)
+  }).filter((m) => m.start <= today || m.total)
   return {
     year,
     start,

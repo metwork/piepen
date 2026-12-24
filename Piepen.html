@@ -5373,7 +5373,7 @@ function partnerBuckets(s, today, add) {
     }
   }
   for (const r of s.rows) {
-    if (!r.amount || r.transfer || r.date > today) continue;
+    if (!r.amount || r.transfer) continue;
     if (r.contractId) {
       if (r.contractId !== "none") add(r.contractId, r);
       continue;
@@ -5418,11 +5418,12 @@ function keeper(rows2, manual, s, today, divide) {
   const confirmed = (list) => divide(list).map(([id, own]) => [chosen(id), own]).filter(([id]) => s.cycles[id] && !s.plans[id]?.source);
   const known = manual.length ? confirmed(rows2) : [];
   if (!known.length) return () => false;
+  const latest2 = rows2.reduce((last, r) => r.date > last ? r.date : last, today);
   const first = known.map(([, own]) => own.map((r) => r.date).sort()[0]).sort().at(-1);
   const schedules = manual.map(([id, plan]) => ({ ...plan, id, interval: s.cycles[id] })).filter((p) => validDate(p.start) && intervals.includes(p.interval)).filter((p) => !known.some(([id]) => id === chosen(p.id))).map((p) => ({
     interval: p.interval,
     source: { ...p.source, date: p.start },
-    dates: plannedDates(p, p.interval, day(today, 5)).filter((d) => d > day(first, 5))
+    dates: plannedDates(p, p.interval, day(latest2, 5)).filter((d) => d > day(first, 5))
   }));
   const planned = new Set(trackRows(rows2, today, schedules).slice(0, schedules.length).flat());
   const toSchedule = (r) => Math.min(...schedules.map((p) => misfit(r, p.source, p.interval)));
@@ -5640,6 +5641,7 @@ function purchaseDate(r, today, transactionDate, cardDetails = false) {
 function budgetDate(r) {
   return r.transfer ? r.date : r.purchaseDate || r.reservedOn || r.date;
 }
+var bookedUntil = (s, today) => s.rows.reduce((last, r) => budgetDate(r) > last ? budgetDate(r) : last, today);
 function cardDates(r, today, transactionDate, cardDetails) {
   const purchase = purchaseDate(r, today, transactionDate, cardDetails);
   if (purchase) return { purchaseDate: purchase };
@@ -6085,7 +6087,8 @@ function nextPayment(s, id, rows2, plan, rhythm2, { today, cutoff, retainFrom, m
   const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows2, today, dom);
   let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom);
   if (scheduled) {
-    while (nominal <= day(today, 4)) {
+    const latest2 = rows2[0]?.date > today ? rows2[0].date : today;
+    while (nominal <= day(latest2, 4)) {
       const following2 = month(nominal, interval, dom);
       if (!rows2.some((r) => r.date >= day(nominal, -4) && r.date < day(following2, -4))) break;
       nominal = following2;
@@ -6246,7 +6249,7 @@ function salaryDeposits(s, today) {
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])));
   const byId = new Map(salaries.map((c) => [c.id, c]));
   const deposits = s.rows.filter((r) => {
-    if (r.transfer || r.amount <= 0 || r.date > today) return false;
+    if (r.transfer || r.amount <= 0) return false;
     const id = salaryRows.get(r) ?? cycleKey(r);
     if (s.plans?.[id]?.end && !byId.has(id)) return false;
     const cat = category(r, s, contractOf.get(r));
@@ -6257,10 +6260,12 @@ function salaryDeposits(s, today) {
 function incomePeriod(s, today) {
   if (s.availableUntil === "month") return { start: month(today, 0, 1), date: month(today, 1, 1) };
   const { salaries, salaryRows, byId, deposits } = salaryDeposits(s, today);
-  const last = deposits.reduce((a, r) => !a || r.date > a.date ? r : a, void 0);
+  const last = deposits.filter((r) => r.date <= today).reduce((a, r) => !a || r.date > a.date ? r : a, void 0);
   if (!last) return null;
-  const series = byId.get(salaryRows.get(last) ?? cycleKey(last));
   const planned = salaries[0]?.next;
+  const [ahead] = deposits.map((r) => r.date).filter((d) => d > today).sort();
+  if (ahead) return { start: last.date, date: planned < ahead ? planned : ahead };
+  const series = byId.get(salaryRows.get(last) ?? cycleKey(last));
   let date2 = planned || month(last.date, 1);
   if (series) {
     const plan = s.plans?.[series.id];
@@ -6273,7 +6278,9 @@ function salaryStarts(s, today) {
   const current = incomePeriod(s, today);
   if (s.availableUntil === "month" || !current) return null;
   const starts = [current.start];
-  const dates = salaryDeposits(s, current.start).deposits.map((r) => r.date);
+  const rows2 = s.rows.filter((r) => r.date <= current.start);
+  const before2 = { ...s, ownerMatch: s.ownerMatch, rows: rows2 };
+  const dates = salaryDeposits(before2, current.start).deposits.map((r) => r.date);
   for (const d of [...new Set(dates)].sort().reverse()) {
     if (d >= current.start) continue;
     if (distance(starts[0], d) > 10) starts.unshift(d);
@@ -6302,8 +6309,7 @@ function irregular(s, today, active) {
   for (const c of review2) for (const row of c.rows) covered.add(row);
   const groups = new Map(active.map((c) => [c.id, null]));
   for (const r of s.rows) {
-    if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer || r.date > today)
-      continue;
+    if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer) continue;
     const k = cycleKey(r);
     if (s.cycles[partnerKey(r, s)] === 0 || s.plans?.[k]?.end || s.cycles[k] === 0 || groups.get(k) === null)
       continue;
@@ -6631,9 +6637,8 @@ function available(s, today) {
   const period = incomePeriod(s, today);
   if (!period) return null;
   const { start, date: date2 } = period;
-  const booked = s.rows.filter(
-    (r) => !r.transfer && budgetDate(r) >= start && budgetDate(r) <= today
-  );
+  const end = date2 > today ? day(date2, -1) : bookedUntil(s, today);
+  const booked = s.rows.filter((r) => !r.transfer && budgetDate(r) >= start && budgetDate(r) <= end);
   const income = sum(booked.filter((r) => r.amount > 0));
   const spent = 0 - sum(booked.filter((r) => r.amount < 0));
   const days = Math.max(0, distance(date2, today));
@@ -6651,6 +6656,7 @@ function available(s, today) {
   return {
     start,
     date: date2,
+    end,
     days,
     income,
     spent,
@@ -6664,7 +6670,7 @@ function available(s, today) {
 }
 function review(s, today, contractOf = /* @__PURE__ */ new Map()) {
   const cutoff = day(today, -30);
-  const recent = s.rows.filter((r) => r.date > cutoff && r.date <= today);
+  const recent = s.rows.filter((r) => r.date > cutoff);
   const spending = recent.filter((r) => !r.transfer && r.amount < 0);
   const open = spending.filter((r) => category(r, s, contractOf.get(r)) === special.other);
   const result = { count: spending.length, open, comparison: null };
@@ -6751,8 +6757,9 @@ function periodFinder(s, today) {
     salary: !!starts,
     at(offset2) {
       if (offset2) return pastPeriod(starts, today, offset2);
-      if (!now) return { start: month(today, 0, 1), end: today };
-      return { start: now.start, end: now.days ? day(now.date, -1) : today };
+      if (now) return { start: now.start, end: now.end };
+      const [end] = [bookedUntil(s, today), day(month(today, 1, 1), -1)].sort();
+      return { start: month(today, 0, 1), end };
     }
   };
 }
@@ -6779,7 +6786,7 @@ function insightBase(s, today, active) {
     return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: budgetDate(r) };
   };
   const hold = (r) => entry3(r, r.matchedContract, true);
-  const entries = s.rows.filter((r) => !r.transfer && r.amount && budgetDate(r) <= today).map((r) => entry3(r, contractOf.get(r)));
+  const entries = s.rows.filter((r) => !r.transfer && r.amount).map((r) => entry3(r, contractOf.get(r)));
   const open = finder.now?.expected || [];
   const holds = open.filter((r) => r.pending);
   const due = open.filter((r) => !r.pending).map((r) => ({ ...entry3(r, r.id), date: r.date < today ? today : r.date }));
@@ -6815,10 +6822,10 @@ function insightBase(s, today, active) {
   };
 }
 function periodStatement(base2, offset2 = 0) {
-  const { s, today, active } = base2;
+  const { s, active } = base2;
   const period = base2.at(offset2);
   const now = offset2 ? null : base2.now;
-  const booked = s.rows.filter((r) => budgetDate(r) <= today && within(budgetDate(r), period));
+  const booked = s.rows.filter((r) => within(budgetDate(r), period));
   const groups = statementGroups(
     s,
     active,
@@ -7069,7 +7076,7 @@ function yearReview(base2, year2) {
   const { today, history: history2 } = base2;
   const start = year2 + "-01-01";
   const end = year2 + "-12-31" < today ? year2 + "-12-31" : today;
-  const items = base2.entries.filter((e) => within(e.date, { start, end }));
+  const items = base2.entries.filter((e) => within(e.date, { start, end: year2 + "-12-31" }));
   const before2 = { start: year2 - 1 + "-01-01", end: month(end, -12) };
   const comparable = distance(history2.even, before2.start) <= startTolerance;
   const previous = comparable ? base2.entries.filter((e) => within(e.date, before2)) : [];
@@ -7092,7 +7099,7 @@ function yearReview(base2, year2) {
   const months = Array.from({ length: 12 }, (_, i) => {
     const period = { start: month(start, i), end: day(month(start, i + 1), -1) };
     return { ...period, total: 0 - sum(spending.filter((e) => within(e.date, period))) };
-  }).filter((m) => m.start <= today);
+  }).filter((m) => m.start <= today || m.total);
   return {
     year: year2,
     start,
@@ -8980,7 +8987,10 @@ function mergeStates(base2, mine, theirs) {
 // web/ui/chart.mjs
 function dailyBalances({ balance, rows: rows2 }, past, points) {
   const totals = /* @__PURE__ */ new Map();
-  for (const r of rows2) totals.set(r.date, (totals.get(r.date) || 0) + r.amount);
+  for (const r of rows2) {
+    const d = r.date > app.today ? app.today : r.date;
+    totals.set(d, (totals.get(d) || 0) + r.amount);
+  }
   const data = [{ date: app.today, balance }];
   for (let i = 0; i < past; i++) {
     const p = data[0];
@@ -9753,7 +9763,7 @@ function bookingCandidates(c, income, taken, query) {
     if (x.id !== c.id) for (const r of x.rows) owners.set(r, shopTitle(x));
   const partner = partnerOf(c).toLowerCase();
   const list = app.data.rows.filter(
-    (r) => r.amount && r.amount > 0 === income && !r.transfer && r.date <= app.today && !taken.has(r) && (!query || matchesSearch(r, [r.name, r.note || "", r.memo || ""].join(" "), query))
+    (r) => r.amount && r.amount > 0 === income && !r.transfer && !taken.has(r) && (!query || matchesSearch(r, [r.name, r.note || "", r.memo || ""].join(" "), query))
   );
   const amount = c.id ? c.amount : c.plan.amount;
   const score = (r) => (r.name.toLowerCase() === partner ? 0 : 1) * 1e9 + (amount ? Math.abs(Math.abs(r.amount) - Math.abs(amount)) : 0);
@@ -9886,7 +9896,7 @@ function knownPartners(text) {
   if (term.length < 2) return [];
   const found = /* @__PURE__ */ new Map();
   for (const r of app.data.rows) {
-    if (!r.amount || r.transfer || r.date > app.today || app.contractOf.has(r)) continue;
+    if (!r.amount || r.transfer || app.contractOf.has(r)) continue;
     if (r.name === unnamed || !account(r.account)) continue;
     const names = [shopTitle(r), r.name].map((name) => name.toLowerCase());
     if (!names.some((name) => name.includes(term))) continue;

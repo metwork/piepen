@@ -68,7 +68,9 @@ test('Price change and unusual expense alerts only for new transactions', () => 
     { name: 'Abo', amount: -1350, account: 'main', date: '2026-03-02' },
     { name: 'Shop', amount: -50000, account: 'main', date: '2026-03-02' },
   )
-  assert.deepEqual(changes(old, next, '2026-03-02'), ['price', 'expense'])
+  // The bank can book for Monday on the Saturday before.
+  for (const today of ['2026-02-28', '2026-03-02'])
+    assert.deepEqual(changes(old, next, today), ['price', 'expense'], today)
   assert.deepEqual(changes(next, next, '2026-03-02'), [])
 })
 test('Push subscriptions · simulated delivery and removal of expired devices', async (t) => {

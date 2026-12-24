@@ -78,7 +78,6 @@ function bookingCandidates(c, income, taken, query) {
       r.amount &&
       r.amount > 0 === income &&
       !r.transfer &&
-      r.date <= app.today &&
       !taken.has(r) &&
       (!query || matchesSearch(r, [r.name, r.note || '', r.memo || ''].join(' '), query)),
   )

@@ -34,6 +34,10 @@ export function purchaseDate(r, today, transactionDate, cardDetails = false) {
 export function budgetDate(r) {
   return r.transfer ? r.date : r.purchaseDate || r.reservedOn || r.date
 }
+// The last day something is booked for, at least today. Around weekends and holidays the bank dates
+// a booking on its next working day, while the balance already contains it.
+export const bookedUntil = (s, today) =>
+  s.rows.reduce((last, r) => (budgetDate(r) > last ? budgetDate(r) : last), today)
 
 // Keep the first observation as a budget fallback, never as a claimed purchase date.
 export function cardDates(r, today, transactionDate, cardDetails) {

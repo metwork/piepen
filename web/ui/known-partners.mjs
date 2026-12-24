@@ -14,7 +14,7 @@ function knownPartners(text) {
   if (term.length < 2) return []
   const found = new Map()
   for (const r of app.data.rows) {
-    if (!r.amount || r.transfer || r.date > app.today || app.contractOf.has(r)) continue
+    if (!r.amount || r.transfer || app.contractOf.has(r)) continue
     if (r.name === unnamed || !account(r.account)) continue
     const names = [shopTitle(r), r.name].map((name) => name.toLowerCase())
     if (!names.some((name) => name.includes(term))) continue

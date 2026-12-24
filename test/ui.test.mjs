@@ -1939,6 +1939,69 @@ test(
       })
     })
 
+    await bookingTest('a booking for a later day counts at once', async () => {
+      const withLater =
+        withContracts +
+        `
+        const { cents } = await import('/shared/engine.mjs')
+        const book = (extra) => {
+          const r = booking({ date: day(app.today, 1), ...extra })
+          app.data.rows.sort((a, b) => b.date.localeCompare(a.date))
+          prepare(app.data)
+          render()
+          return r
+        }
+      `
+      await open('overview')
+      const { start, paid, bought, sameMonth } = await page(
+        withLater +
+          `
+          const panel = (title) =>
+            [...document.querySelectorAll('main section')].find((el) => el.innerText.startsWith(title)).innerText
+          const state = () => ({
+            free: cents(q('.freeValue').innerText),
+            latest: panel('Letzte Buchungen').includes('Netflix'),
+            due: panel('Anstehende Zahlungen').includes('Netflix'),
+          })
+          app.data.availableUntil = 'month'
+          render()
+          const start = state()
+          const { name, amount, next } = contract('Netflix')
+          book({ name, amount, date: next })
+          const paid = state()
+          const r = book({ amount: -5000 })
+          return { start, paid, bought: state(), sameMonth: r.date.slice(0, 7) === app.today.slice(0, 7) }`,
+      )
+      assert.deepEqual([start.latest, start.due], [false, true])
+      assert.deepEqual(paid, { free: start.free, latest: true, due: false })
+      assert.equal(bought.free, start.free - (sameMonth ? 5000 : 0))
+
+      await open('forecast')
+      const balances = await page(
+        withLater +
+          `
+          const balances = () => [-1, 0, 1].map((n) => window.graph.find((p) => p.date === day(app.today, n)).balance)
+          const before = balances()
+          book({ amount: -5000 })
+          return balances().map((v, i) => v - before[i])`,
+      )
+      assert.deepEqual(balances, [5000, 0, 0], 'the balance of today contains it')
+
+      await open('contracts')
+      const added = await page(
+        withLater +
+          `
+          book({ name: 'Testfirma', amount: -1500 })
+          openContract('Spotify Premium')
+          const { id } = contract('Spotify Premium')
+          take('Testfirma')
+          const error = submit()
+          return [error, app.active.find((c) => c.id === id).rows.map((r) => r.name).slice(0, 2)]`,
+      )
+      assert.deepEqual(added, [false, ['Testfirma', 'Spotify Premium']])
+      assert.deepEqual(errors, [])
+    })
+
     await bookingTest('a contract keeps at least one booking', async () => {
       await open('contracts')
       const errors = await page(
@@ -2503,7 +2566,7 @@ test(
         booking({ name: 'Musikhaus Muster', account: 'card', amount: -8900, date: day(app.today, -41) })
         booking({ name: 'Musikgarten Muster', amount: -1500, date: day(app.today, -60) })
         booking({ name: 'Haus der Musik', amount: -1200, date: day(app.today, -2) })
-        booking({ name: 'Musikabend', amount: -2000, date: day(app.today, 3) })
+        booking({ name: 'Konzertkasse', amount: -2000, date: day(app.today, 3) })
         transferOf('Musikkasse')
         booking({ name: 'PayPal Europe S.a.r.l.', note: 'Ihr Einkauf bei Apple Services', amount: -299 })
         booking({ name: unnamed, amount: -700 })
@@ -2520,13 +2583,13 @@ test(
           `
           addMusic()
           const found = Object.fromEntries(
-            ['m', 'MU', 'der musik', 'musika', 'musikk', 'spotify', 'bankb', 'apple s', 'paypal'].map((term) => [term, type(term)]),
+            ['m', 'MU', 'der musik', 'konz', 'musikk', 'spotify', 'bankb', 'apple s', 'paypal'].map((term) => [term, type(term)]),
           )
           // The header does not wait until nobody types.
           type('Musikg')
           const typed = header().slice(0, 2)
-          const chosen = [choose('musiks'), choose('musikh'), choose('kleina'), choose('apple s')]
-          const dates = [-15, -41, -4, 0].map((n) => day(app.today, n))
+          const chosen = ['musiks', 'musikh', 'konz', 'kleina', 'apple s'].map(choose)
+          const dates = [-15, -41, 3, -4, 0].map((n) => day(app.today, n))
           return { found, typed, chosen, dates, header: header().slice(0, 4), count: count(), left: offers() }`,
       )
       const names = (term) => seen.found[term].map((entry) => entry.split('\n')[0])
@@ -2541,15 +2604,18 @@ test(
         'Musikgarten Muster',
       ])
       assert.deepEqual(names('der musik'), ['Haus der Musik'])
-      for (const term of ['m', 'musika', 'musikk', 'spotify', 'bankb'])
+      // The bank can book for a later day.
+      assert.deepEqual(names('konz'), ['Konzertkasse'])
+      for (const term of ['m', 'musikk', 'spotify', 'bankb'])
         assert.deepEqual(names(term), [], term)
       assert.deepEqual(names('apple s'), ['Apple Services', 'Apple Store'])
       assert.deepEqual(names('paypal'), ['Apple Services'])
       assert.deepEqual(seen.typed, ['Musikg', 'Betrag fehlt noch'])
-      const [lesson, shop, sale, today] = seen.dates
+      const [lesson, shop, concert, sale, today] = seen.dates
       assert.deepEqual(spaced(seen.chosen), [
         ['Musikschule Muster', 'main', 'out', '45,00 €', lesson, '1'],
         ['Musikhaus Muster', 'card', 'out', '89,00 €', shop, '1'],
+        ['Konzertkasse', 'main', 'out', '20,00 €', concert, '1'],
         ['Kleinanzeigen', 'main', 'in', '245,00 €', sale, '1'],
         // The bank only knows the payment service, so its name would not lead to the booking.
         ['Apple Services', 'main', 'out', '2,99 €', today, '1'],
@@ -2584,7 +2650,7 @@ test(
           press('addBooking')
           const offered = [...document.querySelectorAll('.contractAdd [data-pay^="take-"]')]
             .map((el) => app.data.rows[el.dataset.pay.split('-')[1]])
-          const debits = app.data.rows.filter((r) => r.amount < 0 && !r.transfer && r.date <= app.today)
+          const debits = app.data.rows.filter((r) => r.amount < 0 && !r.transfer)
           const latest = offered.length === 6 && offered.every((r, i) => r === debits[i])
           q('dialog').close()
           newContract()

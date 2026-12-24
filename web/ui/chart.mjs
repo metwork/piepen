@@ -5,7 +5,11 @@ import { app } from './state.mjs'
 // The balance per day: the past worked back from the bookings, today and the forecast.
 function dailyBalances({ balance, rows }, past, points) {
   const totals = new Map()
-  for (const r of rows) totals.set(r.date, (totals.get(r.date) || 0) + r.amount)
+  for (const r of rows) {
+    // The balance of today contains what the bank has booked for a later day.
+    const d = r.date > app.today ? app.today : r.date
+    totals.set(d, (totals.get(d) || 0) + r.amount)
+  }
   const data = [{ date: app.today, balance }]
   for (let i = 0; i < past; i++) {
     const p = data[0]

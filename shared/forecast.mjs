@@ -1,4 +1,4 @@
-import { budgetDate, cardDates } from './purchases.mjs'
+import { bookedUntil, budgetDate, cardDates } from './purchases.mjs'
 // Balance forecasts, available income and statistics derived from contracts.
 import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
@@ -382,9 +382,10 @@ export function available(s, today) {
   const period = incomePeriod(s, today)
   if (!period) return null
   const { start, date } = period
-  const booked = s.rows.filter(
-    (r) => !r.transfer && budgetDate(r) >= start && budgetDate(r) <= today,
-  )
+  // While the salary is late, the period goes on.
+  const end = date > today ? day(date, -1) : bookedUntil(s, today)
+  // Everything the bank has booked counts, also for a later day of the period.
+  const booked = s.rows.filter((r) => !r.transfer && budgetDate(r) >= start && budgetDate(r) <= end)
   const income = sum(booked.filter((r) => r.amount > 0))
   const spent = 0 - sum(booked.filter((r) => r.amount < 0))
   const days = Math.max(0, distance(date, today))
@@ -403,6 +404,7 @@ export function available(s, today) {
   return {
     start,
     date,
+    end,
     days,
     income,
     spent,
@@ -416,7 +418,7 @@ export function available(s, today) {
 }
 export function review(s, today, contractOf = new Map()) {
   const cutoff = day(today, -30)
-  const recent = s.rows.filter((r) => r.date > cutoff && r.date <= today)
+  const recent = s.rows.filter((r) => r.date > cutoff)
   const spending = recent.filter((r) => !r.transfer && r.amount < 0)
   const open = spending.filter((r) => category(r, s, contractOf.get(r)) === special.other)
   const result = { count: spending.length, open, comparison: null }

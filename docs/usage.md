@@ -117,9 +117,11 @@ A usual value only considers periods for which all accounts used for everyday sp
 Choose the period under **Einstellungen → Verfügbar bis**: **Monatsende** for the calendar month or **zum Gehalt** for the pay cycle.
 
 - **Calendar month** starts on the first day of the current month and ends on the last.
-- **Pay cycle** starts on the last booked payday and ends the day before the next expected salary. Without an established series, Piepen estimates the next payday one month after the deposit. If the salary is late, the period only resets when it arrives.
+- **Pay cycle** starts on the last booked payday and ends the day before the next expected salary. Without an established series, Piepen estimates the next payday one month after the deposit. If the salary is late, the period only resets when it arrives. If the bank has already booked it for a later day, the period ends the day before.
 
 Available income includes booked cash flow, outstanding recurring payments and current bank reservations. Expand each nonempty group to inspect **Bereits gebucht**, **Vorgemerkt** and **Noch erwartet** separately. A reservation replaces one scheduled occurrence on the same account with the same amount, partner and compatible purpose within four days. The balance forecast assumes fallback available and expected balances already include holds. The monthly calculation uses transaction amounts independently of the reported balance.
+
+Before weekends and holidays, banks often book a payment for the next working day. It counts at once, in the period of that day, and settles the contract it belongs to. The balance forecast assumes the reported balance already contains it.
 
 Each successful live sync replaces the previous reservation snapshot. A stable entry reference already present in booked history wins over a simultaneous hold. Banks that return overlapping records without a common reference can temporarily overstate expenses. Reservations never enter training or recurring payment detection.
 
