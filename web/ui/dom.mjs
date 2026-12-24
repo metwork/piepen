@@ -1,3 +1,4 @@
+import { distance } from '../../shared/dates.mjs'
 import { app } from './state.mjs'
 
 export const $ = (q) => document.querySelector(q)
@@ -23,6 +24,13 @@ export function closeOnBackdrop(el) {
 }
 export const date = (d, opts = { day: 'numeric', month: 'short' }) =>
   new Date(d).toLocaleDateString('de-DE', { ...opts, timeZone: 'UTC' })
+// The year only stands where the date would be ambiguous without it.
+export const nearDate = (d) =>
+  date(d, {
+    day: 'numeric',
+    month: 'short',
+    ...(Math.abs(distance(app.today, d)) > 330 && { year: 'numeric' }),
+  })
 export const money = (n) =>
   (n / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
 export const signed = (n) => (n > 0 ? '+' : '') + money(n)

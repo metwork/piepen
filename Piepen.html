@@ -7611,6 +7611,11 @@ function closeOnBackdrop(el) {
   });
 }
 var date = (d, opts = { day: "numeric", month: "short" }) => new Date(d).toLocaleDateString("de-DE", { ...opts, timeZone: "UTC" });
+var nearDate = (d) => date(d, {
+  day: "numeric",
+  month: "short",
+  ...Math.abs(distance(app.today, d)) > 330 && { year: "numeric" }
+});
 var money = (n) => (n / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 var signed = (n) => (n > 0 ? "+" : "") + money(n);
 var esc = (v) => String(v).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -9614,109 +9619,7 @@ function paymentDialog(arg) {
   };
 }
 
-// web/ui/contract-dialog.mjs
-var dueState = (c) => app.data.excludedPayments?.includes(paymentKey(c)) ? "Ausgeschlossen am " : c.next < app.today ? "Überfällig seit " : "";
-var endState = (c) => c.end < app.today ? "Beendet am " : "Gekündigt zum ";
-var nearDate = (d) => date(d, {
-  day: "numeric",
-  month: "short",
-  ...Math.abs(distance(app.today, d)) > 330 && { year: "numeric" }
-});
-function dueText(c) {
-  if (c.next) return (dueState(c) || "Nächste Zahlung ") + nearDate(c.next);
-  return c.end ? endState(c) + nearDate(c.end) : "Noch nicht eingeplant";
-}
-function rejectContract(c) {
-  if (!c || app.data.plans[c.id]?.source) return;
-  dropContract(app.data, c.id, bookingsOf(c.id));
-  return save((c.manual ? "Vertrag entfernt" : "Kein Vertrag") + " · Buchungen bleiben erhalten");
-}
-function deleteContract(c) {
-  dropContract(app.data, c.id, bookingsOf(c.id));
-  for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId;
-  if (!c.rows.length) delete app.data.cycles[c.id];
-  return save("Vertrag gelöscht");
-}
-function removeContract(c, form) {
-  const [verb, remove] = app.data.plans[c.id]?.source ? ["löschen", deleteContract] : ["entfernen", rejectContract];
-  const top = dialog.scrollTop;
-  modal(
-    "Vertrag " + verb + "?",
-    backLink("contractBack", "Zurück zum Vertrag") + "<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>",
-    () => remove(c),
-    verb[0].toUpperCase() + verb.slice(1)
-  );
-  dialog.querySelector("[data-act=contractBack]").onclick = () => {
-    dialog.replaceChildren(form);
-    dialog.scrollTop = top;
-  };
-}
-function newContract() {
-  if (!app.data.accounts.length) return notice("Bitte zuerst unter Konten eine Bank verbinden.");
-  modal(
-    "Vertrag hinzufügen",
-    field("Empfänger oder Absender", "partner", "", 'required maxlength="120"') + field("Anzeigename (optional)", "title", "", 'maxlength="120"') + "<label>Konto" + pick("account", options(app.data.accounts)) + "</label><label>Richtung" + pick("direction", directions) + "</label>" + field("Betrag in €", "planned", "", 'required inputmode="decimal"') + field("Erste Zahlung", "start", day(app.today, 1), 'required type="date" ' + anyDay) + "<label>Turnus" + pick("interval", periods) + "</label><label>Kategorie" + categoryField("planCat", "", "Automatisch") + "</label>" + field("Vertragsende (optional)", "end", "", 'type="date" ' + anyDay) + "<small>Letzter Vertragstag einschließlich. Ohne Datum läuft der Vertrag weiter.</small><p>Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu diesem Vertrag. Der Kontostand bleibt unverändert.</p>",
-    (f) => {
-      setContract(app.data, void 0, manualContract(f, f.title.trim()));
-      return save("Vertrag gespeichert");
-    }
-  );
-}
-var partnerLabel = (income) => income ? "Absender" : "Empfänger";
-var anyDay = 'min="1900-01-01" max="9998-12-31"';
-var directions = { out: "Ausgabe", in: "Einnahme" };
-function manualContract(f, title) {
-  if (!f.partner.trim())
-    throw Error("Bitte den " + partnerLabel(f.direction === "in") + " angeben.");
-  const amount = f.planned.trim() && Math.abs(cents(f.planned));
-  if (!amount) throw Error("Bitte einen Betrag größer als null angeben.");
-  if (!f.start) throw Error("Bitte die erste Zahlung angeben.");
-  return {
-    name: f.partner,
-    account: f.account,
-    amount: f.direction === "in" ? amount : -amount,
-    start: f.start,
-    end: f.end,
-    interval: +f.interval,
-    cat: f.planCat,
-    title
-  };
-}
-var line = (label, value) => '<div class="txRow"><span>' + label + "</span>" + value + "</div>";
-var choice = (label, control, hint = "") => '<label class="txRow"><span>' + label + "</span>" + control + (hint && "<small>" + hint + "</small>") + "</label>";
-var typed = (name, value, extra) => '<span class="pick"><input name="' + name + '" value="' + esc(value) + '" autocomplete="off" ' + extra + ">" + icon("pencil") + "</span>";
-var amountField = (value, extra = "") => typed("planned", value, 'inputmode="decimal" ' + (app.hidden ? 'class="veiled" ' : "") + extra);
-var badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand);
-function contractHeader(c, title, automatic) {
-  const name = shopTitle(c);
-  return nameHeader({
-    badge: badge(c, name),
-    name,
-    note: dueText(c),
-    end: '<b class="' + (c.amount > 0 ? "green" : "") + '">' + signedAmount(c) + "</b>",
-    label: "Name des Vertrags",
-    value: title,
-    automatic
-  });
-}
-function contractQuestion(c) {
-  const reasons = [recognitionReason(c), c.recognition && c.recognition + "."].filter(Boolean);
-  return '<div class="txBox contractAsk"><b>Ist das ein Vertrag?</b><p>' + esc(reasons.join(" ")) + '</p><div class="pairActions">' + btn("rejectPlan", "Kein Vertrag") + btn("confirmPlan", icon("check") + "Bestätigen") + "</div></div>";
-}
-var amountLine = (plan, amount) => choice("Betrag", amountField(amount, plan.source ? "" : 'placeholder="Automatisch"'));
-var automaticDay = (dom) => "Automatisch" + (dom ? " · " + dom + "." : "");
-function dayLine(c, plan, value) {
-  if (plan.source)
-    return choice(
-      "Erste Zahlung",
-      '<span class="pick"><input type="date" name="start" value="' + esc(value.start) + '" ' + anyDay + "></span>",
-      "Weitere folgen am gleichen Tag."
-    );
-  const days = { 0: automaticDay(!plan.dom && c.dom) };
-  for (let n = 1; n <= 31; n++) days[n] = n + ".";
-  return choice("Tag im Monat", pick("dom", days, value.dom));
-}
-var endLine = (end) => '<div class="txRow"><span>Vertragsende</span>' + btn("addEnd", "Eintragen", "link") + '<span class="contractEnd"><input type="date" name="end" aria-label="Vertragsende" value="' + esc(end) + '" ' + anyDay + ">" + quick("clearEnd", "Vertragsende entfernen", "close") + "<small>Danach plant Piepen keine Zahlung mehr ein.</small></span></div>";
+// web/ui/contract-bookings.mjs
 function belongs(r, c) {
   const key2 = (x) => cycleKey({ ...x, name: partnerName(x, app.data) });
   const { source } = app.data.plans[c.id] || {};
@@ -9724,36 +9627,7 @@ function belongs(r, c) {
   return [key2(r), cycleKey(r)].some((id) => c.id.startsWith(id));
 }
 var partnerOf = (c) => (app.data.plans[c.id]?.source || c.rows.find((r) => belongs(r, c)) || c.rows[0]).name;
-function detectedParties(c) {
-  const name = partnerOf(c);
-  const [shown, given] = [shopTitle(c), name].map(letters);
-  const known = name === unnamed || shown.includes(given) || given.includes(shown);
-  return line("Konto", "<b>" + esc(account(c.account).name) + "</b>") + (known ? "" : line(partnerLabel(c.amount > 0), "<b>" + esc(name) + "</b>"));
-}
-var chosenParties = (c, value) => choice("Konto", pick("account", options(app.data.accounts), value.account)) + choice(
-  partnerLabel(value.direction === "in"),
-  typed("partner", value.partner, 'maxlength="120"'),
-  "So wie bei der Bank. Daran erkennt Piepen die Buchungen."
-) + // The bookings of a contract tell its direction.
-(c.rows.length ? '<input type="hidden" name="direction" value="' + value.direction + '">' : choice("Richtung", pick("direction", directions, value.direction)));
 var bookingBox = (open) => '<details class="contractBookings"' + (open ? " open" : "") + '><summary class="txRow"><span>Buchungen</span><span class="contractCount"></span>' + icon("down") + '</summary><div class="contractList"></div><div class="contractLinks">' + btn("addBooking", icon("plus") + "Buchung hinzufügen", "link") + btn("olderBookings", "", "link") + '</div><div class="contractAdd" hidden><input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen"><div class="contractList"></div></div></details>';
-var removal = (label) => boxAction(
-  btn("removePlan", label, "link danger"),
-  "Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten."
-);
-var savedChoices = (c, plan) => ({
-  title: shopTitle(c),
-  planCat: plan.cat || "",
-  planned: plan.amount ? money(plan.amount) : "",
-  interval: String(c.interval),
-  end: plan.end || "",
-  ...plan.source ? {
-    partner: plan.source.name,
-    account: plan.source.account,
-    direction: plan.source.amount > 0 ? "in" : "out",
-    start: plan.start
-  } : { dom: String(plan.dom || 0) }
-});
 var newestFirst = (a, b) => b.date.localeCompare(a.date);
 function bookingLine(r, state, details) {
   const i = app.data.rows.indexOf(r);
@@ -9882,6 +9756,134 @@ function bookingEditor(box2, c, draft, { income, changed, open }) {
     }
   };
 }
+
+// web/ui/contract-dialog.mjs
+var dueState = (c) => app.data.excludedPayments?.includes(paymentKey(c)) ? "Ausgeschlossen am " : c.next < app.today ? "Überfällig seit " : "";
+var endState = (c) => c.end < app.today ? "Beendet am " : "Gekündigt zum ";
+function dueText(c) {
+  if (c.next) return (dueState(c) || "Nächste Zahlung ") + nearDate(c.next);
+  return c.end ? endState(c) + nearDate(c.end) : "Noch nicht eingeplant";
+}
+function rejectContract(c) {
+  if (!c || app.data.plans[c.id]?.source) return;
+  dropContract(app.data, c.id, bookingsOf(c.id));
+  return save((c.manual ? "Vertrag entfernt" : "Kein Vertrag") + " · Buchungen bleiben erhalten");
+}
+function deleteContract(c) {
+  dropContract(app.data, c.id, bookingsOf(c.id));
+  for (const r of app.data.rows) if (r.contractId === c.id) delete r.contractId;
+  if (!c.rows.length) delete app.data.cycles[c.id];
+  return save("Vertrag gelöscht");
+}
+function removeContract(c, form) {
+  const [verb, remove] = app.data.plans[c.id]?.source ? ["löschen", deleteContract] : ["entfernen", rejectContract];
+  const top = dialog.scrollTop;
+  modal(
+    "Vertrag " + verb + "?",
+    backLink("contractBack", "Zurück zum Vertrag") + "<p>Die Planung entfällt. Alle bisherigen Buchungen bleiben erhalten.</p>",
+    () => remove(c),
+    verb[0].toUpperCase() + verb.slice(1)
+  );
+  dialog.querySelector("[data-act=contractBack]").onclick = () => {
+    dialog.replaceChildren(form);
+    dialog.scrollTop = top;
+  };
+}
+function newContract() {
+  if (!app.data.accounts.length) return notice("Bitte zuerst unter Konten eine Bank verbinden.");
+  modal(
+    "Vertrag hinzufügen",
+    field("Empfänger oder Absender", "partner", "", 'required maxlength="120"') + field("Anzeigename (optional)", "title", "", 'maxlength="120"') + "<label>Konto" + pick("account", options(app.data.accounts)) + "</label><label>Richtung" + pick("direction", directions) + "</label>" + field("Betrag in €", "planned", "", 'required inputmode="decimal"') + field("Erste Zahlung", "start", day(app.today, 1), 'required type="date" ' + anyDay) + "<label>Turnus" + pick("interval", periods) + "</label><label>Kategorie" + categoryField("planCat", "", "Automatisch") + "</label>" + field("Vertragsende (optional)", "end", "", 'type="date" ' + anyDay) + "<small>Letzter Vertragstag einschließlich. Ohne Datum läuft der Vertrag weiter.</small><p>Buchungen mit gleichem Partner, Konto und gleicher Richtung zählen zu diesem Vertrag. Der Kontostand bleibt unverändert.</p>",
+    (f) => {
+      setContract(app.data, void 0, manualContract(f, f.title.trim()));
+      return save("Vertrag gespeichert");
+    }
+  );
+}
+var partnerLabel = (income) => income ? "Absender" : "Empfänger";
+var anyDay = 'min="1900-01-01" max="9998-12-31"';
+var directions = { out: "Ausgabe", in: "Einnahme" };
+function manualContract(f, title) {
+  if (!f.partner.trim())
+    throw Error("Bitte den " + partnerLabel(f.direction === "in") + " angeben.");
+  const amount = f.planned.trim() && Math.abs(cents(f.planned));
+  if (!amount) throw Error("Bitte einen Betrag größer als null angeben.");
+  if (!f.start) throw Error("Bitte die erste Zahlung angeben.");
+  return {
+    name: f.partner,
+    account: f.account,
+    amount: f.direction === "in" ? amount : -amount,
+    start: f.start,
+    end: f.end,
+    interval: +f.interval,
+    cat: f.planCat,
+    title
+  };
+}
+var line = (label, value) => '<div class="txRow"><span>' + label + "</span>" + value + "</div>";
+var choice = (label, control, hint = "") => '<label class="txRow"><span>' + label + "</span>" + control + (hint && "<small>" + hint + "</small>") + "</label>";
+var typed = (name, value, extra) => '<span class="pick"><input name="' + name + '" value="' + esc(value) + '" autocomplete="off" ' + extra + ">" + icon("pencil") + "</span>";
+var amountField = (value, extra = "") => typed("planned", value, 'inputmode="decimal" ' + (app.hidden ? 'class="veiled" ' : "") + extra);
+var badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand);
+function contractHeader(c, title, automatic) {
+  const name = shopTitle(c);
+  return nameHeader({
+    badge: badge(c, name),
+    name,
+    note: dueText(c),
+    end: '<b class="' + (c.amount > 0 ? "green" : "") + '">' + signedAmount(c) + "</b>",
+    label: "Name des Vertrags",
+    value: title,
+    automatic
+  });
+}
+function contractQuestion(c) {
+  const reasons = [recognitionReason(c), c.recognition && c.recognition + "."].filter(Boolean);
+  return '<div class="txBox contractAsk"><b>Ist das ein Vertrag?</b><p>' + esc(reasons.join(" ")) + '</p><div class="pairActions">' + btn("rejectPlan", "Kein Vertrag") + btn("confirmPlan", icon("check") + "Bestätigen") + "</div></div>";
+}
+var amountLine = (plan, amount) => choice("Betrag", amountField(amount, plan.source ? "" : 'placeholder="Automatisch"'));
+var automaticDay = (dom) => "Automatisch" + (dom ? " · " + dom + "." : "");
+function dayLine(c, plan, value) {
+  if (plan.source)
+    return choice(
+      "Erste Zahlung",
+      '<span class="pick"><input type="date" name="start" value="' + esc(value.start) + '" ' + anyDay + "></span>",
+      "Weitere folgen am gleichen Tag."
+    );
+  const days = { 0: automaticDay(!plan.dom && c.dom) };
+  for (let n = 1; n <= 31; n++) days[n] = n + ".";
+  return choice("Tag im Monat", pick("dom", days, value.dom));
+}
+var endLine = (end) => '<div class="txRow"><span>Vertragsende</span>' + btn("addEnd", "Eintragen", "link") + '<span class="contractEnd"><input type="date" name="end" aria-label="Vertragsende" value="' + esc(end) + '" ' + anyDay + ">" + quick("clearEnd", "Vertragsende entfernen", "close") + "<small>Danach plant Piepen keine Zahlung mehr ein.</small></span></div>";
+function detectedParties(c) {
+  const name = partnerOf(c);
+  const [shown, given] = [shopTitle(c), name].map(letters);
+  const known = name === unnamed || shown.includes(given) || given.includes(shown);
+  return line("Konto", "<b>" + esc(account(c.account).name) + "</b>") + (known ? "" : line(partnerLabel(c.amount > 0), "<b>" + esc(name) + "</b>"));
+}
+var chosenParties = (c, value) => choice("Konto", pick("account", options(app.data.accounts), value.account)) + choice(
+  partnerLabel(value.direction === "in"),
+  typed("partner", value.partner, 'maxlength="120"'),
+  "So wie bei der Bank. Daran erkennt Piepen die Buchungen."
+) + // The bookings of a contract tell its direction.
+(c.rows.length ? '<input type="hidden" name="direction" value="' + value.direction + '">' : choice("Richtung", pick("direction", directions, value.direction)));
+var removal = (label) => boxAction(
+  btn("removePlan", label, "link danger"),
+  "Piepen plant die Zahlung nicht mehr ein. Die Buchungen bleiben erhalten."
+);
+var savedChoices = (c, plan) => ({
+  title: shopTitle(c),
+  planCat: plan.cat || "",
+  planned: plan.amount ? money(plan.amount) : "",
+  interval: String(c.interval),
+  end: plan.end || "",
+  ...plan.source ? {
+    partner: plan.source.name,
+    account: plan.source.account,
+    direction: plan.source.amount > 0 ? "in" : "out",
+    start: plan.start
+  } : { dom: String(plan.dom || 0) }
+});
 function planForm(c, draft = {}) {
   const plan = app.data.plans[c.id] || {};
   const { source } = plan;

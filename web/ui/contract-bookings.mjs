@@ -1,0 +1,210 @@
+// The bookings of a contract inside its window: which ones belong to it, which are left out and which
+// could join.
+import { cycleKey, partnerName, rowKey } from '../../shared/engine.mjs'
+import { matchesSearch } from '../../shared/search.mjs'
+import { shopTitle } from './categories.mjs'
+import { btn, date, esc, fmt, icon, nearDate } from './dom.mjs'
+import { account, app } from './state.mjs'
+import { longDate } from './transactions.mjs'
+
+// Whether Piepen assigns the booking to the contract on its own. Older contracts are known by the
+// name of the bank, newer ones by the merchant.
+function belongs(r, c) {
+  const key = (x) => cycleKey({ ...x, name: partnerName(x, app.data) })
+  const { source } = app.data.plans[c.id] || {}
+  if (source) return key(r) === key(source)
+  return [key(r), cycleKey(r)].some((id) => c.id.startsWith(id))
+}
+export const partnerOf = (c) =>
+  (app.data.plans[c.id]?.source || c.rows.find((r) => belongs(r, c)) || c.rows[0]).name
+
+export const bookingBox = (open) =>
+  '<details class="contractBookings"' +
+  (open ? ' open' : '') +
+  '><summary class="txRow"><span>Buchungen</span><span class="contractCount"></span>' +
+  icon('down') +
+  '</summary><div class="contractList"></div><div class="contractLinks">' +
+  btn('addBooking', icon('plus') + 'Buchung hinzufügen', 'link') +
+  btn('olderBookings', '', 'link') +
+  '</div><div class="contractAdd" hidden>' +
+  '<input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen">' +
+  '<div class="contractList"></div></div></details>'
+
+const newestFirst = (a, b) => b.date.localeCompare(a.date)
+// One booking. The date opens it, the button beside it changes whether it belongs here.
+function bookingLine(r, state, details) {
+  const i = app.data.rows.indexOf(r)
+  const [act, label, symbol, note] = {
+    kept: ['drop', 'Aus dem Vertrag entfernen', 'close'],
+    added: ['drop', 'Doch nicht hinzufügen', 'close', 'Wird hinzugefügt'],
+    removed: ['restore', 'Doch behalten', 'plus', 'Wird entfernt'],
+    candidate: ['take', 'Zum Vertrag hinzufügen', 'plus'],
+  }[state]
+  const text = details.filter(Boolean).join(' · ')
+  return (
+    '<div class="contractPayment" data-state="' +
+    state +
+    '"><button type="button" data-pay="open-' +
+    i +
+    '"><span>' +
+    longDate(r.date) +
+    (text && '<small>' + esc(text) + '</small>') +
+    (note ? '<small class="paymentNote">' + note + '</small>' : '') +
+    '</span><b>' +
+    fmt(r.amount) +
+    '</b></button><button type="button" class="gear" data-pay="' +
+    act +
+    '-' +
+    i +
+    '" aria-label="' +
+    label +
+    '" title="' +
+    label +
+    '">' +
+    icon(symbol) +
+    '</button></div>'
+  )
+}
+// Bookings that could join the contract: same direction, not yet part of it.
+function bookingCandidates(c, income, taken, query) {
+  const owners = new Map()
+  for (const x of [...app.active, ...app.suggestions])
+    if (x.id !== c.id) for (const r of x.rows) owners.set(r, shopTitle(x))
+  const partner = partnerOf(c).toLowerCase()
+  const list = app.data.rows.filter(
+    (r) =>
+      r.amount &&
+      r.amount > 0 === income &&
+      !r.transfer &&
+      r.date <= app.today &&
+      !taken.has(r) &&
+      (!query || matchesSearch(r, [r.name, r.note || '', r.memo || ''].join(' '), query)),
+  )
+  // Without a search the closest amounts of the same partner come first.
+  const score = (r) =>
+    (r.name.toLowerCase() === partner ? 0 : 1) * 1e9 +
+    Math.abs(Math.abs(r.amount) - Math.abs(c.amount))
+  list.sort(query ? newestFirst : (a, b) => score(a) - score(b))
+  // Partner, account and the contract a booking belongs to so far stand on one line.
+  return list.slice(0, query ? 20 : 6).map((r) => {
+    const owner = owners.get(r)
+    const details = [
+      owner !== r.name && r.name,
+      account(r.account).name,
+      owner && 'Vertrag ' + owner,
+    ]
+    return bookingLine(r, 'candidate', details)
+  })
+}
+function bookingSummary(rows) {
+  if (!rows.length) return '<i>Keine</i>'
+  const last = nearDate(rows[0].date)
+  if (rows.length === 1) return '<b>Eine</b><small>Am ' + last + '</small>'
+  const first = date(rows.at(-1).date, { month: 'short', year: 'numeric' })
+  return '<b>' + rows.length + ' seit ' + first + '</b><small>Zuletzt ' + last + '</small>'
+}
+
+// Saving a booking replaces its row, so the ones chosen before are looked up again.
+function currentRows(chosen = []) {
+  const left = chosen.map(rowKey)
+  return app.data.rows.filter((r) => {
+    const i = left.length ? left.indexOf(rowKey(r)) : -1
+    return i >= 0 && left.splice(i, 1)
+  })
+}
+
+// The bookings of the contract. Changes to them only apply when the window is saved.
+export function bookingEditor(box, c, draft, { income, changed, open }) {
+  const removed = new Set(currentRows(draft.removed).filter((r) => c.rows.includes(r)))
+  const added = new Set(currentRows(draft.added).filter((r) => !c.rows.includes(r) && !r.transfer))
+  // Remembered here, because a contract with another partner loses them while it is saved.
+  const assigned = c.rows.filter((r) => r.contractId === c.id)
+  const kept = () => c.rows.filter((r) => !removed.has(r))
+  // Those of the contract after saving. Another partner or account can change them as well.
+  let rows = [...kept(), ...added]
+  let { all } = draft
+  const [bookings, candidates] = box.querySelectorAll('.contractList')
+  const search = box.querySelector('#contractSearch')
+  const add = box.querySelector('[data-act=addBooking]')
+  const older = box.querySelector('[data-act=olderBookings]')
+  const partner = partnerOf(c)
+  const other = (r) => r.name !== partner && !belongs(r, c) && r.name
+  const draw = () => {
+    const list = [...new Set([...c.rows, ...rows])].sort(newestFirst)
+    // Whatever was added or removed stays in sight, however old it is.
+    const latest = list.filter((r) => !added.has(r)).slice(0, 6)
+    const shown = list.filter((r) => all || latest.includes(r) || added.has(r) || removed.has(r))
+    const mixed = list.some((r) => r.account !== c.account)
+    const state = (r) => (!rows.includes(r) ? 'removed' : c.rows.includes(r) ? 'kept' : 'added')
+    bookings.innerHTML = shown
+      .map((r) => bookingLine(r, state(r), [other(r), mixed && account(r.account).name]))
+      .join('')
+    box.querySelector('.contractCount').innerHTML = bookingSummary(
+      list.filter((r) => rows.includes(r)),
+    )
+    older.hidden = shown.length === list.length
+    older.textContent = list.length - shown.length + ' ältere'
+    if (search.parentElement.hidden) return
+    candidates.innerHTML =
+      bookingCandidates(c, income(), new Set(list), search.value.trim()).join('') ||
+      '<p>Keine passende Buchung gefunden.</p>'
+  }
+  box.onclick = (e) => {
+    const target = e.target.closest('[data-pay]')
+    if (!target) return
+    const [act, index] = target.dataset.pay.split('-')
+    if (act === 'open') return open(+index)
+    const r = app.data.rows[index]
+    const [undone, chosen] = act === 'drop' ? [added, removed] : [removed, added]
+    if (!undone.delete(r)) chosen.add(r)
+    changed(target)
+    // The button that was used is gone, so its successor keeps the focus.
+    box.querySelector('.gear[data-pay$="-' + index + '"]')?.focus({ preventScroll: true })
+  }
+  older.onclick = () => {
+    all = true
+    draw()
+  }
+  add.onclick = () => {
+    const { hidden } = search.parentElement
+    search.parentElement.hidden = !hidden
+    add.ariaExpanded = hidden
+    if (!hidden) return
+    draw()
+    // On touch devices the keyboard would cover the bookings to choose from.
+    if (matchMedia('(pointer: fine)').matches) search.focus()
+  }
+  search.oninput = draw
+  // Enter would save the contract.
+  search.onkeydown = (e) => {
+    if (e.key === 'Enter') e.preventDefault()
+  }
+  draw()
+  return {
+    show(after = [...kept(), ...added]) {
+      rows = after
+      draw()
+    },
+    // Merged contracts list the bookings of the other one last, whatever their date.
+    newest: () =>
+      [...kept().slice(0, 1), ...added].sort(
+        (a, b) => app.data.rows.indexOf(a) - app.data.rows.indexOf(b),
+      )[0],
+    draft: () => ({ removed: [...removed], added: [...added], all }),
+    touches: (r) => removed.has(r) || added.has(r),
+    // Both also take a copy of the data with its rows in the same order.
+    release(s) {
+      for (const r of removed) {
+        const row = s.rows[app.data.rows.indexOf(r)]
+        // A booking taken from another partner goes back there, any other one leaves the series.
+        if (assigned.includes(r) && !belongs(r, c)) delete row.contractId
+        else row.contractId = 'none'
+      }
+    },
+    assign(s, id) {
+      for (const r of [...added, ...assigned])
+        if (!removed.has(r) && r.amount > 0 === income())
+          s.rows[app.data.rows.indexOf(r)].contractId = id
+    },
+  }
+}
