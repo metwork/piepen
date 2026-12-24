@@ -3,7 +3,7 @@ import { bookedUntil, budgetDate, cardDates } from './purchases.mjs'
 import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
 import { category, parentOf } from './categories.mjs'
-import { partnerName, purpose } from './contract-groups.mjs'
+import { fitsSchedule, partnerName, purpose } from './contract-groups.mjs'
 import { archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
 import { prepare } from './ledger.mjs'
 import { unnamed } from './rows.mjs'
@@ -162,7 +162,30 @@ export function pendingRows(s, today) {
     .map((r) => (today ? { ...r, ...cardDates(r, today) } : r))
     .sort((a, b) => a.date.localeCompare(b.date))
 }
-// Reserve each occurrence at most once, even for parallel equal subscriptions.
+// Whether a contract holds all payments to its partner, or from them.
+function onlyContract(s, e, name) {
+  const own = new Set(e.rows)
+  const other = (r) =>
+    !own.has(r) && !r.transfer && r.account === e.account && r.amount * e.amount > 0
+  return !s.rows.some((r) => other(r) && partnerName(r, s) === name)
+}
+// Whether a reservation can be the payment of a contract. The rules are those for bookings, so
+// nothing changes once it is booked: a few days and up to half of the expected amount do not
+// matter. Without other payments to the partner it can also be more and at a greater distance.
+function settles(s, r, e, change, late) {
+  const planned = s.plans?.[e.id]?.source
+  const source = e.rows[0] || planned || e
+  const name = partnerName(r, s)
+  if (e.account !== r.account || r.amount * e.amount <= 0) return false
+  if (!name || r.name === unnamed || name !== partnerName(source, s)) return false
+  if (planned) return late >= -4 && fitsSchedule(change, late)
+  if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false
+  // The usual payment can still come, so less than half of it is something else.
+  if (Math.abs(r.amount) * 2 < Math.abs(e.amount)) return false
+  return (change <= 0.5 && Math.abs(late) <= 5) || (late >= -15 && onlyContract(s, e, name))
+}
+// Every reservation counts exactly once, like the booking it becomes. The contract payment it
+// settles is not expected any more, even with parallel equal subscriptions.
 export function scheduledPayments(
   s,
   today,
@@ -171,48 +194,44 @@ export function scheduledPayments(
   budgetStart,
   matchOriginalDate = false,
 ) {
-  const events = payments(s, today, end, series)
-  const matched = new Set()
-  const pending = []
+  const holds = []
   for (const r of pendingRows(s, today)) {
     const effective = budgetDate(r)
     if (budgetStart && (r.purchaseDate || r.reservedOn) && effective < budgetStart) continue
     const date = effective < today ? today : effective
-    if (date > end) continue
-    const matchDate = matchOriginalDate ? effective : date
-    const name = partnerName(r, s)
-    const match = events
-      .filter((e) => {
-        if (
-          matched.has(e) ||
-          e.account !== r.account ||
-          e.amount !== r.amount ||
-          Math.abs(distance(matchDate, e.date)) > 4
-        )
-          return false
-        const source = e.rows[0] || s.plans?.[e.id]?.source || e
-        return (
-          name &&
-          r.name !== unnamed &&
-          name === partnerName(source, s) &&
-          (!purpose(source) || !purpose(r) || purpose(source) === purpose(r))
-        )
-      })
-      .sort(
-        (a, b) => Math.abs(distance(matchDate, a.date)) - Math.abs(distance(matchDate, b.date)),
-      )[0]
-    if (match) matched.add(match)
-    pending.push({
-      ...r,
-      date,
-      originalDate: r.date,
-      matchedContract: match?.id,
-      cat: match?.cat || category(r, s),
-    })
+    holds.push({ r, date, matchDate: matchOriginalDate ? effective : date })
   }
-  return [...events.filter((e) => !matched.has(e)), ...pending].sort((a, b) =>
-    a.date.localeCompare(b.date),
-  )
+  // The day of a reservation and the due date can lie on different sides of the end.
+  const last = holds.reduce((a, { date }) => (date > a ? date : a), end)
+  const events = payments(s, today, day(last, 15), series)
+  const pairs = []
+  for (const hold of holds)
+    for (const event of events) {
+      const change = Math.abs(hold.r.amount - event.amount) / Math.abs(event.amount)
+      const late = distance(hold.matchDate, event.date)
+      if (!settles(s, hold.r, event, change, late)) continue
+      // One that is overdue comes before the next one, unless that is due in a few days.
+      pairs.push({ hold, event, change, days: late < -5 ? 31 - late : Math.abs(late) })
+    }
+  // The closest amounts find each other first, then the closest days.
+  pairs.sort((a, b) => a.change - b.change || a.days - b.days)
+  const settled = new Set()
+  for (const { hold, event } of pairs) {
+    if (hold.event || settled.has(event)) continue
+    hold.event = event
+    settled.add(event)
+  }
+  // While the salary is late, the period goes on. What the bank has reserved is spent by then.
+  const inTime = ({ r, date }) => date <= end || (end < today && r.amount < 0)
+  const pending = holds.filter(inTime).map(({ r, date, event }) => ({
+    ...r,
+    date,
+    originalDate: r.date,
+    matchedContract: event?.id,
+    cat: event?.cat || category(r, s),
+  }))
+  const expected = events.filter((e) => e.date <= end && !settled.has(e))
+  return [...expected, ...pending].sort((a, b) => a.date.localeCompare(b.date))
 }
 // Compare actual debits in common months, not the next date alone.
 export function distinctBillingDays(a, b) {

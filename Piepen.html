@@ -5436,6 +5436,7 @@ function keeper(rows2, manual, s, today, divide) {
   const named = (r) => known.some(([id]) => id.endsWith("|" + r.date + "|" + r.amount));
   return (r) => named(r) || contracts2.some((keeps) => keeps(r));
 }
+var fitsSchedule = (change, days) => change < 0.16 || days <= 4 && change <= 0.5;
 function assignManual(rows2, manual, keeps, add) {
   const rest = [];
   for (const r of rows2) {
@@ -5444,7 +5445,7 @@ function assignManual(rows2, manual, keeps, add) {
       const delta = dayGap(r.date, +p.start.slice(-2));
       const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount;
       const cost = delta + Math.min(diff * 20, 15);
-      if (cost < best && (diff < 0.16 || delta <= 4 && diff <= 0.5)) {
+      if (cost < best && fitsSchedule(diff, delta)) {
         match = id;
         best = cost;
       }
@@ -6472,37 +6473,57 @@ function payments(s, today, end, series = paymentContracts(s, today)) {
 function pendingRows(s, today) {
   return (s.accounts || []).flatMap((a) => a.pending || []).map((r) => today ? { ...r, ...cardDates(r, today) } : r).sort((a, b) => a.date.localeCompare(b.date));
 }
+function onlyContract(s, e, name) {
+  const own = new Set(e.rows);
+  const other = (r) => !own.has(r) && !r.transfer && r.account === e.account && r.amount * e.amount > 0;
+  return !s.rows.some((r) => other(r) && partnerName(r, s) === name);
+}
+function settles(s, r, e, change, late) {
+  const planned = s.plans?.[e.id]?.source;
+  const source = e.rows[0] || planned || e;
+  const name = partnerName(r, s);
+  if (e.account !== r.account || r.amount * e.amount <= 0) return false;
+  if (!name || r.name === unnamed || name !== partnerName(source, s)) return false;
+  if (planned) return late >= -4 && fitsSchedule(change, late);
+  if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false;
+  if (Math.abs(r.amount) * 2 < Math.abs(e.amount)) return false;
+  return change <= 0.5 && Math.abs(late) <= 5 || late >= -15 && onlyContract(s, e, name);
+}
 function scheduledPayments(s, today, end, series = paymentContracts(s, today), budgetStart, matchOriginalDate = false) {
-  const events = payments(s, today, end, series);
-  const matched = /* @__PURE__ */ new Set();
-  const pending = [];
+  const holds = [];
   for (const r of pendingRows(s, today)) {
     const effective = budgetDate(r);
     if (budgetStart && (r.purchaseDate || r.reservedOn) && effective < budgetStart) continue;
     const date2 = effective < today ? today : effective;
-    if (date2 > end) continue;
-    const matchDate = matchOriginalDate ? effective : date2;
-    const name = partnerName(r, s);
-    const match = events.filter((e) => {
-      if (matched.has(e) || e.account !== r.account || e.amount !== r.amount || Math.abs(distance(matchDate, e.date)) > 4)
-        return false;
-      const source = e.rows[0] || s.plans?.[e.id]?.source || e;
-      return name && r.name !== unnamed && name === partnerName(source, s) && (!purpose(source) || !purpose(r) || purpose(source) === purpose(r));
-    }).sort(
-      (a, b) => Math.abs(distance(matchDate, a.date)) - Math.abs(distance(matchDate, b.date))
-    )[0];
-    if (match) matched.add(match);
-    pending.push({
-      ...r,
-      date: date2,
-      originalDate: r.date,
-      matchedContract: match?.id,
-      cat: match?.cat || category(r, s)
-    });
+    holds.push({ r, date: date2, matchDate: matchOriginalDate ? effective : date2 });
   }
-  return [...events.filter((e) => !matched.has(e)), ...pending].sort(
-    (a, b) => a.date.localeCompare(b.date)
-  );
+  const last = holds.reduce((a, { date: date2 }) => date2 > a ? date2 : a, end);
+  const events = payments(s, today, day(last, 15), series);
+  const pairs = [];
+  for (const hold of holds)
+    for (const event of events) {
+      const change = Math.abs(hold.r.amount - event.amount) / Math.abs(event.amount);
+      const late = distance(hold.matchDate, event.date);
+      if (!settles(s, hold.r, event, change, late)) continue;
+      pairs.push({ hold, event, change, days: late < -5 ? 31 - late : Math.abs(late) });
+    }
+  pairs.sort((a, b) => a.change - b.change || a.days - b.days);
+  const settled = /* @__PURE__ */ new Set();
+  for (const { hold, event } of pairs) {
+    if (hold.event || settled.has(event)) continue;
+    hold.event = event;
+    settled.add(event);
+  }
+  const inTime = ({ r, date: date2 }) => date2 <= end || end < today && r.amount < 0;
+  const pending = holds.filter(inTime).map(({ r, date: date2, event }) => ({
+    ...r,
+    date: date2,
+    originalDate: r.date,
+    matchedContract: event?.id,
+    cat: event?.cat || category(r, s)
+  }));
+  const expected = events.filter((e) => e.date <= end && !settled.has(e));
+  return [...expected, ...pending].sort((a, b) => a.date.localeCompare(b.date));
 }
 function distinctBillingDays(a, b) {
   if (a.interval !== 1 || b.interval !== 1) return false;

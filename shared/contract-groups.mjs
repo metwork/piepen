@@ -252,6 +252,9 @@ function keeper(rows, manual, s, today, divide) {
   const named = (r) => known.some(([id]) => id.endsWith('|' + r.date + '|' + r.amount))
   return (r) => named(r) || contracts.some((keeps) => keeps(r))
 }
+// Whether a payment fits a schedule entered by hand: with about its amount on any day, with up to
+// half more or less only a few days from the due date.
+export const fitsSchedule = (change, days) => change < 0.16 || (days <= 4 && change <= 0.5)
 // Gives each payment to the closest manual schedule by date and amount. Returns the rest.
 function assignManual(rows, manual, keeps, add) {
   const rest = []
@@ -262,7 +265,7 @@ function assignManual(rows, manual, keeps, add) {
       const delta = dayGap(r.date, +p.start.slice(-2))
       const diff = Math.abs(Math.abs(r.amount) - p.amount) / p.amount
       const cost = delta + Math.min(diff * 20, 15)
-      if (cost < best && (diff < 0.16 || (delta <= 4 && diff <= 0.5))) {
+      if (cost < best && fitsSchedule(diff, delta)) {
         match = id
         best = cost
       }

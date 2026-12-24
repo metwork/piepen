@@ -1722,17 +1722,57 @@ test(
           render()
           pendingDialog(0)
           const seen = [facts()[0], lines()]
-          // Another amount belongs to no contract.
-          hold({ name: person, amount: 1700 })
-          render()
-          pendingDialog(0)
-          return [...seen, facts()[0], lines()]`,
+          // It can be a little more than usual. A much smaller amount belongs to no contract.
+          for (const amount of [54000, 1700]) {
+            hold({ name: person, amount })
+            render()
+            pendingDialog(0)
+            seen.push(facts()[0], lines())
+          }
+          return seen`,
       )
       assert.deepEqual(shown, [
         'Kategorie: Miete',
         'Miete · Vorgemerkt · Girokonto',
+        'Kategorie: Miete',
+        'Miete · Vorgemerkt · Girokonto',
         'Kategorie: Einnahmen',
         'Einnahmen · Vorgemerkt · Girokonto',
+      ])
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a payment the bank has reserved is not expected a second time', async () => {
+      const seen = async (pending) => {
+        await page(
+          withBookings +
+            `
+            Object.assign(app.data, { rows: [], plans: {}, cycles: {}, excludedPayments: [] })
+            app.data.availableUntil = 'salary'
+            for (const a of app.data.accounts) a.pending = []
+            for (const n of [-2, -1, 0])
+              booking({ name: 'Testfirma', note: 'Gehalt', amount: 200000, date: month(app.today, n) })
+            const plan = { name: 'Studio Muster', account: 'main', cat: 'Sport', title: '' }
+            const start = day(app.today, 4)
+            setContract(app.data, null, { ...plan, amount: -6000, start, interval: 1 })
+            app.data.accounts.find((a) => a.id === 'main').pending = ${JSON.stringify(pending)}.map((amount) => ({
+              pending: true, account: 'main', name: 'Studio Muster', note: '', date: day(app.today, 2), amount,
+            }))
+            prepare(app.data)
+            render()`,
+        )
+        await open('overview')
+        return page(`
+          return [...document.querySelectorAll('main .freeValue, main .paymentItem')].map((el) =>
+            el.innerText.replace(/\\s+/g, ' ').trim())`)
+      }
+      const [free, first, ...later] = await seen([])
+      assert.equal(free, '1.940,00 €')
+      assert.match(first, /Studio Muster .* -60,00 €$/)
+      assert.deepEqual(await seen([-6500]), [
+        '1.935,00 €',
+        '1 vorgemerkter Umsatz Noch nicht endgültig gebucht -65,00 €',
+        ...later,
       ])
       assert.deepEqual(errors, [])
     })
