@@ -53,8 +53,6 @@ function output(child, pattern) {
   return within(found, 'output ' + pattern)
 }
 
-// Headless Firefox on Windows sometimes never answers the first command, so a
-// stuck start is retried with a fresh process and profile.
 class BrowserUnavailable extends Error {}
 const prefs = [
   'browser.shell.checkDefaultBrowser", false',
@@ -62,6 +60,39 @@ const prefs = [
   'toolkit.telemetry.reportingpolicy.firstRun", false',
   'app.update.disabledForTesting", true',
 ]
+// Opens a session in a Firefox that was just started.
+async function connect(t, fox) {
+  const [, address] = await output(fox, /WebDriver BiDi listening on (ws:\/\/\S+)\s/)
+  const socket = new WebSocket(address + '/session')
+  t.after(() => socket.close())
+  await within(once(socket, 'open'), 'WebSocket')
+  let id = 0
+  const pending = new Map(),
+    errors = []
+  socket.onmessage = (event) => {
+    const message = JSON.parse(event.data)
+    if (message.method === 'log.entryAdded' && message.params.level === 'error')
+      errors.push(message.params.text)
+    if (!message.id || !pending.has(message.id)) return
+    const [resolve, reject] = pending.get(message.id)
+    pending.delete(message.id)
+    if (message.type === 'error') reject(Error(message.error + ': ' + message.message))
+    else resolve(message.result)
+  }
+  const send = (method, params, ms) =>
+    within(
+      new Promise((resolve, reject) => {
+        pending.set(++id, [resolve, reject])
+        socket.send(JSON.stringify({ id, method, params }))
+      }),
+      method,
+      ms,
+    )
+  await send('session.new', { capabilities: {} }, 8000)
+  return { send, errors }
+}
+// Headless Firefox sometimes never names its address or never answers the first command, so a
+// stuck start is retried with a fresh process and profile.
 async function launch(t) {
   for (let attempt = 1; ; attempt++) {
     const profile = mkdtempSync(join(tmpdir(), 'piepen-firefox-'))
@@ -90,39 +121,12 @@ async function launch(t) {
           await sleep(250)
         }
     })
-    const [, address] = await output(fox, /WebDriver BiDi listening on (ws:\/\/\S+)\s/)
-    const socket = new WebSocket(address + '/session')
-    await within(once(socket, 'open'), 'WebSocket')
-    t.after(() => socket.close())
-    let id = 0
-    const pending = new Map(),
-      errors = []
-    socket.onmessage = (event) => {
-      const message = JSON.parse(event.data)
-      if (message.method === 'log.entryAdded' && message.params.level === 'error')
-        errors.push(message.params.text)
-      if (!message.id || !pending.has(message.id)) return
-      const [resolve, reject] = pending.get(message.id)
-      pending.delete(message.id)
-      if (message.type === 'error') reject(Error(message.error + ': ' + message.message))
-      else resolve(message.result)
-    }
-    const send = (method, params, ms) =>
-      within(
-        new Promise((resolve, reject) => {
-          pending.set(++id, [resolve, reject])
-          socket.send(JSON.stringify({ id, method, params }))
-        }),
-        method,
-        ms,
-      )
     try {
-      await send('session.new', { capabilities: {} }, 8000)
-      return { send, errors }
+      return await connect(t, fox)
     } catch (error) {
-      socket.close()
       stop(fox)
       if (attempt === 3) throw new BrowserUnavailable(error.message)
+      t.diagnostic('Firefox is started again: ' + error.message)
       await sleep(3000)
     }
   }
