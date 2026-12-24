@@ -3,7 +3,7 @@ import { bookedUntil, budgetDate, cardDates } from './purchases.mjs'
 import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
 import { category, parentOf } from './categories.mjs'
-import { fitsSchedule, partnerName, purpose } from './contract-groups.mjs'
+import { fitsSchedule, partnerName, purpose, stillDue } from './contract-groups.mjs'
 import { archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
 import { prepare } from './ledger.mjs'
 import { unnamed } from './rows.mjs'
@@ -180,8 +180,8 @@ function settles(s, r, e, change, late) {
   if (!name || r.name === unnamed || name !== partnerName(source, s)) return false
   if (planned) return late >= -4 && fitsSchedule(change, late)
   if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false
-  // The usual payment can still come, so less than half of it is something else.
-  if (Math.abs(r.amount) * 2 < Math.abs(e.amount)) return false
+  // The usual payment can still come, so this is something else.
+  if (stillDue(s, e.id, e.rows, r)) return false
   return (change <= 0.5 && Math.abs(late) <= 5) || (late >= -15 && onlyContract(s, e, name))
 }
 // Every reservation counts exactly once, like the booking it becomes. The contract payment it
@@ -209,7 +209,7 @@ export function scheduledPayments(
     for (const event of events) {
       const change = Math.abs(hold.r.amount - event.amount) / Math.abs(event.amount)
       const late = distance(hold.matchDate, event.date)
-      if (!settles(s, hold.r, event, change, late)) continue
+      if (!settles(s, { ...hold.r, date: hold.matchDate }, event, change, late)) continue
       // One that is overdue comes before the next one, unless that is due in a few days.
       pairs.push({ hold, event, change, days: late < -5 ? 31 - late : Math.abs(late) })
     }

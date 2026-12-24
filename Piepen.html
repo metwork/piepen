@@ -5476,6 +5476,42 @@ function withoutOthers(rest, recurring) {
   if (recurring.length !== 1 || recent.some((r) => !closePrice(r, recent[0]))) return rest;
   return rest.filter((r) => track.some((x) => x === r || closePrice(x, r)));
 }
+function steadyInterval([last, prev, older], confirmed) {
+  if (confirmed || !prev) return confirmed || 0;
+  const gap = monthsBetween(prev.date, last.date);
+  const n = intervals.find((n2) => Math.abs(n2 - gap) <= 1 && offset(prev, last, n2) <= 5);
+  return n && (prev.amount === last.amount || older && offset(older, prev, n) <= 5) ? n : 0;
+}
+function stillDue(s, id, rows2, r) {
+  const [last] = rows2;
+  if (!last || closePrice(r, last)) return null;
+  const step = steadyInterval(rows2, s.cycles[id]);
+  if (!step) return null;
+  let due = month(last.date, step);
+  if (Math.abs(r.amount) * 2 >= Math.abs(last.amount)) {
+    const salary = (s.plans?.[id]?.cat || category(last, s)) === special.salary;
+    if (distance(due, r.date) <= (salary ? 15 : 5)) return null;
+  }
+  for (let n = 2; r.date > day(due, 5); n++) due = month(last.date, n * step);
+  return due;
+}
+function withoutExtras(s, today, id, rows2, assigned = []) {
+  if (s.cycles[id] === 0) return rows2;
+  const sorted = [...rows2, ...assigned].sort(byDate);
+  const own = [];
+  for (const [i, r] of sorted.entries()) {
+    const due = stillDue(s, id, own, r);
+    const replaces = () => {
+      const near = (x, days) => Math.abs(distance(x.date, due)) <= days;
+      const later = sorted.slice(i + 1);
+      if (later.some((x) => near(x, closePrice(x, own[0]) ? 15 : 5))) return false;
+      const step = steadyInterval(own, s.cycles[id]);
+      return near(r, 5) || later.some((x) => offset(r, x, step) <= 5);
+    };
+    if (!due || today > day(due, 5) && replaces()) own.unshift(r);
+  }
+  return rows2.filter((r) => own.includes(r));
+}
 function savedContractIds(s) {
   return /* @__PURE__ */ new Set([
     ...Object.keys(s.cycles),
@@ -5560,7 +5596,10 @@ function groupRows(s, today) {
   };
   const saved2 = savedStarts(s);
   for (const [canonical, { rows: rows2, manual }] of partnerBuckets(s, today, add)) {
-    const divide = (list) => partnerSeries(s, today, saved2, canonical, manual, list);
+    const divide = (list) => partnerSeries(s, today, saved2, canonical, manual, list).map(([id, own]) => [
+      id,
+      withoutExtras(s, today, id, own, groups.get(id))
+    ]);
     const keeps = keeper(rows2, manual, s, today, divide);
     for (const [id, list] of divide(assignManual(rows2, manual, keeps, add)))
       for (const r of list) add(id, r);
@@ -6249,8 +6288,13 @@ function salaryDeposits(s, today) {
   const salaries = active.filter((c) => c.amount > 0 && category(c, s) === special.salary);
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])));
   const byId = new Map(salaries.map((c) => [c.id, c]));
+  const employers = salaries.map((c) => {
+    const { source } = s.plans?.[c.id] || {};
+    return { name: partnerName(c.rows[0] || source, s), salary: c.amount };
+  });
+  const extra = (r) => !salaryRows.has(r) && employers.some(({ name, salary }) => r.amount * 2 < salary && partnerName(r, s) === name);
   const deposits = s.rows.filter((r) => {
-    if (r.transfer || r.amount <= 0) return false;
+    if (r.transfer || r.amount <= 0 || extra(r)) return false;
     const id = salaryRows.get(r) ?? cycleKey(r);
     if (s.plans?.[id]?.end && !byId.has(id)) return false;
     const cat = category(r, s, contractOf.get(r));
@@ -6486,7 +6530,7 @@ function settles(s, r, e, change, late) {
   if (!name || r.name === unnamed || name !== partnerName(source, s)) return false;
   if (planned) return late >= -4 && fitsSchedule(change, late);
   if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false;
-  if (Math.abs(r.amount) * 2 < Math.abs(e.amount)) return false;
+  if (stillDue(s, e.id, e.rows, r)) return false;
   return change <= 0.5 && Math.abs(late) <= 5 || late >= -15 && onlyContract(s, e, name);
 }
 function scheduledPayments(s, today, end, series = paymentContracts(s, today), budgetStart, matchOriginalDate = false) {
@@ -6504,7 +6548,7 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
     for (const event of events) {
       const change = Math.abs(hold.r.amount - event.amount) / Math.abs(event.amount);
       const late = distance(hold.matchDate, event.date);
-      if (!settles(s, hold.r, event, change, late)) continue;
+      if (!settles(s, { ...hold.r, date: hold.matchDate }, event, change, late)) continue;
       pairs.push({ hold, event, change, days: late < -5 ? 31 - late : Math.abs(late) });
     }
   pairs.sort((a, b) => a.change - b.change || a.days - b.days);

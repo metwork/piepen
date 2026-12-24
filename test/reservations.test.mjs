@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   available,
+  day,
   forecast,
   insightBase,
   paymentContracts,
@@ -133,10 +134,12 @@ test('The day of a reservation can differ like that of a booking', () => {
   const days = (rows, amount, dates, rest) => {
     for (const date of dates) assert.deepEqual(left(state(rows), amount, date), rest, date)
   }
-  // Without other payments to the partner it settles what is due, with any amount.
+  // Without other payments to the partner it settles what is due, with any amount if it is near.
+  days(rows, -10000, ['2026-08-18'], [september, october])
+  days(rows, -10000, ['2026-08-19', '2026-08-28'], [october])
+  days(rows, -40000, ['2026-08-18', '2026-08-28'], [september, october])
   for (const amount of [-10000, -40000]) {
-    days(rows, amount, ['2026-08-18'], [september, october])
-    days(rows, amount, ['2026-08-19', '2026-09-03', '2026-09-29'], [october])
+    days(rows, amount, ['2026-08-29', '2026-09-03', '2026-09-29'], [october])
     // The next payment is only meant a few days before.
     days(rows, amount, ['2026-09-30'], [september])
   }
@@ -145,6 +148,19 @@ test('The day of a reservation can differ like that of a booking', () => {
   days(beside, -10000, ['2026-08-29', '2026-09-08'], [october])
   days(beside, -10000, ['2026-08-28', '2026-09-09', '2026-09-29'], [september, october])
   days(beside, -10000, ['2026-09-30'], [september])
+})
+test('Between two dates a reservation counts on top, just like the booking', () => {
+  const rows = paid(-10000, -10000, -10000)
+  const cycles = { 'studio muster|-1': 1 }
+  for (let date = '2026-08-25'; date <= '2026-09-21'; date = day(date, 1))
+    for (const amount of [-1700, -15000, -40000]) {
+      const near = date >= '2026-09-11' && amount < -5000
+      const free = near ? amount : amount - 10000
+      assert.equal(likeBooked(rows, row(date, amount), date, { cycles }), free, date + ' ' + amount)
+      if (!near) assert.equal(likeBooked(rows, row(date, amount), date), free, date + ' ' + amount)
+    }
+  // One that is still open counts today.
+  assert.deepEqual(expected(state(rows, [row('2026-09-08', -15000)])), [[today, -15000, true]])
 })
 test('A schedule entered by hand can be settled late with about its amount', () => {
   const [september, october] = ['2026-09-02', '2026-10-02']

@@ -117,11 +117,11 @@ A usual value only considers periods for which all accounts used for everyday sp
 Choose the period under **Einstellungen → Verfügbar bis**: **Monatsende** for the calendar month or **zum Gehalt** for the pay cycle.
 
 - **Calendar month** starts on the first day of the current month and ends on the last.
-- **Pay cycle** starts on the last booked payday and ends the day before the next expected salary. Without an established series, Piepen estimates the next payday one month after the deposit. If the salary is late, the period only resets when it arrives. If the bank has already booked it for a later day, the period ends the day before.
+- **Pay cycle** starts on the last booked payday and ends the day before the next expected salary. Without an established series, Piepen estimates the next payday one month after the deposit. If the salary is late, the period only resets when it arrives. Less than half of it from the same employer, such as a refund, starts no new period. If the bank has already booked it for a later day, the period ends the day before.
 
 Available income includes booked cash flow, outstanding recurring payments and current bank reservations. Expand each nonempty group to inspect **Bereits gebucht**, **Vorgemerkt** and **Noch erwartet** separately. The balance forecast assumes fallback available and expected balances already include holds. The monthly calculation uses transaction amounts independently of the reported balance.
 
-Every reservation counts exactly once, like the booking it becomes. It settles a contract payment on the same account, with the same partner and a compatible purpose, that is due within five days and differs by up to half in amount. Without other payments to that partner, a higher amount or a longer delay does not matter either. Contracts entered by hand follow their own rule, described below for postings. If the due date and the reservation lie in different periods, the reservation decides. While the salary is late, reserved debits already count as spent and reserved credits wait for their booking.
+Every reservation counts exactly once, like the booking it becomes. It settles a contract payment on the same account, with the same partner and a compatible purpose, that is due within five days and differs by up to half in amount. Without other payments to that partner, a higher amount or a longer delay does not matter either. What the bank reserves between two dates of a contract counts on top, as described under [Recurring payments](#recurring-payments). Contracts entered by hand follow their own rule, described below for postings. If the due date and the reservation lie in different periods, the reservation decides. While the salary is late, reserved debits already count as spent and reserved credits wait for their booking.
 
 Before weekends and holidays, banks often book a payment for the next working day. It counts at once, in the period of that day, and settles the contract it belongs to. The balance forecast assumes the reported balance already contains it.
 
@@ -137,7 +137,11 @@ The estimate covers all accounts and can be negative. An individual checking acc
 
 ## Recurring payments
 
-Piepen groups transactions by normalized counterparty, account and direction. It looks for intervals of 1, 2, 3, 6 or 12 months with four days of tolerance. Amount changes over 15% require three regular dates or manual confirmation. Other payments to or from the same counterparty stay out of a series with a steady amount. Two similar purchases in everyday spending categories generally need a subscription indicator. Irregular suggestions enter the forecast only after confirmation.
+Piepen groups transactions by normalized counterparty, account and direction. It looks for intervals of 1, 2, 3, 6 or 12 months with four days of tolerance. Amount changes over 15% require three regular dates or manual confirmation. Other payments to or from the same counterparty stay out of a series with a steady amount.
+
+A payment between two dates of a contract with another amount, such as a refund from the employer or a repair paid to the landlord, does not belong to it. The next date and the expected amount stay as they are, and the payment counts on top. Near its date, an amount of at least half the usual one counts as the payment of the contract: from five days before, for a salary from 15 days before, and any time after it. A smaller one within five days of the date replaces the usual payment only if that has not come five days after the date. A contract that moves to another day with another amount follows once the second payment arrives there. A payment you add to a contract yourself always belongs to it.
+
+Two similar purchases in everyday spending categories generally need a subscription indicator. Irregular suggestions enter the forecast only after confirmation.
 
 **Verträge → Prüfen** collects everything Piepen is not sure about. Below each detected contract stands the reason for it, and you answer right there with **Bestätigen** or **Kein Vertrag**. In the list of contracts, **Nicht bestätigt** marks those that still wait for an answer. The page also asks about three special cases:
 

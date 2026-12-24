@@ -1,4 +1,5 @@
 // Which payments belong together as one contract.
+import { special } from './category-names.mjs'
 import { findShop } from './merchants.mjs'
 import { day, dayMs, distance, month, monthsBetween, validDate } from './dates.mjs'
 import { cycleKey, key, merchant } from './rows.mjs'
@@ -311,6 +312,52 @@ function withoutOthers(rest, recurring) {
   if (recurring.length !== 1 || recent.some((r) => !closePrice(r, recent[0]))) return rest
   return rest.filter((r) => track.some((x) => x === r || closePrice(x, r)))
 }
+// The months between the payments of a series, newest first, if it is regular: as confirmed or
+// with two equal amounts or three dates.
+function steadyInterval([last, prev, older], confirmed) {
+  if (confirmed || !prev) return confirmed || 0
+  // Only look closer at what can fit, there are many payments.
+  const gap = monthsBetween(prev.date, last.date)
+  const n = intervals.find((n) => Math.abs(n - gap) <= 1 && offset(prev, last, n) <= 5)
+  return n && (prev.amount === last.amount || (older && offset(older, prev, n) <= 5)) ? n : 0
+}
+// Between two dates of a regular series, a payment with another amount is something else, such as
+// a refund. Returns the date at which the usual one is still due then.
+export function stillDue(s, id, rows, r) {
+  const [last] = rows
+  if (!last || closePrice(r, last)) return null
+  const step = steadyInterval(rows, s.cycles[id])
+  if (!step) return null
+  let due = month(last.date, step)
+  // At least half of the amount belongs to a date that is near or has passed. A salary with a
+  // bonus can come two weeks early.
+  if (Math.abs(r.amount) * 2 >= Math.abs(last.amount)) {
+    const salary = (s.plans?.[id]?.cat || category(last, s)) === special.salary
+    if (distance(due, r.date) <= (salary ? 15 : 5)) return null
+  }
+  for (let n = 2; r.date > day(due, 5); n++) due = month(last.date, n * step)
+  return due
+}
+// Takes out what is something else. What the user assigned can be the usual payment as well.
+function withoutExtras(s, today, id, rows, assigned = []) {
+  if (s.cycles[id] === 0) return rows
+  const sorted = [...rows, ...assigned].sort(byDate)
+  const own = []
+  for (const [i, r] of sorted.entries()) {
+    const due = stillDue(s, id, own, r)
+    // If the usual payment did not come, one near its date replaces it. One on another day does as
+    // well once the next one keeps the interval to it. The usual amount can come two weeks late.
+    const replaces = () => {
+      const near = (x, days) => Math.abs(distance(x.date, due)) <= days
+      const later = sorted.slice(i + 1)
+      if (later.some((x) => near(x, closePrice(x, own[0]) ? 15 : 5))) return false
+      const step = steadyInterval(own, s.cycles[id])
+      return near(r, 5) || later.some((x) => offset(r, x, step) <= 5)
+    }
+    if (!due || (today > day(due, 5) && replaces())) own.unshift(r)
+  }
+  return rows.filter((r) => own.includes(r))
+}
 // Contract identifiers the user's settings refer to. Reusing them keeps those settings.
 function savedContractIds(s) {
   return new Set([
@@ -414,7 +461,11 @@ function groupRows(s, today) {
   }
   const saved = savedStarts(s)
   for (const [canonical, { rows, manual }] of partnerBuckets(s, today, add)) {
-    const divide = (list) => partnerSeries(s, today, saved, canonical, manual, list)
+    const divide = (list) =>
+      partnerSeries(s, today, saved, canonical, manual, list).map(([id, own]) => [
+        id,
+        withoutExtras(s, today, id, own, groups.get(id)),
+      ])
     const keeps = keeper(rows, manual, s, today, divide)
     for (const [id, list] of divide(assignManual(rows, manual, keeps, add)))
       for (const r of list) add(id, r)

@@ -480,8 +480,16 @@ function salaryDeposits(s, today) {
   const salaries = active.filter((c) => c.amount > 0 && category(c, s) === special.salary)
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])))
   const byId = new Map(salaries.map((c) => [c.id, c]))
+  const employers = salaries.map((c) => {
+    const { source } = s.plans?.[c.id] || {}
+    return { name: partnerName(c.rows[0] || source, s), salary: c.amount }
+  })
+  // Less than half of the salary from the same employer is something else, such as a refund.
+  const extra = (r) =>
+    !salaryRows.has(r) &&
+    employers.some(({ name, salary }) => r.amount * 2 < salary && partnerName(r, s) === name)
   const deposits = s.rows.filter((r) => {
-    if (r.transfer || r.amount <= 0) return false
+    if (r.transfer || r.amount <= 0 || extra(r)) return false
     const id = salaryRows.get(r) ?? cycleKey(r)
     if (s.plans?.[id]?.end && !byId.has(id)) return false
     const cat = category(r, s, contractOf.get(r))

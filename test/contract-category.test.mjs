@@ -109,10 +109,10 @@ test('A contract that stopped leaves its category to its bookings', () => {
   }
 })
 
-test('Another payment does not take the category away until the contract is found again', () => {
+test('Another payment takes nothing away from a contract and does not get its category', () => {
   const s = state([['2026-12-22', -3000], ...monthly('2026-12-03', 6, -50000)])
   s.plans['alex beispiel|-1'] = { cat: 'Miete' }
-  assert.equal(paymentContracts(s, today).length, 0)
+  assert.equal(paymentContracts(s, today).length, 1)
   assert.equal(count(s, 'Miete'), 6)
   assert.equal(categories(s)['2026-12-22'], special.other)
 })
