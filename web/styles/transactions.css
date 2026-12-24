@@ -406,7 +406,7 @@ form:has(.txSummary) > .primary[hidden] {
   .expenseFilter .link,
   .pick select,
   .head .actions button,
-  .segments button,
+  .segments :is(button, label),
   .calendarNav button {
     min-height: 44px;
   }
@@ -693,6 +693,15 @@ form:has(.txSummary) > .primary[hidden] {
   text-align: left;
   white-space: normal;
 }
+/* A new contract has no name to change yet. */
+.nameHead strong button:disabled {
+  color: inherit;
+  opacity: 1;
+  cursor: auto;
+}
+.nameHead strong button:disabled svg {
+  display: none;
+}
 /* The pencil stays with the last word of a long name. */
 .nameHead strong span {
   position: relative;
@@ -783,6 +792,11 @@ dialog .pairActions button:first-child {
 }
 .txPlain .txRow input:focus::placeholder {
   color: var(--dim);
+}
+/* What still has to be typed for a new contract is paler than what is set already. */
+form:has(.knownPartners) .txRow input::placeholder {
+  color: var(--dim);
+  font-weight: 400;
 }
 .txPlain .pick > svg {
   right: 0;
@@ -881,6 +895,17 @@ dialog .pairActions button:first-child {
 }
 .contractPayment[data-state='candidate'] .gear {
   color: var(--accent);
+}
+/* Partners of earlier bookings, offered while the partner of a new contract is typed. */
+.txBox > .knownPartners {
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+}
+.knownPartners > :first-child {
+  border: 0;
 }
 .contractLinks {
   display: flex;

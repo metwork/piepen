@@ -89,6 +89,8 @@ export function partnerName(r, s) {
     return shop.name
   return name.replace(/\s+(gmbh|ag|se|gmbh & co kg)$/, '')
 }
+// Bookings with the same key have the same partner, account and direction.
+export const partnerKey = (r, s) => cycleKey({ ...r, name: partnerName(r, s) })
 export function purpose(r) {
   const text = r.note || ''
   return (
@@ -209,7 +211,7 @@ export function isTopUp(r) {
 function partnerBuckets(s, today, add) {
   const buckets = new Map()
   const bucket = (r) => {
-    const id = cycleKey({ ...r, name: partnerName(r, s) })
+    const id = partnerKey(r, s)
     if (!buckets.has(id)) buckets.set(id, { rows: [], manual: [] })
     return buckets.get(id)
   }
@@ -950,7 +952,7 @@ export function irregular(s, today, active) {
       continue
     const k = cycleKey(r)
     if (
-      s.cycles[cycleKey({ ...r, name: partnerName(r, s) })] === 0 ||
+      s.cycles[partnerKey(r, s)] === 0 ||
       s.plans?.[k]?.end ||
       s.cycles[k] === 0 ||
       groups.get(k) === null

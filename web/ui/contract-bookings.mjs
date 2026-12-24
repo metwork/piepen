@@ -1,22 +1,24 @@
 // The bookings of a contract inside its window: which ones belong to it, which are left out and which
 // could join.
-import { cycleKey, partnerName, rowKey } from '../../shared/engine.mjs'
+import { cycleKey, partnerKey, rowKey } from '../../shared/engine.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
 import { shopTitle } from './categories.mjs'
 import { btn, date, esc, fmt, icon, nearDate } from './dom.mjs'
 import { account, app } from './state.mjs'
 import { longDate } from './transactions.mjs'
 
+// A new contract has no id yet, so it brings its plan along.
+export const planOf = (c) => c.plan || app.data.plans[c.id] || {}
 // Whether Piepen assigns the booking to the contract on its own. Older contracts are known by the
 // name of the bank, newer ones by the merchant.
 function belongs(r, c) {
-  const key = (x) => cycleKey({ ...x, name: partnerName(x, app.data) })
-  const { source } = app.data.plans[c.id] || {}
-  if (source) return key(r) === key(source)
-  return [key(r), cycleKey(r)].some((id) => c.id.startsWith(id))
+  const key = partnerKey(r, app.data)
+  const { source } = planOf(c)
+  if (source) return key === partnerKey(source, app.data)
+  return [key, cycleKey(r)].some((id) => c.id.startsWith(id))
 }
 export const partnerOf = (c) =>
-  (app.data.plans[c.id]?.source || c.rows.find((r) => belongs(r, c)) || c.rows[0]).name
+  (planOf(c).source || c.rows.find((r) => belongs(r, c)) || c.rows[0]).name
 
 export const bookingBox = (open) =>
   '<details class="contractBookings"' +
@@ -80,10 +82,12 @@ function bookingCandidates(c, income, taken, query) {
       !taken.has(r) &&
       (!query || matchesSearch(r, [r.name, r.note || '', r.memo || ''].join(' '), query)),
   )
-  // Without a search the closest amounts of the same partner come first.
+  // Without a search the closest amounts of the same partner come first. As long as a new contract
+  // has no amount the latest ones do.
+  const amount = c.id ? c.amount : c.plan.amount
   const score = (r) =>
     (r.name.toLowerCase() === partner ? 0 : 1) * 1e9 +
-    Math.abs(Math.abs(r.amount) - Math.abs(c.amount))
+    (amount ? Math.abs(Math.abs(r.amount) - Math.abs(amount)) : 0)
   list.sort(query ? newestFirst : (a, b) => score(a) - score(b))
   // Partner, account and the contract a booking belongs to so far stand on one line.
   return list.slice(0, query ? 20 : 6).map((r) => {
@@ -113,13 +117,20 @@ function currentRows(chosen = []) {
   })
 }
 
-// The bookings of the contract. Changes to them only apply when the window is saved.
-export function bookingEditor(box, c, draft, { income, changed, open }) {
-  const removed = new Set(currentRows(draft.removed).filter((r) => c.rows.includes(r)))
+// The bookings of the contract. Changes to them only apply when the window is saved. A new contract
+// is what "current" returns: the one that has been typed so far.
+export function bookingEditor(box, c, draft, { income, changed, open, current = () => c }) {
+  const fresh = !c.id
+  const removed = new Set(currentRows(draft.removed).filter((r) => fresh || c.rows.includes(r)))
   const added = new Set(currentRows(draft.added).filter((r) => !c.rows.includes(r) && !r.transfer))
   // Remembered here, because a contract with another partner loses them while it is saved.
   const assigned = c.rows.filter((r) => r.contractId === c.id)
   const kept = () => c.rows.filter((r) => !removed.has(r))
+  // What was taken out of a new contract only counts while its partner is the one of the booking. The
+  // same goes for the booking the partner was taken from.
+  let origin
+  const left = () => [...removed].filter((r) => !fresh || belongs(r, current()))
+  const joined = () => [...added].filter((r) => r !== origin || belongs(r, current()))
   // Those of the contract after saving. Another partner or account can change them as well.
   let rows = [...kept(), ...added]
   let { all } = draft
@@ -127,15 +138,18 @@ export function bookingEditor(box, c, draft, { income, changed, open }) {
   const search = box.querySelector('#contractSearch')
   const add = box.querySelector('[data-act=addBooking]')
   const older = box.querySelector('[data-act=olderBookings]')
-  const partner = partnerOf(c)
-  const other = (r) => r.name !== partner && !belongs(r, c) && r.name
   const draw = () => {
-    const list = [...new Set([...c.rows, ...rows])].sort(newestFirst)
+    const now = current()
+    const partner = partnerOf(now)
+    const other = (r) => r.name !== partner && !belongs(r, now) && r.name
+    const list = [...new Set([...c.rows, ...rows, ...left()])].sort(newestFirst)
     // Whatever was added or removed stays in sight, however old it is.
     const latest = list.filter((r) => !added.has(r)).slice(0, 6)
     const shown = list.filter((r) => all || latest.includes(r) || added.has(r) || removed.has(r))
-    const mixed = list.some((r) => r.account !== c.account)
-    const state = (r) => (!rows.includes(r) ? 'removed' : c.rows.includes(r) ? 'kept' : 'added')
+    const mixed = list.some((r) => r.account !== now.account)
+    // What a new contract finds on its own belongs to it from the start.
+    const own = (r) => (fresh ? !added.has(r) : c.rows.includes(r))
+    const state = (r) => (!rows.includes(r) ? 'removed' : own(r) ? 'kept' : 'added')
     bookings.innerHTML = shown
       .map((r) => bookingLine(r, state(r), [other(r), mixed && account(r.account).name]))
       .join('')
@@ -146,7 +160,7 @@ export function bookingEditor(box, c, draft, { income, changed, open }) {
     older.textContent = list.length - shown.length + ' ältere'
     if (search.parentElement.hidden) return
     candidates.innerHTML =
-      bookingCandidates(c, income(), new Set(list), search.value.trim()).join('') ||
+      bookingCandidates(now, income(), new Set(list), search.value.trim()).join('') ||
       '<p>Keine passende Buchung gefunden.</p>'
   }
   box.onclick = (e) => {
@@ -181,20 +195,28 @@ export function bookingEditor(box, c, draft, { income, changed, open }) {
   }
   draw()
   return {
-    show(after = [...kept(), ...added]) {
+    show(after = [...kept(), ...joined()]) {
       rows = after
       draw()
+    },
+    // The partner of a new contract was taken from this booking. If it once left a contract, it only
+    // joins this one when it is added.
+    startFrom(r) {
+      added.delete(origin)
+      origin = r
+      removed.delete(r)
+      if (r.contractId) added.add(r)
     },
     // Merged contracts list the bookings of the other one last, whatever their date.
     newest: () =>
       [...kept().slice(0, 1), ...added].sort(
         (a, b) => app.data.rows.indexOf(a) - app.data.rows.indexOf(b),
       )[0],
-    draft: () => ({ removed: [...removed], added: [...added], all }),
+    draft: () => ({ removed: [...removed], added: joined(), all }),
     touches: (r) => removed.has(r) || added.has(r),
     // Both also take a copy of the data with its rows in the same order.
     release(s) {
-      for (const r of removed) {
+      for (const r of left()) {
         const row = s.rows[app.data.rows.indexOf(r)]
         // A booking taken from another partner goes back there, any other one leaves the series.
         if (assigned.includes(r) && !belongs(r, c)) delete row.contractId
@@ -202,7 +224,7 @@ export function bookingEditor(box, c, draft, { income, changed, open }) {
       }
     },
     assign(s, id) {
-      for (const r of [...added, ...assigned])
+      for (const r of [...joined(), ...assigned])
         if (!removed.has(r) && r.amount > 0 === income())
           s.rows[app.data.rows.indexOf(r)].contractId = id
     },

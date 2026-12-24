@@ -75,7 +75,8 @@ async function launch(t) {
         profile,
         '--remote-debugging-port',
         '0',
-        'about:blank',
+        // On a blank page the address bar has the focus, and no field would notice being left.
+        'data:text/html,<p>Piepen',
       ],
       { windowsHide: true, env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' } },
     )
@@ -2311,16 +2312,12 @@ test(
 
     await bookingTest('a contract entered by hand has the same window', async () => {
       await open('contracts')
+      const shown = `
+        return [...document.querySelectorAll('form > .txBox .txRow')]
+          .filter((row) => row.checkVisibility())
+          .map((row) => row.children[0].textContent)`
       const lines = (name) =>
-        page(
-          withContracts +
-            'openContract(' +
-            JSON.stringify(name) +
-            `)
-            return [...document.querySelectorAll('form > .txBox .txRow')]
-              .filter((row) => row.checkVisibility())
-              .map((row) => row.children[0].textContent)`,
-        )
+        page(withContracts + 'openContract(' + JSON.stringify(name) + ')' + shown)
       assert.deepEqual(await lines('Spotify Premium'), [
         'Kategorie',
         'Betrag',
@@ -2332,6 +2329,17 @@ test(
       ])
       await click(mainDialog + ' [data-act=close]')
       await click('[data-act=newPlan]')
+      assert.deepEqual(await page(shown), [
+        'Empfänger',
+        'Betrag',
+        'Turnus',
+        'Erste Zahlung',
+        'Vertragsende',
+        'Konto',
+        'Kategorie',
+        'Buchungen',
+      ])
+      assert.equal(await text('[data-act=removePlan]'), null, 'nothing to delete yet')
       await page(
         withContracts +
           "for (const [name, value] of Object.entries({ partner: 'Direktbank', title: 'Bausparen', planned: '250' })) set(name, value)",
@@ -2393,6 +2401,385 @@ test(
         "return [Object.keys(app.data.plans).length, app.data.rows.some((r) => r.contractId), !!contract('Bausparen')]"
       assert.deepEqual(await page(withContracts + left), [0, false, false])
       assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a new contract says at the top what is still missing', async () => {
+      await open('contracts')
+      const top = async () => spaced(await page(withContracts + 'return header().slice(0, 4)'))
+      await click('[data-act=newPlan]')
+      assert.equal(await text(mainDialog + ' h2'), 'Vertrag hinzufügen')
+      const empty = ['Neuer Vertrag', 'Empfänger und Betrag fehlen noch', '', 'Automatisch']
+      assert.deepEqual(await top(), empty)
+      assert.deepEqual(
+        [await visible('[data-act=rename] svg'), await visible(saving)],
+        [false, true],
+      )
+      await click(saving)
+      assert.equal(await text('dialog [role=alert]'), 'Bitte den Empfänger angeben.')
+
+      // The partner can be typed right away, and the header follows every letter.
+      await click(mainDialog + ' [data-act=close]')
+      await click('[data-act=newPlan]')
+      await keys('Stadtkasse')
+      assert.deepEqual(await top(), ['Stadtkasse', 'Betrag fehlt noch', '', 'Sonstiges'])
+      await click('[name=planned]')
+      await keys('45,')
+      await until('.nameHead small', /^Nächste Zahlung \d+\. /)
+      assert.equal((await top())[2], '-45,00 €')
+      await click('[name=direction][value=in]')
+
+      const seen = await page(
+        withContracts +
+          `
+          const label = () => q('[name=partner]').closest('label').firstChild.textContent
+          const after = (act) => (act(), [...header().slice(0, 4), label()])
+          const start = day(app.today, 1)
+          const income = after(() => {})
+          const undated = after(() => set('start', ''))
+          const partner = after(() => set('partner', ' '))
+          set('planned', '')
+          const all = after(() => {})
+          set('planned', '45')
+          set('partner', 'Stadtkasse')
+          setContract(app.data, undefined, { name: 'Stadtkasse', account: 'main', amount: 4500, start, interval: 1, cat: '', title: '' })
+          const twin = after(() => set('start', start))
+          return { income, undated, partner, all, twin, error: submit() }`,
+      )
+      const { income, ...rest } = spaced(seen)
+      const [name, next, ...others] = income
+      assert.deepEqual([name, ...others], ['Stadtkasse', '+45,00 €', 'Einnahmen', 'Absender'])
+      assert.match(next, /^Nächste Zahlung /)
+      assert.deepEqual(rest, {
+        undated: ['Stadtkasse', 'Erste Zahlung fehlt noch', '+45,00 €', 'Einnahmen', 'Absender'],
+        partner: [
+          'Neuer Vertrag',
+          'Absender und Erste Zahlung fehlen noch',
+          '+45,00 €',
+          'Automatisch',
+          'Absender',
+        ],
+        all: [
+          'Neuer Vertrag',
+          'Absender, Betrag und Erste Zahlung fehlen noch',
+          '',
+          'Automatisch',
+          'Absender',
+        ],
+        twin: [
+          'Stadtkasse',
+          'Dieser Vertrag existiert bereits.',
+          '+45,00 €',
+          'Einnahmen',
+          'Absender',
+        ],
+        error: 'Dieser Vertrag existiert bereits.',
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    // Bookings that are too irregular for a contract, and some that nobody should be offered.
+    const withMusic =
+      withContracts +
+      `
+      const partner = () => q('[name=partner]')
+      const type = (value) => {
+        partner().value = value
+        partner().dispatchEvent(new Event('input', { bubbles: true }))
+        return offers()
+      }
+      const offers = () => [...document.querySelectorAll('[data-partner]')].map((el) => el.innerText)
+      const choose = (value) => {
+        type(value)
+        q('[data-partner]').click()
+        const { account, direction, planned, start, interval } = q('dialog form').elements
+        return [partner().value, account.value, direction.value, planned.value, start.value, interval.value]
+      }
+      const newContract = () => q('main [data-act=newPlan]').click()
+      const music = 'Musikschule Muster'
+      const lessons = () => app.data.rows.filter((r) => r.name === music)
+      const addMusic = () => {
+        for (const [i, days] of [15, 33, 55].entries())
+          booking({ name: music, amount: -4500 - 100 * i, date: day(app.today, -days) })
+        booking({ name: 'Musikhaus Muster', account: 'card', amount: -8900, date: day(app.today, -41) })
+        booking({ name: 'Musikgarten Muster', amount: -1500, date: day(app.today, -60) })
+        booking({ name: 'Haus der Musik', amount: -1200, date: day(app.today, -2) })
+        booking({ name: 'Musikabend', amount: -2000, date: day(app.today, 3) })
+        transferOf('Musikkasse')
+        booking({ name: 'PayPal Europe S.a.r.l.', note: 'Ihr Einkauf bei Apple Services', amount: -299 })
+        booking({ name: unnamed, amount: -700 })
+        prepare(app.data)
+        render()
+        newContract()
+      }
+    `
+
+    await bookingTest('a new contract offers partners of earlier bookings', async () => {
+      await open('contracts')
+      const seen = await page(
+        withMusic +
+          `
+          addMusic()
+          const found = Object.fromEntries(
+            ['m', 'MU', 'der musik', 'musika', 'musikk', 'spotify', 'bankb', 'apple s', 'paypal'].map((term) => [term, type(term)]),
+          )
+          // The header does not wait until nobody types.
+          type('Musikg')
+          const typed = header().slice(0, 2)
+          const chosen = [choose('musiks'), choose('musikh'), choose('kleina'), choose('apple s')]
+          const dates = [-15, -41, -4, 0].map((n) => day(app.today, n))
+          return { found, typed, chosen, dates, header: header().slice(0, 4), count: count(), left: offers() }`,
+      )
+      const names = (term) => seen.found[term].map((entry) => entry.split('\n')[0])
+      assert.match(
+        spaced(seen.found['MU'][0]),
+        /^Musikschule Muster\nZuletzt \d+\. \S+ · Girokonto\n-45,00 €$/,
+      )
+      // Names that begin with the letters come first, however old their booking is.
+      assert.deepEqual(names('MU'), [
+        'Musikschule Muster',
+        'Musikhaus Muster',
+        'Musikgarten Muster',
+      ])
+      assert.deepEqual(names('der musik'), ['Haus der Musik'])
+      for (const term of ['m', 'musika', 'musikk', 'spotify', 'bankb'])
+        assert.deepEqual(names(term), [], term)
+      assert.deepEqual(names('apple s'), ['Apple Services', 'Apple Store'])
+      assert.deepEqual(names('paypal'), ['Apple Services'])
+      assert.deepEqual(seen.typed, ['Musikg', 'Betrag fehlt noch'])
+      const [lesson, shop, sale, today] = seen.dates
+      assert.deepEqual(spaced(seen.chosen), [
+        ['Musikschule Muster', 'main', 'out', '45,00 €', lesson, '1'],
+        ['Musikhaus Muster', 'card', 'out', '89,00 €', shop, '1'],
+        ['Kleinanzeigen', 'main', 'in', '245,00 €', sale, '1'],
+        // The bank only knows the payment service, so its name would not lead to the booking.
+        ['Apple Services', 'main', 'out', '2,99 €', today, '1'],
+      ])
+      const [name, next, amount, kind] = spaced(seen.header)
+      assert.deepEqual([name, amount, kind], ['Apple Services', '-2,99 €', 'Digitale Dienste'])
+      assert.match(next, /^Nächste Zahlung /)
+      assert.match(seen.count, /^Eine\n/)
+      assert.deepEqual(seen.left, [])
+
+      // They go with whatever comes next, but only once its click has arrived.
+      const list = '.knownPartners'
+      await page(withMusic + "type('mu')")
+      assert.equal(await visible(list), true)
+      await click('[data-act=addEnd]')
+      assert.deepEqual([await visible(list), await visible('[name=end]')], [false, true])
+      await page(withMusic + "type('mu')")
+      await click('[name=partner]')
+      assert.equal(await visible(list), true)
+      await page(withMusic + "type('mu'); set('planned', '12')")
+      assert.equal(await visible(list), false)
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a new contract shows its bookings before it is saved', async () => {
+      await open('contracts')
+      const seen = await page(
+        withMusic +
+          `
+          addMusic()
+          // Without an amount the latest bookings are offered first.
+          press('addBooking')
+          const offered = [...document.querySelectorAll('.contractAdd [data-pay^="take-"]')]
+            .map((el) => app.data.rows[el.dataset.pay.split('-')[1]])
+          const debits = app.data.rows.filter((r) => r.amount < 0 && !r.transfer && r.date <= app.today)
+          const latest = offered.length === 6 && offered.every((r, i) => r === debits[i])
+          q('dialog').close()
+          newContract()
+          choose('musiks')
+          const now = () => [count().split('\\n')[0].split(' ')[0], ...states()]
+          q('.contractBookings').open = true
+          const notes = [...document.querySelectorAll('.contractBookings small')].map((el) => el.innerText)
+          const first = now()
+          drop(0)
+          const less = now()
+          // What was taken out only counts for its own partner.
+          set('partner', 'Direktbank')
+          const other = now()
+          set('partner', music)
+          const back = now()
+          take('REWE 54,62')
+          press('rename')
+          set('title', 'Geige')
+          window.lesson = lessons()[1]
+          return { notes, latest, first, less, other, back, more: now() }`,
+      )
+      const { notes, ...rest } = seen
+      // The line of a booking has nothing to add.
+      assert.match(notes.join(), /^Zuletzt \d+\. \S+$/)
+      assert.deepEqual(rest, {
+        latest: true,
+        first: ['3', { kept: 3 }, {}],
+        less: ['2', { removed: 1, kept: 2 }, {}],
+        other: ['Keine', {}, {}],
+        back: ['2', { removed: 1, kept: 2 }, {}],
+        more: ['3', { added: 1, removed: 1, kept: 2 }, { candidate: 1 }],
+      })
+
+      // A booking that is changed on the way leads back to the same contract.
+      const saved = await page(
+        withMusic +
+          `
+          const state = () => {
+            const { title, partner, planned } = q('dialog form').elements
+            return [q('dialog h2').innerText, title.value, partner.value, planned.value, count(), ...states()]
+          }
+          const before = state()
+          q('[data-pay="open-' + app.data.rows.indexOf(window.lesson) + '"]').click()
+          const label = q('[data-act=bookingBack]').innerText
+          press('bookingBack')
+          const looked = state()
+          q('[data-pay="open-' + app.data.rows.indexOf(window.lesson) + '"]').click()
+          q('[name=memo]').value = 'Probestunde'
+          const form = q('dialog form')
+          form.requestSubmit()
+          while (q('dialog form') === form) await new Promise((r) => setTimeout(r, 20))
+          const after = state()
+          const error = submit()
+          const { rows, name } = contract('Geige')
+          return {
+            before, label, looked, after, error, name,
+            rows: rows.map((r) => [r.name, r.memo || '']),
+            out: app.data.rows.filter((r) => r.contractId === 'none').map((r) => [r.name, r.amount]),
+          }`,
+      )
+      assert.equal(saved.label, 'Zurück zum Vertrag')
+      assert.deepEqual(saved.looked, saved.before)
+      // Only the search for another booking starts anew.
+      assert.deepEqual(saved.after, saved.before.with(-1, {}))
+      assert.equal(saved.error, false)
+      assert.deepEqual(saved.rows, [
+        ['REWE', ''],
+        ['Musikschule Muster', 'Probestunde'],
+        ['Musikschule Muster', ''],
+      ])
+      assert.deepEqual(saved.out, [['Musikschule Muster', -4500]])
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a booking that left a contract can start another one', async () => {
+      await open('contracts')
+      const seen = await page(
+        withMusic +
+          `
+          const name = 'Testfirma'
+          const last = day(app.today, -5)
+          for (let i = 0; i < 5; i++) booking({ name, amount: -4500, date: month(last, -i) })
+          prepare(app.data)
+          render()
+          app.data.cycles[contract(name).id] = 1
+          booking({ name, amount: -1200, date: last, contractId: 'none' })
+          prepare(app.data)
+          render()
+          newContract()
+          const now = () => [count().split('\\n')[0], ...states()]
+          const amount = choose('testf')[3]
+          const taken = now()
+          set('partner', 'Direktbank')
+          const other = now()
+          choose('testf')
+          const again = now()
+          drop(0)
+          const without = now()
+          choose('testf')
+          submit()
+          const rows = app.active.filter((c) => c.name === name).map((c) => c.rows.map((r) => r.amount))
+          rows.sort((a, b) => b.length - a.length)
+          return { amount, taken, other, again, without, rows }`,
+      )
+      const one = ['Eine', { added: 1 }, {}]
+      const none = ['Keine', {}, {}]
+      assert.deepEqual(spaced(seen), {
+        amount: '12,00 €',
+        taken: one,
+        other: none,
+        again: one,
+        without: none,
+        rows: [Array(5).fill(-4500), [-1200]],
+      })
+    })
+
+    await bookingTest('a new contract only keeps what differs from its partner', async () => {
+      await open('contracts')
+      const seen = await page(
+        withMusic +
+          `
+          addMusic()
+          const plan = () => {
+            const [[id, { title, source, cat }]] = Object.entries(app.data.plans)
+            delete app.data.plans[id]
+            delete app.data.cycles[id]
+            return [title, source.name, cat, app.data.rows.some((r) => r.contractId)]
+          }
+          const create = (act) => {
+            render()
+            newContract()
+            act()
+            submit()
+            return plan()
+          }
+          const same = create(() => (choose('musiks'), press('rename')))
+          const own = create(() => (choose('musiks'), press('rename'), set('title', 'Geige')))
+          const cleared = create(() => {
+            choose('musiks')
+            press('rename')
+            set('title', '')
+            window.automatic = q('[name=title]').placeholder
+          })
+          // The booking of the first partner is none of the second one.
+          const moved = create(() => (choose('musiks'), drop(0), set('partner', 'Direktbank')))
+          return { same, own, cleared, automatic: window.automatic, moved }`,
+      )
+      assert.deepEqual(seen, {
+        same: ['', 'Musikschule Muster', '', false],
+        own: ['Geige', 'Musikschule Muster', '', false],
+        cleared: ['', 'Musikschule Muster', '', false],
+        automatic: 'Musikschule Muster',
+        moved: ['', 'Direktbank', '', false],
+      })
+    })
+
+    await bookingTest('a new contract fits on a narrow screen and hides amounts', async () => {
+      await open('contracts')
+      await resize(320, 700)
+      const [wide, hidden] = await page(
+        withMusic +
+          `
+          app.hidden = true
+          addMusic()
+          const tooWide = () => {
+            const box = q('dialog')
+            return box.scrollWidth > box.clientWidth
+          }
+          const wide = [tooWide()]
+          const offered = type('musik').join()
+          wide.push(tooWide())
+          choose('musiks')
+          const { planned } = q('dialog form').elements
+          const hidden = [offered, q('dialog').innerText, planned.value, getComputedStyle(planned).webkitTextSecurity]
+          set('partner', 'Förderverein der Musikschule und des Orchesters Musterstadt e.V.')
+          set('start', '')
+          wide.push(tooWide())
+          return [wide, hidden]`,
+      )
+      // Once it is left, a long name can be read from its beginning.
+      const scrolled = () => page("return document.querySelector('[name=partner]').scrollLeft > 0")
+      await click('[name=partner]')
+      await keys('Chor ')
+      const typing = await scrolled()
+      await click('[name=planned]')
+      const left = await scrolled()
+      await resize()
+      assert.deepEqual([typing, left], [true, false])
+      assert.deepEqual(wide, [false, false, false])
+      const [offered, shown, ...amount] = spaced(hidden)
+      for (const words of [offered, shown]) {
+        assert.match(words, /•••• €/)
+        assert.doesNotMatch(words, /45,00|89,00/)
+      }
+      assert.deepEqual(amount, ['45,00 €', 'disc'])
     })
 
     await bookingTest('the bookings of a contract show what saving leads to', async () => {
@@ -5112,6 +5499,20 @@ test(
         q('#contractSearch').dispatchEvent(new Event('input'))`)
       assert.match(await text('.contractAdd'), /"><img.* · Vertrag Eigener "><img/)
       assert.equal(await clean(), true, 'bookings of another contract')
+      await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { newContract } = await import('/ui/contract-dialog.mjs')
+        const name = 'Laden ' + app.data.accounts.at(-1).name
+        app.data.rows.push({ account: 'evil', date: app.today, name, note: '', amount: -500 })
+        newContract()
+        const { partner } = document.querySelector('dialog form').elements
+        partner.value = 'laden'
+        partner.dispatchEvent(new Event('input', { bubbles: true }))`)
+      assert.match(await text('.knownPartners'), /^Laden "><img[^]* · "><img/)
+      assert.equal(await clean(), true, 'offered partners')
+      await click('[data-partner]')
+      assert.match(await text('.nameHead strong'), /^Laden "><img/)
+      assert.equal(await clean(), true, 'new contract')
       assert.deepEqual(errors, [])
     })
   },

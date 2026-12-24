@@ -57,6 +57,6 @@ export const distance = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / d
 export function cents(v) {
   let a = String(v).replace(/[\s€]/g, '').replace(/EUR/gi, '')
   if (a.includes(',')) a = a.replace(/\./g, '').replace(',', '.')
-  if (!/^[+-]?\d+(\.\d{1,2})?$/.test(a) || Math.abs(+a) > 1e10) throw Error('Ungültiger Betrag')
+  if (!/^[+-]?\d+(\.\d{0,2})?$/.test(a) || Math.abs(+a) > 1e10) throw Error('Ungültiger Betrag')
   return Math.round(+a * 100)
 }

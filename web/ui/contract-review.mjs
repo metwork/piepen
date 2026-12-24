@@ -2,8 +2,8 @@
 // alike are the same and why a debit did not arrive. The last two have windows of their own.
 import { category, paymentKey } from '../../shared/engine.mjs'
 import { decidePair, distinctBillingDays } from '../../shared/forecast.mjs'
-import { labelText, shopTitle } from './categories.mjs'
-import { categoryField } from './category-picker.mjs'
+import { shopTitle } from './categories.mjs'
+import { automaticText, categoryField } from './category-picker.mjs'
 import { badge, choice, planForm, rejectContract, typed } from './contract-dialog.mjs'
 import { contractAt, contractLine, periods, placeOf } from './contracts.mjs'
 import { answer, backLink, btn, date, esc, fmt, icon, modal, nearDate } from './dom.mjs'
@@ -247,7 +247,7 @@ function separateDialog(pair, back) {
       choice('Name', typed('title' + i, shopTitle(c), 'required maxlength="200"')) +
       choice(
         'Kategorie',
-        categoryField('planCat' + i, plan.cat || '', labelText(automatic) + ' (automatisch)', {
+        categoryField('planCat' + i, plan.cat || '', automaticText(automatic), {
           auto: automatic,
           plain: true,
         }),

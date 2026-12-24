@@ -58,13 +58,11 @@ function drawField(input) {
   const button = input.nextElementSibling
   button.innerHTML = fieldContent(input.value, button.dataset)
 }
+export const automaticText = (auto) => (auto ? labelText(auto) + ' (automatisch)' : 'Automatisch')
 // Names the category that applies without a choice, in the field and in its picker.
 export function setAutomatic(id, auto) {
   const input = document.getElementById(id)
-  Object.assign(input.nextElementSibling.dataset, {
-    auto,
-    empty: labelText(auto) + ' (automatisch)',
-  })
+  Object.assign(input.nextElementSibling.dataset, { auto, empty: automaticText(auto) })
   drawField(input)
 }
 

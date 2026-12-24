@@ -44,6 +44,7 @@ export {
   setContract,
   bookingContracts,
   dropContract,
+  partnerKey,
   partnerName,
   contractGroups,
   contracts,
