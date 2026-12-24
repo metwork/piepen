@@ -128,7 +128,7 @@ export function excludedDialog(id) {
   if (!a) return
   const name = accountName(a)
   modal(
-    'Kontodetails',
+    'Konto',
     nameHeader({
       badge: bankBadge(link),
       name,

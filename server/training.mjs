@@ -18,8 +18,7 @@ function backgroundFit({ rows, tags, labels, shops }) {
 
 export function createTrainer(db, fit = backgroundFit) {
   let task = null,
-    timer = null,
-    failed = false
+    timer = null
   async function run() {
     for (let attempt = 0; attempt < 3; attempt++) {
       const version = db.version(),
@@ -34,22 +33,15 @@ export function createTrainer(db, fit = backgroundFit) {
         new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()),
       )
       db.publishTraining(state)
-      failed = false
       return
     }
     queue()
   }
   function train() {
     clearTimeout(timer)
-    if (!task)
-      task = run()
-        .catch((error) => {
-          failed = true
-          throw error
-        })
-        .finally(() => {
-          task = null
-        })
+    task ??= run().finally(() => {
+      task = null
+    })
     return task
   }
   function queue() {
@@ -63,5 +55,5 @@ export function createTrainer(db, fit = backgroundFit) {
   function daily() {
     if (needsDailyTraining(db.read('finance'))) queue()
   }
-  return { train, queue, daily, status: () => (task ? 'running' : failed ? 'failed' : 'idle') }
+  return { train, queue, daily }
 }

@@ -82,6 +82,26 @@ function currentPage() {
   if (id) history.replaceState(null, '', '#' + id)
   return id || 'overview'
 }
+// Before the first bank there is nothing to show, so every page says how to begin and what it
+// will be good for.
+const withoutBank = () =>
+  app.managed && !app.data.accounts.length && !app.links.length && app.page !== 'accounts'
+function firstSteps() {
+  const later = {
+    overview: 'deine Konten, die letzten Buchungen und was bis zum Gehalt übrig bleibt',
+    transactions: 'alle Buchungen, nach Tagen geordnet und mit Kategorie',
+    contracts: 'Miete, Abos und andere regelmäßige Zahlungen, die Piepen selbst erkennt',
+  }
+  return (
+    '<section class="firstSteps">' +
+    icon('bank') +
+    '<h2>Verbinde deine erste Bank</h2><p>Danach findest du hier ' +
+    (later[app.page] || 'deine Auswertungen') +
+    '.</p>' +
+    btn('connect', 'Bank verbinden', 'primary') +
+    '</section>'
+  )
+}
 export function render(motion = '') {
   withGroupCache(() => renderPage(motion))
 }
@@ -93,7 +113,6 @@ function renderPage(motion) {
   app.page = currentPage()
   app.data.rows.sort((a, b) => b.date.localeCompare(a.date))
   setContracts(paymentContracts(app.data, app.today))
-  if (app.page !== 'accounts') app.arrangeAccounts = false
   if (previous !== app.page) {
     motion = 'page'
     leaveList()
@@ -122,8 +141,11 @@ function renderPage(motion) {
       app.hidden ? 'eyeOff' : 'eye',
     ) +
     quick('settings', 'Einstellungen', 'settings')
+  const empty = withoutBank()
   let body = ''
-  if (app.page === 'overview') {
+  if (empty) {
+    body = firstSteps()
+  } else if (app.page === 'overview') {
     body = overview()
   } else if (app.page === 'transactions') {
     const active = [app.accountFilter, app.filter].filter(Boolean).length
@@ -164,9 +186,11 @@ function renderPage(motion) {
     '</h1><div class="muted">' +
     date(app.today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
     '</div></div><div class="actions">' +
-    (app.page === 'contracts'
-      ? btn('newPlan', icon('plus') + 'Vertrag hinzufügen', 'primary')
-      : syncAction()) +
+    (empty
+      ? ''
+      : app.page === 'contracts'
+        ? btn('newPlan', icon('plus') + 'Vertrag hinzufügen', 'primary')
+        : syncAction()) +
     '</div></div>' +
     (balancePages.includes(app.page) ? missingBalance() : '') +
     body

@@ -2,7 +2,7 @@
 import { setTransfer } from '../../shared/engine.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { shopTitle } from './categories.mjs'
-import { $, btn, date, esc, fmt, icon } from './dom.mjs'
+import { answer, btn, date, esc, fmt, icon } from './dom.mjs'
 import { fold, plural } from './figures.mjs'
 import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
@@ -64,24 +64,16 @@ export function transferPanel() {
   )
 }
 
-let readyAt = 0
-// The next suggestion takes the place of the one that is done. A double click must not decide
-// that one as well.
-async function decide(i, action, change, message) {
-  if (performance.now() < readyAt) return
-  readyAt = Infinity
-  try {
-    change(app.data.possible[i])
-    await save(message)
-  } finally {
-    readyAt = performance.now() + 500
-  }
-  $('[data-act="' + action + '-' + i + '"]')?.focus({ preventScroll: true })
-}
-const confirm = ({ r, p }) => {
-  for (const t of [r, p]) setTransfer(t, true)
-}
-// A side that leads to the owner can still belong to another booking, so only the other one goes.
-const reject = ({ r, p }) => setTransfer(app.data.ownerMatch(r) ? p : r, false)
-export const confirmPair = (i) => decide(i, 'confirmPair', confirm, 'Umbuchung bestätigt')
-export const rejectPair = (i) => decide(i, 'rejectPair', reject, 'Vorschlag abgelehnt')
+export const confirmPair = (i) =>
+  answer('confirmPair-' + i, () => {
+    const { r, p } = app.data.possible[i]
+    for (const t of [r, p]) setTransfer(t, true)
+    return save('Umbuchung bestätigt')
+  })
+export const rejectPair = (i) =>
+  answer('rejectPair-' + i, () => {
+    const { r, p } = app.data.possible[i]
+    // A side that leads to the owner can still belong to another booking, so only the other one goes.
+    setTransfer(app.data.ownerMatch(r) ? p : r, false)
+    return save('Vorschlag abgelehnt')
+  })

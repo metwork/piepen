@@ -1,26 +1,20 @@
-import { recognitionInfo } from '../../shared/contracts.mjs'
-import {
-  duplicateContracts,
-  distinctBillingDays,
-  decidePair,
-  missingDebits,
-} from '../../shared/forecast.mjs'
-import { special } from '../../shared/engine.mjs'
+// The page with all contracts, the lines above them and the calendar of their payments.
+import { recognitionReason } from '../../shared/contracts.mjs'
+import { distinctBillingDays, duplicateContracts, missingDebits } from '../../shared/forecast.mjs'
 import {
   category,
   day,
+  irregular,
   monthlyCosts,
   scheduledPayments,
-  paymentKey,
-  irregular,
+  special,
   sum,
 } from '../../shared/engine.mjs'
-import { labelText, shopLine } from './categories.mjs'
-import { categoryField } from './category-picker.mjs'
-import { dueState, endState, planForm, rejectContract } from './contract-dialog.mjs'
-import { $, btn, date, esc, field, fmt, icon, modal, pick } from './dom.mjs'
-import { account, app } from './state.mjs'
-import { save } from './sync.mjs'
+import { shopLine, shopTitle } from './categories.mjs'
+import { dueState, endState } from './contract-dialog.mjs'
+import { reviewPage } from './contract-review.mjs'
+import { btn, date, esc, fmt, icon, pick } from './dom.mjs'
+import { app } from './state.mjs'
 import { paymentRows } from './transactions.mjs'
 
 export const periods = {
@@ -30,55 +24,39 @@ export const periods = {
   6: 'Halbjährlich',
   12: 'Jährlich',
 }
-function confidence(c, detail = false) {
-  const { level, reason } = recognitionInfo(c)
-  return (
-    '<small class="confidence">' +
-    (c.manual ? '' : 'Erkennungssicherheit: ') +
-    '<strong class="confidenceLevel" data-level="' +
-    level +
-    '">' +
-    level +
-    '</strong>' +
-    (detail ? '<br>' + esc(reason) : '') +
-    '</small>'
-  )
-}
-export function rejectMissing(index) {
-  return rejectContract(app.missing[index])
-}
-export function rejectSuggestion(index) {
-  return rejectContract(app.suggestions[index])
-}
-function reviewSuggestion(c, i) {
-  return (
-    '<div class="reviewEntry">' +
-    contractLine(c) +
-    btn('rejectSuggestion-' + i, 'Kein Vertrag', 'link') +
-    '</div>'
-  )
-}
-function contractLine(c) {
-  const index = [...app.active, ...app.suggestions].indexOf(c)
-  const status = c.end
-    ? '<small class="endDate">' + endState(c) + date(c.end, { dateStyle: 'medium' }) + '</small>'
-    : ''
+// Buttons name a contract by its place among the planned ones and the suggestions after them.
+const listed = () => [...app.active, ...app.suggestions]
+export const contractAt = (index) => listed()[index]
+export const placeOf = (c) => listed().indexOf(c)
+
+// While a contract is reviewed its line says why it may be one. In the other lists only those that
+// nobody has confirmed are marked.
+export function contractLine(c) {
+  const reviewed = app.page === 'review'
+  const about = [
+    esc(category(c, app.data)),
+    // Confirming it confirms the rhythm as well, which the date alone does not tell.
+    reviewed && (!c.next || c.interval !== 1) && periods[c.interval],
+    c.next && dueState(c) + date(c.next),
+    c.variable && 'variabel',
+  ].filter(Boolean)
   return btn(
-    'plan-' + index,
+    'plan-' + placeOf(c),
     shopLine(c) +
       '<small>' +
-      esc(category(c, app.data)) +
-      (c.possibleOwner
-        ? ' · Mögliche Eigenzahlung'
-        : c.uncertain
-          ? ' · Vorschlag'
-          : c.next
-            ? ' · ' + dueState(c) + date(c.next)
-            : '') +
-      (c.variable ? ' · variabel' : '') +
+      about.join(' · ') +
       '</small>' +
-      confidence(c, app.page === 'review') +
-      status +
+      (reviewed
+        ? '<small class="reason">' + esc(recognitionReason(c)) + '</small>'
+        : c.manual
+          ? ''
+          : '<small class="unconfirmed">Nicht bestätigt</small>') +
+      (c.end
+        ? '<small class="endDate">' +
+          endState(c) +
+          date(c.end, { dateStyle: 'medium' }) +
+          '</small>'
+        : '') +
       (c.next && c.increase
         ? '<small class="increase">↗ Um ' +
           fmt(c.increase) +
@@ -95,275 +73,26 @@ function contractLine(c) {
   )
 }
 
-const contractFilters = {
-  all: 'Alle Verträge',
-  confirmed: 'Bestätigt',
-  auto: 'Automatisch erkannt',
-  increase: 'Preiserhöhungen',
-  cancelled: 'Gekündigt',
-}
-const fullDate = (value) => date(value, { dateStyle: 'medium' })
-function seriesLabel(c) {
-  return esc(account(c.account).name) + ' · ' + periods[c.interval] + ' · ' + fullDate(c.next)
-}
-function alerts() {
-  const pairRows = (parallel) =>
-    app.contractPairs
-      .map(([a, b], i) =>
-        distinctBillingDays(a, b) !== parallel
-          ? ''
-          : btn(
-              'compare-' + i,
-              '<span><strong>' +
-                esc(a.name === b.name ? a.name : a.name + ' / ' + b.name) +
-                '</strong><small>' +
-                seriesLabel(a) +
-                '</small><small>' +
-                seriesLabel(b) +
-                '</small></span><b>' +
-                fmt(a.amount) +
-                '</b>' +
-                icon('right'),
-              'row',
-            ),
-      )
-      .join('')
-  const pairs = pairRows(false),
-    parallel = pairRows(true)
-  const missed = app.missing
-    .map(
-      (c, i) =>
-        '<div class="reviewEntry">' +
-        btn(
-          'missed-' + i,
-          '<span><strong>' +
-            esc(c.name) +
-            '</strong><small>' +
-            esc(account(c.account).name) +
-            ' · erwartet am ' +
-            fullDate(c.date) +
-            '</small>' +
-            confidence(c, true) +
-            '</span><b>' +
-            fmt(c.amount) +
-            '</b>' +
-            icon('right'),
-          'row',
-        ) +
-        (!c.manual ? btn('rejectMissing-' + i, 'Kein Vertrag', 'link') : '') +
-        '</div>',
-    )
-    .join('')
-  return (
-    (pairs
-      ? '<section><h2>Mögliche Doppelverträge</h2><p>Gleicher Anbieter und Betrag. Vergleiche die Zahlungsreihen vor einer Änderung.</p>' +
-        pairs +
-        '</section>'
-      : '') +
-    (parallel
-      ? '<section><h2>Parallele Abos</h2><p>Die Abbuchungstage liegen seit mindestens drei gemeinsamen Monaten auseinander. Du kannst beide Verträge getrennt benennen und einordnen.</p>' +
-        parallel +
-        '</section>'
-      : '') +
-    (missed
-      ? '<section><h2>Abbuchung ausgeblieben?</h2><p>Seit mindestens sieben Tagen fehlt eine passende Buchung. Prüfe den letzten Bankabruf und eine mögliche Kündigung.</p>' +
-        missed +
-        '</section>'
-      : '')
-  )
-}
-
-function endDialog(c) {
-  modal(
-    'Vertrag beendet',
-    '<p>' +
-      esc(c.name) +
-      ' · ' +
-      esc(account(c.account).name) +
-      ' · ' +
-      fmt(c.amount) +
-      '</p>' +
-      field(
-        'Letzter Vertragstag einschließlich',
-        'until',
-        c.rows[0]?.date || app.today,
-        'type="date" required max="' + app.today + '"',
-      ) +
-      '<p>Spätere Termine entfallen. Alle Buchungen bleiben erhalten.</p>',
-    (f) => {
-      app.data.plans[c.id] = { ...app.data.plans[c.id], end: f.until }
-      app.data.cycles[c.id] = c.interval
-      return save('Vertragsende gespeichert')
-    },
-    'Vertragsende speichern',
-  )
-}
-export function missedDialog(index) {
-  const c = app.missing[index]
-  modal(
-    'Abbuchung prüfen',
-    '<p>' +
-      esc(c.name) +
-      ' · ' +
-      esc(account(c.account).name) +
-      ' · ' +
-      fmt(c.amount) +
-      '</p><p>Erwartet am ' +
-      fullDate(c.date) +
-      (c.rows.length ? ' · Zuletzt gebucht am ' + fullDate(c.rows[0].date) : '') +
-      '</p>' +
-      confidence(c, true) +
-      (!c.manual ? btn('rejectMissing-' + index, 'Kein Vertrag', 'danger') : '') +
-      '<p>Der Hinweis allein ändert deine Planung nicht.</p>' +
-      btn('checkPlan', 'Vertrag bearbeiten') +
-      btn('finishPlan', 'Vertrag beendet') +
-      btn('dismissDue', 'Hinweis für diesen Termin ausblenden'),
-  )
-  $('[data-act="checkPlan"]').onclick = () => planForm(c)
-  $('[data-act="finishPlan"]').onclick = () => endDialog(c)
-  $('[data-act="dismissDue"]').onclick = () => {
-    app.data.dismissedDebits ??= []
-    app.data.dismissedDebits.push(paymentKey(c))
-    save('Hinweis ausgeblendet')
-  }
-}
-export function compareDialog(index) {
-  const pair = app.contractPairs[index]
-  modal(
-    'Verträge vergleichen',
-    '<p>' +
-      esc(pair[0].name === pair[1].name ? pair[0].name : pair.map((c) => c.name).join(' / ')) +
-      ' · je ' +
-      fmt(pair[0].amount) +
-      '</p><div class="seriesCompare">' +
-      pair
-        .map(
-          (c, i) =>
-            '<div><strong>Reihe ' +
-            (i + 1) +
-            '</strong><small>' +
-            esc(account(c.account).name) +
-            ' · ' +
-            periods[c.interval] +
-            '</small><small>Nächster Termin<br>' +
-            fullDate(c.next) +
-            '</small>' +
-            confidence(c, true) +
-            '<b>' +
-            c.rows.length +
-            ' Buchungen</b>' +
-            c.rows
-              .slice(0, 6)
-              .map((r) => '<small>' + fullDate(r.date) + '<br>' + fmt(r.amount) + '</small>')
-              .join('') +
-            '</div>',
-        )
-        .join('') +
-      '</div>' +
-      (distinctBillingDays(...pair)
-        ? '<p>Die regelmäßig versetzten Termine sprechen für zwei eigenständige Abos.</p>'
-        : '') +
-      btn('keepSeparate', 'Beides eigenständige Verträge') +
-      '<label>Zahlungsreihe' +
-      pick(
-        'chosen',
-        Object.fromEntries(pair.map((c, i) => [i, 'Reihe ' + (i + 1) + ' · ' + fullDate(c.next)])),
-        0,
-      ) +
-      '</label>' +
-      '<p>Beim Zusammenführen gilt nur der Terminplan der gewählten Reihe. „Vertrag beendet“ betrifft nur die gewählte Reihe. Alle Buchungen bleiben erhalten.</p>' +
-      pair
-        .map((c, i) =>
-          c.manual ? '' : btn('rejectPair' + i, 'Reihe ' + (i + 1) + ' · Kein Vertrag', 'danger'),
-        )
-        .join('') +
-      btn('finishPlan', 'Vertrag beendet'),
-    (f) => {
-      const i = +f.chosen
-      decidePair(app.data, pair[i], pair[1 - i], true)
-      return save('Verträge zusammengeführt')
-    },
-    'Zusammenführen',
-  )
-  pair.forEach((c, i) => {
-    if (!c.manual) $('[data-act="rejectPair' + i + '"]').onclick = () => rejectContract(c)
-  })
-  $('[data-act="finishPlan"]').onclick = () => endDialog(pair[+$('#chosen').value])
-  $('[data-act="keepSeparate"]').onclick = () => {
-    modal(
-      'Eigenständige Verträge',
-      '<p>Die Namen und Kategorien gelten je Vertrag. Zahlungspartner, gebuchte Umsätze und Termine bleiben erhalten.</p>' +
-        pair
-          .map((c, i) => {
-            const plan = app.data.plans[c.id] || {}
-            return (
-              '<div class="seriesDetails"><strong>Reihe ' +
-              (i + 1) +
-              ' · ' +
-              fmt(c.amount) +
-              '</strong><small>' +
-              esc(account(c.account).name) +
-              ' · Nächster Termin ' +
-              fullDate(c.next) +
-              '</small>' +
-              field('Vertragsname', 'title' + i, c.name, 'required maxlength="200"') +
-              contractCategory('planCat' + i, plan.cat, c.rows[0]) +
-              '</div>'
-            )
-          })
-          .join('') +
-        btn('backCompare', 'Zurück zum Vergleich', 'link'),
-      (f) => {
-        decidePair(
-          app.data,
-          ...pair,
-          false,
-          pair.map((c, i) => ({ title: f['title' + i], cat: f['planCat' + i] })),
-        )
-        return save('Als eigenständige Verträge gespeichert')
-      },
-      'Beide getrennt speichern',
-    )
-    $('[data-act="backCompare"]').onclick = () => compareDialog(index)
-  }
-}
-
-// The review page lists suggestions and automatically recognised contracts.
-function reviewPage(automatic, done) {
-  return (
-    alerts() +
-    '<section><h2>Erkannte Verträge</h2><p>Tippe auf eine Zahlung zum Bestätigen, Ändern oder Ablehnen. Vorschläge zählen erst nach Bestätigung.</p>' +
-    (app.suggestions.length
-      ? '<h3>Vorschläge · noch nicht eingeplant</h3>' +
-        app.suggestions.map(reviewSuggestion).join('')
-      : '') +
-    (automatic.length
-      ? '<h3>Automatisch erkannt · bereits berücksichtigt</h3>' +
-        automatic.map(contractLine).join('')
-      : '') +
-    (done ? '<p>Alle Verträge geprüft.</p>' : '') +
-    '</section>'
-  )
-}
+// What the contracts bring in the next 90 days. Reservations of the bank belong to the bookings.
+export const contractPayments = () =>
+  scheduledPayments(app.data, app.today, day(app.today, 90), app.active).filter((r) => !r.pending)
 function calendarPage() {
-  const schedule = scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
-  const days = new Map()
-  for (const item of schedule) {
-    if (!days.has(item.date)) days.set(item.date, [])
-    days.get(item.date).push(item)
-  }
+  const payments = contractPayments()
+  const months = [...new Set(payments.map((r) => r.date.slice(0, 7)))]
   return (
-    '<section><h2>Offene Termine und nächste 90 Tage</h2>' +
-    ([...days]
+    months
       .map(
-        ([due, items]) =>
-          '<h3>' +
-          date(due, { weekday: 'long', day: 'numeric', month: 'long' }) +
-          '</h3>' +
-          paymentRows(items, false),
+        (month) =>
+          '<section><h2>' +
+          date(month + '-01', { month: 'long', year: 'numeric' }) +
+          '</h2>' +
+          paymentRows(
+            payments.filter((r) => r.date.startsWith(month)),
+            { weekday: true },
+          ) +
+          '</section>',
       )
-      .join('') || '<p>Keine Termine.</p>') +
-    '</section>'
+      .join('') || '<section><p>In den nächsten 90 Tagen ist keine Zahlung geplant.</p></section>'
   )
 }
 const summaryRow = (target, symbol, title, hint, value = '') =>
@@ -393,7 +122,7 @@ function reviewRow(pending, duplicates, parallelCount) {
         ? 'Parallele Abos prüfen'
         : pending.length + (pending.length === 1 ? ' Vertrag' : ' Verträge') + ' zu prüfen',
     warnings
-      ? [duplicates && 'Mögliche Doppelverträge', app.missing.length && 'Ausbleibende Abbuchungen']
+      ? [duplicates && 'Mögliche Doppelverträge', app.missing.length && 'Ausgebliebene Abbuchungen']
           .filter(Boolean)
           .join(' · ')
       : parallelCount
@@ -405,18 +134,27 @@ function reviewRow(pending, duplicates, parallelCount) {
   )
 }
 function calendarRow() {
-  const upcoming = scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
-    .filter((c) => !c.excluded)
-    .map((c) => c.date)
-  if (!upcoming.length && !app.active.some((c) => c.next)) return ''
+  const first = contractPayments().find((c) => !c.excluded)
+  if (!first && !app.active.some((c) => c.next)) return ''
   return summaryRow(
     'calendar',
     'calendar',
     'Vertragskalender',
-    !upcoming.length
-      ? 'Nächste 90 Tage'
-      : (upcoming[0] < app.today ? 'Überfällig seit ' : 'Nächster Termin am ') + date(upcoming[0]),
+    first
+      ? (first.date < app.today ? 'Überfällig seit ' : 'Nächste Zahlung ') +
+          (first.date === app.today ? 'heute' : date(first.date)) +
+          ' · ' +
+          esc(shopTitle(first))
+      : 'Nächste 90 Tage',
   )
+}
+
+const contractFilters = {
+  all: 'Alle Verträge',
+  confirmed: 'Bestätigt',
+  auto: 'Nicht bestätigt',
+  increase: 'Preiserhöhungen',
+  cancelled: 'Gekündigt',
 }
 const matchesFilter = (c) =>
   app.contractFilter === 'all' ||
@@ -427,6 +165,7 @@ const matchesFilter = (c) =>
       : app.contractFilter === 'increase'
         ? c.next && c.increase
         : !c.manual)
+const lines = (list) => '<section class="compact">' + list.map(contractLine).join('') + '</section>'
 // Income, saving and expenses, each grouped by interval or in one list in the chosen order.
 function contractList(items) {
   return [-1, 0, 1]
@@ -442,9 +181,8 @@ function contractList(items) {
         part.length +
         ')</b>' +
         (app.contractOrder === 'interval' ? '<b>' + fmt(Math.abs(sum(part))) + '</b>' : '') +
-        '</div><section>' +
-        part.map(contractLine).join('') +
-        '</section>'
+        '</div>' +
+        lines(part)
       if (app.contractOrder !== 'date')
         list.sort((a, b) =>
           app.contractOrder === 'name'
@@ -470,31 +208,20 @@ function contractList(items) {
 export function contractPanel() {
   app.contractPairs = duplicateContracts(app.data, app.active)
   app.missing = missingDebits(app.data, app.today)
-  const duplicates = app.contractPairs.filter((pair) => !distinctBillingDays(...pair)).length
-  const parallelCount = app.contractPairs.length - duplicates
   app.suggestions = irregular(app.data, app.today, app.active)
-  const automatic = app.active.filter((c) => !c.manual)
+  if (app.page === 'review') return reviewPage()
+  if (app.page === 'calendar') return calendarPage()
+  const duplicates = app.contractPairs.filter((pair) => !distinctBillingDays(...pair)).length
   const pending = [
     ...app.suggestions.filter((c) => c.possibleOwner),
     ...app.suggestions.filter((c) => !c.possibleOwner),
-    ...automatic,
+    ...app.active.filter((c) => !c.manual),
   ]
-  if (app.page === 'review')
-    return reviewPage(
-      automatic,
-      !pending.length && !duplicates && !app.missing.length && !parallelCount,
-    )
-  if (app.page === 'calendar') return calendarPage()
   const shown = app.active.filter(matchesFilter)
   const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end))
-  const archive = archived.length
-    ? '<h2 class="subhead">Keine weiteren Zahlungen</h2><section>' +
-      archived.map(contractLine).join('') +
-      '</section>'
-    : ''
   return (
     '<section class="compact">' +
-    reviewRow(pending, duplicates, parallelCount) +
+    reviewRow(pending, duplicates, app.contractPairs.length - duplicates) +
     summaryRow(
       'fixed',
       'repeat',
@@ -512,18 +239,9 @@ export function contractPanel() {
     ) +
     pick('contractFilter', contractFilters, app.contractFilter) +
     '</div>' +
-    (contractList(shown.filter((c) => c.next)) + archive ||
-      '<section>Keine passenden Verträge.</section>')
-  )
-}
-
-// Names the category that applies without a manual choice.
-function contractCategory(id, cat, payment) {
-  const detected = payment && category(payment, app.data)
-  const automatic = 'Automatisch' + (detected ? ' · ' + labelText(detected) : '')
-  return (
-    '<label>Vertragskategorie' +
-    categoryField(id, cat || '', automatic, { auto: detected || '' }) +
-    '</label>'
+    (contractList(shown.filter((c) => c.next)) +
+      (archived.length
+        ? '<h2 class="subhead">Keine weiteren Zahlungen</h2>' + lines(archived)
+        : '') || '<section>Keine passenden Verträge.</section>')
   )
 }

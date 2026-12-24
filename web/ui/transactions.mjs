@@ -73,48 +73,33 @@ export function openSelection(selection) {
 const bookingInfo = (r) => categoryInfo(r, app.data, contractIdOf(r))
 const bookingCategory = (r) => bookingInfo(r).cat
 
-export function rows(list, up = false, showDate = true) {
+export function rows(list, showDate = true) {
   return (
     list
       .map((r) => {
-        const c = app.active.find((c) => c.rows.includes(r))
         const cat = bookingCategory(r)
-        const sub =
-          (up
-            ? periods[r.interval]
-            : '<i class="catdot" style="background:' +
-              paint(cat) +
-              '"></i>' +
-              esc(labelText(cat))) +
-          (r.pending ? ' · Vorgemerkt' : '') +
-          (app.page === 'transactions' ? ' · ' + esc(account(r.account).name) : '') +
-          (up && r.increase && app.page === 'contracts' ? ' · Erhöhung um ' + fmt(r.increase) : '')
         return btn(
-          r.pending
-            ? pendingAction(r)
-            : up
-              ? 'plan-' + app.active.findIndex((item) => item.id === r.id)
-              : 'edit-' + app.data.rows.indexOf(r),
-          shopLine(r, up || r.pending ? '' : newDot(r)) +
-            (c ? icon('repeat') : '') +
-            '<small>' +
-            sub +
+          r.pending ? pendingAction(r) : 'edit-' + app.data.rows.indexOf(r),
+          shopLine(r, r.pending ? '' : newDot(r)) +
+            (app.active.some((c) => c.rows.includes(r)) ? icon('repeat') : '') +
+            '<small><i class="catdot" style="background:' +
+            paint(cat) +
+            '"></i>' +
+            esc(labelText(cat)) +
+            (r.pending ? ' · Vorgemerkt' : '') +
+            (app.page === 'transactions' ? ' · ' + esc(account(r.account).name) : '') +
             '</small></span>' +
             (showDate
               ? '<time>' +
-                (!up && r.date === app.today
-                  ? 'Heute'
-                  : date(
-                      up && app.page !== 'calendar' ? r.next : r.pending ? budgetDate(r) : r.date,
-                    )) +
+                (r.date === app.today ? 'Heute' : date(r.pending ? budgetDate(r) : r.date)) +
                 '</time>'
               : '') +
             '<b class="' +
             (r.amount > 0 ? 'green' : '') +
             '">' +
-            (app.hidden ? fmt(0) : signed(r.amount)) +
+            signedAmount(r) +
             '</b>',
-          'row' + (up ? ' upcoming' : ''),
+          'row',
         )
       })
       .join('') || '<p>Keine passenden Buchungen.</p>'
@@ -144,7 +129,7 @@ function ledger(list) {
               (app.hidden ? fmt(0) : signed(g.total)) +
               '</span>') +
           '</h3>' +
-          rows(g.rows, false, false),
+          rows(g.rows, false),
       )
       .join('') +
     (remaining ? btn('moreRows', 'Weitere Buchungen anzeigen (' + remaining + ')', 'moreRows') : '')
@@ -402,8 +387,8 @@ function contractChoices(r, c) {
   if (r.contractId && !assignments[r.contractId]) assignments[r.contractId] = 'Bisherige Zuordnung'
   return assignments
 }
-function bookingHeader(r) {
-  const title = shopTitle(r)
+// The top of a window about one booking, payment or contract.
+export function itemHeader(r, note, title = shopTitle(r)) {
   const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand
   return (
     '<div class="txSummary">' +
@@ -411,7 +396,7 @@ function bookingHeader(r) {
     '<div><strong>' +
     esc(title) +
     '</strong><small>' +
-    longDate(r.pending ? budgetDate(r) : r.date) +
+    note +
     '</small></div>' +
     '<b class="' +
     (r.amount > 0 ? 'green' : '') +
@@ -420,6 +405,7 @@ function bookingHeader(r) {
     '</b></div>'
   )
 }
+const bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : r.date))
 // Who paid whom. The account of the booking is always one of the two.
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r)
@@ -923,19 +909,19 @@ export function pendingDialog(index) {
       (more && fold('list', 'Bankdaten', more)),
   )
 }
-export function paymentRows(items, showDate = true) {
+// Only what is special about a payment is named. The day of the week helps where the list is a
+// calendar.
+export function paymentRows(items, { weekday = false } = {}) {
+  const format = { ...(weekday && { weekday: 'short' }), day: 'numeric', month: 'short' }
   return items
     .map((r) => {
       const index = app.active.findIndex((c) => c.id === r.id)
-      const status = r.pending
+      const due = r.pending ? budgetDate(r) : r.date
+      const state = r.pending
         ? 'Vorgemerkt'
         : r.excluded
           ? 'Ausgeschlossen'
-          : r.overdue
-            ? 'Überfällig'
-            : r.date === app.today
-              ? 'Heute fällig'
-              : 'Ausstehend'
+          : r.overdue && 'Überfällig'
       return (
         '<div class="paymentItem">' +
         btn(
@@ -944,8 +930,8 @@ export function paymentRows(items, showDate = true) {
             '<small class="' +
             (r.overdue && !r.excluded ? 'latePayment' : '') +
             '">' +
-            status +
-            (showDate ? ' · ' + date(r.pending ? budgetDate(r) : r.date) : '') +
+            (state ? state + ' · ' : '') +
+            (due === app.today ? 'Heute' : date(due, format)) +
             '</small></span><b class="' +
             (r.amount > 0 ? 'green' : '') +
             '">' +
@@ -967,38 +953,42 @@ export function paymentDialog(arg) {
   if (!c) return
   const event = payments(app.data, app.today, due, [c]).find((r) => r.date === due)
   if (!event) return
-  const action = event.excluded ? 'Wieder berücksichtigen' : 'Nur diesen Termin ausschließen'
-  modal(
-    event.excluded
-      ? 'Ausgeschlossene Zahlung'
-      : event.overdue
-        ? 'Überfällige Zahlung'
-        : 'Erwartete Zahlung',
-    '<div class="flex paymentHeading"><b>' +
-      esc(c.name) +
-      '</b><strong>' +
-      fmt(c.amount) +
-      '</strong></div><p>' +
-      date(due, { dateStyle: 'long' }) +
-      ' · ' +
+  const effect = (planned) =>
+    planned ? 'Zählt in „Verfügbar“ und Prognose mit' : 'Zählt nicht mit. Der Vertrag läuft weiter.'
+  const last = c.rows[0]
+  const form = modal(
+    event.overdue && !event.excluded ? 'Überfällige Zahlung' : 'Erwartete Zahlung',
+    itemHeader(c, date(due, { weekday: 'long', day: 'numeric', month: 'long' })) +
+      '<div class="txBox"><div class="txRow"><span>Konto</span><b>' +
       esc(account(c.account).name) +
-      '</p>' +
-      '<p>' +
-      esc(c.reason) +
-      ' · ' +
-      periods[c.interval] +
-      ' · ' +
-      c.rows.length +
-      ' Buchungen' +
-      (c.uncertainty ? ' · Betrag unsicher' : '') +
-      (c.direction ? ' · Bankarbeitstage berücksichtigt' : '') +
-      '</p>' +
-      btn('plan-' + index, icon('contracts') + 'Vertrag bearbeiten') +
-      '<p>Die Änderung gilt nur für diesen Termin in der Verfügbarkeitsrechnung, der Prognose und dem Vertragskalender. Gebuchte Umsätze bleiben erhalten.</p>',
-    () => {
-      setPaymentExcluded(app.data, event, !event.excluded)
-      return save(event.excluded ? 'Termin wieder berücksichtigt' : 'Termin ausgeschlossen')
+      '</b></div><div class="txPair">' +
+      btn(
+        'plan-' + index,
+        '<span>Vertrag</span><span><b>' +
+          periods[c.interval] +
+          '</b><small>' +
+          (last ? 'Zuletzt am ' + date(last.date) : 'Noch keine Buchung') +
+          '</small></span>' +
+          icon('right'),
+        'txRow',
+      ) +
+      '</div>' +
+      toggle(
+        'planned',
+        !event.excluded,
+        '<span>Diesen Termin einplanen<small aria-live="polite">' +
+          effect(!event.excluded) +
+          '</small></span>',
+      ) +
+      '</div>',
+    ({ planned }) => {
+      setPaymentExcluded(app.data, event, !planned)
+      return save(planned ? 'Termin eingeplant' : 'Termin ausgelassen')
     },
-    action,
   )
+  form.querySelector(':scope > .primary').hidden = true
+  form.elements.planned.onchange = ({ target }) => {
+    form.querySelector('.txToggle small').textContent = effect(target.checked)
+    offerSaving(target)
+  }
 }

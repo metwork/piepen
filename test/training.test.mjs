@@ -45,7 +45,7 @@ test('The worker trains the classifier and publishes the statistics', async () =
   assert.ok(db.published[0].archive?.length)
 })
 
-test('Status follows a running, failed and recovered training', async () => {
+test('A second request joins the running training, and a failed one can be repeated', async () => {
   const db = store()
   let fail = true,
     release
@@ -54,21 +54,17 @@ test('Status follows a running, failed and recovered training', async () => {
     if (fail) throw Error('worker crashed')
     return { stats: { ready: true }, predictions: [] }
   })
-  assert.equal(trainer.status(), 'idle')
   const first = trainer.train()
-  // A second request joins the running one.
   assert.equal(trainer.train(), first)
-  assert.equal(trainer.status(), 'running')
   await sleep(0)
   release()
   await assert.rejects(first, /worker crashed/)
-  assert.equal(trainer.status(), 'failed')
+  assert.equal(db.published.length, 0)
   fail = false
   const second = trainer.train()
   await sleep(0)
   release()
   await second
-  assert.equal(trainer.status(), 'idle')
   assert.equal(db.published.length, 1)
 })
 

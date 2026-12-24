@@ -6,9 +6,9 @@ import { app } from './state.mjs'
 
 // Overviews show whole euros. The pages behind them have the cents.
 export const euros = (n) =>
-  app.hidden ? '•••• €' : (Math.round(n / 100) || 0).toLocaleString('de-DE') + ' €'
+  app.hidden ? '••••\u00a0€' : (Math.round(n / 100) || 0).toLocaleString('de-DE') + '\u00a0€'
 export const percent = (n) =>
-  app.hidden ? '•• %' : (Math.round(100 * n) || 0).toLocaleString('de-DE') + ' %'
+  app.hidden ? '••\u00a0%' : (Math.round(100 * n) || 0).toLocaleString('de-DE') + '\u00a0%'
 export const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many)
 // A period is named after the month most of it falls in.
 export const periodTitle = (start, opts = { month: 'long', year: 'numeric' }) =>

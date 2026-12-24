@@ -254,28 +254,26 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
   assert.equal((await (await post('state', {}, two)).json()).state.balance, 10200)
   assert.equal((await post('save', { version: 0, state }, two)).status, 409)
   assert.equal((await post('backup', {}, two)).status, 200)
-  await t.test(
-    'Local training requires authentication and publishes predictions across sessions',
-    async () => {
-      assert.equal((await post('train')).status, 401)
-      assert.equal((await post('train', { version: 0 }, one)).status, 409)
-      state.rows = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot'].map((name, i) => ({
-        account: 'one',
-        amount: -250,
-        date: '2026-03-01',
-        name,
-        cat: i % 2 ? 'Mobilität' : 'Lebensmittel',
-      }))
-      const { version } = await (await post('save', { version: 1, state }, one)).json()
-      assert.equal((await post('train', { version }, one)).status, 200)
-      const fresh = await (await post('state', {}, two)).json()
-      assert.equal(fresh.state.mlStats.ready, true)
-      assert.equal(fresh.state.mlStats.merchants, 6)
-      state.rows[0].cat = 'Mobilität'
-      assert.equal((await post('save', { version, state }, two)).status, 200)
-      assert.equal((await post('save', { version, state }, one)).status, 409)
-    },
-  )
+  await t.test('Local training follows the corrections and reaches every session', async () => {
+    state.rows = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot'].map((name, i) => ({
+      account: 'one',
+      amount: -250,
+      date: '2026-03-01',
+      name,
+      cat: i % 2 ? 'Mobilität' : 'Lebensmittel',
+    }))
+    const { version } = await (await post('save', { version: 1, state }, one)).json()
+    // It starts on its own shortly after they are saved.
+    let stats
+    for (const end = Date.now() + 10000; !stats?.ready; await delay(100)) {
+      if (Date.now() > end) throw Error('No training in time')
+      stats = (await (await post('state', {}, two)).json()).state.mlStats
+    }
+    assert.equal(stats.merchants, 6)
+    state.rows[0].cat = 'Mobilität'
+    assert.equal((await post('save', { version, state }, two)).status, 200)
+    assert.equal((await post('save', { version, state }, one)).status, 409)
+  })
   for (const name of ['access', 'devices', 'remove-device', 'set-password', 'logout-all'])
     assert.equal((await post(name)).status, 401)
   for (const name of ['register-options', 'authenticate-options', 'code-login', 'passkeys'])

@@ -5,7 +5,14 @@ import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { pickCategory } from './category-picker.mjs'
 import { manage, manageShops } from './categories.mjs'
 import { newContract, planForm } from './contract-dialog.mjs'
-import { compareDialog, missedDialog, rejectMissing, rejectSuggestion } from './contracts.mjs'
+import {
+  compareDialog,
+  confirmListed,
+  missedDialog,
+  rejectListed,
+  rejectMissing,
+} from './contract-review.mjs'
+import { contractAt } from './contracts.mjs'
 import { $, backLink, dialog, modal, notice } from './dom.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
@@ -21,7 +28,6 @@ import {
   notificationSettings,
   ownerSettings,
   settings,
-  trainNow,
 } from './settings.mjs'
 import { showLogin, skipBankAccess } from './sign-in.mjs'
 import { account, app, example, storage } from './state.mjs'
@@ -106,7 +112,7 @@ function migrateDialog() {
 function disconnectDialog(id) {
   modal(
     'Verbindung trennen?',
-    '<p>Die Sitzung wird bei Enable Banking beendet und die serverseitige Kopie gelöscht. Die bereits synchronisierten Buchungen bleiben erhalten.</p>',
+    '<p>Piepen ruft bei dieser Bank dann nichts mehr ab. Deine Buchungen bleiben erhalten.</p>',
     async () => {
       await loadBank('disconnect', { id: id })
       dialog.close()
@@ -235,14 +241,8 @@ const actions = {
   migrate: migrateDialog,
   sync: () => synchronize(),
   retryFailed: () => synchronize(true),
-  arrangeAccounts: () => {
-    app.arrangeAccounts = !app.arrangeAccounts
-    render()
-    $('[data-act=arrangeAccounts]').focus({ preventScroll: true })
-  },
   sortAccounts: () => sortAccounts(),
   modelPrefs: () => modelSettings(),
-  trainModel: () => trainNow(),
   reviewModel: openModelReview,
   settings: () => settings(),
   ownerSettings,
@@ -266,7 +266,8 @@ const actionsWithArgument = {
   compare: compareDialog,
   missed: missedDialog,
   rejectMissing,
-  rejectSuggestion,
+  confirmListed,
+  rejectListed,
   ledger(id) {
     clearFilters()
     app.accountFilter = id
@@ -281,7 +282,7 @@ const actionsWithArgument = {
     app.mode = name
     render('plot')
   },
-  plan: (index) => planForm([...app.active, ...app.suggestions][+index]),
+  plan: (index) => planForm(contractAt(index)),
   confirmPair: (index) => confirmPair(+index),
   rejectPair: (index) => rejectPair(+index),
   goto: openPage,

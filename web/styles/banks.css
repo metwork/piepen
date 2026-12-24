@@ -152,7 +152,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--row-gap);
   min-height: 46px;
   padding: 12px 0;
   cursor: pointer;
@@ -215,7 +215,6 @@
 .excludedAccount {
   height: auto;
   padding: 12px 0;
-  gap: 10px;
   align-items: flex-start;
   font-size: 15px;
   white-space: normal;

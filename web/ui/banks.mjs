@@ -52,7 +52,7 @@ export async function synchronize(failedOnly = false) {
 }
 
 // How old the data of an account is. The two parts can differ after a partial fetch.
-export function dataStand(a, time) {
+function dataStand(a, time) {
   if (!a?.updated) return 'Noch kein erfolgreicher Abruf'
   if (
     !a.partial &&

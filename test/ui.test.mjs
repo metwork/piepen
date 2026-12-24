@@ -473,7 +473,7 @@ const withoutBanks = `
 
 test(
   'Firefox: pages, dialogs and the category picker work with real clicks',
-  { skip: !firefox && !required && 'Firefox not installed', timeout: 300000 },
+  { skip: !firefox && !required && 'Firefox not installed', timeout: 420000 },
   async (t) => {
     assert.ok(firefox, 'Firefox is required for the UI tests')
     let session
@@ -3595,9 +3595,33 @@ test(
           'Jonas Muster',
         ])
         await walk('modelPrefs')
+        const learned = () => text('dialog .prefGroup:last-child')
+        assert.match(await learned(), /^Stand\s+Braucht noch Beispiele[^]*\s0 von 6\s/)
+        // Six merchants of two categories are enough to learn from.
+        for (const [count, state] of [
+          [5, /^Stand\s+Braucht noch Beispiele[^]*\s5 von 6\s/],
+          [6, /^Stand\s+Genug Beispiele\s/],
+        ]) {
+          await page(`
+            const { app } = await import('/ui/state.mjs')
+            const names = [...new Set(app.data.rows.filter((r) => !r.transfer).map((r) => r.name))]
+            for (const r of app.data.rows) {
+              const place = names.indexOf(r.name)
+              if (place >= 0 && place < ${count}) r.cat = place % 2 ? 'Mobilität' : 'Lebensmittel'
+            }`)
+          await walk('settings', 'modelPrefs')
+          assert.match(await learned(), state)
+        }
+        await page(
+          "(await import('/ui/state.mjs')).app.data.mlStats = { ready: true, merchants: 6 }",
+        )
+        await walk('settings', 'modelPrefs')
+        assert.match(await learned(), /^Stand\s+Gelernt von\s+6 Händlern\s+Selbst eingeordnet\s/)
         await click('#enableModel')
-        await until('dialog .modelStats', /^Status\s+Deaktiviert$/)
+        await until('dialog .settingsFeedback', /^Lernen ausgeschaltet/)
         assert.equal(await page('return window.server.state.mlEnabled'), false)
+        assert.match(await learned(), /^Kategorien lernen\s/)
+        assert.equal(await page('return document.activeElement.id'), 'enableModel')
 
         // Opened anew they start at the top.
         await page("document.querySelector('dialog').close()")
@@ -4377,156 +4401,526 @@ test(
       )
     })
 
-    await t.test('Review a parallel subscription and filter bank notices', async () => {
-      await open('transactions')
-      await page(`
-        const { app }=await import('/ui/state.mjs')
-        const { render }=await import('/ui/render.mjs')
-        const { day, month }=await import('/shared/engine.mjs')
-        const account=app.data.accounts[0].id
-        app.data.rows.push({name:'Testbank',amount:0,note:'Pflichtinformation',date:app.today,account})
-        // Due in 5 and in 20 days, so on every day of the month neither of them is late.
-        for(const n of [-4,-3,-2,-1])for(const ahead of [5,20])
-          app.data.rows.push({name:'PayPal Europe',note:'Apple Services',account,date:month(day(app.today,ahead),n),amount:-249})
-        render()`)
-      assert.equal(
-        await page('return document.querySelector("#results").innerText.includes("Testbank")'),
-        false,
-      )
-      // Bank notices are shown through a setting, not a filter of the list.
-      await click('[data-act="settings"]')
-      await click('#bankNotices')
-      await click('dialog [data-act=close]')
-      assert.equal(
-        await page('return document.querySelector("#results").innerText.includes("Testbank")'),
-        true,
-      )
-      await click('[data-act="settings"]')
-      await click('#bankNotices')
-      await click('dialog [data-act=close]')
-      assert.equal(
-        await page('return document.querySelector("#results").innerText.includes("Testbank")'),
-        false,
-      )
-      await open(encodeURI('prüfen'))
-      await click('main [data-act^="compare-"]')
-      assert.match(
-        await page('return document.querySelector(".seriesCompare").innerText'),
-        /Reihe 2/,
-      )
-      const snapshot = await page("const {app}=await import('/ui/state.mjs');return app.data")
-      const restore = async () => {
-        await page(
-          `const {app}=await import('/ui/state.mjs');const {render}=await import('/ui/render.mjs');app.data=${JSON.stringify(snapshot)};render()`,
-        )
-        await click('main [data-act^="compare-"]')
-      }
-      const result = () =>
-        page(
-          "const {app}=await import('/ui/state.mjs');return app.active.filter(c=>c.name==='Apple Services').map(c=>[c.dom,c.rows.length,!!c.end])",
-        )
-      const [first, second] = await page(
-        "const {app}=await import('/ui/state.mjs');return app.contractPairs[0].map(c=>c.dom)",
-      )
-      await page('document.querySelector("#chosen").value="1"')
-      await click('dialog[open] button.primary')
-      assert.deepEqual(await result(), [[second, 8, false]])
-      await restore()
-      await click('[data-act=finishPlan]')
-      await click('dialog[open] button.primary')
-      assert.deepEqual(await result(), [
-        [second, 4, false],
-        [first, 4, true],
-      ])
-      await restore()
-      assert.match(
-        await page('return document.querySelector(".seriesCompare").innerText'),
-        /Erkennungssicherheit/,
-      )
-      await click('[data-act=rejectPair0]')
-      assert.deepEqual(await result(), [[second, 4, false]])
-      await restore()
-      await click('[data-act=keepSeparate]')
+    await bookingTest('messages of the bank show with their setting', async () => {
       await page(
-        'document.querySelector("[name=title0]").value="Cloudspeicher";document.querySelector("[name=title1]").value="Budget-App"',
+        withBookings +
+          `
+          booking({ name: 'Testbank', amount: 0, note: 'Pflichtinformation' })
+          prepare(app.data)
+          render()`,
       )
-      await click('[data-for=planCat0]')
-      await keys('digitale dienste\uE007')
+      const switchNotices = async () => {
+        await click('[data-act="settings"]')
+        await click('#bankNotices')
+        await click('dialog [data-act=close]')
+      }
+      assert.doesNotMatch(await text('#results'), /Testbank/)
+      await switchNotices()
+      assert.match(await text('#results'), /Testbank/)
+      await switchNotices()
+      assert.doesNotMatch(await text('#results'), /Testbank/)
+    })
+
+    // What the review page asks, for example "Vorschläge: Testdienst, Testladen".
+    const reviewed = () =>
+      page(`
+        const name = (line) => line.querySelector('span:nth-child(2)').firstChild.textContent
+        return [...document.querySelectorAll('main section')].map((section) => {
+          const names = [...section.querySelectorAll('.contract')].map(name).sort()
+          return (section.querySelector('h2') ?? section).innerText + (names.length ? ': ' + names.join(', ') : '')
+        })`)
+    const message = '[role=status]'
+
+    await bookingTest('two equal debits are one contract or two', async () => {
+      // Due in 5 and in 20 days, so on every day of the month neither of them is late.
+      await page(
+        withBookings +
+          `
+          Object.assign(app.data, { rows: [], plans: {}, cycles: {} })
+          for (const n of [-4, -3, -2, -1])
+            for (const ahead of [5, 20])
+              booking({
+                name: 'PayPal Europe', note: 'Apple Services', amount: -249,
+                date: month(day(app.today, ahead), n),
+              })
+          prepare(app.data)
+          window.before = structuredClone(app.data)`,
+      )
+      const question = 'main [data-act="compare-0"]'
+      const ask = async () => {
+        await page(
+          withBookings +
+            "app.data = structuredClone(window.before); location.hash = 'review'; render()",
+        )
+        await click(question)
+      }
+      const contracts = () =>
+        page(
+          withBookings +
+            'return app.active.map((c) => [c.name, c.cat, c.dom, c.rows.length, !!c.manual])',
+        )
+
+      await ask()
+      const days = await page(withBookings + 'return app.contractPairs[0].map((c) => c.dom)')
+      const [first, second] = days
+      // Both are settled by one answer, so the lists below do not ask for them again.
+      assert.deepEqual(await reviewed(), ['Parallele Abos: Apple Services'])
+      assert.equal(
+        spaced(await text(question + ' > span:nth-child(2)')),
+        ['Apple Services', ...days.map((d) => 'Girokonto · Monatlich am ' + d + '.')].join('\n'),
+      )
+      assert.equal(await text('dialog h2'), 'Ein Vertrag oder zwei?')
+      assert.deepEqual(
+        spaced(
+          await page(`
+            return [...document.querySelectorAll('.seriesCompare > div')].map((card) => [
+              card.querySelector('small').innerText, card.querySelectorAll('li').length,
+            ])`),
+        ),
+        days.map((d) => ['Monatlich am ' + d + '.', 4]),
+      )
+
+      // One contract keeps the bookings of both and goes on as the chosen one.
+      await click('[data-act=joinPair]')
+      assert.equal(await text('dialog h2'), 'Ein Vertrag')
+      await click('dialog [data-act=back]')
+      assert.equal(await text('dialog h2'), 'Ein Vertrag oder zwei?')
+      await click('[data-act=joinPair]')
+      await click('[data-act=keep-1]')
+      await until(message, /^Verträge zusammengeführt/)
+      assert.deepEqual(await contracts(), [['Apple Services', 'Digitale Dienste', second, 8, true]])
+      assert.deepEqual(await reviewed(), ['Alle Verträge geprüft.'])
+
+      // Two contracts get names and categories of their own.
+      await ask()
+      await click('[data-act=keepSeparate]')
+      assert.equal(await text('dialog h2'), 'Zwei Verträge')
+      await page(`
+        const [first, second] = document.querySelectorAll('dialog [name^=title]')
+        first.value = 'Cloudspeicher Plus'
+        second.value = 'Haushaltsbuch'`)
       await click('[data-for=planCat1]')
       await keys('bankgeb\uE007')
-      await click(mainDialog + ' form > .primary')
-      assert.deepEqual(
-        await page(
-          "const {app}=await import('/ui/state.mjs');return app.active.filter(c=>['Cloudspeicher','Budget-App'].includes(c.name)).map(c=>[c.name,c.cat]).sort()",
-        ),
-        [
-          ['Budget-App', 'Bankgebühren'],
-          ['Cloudspeicher', 'Digitale Dienste'],
-        ],
-      )
-      assert.equal(
-        await page('return document.querySelectorAll("main [data-act^=compare-]").length'),
-        0,
-      )
+      await click(saving)
+      await until(message, /^Als zwei Verträge gespeichert/)
+      assert.deepEqual(await contracts(), [
+        ['Cloudspeicher Plus', 'Digitale Dienste', first, 4, true],
+        ['Haushaltsbuch', 'Bankgebühren', second, 4, true],
+      ])
+      assert.deepEqual(await reviewed(), ['Alle Verträge geprüft.'])
+      assert.deepEqual(errors, [])
     })
-    await t.test(
-      'Reject a missing debit from its alert without removing transactions',
-      async () => {
-        await open(encodeURI('prüfen'))
-        const before = await page("const {app}=await import('/ui/state.mjs');return app.data")
-        await page(`
-        const { app }=await import('/ui/state.mjs')
-        const { render }=await import('/ui/render.mjs')
-        const { month,day }=await import('/shared/engine.mjs')
-        const account=app.data.accounts[0].id
-        const due=day(app.today,-12)
-        app.data.rows=[-2,-1].map(n=>({name:'Testdienst',account,date:month(due,n),amount:-750}))
-        app.data.plans={}
-        app.data.cycles={}
-        render()`)
-        assert.match(
-          await page("return document.querySelector('.reviewEntry').innerText"),
-          /Mittel/,
+
+    await bookingTest('contracts are confirmed or rejected in their list', async () => {
+      await page(
+        withBookings +
+          `
+          Object.assign(app.data, { rows: [], plans: {}, cycles: {} })
+          const series = (name, amount, months) => {
+            for (const n of months) booking({ name, amount, date: month(app.today, n, 1) })
+          }
+          series('Ollama', -1100, [-4, -3, -1, 0])
+          series('Netflix', -1200, [-2, -1, 0])
+          series('Spotify', -1300, [-1, 0])
+          // Three payments in four months may as well be single purchases.
+          series('Testdienst', -1400, [-3, -1, 0])
+          app.data.cycles['spotify|-1'] = 1
+          prepare(app.data)
+          location.hash = 'review'
+          render()`,
+      )
+      assert.deepEqual(await reviewed(), [
+        'Vorschläge: Testdienst',
+        'Schon eingeplant: Netflix, Ollama',
+      ])
+      const reasons = () =>
+        page(`
+          return Object.fromEntries([...document.querySelectorAll('.reviewEntry .contract')].map((line) => [
+            line.querySelector('span:nth-child(2)').firstChild.textContent,
+            line.querySelector('.reason').innerText,
+          ]))`)
+      const { Testdienst, Netflix, Ollama } = await reasons()
+      assert.match(Testdienst, /unregelmäßig|Bedarf/)
+      assert.match(Netflix, /^Regelmäßig am 1\. des Monats/)
+      assert.match(Ollama, /^Eine Abbuchung fehlt/)
+
+      // Elsewhere only those that nobody has confirmed carry a mark.
+      const marks = () =>
+        page(`
+          return Object.fromEntries([...document.querySelectorAll('main .contract')].map((line) => [
+            line.querySelector('span:nth-child(2)').firstChild.textContent,
+            line.querySelector('.unconfirmed')?.innerText ?? '',
+          ]).sort())`)
+      const mark = 'Nicht bestätigt'
+      await open('contracts')
+      assert.deepEqual(await marks(), { Netflix: mark, Ollama: mark, Spotify: '' })
+      const filter = (value) =>
+        page(`
+          const filter = document.querySelector('#contractFilter')
+          filter.value = '${value}'
+          filter.dispatchEvent(new Event('change', { bubbles: true }))`)
+      await filter('auto')
+      assert.deepEqual(await marks(), { Netflix: mark, Ollama: mark })
+      await filter('confirmed')
+      assert.deepEqual(await marks(), { Spotify: '' })
+      await filter('all')
+
+      // The next entry moves up, so the second click of a double click must not answer that one.
+      await open('review')
+      await page(`
+        const buttons = () => document.querySelectorAll('main [data-act^="confirmListed-"]')
+        buttons()[0].click()
+        while (buttons().length > 2) await new Promise((done) => setTimeout(done, 5))
+        buttons()[0].click()
+        await new Promise((done) => setTimeout(done, 600))`)
+      await until(message, /^Vertrag bestätigt/)
+      assert.deepEqual(await reviewed(), ['Schon eingeplant: Netflix, Ollama'])
+      const asked = () => page('return document.activeElement.dataset.act.split("-")[0]')
+      assert.equal(await asked(), 'confirmListed')
+
+      // The bookings of a rejected one stay.
+      const cycles = () =>
+        page(withBookings + 'return [app.data.rows.length, Object.values(app.data.cycles).sort()]')
+      assert.deepEqual(await cycles(), [12, [1, 1]])
+      await click('main [data-act^="rejectListed-"]')
+      await until(message, /^Kein Vertrag · Buchungen bleiben erhalten/)
+      assert.deepEqual(await cycles(), [12, [0, 1, 1]])
+      assert.equal(await asked(), 'rejectListed')
+      await sleep(500)
+      await click('main [data-act^="confirmListed-"]')
+      await until('main section', /^Alle Verträge geprüft\.$/)
+      await open('contracts')
+      assert.deepEqual([...new Set(Object.values(await marks()))], [''])
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a debit that did not arrive has four answers', async () => {
+      await page(
+        withBookings +
+          `
+          Object.assign(app.data, { rows: [], plans: {}, cycles: {}, dismissedDebits: [] })
+          for (const n of [-2, -1])
+            booking({ name: 'Testdienst', date: month(day(app.today, -12), n), amount: -750 })
+          prepare(app.data)
+          window.before = structuredClone(app.data)`,
+      )
+      const ask = async () => {
+        await page(
+          withBookings +
+            "app.data = structuredClone(window.before); location.hash = 'review'; render()",
         )
-        await click('[data-act=rejectMissing-0]')
-        assert.deepEqual(
-          await page(
-            "const {app}=await import('/ui/state.mjs');return [app.missing.length,app.data.rows.length,Object.values(app.data.cycles)[0]]",
-          ),
-          [0, 2, 0],
+        await click('main [data-act="missed-0"]')
+      }
+      const state = () =>
+        page(
+          withBookings +
+            `return {
+              rows: app.data.rows.length,
+              cycles: Object.values(app.data.cycles),
+              end: Object.values(app.data.plans).map((plan) => plan.end),
+            }`,
         )
-        await page(`const {app}=await import('/ui/state.mjs');app.data=${JSON.stringify(before)}`)
-      },
-    )
-    await t.test('Confidence badges distinguish three levels in both themes', async () => {
-      await open(encodeURI('prüfen'))
-      const results = await page(`
-        const {app}=await import('/ui/state.mjs')
-        const {render}=await import('/ui/render.mjs')
-        const {month}=await import('/shared/engine.mjs')
-        const saved=app.data
-        const root=document.documentElement
-        const theme=root.dataset.theme
-        const rows=(name,months)=>months.map(n=>({name,amount:-1200,account:saved.accounts[0].id,date:month(app.today,n,1)}))
-        app.data={...saved,plans:{},cycles:{},availableUntil:'month',rows:[
-          ...rows('Ollama',[-4,-3,-1,0]),...rows('Netflix',[-2,-1,0]),...rows('Testdienst',[-3,-1,0])
-        ]}
-        render()
-        const badges=[...document.querySelectorAll('main .contract .confidenceLevel')]
-        const values=['light','dark'].map(mode=>{
-          root.dataset.theme=mode
-          return badges.map(el=>[el.textContent,getComputedStyle(el).color])
-        })
-        if(theme) root.dataset.theme=theme
-        else delete root.dataset.theme
-        app.data=saved
-        render()
-        return values`)
-      for (const badges of results) {
-        assert.deepEqual(badges.map(([level]) => level).sort(), ['Hoch', 'Mittel', 'Niedrig'])
-        assert.equal(new Set(badges.map(([, color]) => color)).size, 3)
+      await ask()
+      assert.deepEqual(await reviewed(), ['Abbuchung ausgeblieben?: Testdienst'])
+      assert.match(
+        spaced(await text('dialog .txSummary')),
+        /Testdienst\nErwartet am \d+\. \S+\n-7,50 €$/,
+      )
+
+      // It is over. The last booking is the best guess for the end.
+      await click('dialog [data-act=finishPlan]')
+      assert.equal(await text('dialog h2'), 'Vertrag beendet')
+      await click('dialog [data-act=back]')
+      assert.equal(await text('dialog h2'), 'Abbuchung ausgeblieben?')
+      await click('dialog [data-act=finishPlan]')
+      await click(saving)
+      await until(message, /^Vertragsende gespeichert/)
+      const last = await page('return window.before.rows.map((r) => r.date).sort().at(-1)')
+      assert.deepEqual(await state(), { rows: 2, cycles: [1], end: [last] })
+      assert.deepEqual(await reviewed(), ['Alle Verträge geprüft.'])
+
+      // It comes later, so only this question goes away.
+      await ask()
+      await click('dialog [data-act=dismissDue]')
+      await until(message, /^Hinweis ausgeblendet/)
+      assert.deepEqual(await state(), { rows: 2, cycles: [], end: [] })
+      assert.doesNotMatch(String(await reviewed()), /ausgeblieben/)
+
+      await ask()
+      await click('dialog [data-act="rejectMissing-0"]')
+      await until(message, /^Kein Vertrag · Buchungen bleiben erhalten/)
+      assert.deepEqual(await state(), { rows: 2, cycles: [0], end: [] })
+
+      // Something has changed: the window of the contract. Nobody denies a confirmed one.
+      await page("Object.assign(window.before.cycles, { 'testdienst|-1': 1 })")
+      await ask()
+      assert.equal(await visible('dialog [data-act="rejectMissing-0"]'), false)
+      await click('dialog [data-act=checkPlan]')
+      assert.match(await text('dialog .nameHead strong'), /^Testdienst/)
+      assert.equal(await visible('dialog [name=dom]'), true)
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the calendar sorts payments by month and can leave one out', async () => {
+      await page(
+        withBookings +
+          `
+          Object.assign(app.data, { rows: [], plans: {}, cycles: {}, excludedPayments: [] })
+          for (const name of ['Testdienst', 'Testarchiv', 'Musikschule Muster'])
+            for (const n of [-3, -2, -1])
+              booking({ name, amount: -750, date: month(day(app.today, 5), n) })
+          for (const a of app.data.accounts) a.pending = []
+          app.data.accounts.find((a) => a.id === 'main').pending = [
+            ['Testladen', -1250],
+            ['Bäckerei Muster', -350],
+          ].map(([name, amount]) => ({
+            pending: true, account: 'main', name, amount, date: app.today, note: '',
+          }))
+          prepare(app.data)
+          location.hash = 'calendar'
+          render()`,
+      )
+      const months = await page(
+        withBookings +
+          `return [0, 1, 2].map((n) =>
+            date(month(day(app.today, 5), n), { month: 'long', year: 'numeric' }))`,
+      )
+      const calendar = () =>
+        page(`
+          return [...document.querySelectorAll('main section')].map((section) => [
+            section.querySelector('h2').innerText,
+            ...[...section.querySelectorAll('.paymentItem small')].map((el) => el.innerText),
+          ])`)
+      const shown = await calendar()
+      assert.deepEqual(
+        shown.map(([title]) => title),
+        months,
+      )
+      const due = /^(Mo|Di|Mi|Do|Fr|Sa|So)\., \d+\. \S+$/
+      // Only what the contracts bring stands here. Reservations belong to the bookings.
+      for (const [, ...dates] of shown) {
+        assert.equal(dates.length, 3)
+        for (const text of dates) assert.match(text, due)
+      }
+
+      const payment = 'main .paymentItem [data-act^="payment-"]'
+      await click(payment)
+      assert.equal(await text('dialog h2'), 'Erwartete Zahlung')
+      assert.match(
+        await text('dialog .txBox'),
+        /^Konto\s+Girokonto\s+Vertrag\s+Monatlich\s+Zuletzt am \d+\. \S+\s+Diesen Termin einplanen\s+Zählt in „Verfügbar“ und Prognose mit$/,
+      )
+      assert.equal(await visible(saving), false)
+      await click('dialog [name=planned]')
+      assert.match(await text('dialog .txToggle small'), /^Zählt nicht mit\./)
+      await click(saving)
+      await until(message, /^Termin ausgelassen/)
+      const [[, left, ...others]] = await calendar()
+      assert.match(left, /^Ausgeschlossen · (Mo|Di|Mi|Do|Fr|Sa|So)\., /)
+      assert.ok(others.every((text) => due.test(text)))
+
+      // The overview names the reservations in one line and the next five debits below it.
+      await open('overview')
+      const lines = () =>
+        page(
+          "return [...document.querySelectorAll('main .paymentItem')].map((el) => el.innerText.replace(/\\s+/g, ' '))",
+        )
+      const [reservations, ...next] = await lines()
+      assert.equal(reservations, '2 vorgemerkte Umsätze Noch nicht endgültig gebucht -16,00 €')
+      assert.equal(next.length, 5)
+      assert.ok(next.every((line) => !/Ausgeschlossen|Vorgemerkt/.test(line)))
+      await click('main .paymentItem [data-act="goto-transactions"]')
+      assert.match(await text('#results .dayHead'), /^Vorgemerkt$/i)
+
+      await open('calendar')
+      await click(payment)
+      await click('dialog [name=planned]')
+      await click(saving)
+      await until(message, /^Termin eingeplant/)
+      assert.deepEqual(await calendar(), shown)
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('budgets name their days and the forecast its mode', async () => {
+      const show = (change) => page(withBookings + change + ';prepare(app.data);render()')
+      await open('budgets')
+      await show("app.data.availableUntil = 'month'; app.data.budgets = {}")
+      assert.equal(await visible('.budgetPeriod'), false)
+      await show("app.data.budgets = { 'Essen & Trinken': 45000 }")
+      assert.match(await text('.budgetPeriod'), /^1\. \S+ – \d+\. \S+\s+noch (1 Tag|\d+ Tage)$/)
+      // Without a salary the period reaches only until today.
+      await show(
+        "app.data.availableUntil = 'salary'; app.data.rows = app.data.rows.filter((r) => r.amount < 0)",
+      )
+      assert.match(await text('.budgetPeriod'), /^1\. \S+ – \d+\. \S+$/)
+
+      await open('forecast')
+      for (const [mode, hint] of [
+        ['fixed', /^Nur Verträge und bekannte Termine, ohne tägliche Ausgaben$/],
+        ['safe', /^Mit \d+ % höheren täglichen Ausgaben$/],
+        ['real', /^Mit täglichen Ausgaben wie in den letzten \d+ Tagen$/],
+      ]) {
+        await click('[data-act=mode-' + mode + ']')
+        assert.match(await text('.modeHint'), hint)
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    await t.test('evaluations use the whole width of the page', async () => {
+      const columns = async (name) => {
+        await open(name)
+        return page(`
+          const box = document.querySelector('.head').getBoundingClientRect()
+          const sections = [...document.querySelectorAll('.insights > section')]
+          const places = sections.map((el) => {
+            const { left, right } = el.getBoundingClientRect()
+            return left - box.left > 1 ? 'right' : box.right - right > 1 ? 'left' : 'wide'
+          })
+          return places.join(' ')`)
+      }
+      try {
+        await resize(1200, 850)
+        assert.equal(await columns('statistics'), 'left right wide')
+        assert.equal(await columns('year'), 'left right left right')
+        assert.equal(await columns('reserve'), 'left right')
+        assert.equal(await columns('spending'), 'wide')
+        assert.equal(await columns('forecast'), 'wide wide')
+        await resize(390, 720)
+        assert.equal(await columns('statistics'), 'wide wide wide')
+      } finally {
+        await resize()
       }
     })
+
+    await bankTest('the window of an account is saved after a change', async () => {
+      await open('accounts')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          bank('Musterbank')
+          const [first, second] = app.data.accounts.filter((a) => a.bank)
+          first.pending = [
+            { name: 'Testladen', amount: -2375, date: app.today, note: '' },
+            { name: 'Testfirma', amount: -4810, date: app.today, note: '' },
+          ]
+          first.balanceType = 'ITBD'
+          Object.assign(second, { balanceAt: iso(-30), partial: 'balance' })
+          connect()` +
+          saves,
+      )
+      const line = '[data-act=account-bank0]'
+      const facts = () =>
+        page(`
+          return [...document.querySelectorAll('dialog .txBox div.txRow')].map((row) =>
+            row.innerText.replace(/\\s+/g, ' '))`)
+      const pending = '2 Umsätze · -71,85 €'
+      assert.equal(spaced(await text(line)), 'Konto Nordbank\n2 vorgemerkte Umsätze\n1,00 €')
+      await click(line)
+      assert.match(await text('dialog .txSummary'), /Konto Nordbank\s+Nordbank · Stand heute, /)
+      assert.deepEqual(spaced(await facts()), [
+        'Vorgemerkt ' + pending + ' Im Kontostand noch nicht abgezogen',
+      ])
+      assert.equal(await visible(saving), false)
+
+      // Not every bank says whether its balance contains the reservations.
+      for (const [type, amount, expected] of [
+        ['ITAV', -2375, pending + ' Im Kontostand schon abgezogen'],
+        ['OTHR', -2375, pending],
+        ['CLBD', 9810, '2 Umsätze · +50,00 € Im Kontostand noch nicht enthalten'],
+      ]) {
+        await page(`
+          const { app } = await import('/ui/state.mjs')
+          const a = app.data.accounts.find((a) => a.id === 'bank0')
+          a.balanceType = '${type}'
+          a.pending[0].amount = ${amount}
+          document.querySelector('dialog').close()`)
+        await click(line)
+        assert.deepEqual(spaced(await facts()), ['Vorgemerkt ' + expected])
+      }
+
+      await click('dialog [data-act=rename]')
+      await keys('Haushalt')
+      await click(saving)
+      await until(message, /^Konto gespeichert/)
+      assert.match(await text(line), /^Haushalt\s/)
+      // Left empty it is called what the bank calls it.
+      await click(line)
+      await click('dialog [data-act=rename]')
+      await keys('\ue003')
+      await page(`
+        const kind = document.querySelector('dialog [name=kind]')
+        kind.value = 'Sparkonto'
+        kind.dispatchEvent(new Event('change', { bubbles: true }))`)
+      await click(saving)
+      await until('.accountBlock:last-child', /^Sparkonten \(2\)[^]*\nNordbank\s/)
+
+      // Only a fetch that was cut short gives balance and bookings a time of their own.
+      await click('[data-act=account-bank1]')
+      const [held, bookings] = await facts()
+      assert.equal(held, 'Vorgemerkt Nichts')
+      assert.match(
+        bookings,
+        /^Buchungen Stand heute, \d\d:\d\d$|^Buchungen Stand gestern, \d\d:\d\d$/,
+      )
+      await click('dialog [data-act=close]')
+
+      // One window sorts all accounts, group by group.
+      const order = () =>
+        page(
+          "return [...document.querySelectorAll('.accountEntry .acct > span:nth-child(2)')].map((el) => el.firstChild.textContent)",
+        )
+      const before = await order()
+      await click('[data-act=sortAccounts]')
+      await page(`
+        const [first] = document.querySelectorAll('#accountOrder select')
+        first.selectedIndex = 1
+        first.dispatchEvent(new Event('change', { bubbles: true }))`)
+      await click(saving)
+      await until(message, /^Reihenfolge gespeichert/)
+      assert.deepEqual(await order(), [before[1], before[0], ...before.slice(2)])
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('without a bank every page says how to begin', async () => {
+      await open('overview')
+      await page(
+        withBanks +
+          `
+          app.data = { accounts: [], rows: [], tags: {}, cycles: {}, plans: {}, balance: 0 }
+          connect()`,
+      )
+      for (const name of everyPage.filter((id) => id !== 'accounts')) {
+        await open(name)
+        assert.match(
+          await text('main > :last-child'),
+          /^Verbinde deine erste Bank\s+Danach findest du hier .+\.\s+Bank verbinden$/,
+          name,
+        )
+        assert.equal(
+          await page("return document.querySelectorAll('main .primary').length"),
+          1,
+          name,
+        )
+      }
+      await click('main .primary')
+      assert.equal(await text('dialog h2'), 'Bank verbinden')
+
+      // The first fetch takes a moment. Until then there is a bank without accounts.
+      await page(
+        withBanks +
+          `
+          document.querySelector('dialog').close()
+          app.data = { accounts: [], rows: [], tags: {}, cycles: {}, plans: {}, balance: 0 }
+          bank('Nordbank')
+          app.data.accounts = []
+          location.hash = 'overview'
+          render()`,
+      )
+      assert.doesNotMatch(await text('main'), /erste Bank/)
+      assert.deepEqual(errors, [])
+    })
+
     // The browser draws an open list with the colors of its options. If one of them has no background,
     // some browsers put it on white, whatever the theme.
     await bookingTest('the open list of a choice is readable in both themes', async () => {
@@ -4555,6 +4949,40 @@ test(
         const [count, contrast] = await lists()
         assert.ok(count >= 10, window + ' has ' + count + ' options')
         assert.ok(contrast >= 4.5, window + ' has a contrast of ' + contrast)
+      }
+    })
+    // Firefox cuts the letters below the line when the text fills a choice exactly.
+    await bookingTest('the letters of a choice have room below the line', async () => {
+      const tight = () =>
+        page(`
+          const probe = document.createElement('span')
+          probe.textContent = 'gjpq'
+          document.body.append(probe)
+          const list = [...document.querySelectorAll('select')].filter((el) => el.checkVisibility())
+          const result = list.map((el) => {
+            const style = getComputedStyle(el)
+            const sizes = [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth]
+            const room = el.offsetHeight - sizes.reduce((sum, size) => sum + parseFloat(size), 0)
+            const { fontSize, fontFamily, fontWeight } = style
+            Object.assign(probe.style, { fontSize, fontFamily, fontWeight, lineHeight: 'normal' })
+            probe.style.display = 'inline-block'
+            return [el.id || el.name, Math.round((room - probe.getBoundingClientRect().height) * 10) / 10]
+          })
+          probe.remove()
+          return [result.length, result.filter(([, spare]) => spare < 1)]`)
+      const settings = "const { settings } = await import('/ui/settings.mjs'); settings()"
+      for (const [name, window] of [
+        ['transactions'],
+        ['contracts'],
+        ['forecast'],
+        ['contracts', 'openRent()'],
+        ['overview', settings],
+      ]) {
+        await open(name)
+        if (window) await page(withContracts + window)
+        const [count, list] = await tight()
+        assert.ok(count > 0, name + ' has no choice')
+        assert.deepEqual(list, [], name)
       }
     })
     await t.test('markup in bank and user text is shown as text everywhere', async () => {

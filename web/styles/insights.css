@@ -123,11 +123,10 @@
   background: var(--history);
   transform: translate(-50%, -50%);
 }
-/* Pages behind the overview, one column each. */
+/* Pages behind the overview. A last section without a neighbour takes the whole width. */
 .insights {
   display: grid;
   gap: 20px;
-  max-width: 760px;
 }
 .insights > * {
   min-width: 0;
@@ -137,6 +136,9 @@
 }
 .insights h2 {
   margin-bottom: 12px;
+}
+.insights .flex > h2 {
+  margin-bottom: 0;
 }
 .insights h3 {
   font-size: 15px;
@@ -152,6 +154,9 @@
 }
 .insights .hint {
   margin-top: 10px;
+}
+.insights .modeHint {
+  margin: -8px 0 22px 2px;
 }
 :is(.hub, .insights) em {
   font-size: 13px;
@@ -263,6 +268,22 @@
 }
 .pairList + .pairList {
   border-top: 2px solid var(--border);
+}
+.highEntry + .highEntry {
+  border-top: 1px solid var(--border);
+}
+.highEntry .hint {
+  margin: -4px 0 14px calc(36px + var(--row-gap));
+}
+.budgetPeriod {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--dim);
+  font-size: 14px;
+}
+.budgetPeriod b {
+  color: var(--text);
+  font-size: 15px;
 }
 .yearFacts {
   display: grid;
@@ -460,6 +481,38 @@
   margin: 0;
   color: var(--text);
   font-weight: 600;
+}
+/* The only section as long as no bank is connected. */
+.firstSteps {
+  display: grid;
+  justify-items: center;
+  padding-block: 44px;
+  text-align: center;
+}
+.firstSteps svg {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--badge);
+  color: var(--icon);
+}
+.firstSteps h2 {
+  margin-top: 16px;
+}
+.firstSteps p {
+  max-width: 34ch;
+  margin: 8px 0 20px;
+}
+@media (min-width: 921px) {
+  .insights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .insights > :last-child:nth-child(odd),
+  .insights:has(.graph) > * {
+    grid-column: 1 / -1;
+  }
 }
 @media (max-width: 920px) {
   .hub {

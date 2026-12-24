@@ -149,7 +149,6 @@ export const app = {
   // Whether the server sees a public address, so that a fetch counts as asked for.
   attended: false,
   historyRange: '1y',
-  trainingStatus: 'idle',
   reviewOnly: false,
   twoFactor: false,
   managed: false,

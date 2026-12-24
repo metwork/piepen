@@ -1,8 +1,12 @@
 /* Rows, charts, dialogs, sign-in and category labels. The files load in the order of index.html. */
+/* The distance between a logo and the text beside it is the same in every list. */
+:root {
+  --row-gap: 12px;
+}
 .row {
   width: 100%;
   height: 70px;
-  gap: 14px;
+  gap: var(--row-gap);
   padding: 0;
   border-radius: 0;
   text-align: left;
@@ -22,10 +26,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The height of the line leaves room for letters that reach below it. */
 .row small {
   display: block;
+  margin-top: 2px;
+  overflow: hidden;
   font-size: 13px;
-  margin-top: 3px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
 }
 .row svg {
   width: 14px;
@@ -39,9 +47,6 @@
   text-align: right;
   font-weight: 600;
   margin-left: auto;
-}
-.upcoming > b {
-  min-width: 80px;
 }
 .green {
   color: var(--green);
@@ -174,10 +179,6 @@ form .link {
   nav button {
     padding: 0 10px;
   }
-  .upcoming {
-    gap: 8px;
-    font-size: 14px;
-  }
 }
 @media (max-width: 920px) {
   nav {
@@ -204,6 +205,9 @@ form .link {
   }
 }
 @media (max-width: 620px) {
+  :root {
+    --row-gap: 9px;
+  }
   .wrap {
     width: 93%;
   }
@@ -258,15 +262,10 @@ form .link {
     right: calc(100% + 7px);
   }
   .row {
-    gap: 8px;
     font-size: 14px;
   }
   .row > b {
     min-width: 0;
-  }
-  .logo {
-    width: 34px;
-    height: 34px;
   }
   time,
   .row small,
@@ -318,7 +317,6 @@ form .link {
   flex-wrap: wrap;
   gap: 10px;
 }
-.row small,
 .acct span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -433,10 +431,6 @@ header img {
 input[type='color'] {
   height: 46px;
   padding: 4px;
-}
-.row small {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 dialog b {
   overflow-wrap: anywhere;

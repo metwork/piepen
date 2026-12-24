@@ -5,7 +5,6 @@ import { categoryInfo, learn } from '../shared/engine.mjs'
 import {
   trainClassifier,
   installClassifier,
-  merchantSplit,
   trainingStats,
   needsReview,
   needsDailyTraining,
@@ -22,13 +21,11 @@ function fixture() {
   rows.push(row('Naturkost Nord'), row('Xyzzy'))
   return { rows, tags: {}, labels: {} }
 }
-test('Merchant holdout separates repeated names and scores unseen stores', () => {
+test('A trained model recognises a store it has not seen', () => {
   const s = fixture()
-  const [train, test] = merchantSplit(s.rows.flatMap((r) => [{ group: r.name }, { group: r.name }]))
-  assert.ok(test.length > 0 && test.every((t) => train.every((x) => x.group !== t.group)))
   s.rows.push({ ...row('Naturkost Nord'), amount: 895 })
   const result = trainClassifier(s)
-  assert.ok(result.stats.ready && result.stats.validation.hits > 0)
+  assert.ok(result.stats.ready)
   installClassifier(s, result)
   assert.ok(!s.rows.pop().ml)
   const r = s.rows.at(-2)

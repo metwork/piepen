@@ -65,7 +65,8 @@
 .prefGroup {
   min-width: 0;
 }
-.prefGroup h3 {
+.prefGroup h3,
+.seriesDetails h3 {
   margin: 0 0 7px 2px;
   font-size: 13px;
   font-weight: 650;

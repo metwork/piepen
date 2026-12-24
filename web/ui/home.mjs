@@ -1,12 +1,38 @@
 // The start page: available income, accounts, latest bookings and upcoming payments.
-import { available, day, freeShare, scheduledPayments } from '../../shared/engine.mjs'
+import { available, freeShare, pendingRows, sum } from '../../shared/engine.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { bankAlert, dataState, missingBalance } from './bank-status.mjs'
+import { contractPayments } from './contracts.mjs'
 import { btn, esc, fmt, icon, panel } from './dom.mjs'
-import { foldState } from './figures.mjs'
+import { foldState, plural } from './figures.mjs'
 import { app } from './state.mjs'
-import { byKind, kindKey, paymentRows, rows } from './transactions.mjs'
+import { byKind, kindKey, paymentRows, rows, signedAmount } from './transactions.mjs'
 import { countCircle, newCounts, withCircle } from './unseen.mjs'
+
+// Reservations of the bank take one line, so the next debits stay in sight.
+function reservations() {
+  const held = pendingRows(app.data, app.today)
+  if (!held.length) return ''
+  const total = sum(held)
+  return (
+    '<div class="paymentItem">' +
+    btn(
+      'goto-transactions',
+      '<span class="badge round">' +
+        icon('clock') +
+        '</span><span>' +
+        plural(held.length, 'vorgemerkter Umsatz', 'vorgemerkte Umsätze') +
+        '<small>Noch nicht endgültig gebucht</small></span><b class="' +
+        (total > 0 ? 'green' : '') +
+        '">' +
+        signedAmount({ amount: total }) +
+        '</b>' +
+        icon('right'),
+      'row paymentLink',
+    ) +
+    '</div>'
+  )
+}
 
 export function overview() {
   const fresh = newCounts()
@@ -80,11 +106,12 @@ export function overview() {
     panel(
       'Anstehende Zahlungen',
       'calendar',
-      paymentRows(
-        scheduledPayments(app.data, app.today, day(app.today, 90), app.active)
-          .filter((c) => !c.excluded && c.amount < 0)
-          .slice(0, 5),
-      ) || '<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>',
+      reservations() +
+        (paymentRows(
+          contractPayments()
+            .filter((c) => !c.excluded && c.amount < 0)
+            .slice(0, 5),
+        ) || '<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>'),
     ) +
     '</div></div>'
   )

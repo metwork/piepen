@@ -204,6 +204,22 @@ export function categoryDialog(index) {
   )
 }
 
+// The days the budgets count, which follow the setting for the available income.
+function budgetPeriod() {
+  const { at, now } = base()
+  const { start, end } = at(0)
+  const remaining =
+    now && (now.days ? 'noch ' + plural(now.days, 'Tag', 'Tage') : 'Gehalt ausstehend')
+  return (
+    '<div class="flex budgetPeriod"><b>' +
+    date(start) +
+    ' – ' +
+    date(end) +
+    '</b><span>' +
+    (remaining || '') +
+    '</span></div>'
+  )
+}
 export function budgetsPage() {
   const line = (b) => {
     const left = b.limit - b.spent
@@ -229,6 +245,7 @@ export function budgetsPage() {
   const list = budgetStatus(base())
   return (
     '<section>' +
+    (list.length ? budgetPeriod() : '') +
     (list.map(line).join('') ||
       '<p>Ein Budget ist eine Obergrenze für eine Kategorie. Piepen zeigt, wie viel davon noch übrig ist und ob es bis zum Ende des Zeitraums reicht.</p>') +
     btn('newBudget', icon('plus') + 'Budget festlegen', list.length ? 'link' : 'primary') +
@@ -515,11 +532,12 @@ export function unusualPage() {
         u.high
           .map(
             (h) =>
+              '<div class="highEntry">' +
               rows([h.r]) +
               '<p class="hint">Sonst etwa ' +
               euros(h.typical) +
               (h.partner ? ' bei diesem Händler' : ' in dieser Kategorie') +
-              '</p>',
+              '</p></div>',
           )
           .join('') +
         '</section>'
@@ -614,9 +632,8 @@ export function yearPage() {
     (categories.length > 5
       ? fold(
           'yearCategories',
-          'Weitere Kategorien',
+          plural(categories.length - 5, 'weitere Kategorie', 'weitere Kategorien'),
           categories.slice(5).join(''),
-          String(categories.length - 5),
         )
       : '') +
     '</section>' +

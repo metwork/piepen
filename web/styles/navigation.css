@@ -143,6 +143,9 @@ aside {
   background: var(--badge);
   color: var(--icon);
 }
+.badge.round {
+  border-radius: 50%;
+}
 .badge svg {
   margin: 0;
   width: 20px;
@@ -153,9 +156,14 @@ aside {
 .sort {
   display: flex;
   gap: 10px;
-  justify-content: center;
   flex-wrap: wrap;
   margin: 15px 0;
+}
+.manageBar {
+  justify-content: center;
+}
+.sort {
+  justify-content: flex-start;
 }
 .subhead {
   margin: 26px 0 12px;
@@ -358,13 +366,6 @@ aside {
     transition: none;
   }
 }
-.periodLine {
-  margin: 12px 0;
-  gap: 8px;
-}
-.periodLine b {
-  white-space: nowrap;
-}
 @media (max-width: 380px) {
   nav button {
     font-size: 11px;
@@ -381,37 +382,9 @@ dialog .gear:hover {
 dialog [role='alert']:empty {
   display: none;
 }
-.contract .endDate,
-.expected summary {
+.contract .endDate {
   color: var(--accent);
   font-weight: 600;
-}
-.contract .endDate {
-  white-space: normal;
-}
-.expected {
-  background: var(--soft);
-  border-radius: 12px;
-  padding: 12px;
-  font-size: 14px;
-}
-.expected summary {
-  cursor: pointer;
-}
-.expected .periodLine span {
-  overflow-wrap: anywhere;
-}
-.modelStats {
-  padding: 5px 14px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--bg);
-  font-size: 14px;
-}
-.modelStats .periodLine b {
-  text-align: right;
-  white-space: normal;
-  color: var(--accent);
 }
 dialog details p {
   font-size: 13px;

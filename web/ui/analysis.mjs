@@ -240,12 +240,7 @@ export function statementPage() {
     .map(({ name, booked, pending, expected }, i) => {
       const ignored = i === 4
       const all = [...booked, ...pending, ...expected]
-      const title =
-        '<span>' +
-        name +
-        '</span><b>' +
-        (ignored ? all.length + ' ausgeschlossen' : fmt(sum(all))) +
-        '</b>'
+      const title = '<span>' + name + '</span><b>' + (ignored ? all.length : fmt(sum(all))) + '</b>'
       if (!all.length) return '<div class="periodEmpty">' + title + '</div>'
       return (
         '<details class="periodBreakdown"><summary>' +

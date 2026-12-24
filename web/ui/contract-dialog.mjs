@@ -1,5 +1,5 @@
 // The window of one contract: its next payment, everything that can be changed and its bookings.
-import { contractName, recognitionInfo } from '../../shared/contracts.mjs'
+import { contractName, recognitionReason } from '../../shared/contracts.mjs'
 import { distance } from '../../shared/dates.mjs'
 import {
   category,
@@ -54,7 +54,7 @@ export const dueState = (c) =>
 export const endState = (c) => (c.end < app.today ? 'Beendet am ' : 'Gekündigt zum ')
 
 // The year only stands where the date would be ambiguous without it.
-const nearDate = (d) =>
+export const nearDate = (d) =>
   date(d, {
     day: 'numeric',
     month: 'short',
@@ -145,7 +145,7 @@ function manualContract(f, title) {
 }
 
 const line = (label, value) => '<div class="txRow"><span>' + label + '</span>' + value + '</div>'
-const choice = (label, control, hint = '') =>
+export const choice = (label, control, hint = '') =>
   '<label class="txRow"><span>' +
   label +
   '</span>' +
@@ -153,7 +153,7 @@ const choice = (label, control, hint = '') =>
   (hint && '<small>' + hint + '</small>') +
   '</label>'
 // Something to type on a plain line. The pencil shows that it can be changed.
-const typed = (name, value, extra) =>
+export const typed = (name, value, extra) =>
   '<span class="pick"><input name="' +
   name +
   '" value="' +
@@ -167,7 +167,7 @@ const typed = (name, value, extra) =>
 const amountField = (value, extra = '') =>
   typed('planned', value, 'inputmode="decimal" ' + (app.hidden ? 'class="veiled" ' : '') + extra)
 
-const badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand)
+export const badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand)
 function contractHeader(c, title, automatic) {
   const name = shopTitle(c)
   return nameHeader({
@@ -181,7 +181,7 @@ function contractHeader(c, title, automatic) {
   })
 }
 function contractQuestion(c) {
-  const reasons = [recognitionInfo(c).reason, c.recognition && c.recognition + '.'].filter(Boolean)
+  const reasons = [recognitionReason(c), c.recognition && c.recognition + '.'].filter(Boolean)
   return (
     '<div class="txBox contractAsk"><b>Ist das ein Vertrag?</b><p>' +
     esc(reasons.join(' ')) +

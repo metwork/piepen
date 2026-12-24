@@ -84,7 +84,7 @@ test('Base salary, persistent raise and explicit override', () => {
     )
   const c = contracts(s, today)[0]
   assert.equal(c.amount, 300000)
-  assert.ok(c.uncertainty)
+  assert.match(recognitionReason(c), /wechselnden Beträgen/)
   s.rows[2].amount = s.rows[3].amount = 370000
   assert.equal(contracts(s, today)[0].amount, 370000)
   s.plans[c.id] = { amount: 330000 }
@@ -266,6 +266,8 @@ test('Separate subscriptions keep their own names, categories and dates after a 
   )
   const active = paymentContracts(loaded, today)
   assert.equal(active.length, 2)
+  // Naming them also confirms them, so nothing asks about them again.
+  assert.ok(active.every((c) => c.manual))
   assert.deepEqual(duplicateContracts(loaded, active), [])
   for (const [i, c] of [a, b].entries()) {
     const found = active.find((item) => item.id === c.id)
@@ -325,7 +327,7 @@ test('Missing debit warnings respect grace, exclusions, dismissal, late bookings
   assert.equal(missingDebits(s, today).length, 0)
 })
 
-import { isTopUp, recognitionInfo } from '../shared/contracts.mjs'
+import { isTopUp, recognitionReason } from '../shared/contracts.mjs'
 test('Top-ups stay in the ledger without suggesting a recurring plan or a missed debit', () => {
   for (const title of [
     'KANTINE AUFLADUNG GUTHABENKARTE',
@@ -355,18 +357,17 @@ test('Irregular equal charges are review-only until confirmed, with a reason', (
   s.rows = ['08-10', '10-22', '11-22'].map((d) => row('Club', -900, d))
   assert.equal(available(s, today).fixed, 0)
   const [p] = irregular(s, today, [])
-  assert.equal(recognitionInfo(p).level, 'Niedrig')
-  assert.match(recognitionInfo(p).reason, /Bedarf/)
+  assert.match(recognitionReason(p), /Bedarf/)
   s.cycles[p.id] = p.interval
   assert.equal(available(s, today).fixed, 900)
   s.cycles[p.id] = 0
   assert.deepEqual(irregular(s, today, []), [])
 })
-test('Confidence reflects the evidence and a rejected track stays separate on backfill', () => {
+test('The reason names the evidence and a rejected track stays separate on backfill', () => {
   const s = appleState()
   const [a, b] = paymentContracts(s, today)
-  assert.equal(recognitionInfo(a).level, 'Hoch')
-  assert.equal(recognitionInfo({ ...b, rows: b.rows.slice(0, 2) }).level, 'Mittel')
+  assert.match(recognitionReason(a), /^Regelmäßige Abstände und ähnliche Beträge/)
+  assert.match(recognitionReason({ ...b, rows: b.rows.slice(0, 2) }), /^Erst zwei Buchungen/)
   s.cycles[a.id] = 0
   s.rows.push(row('PayPal Europe', -249, '08-21', 'Apple Services'))
   const loaded = prepare(JSON.parse(JSON.stringify(s)))
@@ -387,8 +388,7 @@ test('Known subscriptions keep their cadence through one gap without charging tw
     const [c] = list
     assert.equal(c.interval, 1)
     assert.equal(c.next, '2027-01-05')
-    assert.equal(recognitionInfo(c).level, 'Mittel')
-    assert.match(recognitionInfo(c).reason, /fehlt/)
+    assert.match(recognitionReason(c), /fehlt/)
     assert.equal(available(s, today).fixed, 0)
     assert.equal(available(s, '2027-01-01').fixed, 1560)
     assert.deepEqual(irregular(s, today, list), [])

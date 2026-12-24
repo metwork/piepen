@@ -179,12 +179,6 @@ const handlers = {
       clearModel: db.version() !== args.version + 1 || !args.state.rows.some((r) => r.ml),
     }
   },
-  async train(args) {
-    if (args.version !== db.version())
-      return failure('Daten wurden geändert. Bitte aktualisieren.', 409)
-    await trainer.train()
-    return { ok: true }
-  },
   backup() {
     const { name, bytes } = db.backup()
     return { name, content: bytes.toString('base64') }
@@ -206,7 +200,6 @@ const handlers = {
     const version = db.version()
     return {
       version,
-      training: trainer.status(),
       historyRange: historyRange(),
       syncInterval: syncInterval(),
       openingRefresh: db.read('openingRefresh', true),

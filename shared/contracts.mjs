@@ -568,41 +568,22 @@ function erratic(rows, interval) {
   return deviations.length >= 2 && (deviations[1] || deviations.filter(Boolean).length >= 2)
 }
 
-export function recognitionInfo(c) {
-  if (c.manual) return { level: 'Bestätigt', reason: 'Der Turnus wurde manuell festgelegt.' }
-  if (c.uncertain)
-    return {
-      level: 'Niedrig',
-      reason:
-        c.reviewReason ||
-        (c.possibleOwner
-          ? 'Mögliche Zahlung zwischen eigenen Konten.'
-          : 'Unregelmäßige Zahlungsabstände.'),
-    }
+// What speaks for or against a contract that nobody has confirmed yet.
+export function recognitionReason(c) {
+  if (c.possibleOwner) return 'Mögliche Zahlung zwischen eigenen Konten.'
+  if (c.reviewReason) return c.reviewReason
   if (c.skipped)
-    return {
-      level: 'Mittel',
-      reason:
-        'Eine Abbuchung fehlt. Die übrigen Termine liegen regelmäßig am gleichen oder einem ähnlichen Kalendertag.',
-    }
+    return 'Eine Abbuchung fehlt. Die übrigen Termine liegen regelmäßig am gleichen oder einem ähnlichen Kalendertag.'
   const recent = c.rows.slice(0, 6)
-  const sameDay =
-    recent.length >= 3 && recent.every((r) => r.date.slice(-2) === recent[0].date.slice(-2))
+  if (recent.length < 3) return 'Erst zwei Buchungen mit passendem Abstand.'
+  const sameDay = recent.every((r) => r.date.slice(-2) === recent[0].date.slice(-2))
   const regular = recent.slice(1).every((older, i) => offset(older, recent[i], c.interval) <= 6)
   const similar = recent.every((r) => closePrice(r, recent[0]))
-  const reason =
-    recent.length < 3
-      ? 'Erst zwei Buchungen mit passendem Abstand.'
-      : !regular
-        ? 'Die Zahlungstermine haben sich verschoben.'
-        : sameDay && similar
-          ? 'Regelmäßig am ' +
-            Number(recent[0].date.slice(-2)) +
-            '. des Monats mit ähnlichen Beträgen.'
-          : similar
-            ? 'Regelmäßige Abstände und ähnliche Beträge.'
-            : 'Regelmäßige Abstände bei wechselnden Beträgen.'
-  return { level: recent.length >= 3 && regular && similar ? 'Hoch' : 'Mittel', reason }
+  if (!regular) return 'Die Zahlungstermine haben sich verschoben.'
+  if (!similar) return 'Regelmäßige Abstände bei wechselnden Beträgen.'
+  return sameDay
+    ? 'Regelmäßig am ' + Number(recent[0].date.slice(-2)) + '. des Monats mit ähnlichen Beträgen.'
+    : 'Regelmäßige Abstände und ähnliche Beträge.'
 }
 
 // The partner as contracts name them without a title of the user.
@@ -641,7 +622,7 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
   if (!prev || casualPurchase(rows, s, cat)) return null
   const review = (reviewReason, interval) => {
     if (!plan.end && day(month(last.date, interval), 5) >= (retainFrom || today))
-      ownerReview?.push({ ...last, id, rows, interval, uncertain: true, reviewReason })
+      ownerReview?.push({ ...last, id, rows, interval, reviewReason })
   }
   const known = subscription(last, s)
   const pattern =
@@ -725,7 +706,7 @@ function nextPayment(s, id, rows, plan, rhythm, { today, cutoff, retainFrom, man
   }
   return { dom, shift, nominal, direction, next }
 }
-// The contract as the interface shows it: planned amount, explanation and uncertainty.
+// The contract as the interface shows it: its bookings, the planned amount and what is known.
 function describeContract(s, id, rows, plan, rhythm, timing, history) {
   const last = rows[0] || plan.source
   const prev = rows[1]
@@ -743,13 +724,6 @@ function describeContract(s, id, rows, plan, rhythm, timing, history) {
     name: plan.title || contractName(last, plan, s),
     cat,
     direction: timing.direction,
-    reason: plan.amount
-      ? 'Manueller Planbetrag'
-      : salary
-        ? planned !== last.amount
-          ? 'Typisches Gehalt aus bis zu zwölf Zahlungen · mögliche Sonderzahlung'
-          : 'Letztes Gehalt · Schätzung'
-        : 'Letzte Zahlung',
     skipped,
     recognition: [
       recognition,
@@ -758,9 +732,6 @@ function describeContract(s, id, rows, plan, rhythm, timing, history) {
     ]
       .filter(Boolean)
       .join(' · '),
-    uncertainty:
-      !plan.amount &&
-      (variable || rows.length < 3 || (salary && rows.some((r) => r.amount !== planned))),
     amount: planned,
     foreign: rows
       .slice(0, 2)
@@ -831,7 +802,6 @@ export function contracts(
         rows,
         interval: rhythm.interval,
         dom: timing.dom,
-        uncertain: true,
         possibleOwner: true,
       })
       continue
@@ -1013,7 +983,6 @@ export function irregular(s, today, active) {
       id,
       rows,
       interval,
-      uncertain: true,
       reviewReason: 'Die Abstände der Zahlungen schwanken. Bitte prüfe den vorgeschlagenen Turnus.',
     })
   }

@@ -277,8 +277,10 @@ export function decidePair(s, keep, other, merge, details) {
           throw Error('Bitte für beide Verträge einen Namen mit höchstens 200 Zeichen angeben.')
         return { ...s.plans[c.id], title, cat: details[i].cat || '' }
       })
+      // Naming both says as well that they are contracts.
       pair.forEach((c, i) => {
         s.plans[c.id] = plans[i]
+        s.cycles[c.id] = c.interval
       })
     }
     s.separateContracts ??= []
@@ -315,15 +317,13 @@ export function missingDebits(s, today) {
   }
   return [...missing.values()]
 }
+// Whether the balance as the bank reports it already contains the reservations.
+export const containsPending = (a) => ['ITAV', 'CLAV', 'XPCD'].includes(a.balanceType)
 export function forecast(s, today, n, mode = 'real', startOfPeriod = paymentStart(s, today)) {
   // Keep historical contract charges out of estimated daily spending even after cancellation.
   const series = paymentContracts(s, today, startOfPeriod)
   const schedule = new Map()
-  const included = new Set(
-    (s.accounts || [])
-      .filter((a) => ['ITAV', 'CLAV', 'XPCD'].includes(a.balanceType))
-      .map((a) => a.id),
-  )
+  const included = new Set((s.accounts || []).filter(containsPending).map((a) => a.id))
   for (const event of scheduledPayments(s, today, day(today, n), series)) {
     // Available/expected balances may already include holds.
     if (event.pending && included.has(event.account)) continue
@@ -493,7 +493,7 @@ export function statementGroups(s, active, posted, expected, excluded, contractO
     'Verträge',
     'Sparen & Anlegen',
     'Sonstige Ausgaben',
-    'Nicht berücksichtigt',
+    'Nicht mitgezählt',
   ].map((name) => ({ name, booked: [], pending: [], expected: [] }))
   const isSaving = (cat) => (parentOf(s, cat) || cat) === special.savings
   for (const r of posted) {

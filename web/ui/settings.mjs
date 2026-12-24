@@ -1,11 +1,10 @@
 import {
-  correctionLimit,
-  installClassifier,
+  minCategories,
+  minMerchants,
   needsReview,
-  trainClassifier,
   trainingStats,
 } from '../../shared/classifier.mjs'
-import { categoryInfo, modelThreshold, syncIntervals } from '../../shared/engine.mjs'
+import { categoryInfo, syncIntervals } from '../../shared/engine.mjs'
 import {
   $,
   backLink,
@@ -19,102 +18,78 @@ import {
   modal,
   notice,
 } from './dom.mjs'
+import { plural } from './figures.mjs'
 import { setTheme } from './preferences.mjs'
-import { render } from './render.mjs'
-import { choiceLine, group, pageLine, switchLine } from './setting-lines.mjs'
-import { app, contractIdOf, storage } from './state.mjs'
+import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
+import { app, contractIdOf } from './state.mjs'
 import { appGuide, codeField, showLogin } from './sign-in.mjs'
-import { api, inTurn, loadBank, save } from './sync.mjs'
+import { api, inTurn, save } from './sync.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 
 const openReviews = () =>
   app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length
-export function modelSettings(message = '') {
+// How far the learning has come. It runs on its own, at the latest once a day.
+function learningProgress() {
+  const { ready, merchants } = app.data.mlStats || {}
+  if (ready) return factLine({ title: 'Gelernt von' }, answered(merchants + ' Händlern'))
+  const examples = trainingStats(app.data)
+  if (examples.merchants >= minMerchants && examples.categories >= minCategories)
+    return factLine({ title: 'Genug Beispiele', hint: 'Piepen lernt spätestens morgen daraus' })
+  return factLine(
+    {
+      title: 'Braucht noch Beispiele',
+      hint: 'Bestätige Buchungen von sechs Händlern aus zwei Kategorien',
+    },
+    answered(Math.min(examples.merchants, minMerchants) + ' von ' + minMerchants),
+  )
+}
+const answered = (text) => '<b class="prefValue">' + text + '</b>'
+export function modelSettings() {
   const enabled = app.data.mlEnabled !== false
-  const live = trainingStats(app.data),
-    stats = app.data.mlStats || {},
-    evaluation = stats.validation
-  const count = openReviews()
+  const open = openReviews()
   const classified = app.data.rows.filter(
     (r) => categoryInfo(r, app.data, contractIdOf(r)).model,
   ).length
-  const metric = (label, value) =>
-    '<div class="flex periodLine"><span>' + label + '</span><b>' + esc(value) + '</b></div>'
-  const ready = live.categories >= 2 && live.merchants >= 6
-  const status = !enabled
-    ? 'Deaktiviert'
-    : app.trainingStatus === 'running'
-      ? 'Training läuft …'
-      : app.trainingStatus === 'failed'
-        ? 'Training fehlgeschlagen'
-        : stats.ready
-          ? 'Aktiv'
-          : ready
-            ? 'Bereit zum Trainieren'
-            : 'Lernphase'
-  const check = evaluation
-    ? Math.round((100 * evaluation.hits) / evaluation.total) + ' %'
-    : 'Noch keine Messung'
-  const explanation = evaluation
-    ? evaluation.hits +
-      ' von ' +
-      evaluation.total +
-      ' Buchungen bei ' +
-      evaluation.merchants +
-      ' zurückgehaltenen Händlern richtig erkannt. Die Testhändler waren beim Training für diese Messung ausgeschlossen.'
-    : 'Die Messung braucht Händler, die beim Testtraining nicht vorkommen.'
-  const training = stats.trainedAt
-    ? new Date(stats.trainedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
-    : 'Noch nie'
   modal(
     'Automatische Zuordnung',
     backToSettings() +
-      '<label class="check"><input type="checkbox" id="enableModel" ' +
-      (enabled ? 'checked' : '') +
-      '>Lokales Modell verwenden</label>' +
-      '<div class="modelStats">' +
-      metric('Status', status) +
+      '<div class="prefs">' +
+      group(
+        'Kategorien lernen',
+        switchLine(
+          'enableModel',
+          {
+            symbol: 'spark',
+            title: 'Aus deinen Korrekturen lernen',
+            hint: 'Piepen ordnet dann auch neue Händler selbst ein',
+          },
+          enabled,
+        ),
+        enabled && open
+          ? pageLine(
+              'reviewModel',
+              {
+                symbol: 'check',
+                title: 'Kategorien prüfen',
+                hint: 'Jede Antwort hilft beim Lernen',
+              },
+              open,
+              'prefBadge',
+            )
+          : '',
+      ) +
       (enabled
-        ? metric('Vom Modell zugeordnet', classified) +
-          metric('Trefferquote bei neuen Händlern', check)
+        ? group(
+            'Stand',
+            learningProgress(),
+            factLine(
+              { title: 'Selbst eingeordnet' },
+              answered(plural(classified, 'Buchung', 'Buchungen')),
+            ),
+          )
         : '') +
-      '</div>' +
-      (enabled
-        ? (!ready
-            ? '<p>Für den Start brauchst du mindestens sechs verschiedene Händler und zwei Kategorien. Öffne eine Buchung und bestätige oder ändere ihre Kategorie.</p>'
-            : '') +
-          '<p id="trainingMessage" aria-live="polite">' +
-          esc(message) +
-          '</p>' +
-          (count
-            ? btn(
-                'reviewModel',
-                count + (count === 1 ? ' Buchung prüfen' : ' Buchungen prüfen'),
-                'primary',
-              )
-            : '<small>Keine offenen Buchungen zur Prüfung.</small>') +
-          (!app.managed || !app.demo ? btn('trainModel', 'Jetzt trainieren') : '') +
-          '<details><summary>Trainingsdetails</summary>' +
-          metric('Verfügbare Beispiele', live.count) +
-          metric('Verschiedene Händler', live.merchants || 0) +
-          metric('Kategorien', live.categories || 0) +
-          metric('Trainingsbuchungen', stats.ready ? stats.count : 0) +
-          metric('Letztes Training', training) +
-          metric('Neue Korrekturen', stats.pending || 0) +
-          '<p>' +
-          explanation +
-          '</p></details>' +
-          '<details><summary>Wie lernt Piepen?</summary><p>Bestätigte Kategorien und deine Händlerregeln liefern die Beispiele. Eigene Vorhersagen lernt das Modell erst nach Bestätigung. Ab einem Modellwert von ' +
-          Math.round(modelThreshold * 100) +
-          ' % übernimmt Piepen den Vorschlag. Der Wert ist keine garantierte Trefferquote.</p>' +
-          '<p>Das Training läuft nach Bankimporten, nach ' +
-          correctionLimit +
-          ' Korrekturen und täglich ' +
-          (app.managed ? 'auf deinem Server' : 'bei geöffneter App') +
-          '. Piepen nutzt bis zu 4.000 Beispiele, höchstens acht pro Händler. Keine Daten gehen an externe KI-Dienste.</p></details>'
-        : '<p>Deine Regeln und manuellen Kategorien bleiben erhalten.</p>'),
+      '</div>',
   )
-  if ($('#trainingMessage') && !message) $('#trainingMessage').hidden = true
   $('#enableModel').onchange = ({ target: { checked } }) =>
     inTurn(() => {
       app.data.mlEnabled = checked
@@ -122,38 +97,11 @@ export function modelSettings(message = '') {
         delete app.data.mlStats
         for (const r of app.data.rows) delete r.ml
       }
-      return save(checked ? 'Modell aktiviert' : 'Modell deaktiviert', () => modelSettings())
+      return save(checked ? 'Lernen eingeschaltet' : 'Lernen ausgeschaltet', () => {
+        modelSettings()
+        $('#enableModel').focus()
+      })
     })
-}
-
-export async function trainNow() {
-  const button = $('[data-act=trainModel]'),
-    hint = $('#trainingMessage')
-  button.disabled = true
-  hint.hidden = false
-  hint.textContent = 'Training läuft …'
-  try {
-    if (app.managed && !app.demo) {
-      const response = await loadBank('train', { version: app.version })
-      if (!response) throw Error('Bitte warte, bis das Speichern beendet ist.')
-    } else {
-      await new Promise((resolve) => setTimeout(resolve, 30))
-      if (!button.isConnected || !dialog.open) return
-      installClassifier(app.data, trainClassifier(app.data))
-      if (!app.demo) localStorage.setItem(storage, JSON.stringify(app.data))
-      render()
-    }
-    if (button.isConnected && dialog.open)
-      modelSettings(
-        app.data.mlStats?.ready
-          ? 'Training abgeschlossen.'
-          : 'Noch nicht genug bestätigte Beispiele.',
-      )
-  } catch (error) {
-    hint.textContent = error.message
-  } finally {
-    button.disabled = false
-  }
 }
 
 // Where the settings were left for one of their pages.
@@ -297,14 +245,13 @@ export function ownerSettings() {
   modal(
     'Kontoinhaber',
     backToSettings() +
-      '<p>An den Namen der Kontoinhaber erkennt Piepen Umbuchungen zwischen deinen Konten. Namen aus bisherigen Umbuchungen kennt es schon. Ergänze hier weitere Schreibweisen aus deinen Kontoauszügen, jeweils mit Vor- und Nachnamen. Trenne mehrere mit Komma.</p>' +
+      '<p>Daran erkennt Piepen Umbuchungen zwischen deinen Konten. Trenne mehrere Namen mit Komma.</p>' +
       field(
         'Namen der Kontoinhaber',
         'names',
         (app.data.ownerNames || []).join(', '),
         'maxlength="500"',
-      ) +
-      '<p>Passende automatische Verträge findest du unter Verträge → Prüfen. Bestätigte Verträge bleiben erhalten.</p>',
+      ),
     (f) => {
       app.data.ownerNames = [
         ...new Set(
@@ -428,7 +375,7 @@ export async function manageAccess() {
         )
         .join('') +
       '</div>' +
-      '<div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein. Ohne Zugriff hilft das Zurücksetzen auf dem Server: <code>node scripts/reset-access.mjs</code></p>' +
+      '<div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein.</p>' +
       btn('lockAll', 'Überall abmelden', 'danger') +
       '</div>',
   )

@@ -242,11 +242,14 @@ input {
   padding: 10px 12px;
   min-width: 0;
 }
+/* Firefox cuts the letters below the line when the text fills the field exactly, hence the higher
+   line. */
 select {
   appearance: none;
-  padding: 8px 34px 8px 13px;
+  padding: 7px 34px 7px 13px;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.5;
   width: 100%;
 }
 /* Some choices are transparent. Up to version 156 Chrome opens their list in white, which hides the
@@ -349,8 +352,8 @@ output {
 .logo {
   display: grid;
   place-items: center;
-  width: 39px;
-  height: 39px;
+  width: 36px;
+  height: 36px;
   background: var(--badge);
   color: var(--icon);
   border-radius: 12px;

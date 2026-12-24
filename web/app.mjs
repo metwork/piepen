@@ -1,5 +1,4 @@
 import { runAction } from './ui/actions.mjs'
-import { changeAccountPlacement } from './ui/accounts.mjs'
 import { $, closeOnBackdrop, dialog, notice } from './ui/dom.mjs'
 import { rememberFold } from './ui/figures.mjs'
 import { render } from './ui/render.mjs'
@@ -17,7 +16,6 @@ document.onclick = (e) => {
 closeOnBackdrop(dialog)
 
 document.onchange = ({ target: t }) => {
-  if (t.matches('.accountControls select')) return changeAccountPlacement(t)
   if (t.id === 'accountFilter' || t.id === 'filter') app.rowLimit = 50
   if (t.id === 'contractOrder') app.contractOrder = t.value
   else if (t.id === 'contractFilter') app.contractFilter = t.value

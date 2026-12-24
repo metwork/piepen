@@ -163,11 +163,6 @@ label.txRow,
   padding: 0 0 11px;
   line-height: 1.4;
 }
-:is(.txOthers, .txPair) .txToggle small {
-  display: block;
-  color: var(--dim);
-  font-size: 13px;
-}
 /* Leads to the other side of the transfer. */
 .txPair > button {
   width: 100%;
@@ -273,6 +268,11 @@ label.txRow,
   padding: 7px 0;
   font-size: 14px;
   cursor: pointer;
+}
+.txToggle small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
 }
 .txToggle input {
   appearance: none;
@@ -467,18 +467,7 @@ form:has(.txSummary) > .primary[hidden] {
   flex: none;
   margin-top: 1px;
 }
-.seriesDetails {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.seriesDetails small {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
+/* Two contracts side by side with their latest bookings. */
 .seriesCompare {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -486,16 +475,31 @@ form:has(.txSummary) > .primary[hidden] {
 }
 .seriesCompare > div {
   display: grid;
-  align-content: start;
+  grid-template-rows: auto auto 1fr auto;
   gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  padding: 14px;
+  border-radius: 15px;
+  background: var(--soft);
   overflow-wrap: anywhere;
 }
-.seriesCompare small {
-  display: block;
+.seriesCompare strong {
   margin: 0;
+  font-size: 15px;
+}
+.seriesCompare small {
+  font-size: 13px;
+}
+.seriesCompare ul {
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.75;
+  list-style: none;
+}
+.seriesCompare .link {
+  justify-self: start;
 }
 /* One row of equally tall controls with the same type. */
 .ledgerTools,
@@ -543,7 +547,7 @@ form:has(.txSummary) > .primary[hidden] {
 }
 .pairSide {
   justify-content: flex-start;
-  gap: 12px;
+  gap: var(--row-gap);
   min-width: 0;
   height: auto;
   margin-inline: -8px;
@@ -636,81 +640,43 @@ form:has(.txSummary) > .primary[hidden] {
     border: 1px solid var(--line);
   }
 }
+/* A contract to review and both answers, beside it or on narrow screens below it. */
 .reviewEntry {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid var(--line);
+}
+.reviewEntry + .reviewEntry {
+  border-top: 1px solid var(--border);
 }
 .reviewEntry .row {
-  border: 0;
+  width: auto;
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 10px;
 }
-/* The whole entry lights up, including the reject link beside the contract. */
-.reviewEntry {
-  margin-inline: -10px;
-  padding-inline: 10px;
-}
-.reviewEntry .row:hover {
-  background: transparent;
-}
-.reviewEntry:has(> .row:hover) {
-  background: var(--soft);
-}
-.reviewEntry .link {
-  justify-self: end;
-}
-.row small.confidence,
-.confidence {
-  display: block;
+.contract small {
   white-space: normal;
   overflow-wrap: anywhere;
-  line-height: 1.45;
+}
+.contract .unconfirmed {
+  width: fit-content;
   margin-top: 5px;
-  color: var(--dim);
-}
-@media (max-width: 620px) {
-  .reviewEntry {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-  .reviewEntry .link {
-    margin-bottom: 6px;
-  }
-}
-
-.reviewEntry .row,
-.row.contract:has(.confidence) {
-  height: auto;
-  min-height: 70px;
-  padding-block: 12px;
-}
-.reviewEntry .row > span:first-child {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.confidenceLevel {
-  display: inline-block;
-  color: var(--accent);
+  padding: 1px 8px;
+  border-radius: 1em;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--rise);
   font-size: 12px;
   font-weight: 650;
-  border-radius: 1em;
-  padding: 1px 8px;
-  background: color-mix(in srgb, currentColor 10%, transparent);
 }
-.confidenceLevel[data-level='Hoch'] {
-  color: var(--green);
-}
-.confidenceLevel[data-level='Mittel'] {
-  color: var(--rise);
-}
-.confidenceLevel[data-level='Niedrig'] {
-  color: var(--negative);
-}
-.confidenceLevel[data-level='Bestätigt'] {
-  color: var(--mark-low);
+@media (max-width: 920px) {
+  .reviewEntry {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 14px;
+  }
+  .reviewEntry .pairActions {
+    margin-top: 0;
+  }
 }
 
 /* A window whose name can be changed. The name turns into a field in the same place. */
@@ -767,14 +733,16 @@ form:has(.txSummary) > .primary[hidden] {
   font-size: 14px;
   line-height: 1.45;
 }
-.contractAsk .pairActions {
+/* Two answers in a window. */
+dialog .pairActions {
   margin: 0;
 }
-.contractAsk .pairActions button {
+dialog .pairActions button {
   flex: 1;
   height: 44px;
+  padding: 0 10px;
 }
-.contractAsk .pairActions button:first-child {
+dialog .pairActions button:first-child {
   border: 1px solid var(--line);
   color: var(--text);
 }

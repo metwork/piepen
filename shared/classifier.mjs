@@ -4,6 +4,9 @@ import { findShop } from './merchants.mjs'
 import { merchant, categoryInfo, learnedCategory } from './engine.mjs'
 
 export const correctionLimit = 5
+// Learning needs this much variety among the confirmed bookings.
+export const minMerchants = 6
+export const minCategories = 2
 // The general categories and transfers teach the model nothing.
 const excludedLabels = new Set([
   special.transfer,
@@ -87,12 +90,6 @@ function examples(s) {
     })
 }
 
-// Group before splitting so no test merchant or its other transactions enter the fit.
-export function merchantSplit(samples) {
-  const groups = [...new Set(samples.map((x) => x.group))].sort()
-  const held = new Set(groups.filter((_, i) => i % 5 === 4))
-  return [samples.filter((x) => !held.has(x.group)), samples.filter((x) => held.has(x.group))]
-}
 function fit(samples) {
   const labels = [...new Set(samples.map((x) => x.label))]
   if (labels.length < 2) return null
@@ -176,7 +173,7 @@ export function trainClassifier(s) {
     stats: { ...stats, trainedAt: new Date().toISOString(), ready: false, pending: 0 },
     predictions: [],
   }
-  if (stats.merchants < 6 || stats.categories < 2) return result
+  if (stats.merchants < minMerchants || stats.categories < minCategories) return result
   const samples = examples(s)
   // Repeated monthly payments must not dominate the training set.
   let taken = 0
@@ -194,16 +191,6 @@ export function trainClassifier(s) {
       return true
     })
   result.stats.count = training.length
-  const [train, test] = merchantSplit(training)
-  const validation = fit(train)
-  if (validation && test.length) {
-    const hits = test.filter((x) => validation(x)?.cat === x.label).length
-    result.stats.validation = {
-      hits,
-      total: test.length,
-      merchants: new Set(test.map((x) => x.group)).size,
-    }
-  }
   const predict = fit(training)
   if (!predict) return result
   result.stats.ready = true

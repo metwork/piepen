@@ -1,19 +1,21 @@
 # Using Piepen
 
-| Tab          | What you can do                                                                                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview     | Check available income and how current the bank data is, see which accounts have new transactions, open the monthly statement and view transactions per account or group. |
-| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.                                                   |
-| Contracts    | Review recurring income and expenses by frequency or check the next 90 days in the calendar.                                                                              |
-| Analysis     | See what came in, what you spent and what is left, month by month. Each evaluation opens on a page of its own.                                                            |
+| Tab          | What you can do                                                                                                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview     | Check available income and how current the bank data is, see which accounts have new transactions, open the monthly statement, view transactions per account or group and see the next debits. |
+| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.                                                                        |
+| Contracts    | See recurring income and expenses by frequency, confirm what Piepen has found and check the next 90 days in the calendar.                                                                      |
+| Analysis     | See what came in, what you spent and what is left, month by month. Each evaluation opens on a page of its own.                                                                                 |
 
 The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, transactions left to review, categories, merchants, automatic categorization, the names of the account holders, bank notices without an amount, accounts, the bank sync, sign-in and devices, and notifications. Whatever you choose directly in the list is saved at once. Open data and backup to download a backup or export transactions to CSV with an account column.
 
 ## Accounts
 
-Open **Konten** and select an account to see its reported balance, last successful import and reservation details. Booked balances (ITBD, CLBD) reflect posted transactions. Available balances (ITAV, CLAV) may include overdraft facilities. Expected balances (XPCD) are provisional bank figures. The balance forecast assumes available and expected balances already include holds.
+Open **Konten** and select an account to see its balance and when the bank reported it. Select the name to type another one. An empty name brings back the one of the bank. The type decides whether the account counts as an everyday or a savings account.
 
-Select **Anordnen** to move an account between groups or change its position. **Fertig** hides these controls. Expand a bank under **Bankverbindungen** to review consent and connection details.
+**Vorgemerkt** adds up the reservations and says whether the balance already contains them. Booked balances (ITBD, CLBD) reflect posted transactions. Available balances (ITAV, CLAV) may include overdraft facilities. Expected balances (XPCD) are provisional bank figures. The balance forecast assumes available and expected balances already include holds.
+
+**Sortieren** changes the order within each group. Expand a bank under **Bankverbindungen** to review consent and connection details.
 
 ## New transactions
 
@@ -85,15 +87,13 @@ Merchants and common payment services such as PayPal, Klarna or SumUp use icons 
 
 ## Local category learning
 
-Open **Einstellungen → Automatische Zuordnung** to enable or disable the model, check training status, start a run or review unresolved transactions. As long as there are any, **Einstellungen → Noch zu prüfen** leads straight to them. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections and unconfirmed predictions are excluded. Existing merchant rules also supply labels.
+Open **Einstellungen → Automatische Zuordnung** to turn learning on or off and to review unresolved transactions. As long as there are any, **Einstellungen → Noch zu prüfen** leads straight to them. **Stand** says how many examples are still missing or how many merchants Piepen has learned from, and how many transactions it has sorted by itself. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections and unconfirmed predictions are excluded. Existing merchant rules also supply labels.
 
 A transaction that nothing fits keeps the general category for income or miscellaneous spending. It counts as unresolved until you confirm that with **Stimmt** or choose another category. The switch below extends this to the counterparty's other transactions in the same direction that nothing fits, including future ones. Whatever Piepen recognizes still takes precedence.
 
-The server trains in a Node.js worker after bank imports (including historical data), after five new corrections and when the previous run is at least 24 hours old (checked on startup and hourly). Removing examples can trigger an earlier refresh. The standalone version trains locally while open. No external ML service, GPU or separate container is required. Each run rebuilds the model from up to 4,000 recent examples, capped at eight per merchant. Scores and statistics are saved alongside the transactions. Model weights are discarded after scoring.
+You never have to start the learning yourself. The server trains in a Node.js worker after bank imports (including historical data), after five new corrections and when the previous run is at least 24 hours old (checked on startup and hourly). Removing examples can trigger an earlier refresh. The standalone version trains locally while open. No external ML service, GPU or separate container is required. Each run rebuilds the model from up to 4,000 recent examples, capped at eight per merchant. Scores are saved alongside the transactions. Model weights are discarded after scoring.
 
 Multinomial logistic regression uses binary TF-IDF features from merchant names and payment notes (words and character sequences), amount ranges, direction and recurrence. Explicit assignments, learned merchant rules and exact text matches take precedence. With sufficient text overlap and matching direction, a score of at least 85% applies the prediction ahead of approximate spelling matches. Scores from 50% up to that threshold can be reviewed as suggestions.
-
-The displayed accuracy measures a separate test fit that excludes every fifth merchant in sorted order. It counts correct top predictions across held-out transactions, including abstentions as misses, before fitting on all selected examples. Small test sets can fluctuate substantially. A prediction score is not a measured success rate.
 
 ## Evaluations
 
@@ -127,13 +127,18 @@ Add other spellings of the account holders' full names under **Einstellungen →
 
 The available amount uses the selected period. It excludes estimated everyday spending, internal transfers and opening balances. The next salary belongs to the next pay cycle. Expand any nonempty subtotal to inspect booked transactions or individual scheduled payments.
 
-Unpaid dates remain overdue within the current period. The calendar retains each due date. The first future balance in the forecast includes payments already due. Select an occurrence to exclude just that date or restore it in the calendar or the excluded payments list. This does not cancel the contract or hide an actual booking. For a manually scheduled contract the posting must match the account, counterparty and direction, from four days before the due date until the next early payment window.
+Unpaid dates remain overdue within the current period. The calendar retains each due date. The first future balance in the forecast includes payments already due. To leave out a single date, open the payment on the overview, in the calendar or in the forecast and turn off **Diesen Termin einplanen**. The calendar and **Nicht mitgezählt** in the monthly statement still list it, and the same switch brings it back. This does not cancel the contract or hide an actual booking. For a manually scheduled contract the posting must match the account, counterparty and direction, from four days before the due date until the next early payment window.
 
 The estimate covers all accounts and can be negative. An individual checking account may have less money available. **Analysen → Monatsbilanz** separates income, contractual spending, savings, other debits and excluded items. You can add private notes, toggle transfers and view twelve months of payments with a counterparty from a transaction. The forecast review shows the average absolute amount error for matched payments.
 
 ## Recurring payments
 
-Piepen groups transactions by normalized counterparty, account and direction. It looks for intervals of 1, 2, 3, 6 or 12 months with four days of tolerance. Amount changes over 15% require three regular dates or manual confirmation. Other payments to or from the same counterparty stay out of a series with a steady amount. Two similar purchases in everyday spending categories generally need a subscription indicator. Review, confirm, edit or reject detected series. Irregular suggestions enter the forecast only after confirmation.
+Piepen groups transactions by normalized counterparty, account and direction. It looks for intervals of 1, 2, 3, 6 or 12 months with four days of tolerance. Amount changes over 15% require three regular dates or manual confirmation. Other payments to or from the same counterparty stay out of a series with a steady amount. Two similar purchases in everyday spending categories generally need a subscription indicator. Irregular suggestions enter the forecast only after confirmation.
+
+**Verträge → Prüfen** collects everything Piepen is not sure about. Below each detected contract stands the reason for it, and you answer right there with **Bestätigen** or **Kein Vertrag**. In the list of contracts, **Nicht bestätigt** marks those that still wait for an answer. The page also asks about three special cases:
+
+- **Mögliche Doppelverträge** and **Parallele Abos** show two series with the same provider and amount, on different accounts or on two days of the month. Decide whether they are one contract or two. One contract keeps the bookings of both and plans only one of the debits. Two contracts get names of their own.
+- **Abbuchung ausgeblieben?** names a debit that is at least seven days late. The contract may be over, the payment may come later, or its amount, day or interval may have changed.
 
 You can also add a contract before the first payment. Choose the account, counterparty, direction, amount, first date and interval. For a salary, choose income and the salary category. Use the bank's counterparty name for matching and a separate display name if needed. Several plans can share an account, counterparty and direction. Their dates and amounts help distinguish them. Add or remove single bookings in the contract when the match is ambiguous. A booking up to four days early can satisfy a scheduled manual payment. Planning creates no transactions and leaves the current balance unchanged.
 

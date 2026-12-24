@@ -1,6 +1,7 @@
 // The forecast page: expected balance, daily course, payments and how well it fits.
 import {
   accuracy,
+  containsPending,
   coverage,
   day,
   forecast,
@@ -26,7 +27,7 @@ export function forecastPage() {
     ? first.date
       ? 'Unter null ab ' + date(first.date)
       : 'Heute unter null'
-    : 'Durchgehend gedeckt'
+    : 'Bleibt im Plus'
   const salary = points.find((p) => p.events.some((e) => e.salary))
   const scenarios = Object.entries({ fixed: 'Fixkosten', real: 'Realistisch', safe: 'Vorsichtig' })
     .map(
@@ -41,10 +42,13 @@ export function forecastPage() {
     )
     .join('')
   const range = Math.round(spread * 100)
+  const about = {
+    fixed: 'Nur Verträge und bekannte Termine, ohne tägliche Ausgaben',
+    real: 'Mit täglichen Ausgaben wie in den letzten ' + days + ' Tagen',
+    safe: 'Mit ' + range + ' % höheren täglichen Ausgaben',
+  }
   const everyday = 0 - points.reduce((v, p) => v + p.variable, 0)
-  const included = data.accounts.some(
-    (a) => a.pending?.length && ['ITAV', 'CLAV', 'XPCD'].includes(a.balanceType),
-  )
+  const included = data.accounts.some((a) => a.pending?.length && containsPending(a))
   const explanation =
     '<p>Die Prognose beginnt mit deinem Kontostand von ' +
     fmt(data.balance) +
@@ -94,7 +98,9 @@ export function forecastPage() {
     pick('horizon', { 30: '30 Tage', 60: '60 Tage', 90: '90 Tage' }, app.horizon) +
     '</div><div class="segments">' +
     scenarios +
-    '</div><div class="muted">Erwartet am ' +
+    '</div><p class="hint modeHint">' +
+    about[app.mode] +
+    '</p><div class="muted">Erwartet am ' +
     date(points.at(-1).date) +
     '</div><div class="amount">' +
     fmt(points.at(-1).balance) +

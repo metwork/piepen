@@ -221,6 +221,24 @@ export function offerSaving(used) {
   button.hidden = false
   used?.closest('.txRow, .txToggle, .contractPayment')?.scrollIntoView({ block: 'nearest' })
 }
+// For lists whose entries are answered by buttons of their own. The next entry takes the place of the
+// one that is done, so a double click must not answer that one as well. The focus goes on to it.
+let readyAt = 0
+export async function answer(act, work) {
+  if (performance.now() < readyAt) return
+  readyAt = Infinity
+  const kind = act.slice(0, act.indexOf('-') + 1)
+  const buttons = () => [...document.querySelectorAll('main [data-act^="' + kind + '"]')]
+  const place = buttons().findIndex((button) => button.dataset.act === act)
+  try {
+    await work()
+  } finally {
+    readyAt = performance.now() + 500
+  }
+  const left = buttons()
+  const next = left[place] || left.at(-1)
+  next?.focus({ preventScroll: true })
+}
 export const options = (list) => Object.fromEntries(list.map((a) => [a.id, a.name]))
 // The link at the top of a window that leads back to the one it was opened from.
 export const backLink = (act, title) => btn(act, icon('back') + title, 'link settingsBack')

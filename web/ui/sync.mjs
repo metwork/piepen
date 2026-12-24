@@ -155,7 +155,6 @@ export async function loadBank(path = 'state', args = {}, quiet = false) {
       app.bankReady !== result.bank ||
       app.version !== result.version ||
       JSON.stringify(app.links) !== JSON.stringify(result.links)
-    app.trainingStatus = result.training || 'idle'
     app.historyRange = result.historyRange || '1y'
     app.syncInterval = result.syncInterval || '8h'
     app.openingRefresh = result.openingRefresh !== false
