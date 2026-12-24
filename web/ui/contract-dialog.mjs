@@ -5,12 +5,14 @@ import {
   cents,
   day,
   dropContract,
+  openAccounts,
   paymentContracts,
   paymentKey,
   setContract,
   unnamed,
   withGroupCache,
 } from '../../shared/engine.mjs'
+import { accountChoices } from './account-order.mjs'
 import { bookingBadge, shopTitle } from './categories.mjs'
 import { automaticText, categoryField, setAutomatic } from './category-picker.mjs'
 import { bookingBox, bookingEditor, partnerOf, planOf } from './contract-bookings.mjs'
@@ -29,7 +31,6 @@ import {
   notice,
   offerRenaming,
   offerSaving,
-  options,
   pick,
   quick,
 } from './dom.mjs'
@@ -85,8 +86,9 @@ function removeContract(c, form) {
 // A contract entered by hand, for example before its first payment. Its window is the one of every
 // contract, only still empty.
 export function newContract() {
-  if (!app.data.accounts.length) return notice('Bitte zuerst unter Konten eine Bank verbinden.')
-  const source = { name: '', account: app.data.accounts[0].id, amount: -1 }
+  const [first] = openAccounts(app.data)
+  if (!first) return notice('Bitte zuerst unter Konten eine Bank verbinden.')
+  const source = { name: '', account: first.id, amount: -1 }
   const plan = { source, start: day(app.today, 1) }
   planForm({ ...source, manual: true, interval: 1, rows: [], plan })
   // On touch devices the keyboard would cover the window.
@@ -235,8 +237,16 @@ function detectedParties(c) {
     (known ? '' : line(partnerLabel(c.amount > 0), '<b>' + esc(name) + '</b>'))
   )
 }
+// A closed account is only offered to the contract that has it already.
 const accountLine = (value) =>
-  choice('Konto', pick('account', options(app.data.accounts), value.account))
+  choice(
+    'Konto',
+    pick(
+      'account',
+      accountChoices(app.data.accounts.filter((a) => !a.closed || a.id === value.account)),
+      value.account,
+    ),
+  )
 const partnerLine = (value, extra, hint) =>
   choice(
     partnerLabel(value.direction === 'in'),

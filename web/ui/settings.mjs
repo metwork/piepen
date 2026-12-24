@@ -4,7 +4,7 @@ import {
   needsReview,
   trainingStats,
 } from '../../shared/classifier.mjs'
-import { categoryInfo, syncIntervals } from '../../shared/engine.mjs'
+import { categoryInfo, openAccounts, syncIntervals } from '../../shared/engine.mjs'
 import {
   $,
   backLink,
@@ -198,7 +198,7 @@ export function settings() {
         pageLine(
           'goto-accounts',
           { symbol: 'accounts', title: 'Konten' },
-          app.data.accounts.length,
+          openAccounts(app.data).length,
         ),
         pageLine(
           'bankSettings',

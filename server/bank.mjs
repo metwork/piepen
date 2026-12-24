@@ -423,7 +423,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
     banks = [...banks.filter((b) => b.country !== country), ...aspsps]
     return aspsps
   }
-  const enabled = (a) => !store.isExcluded?.(a.id)
+  const enabled = (a) => !store.isExcluded?.(a.id) && !store.isClosed?.(a.id)
   // An account can be removed, disconnected or reconnected while its bank answers.
   const current = (link, a) => data.links.includes(link) && link.accounts.includes(a) && enabled(a)
   // Legacy links only retained the last error. Retry their active accounts once.

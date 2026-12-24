@@ -1,5 +1,5 @@
 // The start page: available income, accounts, latest bookings and upcoming payments.
-import { available, freeShare, pendingRows, sum } from '../../shared/engine.mjs'
+import { available, freeShare, openAccounts, pendingRows, sum } from '../../shared/engine.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { bankAlert, dataState, missingBalance } from './bank-status.mjs'
 import { contractPayments } from './contracts.mjs'
@@ -36,10 +36,11 @@ function reservations() {
 
 export function overview() {
   const fresh = newCounts()
-  const kinds = new Set(app.data.accounts.map(kindKey))
+  const accounts = openAccounts(app.data)
+  const kinds = new Set(accounts.map(kindKey))
   const groups = Object.entries(byKind)
     .map(([id, title]) => {
-      const list = app.data.accounts.filter((a) => kindKey(a) === id)
+      const list = accounts.filter((a) => kindKey(a) === id)
       if (!list.length) return ''
       const line = (key, name, balance, symbol, item) =>
         btn(

@@ -46,10 +46,11 @@ const offer = (r, i) =>
   fmt(r.amount) +
   '</b></button></div>'
 
-// A booking knows everything about its contract but the interval.
-function fillIn({ partner, account, direction, planned, start }, r) {
+// A booking knows everything about its contract but the interval. A closed account pays nothing any
+// more, so then the chosen one stays.
+function fillIn({ partner, account: paying, direction, planned, start }, r) {
   partner.value = partnerFor(r)
-  account.value = r.account
+  if (!account(r.account).closed) paying.value = r.account
   direction.value = r.amount > 0 ? 'in' : 'out'
   planned.value = money(Math.abs(r.amount))
   start.value = r.date

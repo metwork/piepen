@@ -6,7 +6,7 @@ import {
   accountName,
   bankOverview,
   bankState,
-  isExcluded,
+  isFetched,
   isHeld,
   showProgress,
   syncLabel,
@@ -120,6 +120,12 @@ function bankDiagnostics(accounts, time) {
   )
 }
 
+// The bank no longer knows the account, so it may be closed.
+const isUnknown = (failure) =>
+  !!failure &&
+  (failure.code
+    ? ['ACCOUNT_DOES_NOT_EXIST', 'ASPSP_ACCOUNT_NOT_ACCESSIBLE'].includes(failure.code)
+    : failure.status === 404)
 function bankDetails(link, renewable) {
   const time = (ms) =>
     new Date(ms).toLocaleString('de-DE', {
@@ -130,7 +136,7 @@ function bankDetails(link, renewable) {
       minute: '2-digit',
     }) + ' Uhr'
   const stages = { balance: 'Saldo', transactions: 'Buchungen', consent: 'Freigabe' }
-  const accounts = link.accounts.filter((a) => !isExcluded(a))
+  const accounts = link.accounts.filter(isFetched)
   const status = (a) => {
     const imported = account(a.id)
     return (
@@ -152,7 +158,11 @@ function bankDetails(link, renewable) {
             : '') +
           '</small>'
         : '') +
-      (!imported ? btn('excludeBank-' + esc(a.id), 'Vom Abruf ausschließen', 'link') : '') +
+      (!imported
+        ? btn('excludeBank-' + esc(a.id), 'Vom Abruf ausschließen', 'link')
+        : isUnknown(a.failure)
+          ? btn('closeAccount-' + esc(a.id), 'Als geschlossen markieren', 'link')
+          : '') +
       '</div>'
     )
   }
@@ -286,7 +296,7 @@ function accessGroup() {
 }
 
 export function bankSettings() {
-  const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !isExcluded(a))
+  const linked = app.links.flatMap((link) => link.accounts || []).filter(isFetched)
   const back = Object.entries(historyRanges).map(([id, name]) => [id, name + ' zurück'])
   const firstFetch = choiceLine(
     'historyRange',

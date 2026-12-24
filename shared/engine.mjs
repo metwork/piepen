@@ -32,6 +32,7 @@ export {
 export { key, dayGroups, merchant, cycleKey, unnamed } from './rows.mjs'
 export {
   prepare,
+  openAccounts,
   applyBank,
   bookingKey,
   rowKey,

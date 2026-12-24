@@ -1,5 +1,5 @@
 import { leaveAccount, prepare } from '../../shared/engine.mjs'
-import { accountForm, sortAccounts } from './accounts.mjs'
+import { accountForm, closeAccount, sortAccounts } from './accounts.mjs'
 import { bankAccess, copyText } from './bank-access.mjs'
 import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { pickCategory } from './category-picker.mjs'
@@ -296,6 +296,7 @@ const actionsWithArgument = {
     if (app.data.excludedBankIds?.includes(id))
       notice('Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.')
   },
+  closeAccount,
   excluded: excludedDialog,
   edit: (index) => edit(+index),
 }

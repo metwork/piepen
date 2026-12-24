@@ -108,9 +108,12 @@ export function otherSide(s, r) {
     iban: r.iban || (r.peer && s.rows.find((x) => x.iban && x.peer === r.peer)?.iban) || '',
   }
 }
+// An account that was closed at the bank keeps its bookings, but its last balance is no money
+// any more.
+export const openAccounts = (s) => (s.accounts || []).filter((a) => !a.closed)
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
-  s.balance = s.accounts.reduce((v, a) => v + a.balance, 0)
+  s.balance = openAccounts(s).reduce((v, a) => v + a.balance, 0)
   Object.setPrototypeOf(s.tags, null)
   for (const a of s.accounts)
     a.kind = ['Tagesgeld', 'Sparkonto'].includes(a.kind) ? 'Sparkonto' : 'Girokonto'
@@ -232,7 +235,7 @@ export function applyBank(s, accounts) {
 }
 export function projected(s, id = '') {
   if (!id) return s
-  const account = s.accounts.find((a) => a.id === id)
+  const account = openAccounts(s).find((a) => a.id === id)
   if (!account) return s
   return {
     ...s,

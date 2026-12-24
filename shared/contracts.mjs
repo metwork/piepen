@@ -12,7 +12,7 @@ import {
 } from './dates.mjs'
 import { cycleKey, merchant } from './rows.mjs'
 import { category, everyday, frequentShops, parentOf, variableSpending } from './categories.mjs'
-import { ownerEvidence } from './ledger.mjs'
+import { openAccounts, ownerEvidence } from './ledger.mjs'
 import { serviceOf } from './payment-services.mjs'
 import {
   intervals,
@@ -498,9 +498,16 @@ export function leaveAccount(s, account, today) {
     }
   }
 }
+// The accounts a forecast was made for. With others it cannot be compared.
+export const accountIds = (s) =>
+  JSON.stringify(
+    openAccounts(s)
+      .map((a) => a.id)
+      .sort(),
+  )
 export function archiveFor(s, today) {
   if (!s.archive?.length) return []
-  const ids = JSON.stringify((s.accounts || []).map((a) => a.id).sort())
+  const ids = accountIds(s)
   return (s.archive || []).filter(
     (a) => a.ids === ids && a.date < today && a.date >= day(today, -90),
   )
@@ -552,7 +559,7 @@ function salaryDeposits(s, today) {
   }
   // A reservation is in no contract yet, so its partner has to do.
   const employer = (r) => employers.some(({ name }) => partnerName(r, s) === name)
-  const reserved = (s.accounts || [])
+  const reserved = openAccounts(s)
     .flatMap((a) => a.pending || [])
     .filter((r) => isSalary(r) || (employer(r) && !extra(r)))
   return { salaries, salaryRows, byId, deposits: s.rows.filter(isSalary), reserved }

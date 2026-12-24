@@ -29,8 +29,8 @@ import {
 } from '../../shared/engine.mjs'
 import { payee } from '../../shared/payment-services.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
-import { byKind, kindKey } from './account-order.mjs'
-export { byKind, kindKey }
+import { accountChoices, byKind, kindKey } from './account-order.mjs'
+export { accountChoices, byKind, kindKey }
 import { categoryField, setAutomatic } from './category-picker.mjs'
 import { bookingBadge, labelText, paint, shopLine, shopTitle } from './categories.mjs'
 import { periods } from './contracts.mjs'

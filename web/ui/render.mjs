@@ -6,7 +6,7 @@ import { syncAction } from './banks.mjs'
 import { categoryField } from './category-picker.mjs'
 import { bindChart } from './chart.mjs'
 import { contractPanel } from './contracts.mjs'
-import { $, btn, date, esc, icon, options, pick, quick } from './dom.mjs'
+import { $, btn, date, esc, icon, pick, quick } from './dom.mjs'
 import { forecastPage } from './forecast.mjs'
 import { overview } from './home.mjs'
 import {
@@ -19,7 +19,7 @@ import {
   yearPage,
 } from './insights.mjs'
 import { app, localDay, setContracts } from './state.mjs'
-import { byKind, clearFilters, filtered } from './transactions.mjs'
+import { accountChoices, byKind, clearFilters, filtered } from './transactions.mjs'
 import { transferPanel } from './transfers.mjs'
 import { countCircle, leaveList, newCounts } from './unseen.mjs'
 
@@ -166,7 +166,7 @@ function renderPage(motion) {
       '">' +
       pick(
         'accountFilter',
-        { '': 'Alle Konten', ...byKind, ...options(app.data.accounts) },
+        { '': 'Alle Konten', ...byKind, ...accountChoices(app.data.accounts) },
         app.accountFilter,
       ) +
       categoryField('filter', app.filter, 'Alle Kategorien', { transfer: true, filter: true }) +

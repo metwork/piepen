@@ -5607,13 +5607,18 @@ test(
     })
 
     await bookingTest('the calendar sorts payments by month and can leave one out', async () => {
+      // At the end of a month a weekend could move the payment into the next one.
+      const due = `
+        const soon = day(app.today, 5)
+        const first = +soon.slice(8) > 24 ? month(soon, 1, 4) : soon`
       await page(
         withBookings +
+          due +
           `
           Object.assign(app.data, { rows: [], plans: {}, cycles: {}, excludedPayments: [] })
           for (const name of ['Testdienst', 'Testarchiv', 'Musikschule Muster'])
             for (const n of [-3, -2, -1])
-              booking({ name, amount: -750, date: month(day(app.today, 5), n) })
+              booking({ name, amount: -750, date: month(first, n) })
           for (const a of app.data.accounts) a.pending = []
           app.data.accounts.find((a) => a.id === 'main').pending = [
             ['Testladen', -1250],
@@ -5627,8 +5632,9 @@ test(
       )
       const months = await page(
         withBookings +
-          `return [0, 1, 2].map((n) =>
-            date(month(day(app.today, 5), n), { month: 'long', year: 'numeric' }))`,
+          due +
+          `
+          return [0, 1, 2].map((n) => date(month(first, n), { month: 'long', year: 'numeric' }))`,
       )
       const calendar = () =>
         page(`
@@ -5641,11 +5647,11 @@ test(
         shown.map(([title]) => title),
         months,
       )
-      const due = /^(Mo|Di|Mi|Do|Fr|Sa|So)\., \d+\. \S+$/
+      const weekday = /^(Mo|Di|Mi|Do|Fr|Sa|So)\., \d+\. \S+$/
       // Only what the contracts bring stands here. Reservations belong to the bookings.
       for (const [, ...dates] of shown) {
         assert.equal(dates.length, 3)
-        for (const text of dates) assert.match(text, due)
+        for (const text of dates) assert.match(text, weekday)
       }
 
       const payment = 'main .paymentItem [data-act^="payment-"]'
@@ -5662,7 +5668,7 @@ test(
       await until(message, /^Termin ausgelassen/)
       const [[, left, ...others]] = await calendar()
       assert.match(left, /^Ausgeschlossen · (Mo|Di|Mi|Do|Fr|Sa|So)\., /)
-      assert.ok(others.every((text) => due.test(text)))
+      assert.ok(others.every((text) => weekday.test(text)))
 
       // The overview names the reservations in one line and the next five debits below it.
       await open('overview')
@@ -5824,6 +5830,174 @@ test(
       await click(saving)
       await until(message, /^Reihenfolge gespeichert/)
       assert.deepEqual(await order(), [before[1], before[0], ...before.slice(2)])
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('a closed account leaves the sums and keeps its bookings', async () => {
+      // In the demo no bank is asked, so the switch does not speak of it.
+      await open('accounts')
+      await click('[data-act=account-card]')
+      assert.equal(
+        await text('dialog .txToggle'),
+        'Konto ist geschlossen\nZählt nicht mehr zum Gesamtsaldo. Seine Buchungen bleiben.',
+      )
+      await page(
+        withBanks +
+          `
+          const { day, prepare, setContract } = await import('/shared/engine.mjs')
+          document.querySelector('dialog').close()
+          app.data.accounts = []
+          app.data.rows = []
+          bank('Nordbank')
+          bank('Musterbank', { failedCount: 1, nextSync: Date.now() + hour })
+          bank('Kartenbank')
+          const message = 'HTTP 404 · Die Bank findet dieses Konto nicht.'
+          const failure = { stage: 'balance', status: 404, code: 'ACCOUNT_DOES_NOT_EXIST', message }
+          Object.assign(app.links[1].accounts[0], { failed: true, failure })
+          const book = (account, days) =>
+            app.data.rows.push({ account, date: day(app.today, -days), name: 'Testladen', note: '', amount: -1000 })
+          book('bank0', 5); book('bank1', 40); book('bank1', 75)
+          setContract(prepare(app.data), undefined, {
+            name: 'Vermieter Muster', account: 'bank1', amount: -60000, start: day(app.today, 9), interval: 1,
+          })
+          connect()
+          // What the server says about the connection follows from the saved state.
+          const links = JSON.stringify(app.links)
+          window.server.answers.save = ({ state }) => {
+            const { server } = window
+            Object.assign(server, { state, links: JSON.parse(links) })
+            if (state.accounts.find((a) => a.id === 'bank1').closed) {
+              server.links[1].failedCount = 0
+              server.links[1].accounts = [{ id: 'bank1', name: 'Musterbank', failed: false }]
+            }
+            return { version: ++server.version }
+          }`,
+      )
+      const blocks = async () =>
+        spaced(
+          await page(
+            "return [...document.querySelectorAll('.accountBlock')].map((b) => b.innerText.replace(/\\n+/g, ' | '))",
+          ),
+        )
+      const lastMonth = (days) =>
+        page(`
+          const { day } = await import('/shared/engine.mjs')
+          const { app } = await import('/ui/state.mjs')
+          return new Date(day(app.today, -${days})).toLocaleDateString('de-DE', {
+            month: 'long', year: 'numeric', timeZone: 'UTC',
+          })`)
+      const opened = [
+        'Tägliche Konten (3) | Konto Nordbank | 1,00 € | Konto Musterbank | 1,00 € | Konto Kartenbank | 1,00 €',
+      ]
+      const closed = [
+        'Tägliche Konten (2) | Konto Nordbank | 1,00 € | Konto Kartenbank | 1,00 €',
+        'Geschlossen (1) | Konto Musterbank | 2 Buchungen bis ' + (await lastMonth(40)),
+      ]
+      assert.deepEqual(await blocks(), opened)
+      assert.match(await text('.bankOverview'), /^2 von 3 Banken aktuell/)
+
+      // Where the bank does not know the account, it can be marked right away.
+      await click('[data-fold=bank-bank1] > summary')
+      await click('.bankAccountStatus [data-act=closeAccount-bank1]')
+      await until(message, /^Konto als geschlossen markiert/)
+      await until('.bankOverview', /^Beide Banken aktuell/)
+      assert.deepEqual(await blocks(), closed)
+      assert.equal(spaced(await text('.balanceHeader strong')), '2,00 €')
+      assert.equal(await visible('.retryBank'), false)
+
+      // The switch in its window takes it back, and marks it as well.
+      const flip = async () => {
+        await click('[data-act=account-bank1]')
+        assert.equal(await visible(saving), false)
+        await click('dialog .txToggle input')
+        await click(saving)
+      }
+      await flip()
+      await until(message, /^Konto wieder geöffnet/)
+      await until('.bankOverview', /^2 von 3 Banken aktuell/)
+      assert.deepEqual(await blocks(), opened)
+      await flip()
+      await until(message, /^Konto als geschlossen markiert/)
+      assert.deepEqual(await blocks(), closed)
+      assert.equal(
+        await page("return window.server.state.accounts.find((a) => a.id === 'bank1').balance"),
+        100,
+      )
+      // Other changes in the window do not touch the mark.
+      await click('[data-act=account-bank1]')
+      await click('dialog [data-act=rename]')
+      await keys('Altes Konto')
+      await click(saving)
+      await until(message, /^Konto gespeichert/)
+      assert.match((await blocks())[1], /^Geschlossen \(1\) \| Altes Konto \| 2 Buchungen/)
+
+      // Sorting offers the open ones and leaves the closed one in its place.
+      await click('[data-act=sortAccounts]')
+      assert.equal(await page("return document.querySelectorAll('.orderRow').length"), 2)
+      await page(`
+        const [first] = document.querySelectorAll('#accountOrder select')
+        first.selectedIndex = 1
+        first.dispatchEvent(new Event('change', { bubbles: true }))`)
+      await click(saving)
+      await until(message, /^Reihenfolge gespeichert/)
+      assert.deepEqual(
+        await page('return window.server.state.accounts.map((a) => [a.id, !!a.closed])'),
+        [
+          ['bank2', false],
+          ['bank0', false],
+          ['bank1', true],
+        ],
+      )
+
+      // Its bookings are still there. Everything about money of today leaves it out.
+      const offered = (id) =>
+        page("return [...document.querySelector('#" + id + "').options].map((o) => o.text)")
+      await open('overview')
+      assert.doesNotMatch(await text('main'), /Altes Konto/)
+      await open('transactions')
+      assert.deepEqual((await offered('accountFilter')).slice(3), [
+        'Konto Kartenbank',
+        'Konto Nordbank',
+        'Altes Konto (geschlossen)',
+      ])
+      await page(`
+        const filter = document.querySelector('#accountFilter')
+        filter.value = 'bank1'
+        filter.dispatchEvent(new Event('change', { bubbles: true }))`)
+      await until('#results', /Testladen[^]*Testladen/)
+      await open('forecast')
+      assert.deepEqual(await offered('scope'), [
+        'Alle Konten',
+        'Konto Kartenbank',
+        'Konto Nordbank',
+      ])
+      // A contract that was planned for it keeps it. A new one cannot take it.
+      await open('contracts')
+      await click('[data-act=newPlan]')
+      assert.deepEqual(await offered('account'), ['Konto Kartenbank', 'Konto Nordbank'])
+      // Not even with a partner that was last paid from it.
+      await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { day } = await import('/shared/engine.mjs')
+        const old = { account: 'bank1', date: day(app.today, -41), name: 'Musikschule Muster', amount: -4500 }
+        app.data.rows.push({ ...old, note: '' })`)
+      await click('dialog [name=partner]')
+      await keys('musiksch')
+      await click('.knownPartners button')
+      assert.deepEqual(
+        await page(
+          "return ['partner', 'account'].map((n) => document.querySelector('dialog [name=' + n + ']').value)",
+        ),
+        ['Musikschule Muster', 'bank2'],
+      )
+      await click('dialog [data-act=close]')
+      await click('main [data-act^=plan-]')
+      assert.deepEqual(await offered('account'), [
+        'Konto Kartenbank',
+        'Konto Nordbank',
+        'Altes Konto (geschlossen)',
+      ])
+      assert.equal(await page("return document.querySelector('#account').value"), 'bank1')
       assert.deepEqual(errors, [])
     })
 

@@ -2615,6 +2615,16 @@ form:has(.knownPartners) .txRow input::placeholder {
   margin-top: 3px;
   font-size: 13px;
 }
+/* A switch in a box of its own, with what it leads to. */
+.txBox > .txToggle:has(small) {
+  gap: 16px;
+  padding: 11px 0 13px;
+  font-size: 15px;
+}
+.txBox > .txToggle small {
+  margin-top: 3px;
+  line-height: 1.4;
+}
 
 /* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
 /* The dark theme stays neutral. Green only marks links, main buttons and income. */
@@ -3565,6 +3575,9 @@ label .catPick > button {
 }
 .accountEntry .acct small {
   color: var(--accent);
+}
+.closed .acct small {
+  color: var(--dim);
 }
 .accountEntry .acct b {
   min-width: 0;
@@ -5981,9 +5994,10 @@ function otherSide(s, r) {
     iban: r.iban || r.peer && s.rows.find((x) => x.iban && x.peer === r.peer)?.iban || ""
   };
 }
+var openAccounts = (s) => (s.accounts || []).filter((a) => !a.closed);
 function prepare(s) {
   s.accounts ??= [{ id: "main", name: "Girokonto", kind: "Girokonto", balance: s.balance }];
-  s.balance = s.accounts.reduce((v, a) => v + a.balance, 0);
+  s.balance = openAccounts(s).reduce((v, a) => v + a.balance, 0);
   Object.setPrototypeOf(s.tags, null);
   for (const a of s.accounts)
     a.kind = ["Tagesgeld", "Sparkonto"].includes(a.kind) ? "Sparkonto" : "Girokonto";
@@ -6049,7 +6063,7 @@ var bookingKey = (r) => r.account + "/" + r.bankId;
 var rowKey = (r) => JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount, r.note]]);
 function projected(s, id = "") {
   if (!id) return s;
-  const account2 = s.accounts.find((a) => a.id === id);
+  const account2 = openAccounts(s).find((a) => a.id === id);
   if (!account2) return s;
   return {
     ...s,
@@ -6407,9 +6421,12 @@ function leaveAccount(s, account2, today) {
     }
   }
 }
+var accountIds = (s) => JSON.stringify(
+  openAccounts(s).map((a) => a.id).sort()
+);
 function archiveFor(s, today) {
   if (!s.archive?.length) return [];
-  const ids = JSON.stringify((s.accounts || []).map((a) => a.id).sort());
+  const ids = accountIds(s);
   return (s.archive || []).filter(
     (a) => a.ids === ids && a.date < today && a.date >= day(today, -90)
   );
@@ -6453,7 +6470,7 @@ function salaryDeposits(s, today) {
     return s.cycles[id] !== 0 && (byId.has(id) || cat === special.salary);
   };
   const employer = (r) => employers.some(({ name }) => partnerName(r, s) === name);
-  const reserved = (s.accounts || []).flatMap((a) => a.pending || []).filter((r) => isSalary(r) || employer(r) && !extra(r));
+  const reserved = openAccounts(s).flatMap((a) => a.pending || []).filter((r) => isSalary(r) || employer(r) && !extra(r));
   return { salaries, salaryRows, byId, deposits: s.rows.filter(isSalary), reserved };
 }
 function incomePeriod(s, today) {
@@ -6671,7 +6688,7 @@ function payments(s, today, end, series = paymentContracts(s, today)) {
   return events.sort((a, b) => a.date.localeCompare(b.date));
 }
 function pendingRows(s, today) {
-  return (s.accounts || []).flatMap((a) => a.pending || []).map((r) => today ? { ...r, ...cardDates(r, today) } : r).sort((a, b) => a.date.localeCompare(b.date));
+  return openAccounts(s).flatMap((a) => a.pending || []).map((r) => today ? { ...r, ...cardDates(r, today) } : r).sort((a, b) => a.date.localeCompare(b.date));
 }
 function onlyContract(s, e, name) {
   const own = new Set(e.rows);
@@ -6682,7 +6699,8 @@ function settles(s, r, e, change, late) {
   const planned = s.plans?.[e.id]?.source;
   const source = e.rows[0] || planned || e;
   const name = partnerName(r, s);
-  if (e.account !== r.account || r.amount * e.amount <= 0) return false;
+  const moved = s.accounts?.some((a) => a.closed && a.id === e.account);
+  if (e.account !== r.account && !moved || r.amount * e.amount <= 0) return false;
   if (!name || r.name === unnamed || name !== partnerName(source, s)) return false;
   if (planned) return late >= -4 && fitsSchedule(change, late);
   if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false;
@@ -6842,7 +6860,7 @@ function captureForecast(s, today) {
   const archive = archiveFor(s, today);
   const { points } = forecast(s, today, 90);
   const costs = Object.fromEntries(points[0].estimates.map((r) => [r.name, -r.amount]));
-  const ids = JSON.stringify(s.accounts.map((a) => a.id).sort());
+  const ids = accountIds(s);
   const due = contracts(s, today).filter((c) => c.nominal === points[0].date).map((c) => c.id);
   const balances = Object.fromEntries([1, 7, 30, 60, 90].map((n) => [n, points[n - 1].balance]));
   s.archive = [...archive, { date: today, ids, costs, due, balances }];
@@ -7348,8 +7366,9 @@ var reserveMonths = 3;
 var reserveStep = 5e4;
 function emergencyFund(base2) {
   const { s } = base2;
-  const chosen = s.accounts.filter((a) => s.reserve?.accounts?.includes(a.id));
-  const accounts = chosen.length ? chosen : s.accounts;
+  const open = openAccounts(s);
+  const chosen = open.filter((a) => s.reserve?.accounts?.includes(a.id));
+  const accounts = chosen.length ? chosen : open;
   const income = monthlyIncome(base2);
   const target = Math.ceil(income * reserveMonths / reserveStep) * reserveStep;
   const balance = accounts.reduce((n, a) => n + (a.balance || 0), 0);
@@ -7376,6 +7395,10 @@ var byKind = { "@daily": "Tägliche Konten", "@saving": "Sparkonten" };
 var kindKey = (a) => a.kind === "Sparkonto" ? "@saving" : "@daily";
 function accountGroups(accounts) {
   return Object.entries(byKind).map(([id, title]) => ({ title, list: accounts.filter((a) => kindKey(a) === id) })).filter((g) => g.list.length);
+}
+function accountChoices(accounts) {
+  const names = (closed, note) => accounts.filter((a) => !!a.closed === closed).map((a) => [a.id, a.name + note]);
+  return Object.fromEntries([...names(false, ""), ...names(true, " (geschlossen)")]);
 }
 
 // web/bank-list.mjs
@@ -10156,9 +10179,9 @@ function partnerFor(r) {
   return known ? name : partnerName(r, app.data);
 }
 var offer = (r, i) => '<div class="contractPayment"><button type="button" data-partner="' + i + '"><span>' + esc(shopTitle(r)) + "<small>Zuletzt " + nearDate(r.date) + " · " + esc(account(r.account).name) + "</small></span><b>" + fmt(r.amount) + "</b></button></div>";
-function fillIn({ partner, account: account2, direction, planned, start }, r) {
+function fillIn({ partner, account: paying, direction, planned, start }, r) {
   partner.value = partnerFor(r);
-  account2.value = r.account;
+  if (!account(r.account).closed) paying.value = r.account;
   direction.value = r.amount > 0 ? "in" : "out";
   planned.value = money(Math.abs(r.amount));
   start.value = r.date;
@@ -10217,8 +10240,9 @@ function removeContract(c, form) {
   };
 }
 function newContract() {
-  if (!app.data.accounts.length) return notice("Bitte zuerst unter Konten eine Bank verbinden.");
-  const source = { name: "", account: app.data.accounts[0].id, amount: -1 };
+  const [first] = openAccounts(app.data);
+  if (!first) return notice("Bitte zuerst unter Konten eine Bank verbinden.");
+  const source = { name: "", account: first.id, amount: -1 };
   const plan = { source, start: day(app.today, 1) };
   planForm({ ...source, manual: true, interval: 1, rows: [], plan });
   if (matchMedia("(pointer: fine)").matches) dialog.querySelector("[name=partner]").focus();
@@ -10312,7 +10336,14 @@ function detectedParties(c) {
   const known = name === unnamed || shown.includes(given) || given.includes(shown);
   return line("Konto", "<b>" + esc(account(c.account).name) + "</b>") + (known ? "" : line(partnerLabel(c.amount > 0), "<b>" + esc(name) + "</b>"));
 }
-var accountLine = (value) => choice("Konto", pick("account", options(app.data.accounts), value.account));
+var accountLine = (value) => choice(
+  "Konto",
+  pick(
+    "account",
+    accountChoices(app.data.accounts.filter((a) => !a.closed || a.id === value.account)),
+    value.account
+  )
+);
 var partnerLine = (value, extra, hint) => choice(
   partnerLabel(value.direction === "in"),
   typed("partner", value.partner, 'maxlength="120"' + extra),
@@ -10848,9 +10879,10 @@ function reservations() {
 }
 function overview() {
   const fresh = newCounts();
-  const kinds2 = new Set(app.data.accounts.map(kindKey));
+  const accounts = openAccounts(app.data);
+  const kinds2 = new Set(accounts.map(kindKey));
   const groups = Object.entries(byKind).map(([id, title]) => {
-    const list = app.data.accounts.filter((a) => kindKey(a) === id);
+    const list = accounts.filter((a) => kindKey(a) === id);
     if (!list.length) return "";
     const line3 = (key2, name, balance, symbol, item) => btn(
       "ledger-" + key2,
@@ -11064,16 +11096,17 @@ function reservePage() {
   ) + '</section><section><div class="flex"><h2>' + (fund.selected ? "Gewählte Konten" : "Alle Konten zählen mit") + "</h2>" + btn("reserve", "Ändern", "link") + "</div>" + fund.accounts.map(line3).join("") + (fund.selected ? "" : '<p class="hint">Auch das Geld für den laufenden Monat ist darin enthalten. Liegt dein Notgroschen auf einem eigenen Konto, wähle nur dieses aus.</p>') + "</section>";
 }
 function reserveForm() {
+  const open = openAccounts(app.data);
   const used = new Set(emergencyFund(base()).accounts.map((a) => a.id));
   modal(
     "Notgroschen",
-    "<p>Welche Konten gehören zum Notgroschen?</p>" + app.data.accounts.map(
+    "<p>Welche Konten gehören zum Notgroschen?</p>" + open.map(
       (a) => '<label class="check accountCheck"><input type="checkbox" name="account-' + esc(a.id) + '"' + (used.has(a.id) ? " checked" : "") + "><span>" + esc(a.name) + "</span><b>" + fmt(a.balance || 0) + "</b></label>"
     ).join(""),
     (values) => {
-      const accounts = app.data.accounts.map((a) => a.id).filter((id) => values["account-" + id]);
+      const accounts = open.map((a) => a.id).filter((id) => values["account-" + id]);
       if (!accounts.length) throw Error("Bitte wähle mindestens ein Konto.");
-      app.data.reserve = accounts.length < app.data.accounts.length ? { accounts } : {};
+      app.data.reserve = accounts.length < open.length ? { accounts } : {};
       return save("Notgroschen gespeichert");
     }
   );
@@ -11558,6 +11591,7 @@ function bankDiagnostics(accounts, time) {
     (e) => "<li><small>" + time(e.at) + " · Konto " + e.number + " · " + modes[e.mode] + (e.visit ? " mit IP-Adresse" : "") + (Number.isFinite(e.durationMs) ? " · " + duration(e.durationMs) : "") + "</small>" + stages[e.stage] + (e.page > 1 ? " (Seite " + e.page + ")" : "") + " · " + esc(e.message) + (e.code ? "<small>" + esc(e.code) + "</small>" : "") + "</li>"
   ).join("") + "</ol></details>";
 }
+var isUnknown = (failure) => !!failure && (failure.code ? ["ACCOUNT_DOES_NOT_EXIST", "ASPSP_ACCOUNT_NOT_ACCESSIBLE"].includes(failure.code) : failure.status === 404);
 function bankDetails(link, renewable) {
   const time = (ms) => new Date(ms).toLocaleString("de-DE", {
     day: "2-digit",
@@ -11567,10 +11601,10 @@ function bankDetails(link, renewable) {
     minute: "2-digit"
   }) + " Uhr";
   const stages = { balance: "Saldo", transactions: "Buchungen", consent: "Freigabe" };
-  const accounts = link.accounts.filter((a) => !isExcluded(a));
+  const accounts = link.accounts.filter(isFetched);
   const status = (a) => {
     const imported = account(a.id);
-    return '<div class="bankAccountStatus"><b>' + esc(accountName(a)) + "</b><small>" + dataStand(imported, time) + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + (a.retryStages?.length ? " · " + a.retryStages.map((stage) => stages[stage]).join(" und ") : "") + "</small>" : "") + (!imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : "") + "</div>";
+    return '<div class="bankAccountStatus"><b>' + esc(accountName(a)) + "</b><small>" + dataStand(imported, time) + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(a.failure.message) + "</p>" : a.failed ? "<p>Abruf ausstehend</p>" : "") + (a.retryDue ? "<small>Automatischer Neuversuch · " + time(a.retryDue) + (a.retryStages?.length ? " · " + a.retryStages.map((stage) => stages[stage]).join(" und ") : "") + "</small>" : "") + (!imported ? btn("excludeBank-" + esc(a.id), "Vom Abruf ausschließen", "link") : isUnknown(a.failure) ? btn("closeAccount-" + esc(a.id), "Als geschlossen markieren", "link") : "") + "</div>";
   };
   return accounts.map(status).join("") + "<small>" + (accounts.length && link.nextSync ? "Nächster Abruf · " + time(link.nextSync) + "<br>" : "") + "Freigabe bis " + date(link.until.slice(0, 10), { dateStyle: "medium" }) + (link.skipped ? " · " + plural(link.skipped, "Konto", "Konten") + " übersprungen" : "") + '</small><div class="bankActions">' + (renewable ? btn("renew-" + link.id, "Freigabe erneuern", "link") : "") + btn("disconnect-" + link.id, "Verbindung trennen", "danger") + "</div>" + bankDiagnostics(accounts, time);
 }
@@ -11639,7 +11673,7 @@ function accessGroup() {
   );
 }
 function bankSettings() {
-  const linked = app.links.flatMap((link) => link.accounts || []).filter((a) => !isExcluded(a));
+  const linked = app.links.flatMap((link) => link.accounts || []).filter(isFetched);
   const back = Object.entries(historyRanges).map(([id, name]) => [id, name + " zurück"]);
   const firstFetch = choiceLine(
     "historyRange",
@@ -11810,7 +11844,7 @@ function forecastPage() {
     ["prevWeek", "Vorherige Woche", !start],
     ["nextWeek", "Nächste Woche", start + 7 >= app.horizon]
   );
-  return '<section><div class="pickPair">' + pick("scope", { "": "Alle Konten", ...options(app.data.accounts) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><p class="hint modeHint">' + about[app.mode] + '</p><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.events.find((e) => e.salary).date) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div>" + fold2("forecast", "Wie wird gerechnet?", explanation) + '</section><section class="folds">' + fold2("days", "Tag für Tag", controls + calendar, "Erwarteter Kontostand am Ende jedes Tages") + fold2(
+  return '<section><div class="pickPair">' + pick("scope", { "": "Alle Konten", ...options(openAccounts(app.data)) }, app.scope) + pick("horizon", { 30: "30 Tage", 60: "60 Tage", 90: "90 Tage" }, app.horizon) + '</div><div class="segments">' + scenarios + '</div><p class="hint modeHint">' + about[app.mode] + '</p><div class="muted">Erwartet am ' + date(points.at(-1).date) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' + (salary ? "<span>Gehalt am " + date(salary.events.find((e) => e.salary).date) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>Tiefster Stand " + fmt(low.balance) + " · " + (low.date ? date(low.date) : "heute") + "</p></div>" + fold2("forecast", "Wie wird gerechnet?", explanation) + '</section><section class="folds">' + fold2("days", "Tag für Tag", controls + calendar, "Erwarteter Kontostand am Ende jedes Tages") + fold2(
     "payments",
     "Erwartete Zahlungen",
     paymentRows(events) || "<p>Keine Termine.</p>",
@@ -11994,7 +12028,7 @@ function renderPage(motion) {
     const open = app.filtersOpen ?? active > 0;
     body = (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search ledgerTools"><input type="search" id="query" aria-label="Buchungen nach Name, Verwendungszweck, Betrag oder Datum suchen" placeholder="Name, Betrag, Datum …" value="' + esc(app.query) + '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' + open + '">' + icon("sort") + "Filter" + (active ? " (" + active + ")" : "") + '</button><div id="filters" class="filters' + (open ? " open" : "") + '">' + pick(
       "accountFilter",
-      { "": "Alle Konten", ...byKind, ...options(app.data.accounts) },
+      { "": "Alle Konten", ...byKind, ...accountChoices(app.data.accounts) },
       app.accountFilter
     ) + categoryField("filter", app.filter, "Alle Kategorien", { transfer: true, filter: true }) + '</div></div><div id="results">' + filtered() + "</div></section>";
   } else if (["contracts", "calendar", "review"].includes(app.page)) {
@@ -12731,6 +12765,7 @@ function enumerate(names) {
   return parts.length > 1 ? parts.slice(0, -1).join(", ") + " und " + parts.at(-1) : parts.join("");
 }
 var isExcluded = (a) => !!app.data.excludedBankIds?.includes(a.id);
+var isFetched = (a) => !isExcluded(a) && !account(a.id)?.closed;
 var accountName = (a) => account(a.id)?.name || app.data.accountNames?.[a.id] || a.name;
 var isHeld = (link) => !!link.pausedUntil && !(link.background && app.attended);
 function completeAt({ id }) {
@@ -12740,7 +12775,7 @@ function completeAt({ id }) {
 }
 var oldAfter = () => Math.max(aDay, 1.5 * parseInt(app.syncInterval) * anHour);
 function bankState(link) {
-  const accounts = link.accounts.filter((a) => !isExcluded(a));
+  const accounts = link.accounts.filter(isFetched);
   const stamp = Math.min(...accounts.map(completeAt));
   const ended = link.expired || link.consent === "ended";
   const renew = ended || link.consent === "ending";
@@ -12824,7 +12859,7 @@ function bankAlert() {
   return '<div class="bankAlert">' + icon(issues.every((s) => s.kind === "ending") ? "clock" : "alert") + "<div><b>" + (single ? esc(single.link.name) : issues.length + " " + commonIssue(issues)) + "</b><span>" + (single ? issueText(single) : esc(enumerate(issues.map((s) => s.link.name)))) + "</span></div>" + (single?.renew ? btn("renew-" + single.link.id, "Erneuern") : btn("showBanks", "Ansehen")) + "</div>";
 }
 function missingBalance() {
-  const names = app.data.accounts.filter((a) => a.balanceAt === null).map((a) => a.name);
+  const names = openAccounts(app.data).filter((a) => a.balanceAt === null).map((a) => a.name);
   if (!names.length) return "";
   return '<div class="bankAlert">' + icon("alert") + "<div><b>Kontostand fehlt</b><span>" + esc(enumerate(names)) + " · Summen und Prognosen sind unvollständig.</span></div></div>";
 }
@@ -12913,6 +12948,14 @@ function reservations2(a) {
     known && "Im Kontostand " + known + (total > 0 ? " enthalten" : " abgezogen")
   );
 }
+async function saveClosed(a, closed) {
+  if (closed) a.closed = true;
+  else delete a.closed;
+  await save(closed ? "Konto als geschlossen markiert" : "Konto wieder geöffnet");
+  await loadBank();
+}
+var closeAccount = (id) => saveClosed(account(id), true);
+var closing = (a) => '<div class="txBox"><label class="check txToggle"><span>Konto ist geschlossen<small>' + (a.bank ? "Wird nicht mehr abgerufen und zählt" : "Zählt") + ' nicht mehr zum Gesamtsaldo. Seine Buchungen bleiben.</small></span><input type="checkbox" name="closed"' + (a.closed ? " checked" : "") + "></label></div>";
 function accountForm(a) {
   if (!a) return;
   const link = app.links.find((l) => l.accounts.some((x) => x.id === a.id));
@@ -12935,14 +12978,14 @@ function accountForm(a) {
       "Buchungen",
       bookings,
       a.shortDays && "Beim ersten Abruf nur " + a.shortDays + " Tage. Ältere lädst du in den Einstellungen unter „Bankabruf“ nach."
-    ) : "") + "</div>" + boxAction(
+    ) : "") + "</div>" + closing(a) + boxAction(
       btn("remove-" + a.id, "Konto entfernen", "link danger"),
       "Seine Buchungen verschwinden aus Piepen, auch aus den Analysen."
     ),
     (f) => {
       a.name = f.title.trim() || automatic;
       a.kind = f.kind;
-      return save("Konto gespeichert");
+      return !!f.closed === !!a.closed ? save("Konto gespeichert") : saveClosed(a, !!f.closed);
     }
   );
   form.querySelector(":scope > .primary").hidden = true;
@@ -12950,7 +12993,7 @@ function accountForm(a) {
   offerRenaming(form);
 }
 function sortAccounts() {
-  const groups = accountGroups(app.data.accounts);
+  const groups = accountGroups(openAccounts(app.data));
   const content = groups.map(({ title, list }) => {
     const positions = list.map((_, i) => "<option>" + (i + 1) + "</option>").join("");
     return "<h3>" + title + '</h3><div class="orderGroup">' + list.map(
@@ -12961,7 +13004,8 @@ function sortAccounts() {
     "Konten sortieren",
     '<p>Am Griff ziehen oder links die Position auswählen.</p><div id="accountOrder">' + content + "</div>",
     () => {
-      app.data.accounts = groups.flatMap((g) => g.list);
+      const closed = app.data.accounts.filter((a) => a.closed);
+      app.data.accounts = [...groups.flatMap((g) => g.list), ...closed];
       save("Reihenfolge gespeichert");
     }
   );
@@ -13043,20 +13087,36 @@ function sortAccounts() {
   });
 }
 var withoutBank2 = () => app.demo ? "Demo" : "Ohne Bankabruf";
-function accountLine2(a) {
+function closedHint(a) {
+  const dates = app.data.rows.filter((r) => r.account === a.id).map((r) => r.date);
+  if (!dates.length) return "Keine Buchungen";
+  const last = dates.reduce((x, y) => x > y ? x : y);
+  return plural(dates.length, "Buchung", "Buchungen") + " bis " + date(last, { month: "long", year: "numeric" });
+}
+function accountHint(a) {
   const pending = a.pending?.length;
-  const hint = pending ? plural(pending, "vorgemerkter Umsatz", "vorgemerkte Umsätze") : a.bank ? "" : withoutBank2();
+  if (a.closed) return closedHint(a);
+  if (pending) return plural(pending, "vorgemerkter Umsatz", "vorgemerkte Umsätze");
+  return a.bank ? "" : withoutBank2();
+}
+function accountLine2(a) {
+  const hint = accountHint(a);
   return '<div class="accountEntry">' + btn(
     "account-" + a.id,
-    (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + (a.partial ? "<small>Teilweise synchronisiert · " + partLabel(a) + "</small>" : "") + (hint ? "<small>" + hint + "</small>" : "") + "</span><b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b>" + icon("right"),
+    (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + (a.partial && !a.closed ? "<small>Teilweise synchronisiert · " + partLabel(a) + "</small>" : "") + (hint ? "<small>" + hint + "</small>" : "") + "</span>" + (a.closed ? "" : "<b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b>") + icon("right"),
     "row acct"
   ) + "</div>";
 }
 function accountsPage() {
-  const groups = accountGroups(app.data.accounts);
-  const overview2 = '<section class="accountList"><div class="balanceHeader"><div><h2>Gesamtsaldo</h2><strong>' + fmt(app.data.balance) + "</strong></div>" + (groups.some(({ list }) => list.length > 1) ? btn("sortAccounts", icon("sort") + "Sortieren", "link") : "") + "</div>" + (groups.map(
-    ({ title, list }) => '<div class="accountBlock"><div class="flex"><h3>' + title + " (" + list.length + ")</h3>" + (groups.length > 1 ? "<b>" + fmt(list.reduce((sum2, a) => sum2 + a.balance, 0)) + "</b>" : "") + "</div>" + list.map(accountLine2).join("") + "</div>"
-  ).join("") || "<p>Noch keine Konten. Verbinde eine Bank, um deine Umsätze abzurufen.</p>") + "</section>";
+  const groups = accountGroups(openAccounts(app.data));
+  const closed = app.data.accounts.filter((a) => a.closed);
+  const block = ({ title, list }, total2 = "", look = "") => '<div class="accountBlock ' + look + '"><div class="flex"><h3>' + title + " (" + list.length + ")</h3>" + total2 + "</div>" + list.map(accountLine2).join("") + "</div>";
+  const total = ({ list }) => "<b>" + fmt(list.reduce((v, a) => v + a.balance, 0)) + "</b>";
+  const blocks = [
+    ...groups.map((g) => block(g, groups.length > 1 ? total(g) : "")),
+    ...closed.length ? [block({ title: "Geschlossen", list: closed }, "", "closed")] : []
+  ];
+  const overview2 = '<section class="accountList"><div class="balanceHeader"><div><h2>Gesamtsaldo</h2><strong>' + fmt(app.data.balance) + "</strong></div>" + (groups.some(({ list }) => list.length > 1) ? btn("sortAccounts", icon("sort") + "Sortieren", "link") : "") + "</div>" + (blocks.join("") || "<p>Noch keine Konten. Verbinde eine Bank, um deine Umsätze abzurufen.</p>") + "</section>";
   return '<div class="accountLayout">' + overview2 + bankSection() + "</div>";
 }
 
@@ -13228,7 +13288,7 @@ function settings() {
       pageLine(
         "goto-accounts",
         { symbol: "accounts", title: "Konten" },
-        app.data.accounts.length
+        openAccounts(app.data).length
       ),
       pageLine(
         "bankSettings",
@@ -13693,6 +13753,7 @@ var actionsWithArgument = {
     if (app.data.excludedBankIds?.includes(id))
       notice("Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.");
   },
+  closeAccount,
   excluded: excludedDialog,
   edit: (index2) => edit(+index2)
 };

@@ -139,6 +139,9 @@
 .accountEntry .acct small {
   color: var(--accent);
 }
+.closed .acct small {
+  color: var(--dim);
+}
 .accountEntry .acct b {
   min-width: 0;
   white-space: nowrap;

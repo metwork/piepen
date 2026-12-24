@@ -5,6 +5,7 @@ import {
   coverage,
   day,
   forecast,
+  openAccounts,
   paymentStart,
   projected,
   review,
@@ -94,7 +95,7 @@ export function forecastPage() {
   )
   return (
     '<section><div class="pickPair">' +
-    pick('scope', { '': 'Alle Konten', ...options(app.data.accounts) }, app.scope) +
+    pick('scope', { '': 'Alle Konten', ...options(openAccounts(app.data)) }, app.scope) +
     pick('horizon', { 30: '30 Tage', 60: '60 Tage', 90: '90 Tage' }, app.horizon) +
     '</div><div class="segments">' +
     scenarios +

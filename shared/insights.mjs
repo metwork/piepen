@@ -6,6 +6,7 @@ import { payeeName } from './contract-groups.mjs'
 import { bookingContracts, contracts, pastPeriod, salaryStarts } from './contracts.mjs'
 import { day, distance, month, sum } from './dates.mjs'
 import { available, pendingRows, statementGroups } from './forecast.mjs'
+import { openAccounts } from './ledger.mjs'
 import { serviceOf } from './payment-services.mjs'
 import { bookedUntil, budgetDate } from './purchases.mjs'
 
@@ -504,8 +505,9 @@ export const reserveMonths = 3
 const reserveStep = 50000
 export function emergencyFund(base) {
   const { s } = base
-  const chosen = s.accounts.filter((a) => s.reserve?.accounts?.includes(a.id))
-  const accounts = chosen.length ? chosen : s.accounts
+  const open = openAccounts(s)
+  const chosen = open.filter((a) => s.reserve?.accounts?.includes(a.id))
+  const accounts = chosen.length ? chosen : open
   const income = monthlyIncome(base)
   const target = Math.ceil((income * reserveMonths) / reserveStep) * reserveStep
   const balance = accounts.reduce((n, a) => n + (a.balance || 0), 0)

@@ -15,6 +15,8 @@ Open **Konten** and select an account to see its balance and when the bank repor
 
 **Vorgemerkt** adds up the reservations and says whether the balance already contains them. Booked balances (ITBD, CLBD) reflect posted transactions. Available balances (ITAV, CLAV) may include overdraft facilities. Expected balances (XPCD) are provisional bank figures. The balance forecast assumes available and expected balances already include holds.
 
+Turn on **Konto ist geschlossen** once an account no longer exists at its bank. Piepen then stops fetching it and leaves its last balance out of the total, the forecast and the emergency fund. Its transactions stay, also in the evaluations. Closed accounts stand at the end of the list under **Geschlossen**. If a bank reports that it does not know an account any more, the same mark is offered next to that message under **Bankverbindungen**. Contracts go on as soon as the next payment comes from another account. One that you entered by hand keeps the closed account until you choose another one. Turn the switch off to bring the account back.
+
 **Sortieren** changes the order within each group. Expand a bank under **Bankverbindungen** to review consent and connection details.
 
 ## New transactions

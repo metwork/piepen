@@ -6,3 +6,9 @@ export function accountGroups(accounts) {
     .map(([id, title]) => ({ title, list: accounts.filter((a) => kindKey(a) === id) }))
     .filter((g) => g.list.length)
 }
+// All accounts for a choice. Closed ones stand at the end and say so.
+export function accountChoices(accounts) {
+  const names = (closed, note) =>
+    accounts.filter((a) => !!a.closed === closed).map((a) => [a.id, a.name + note])
+  return Object.fromEntries([...names(false, ''), ...names(true, ' (geschlossen)')])
+}

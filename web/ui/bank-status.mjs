@@ -1,5 +1,6 @@
 // How current the bank data is: the state of each connection, the line and the hint on the
 // start page and the progress of a running sync.
+import { openAccounts } from '../../shared/engine.mjs'
 import { $, btn, esc, icon } from './dom.mjs'
 import { plural } from './figures.mjs'
 import { account, app } from './state.mjs'
@@ -44,6 +45,8 @@ function enumerate(names) {
 }
 
 export const isExcluded = (a) => !!app.data.excludedBankIds?.includes(a.id)
+// Neither excluded nor closed.
+export const isFetched = (a) => !isExcluded(a) && !account(a.id)?.closed
 // An account can have a name of its own before it is part of the finances and afterwards.
 export const accountName = (a) => account(a.id)?.name || app.data.accountNames?.[a.id] || a.name
 // A pause because of too many fetches in the background does not hold back a person.
@@ -62,7 +65,7 @@ const oldAfter = () => Math.max(aDay, 1.5 * parseInt(app.syncInterval) * anHour)
 
 // What a connection needs, if anything. States with a tone want attention.
 export function bankState(link) {
-  const accounts = link.accounts.filter((a) => !isExcluded(a))
+  const accounts = link.accounts.filter(isFetched)
   const stamp = Math.min(...accounts.map(completeAt))
   const ended = link.expired || link.consent === 'ended'
   const renew = ended || link.consent === 'ending'
@@ -182,7 +185,9 @@ export function bankAlert() {
 }
 // Sums and forecasts leave out an account without a balance.
 export function missingBalance() {
-  const names = app.data.accounts.filter((a) => a.balanceAt === null).map((a) => a.name)
+  const names = openAccounts(app.data)
+    .filter((a) => a.balanceAt === null)
+    .map((a) => a.name)
   if (!names.length) return ''
   return (
     '<div class="bankAlert">' +

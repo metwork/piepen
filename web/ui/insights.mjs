@@ -7,6 +7,7 @@ import {
   emergencyFund,
   fixedCosts,
   insightBase,
+  openAccounts,
   reserveMonths,
   savingsHistory,
   unusual,
@@ -375,11 +376,12 @@ export function reservePage() {
   )
 }
 export function reserveForm() {
+  const open = openAccounts(app.data)
   const used = new Set(emergencyFund(base()).accounts.map((a) => a.id))
   modal(
     'Notgroschen',
     '<p>Welche Konten gehören zum Notgroschen?</p>' +
-      app.data.accounts
+      open
         .map(
           (a) =>
             '<label class="check accountCheck"><input type="checkbox" name="account-' +
@@ -394,10 +396,10 @@ export function reserveForm() {
         )
         .join(''),
     (values) => {
-      const accounts = app.data.accounts.map((a) => a.id).filter((id) => values['account-' + id])
+      const accounts = open.map((a) => a.id).filter((id) => values['account-' + id])
       if (!accounts.length) throw Error('Bitte wähle mindestens ein Konto.')
       // Without a selection accounts added later count as well.
-      app.data.reserve = accounts.length < app.data.accounts.length ? { accounts } : {}
+      app.data.reserve = accounts.length < open.length ? { accounts } : {}
       return save('Notgroschen gespeichert')
     },
   )

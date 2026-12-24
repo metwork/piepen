@@ -1,4 +1,4 @@
-import { containsPending, sum } from '../../shared/engine.mjs'
+import { containsPending, openAccounts, sum } from '../../shared/engine.mjs'
 import { accountGroups } from './account-order.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { clock } from './bank-status.mjs'
@@ -7,6 +7,7 @@ import {
   $,
   boxAction,
   btn,
+  date,
   esc,
   fmt,
   icon,
@@ -17,8 +18,8 @@ import {
   pick,
 } from './dom.mjs'
 import { plural } from './figures.mjs'
-import { app } from './state.mjs'
-import { save } from './sync.mjs'
+import { account, app } from './state.mjs'
+import { loadBank, save } from './sync.mjs'
 import { signedAmount } from './transactions.mjs'
 
 function partLabel(a) {
@@ -47,6 +48,22 @@ function reservations(a) {
     known && 'Im Kontostand ' + known + (total > 0 ? ' enthalten' : ' abgezogen'),
   )
 }
+// Closed accounts are neither fetched nor added up. Everything else about them stays.
+async function saveClosed(a, closed) {
+  if (closed) a.closed = true
+  else delete a.closed
+  await save(closed ? 'Konto als geschlossen markiert' : 'Konto wieder geöffnet')
+  // The state of the bank connection depends on it.
+  await loadBank()
+}
+export const closeAccount = (id) => saveClosed(account(id), true)
+const closing = (a) =>
+  '<div class="txBox"><label class="check txToggle"><span>Konto ist geschlossen<small>' +
+  (a.bank ? 'Wird nicht mehr abgerufen und zählt' : 'Zählt') +
+  ' nicht mehr zum Gesamtsaldo. Seine Buchungen bleiben.</small></span>' +
+  '<input type="checkbox" name="closed"' +
+  (a.closed ? ' checked' : '') +
+  '></label></div>'
 export function accountForm(a) {
   if (!a) return
   const link = app.links.find((l) => l.accounts.some((x) => x.id === a.id))
@@ -82,6 +99,7 @@ export function accountForm(a) {
           )
         : '') +
       '</div>' +
+      closing(a) +
       boxAction(
         btn('remove-' + a.id, 'Konto entfernen', 'link danger'),
         'Seine Buchungen verschwinden aus Piepen, auch aus den Analysen.',
@@ -89,7 +107,7 @@ export function accountForm(a) {
     (f) => {
       a.name = f.title.trim() || automatic
       a.kind = f.kind
-      return save('Konto gespeichert')
+      return !!f.closed === !!a.closed ? save('Konto gespeichert') : saveClosed(a, !!f.closed)
     },
   )
   form.querySelector(':scope > .primary').hidden = true
@@ -98,7 +116,7 @@ export function accountForm(a) {
 }
 
 export function sortAccounts() {
-  const groups = accountGroups(app.data.accounts)
+  const groups = accountGroups(openAccounts(app.data))
   const content = groups
     .map(({ title, list }) => {
       const positions = list.map((_, i) => '<option>' + (i + 1) + '</option>').join('')
@@ -135,7 +153,8 @@ export function sortAccounts() {
       content +
       '</div>',
     () => {
-      app.data.accounts = groups.flatMap((g) => g.list)
+      const closed = app.data.accounts.filter((a) => a.closed)
+      app.data.accounts = [...groups.flatMap((g) => g.list), ...closed]
       save('Reihenfolge gespeichert')
     },
   )
@@ -228,13 +247,25 @@ export function sortAccounts() {
 }
 
 const withoutBank = () => (app.demo ? 'Demo' : 'Ohne Bankabruf')
-function accountLine(a) {
+// How much of the past a closed account holds.
+function closedHint(a) {
+  const dates = app.data.rows.filter((r) => r.account === a.id).map((r) => r.date)
+  if (!dates.length) return 'Keine Buchungen'
+  const last = dates.reduce((x, y) => (x > y ? x : y))
+  return (
+    plural(dates.length, 'Buchung', 'Buchungen') +
+    ' bis ' +
+    date(last, { month: 'long', year: 'numeric' })
+  )
+}
+function accountHint(a) {
   const pending = a.pending?.length
-  const hint = pending
-    ? plural(pending, 'vorgemerkter Umsatz', 'vorgemerkte Umsätze')
-    : a.bank
-      ? ''
-      : withoutBank()
+  if (a.closed) return closedHint(a)
+  if (pending) return plural(pending, 'vorgemerkter Umsatz', 'vorgemerkte Umsätze')
+  return a.bank ? '' : withoutBank()
+}
+function accountLine(a) {
+  const hint = accountHint(a)
   return (
     '<div class="accountEntry">' +
     btn(
@@ -242,11 +273,12 @@ function accountLine(a) {
       (accountBadge(a.id) || '<span class="badge">' + icon('accounts') + '</span>') +
         '<span>' +
         esc(a.name) +
-        (a.partial ? '<small>Teilweise synchronisiert · ' + partLabel(a) + '</small>' : '') +
+        (a.partial && !a.closed
+          ? '<small>Teilweise synchronisiert · ' + partLabel(a) + '</small>'
+          : '') +
         (hint ? '<small>' + hint + '</small>' : '') +
-        '</span><b>' +
-        (a.balanceAt === null ? '–' : fmt(a.balance)) +
-        '</b>' +
+        '</span>' +
+        (a.closed ? '' : '<b>' + (a.balanceAt === null ? '–' : fmt(a.balance)) + '</b>') +
         icon('right'),
       'row acct',
     ) +
@@ -255,7 +287,25 @@ function accountLine(a) {
 }
 
 export function accountsPage() {
-  const groups = accountGroups(app.data.accounts)
+  const groups = accountGroups(openAccounts(app.data))
+  const closed = app.data.accounts.filter((a) => a.closed)
+  const block = ({ title, list }, total = '', look = '') =>
+    '<div class="accountBlock ' +
+    look +
+    '"><div class="flex"><h3>' +
+    title +
+    ' (' +
+    list.length +
+    ')</h3>' +
+    total +
+    '</div>' +
+    list.map(accountLine).join('') +
+    '</div>'
+  const total = ({ list }) => '<b>' + fmt(list.reduce((v, a) => v + a.balance, 0)) + '</b>'
+  const blocks = [
+    ...groups.map((g) => block(g, groups.length > 1 ? total(g) : '')),
+    ...(closed.length ? [block({ title: 'Geschlossen', list: closed }, '', 'closed')] : []),
+  ]
   const overview =
     '<section class="accountList"><div class="balanceHeader"><div><h2>Gesamtsaldo</h2><strong>' +
     fmt(app.data.balance) +
@@ -264,22 +314,8 @@ export function accountsPage() {
       ? btn('sortAccounts', icon('sort') + 'Sortieren', 'link')
       : '') +
     '</div>' +
-    (groups
-      .map(
-        ({ title, list }) =>
-          '<div class="accountBlock"><div class="flex"><h3>' +
-          title +
-          ' (' +
-          list.length +
-          ')</h3>' +
-          (groups.length > 1
-            ? '<b>' + fmt(list.reduce((sum, a) => sum + a.balance, 0)) + '</b>'
-            : '') +
-          '</div>' +
-          list.map(accountLine).join('') +
-          '</div>',
-      )
-      .join('') || '<p>Noch keine Konten. Verbinde eine Bank, um deine Umsätze abzurufen.</p>') +
+    (blocks.join('') ||
+      '<p>Noch keine Konten. Verbinde eine Bank, um deine Umsätze abzurufen.</p>') +
     '</section>'
   return '<div class="accountLayout">' + overview + bankSection() + '</div>'
 }

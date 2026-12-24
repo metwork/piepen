@@ -4,8 +4,8 @@ import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
 import { category, parentOf } from './categories.mjs'
 import { fitsSchedule, partnerName, purpose, stillDue } from './contract-groups.mjs'
-import { archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
-import { prepare } from './ledger.mjs'
+import { accountIds, archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
+import { openAccounts, prepare } from './ledger.mjs'
 import { unnamed } from './rows.mjs'
 
 function dailyProfile(s, today, recent, fixed, days, active) {
@@ -157,7 +157,7 @@ export function payments(s, today, end, series = paymentContracts(s, today)) {
   return events.sort((a, b) => a.date.localeCompare(b.date))
 }
 export function pendingRows(s, today) {
-  return (s.accounts || [])
+  return openAccounts(s)
     .flatMap((a) => a.pending || [])
     .map((r) => (today ? { ...r, ...cardDates(r, today) } : r))
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -176,7 +176,9 @@ function settles(s, r, e, change, late) {
   const planned = s.plans?.[e.id]?.source
   const source = e.rows[0] || planned || e
   const name = partnerName(r, s)
-  if (e.account !== r.account || r.amount * e.amount <= 0) return false
+  // What was paid from an account that is closed by now goes on with another one.
+  const moved = s.accounts?.some((a) => a.closed && a.id === e.account)
+  if ((e.account !== r.account && !moved) || r.amount * e.amount <= 0) return false
   if (!name || r.name === unnamed || name !== partnerName(source, s)) return false
   if (planned) return late >= -4 && fitsSchedule(change, late)
   if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false
@@ -383,7 +385,7 @@ export function captureForecast(s, today) {
   const archive = archiveFor(s, today)
   const { points } = forecast(s, today, 90)
   const costs = Object.fromEntries(points[0].estimates.map((r) => [r.name, -r.amount]))
-  const ids = JSON.stringify(s.accounts.map((a) => a.id).sort())
+  const ids = accountIds(s)
   const due = contracts(s, today)
     .filter((c) => c.nominal === points[0].date)
     .map((c) => c.id)

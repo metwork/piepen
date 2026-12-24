@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openStore, changes } from '../server/store.mjs'
 import { pushService } from '../server/access.mjs'
-import { bookingKey, prepare, setContract, contracts, available } from '../shared/engine.mjs'
+import { bookingKey, prepare, setContract, contracts, available, iso } from '../shared/engine.mjs'
 
 const secret = randomBytes(32).toString('hex')
 function fixture(t) {
@@ -218,6 +218,77 @@ test('A bank sync counts partial failures and keeps order and excluded accounts'
     db.read('finance').accounts.map((a) => a.id),
     ['c', 'b', 'a'],
   )
+})
+test('A closed account keeps its bookings and is not fetched until it is opened again', async (t) => {
+  const { dir, db } = fixture(t)
+  const accounts = ['a', 'b'].map((id) => ({ id, uid: id, name: id, kind: 'Girokonto' }))
+  const store = db.bankStore({
+    accounts: [],
+    links: [{ id: 'link', accounts, until: '2099-01-01' }],
+  })
+  let fetched = new Set()
+  const gone = Object.assign(Error('Enable Banking HTTP 404'), {
+    providerCode: 'ACCOUNT_DOES_NOT_EXIST',
+  })
+  let known = true
+  const api = async (path) => {
+    const [, , id] = path.split('/')
+    fetched.add(id)
+    if (id === 'a' && !known) throw gone
+    if (path.endsWith('/balances'))
+      return {
+        balances: [{ balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: '7.50' } }],
+      }
+    return {
+      transactions: [
+        {
+          status: 'BOOK',
+          entry_reference: id,
+          booking_date: iso(new Date()),
+          transaction_amount: { currency: 'EUR', amount: '1.00' },
+          credit_debit_indicator: 'DBIT',
+          creditor: { name: 'Testladen' },
+        },
+      ],
+    }
+  }
+  const bank = banking(api, store)
+  assert.deepEqual(await bank.sync(true), { successful: 2, total: 2, added: 2 })
+  known = false
+  assert.deepEqual(await bank.sync(true), { successful: 1, total: 2 })
+  assert.equal(bank.snapshot().links[0].failedCount, 1)
+
+  const mark = (db, closed) => {
+    const state = db.read('finance')
+    if (closed) state.accounts.find((a) => a.id === 'a').closed = true
+    else delete state.accounts.find((a) => a.id === 'a').closed
+    assert.ok(db.commit(state, db.version()))
+  }
+  mark(db, true)
+  const [link] = bank.snapshot().links
+  assert.deepEqual([link.failedCount, link.error, link.accounts[0].failed], [0, '', false])
+  await assert.rejects(bank.backfill('a', '1y'), /not connected/)
+  // Also after a restart.
+  const reopened = openStore(dir, secret)
+  try {
+    const restarted = banking(api, reopened.bankStore())
+    for (const options of [[true], [true, true], []]) {
+      fetched = new Set()
+      await restarted.sync(...options)
+      assert.ok(!fetched.has('a'), String(options))
+    }
+    const state = reopened.read('finance')
+    assert.deepEqual([state.balance, state.rows.map((r) => r.account).sort()], [750, ['a', 'b']])
+    assert.deepEqual(state.excludedBankIds, [])
+
+    known = true
+    mark(reopened, false)
+    assert.deepEqual(await restarted.sync(true), { successful: 2, total: 2 })
+    assert.equal(reopened.read('finance').balance, 1500)
+    assert.equal(reopened.read('finance').rows.length, 2)
+  } finally {
+    reopened.close()
+  }
 })
 test('A consent request works once, also with the encrypted store', async (t) => {
   const { db } = fixture(t)

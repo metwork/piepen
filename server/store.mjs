@@ -124,6 +124,9 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     trainingRevision = version()
   }
   let excluded = new Set()
+  let closed = new Set() // Accounts that no longer exist at their bank
+  const closedIn = (state) =>
+    new Set((state?.accounts || []).filter((a) => a.closed).map((a) => a.id))
   function commit(value, expected, imported = false) {
     const refresh = version() !== expected
     if (refresh && (version() !== trainingRevision || expected !== trainingRevision - 1))
@@ -164,6 +167,7 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     captureForecast(state, berlinDay())
     put('finance', state)
     excluded = ignored
+    closed = closedIn(state)
     if (retrain) queueMicrotask(scheduleTraining)
     if (alerts.length) queueMicrotask(() => notify(alerts))
     return true
@@ -190,6 +194,7 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
       }
     }
     excluded = new Set(finance?.excludedBankIds || [])
+    closed = closedIn(finance)
     function previousAccount(id) {
       const state = read('finance')
       const saved = state?.accounts?.find((a) => a.id === id && a.bank)
@@ -228,6 +233,7 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
       previousAccount,
       consents: { read: () => read('consents', []), write: (list) => put('consents', list) },
       isExcluded: (id) => excluded.has(id),
+      isClosed: (id) => closed.has(id),
       arrived(id, rows) {
         for (const { bankId } of rows) arrived.add(bookingKey({ account: id, bankId }))
       },
