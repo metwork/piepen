@@ -478,7 +478,7 @@ function categoryRow(r, { suggested, confirm }) {
 }
 function followers(r, reach, confirming) {
   if (reach !== 'contract' && !payee(r, app.data)) {
-    const others = 'andere ' + shopTitle(r) + '-Buchungen ohne Händler'
+    const others = 'andere ' + shopTitle(r).replace(' ', '-') + '-Buchungen ohne Händler'
     return confirming ? 'Auch ' + others + ' bestätigen' : 'Auch für ' + others
   }
   const group =

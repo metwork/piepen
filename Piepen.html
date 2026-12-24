@@ -4805,13 +4805,16 @@ function paymentTitle(name) {
 }
 
 // shared/payment-services.mjs
-var serviceName = /^\s*(paypal|klarna|stripe|sumup|adyen|mollie|unzer|payone|ratepay)(?:[^\p{L}\d]+(?:\p{L}|\d+|europe|bank|payments?|technology|limited|ltd|pte|inc|gmbh|com|ab|ag|bv|nv|se|publ|et|cie|sarl|sca|deutschland|germany|boulevard|royal|luxembourg)(?![\p{L}\d]))*[^\p{L}\d]*$/iu;
-var serviceOf = (name) => serviceName.exec(name)?.[1].toLowerCase() || "";
+var serviceName = /^\s*(?:sg )?(paypal|klarna|stripe|sumup|adyen|mollie|unzer|payone|ratepay|vr[ -]payment)(?:[^\p{L}\d]+(?:\p{L}|\d+|europe|bank|payments?|technology|limited|ltd|pte|inc|gmbh|com|ab|ag|bv|nv|se|publ|et|cie|sarl|sca|deutschland|germany|boulevard|royal|luxembourg)(?![\p{L}\d]))*[^\p{L}\d]*$/iu;
+var serviceOf = (name) => serviceName.exec(name)?.[1].toLowerCase().replace(" ", "-") || "";
+var shopNames = [
+  /(?:^|[ /])\.(.*?), ?ihr ?ei/i,
+  /\bihr einkauf bei([^,/]*)/i,
+  /^([^/]+)\/.*\/[a-z]{2,3} ?\d\d[.-]\d\d[.-]\d{4}(?: um |T)\d/i
+];
 function namedShop(note) {
-  const text = (note || "").replace(/\s+/g, " ");
-  const names = [/(?:^|[ /:])\.(.*?), ?ihr ?ei/i, /\bihr einkauf bei([^,/]*)/i].map(
-    (pattern) => pattern.exec(text)?.[1].trim() || ""
-  );
+  const text = (note || "").replace(/\s+/g, " ").replace(/^.*remittanceinformation: ?/i, "");
+  const names = shopNames.map((pattern) => pattern.exec(text)?.[1].trim() || "");
   return names.find((name) => /[\p{L}\d]/u.test(name)) || "";
 }
 var payee = (r, s) => serviceOf(r.name) ? namedShop(r.note) || findShop(r, s)?.name || "" : r.name;
@@ -5829,8 +5832,12 @@ function renameLabels(s) {
   s.shopSchema = 5;
 }
 function splitServiceRules(s) {
-  if (s.shopSchema >= 6) return;
-  const named = s.rows.filter((r) => serviceOf(r.name) && !findShop(r, s) && payee(r, s));
+  if (s.shopSchema >= 7) return;
+  const done = s.shopSchema === 6 && "paypal";
+  const named = s.rows.filter((r) => {
+    const service = serviceOf(r.name);
+    return service && service !== done && !findShop(r, s) && payee(r, s);
+  });
   const shared = new Set(named.map((r) => serviceOf(r.name)));
   for (const [k, cat] of Object.entries(s.tags)) {
     const [name, direction = ""] = k.split(/(?=\|)/);
@@ -5843,7 +5850,7 @@ function splitServiceRules(s) {
     (r) => r.cat && !r.noTraining && r.amount < 0 && !learnedCategory(r, s)
   );
   for (const r of chosen.sort((a, b) => a.date.localeCompare(b.date))) learn(s, r, r.cat);
-  s.shopSchema = 6;
+  s.shopSchema = 7;
 }
 
 // shared/ledger.mjs
@@ -8660,6 +8667,12 @@ var providers = [
   { slug: "payone", name: "PAYONE", site: "www.payone.com/DE-de", match: /\bpayone\b/i },
   { slug: "ratepay", name: "Ratepay", site: "www.ratepay.com", match: /\bratepay\b/i },
   {
+    slug: "vr-payment",
+    name: "VR Payment",
+    site: "www.vr-payment.de",
+    match: /\bvr[ -]payment\b/i
+  },
+  {
     slug: "amazon-pay",
     name: "Amazon Pay",
     site: "pay.amazon.de",
@@ -9509,7 +9522,7 @@ function categoryRow(r, { suggested, confirm }) {
 }
 function followers(r, reach, confirming) {
   if (reach !== "contract" && !payee(r, app.data)) {
-    const others = "andere " + shopTitle(r) + "-Buchungen ohne Händler";
+    const others = "andere " + shopTitle(r).replace(" ", "-") + "-Buchungen ohne Händler";
     return confirming ? "Auch " + others + " bestätigen" : "Auch für " + others;
   }
   const group2 = reach === "contract" ? "dieses Vertrags" : r.name === unnamed ? "ohne Namen" : "von " + shopTitle(r);

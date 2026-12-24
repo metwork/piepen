@@ -2011,6 +2011,37 @@ test(
       assert.deepEqual(errors, [])
     })
 
+    await bookingTest('a card payment stands for the shop as well', async () => {
+      const seen = await page(
+        withPayPal +
+          `
+          noBookings()
+          const time = 'DE 15.03.2026 um 12:30:45 Uhr 12345678/123456/ECTL'
+          const card = (name, shop) =>
+            booking({ name, note: shop && shop + '/Musterweg 1/Musterstadt/' + time })
+          card('Adyen N.V.', 'CAFE MUSTER')
+          card('SG VR Payment GmbH', 'Testladen')
+          card('SG VR Payment GmbH', '')
+          prepare(app.data)
+          render()
+          const all = listed()
+          show(app.data.rows[2])
+          const { cat } = q('dialog form').elements
+          cat.value = 'Bildung'
+          cat.dispatchEvent(new Event('change', { bubbles: true }))
+          return { all, others: q('.txOthers').innerText }`,
+      )
+      assert.deepEqual(seen, {
+        all: [
+          ['Cafe Muster', 'adyen'],
+          ['Testladen', 'T'],
+          ['VR Payment', 'VP'],
+        ],
+        others: 'Auch für andere VR-Payment-Buchungen ohne Händler\nNur diese Buchung',
+      })
+      assert.deepEqual(errors, [])
+    })
+
     await bookingTest('a category chosen behind PayPal stays with its shop', async () => {
       const others = '.txOthers'
       const reopen = (n) => page(withPayPal + 'show(app.data.rows[' + n + '])')
@@ -4956,7 +4987,7 @@ test(
           `
           bank('Nordbank')
           // Up to date, so nothing is migrated.
-          app.data.shopSchema = 6
+          app.data.shopSchema = 7
           app.data.labels = {
             Verein: { parent: 'Freizeit', color: '#e3a51e', symbol: '🎭' },
             // Such as after changes on two devices.

@@ -22,6 +22,12 @@ export const providers = [
   { slug: 'payone', name: 'PAYONE', site: 'www.payone.com/DE-de', match: /\bpayone\b/i },
   { slug: 'ratepay', name: 'Ratepay', site: 'www.ratepay.com', match: /\bratepay\b/i },
   {
+    slug: 'vr-payment',
+    name: 'VR Payment',
+    site: 'www.vr-payment.de',
+    match: /\bvr[ -]payment\b/i,
+  },
+  {
     slug: 'amazon-pay',
     name: 'Amazon Pay',
     site: 'pay.amazon.de',

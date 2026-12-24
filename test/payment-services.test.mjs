@@ -28,6 +28,10 @@ const booking = (name, note = '', more) => ({
 })
 // A purchase through PayPal. Without a shop the purpose leaves a gap where its name belongs.
 const pay = (shop = '', more) => booking(paypal, purpose(shop), more)
+// A purchase by card. The payment service of the shop collects the money.
+const time =
+  'DE 15.03.2026 um 12:30:45 Uhr 12345678/123456/ECTL/ 12345/12345/0/1234 REF 12345/123456'
+const card = (shop, more) => booking('Adyen N.V.', shop + '/Musterweg 1/Musterstadt/' + time, more)
 const state = (rows = [], more) => prepare({ balance: 0, rows, tags: {}, cycles: {}, ...more })
 
 test('The shop behind PayPal is read from every form of the purpose', () => {
@@ -60,6 +64,27 @@ test('The shop behind PayPal is read from every form of the purpose', () => {
   assert.equal(payee(booking('Testladen', purpose('Musterwerk')), s), 'Testladen')
 })
 
+test('The purpose of a card payment starts with the shop', () => {
+  const s = state()
+  for (const [note, shop] of [
+    ['Testladen/Musterweg 1/Musterstadt/' + time, 'Testladen'],
+    ['Musikhaus Muster/Musterstadt/' + time, 'Musikhaus Muster'],
+    // Some banks leave out a space or write the date in another way.
+    ['Testladen/Musterweg 1/Musterst/DEU15.03.2026 um 12:30:45 Uhr', 'Testladen'],
+    ['Testladen 12/ Musterstadt/DE 15-03-2026T12:30:45  Folgenr. 001', 'Testladen 12'],
+    ['Testladen//Musterstadt/DE 15-03-2026T12:30:45  Folgenr. 001', 'Testladen'],
+    ['mandatereference:A/1,creditorid:,remittanceinformation:Testladen/Ort/' + time, 'Testladen'],
+    // A slash or a time alone is no card payment.
+    ['Testladen/Musterstadt', ''],
+    ['Rechnung 12/2026/vom 15.03.2026', ''],
+    ['Auszahlung DE 15.03.2026 um 12:30:45 Uhr', ''],
+    ['/Musterweg 1/Musterstadt/' + time, ''],
+  ])
+    for (const name of ['Adyen N.V.', 'SumUp', 'SG VR Payment GmbH'])
+      assert.equal(payee(booking(name, note), s), shop, note)
+  assert.equal(payee(booking('Musterwerk', card('Testladen').note), s), 'Musterwerk')
+})
+
 test('A name only counts as a payment service if it names no shop', () => {
   for (const name of [
     paypal,
@@ -70,7 +95,17 @@ test('A name only counts as a payment service if it names no shop', () => {
     assert.equal(serviceOf(name), 'paypal', name)
   assert.equal(serviceOf('Klarna Bank AB (publ)'), 'klarna')
   assert.equal(serviceOf('Unzer E-Com GmbH'), 'unzer')
-  for (const name of ['PAYPAL *TESTLADEN', 'SumUp *Kiosk 12', 'PayPal-Testladen', 'Paypalast', ''])
+  for (const name of ['SG VR Payment GmbH', 'VR-Payment', 'vr-payment'])
+    assert.equal(serviceOf(name), 'vr-payment', name)
+  for (const name of [
+    'PAYPAL *TESTLADEN',
+    'SumUp *Kiosk 12',
+    'PayPal-Testladen',
+    'Paypalast',
+    'SG Musterstadt',
+    'VR Bank Musterstadt',
+    '',
+  ])
     assert.equal(serviceOf(name), '', name)
 })
 
@@ -81,12 +116,14 @@ test('A category chosen behind PayPal applies to its shop only', () => {
     [
       pay('Testladen'),
       booking('PayPal', '. TESTLADEN, Ihr Einkauf bei TESTLADEN/ABBUCHUNG VOM PAYPAL-KONTO'),
-      // The same shop paid directly.
+      // The same shop paid directly or by card.
       booking('Testladen'),
+      card('Testladen 1234'),
       pay('Musterwerk'),
+      card('Musterwerk'),
       pay(),
     ].map((r) => category(r, s)),
-    ['Bekleidung', 'Bekleidung', 'Bekleidung', 'Sonstiges', 'Sonstiges'],
+    [...Array(4).fill('Bekleidung'), ...Array(3).fill('Sonstiges')],
   )
   assert.deepEqual({ ...s.tags }, { testladen: 'Bekleidung' })
   learn(s, pay('Testladen'), '')
@@ -172,6 +209,29 @@ test('A payment service that never names a shop keeps its rule', () => {
   })
   assert.deepEqual({ ...s.tags }, { klarna: 'Shopping', 'klarna|1': 'Einnahmen' })
   assert.equal(category(s.rows[1], s), 'Shopping')
+})
+
+test('The version that only knew the shops behind PayPal left the other rules broad', () => {
+  const rows = [
+    // Settled by that version. Since then the user may have changed the rule again.
+    pay('Testladen', { cat: 'Elektronik' }),
+    pay(),
+    card('Musterwerk', { cat: 'Haushalt' }),
+    card('Musterwerk'),
+    card('Testfirma'),
+    booking('SG VR Payment GmbH', 'Rechnung 12'),
+  ]
+  const tags = { paypal: 'Shopping', adyen: 'Bekleidung', 'sg vr payment gmbh': 'Reisen' }
+  const s = state(rows, { shopSchema: 6, tags })
+  assert.deepEqual(
+    { ...s.tags },
+    { paypal: 'Shopping', musterwerk: 'Haushalt', 'vr-payment': 'Reisen' },
+  )
+  assert.deepEqual(
+    s.rows.map((r) => category(r, s)),
+    ['Elektronik', 'Shopping', 'Haushalt', 'Haushalt', 'Sonstiges', 'Reisen'],
+  )
+  assert.equal(s.shopSchema, 7)
 })
 
 test('The model learns from the shops and never from the payment service', () => {
