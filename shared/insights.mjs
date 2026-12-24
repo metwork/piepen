@@ -2,10 +2,11 @@
 // bookings, the year in review and the emergency fund.
 import { special } from './category-names.mjs'
 import { category, parentOf } from './categories.mjs'
-import { partnerName } from './contract-groups.mjs'
+import { payeeName } from './contract-groups.mjs'
 import { bookingContracts, contracts, pastPeriod, salaryStarts } from './contracts.mjs'
 import { day, distance, month, sum } from './dates.mjs'
 import { available, pendingRows, statementGroups } from './forecast.mjs'
+import { serviceOf } from './payment-services.mjs'
 import { bookedUntil, budgetDate } from './purchases.mjs'
 
 // Banks rarely deliver a booking for the very first day of the requested history.
@@ -376,8 +377,6 @@ export function fixedCosts(base) {
   }
 }
 
-// Payment services collect for many merchants, so their name says nothing about a price.
-const paymentService = /^(paypal|klarna|stripe|sumup|adyen|mollie|unzer|payone|ratepay)\b/
 // Bookings of the last 30 days worth a look: unusually high amounts, possible double
 // debits and merchants seen for the first time.
 export function unusual(base, days = 30) {
@@ -389,7 +388,7 @@ export function unusual(base, days = 30) {
     byCategory = new Map()
   const push = (map, k, e) => (map.has(k) ? map.get(k).push(e) : map.set(k, [e]))
   for (const e of spending) {
-    e.partner ??= partnerName(e.r, s)
+    e.partner ??= payeeName(e.r, s)
     push(byPartner, e.partner, e)
     if (!e.contract) push(byCategory, e.cat, e)
   }
@@ -400,9 +399,9 @@ export function unusual(base, days = 30) {
       const list = map.get(k).filter((x) => x !== e && x.r.date <= e.r.date)
       return list.length >= least ? Math.round(median(list.map((x) => -x.amount))) : 0
     }
-    // The merchant's own prices say more than those of the whole category, and a category
-    // for everything else says nothing.
-    const partner = paymentService.test(e.partner) ? 0 : others(byPartner, e.partner, 4)
+    // The merchant's own prices say more than those of the whole category. A payment service that
+    // names no merchant and a category for everything else say nothing.
+    const partner = serviceOf(e.partner) ? 0 : others(byPartner, e.partner, 4)
     const typical = partner || (e.main === special.other ? 0 : others(byCategory, e.cat, 8))
     const factor = partner ? 2.5 : 4
     if (typical && -e.amount >= typical * factor && -e.amount - typical >= 3000)
@@ -435,7 +434,7 @@ export function unusual(base, days = 30) {
         .filter(([, list]) => list.every((e) => e.r.date > from && !e.contract))
         .map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) }))
         // A coffee somewhere new is nothing to look at.
-        .filter((f) => f.total >= 2000 && !paymentService.test(f.name))
+        .filter((f) => f.total >= 2000 && !serviceOf(f.name))
         .sort((a, b) => b.total - a.total)
     : []
   return { high: high.sort((a, b) => a.r.amount - b.r.amount), doubled, fresh, known, from }
@@ -487,7 +486,7 @@ export function yearReview(base, year) {
     })),
     merchants: total(
       spending.filter((e) => !e.contract),
-      (e) => (e.partner ??= partnerName(e.r, base.s)),
+      (e) => (e.partner ??= payeeName(e.r, base.s)),
     ).slice(0, 5),
     largest: spending
       .filter((e) => !e.contract)

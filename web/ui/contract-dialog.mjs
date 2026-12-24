@@ -11,8 +11,7 @@ import {
   unnamed,
   withGroupCache,
 } from '../../shared/engine.mjs'
-import { findShop } from '../../shared/merchants.mjs'
-import { shopBadge, shopTitle } from './categories.mjs'
+import { bookingBadge, shopTitle } from './categories.mjs'
 import { automaticText, categoryField, setAutomatic } from './category-picker.mjs'
 import { bookingBox, bookingEditor, partnerOf, planOf } from './contract-bookings.mjs'
 import { periods } from './contracts.mjs'
@@ -158,12 +157,11 @@ const amountLine = (value, placeholder) =>
     ),
   )
 
-export const badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand)
 const nameless = 'Neuer Vertrag'
 function contractHeader(c, title, automatic) {
   const name = shopTitle(c) || nameless
   return nameHeader({
-    badge: badge(c, name),
+    badge: bookingBadge(c, name),
     name,
     note: dueText(c),
     end: '<b class="' + (c.amount > 0 ? 'green' : '') + '">' + signedAmount(c) + '</b>',
@@ -178,7 +176,7 @@ function changeHeader(form, c, name, note, amount) {
   button.querySelector('span').lastChild.data = name || nameless
   button.disabled = !name
   form.querySelector('.nameHead > .logo').outerHTML = name
-    ? badge(c, name)
+    ? bookingBadge(c, name)
     : '<span class="logo">' + icon('contracts') + '</span>'
   const about = form.querySelector('.nameHead small')
   // A screen reader would read out the same text once more.

@@ -1,6 +1,7 @@
 // The bookings of a contract inside its window: which ones belong to it, which are left out and which
 // could join.
 import { cycleKey, partnerKey, rowKey } from '../../shared/engine.mjs'
+import { serviceOf } from '../../shared/payment-services.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
 import { shopTitle } from './categories.mjs'
 import { btn, date, esc, fmt, icon, nearDate } from './dom.mjs'
@@ -17,8 +18,10 @@ function belongs(r, c) {
   if (source) return key === partnerKey(source, app.data)
   return [key, cycleKey(r)].some((id) => c.id.startsWith(id))
 }
-export const partnerOf = (c) =>
-  (planOf(c).source || c.rows.find((r) => belongs(r, c)) || c.rows[0]).name
+const partnerRow = (c) => c.rows.find((r) => belongs(r, c)) || planOf(c).source || c.rows[0]
+export const partnerOf = (c) => partnerRow(c).name
+// The partner as the bank calls them. Behind a payment service that is the shop.
+const nameOf = (r) => (serviceOf(r.name) ? shopTitle(r) : r.name)
 
 export const bookingBox = (open) =>
   '<details class="contractBookings"' +
@@ -72,7 +75,7 @@ function bookingCandidates(c, income, taken, query) {
   const owners = new Map()
   for (const x of [...app.active, ...app.suggestions])
     if (x.id !== c.id) for (const r of x.rows) owners.set(r, shopTitle(x))
-  const partner = partnerOf(c).toLowerCase()
+  const partner = nameOf(partnerRow(c)).toLowerCase()
   const list = app.data.rows.filter(
     (r) =>
       r.amount &&
@@ -85,17 +88,15 @@ function bookingCandidates(c, income, taken, query) {
   // has no amount the latest ones do.
   const amount = c.id ? c.amount : c.plan.amount
   const score = (r) =>
-    (r.name.toLowerCase() === partner ? 0 : 1) * 1e9 +
+    (nameOf(r).toLowerCase() === partner ? 0 : 1) * 1e9 +
     (amount ? Math.abs(Math.abs(r.amount) - Math.abs(amount)) : 0)
-  list.sort(query ? newestFirst : (a, b) => score(a) - score(b))
+  const scores = query ? null : new Map(list.map((r) => [r, score(r)]))
+  list.sort(query ? newestFirst : (a, b) => scores.get(a) - scores.get(b))
   // Partner, account and the contract a booking belongs to so far stand on one line.
   return list.slice(0, query ? 20 : 6).map((r) => {
     const owner = owners.get(r)
-    const details = [
-      owner !== r.name && r.name,
-      account(r.account).name,
-      owner && 'Vertrag ' + owner,
-    ]
+    const name = nameOf(r)
+    const details = [owner !== name && name, account(r.account).name, owner && 'Vertrag ' + owner]
     return bookingLine(r, 'candidate', details)
   })
 }
@@ -138,9 +139,12 @@ export function bookingEditor(box, c, draft, { income, changed, open, current = 
   const add = box.querySelector('[data-act=addBooking]')
   const older = box.querySelector('[data-act=olderBookings]')
   const draw = () => {
-    const now = current()
-    const partner = partnerOf(now)
-    const other = (r) => r.name !== partner && !belongs(r, now) && r.name
+    // The partner is the one of the latest booking after saving, as in the header.
+    const now = { ...current(), rows: [...rows, ...c.rows] }
+    const partner = nameOf(partnerRow(now))
+    // The same payment service can stand for different shops.
+    const other = (r) =>
+      nameOf(r) !== partner && (serviceOf(r.name) || !belongs(r, now)) && nameOf(r)
     const list = [...new Set([...c.rows, ...rows, ...left()])].sort(newestFirst)
     // Whatever was added or removed stays in sight, however old it is.
     const latest = list.filter((r) => !added.has(r)).slice(0, 6)

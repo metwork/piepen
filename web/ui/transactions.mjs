@@ -12,6 +12,7 @@ import {
   month,
   otherSide,
   partnerName,
+  payeeName,
   day,
   dayGroups,
   dropContract,
@@ -26,12 +27,12 @@ import {
   unnamed,
   withGroupCache,
 } from '../../shared/engine.mjs'
-import { findShop } from '../../shared/merchants.mjs'
+import { payee } from '../../shared/payment-services.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
 import { byKind, kindKey } from './account-order.mjs'
 export { byKind, kindKey }
 import { categoryField, setAutomatic } from './category-picker.mjs'
-import { labelText, paint, shopBadge, shopLine, shopTitle } from './categories.mjs'
+import { bookingBadge, labelText, paint, shopLine, shopTitle } from './categories.mjs'
 import { periods } from './contracts.mjs'
 import {
   $,
@@ -149,6 +150,11 @@ function newLine(fresh, all) {
   )
 }
 
+const ofPartner = (name) => (r) => payeeName(r, app.data) === name
+function partnerTitle(name) {
+  const r = app.data.rows.find(ofPartner(name))
+  return r ? shopTitle(r) : name
+}
 export function filtered() {
   const selection = app.expenseSelection
   const selected = selection ? new Set(selection.find()) : null
@@ -156,7 +162,7 @@ export function filtered() {
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
     (r) =>
       (app.data.showNotices || !bankNotice(r)) &&
-      (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) &&
+      (!app.merchantFilter || ofPartner(app.merchantFilter)(r)) &&
       (!app.reviewOnly || (!r.pending && needsReview(r, app.data, contractIdOf(r)))) &&
       (!app.accountFilter ||
         r.account === app.accountFilter ||
@@ -172,7 +178,7 @@ export function filtered() {
   const fresh = narrowed ? [] : matches.filter((r) => !r.pending && isNew(r))
   const summary = app.merchantFilter
     ? '<div class="expenseFilter"><span>' +
-      esc(app.merchantFilter) +
+      esc(partnerTitle(app.merchantFilter)) +
       ' · ' +
       matches.length +
       '</span>' +
@@ -353,11 +359,9 @@ function monthChart(data, { income, first, selected, others }) {
 // anything to draw only the way to the other bookings is left, and transfers have neither.
 function merchantHistory(r) {
   if (r.transfer) return {}
-  const name = partnerName(r, app.data)
+  const same = ofPartner(payeeName(r, app.data))
   const income = r.amount > 0
-  const matches = app.data.rows.filter(
-    (item) => !item.transfer && partnerName(item, app.data) === name,
-  )
+  const matches = app.data.rows.filter((item) => !item.transfer && same(item))
   const data = Array.from({ length: 12 }, (_, i) => {
     const d = month(app.today, i - 11, 1)
     const items = matches.filter(
@@ -390,10 +394,9 @@ function contractChoices(r, c) {
 }
 // The top of a window about one booking, payment or contract.
 export function itemHeader(r, note, title = shopTitle(r)) {
-  const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand
   return (
     '<div class="txSummary">' +
-    shopBadge(title, brand) +
+    bookingBadge(r, title) +
     '<div><strong>' +
     esc(title) +
     '</strong><small>' +
@@ -467,13 +470,17 @@ function categoryRow(r, { suggested, confirm }) {
     '</div><div class="txOthers">' +
     toggle(
       'remember',
-      !r.noTraining,
+      true,
       '<span>' + esc(followers(r)) + '<small aria-live="polite"></small></span>',
     ) +
     '</div></div>'
   )
 }
 function followers(r, reach, confirming) {
+  if (reach !== 'contract' && !payee(r, app.data)) {
+    const others = 'andere ' + shopTitle(r) + '-Buchungen ohne Händler'
+    return confirming ? 'Auch ' + others + ' bestätigen' : 'Auch für ' + others
+  }
   const group =
     reach === 'contract'
       ? 'dieses Vertrags'
@@ -718,6 +725,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     if (target !== others) offerSaving(target)
   }
   form.oninput = form.onchange = memo.onclick = used
+  let decided = false
   // The category line always shows what saving leads to.
   const update = () => {
     const off = !transfer.checked
@@ -730,6 +738,12 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     })
     const contractId = contractOf.get(r)
     const agreed = !!app.data.plans[contractId]?.cat
+    // Without a choice, the switch belongs to the button that confirms the automatic category.
+    const confirming = confirm && !agreed && !changed
+    const choice = confirming ? proposal : cat.value
+    const reach = reachOf(r, choice, contractId)
+    // Bookings that name no shop can be anything, so they only follow when the user says so.
+    if (!decided) others.checked = !r.noTraining && (reach !== 'partner' || !!payee(r, app.data))
     setAutomatic('cat', found ? special.transfer : automaticCategory(r, others.checked, contractId))
     // A choice of the user and a transfer speak for themselves.
     const reason = changed && !agreed ? 'Automatische Zuordnung' : categoryHint(r, contractId)
@@ -737,10 +751,6 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     $('#txSource').innerHTML = hint
     $('.txHint').hidden = !hint
     if (confirm) $('[data-act=acceptCategory]').hidden = agreed
-    // Without a choice, the switch belongs to the button that confirms the automatic category.
-    const confirming = confirm && !agreed && !changed
-    const choice = confirming ? proposal : cat.value
-    const reach = reachOf(r, choice, contractId)
     const count = reach ? othersReached(r, choice, contractOf) : 0
     const later = reach && (reach !== 'contract' || cycle?.value !== '0')
     $('.txOthers').hidden = !count && !(later && changed)
@@ -762,7 +772,11 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
         ? 'Beide sind keine Umbuchung mehr'
         : 'Beide sind eine Umbuchung'
   }
-  others.onchange = assignment.onchange = update
+  others.onchange = () => {
+    decided = true
+    update()
+  }
+  assignment.onchange = update
   if (cycle) cycle.onchange = update
   if (p) both.onchange = update
   transfer.onchange = () => {
@@ -807,7 +821,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     link.onclick = () => {
       dialog.close()
       clearFilters()
-      app.merchantFilter = partnerName(r, app.data)
+      app.merchantFilter = payeeName(r, app.data)
       if (app.page === 'transactions') render()
       else location.hash = 'transactions'
       window.scrollTo(0, 0)

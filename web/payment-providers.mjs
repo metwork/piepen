@@ -73,3 +73,4 @@ export const providers = [
   { slug: 'payrexx', name: 'Payrexx', site: 'payrexx.com', match: /\bpayrexx\b/i },
 ]
 export const providerSlug = (name) => providers.find((p) => p.match.test(name))?.slug
+export const providerName = (slug) => providers.find((p) => p.slug === slug)?.name

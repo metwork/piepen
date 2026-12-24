@@ -71,6 +71,9 @@ test('Custom names and aliases work retroactively, survive serialization and lea
   const r = debit('SumUp *Musterhaus'),
     key = cycleKey(r)
   assert.equal(findShop(r, s), undefined)
+  // The category of the merchant also replaces what was learned for the name before.
+  learn(s, r, 'Freizeit')
+  assert.equal(category(r, s), 'Freizeit')
   changeShop(s, null, 'Mein Markt', 'Lebensmittel', ['Musterhaus'])
   assert.equal(category(r, s), 'Lebensmittel')
   assert.equal(cycleKey(r), key)

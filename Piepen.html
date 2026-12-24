@@ -4798,10 +4798,26 @@ function mccCategory(code) {
   return merchantCodes.get(String(code));
 }
 var shopSlug = (name) => normalizeShop(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+var calmName = (name) => name === name.toUpperCase() ? name.replace(/\p{L}{3,}/gu, (w) => w[0] + w.slice(1).toLowerCase()) : name;
 function paymentTitle(name) {
   const stripped = name.replace(/^(?:(?:visa|mastercard)\s+)?(?:sumup|paypal|stripe)\s*\*+\s*/i, "").trim();
-  if (!stripped || stripped === name) return name;
-  return stripped === stripped.toUpperCase() ? stripped.replace(/\p{L}{3,}/gu, (w) => w[0] + w.slice(1).toLowerCase()) : stripped;
+  return !stripped || stripped === name ? name : calmName(stripped);
+}
+
+// shared/payment-services.mjs
+var serviceName = /^\s*(paypal|klarna|stripe|sumup|adyen|mollie|unzer|payone|ratepay)(?:[^\p{L}\d]+(?:\p{L}|\d+|europe|bank|payments?|technology|limited|ltd|pte|inc|gmbh|com|ab|ag|bv|nv|se|publ|et|cie|sarl|sca|deutschland|germany|boulevard|royal|luxembourg)(?![\p{L}\d]))*[^\p{L}\d]*$/iu;
+var serviceOf = (name) => serviceName.exec(name)?.[1].toLowerCase() || "";
+function namedShop(note) {
+  const text = (note || "").replace(/\s+/g, " ");
+  const names = [/(?:^|[ /:])\.(.*?), ?ihr ?ei/i, /\bihr einkauf bei([^,/]*)/i].map(
+    (pattern) => pattern.exec(text)?.[1].trim() || ""
+  );
+  return names.find((name) => /[\p{L}\d]/u.test(name)) || "";
+}
+var payee = (r, s) => serviceOf(r.name) ? namedShop(r.note) || findShop(r, s)?.name || "" : r.name;
+function paidTo(r, s) {
+  const service = serviceOf(r.name);
+  return service ? { ...r, name: payee(r, s) || service } : r;
 }
 
 // shared/dates.mjs
@@ -5078,13 +5094,16 @@ function classifyText(r) {
 }
 function learnedCategory(r, s) {
   const shop = findShop(r, s);
-  if (shop && r.amount < 0 && s.tags["shop:" + shop.id]) return s.tags["shop:" + shop.id];
-  if (shop?.edited && r.amount < 0) return "";
-  if (shop && /^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(r.name) && !findShop({ name: r.name }, s))
+  if (shop && r.amount < 0) {
+    const rule = s.tags["shop:" + shop.id];
+    if (rule || shop.edited || serviceOf(r.name)) return rule || "";
+  }
+  const to = paidTo(r, s);
+  if (shop && /^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(to.name) && !findShop({ name: to.name }, s))
     return "";
-  return s.tags[merchant(r)] || s.tags[key(r)];
+  return s.tags[merchant(to)] || s.tags[key(to)];
 }
-var generalRule = (r) => merchant(r) + "|" + Math.sign(r.amount);
+var generalRule = (r, s) => merchant(paidTo(r, s)) + "|" + Math.sign(r.amount);
 var modelThreshold = 0.85;
 function categoryInfo(r, s, contractId) {
   if (r.transfer) return { cat: special.transfer, transfer: true };
@@ -5110,7 +5129,8 @@ function categoryInfo(r, s, contractId) {
     result = classifyText(r);
     automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result });
   }
-  if (!result.match && s.tags[generalRule(r)]) return { ...result, learned: true, confirmed: true };
+  if (!result.match && s.tags[generalRule(r, s)])
+    return { ...result, learned: true, confirmed: true };
   if (s.mlEnabled === false || !r.ml || result.match && (!result.term || result.exact))
     return result;
   const { cat, score } = r.ml;
@@ -5125,16 +5145,17 @@ function category(r, s, contractId) {
 function learn(s, r, cat) {
   if (cat === special.transfer) return;
   const shop = findShop(r, s);
-  const tag = shop && r.amount < 0 ? "shop:" + shop.id : merchant(r);
+  const name = merchant(paidTo(r, s));
+  const tag = shop && r.amount < 0 ? "shop:" + shop.id : name;
   delete s.tags[tag];
-  delete s.tags[generalRule(r)];
+  delete s.tags[generalRule(r, s)];
   if (!cat) {
-    delete s.tags[merchant(r)];
+    delete s.tags[name];
     return;
   }
   const found = categoryInfo({ ...r, cat: "", transfer: false, ml: void 0 }, s);
   const general = !found.match && !found.learned && found.cat === cat;
-  s.tags[general ? generalRule(r) : tag] = cat;
+  s.tags[general ? generalRule(r, s) : tag] = cat;
 }
 var families = {
   Drogerie: [],
@@ -5270,6 +5291,10 @@ function partnerName(r, s) {
   ].includes(shop.kind || shop.cat) || shop.name === "Vattenfall"))
     return shop.name;
   return name.replace(/\s+(gmbh|ag|se|gmbh & co kg)$/, "");
+}
+function payeeName(r, s) {
+  const name = partnerName(r, s);
+  return serviceOf(name) ? partnerName(paidTo(r, s), s) : name;
 }
 var partnerKey = (r, s) => cycleKey({ ...r, name: partnerName(r, s) });
 function purpose(r) {
@@ -5803,6 +5828,23 @@ function renameLabels(s) {
   for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent);
   s.shopSchema = 5;
 }
+function splitServiceRules(s) {
+  if (s.shopSchema >= 6) return;
+  const named = s.rows.filter((r) => serviceOf(r.name) && !findShop(r, s) && payee(r, s));
+  const shared = new Set(named.map((r) => serviceOf(r.name)));
+  for (const [k, cat] of Object.entries(s.tags)) {
+    const [name, direction = ""] = k.split(/(?=\|)/);
+    const service = serviceOf(name);
+    if (!service) continue;
+    delete s.tags[k];
+    if (!shared.has(service)) s.tags[service + direction] ??= cat;
+  }
+  const chosen = named.filter(
+    (r) => r.cat && !r.noTraining && r.amount < 0 && !learnedCategory(r, s)
+  );
+  for (const r of chosen.sort((a, b) => a.date.localeCompare(b.date))) learn(s, r, r.cat);
+  s.shopSchema = 6;
+}
 
 // shared/ledger.mjs
 function personKey(name) {
@@ -5886,6 +5928,7 @@ function prepare(s) {
   mergeLabels(s);
   retireLabels(s);
   renameLabels(s);
+  splitServiceRules(s);
   const pos = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     r.account ??= "main";
@@ -7094,7 +7137,6 @@ function fixedCosts(base2) {
     raised
   };
 }
-var paymentService = /^(paypal|klarna|stripe|sumup|adyen|mollie|unzer|payone|ratepay)\b/;
 function unusual(base2, days = 30) {
   const { s, today, entries, history: history2 } = base2;
   const from2 = day(today, -days);
@@ -7103,7 +7145,7 @@ function unusual(base2, days = 30) {
   const byPartner = /* @__PURE__ */ new Map(), byCategory = /* @__PURE__ */ new Map();
   const push = (map, k, e) => map.has(k) ? map.get(k).push(e) : map.set(k, [e]);
   for (const e of spending) {
-    e.partner ??= partnerName(e.r, s);
+    e.partner ??= payeeName(e.r, s);
     push(byPartner, e.partner, e);
     if (!e.contract) push(byCategory, e.cat, e);
   }
@@ -7114,7 +7156,7 @@ function unusual(base2, days = 30) {
       const list = map.get(k).filter((x) => x !== e && x.r.date <= e.r.date);
       return list.length >= least ? Math.round(median(list.map((x) => -x.amount))) : 0;
     };
-    const partner = paymentService.test(e.partner) ? 0 : others(byPartner, e.partner, 4);
+    const partner = serviceOf(e.partner) ? 0 : others(byPartner, e.partner, 4);
     const typical = partner || (e.main === special.other ? 0 : others(byCategory, e.cat, 8));
     const factor = partner ? 2.5 : 4;
     if (typical && -e.amount >= typical * factor && -e.amount - typical >= 3e3)
@@ -7134,7 +7176,7 @@ function unusual(base2, days = 30) {
     doubled.push([e.r, twin.r].sort((a, b) => b.date.localeCompare(a.date)));
   }
   const known = distance(today, history2.even) >= 90;
-  const fresh = known ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from2 && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).filter((f) => f.total >= 2e3 && !paymentService.test(f.name)).sort((a, b) => b.total - a.total) : [];
+  const fresh = known ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from2 && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).filter((f) => f.total >= 2e3 && !serviceOf(f.name)).sort((a, b) => b.total - a.total) : [];
   return { high: high.sort((a, b) => a.r.amount - b.r.amount), doubled, fresh, known, from: from2 };
 }
 function yearReview(base2, year2) {
@@ -7182,7 +7224,7 @@ function yearReview(base2, year2) {
     })),
     merchants: total(
       spending.filter((e) => !e.contract),
-      (e) => e.partner ??= partnerName(e.r, base2.s)
+      (e) => e.partner ??= payeeName(e.r, base2.s)
     ).slice(0, 5),
     largest: spending.filter((e) => !e.contract).sort((a, b) => a.amount - b.amount).slice(0, 5).map((e) => e.r),
     months,
@@ -7884,7 +7926,7 @@ function modal(title, html, submit, label = "Speichern") {
 var field = (label, name, value = "", extra = "required") => "<label>" + label + '<input name="' + name + '" value="' + esc(value) + '" ' + extra + "></label>";
 var fact = (label, value) => '<div class="txRow"><dt>' + label + "</dt><dd>" + value + "</dd></div>";
 var boxAction = (button, effect) => '<div class="txBox"><div class="txAction">' + button + "<small>" + effect + "</small></div></div>";
-var nameHeader = ({ badge: badge2, name, note, end = "", label, value, automatic }) => '<div class="txSummary nameHead">' + badge2 + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + note + "</small></div>" + end + '<input name="title" aria-label="' + label + '" autocomplete="off" maxlength="200" value="' + esc(value) + '" placeholder="' + esc(automatic) + '" hidden></div>';
+var nameHeader = ({ badge, name, note, end = "", label, value, automatic }) => '<div class="txSummary nameHead">' + badge + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + note + "</small></div>" + end + '<input name="title" aria-label="' + label + '" autocomplete="off" maxlength="200" value="' + esc(value) + '" placeholder="' + esc(automatic) + '" hidden></div>';
 function offerRenaming(form) {
   const button = form.querySelector("[data-act=rename]");
   const { title } = form.elements;
@@ -8669,6 +8711,7 @@ var providers = [
   { slug: "payrexx", name: "Payrexx", site: "payrexx.com", match: /\bpayrexx\b/i }
 ];
 var providerSlug = (name) => providers.find((p) => p.match.test(name))?.slug;
+var providerName = (slug) => providers.find((p) => p.slug === slug)?.name;
 
 // web/shop-icons.mjs
 var shopFiles = { "allianz": "full", "amazon": "full", "apple-store": "padded", "aral": "full", "deutsche-bahn": "full", "dm": "padded", "edeka": "full", "fitx": "full", "ikea": "padded", "lidl": "full", "netflix": "padded", "rewe": "padded", "shell": "padded", "spotify": "full", "vodafone": "padded", "zalando": "padded" };
@@ -8775,7 +8818,7 @@ var excludedLabels = /* @__PURE__ */ new Set([
 ]);
 var isExample = (cat) => !!cat && !excludedLabels.has(cat);
 function trainingLabel(r, s) {
-  if (r.transfer || r.noTraining) return "";
+  if (r.transfer || r.noTraining || !payee(r, s)) return "";
   const cat = r.cat || learnedCategory(r, s);
   return isExample(cat) ? cat : "";
 }
@@ -8788,7 +8831,8 @@ function words(text) {
 function merchantGroup(r, s) {
   const shop = findShop(r, s);
   if (shop) return "shop:" + shop.id;
-  return words(merchant(r)).join(" ") || merchant(r).replace(/\d+/g, "#");
+  const name = merchant(paidTo(r, s));
+  return words(name).join(" ") || name.replace(/\d+/g, "#");
 }
 function trainingStats(s) {
   const groups = /* @__PURE__ */ new Set(), labels = /* @__PURE__ */ new Set();
@@ -8802,9 +8846,10 @@ function trainingStats(s) {
   }
   return { count, merchants: groups.size, categories: labels.size };
 }
-function features(r, recurring) {
+function features(r, s, recurring) {
   const terms = /* @__PURE__ */ new Set();
-  for (const word of words(r.name + " " + (r.note || ""))) {
+  const text = serviceOf(r.name) ? payee(r, s) : r.name + " " + (r.note || "");
+  for (const word of words(text)) {
     terms.add("w:" + word);
     for (let n = 3; n <= 5; n++)
       for (let i = 0; i + n <= word.length; i++) terms.add(word.slice(i, i + n));
@@ -8909,7 +8954,7 @@ function trainClassifier(s) {
     counts.set(x.group, n + 1);
     if (n >= 8 || taken >= 4e3) return false;
     taken++;
-    x.terms = features(s.rows[x.index], x.recurring);
+    x.terms = features(s.rows[x.index], s, x.recurring);
     return true;
   });
   result.stats.count = training.length;
@@ -8921,7 +8966,7 @@ function trainClassifier(s) {
     if (x.label || r.transfer || r.cat || r.noTraining) continue;
     const info = categoryInfo({ ...r, ml: void 0 }, s);
     if (info.learned || info.match && (!info.term || info.exact)) continue;
-    const prediction = predict({ direction: x.direction, terms: features(r, x.recurring) });
+    const prediction = predict({ direction: x.direction, terms: features(r, s, x.recurring) });
     if (prediction) result.predictions.push([x.index, prediction]);
   }
   return result;
@@ -9124,7 +9169,7 @@ function chart(n, dataSet, points) {
 }
 function dayItems(p) {
   return [...p.events, ...p.estimates].map(
-    (r, i) => '<div class="dayitem"><span>' + esc(r.name) + " <small>" + (i >= p.events.length ? "geschätzt" : r.pending ? "vorgemerkt" : r.overdue ? "überfällig · " + date(r.date) : r.date === app.today ? "heute fällig" : r.salary ? "Gehalt" : "regelmäßig") + '</small></span><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b></div>"
+    (r, i) => '<div class="dayitem"><span>' + esc(i < p.events.length ? shopTitle(r) : r.name) + " <small>" + (i >= p.events.length ? "geschätzt" : r.pending ? "vorgemerkt" : r.overdue ? "überfällig · " + date(r.date) : r.date === app.today ? "heute fällig" : r.salary ? "Gehalt" : "regelmäßig") + '</small></span><b class="' + (r.amount > 0 ? "green" : "") + '">' + (app.hidden ? fmt(0) : signed(r.amount)) + "</b></div>"
   ).join("") || "<p>Keine Zahlungen erwartet.</p>";
 }
 function bindChart(g) {
@@ -9304,16 +9349,21 @@ function newLine(fresh, all) {
   if (!app.newOnly && (!fresh || fresh === all)) return "";
   return '<div class="expenseFilter"><span>' + (fresh ? plural(fresh, "neue Buchung", "neue Buchungen") : "Keine neuen Buchungen") + "</span>" + btn("newOnly", app.newOnly ? "Alle zeigen" : "Nur neue zeigen", "link") + "</div>";
 }
+var ofPartner = (name) => (r) => payeeName(r, app.data) === name;
+function partnerTitle(name) {
+  const r = app.data.rows.find(ofPartner(name));
+  return r ? shopTitle(r) : name;
+}
 function filtered() {
   const selection = app.expenseSelection;
   const selected = selection ? new Set(selection.find()) : null;
   const heldKeys = new Set([...selected || []].filter((r) => r.pending).map(holdKey));
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
-    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || partnerName(r, app.data) === app.merchantFilter) && (!app.reviewOnly || !r.pending && needsReview(r, app.data, contractIdOf(r))) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) || r.pending && heldKeys.has(holdKey(r)) : !app.filter || bookingCategory(r) === app.filter || parentOf(app.data, bookingCategory(r)) === app.filter) && matchesSearch(r, [shopTitle(r), r.name, r.note || "", r.memo || ""].join(" "), app.query)
+    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || ofPartner(app.merchantFilter)(r)) && (!app.reviewOnly || !r.pending && needsReview(r, app.data, contractIdOf(r))) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) || r.pending && heldKeys.has(holdKey(r)) : !app.filter || bookingCategory(r) === app.filter || parentOf(app.data, bookingCategory(r)) === app.filter) && matchesSearch(r, [shopTitle(r), r.name, r.note || "", r.memo || ""].join(" "), app.query)
   );
   const narrowed = app.merchantFilter || app.reviewOnly || selected;
   const fresh = narrowed ? [] : matches.filter((r) => !r.pending && isNew(r));
-  const summary2 = app.merchantFilter ? '<div class="expenseFilter"><span>' + esc(app.merchantFilter) + " · " + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(selection.title) + " · " + esc(selection.note) + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("goto-" + selection.back, icon("back") + "Zurück", "link") + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : newLine(fresh.length, matches.length);
+  const summary2 = app.merchantFilter ? '<div class="expenseFilter"><span>' + esc(partnerTitle(app.merchantFilter)) + " · " + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : app.reviewOnly ? '<div class="expenseFilter"><span>Zu prüfen · ' + matches.length + "</span>" + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : selected ? '<div class="expenseFilter"><span>' + esc(selection.title) + " · " + esc(selection.note) + " · " + fmt(Math.abs(sum(matches))) + "</span>" + btn("goto-" + selection.back, icon("back") + "Zurück", "link") + btn("clearFilters", "Filter zurücksetzen", "link") + "</div>" : newLine(fresh.length, matches.length);
   const shown = app.newOnly ? fresh : matches;
   const holds = shown.filter((r) => r.pending);
   const booked = shown.filter((r) => !r.pending);
@@ -9393,11 +9443,9 @@ function monthChart(data, { income, first, selected, others }) {
 }
 function merchantHistory(r) {
   if (r.transfer) return {};
-  const name = partnerName(r, app.data);
+  const same = ofPartner(payeeName(r, app.data));
   const income = r.amount > 0;
-  const matches = app.data.rows.filter(
-    (item) => !item.transfer && partnerName(item, app.data) === name
-  );
+  const matches = app.data.rows.filter((item) => !item.transfer && same(item));
   const data = Array.from({ length: 12 }, (_, i) => {
     const d = month(app.today, i - 11, 1);
     const items = matches.filter(
@@ -9422,8 +9470,7 @@ function contractChoices(r, c) {
   return assignments;
 }
 function itemHeader(r, note, title = shopTitle(r)) {
-  const brand = r.amount < 0 && !r.transfer && findShop(r, app.data)?.brand;
-  return '<div class="txSummary">' + shopBadge(title, brand) + "<div><strong>" + esc(title) + "</strong><small>" + note + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + signedAmount(r) + "</b></div>";
+  return '<div class="txSummary">' + bookingBadge(r, title) + "<div><strong>" + esc(title) + "</strong><small>" + note + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + signedAmount(r) + "</b></div>";
 }
 var bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : r.date));
 function parties(r) {
@@ -9456,11 +9503,15 @@ var toggle = (name, on, text) => '<label class="check txToggle">' + text + '<inp
 function categoryRow(r, { suggested, confirm }) {
   return '<div class="txCategory"><label class="txRow"><span>Kategorie</span>' + categoryField("cat", r.cat || "", "", { transfer: true, plain: true }) + '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' + (confirm ? btn("acceptCategory", suggested ? "Übernehmen" : "Stimmt", "acceptCategory") : "") + '</div><div class="txOthers">' + toggle(
     "remember",
-    !r.noTraining,
+    true,
     "<span>" + esc(followers(r)) + '<small aria-live="polite"></small></span>'
   ) + "</div></div>";
 }
 function followers(r, reach, confirming) {
+  if (reach !== "contract" && !payee(r, app.data)) {
+    const others = "andere " + shopTitle(r) + "-Buchungen ohne Händler";
+    return confirming ? "Auch " + others + " bestätigen" : "Auch für " + others;
+  }
   const group2 = reach === "contract" ? "dieses Vertrags" : r.name === unnamed ? "ohne Namen" : "von " + shopTitle(r);
   return confirming ? "Auch andere " + group2 + " bestätigen" : "Auch für andere Buchungen " + group2;
 }
@@ -9620,6 +9671,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     if (target !== others) offerSaving(target);
   };
   form.oninput = form.onchange = memo.onclick = used;
+  let decided = false;
   const update = () => {
     const off = !transfer.checked;
     const changed = cat.value !== (r.cat || "") || off === !!r.transfer;
@@ -9631,15 +9683,16 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     });
     const contractId = contractOf.get(r);
     const agreed = !!app.data.plans[contractId]?.cat;
+    const confirming = confirm && !agreed && !changed;
+    const choice2 = confirming ? proposal : cat.value;
+    const reach = reachOf(r, choice2, contractId);
+    if (!decided) others.checked = !r.noTraining && (reach !== "partner" || !!payee(r, app.data));
     setAutomatic("cat", found ? special.transfer : automaticCategory(r, others.checked, contractId));
     const reason = changed && !agreed ? "Automatische Zuordnung" : categoryHint(r, contractId);
     const hint = off && !cat.value ? reason : "";
     $("#txSource").innerHTML = hint;
     $(".txHint").hidden = !hint;
     if (confirm) $("[data-act=acceptCategory]").hidden = agreed;
-    const confirming = confirm && !agreed && !changed;
-    const choice2 = confirming ? proposal : cat.value;
-    const reach = reachOf(r, choice2, contractId);
     const count = reach ? othersReached(r, choice2, contractOf) : 0;
     const later = reach && (reach !== "contract" || cycle?.value !== "0");
     $(".txOthers").hidden = !count && !(later && changed);
@@ -9651,7 +9704,11 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     $(".txPair .txToggle").hidden = !off && p.transfer;
     $(".txPair .txToggle small").textContent = !both.checked ? "Nur diese Buchung" : off ? "Beide sind keine Umbuchung mehr" : "Beide sind eine Umbuchung";
   };
-  others.onchange = assignment.onchange = update;
+  others.onchange = () => {
+    decided = true;
+    update();
+  };
+  assignment.onchange = update;
   if (cycle) cycle.onchange = update;
   if (p) both.onchange = update;
   transfer.onchange = () => {
@@ -9694,7 +9751,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     link.onclick = () => {
       dialog.close();
       clearFilters();
-      app.merchantFilter = partnerName(r, app.data);
+      app.merchantFilter = payeeName(r, app.data);
       if (app.page === "transactions") render();
       else location.hash = "transactions";
       window.scrollTo(0, 0);
@@ -9808,7 +9865,9 @@ function belongs(r, c) {
   if (source) return key2 === partnerKey(source, app.data);
   return [key2, cycleKey(r)].some((id) => c.id.startsWith(id));
 }
-var partnerOf = (c) => (planOf(c).source || c.rows.find((r) => belongs(r, c)) || c.rows[0]).name;
+var partnerRow = (c) => c.rows.find((r) => belongs(r, c)) || planOf(c).source || c.rows[0];
+var partnerOf = (c) => partnerRow(c).name;
+var nameOf = (r) => serviceOf(r.name) ? shopTitle(r) : r.name;
 var bookingBox = (open) => '<details class="contractBookings"' + (open ? " open" : "") + '><summary class="txRow"><span>Buchungen</span><span class="contractCount"></span>' + icon("down") + '</summary><div class="contractList"></div><div class="contractLinks">' + btn("addBooking", icon("plus") + "Buchung hinzufügen", "link") + btn("olderBookings", "", "link") + '</div><div class="contractAdd" hidden><input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen"><div class="contractList"></div></div></details>';
 var newestFirst = (a, b) => b.date.localeCompare(a.date);
 function bookingLine(r, state, details) {
@@ -9826,20 +9885,18 @@ function bookingCandidates(c, income, taken, query) {
   const owners = /* @__PURE__ */ new Map();
   for (const x of [...app.active, ...app.suggestions])
     if (x.id !== c.id) for (const r of x.rows) owners.set(r, shopTitle(x));
-  const partner = partnerOf(c).toLowerCase();
+  const partner = nameOf(partnerRow(c)).toLowerCase();
   const list = app.data.rows.filter(
     (r) => r.amount && r.amount > 0 === income && !r.transfer && !taken.has(r) && (!query || matchesSearch(r, [r.name, r.note || "", r.memo || ""].join(" "), query))
   );
   const amount = c.id ? c.amount : c.plan.amount;
-  const score = (r) => (r.name.toLowerCase() === partner ? 0 : 1) * 1e9 + (amount ? Math.abs(Math.abs(r.amount) - Math.abs(amount)) : 0);
-  list.sort(query ? newestFirst : (a, b) => score(a) - score(b));
+  const score = (r) => (nameOf(r).toLowerCase() === partner ? 0 : 1) * 1e9 + (amount ? Math.abs(Math.abs(r.amount) - Math.abs(amount)) : 0);
+  const scores = query ? null : new Map(list.map((r) => [r, score(r)]));
+  list.sort(query ? newestFirst : (a, b) => scores.get(a) - scores.get(b));
   return list.slice(0, query ? 20 : 6).map((r) => {
     const owner = owners.get(r);
-    const details = [
-      owner !== r.name && r.name,
-      account(r.account).name,
-      owner && "Vertrag " + owner
-    ];
+    const name = nameOf(r);
+    const details = [owner !== name && name, account(r.account).name, owner && "Vertrag " + owner];
     return bookingLine(r, "candidate", details);
   });
 }
@@ -9873,9 +9930,9 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
   const add = box3.querySelector("[data-act=addBooking]");
   const older = box3.querySelector("[data-act=olderBookings]");
   const draw = () => {
-    const now = current();
-    const partner = partnerOf(now);
-    const other = (r) => r.name !== partner && !belongs(r, now) && r.name;
+    const now = { ...current(), rows: [...rows2, ...c.rows] };
+    const partner = nameOf(partnerRow(now));
+    const other = (r) => nameOf(r) !== partner && (serviceOf(r.name) || !belongs(r, now)) && nameOf(r);
     const list = [.../* @__PURE__ */ new Set([...c.rows, ...rows2, ...left2()])].sort(newestFirst);
     const latest2 = list.filter((r) => !added.has(r)).slice(0, 6);
     const shown = list.filter((r) => all || latest2.includes(r) || added.has(r) || removed.has(r));
@@ -9965,7 +10022,7 @@ function knownPartners(text) {
     if (r.name === unnamed || !account(r.account)) continue;
     const names = [shopTitle(r), r.name].map((name) => name.toLowerCase());
     if (!names.some((name) => name.includes(term))) continue;
-    const key2 = partnerKey(r, app.data);
+    const key2 = cycleKey({ ...r, name: payeeName(r, app.data) });
     if (!found.has(key2)) found.set(key2, { r, first: names.some((name) => name.startsWith(term)) });
   }
   return [...found.values()].sort((a, b) => b.first - a.first).slice(0, 3).map(({ r }) => r);
@@ -10085,12 +10142,11 @@ var amountLine = (value, placeholder) => choice(
     'inputmode="decimal" placeholder="' + placeholder + '"' + (app.hidden ? ' class="veiled"' : "")
   )
 );
-var badge = (c, name) => shopBadge(name, c.amount < 0 && findShop(c, app.data)?.brand);
 var nameless = "Neuer Vertrag";
 function contractHeader(c, title, automatic) {
   const name = shopTitle(c) || nameless;
   return nameHeader({
-    badge: badge(c, name),
+    badge: bookingBadge(c, name),
     name,
     note: dueText(c),
     end: '<b class="' + (c.amount > 0 ? "green" : "") + '">' + signedAmount(c) + "</b>",
@@ -10103,7 +10159,7 @@ function changeHeader(form, c, name, note, amount) {
   const button = form.querySelector("[data-act=rename]");
   button.querySelector("span").lastChild.data = name || nameless;
   button.disabled = !name;
-  form.querySelector(".nameHead > .logo").outerHTML = name ? badge(c, name) : '<span class="logo">' + icon("contracts") + "</span>";
+  form.querySelector(".nameHead > .logo").outerHTML = name ? bookingBadge(c, name) : '<span class="logo">' + icon("contracts") + "</span>";
   const about = form.querySelector(".nameHead small");
   if (note && about.textContent !== note) about.textContent = note;
   const end = form.querySelector(".nameHead > b");
@@ -10383,7 +10439,7 @@ var rejectListed = (index2) => answer("rejectListed-" + index2, () => rejectCont
 var section = (title, text, entries) => entries.length ? "<section><h2>" + title + "</h2><p>" + text + "</p>" + entries.join("") + "</section>" : "";
 var question = (act, c, name, details) => btn(
   act,
-  badge(c, name) + "<span>" + esc(name) + details.map((text) => "<small>" + text + "</small>").join("") + "</span><b>" + fmt(c.amount) + "</b>" + icon("right"),
+  bookingBadge(c, name) + "<span>" + esc(name) + details.map((text) => "<small>" + text + "</small>").join("") + "</span><b>" + fmt(c.amount) + "</b>" + icon("right"),
   "row contract"
 );
 var pairName = (pair) => [...new Set(pair.map(shopTitle))].join(" / ");
@@ -10590,7 +10646,7 @@ function reviewRow(pending, duplicates, parallelCount) {
     "review",
     "shield",
     warnings ? warnings + (warnings === 1 ? " Hinweis prüfen" : " Hinweise prüfen") : parallelCount ? "Parallele Abos prüfen" : pending.length + (pending.length === 1 ? " Vertrag" : " Verträge") + " zu prüfen",
-    warnings ? [duplicates && "Mögliche Doppelverträge", app.missing.length && "Ausgebliebene Abbuchungen"].filter(Boolean).join(" · ") : parallelCount ? "Namen und Kategorien zuordnen" : pending.slice(0, 3).map((c) => esc(c.name)).join(" · ")
+    warnings ? [duplicates && "Mögliche Doppelverträge", app.missing.length && "Ausgebliebene Abbuchungen"].filter(Boolean).join(" · ") : parallelCount ? "Namen und Kategorien zuordnen" : pending.slice(0, 3).map((c) => esc(shopTitle(c))).join(" · ")
   );
 }
 function calendarRow() {
@@ -10621,7 +10677,7 @@ function contractList(items) {
     const group2 = (title, part) => '<div class="flex groupTitle"><b>' + title + " (" + part.length + ")</b>" + (app.contractOrder === "interval" ? "<b>" + fmt(Math.abs(sum(part))) + "</b>" : "") + "</div>" + lines(part);
     if (app.contractOrder !== "date")
       list.sort(
-        (a, b) => app.contractOrder === "name" ? a.name.localeCompare(b.name, "de") : Math.abs(b.amount) - Math.abs(a.amount)
+        (a, b) => app.contractOrder === "name" ? shopTitle(a).localeCompare(shopTitle(b), "de") : Math.abs(b.amount) - Math.abs(a.amount)
       );
     return '<h2 class="subhead">' + (sign === 1 ? "Einnahmen" : sign === 0 ? "Sparen & Anlegen" : "Ausgaben") + "</h2>" + (app.contractOrder === "interval" ? Object.entries(periods).map(([n, t]) => {
       const part = list.filter((c) => c.interval === +n);
@@ -12227,8 +12283,8 @@ var refreshBank = () => {
 };
 
 // web/ui/categories.mjs
-function shopBadge(name, brand) {
-  const slug = [brand && shopSlug(brand), providerSlug(name)].find(
+function shopBadge(name, brand, service) {
+  const slug = [brand && shopSlug(brand), service || providerSlug(name)].find(
     (s) => s && Object.hasOwn(shopFiles, s)
   );
   if (slug)
@@ -12244,18 +12300,22 @@ function shopBadge(name, brand) {
   return '<span class="logo initials" aria-hidden="true">' + esc(letters2 || "?") + "</span>";
 }
 function shopTitle(r) {
-  if (!r.transfer && r.amount < 0 && !app.data.plans?.[r.id]?.title) {
+  if (r.transfer || app.data.plans?.[r.id]?.title) return r.name;
+  if (r.amount < 0) {
     if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name)) return "Kontoführung";
     if (/^paypal/i.test(r.name) && /apple services/i.test(r.note || "")) return "Apple Services";
+    const shop = findShop(r, app.data);
+    if (shop) return shop.name;
   }
-  const shop = findShop(r, app.data);
-  if (r.transfer || app.data.plans?.[r.id]?.title || r.amount >= 0) return r.name;
-  return shop?.name || paymentTitle(r.name);
+  const service = serviceOf(r.name);
+  if (service) return calmName(payee(r, app.data)) || providerName(service);
+  return r.amount < 0 ? paymentTitle(r.name) : r.name;
 }
-function shopLine(r, mark = "") {
-  const name = shopTitle(r);
-  return withCircle(shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand), mark) + "<span>" + esc(name);
+function bookingBadge(r, name = shopTitle(r)) {
+  const shop = !r.transfer && r.amount < 0 && findShop(r, app.data);
+  return shopBadge(name, shop && shop.brand, !shop && serviceOf(r.name));
 }
+var shopLine = (r, mark = "") => withCircle(bookingBadge(r), mark) + "<span>" + esc(shopTitle(r));
 function manageShops({ term = "", own = false, top = 0 } = {}) {
   const list = shopIndex(app.data).list.slice().sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, "de"));
   const counts = /* @__PURE__ */ new Map();

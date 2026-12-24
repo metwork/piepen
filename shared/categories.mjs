@@ -1,6 +1,7 @@
 // Built-in categories, their hierarchy and the automatic categorization.
 import { special } from './category-names.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
+import { paidTo, serviceOf } from './payment-services.mjs'
 import { key, merchant } from './rows.mjs'
 
 export const rules = {
@@ -246,22 +247,27 @@ function classifyText(r) {
   if (station) return { cat: 'Bus & Bahn', match: station[0] }
   return { cat: r.amount > 0 ? special.income : special.other }
 }
+// Rules belong to whoever got the money. The bookings of a payment service that names no shop
+// share one.
 export function learnedCategory(r, s) {
   const shop = findShop(r, s)
-  if (shop && r.amount < 0 && s.tags['shop:' + shop.id]) return s.tags['shop:' + shop.id]
-  if (shop?.edited && r.amount < 0) return ''
+  if (shop && r.amount < 0) {
+    const rule = s.tags['shop:' + shop.id]
+    if (rule || shop.edited || serviceOf(r.name)) return rule || ''
+  }
+  const to = paidTo(r, s)
   // Do not apply a generic processor rule to unrelated payees.
   if (
     shop &&
-    /^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(r.name) &&
-    !findShop({ name: r.name }, s)
+    /^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(to.name) &&
+    !findShop({ name: to.name }, s)
   )
     return ''
-  return s.tags[merchant(r)] || s.tags[key(r)]
+  return s.tags[merchant(to)] || s.tags[key(to)]
 }
 // Nothing fits these bookings, and the user agreed with the general category. Payments in the other
 // direction are another matter, and whatever Piepen recognizes still comes first.
-const generalRule = (r) => merchant(r) + '|' + Math.sign(r.amount)
+const generalRule = (r, s) => merchant(paidTo(r, s)) + '|' + Math.sign(r.amount)
 export const modelThreshold = 0.85
 // The category chosen for a contract applies to its bookings. Finding contracts needs the
 // categories itself, so the id of the contract is only passed along where it is known.
@@ -290,7 +296,8 @@ export function categoryInfo(r, s, contractId) {
     result = classifyText(r)
     automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result })
   }
-  if (!result.match && s.tags[generalRule(r)]) return { ...result, learned: true, confirmed: true }
+  if (!result.match && s.tags[generalRule(r, s)])
+    return { ...result, learned: true, confirmed: true }
   if (s.mlEnabled === false || !r.ml || (result.match && (!result.term || result.exact)))
     return result
   const { cat, score } = r.ml
@@ -309,16 +316,17 @@ export function category(r, s, contractId) {
 export function learn(s, r, cat) {
   if (cat === special.transfer) return
   const shop = findShop(r, s)
-  const tag = shop && r.amount < 0 ? 'shop:' + shop.id : merchant(r)
+  const name = merchant(paidTo(r, s))
+  const tag = shop && r.amount < 0 ? 'shop:' + shop.id : name
   delete s.tags[tag]
-  delete s.tags[generalRule(r)]
+  delete s.tags[generalRule(r, s)]
   if (!cat) {
-    delete s.tags[merchant(r)]
+    delete s.tags[name]
     return
   }
   const found = categoryInfo({ ...r, cat: '', transfer: false, ml: undefined }, s)
   const general = !found.match && !found.learned && found.cat === cat
-  s.tags[general ? generalRule(r) : tag] = cat
+  s.tags[general ? generalRule(r, s) : tag] = cat
 }
 // Main categories can be assigned directly, with or without subcategories.
 export const families = {

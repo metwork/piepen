@@ -4,7 +4,13 @@ import { dayMs } from './dates.mjs'
 import { findShop } from './merchants.mjs'
 import { isCardPayment } from './purchases.mjs'
 import { key, unnamed } from './rows.mjs'
-import { mergeLabels, migrateLabels, renameLabels, retireLabels } from './migrations.mjs'
+import {
+  mergeLabels,
+  migrateLabels,
+  renameLabels,
+  retireLabels,
+  splitServiceRules,
+} from './migrations.mjs'
 
 function personKey(name) {
   const words =
@@ -115,6 +121,7 @@ export function prepare(s) {
   mergeLabels(s)
   retireLabels(s)
   renameLabels(s)
+  splitServiceRules(s)
   const pos = new Map()
   for (const r of s.rows) {
     r.account ??= 'main'

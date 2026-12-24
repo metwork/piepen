@@ -309,6 +309,59 @@ const withBookings = `
       [...row.children].map((el) => el.innerText).join(': '),
     )
 `
+// Purchases through PayPal, whose purpose names the shop or leaves a gap where it belongs.
+const withPurchases = `
+  const service = 'PayPal Europe S.a.r.l. et Cie S.C.A'
+  const bought = (shop, extra) =>
+    booking({
+      name: service,
+      note: '1234567890123/PP.1234.PP/. ' + shop + ', Ihr Einkauf bei ' + shop,
+      ...extra,
+    })
+  const noBookings = () => {
+    Object.assign(app.data, { rows: [], plans: {}, cycles: {} })
+    for (const account of app.data.accounts) delete account.pending
+  }
+  const title = (el) => el.querySelector('span:nth-child(2)').firstChild.textContent
+  // The icon in front of a name or the letters in its place.
+  const icon = (el) => {
+    const logo = el.querySelector('.logo')
+    return logo.querySelector('img')?.src.match(/([\\w-]+)\\.\\w+$/)[1] ?? logo.innerText
+  }
+`
+const withPayPal =
+  withBookings +
+  withPurchases +
+  `
+  const { category } = await import('/shared/engine.mjs')
+  const { changeShop, removeShop } = await import('/shared/merchants.mjs')
+  const { shopTitle } = await import('/ui/categories.mjs')
+  const addPurchases = () => {
+    noBookings()
+    const before = (n) => ({ date: day(app.today, -n), amount: -1000 - 100 * n })
+    bought('Testladen')
+    bought('TESTLADEN', before(1))
+    booking({ name: 'Testladen', ...before(2) })
+    bought('Musterwerk', before(3))
+    bought('', before(4))
+    bought('', before(5))
+    booking({ name: 'PayPal', note: 'PP.1234.PP/ABBUCHUNG VOM PAYPAL-KONTO', ...before(6) })
+    bought('Netflix', before(7))
+    bought('Testladen', { ...before(8), amount: 1000 })
+    prepare(app.data)
+    render()
+  }
+  // Name and icon of every booking in the list.
+  const listed = () => [...document.querySelectorAll('#results .row')].map((el) => [title(el), icon(el)])
+  // What the bookings of each shop count as.
+  const categories = () =>
+    Object.fromEntries(
+      Object.entries(Object.groupBy(app.data.rows, shopTitle)).map(([name, list]) => [
+        name,
+        list.map((r) => category(r, app.data)),
+      ]),
+    )
+`
 // The window of a contract. A year of rent joins the contracts of the demo.
 const withContracts =
   withBookings +
@@ -1170,7 +1223,7 @@ test(
         ],
       })
       await click('[data-act=merchantHistory]')
-      assert.match(await text('.expenseFilter'), /^test cafe · 6/)
+      assert.match(await text('.expenseFilter'), /^Test Cafe · 6/)
       assert.equal(await visible(mainDialog), false)
     })
 
@@ -1883,6 +1936,148 @@ test(
         service: ['Streaming (automatisch)', 'Streaming', true, 'Streaming'],
         rule: 'Shopping',
       })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the shop behind PayPal stands for the payment service', async () => {
+      const seen = await page(
+        withPayPal +
+          `
+          addPurchases()
+          const all = listed()
+          show(app.data.rows[0])
+          const opened = [icon(q('.txSummary')), q('.txSummary strong').innerText, ...facts()]
+          q('dialog').close()
+          app.query = 'paypal europe'
+          render()
+          const found = listed().length
+          app.query = ''
+          // A merchant of the user goes by its letters, like the ones without an icon.
+          changeShop(app.data, null, 'Buchladen Muster', 'Geschenke', ['Musterwerk'])
+          render()
+          const known = listed()[3]
+          removeShop(app.data, '@buchladen muster')
+          return { all, opened, found, known }`,
+      )
+      const refund = ['Testladen', 'paypal']
+      assert.deepEqual(seen, {
+        all: [
+          ['Testladen', 'paypal'],
+          ['Testladen', 'paypal'],
+          ['Testladen', 'T'],
+          ['Musterwerk', 'paypal'],
+          ...Array(3).fill(['PayPal', 'paypal']),
+          ['Netflix', 'netflix'],
+          refund,
+        ],
+        opened: [
+          'paypal',
+          'Testladen',
+          'Von: Girokonto',
+          'An: PayPal Europe S.a.r.l. et Cie S.C.A',
+          'Zweck: Testladen, Ihr Einkauf bei Testladen',
+        ],
+        found: 7,
+        known: ['Buchladen Muster', 'BM'],
+      })
+      // What somebody bought there directly belongs to the same shop.
+      for (const [n, title] of [
+        [0, 'Testladen · 4'],
+        [4, 'PayPal · 3'],
+      ]) {
+        await page(withPayPal + 'show(app.data.rows[' + n + '])')
+        assert.match(await text('.merchantTrend'), new RegExp('Alle ' + title.slice(-1) + ' Buch'))
+        await click('[data-act=merchantHistory]')
+        assert.equal(await text('.expenseFilter'), title + '\nFilter zurücksetzen')
+        const names = await page(withPayPal + 'return listed().map(([name]) => name)')
+        assert.deepEqual(names, Array(+title.slice(-1)).fill(title.slice(0, -4)))
+      }
+
+      const year = await page(
+        withPayPal +
+          `
+          noBookings()
+          bought('Testladen', { amount: -2000 })
+          bought('Musterwerk', { amount: -3000 })
+          bought('')
+          prepare(app.data)
+          const { yearPage } = await import('/ui/insights.mjs')
+          const box = document.createElement('div')
+          box.innerHTML = yearPage()
+          const lines = box.querySelectorAll('section:last-of-type .compareRow span')
+          return [...lines].map((el) => el.firstChild.textContent)`,
+      )
+      assert.deepEqual(year, ['Musterwerk', 'Testladen', 'PayPal'])
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a category chosen behind PayPal stays with its shop', async () => {
+      const others = '.txOthers'
+      const reopen = (n) => page(withPayPal + 'show(app.data.rows[' + n + '])')
+      const checked = () => page("return document.querySelector('[name=remember]').checked")
+      const state = async () => [await text(others), await checked()]
+      const saved = async () => {
+        await click(saving)
+        return page(withPayPal + 'return categories()')
+      }
+      await page(withPayPal + 'addPurchases()')
+      const open = await page(withPayPal + 'return categories()')
+
+      await reopen(0)
+      await chooseCategory('bekleidung')
+      const shop = 'Auch für andere Buchungen von Testladen\n3 weitere und alle künftigen'
+      assert.deepEqual(await state(), [shop, true])
+      const chosen = { ...open, Testladen: Array(4).fill('Bekleidung') }
+      assert.deepEqual(await saved(), chosen)
+
+      // Without a shop the others only follow when the user says so.
+      const group = 'PayPal-Buchungen ohne Händler'
+      await reopen(4)
+      const confirming = 'Auch andere ' + group + ' bestätigen\nNur diese Buchung'
+      assert.deepEqual(await state(), [confirming, false])
+      await chooseCategory('drogerie')
+      const single = 'Auch für andere ' + group + '\nNur diese Buchung'
+      assert.deepEqual(await state(), [single, false])
+      const [, second, third] = open.PayPal
+      assert.deepEqual(await saved(), { ...chosen, PayPal: ['Drogerie', second, third] })
+
+      await reopen(5)
+      await chooseCategory('drogerie')
+      await click(others + ' input')
+      const spread = single.replace('Nur diese Buchung', '1 weitere und alle künftigen')
+      assert.deepEqual(await state(), [spread, true])
+      // The switch keeps what somebody chose there.
+      await chooseCategory('restaurants')
+      assert.deepEqual(await state(), [spread, true])
+      const PayPal = ['Drogerie', 'Restaurants', 'Restaurants']
+      assert.deepEqual(await saved(), { ...chosen, PayPal })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a contract without a shop still shares its category', async () => {
+      const seen = await page(
+        withPayPal +
+          `
+          noBookings()
+          for (let i = 0; i < 6; i++) bought('', { amount: -1400, date: month(day(app.today, -5), -i) })
+          bought('', { amount: -7700, date: day(app.today, -9) })
+          app.data.cycles[service.toLowerCase() + '|-1'] = 1
+          show(app.data.rows[0])
+          const state = () => [q('.txOthers').innerText, q('[name=remember]').checked]
+          const { cat, assignment } = q('dialog form').elements
+          const set = (el, value) => {
+            el.value = value
+            el.dispatchEvent(new Event('change', { bubbles: true }))
+            return state()
+          }
+          return [set(cat, 'Bildung'), set(assignment, 'none'), set(assignment, '')]`,
+      )
+      const whole = [
+        'Auch für andere Buchungen dieses Vertrags\n5 weitere und alle künftigen',
+        true,
+      ]
+      const alone = ['Auch für andere PayPal-Buchungen ohne Händler\nNur diese Buchung', false]
+      assert.deepEqual(seen, [whole, alone, whole])
       assert.deepEqual(errors, [])
     })
 
@@ -2989,6 +3184,73 @@ test(
         ['kept', null],
       ])
       assert.deepEqual([seen.kino, seen.out], [['NETFLIX.COM'], [true, false]])
+    })
+
+    await bookingTest('a contract behind PayPal carries the name of its shop', async () => {
+      await open('contracts')
+      const seen = await page(
+        withContracts +
+          withPurchases +
+          `
+          noBookings()
+          const last = day(app.today, -5)
+          // One of the payments went to another shop at the same price.
+          for (let i = 0; i < 6; i++)
+            bought(i === 2 ? 'Musterwerk' : 'Testdienst', { amount: -1400, date: month(last, -i) })
+          for (let i = 0; i < 6; i++) booking({ name: 'Stadtwerke Muster', amount: -900, date: month(last, -i) })
+          for (let i = 0; i < 6; i++) booking({ name: 'Musikschule Muster', amount: -4500, date: month(last, -i) })
+          prepare(app.data)
+          render()
+          const review = q('main [data-act="goto-review"] small').textContent
+          bought('Testladen', { amount: -1500, date: day(app.today, -20) })
+          bought('Testdienst', { amount: -9900, date: day(app.today, -40) })
+          app.data.cycles[service.toLowerCase() + '|-1'] = 1
+          prepare(app.data)
+          app.contractOrder = 'name'
+          render()
+          app.contractOrder = 'interval'
+          const names = [...document.querySelectorAll('main .contract')].map(title)
+          const c = app.active.find((x) => x.amount === -1400)
+          const { dayItems } = await import('/ui/chart.mjs')
+          const box = document.createElement('div')
+          box.innerHTML = dayItems({ events: [c], estimates: [{ name: 'Lebensmittel', amount: -500 }] })
+          const days = [...box.querySelectorAll('.dayitem span')].map((el) => el.firstChild.textContent.trim())
+          planForm(c)
+          const top = [icon(q('.nameHead')), q('.nameHead strong').innerText]
+          const details = (list) => [...list.children].map((line) => line.querySelector('small')?.textContent ?? '')
+          const [own] = document.querySelectorAll('.contractList')
+          const mixed = details(own)
+          press('addBooking')
+          const offered = details(document.querySelectorAll('.contractList')[1])
+          return { names, review, days, top, mixed, offered: offered.slice(0, 2) }`,
+      )
+      assert.deepEqual(seen, {
+        names: ['Musikschule Muster', 'Stadtwerke Muster', 'Testdienst'],
+        review: 'Testdienst · Stadtwerke Muster · Musikschule Muster',
+        days: ['Testdienst', 'Lebensmittel'],
+        top: ['paypal', 'Testdienst'],
+        mixed: ['', '', 'Musterwerk', '', '', ''],
+        // Purchases at the same shop come first, then the closest amounts.
+        offered: ['Testdienst · Girokonto', 'Testladen · Girokonto'],
+      })
+      // Each shop can become a contract of its own. It keeps the name the bank knows.
+      const started = await page(
+        withMusic +
+          `
+          q('dialog').close()
+          newContract()
+          const found = type('paypal').map((entry) => entry.split('\\n')[0])
+          const [name] = choose('testl')
+          const other = q('.contractList .contractPayment small')?.textContent
+          return [found, name, header()[0], other]`,
+      )
+      assert.deepEqual(started, [
+        ['Testladen', 'Testdienst'],
+        'PayPal Europe S.a.r.l. et Cie S.C.A',
+        'Testladen',
+        null,
+      ])
+      assert.deepEqual(errors, [])
     })
 
     await bookingTest('a contract shows no hidden amount', async () => {
@@ -4694,7 +4956,7 @@ test(
           `
           bank('Nordbank')
           // Up to date, so nothing is migrated.
-          app.data.shopSchema = 5
+          app.data.shopSchema = 6
           app.data.labels = {
             Verein: { parent: 'Freizeit', color: '#e3a51e', symbol: '🎭' },
             // Such as after changes on two devices.

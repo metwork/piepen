@@ -129,7 +129,7 @@ function reviewRow(pending, duplicates, parallelCount) {
         ? 'Namen und Kategorien zuordnen'
         : pending
             .slice(0, 3)
-            .map((c) => esc(c.name))
+            .map((c) => esc(shopTitle(c)))
             .join(' · '),
   )
 }
@@ -186,7 +186,7 @@ function contractList(items) {
       if (app.contractOrder !== 'date')
         list.sort((a, b) =>
           app.contractOrder === 'name'
-            ? a.name.localeCompare(b.name, 'de')
+            ? shopTitle(a).localeCompare(shopTitle(b), 'de')
             : Math.abs(b.amount) - Math.abs(a.amount),
         )
       return (

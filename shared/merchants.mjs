@@ -225,12 +225,14 @@ export const shopSlug = (name) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 
+// Names in capitals only are easier to read without them.
+export const calmName = (name) =>
+  name === name.toUpperCase()
+    ? name.replace(/\p{L}{3,}/gu, (w) => w[0] + w.slice(1).toLowerCase())
+    : name
 export function paymentTitle(name) {
   const stripped = name
     .replace(/^(?:(?:visa|mastercard)\s+)?(?:sumup|paypal|stripe)\s*\*+\s*/i, '')
     .trim()
-  if (!stripped || stripped === name) return name
-  return stripped === stripped.toUpperCase()
-    ? stripped.replace(/\p{L}{3,}/gu, (w) => w[0] + w.slice(1).toLowerCase())
-    : stripped
+  return !stripped || stripped === name ? name : calmName(stripped)
 }

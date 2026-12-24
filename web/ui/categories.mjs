@@ -1,8 +1,9 @@
 import { changeLabel, families, labelNames, parentOf, rules } from '../../shared/engine.mjs'
 import { brandLogos } from '../logos.mjs'
-import { providerSlug } from '../payment-providers.mjs'
+import { providerName, providerSlug } from '../payment-providers.mjs'
 import { shopFiles, shopIcon } from '../shop-icons.mjs'
 import {
+  calmName,
   changeShop,
   findShop,
   normalizeShop,
@@ -11,16 +12,17 @@ import {
   shopIndex,
   shopSlug,
 } from '../../shared/merchants.mjs'
+import { payee, serviceOf } from '../../shared/payment-services.mjs'
 import { categoryField } from './category-picker.mjs'
 import { $, backLink, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
 import { withCircle } from './unseen.mjs'
 
-export function shopBadge(name, brand) {
-  // Icons from web/shops/ come first: the merchant's own, else that of a payment service in
-  // the name. Simple Icons logos and then initials fill the rest.
-  const slug = [brand && shopSlug(brand), providerSlug(name)].find(
+export function shopBadge(name, brand, service) {
+  // Icons from web/shops/ come first: the merchant's own, else that of the payment service. Simple
+  // Icons logos and then initials fill the rest.
+  const slug = [brand && shopSlug(brand), service || providerSlug(name)].find(
     (s) => s && Object.hasOwn(shopFiles, s),
   )
   if (slug)
@@ -57,23 +59,25 @@ export function shopBadge(name, brand) {
 }
 
 export function shopTitle(r) {
-  if (!r.transfer && r.amount < 0 && !app.data.plans?.[r.id]?.title) {
+  if (r.transfer || app.data.plans?.[r.id]?.title) return r.name
+  if (r.amount < 0) {
     if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name)) return 'Kontoführung'
     if (/^paypal/i.test(r.name) && /apple services/i.test(r.note || '')) return 'Apple Services'
+    const shop = findShop(r, app.data)
+    if (shop) return shop.name
   }
-  const shop = findShop(r, app.data)
-  if (r.transfer || app.data.plans?.[r.id]?.title || r.amount >= 0) return r.name
-  return shop?.name || paymentTitle(r.name)
+  const service = serviceOf(r.name)
+  if (service) return calmName(payee(r, app.data)) || providerName(service)
+  return r.amount < 0 ? paymentTitle(r.name) : r.name
+}
+// A shop that Piepen does not know gets the icon of the payment service in front of it.
+export function bookingBadge(r, name = shopTitle(r)) {
+  const shop = !r.transfer && r.amount < 0 && findShop(r, app.data)
+  return shopBadge(name, shop && shop.brand, !shop && serviceOf(r.name))
 }
 
-export function shopLine(r, mark = '') {
-  const name = shopTitle(r)
-  return (
-    withCircle(shopBadge(name, !r.transfer && r.amount < 0 && findShop(r, app.data)?.brand), mark) +
-    '<span>' +
-    esc(name)
-  )
-}
+export const shopLine = (r, mark = '') =>
+  withCircle(bookingBadge(r), mark) + '<span>' + esc(shopTitle(r))
 
 // The way back from a merchant leads to the list as it was left: with its search, its filter and at
 // the same place.

@@ -1,6 +1,7 @@
 import { special } from './category-names.mjs'
 import { bankNotice } from './contracts.mjs'
 import { findShop } from './merchants.mjs'
+import { paidTo, payee, serviceOf } from './payment-services.mjs'
 import { merchant, categoryInfo, learnedCategory } from './engine.mjs'
 
 export const correctionLimit = 5
@@ -18,9 +19,10 @@ const excludedLabels = new Set([
 
 export const isExample = (cat) => !!cat && !excludedLabels.has(cat)
 
-// Only explicit assignments and user-created merchant rules supply training labels.
+// Only explicit assignments and user-created merchant rules supply training labels. Without a payee
+// there is nothing to learn from.
 function trainingLabel(r, s) {
-  if (r.transfer || r.noTraining) return ''
+  if (r.transfer || r.noTraining || !payee(r, s)) return ''
   const cat = r.cat || learnedCategory(r, s)
   return isExample(cat) ? cat : ''
 }
@@ -44,7 +46,8 @@ function words(text) {
 function merchantGroup(r, s) {
   const shop = findShop(r, s)
   if (shop) return 'shop:' + shop.id
-  return words(merchant(r)).join(' ') || merchant(r).replace(/\d+/g, '#')
+  const name = merchant(paidTo(r, s))
+  return words(name).join(' ') || name.replace(/\d+/g, '#')
 }
 export function trainingStats(s) {
   const groups = new Set(),
@@ -59,9 +62,11 @@ export function trainingStats(s) {
   }
   return { count, merchants: groups.size, categories: labels.size }
 }
-function features(r, recurring) {
+function features(r, s, recurring) {
   const terms = new Set()
-  for (const word of words(r.name + ' ' + (r.note || ''))) {
+  // The standard text of a payment service is the same for every shop.
+  const text = serviceOf(r.name) ? payee(r, s) : r.name + ' ' + (r.note || '')
+  for (const word of words(text)) {
     terms.add('w:' + word)
     for (let n = 3; n <= 5; n++)
       for (let i = 0; i + n <= word.length; i++) terms.add(word.slice(i, i + n))
@@ -187,7 +192,7 @@ export function trainClassifier(s) {
       counts.set(x.group, n + 1)
       if (n >= 8 || taken >= 4000) return false
       taken++
-      x.terms = features(s.rows[x.index], x.recurring)
+      x.terms = features(s.rows[x.index], s, x.recurring)
       return true
     })
   result.stats.count = training.length
@@ -199,7 +204,7 @@ export function trainClassifier(s) {
     if (x.label || r.transfer || r.cat || r.noTraining) continue
     const info = categoryInfo({ ...r, ml: undefined }, s)
     if (info.learned || (info.match && (!info.term || info.exact))) continue
-    const prediction = predict({ direction: x.direction, terms: features(r, x.recurring) })
+    const prediction = predict({ direction: x.direction, terms: features(r, s, x.recurring) })
     if (prediction) result.predictions.push([x.index, prediction])
   }
   return result

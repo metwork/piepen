@@ -1,6 +1,7 @@
 // One-time upgrades of stored categories from older versions.
 import { findShop } from './merchants.mjs'
-import { families, parentOf } from './categories.mjs'
+import { payee, serviceOf } from './payment-services.mjs'
+import { families, learn, learnedCategory, parentOf } from './categories.mjs'
 
 // Migrate renamed built-ins once, retaining explicit assignments and custom metadata.
 const oldLabels = {
@@ -120,4 +121,26 @@ export function renameLabels(s) {
   }
   for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
   s.shopSchema = 5
+}
+// A category chosen for a purchase through a payment service used to apply to every shop behind it.
+// Now it only applies to its own shop, and so do the choices made so far. Purchases at the shops of
+// the directory always had rules of their own.
+export function splitServiceRules(s) {
+  if (s.shopSchema >= 6) return
+  const named = s.rows.filter((r) => serviceOf(r.name) && !findShop(r, s) && payee(r, s))
+  const shared = new Set(named.map((r) => serviceOf(r.name)))
+  for (const [k, cat] of Object.entries(s.tags)) {
+    const [name, direction = ''] = k.split(/(?=\|)/)
+    const service = serviceOf(name)
+    if (!service) continue
+    delete s.tags[k]
+    // A service that never named a shop keeps its rule for the bookings without one.
+    if (!shared.has(service)) s.tags[service + direction] ??= cat
+  }
+  // A refund says nothing about purchases. The latest choice for a shop counts.
+  const chosen = named.filter(
+    (r) => r.cat && !r.noTraining && r.amount < 0 && !learnedCategory(r, s),
+  )
+  for (const r of chosen.sort((a, b) => a.date.localeCompare(b.date))) learn(s, r, r.cat)
+  s.shopSchema = 6
 }

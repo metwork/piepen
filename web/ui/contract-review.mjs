@@ -2,9 +2,9 @@
 // alike are the same and why a debit did not arrive. The last two have windows of their own.
 import { category, paymentKey } from '../../shared/engine.mjs'
 import { decidePair, distinctBillingDays } from '../../shared/forecast.mjs'
-import { shopTitle } from './categories.mjs'
+import { bookingBadge, shopTitle } from './categories.mjs'
 import { automaticText, categoryField } from './category-picker.mjs'
-import { badge, choice, planForm, rejectContract, typed } from './contract-dialog.mjs'
+import { choice, planForm, rejectContract, typed } from './contract-dialog.mjs'
 import { contractAt, contractLine, periods, placeOf } from './contracts.mjs'
 import { answer, backLink, btn, date, esc, fmt, icon, modal, nearDate } from './dom.mjs'
 import { group, pageLine } from './setting-lines.mjs'
@@ -45,7 +45,7 @@ const section = (title, text, entries) =>
 const question = (act, c, name, details) =>
   btn(
     act,
-    badge(c, name) +
+    bookingBadge(c, name) +
       '<span>' +
       esc(name) +
       details.map((text) => '<small>' + text + '</small>').join('') +

@@ -1,4 +1,5 @@
 import { coverage, day, sum } from '../../shared/engine.mjs'
+import { shopTitle } from './categories.mjs'
 import { $, date, esc, fmt, signed } from './dom.mjs'
 import { app } from './state.mjs'
 
@@ -166,7 +167,7 @@ export function dayItems(p) {
       .map(
         (r, i) =>
           '<div class="dayitem"><span>' +
-          esc(r.name) +
+          esc(i < p.events.length ? shopTitle(r) : r.name) +
           ' <small>' +
           (i >= p.events.length
             ? 'geschätzt'

@@ -2,6 +2,7 @@
 import { special } from './category-names.mjs'
 import { findShop } from './merchants.mjs'
 import { day, dayMs, distance, month, monthsBetween, validDate } from './dates.mjs'
+import { paidTo, serviceOf } from './payment-services.mjs'
 import { cycleKey, key, merchant } from './rows.mjs'
 import { category, everyday, frequentShops, parentOf } from './categories.mjs'
 
@@ -33,6 +34,12 @@ export function partnerName(r, s) {
   )
     return shop.name
   return name.replace(/\s+(gmbh|ag|se|gmbh & co kg)$/, '')
+}
+// The partner in lists and analyses. Behind a payment service that is the shop. Contracts keep the
+// service, because their ids contain it.
+export function payeeName(r, s) {
+  const name = partnerName(r, s)
+  return serviceOf(name) ? partnerName(paidTo(r, s), s) : name
 }
 // Bookings with the same key have the same partner, account and direction.
 export const partnerKey = (r, s) => cycleKey({ ...r, name: partnerName(r, s) })

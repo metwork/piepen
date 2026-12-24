@@ -1,5 +1,5 @@
 // Offers partners of earlier bookings while the partner of a new contract is typed.
-import { partnerKey, partnerName, unnamed } from '../../shared/engine.mjs'
+import { cycleKey, partnerKey, partnerName, payeeName, unnamed } from '../../shared/engine.mjs'
 import { shopTitle } from './categories.mjs'
 import { esc, fmt, money, nearDate } from './dom.mjs'
 import { account, app } from './state.mjs'
@@ -18,7 +18,7 @@ function knownPartners(text) {
     if (r.name === unnamed || !account(r.account)) continue
     const names = [shopTitle(r), r.name].map((name) => name.toLowerCase())
     if (!names.some((name) => name.includes(term))) continue
-    const key = partnerKey(r, app.data)
+    const key = cycleKey({ ...r, name: payeeName(r, app.data) })
     if (!found.has(key)) found.set(key, { r, first: names.some((name) => name.startsWith(term)) })
   }
   return [...found.values()]
