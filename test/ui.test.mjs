@@ -24,9 +24,11 @@ const required = process.env.PIEPEN_UI_TESTS === 'required'
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // Names the step that hangs instead of waiting for the overall test timeout.
 function within(promise, label, ms = 20000) {
+  // Made here, so it tells which line of a test waits.
+  const error = Error('Timed out: ' + label)
   let timer
   const limit = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(Error('Timed out: ' + label)), ms)
+    timer = setTimeout(reject, ms, error)
   })
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer))
 }
