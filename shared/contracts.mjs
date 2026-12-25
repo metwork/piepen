@@ -453,7 +453,8 @@ export function bookingContracts(s, today, active) {
 // Makes payments no contract any more. They keep the category that was chosen for it.
 export function dropContract(s, id, rows, today) {
   const { cat } = s.plans[id] || {}
-  if (cat) for (const r of rows) if (!r.cat) Object.assign(r, { cat, noTraining: true })
+  if (cat)
+    for (const r of rows) if (!r.cat && !r.noRule) Object.assign(r, { cat, noTraining: true })
   for (const [from, to] of Object.entries(s.mergedContracts || {}))
     if (to === id) dropContract(s, from, [], today)
   const groups = contractGroups(s, today)

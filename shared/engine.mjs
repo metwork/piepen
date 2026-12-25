@@ -24,6 +24,7 @@ export {
   categoryInfo,
   category,
   learn,
+  leaveOut,
   families,
   parentOf,
   labelNames,

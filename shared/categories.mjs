@@ -285,6 +285,7 @@ function classifyText(r) {
 // person are another matter. Without one, a refund follows the purchases.
 const received = '|+'
 export function learnedCategory(r, s) {
+  if (r.noRule) return ''
   const shop = findShop(r, s)
   if (shop && r.amount < 0) {
     const rule = s.tags['shop:' + shop.id]
@@ -310,7 +311,7 @@ export const modelThreshold = 0.85
 export function categoryInfo(r, s, contractId) {
   if (r.transfer) return { cat: special.transfer, transfer: true }
   if (r.cat) return { cat: r.cat, manual: true }
-  const agreed = s.plans?.[contractId]?.cat
+  const agreed = !r.noRule && s.plans?.[contractId]?.cat
   if (agreed) return { cat: agreed, contract: true }
   const learned = learnedCategory(r, s)
   if (learned) return { cat: learned, learned: true }
@@ -330,6 +331,7 @@ export function categoryInfo(r, s, contractId) {
     result = classifyText(r)
     automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result })
   }
+  if (r.noRule) return result
   if (!result.match && s.tags[generalRule(r, s)])
     return { ...result, learned: true, confirmed: true }
   if (s.mlEnabled === false || !r.ml || (result.match && (!result.term || result.exact)))
@@ -363,6 +365,13 @@ export function learn(s, r, cat) {
   const found = categoryInfo({ ...r, cat: '', transfer: false, ml: undefined }, s)
   const general = !found.match && !found.learned && found.cat === cat
   s.tags[general ? generalRule(r, s) : tag] = cat
+}
+// Keeps a booking as it is before the others of its partner or contract get another category. What
+// it owes to a rule or to the model becomes its own. Otherwise neither of them applies from now on,
+// because the model would learn from the others. So Piepen still asks about one that nothing fits.
+export function leaveOut(r, s, contractId) {
+  const { cat, contract, learned, model } = categoryInfo(r, s, contractId)
+  Object.assign(r, contract || learned || model ? { cat, noTraining: true } : { noRule: true })
 }
 // Main categories can be assigned directly, with or without subcategories.
 export const families = {

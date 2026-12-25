@@ -201,7 +201,7 @@ export function trainClassifier(s) {
   result.stats.ready = true
   for (const x of samples) {
     const r = s.rows[x.index]
-    if (x.label || r.transfer || r.cat || r.noTraining) continue
+    if (x.label || r.transfer || r.cat || r.noTraining || r.noRule) continue
     const info = categoryInfo({ ...r, ml: undefined }, s)
     if (info.learned || info.file || (info.match && (!info.term || info.exact))) continue
     const prediction = predict({ direction: x.direction, terms: features(r, s, x.recurring) })

@@ -217,6 +217,7 @@ const additions = (r) => ({
   fileCat: r?.fileCat,
   noTransfer: r?.noTransfer,
   noTraining: r?.noTraining,
+  noRule: r?.noRule,
   memo: r?.memo,
   contractId: r?.contractId,
   ml: r?.ml,

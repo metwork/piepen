@@ -1873,7 +1873,11 @@ label.txRow,
   padding: 0 0 11px;
   line-height: 1.4;
 }
-/* Leads to the other side of the transfer. */
+.txOthers .txToggle {
+  padding-bottom: 0;
+}
+/* Lines that open a list or lead to another booking. */
+button.txReach,
 .txPair > button {
   width: 100%;
   height: auto;
@@ -1881,6 +1885,85 @@ label.txRow,
   background: none;
   text-align: left;
   white-space: normal;
+}
+/* How far a new category reaches. It takes up the gap to the switch, so it is easier to tap. */
+button.txReach {
+  justify-content: flex-start;
+  gap: 5px;
+  margin-top: -5px;
+  padding: 8px 0 13px;
+  color: var(--accent);
+}
+.txReach small {
+  color: inherit;
+  font-size: 13px;
+}
+.txReach svg {
+  width: 15px;
+  height: 15px;
+}
+.txReach[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+button.txReach:disabled {
+  color: var(--dim);
+  opacity: 1;
+  cursor: default;
+}
+.txReach:disabled svg {
+  display: none;
+}
+.followerList {
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--card);
+}
+.follower {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 2px 11px;
+  padding: 10px 0;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.follower + * {
+  border-top: 1px solid var(--line);
+}
+.follower input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--fill);
+}
+/* The reference below the date has room for the text of a whole transfer. */
+.follower small {
+  display: -webkit-box;
+  grid-column: 2 / -1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  color: var(--dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.follower b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Only what is left out has to say what becomes of it. */
+.follower:has(:checked) .stays {
+  display: none;
+}
+.follower .stays {
+  color: var(--accent);
+}
+.followerList .link {
+  width: 100%;
+  height: 42px;
+  border-radius: 0;
 }
 .txPair > button:hover > svg {
   color: var(--accent);
@@ -5342,6 +5425,7 @@ var init_de = __esm({
       "Learning turned off": "Lernen ausgeschaltet",
       "Learning turned on": "Lernen eingeschaltet",
       "Learns from your corrections": "Lernt aus deinen Korrekturen",
+      "Left out by you": "Von dir ausgenommen",
       "Left over": "Übrig",
       Leisure: "Freizeit",
       less: "weniger",
@@ -5742,6 +5826,7 @@ var init_de = __esm({
       "Still needs examples": "Braucht noch Beispiele",
       "Still open": "Noch offen",
       "Still to review": "Noch zu prüfen",
+      "Stays in {category}": "Bleibt in {category}",
       "Stop planning it": "Nicht mehr einplanen",
       "Stored so far": "Bisher gespeichert",
       Streaming: "Streaming",
@@ -6577,6 +6662,7 @@ function classifyText(r) {
 }
 var received = "|+";
 function learnedCategory(r, s) {
+  if (r.noRule) return "";
   const shop = findShop(r, s);
   if (shop && r.amount < 0) {
     const rule2 = s.tags["shop:" + shop.id];
@@ -6593,7 +6679,7 @@ var modelThreshold = 0.85;
 function categoryInfo(r, s, contractId2) {
   if (r.transfer) return { cat: special.transfer, transfer: true };
   if (r.cat) return { cat: r.cat, manual: true };
-  const agreed = s.plans?.[contractId2]?.cat;
+  const agreed = !r.noRule && s.plans?.[contractId2]?.cat;
   if (agreed) return { cat: agreed, contract: true };
   const learned = learnedCategory(r, s);
   if (learned) return { cat: learned, learned: true };
@@ -6612,6 +6698,7 @@ function categoryInfo(r, s, contractId2) {
     result2 = classifyText(r);
     automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result: result2 });
   }
+  if (r.noRule) return result2;
   if (!result2.match && s.tags[generalRule(r, s)])
     return { ...result2, learned: true, confirmed: true };
   if (s.mlEnabled === false || !r.ml || result2.match && (!result2.term || result2.exact))
@@ -6640,6 +6727,10 @@ function learn(s, r, cat) {
   const found = categoryInfo({ ...r, cat: "", transfer: false, ml: void 0 }, s);
   const general = !found.match && !found.learned && found.cat === cat;
   s.tags[general ? generalRule(r, s) : tag] = cat;
+}
+function leaveOut(r, s, contractId2) {
+  const { cat, contract, learned, model } = categoryInfo(r, s, contractId2);
+  Object.assign(r, contract || learned || model ? { cat, noTraining: true } : { noRule: true });
 }
 var families = {
   Drogerie: [],
@@ -8028,7 +8119,7 @@ function bookingContracts(s, today, active) {
 function dropContract(s, id, rows2, today) {
   const { cat } = s.plans[id] || {};
   if (cat) {
-    for (const r of rows2) if (!r.cat) Object.assign(r, { cat, noTraining: true });
+    for (const r of rows2) if (!r.cat && !r.noRule) Object.assign(r, { cat, noTraining: true });
   }
   for (const [from, to] of Object.entries(s.mergedContracts || {}))
     if (to === id) dropContract(s, from, [], today);
@@ -10181,7 +10272,7 @@ function trainClassifier(s) {
   result2.stats.ready = true;
   for (const x of samples) {
     const r = s.rows[x.index];
-    if (x.label || r.transfer || r.cat || r.noTraining) continue;
+    if (x.label || r.transfer || r.cat || r.noTraining || r.noRule) continue;
     const info = categoryInfo({ ...r, ml: void 0 }, s);
     if (info.learned || info.file || info.match && (!info.term || info.exact)) continue;
     const prediction = predict({ direction: x.direction, terms: features(r, s, x.recurring) });
@@ -11861,6 +11952,100 @@ function matchesSearch(r, text, query) {
   });
 }
 
+// web/ui/followers.mjs
+function followers(r, reach, confirming) {
+  if (reach === "contract")
+    return confirming ? t("Also confirm others of this contract") : t("Also for other transactions of this contract");
+  const name = shopTitle(r);
+  if (!payee(r, app.data)) {
+    const joined = name.replace(" ", "-");
+    return confirming ? t("Also confirm other {name} transactions without a merchant", { name, joined }) : t("Also for other {name} transactions without a merchant", { name, joined });
+  }
+  if (r.name === unnamed)
+    return confirming ? t("Also confirm others without a name") : t("Also for other transactions without a name");
+  return confirming ? t("Also confirm others from {name}", { name }) : t("Also for other transactions from {name}", { name });
+}
+function reachOf(r, cat, contractId2) {
+  if (cat === (r.cat || "") || [cat, r.cat].includes(special.transfer)) return "";
+  const agreed = app.data.plans[contractId2]?.cat;
+  if (contractId2 && cat) return cat === agreed ? "" : "contract";
+  const info = automaticInfo(r, contractId2);
+  if (info.byWording && info.cat === cat) return "";
+  return cat || info.learned ? "partner" : "";
+}
+function spread(s, r, cat, contractId2) {
+  const reach = reachOf(r, cat, contractId2);
+  if (reach === "contract") s.plans[contractId2] = { ...s.plans[contractId2], cat };
+  else if (reach) learn(s, r, cat);
+}
+function withFollowers(r, cat, contractId2) {
+  const { tags, plans } = app.data;
+  const data = { ...app.data, tags: { __proto__: null, ...tags }, plans: { ...plans } };
+  spread(data, r, cat, contractId2);
+  return data;
+}
+function automaticCategory(r, others, contractId2) {
+  const data = others ? withFollowers(r, "", contractId2) : app.data;
+  return category({ ...r, cat: "", transfer: false }, data, contractId2);
+}
+function othersReached(r, cat, contractOf) {
+  const data = withFollowers(r, cat, contractOf.get(r));
+  const state = (x, s, contracts2) => {
+    const contractId2 = contracts2.get(x);
+    return category(x, s, contractId2) + needsReview(x, s, contractId2);
+  };
+  return app.data.rows.filter(
+    (x) => x !== r && state(x, data, contractOf) !== state(x, app.data, app.contractOf)
+  );
+}
+function followerRow(r, x, choice2, left2) {
+  const name = shopTitle(x);
+  const cat = bookingCategory(x);
+  const about = [name !== shopTitle(r) && name, shortPurpose(x.note)].filter(Boolean);
+  return '<label class="check follower"><input type="checkbox" value="' + app.data.rows.indexOf(x) + '"' + (left2 ? "" : " checked") + "><span>" + longDate(x.date) + '</span><b class="' + (x.amount > 0 ? "green" : "") + '">' + signedAmount(x) + "</b>" + about.map((text) => "<small>" + esc(text) + "</small>").join("") + '<small class="stays">' + (cat === choice2 ? t("Still to review") : t("Stays in {category}", { category: esc(labelText(cat)) })) + "</small></label>";
+}
+function followerList(r, left2) {
+  const others = $("[name=remember]");
+  const line3 = $(".txReach");
+  const list = $(".followerList");
+  let rows2 = [];
+  let later, choice2;
+  let limit = 8;
+  const count = () => {
+    const n = rows2.filter((x) => !left2.has(x)).length;
+    line3.firstChild.textContent = !others.checked || !(n || later) ? t("Only this transaction") : !n ? t("All future ones") : later ? t("{n} more and all future ones", { n }) : t("{n} more", { n });
+  };
+  const draw = () => {
+    list.hidden = line3.disabled || line3.ariaExpanded !== "true";
+    const shown = rows2.length > limit + 2 ? rows2.slice(0, limit) : rows2;
+    const older = rows2.length - shown.length;
+    list.innerHTML = list.hidden ? "" : shown.map((x) => followerRow(r, x, choice2, left2.has(x))).join("") + (older ? btn("olderFollowers", t("{n} older", { n: older }), "link") : "");
+  };
+  line3.ariaExpanded = false;
+  line3.onclick = () => {
+    line3.ariaExpanded = line3.ariaExpanded !== "true";
+    draw();
+  };
+  list.onchange = ({ target }) => {
+    const x = app.data.rows[target.value];
+    if (target.checked) left2.delete(x);
+    else left2.add(x);
+    count();
+  };
+  list.onclick = ({ target }) => {
+    if (target.dataset.act !== "olderFollowers") return;
+    limit += 50;
+    draw();
+  };
+  return (reached, next) => {
+    rows2 = reached;
+    ({ later, choice: choice2 } = next);
+    line3.disabled = !others.checked || !rows2.length;
+    count();
+    draw();
+  };
+}
+
 // web/ui/transactions.mjs
 function clearFilters() {
   app.merchantFilter = "";
@@ -11942,7 +12127,7 @@ function categoryHint(r, contractId2) {
     });
   if (info.confirmed) return t("Confirmed by you");
   if (info.learned) return t("Learned from your correction");
-  if (!info.match) return t("No matching rule found");
+  if (!info.match) return r.noRule ? t("Left out by you") : t("No matching rule found");
   const term = info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? " → " + esc(info.term) : "";
   return t("Recognized by “{match}”", { match: esc(info.match) }) + term;
 }
@@ -12064,58 +12249,13 @@ function categoryProposal(r) {
     confirm: automatic && (isExample(proposal) || needsReview(r, app.data, contractIdOf(r)))
   };
 }
-var toggle = (name, on, text) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + "></label>";
+var toggle = (name, on, text, described) => '<label class="check txToggle">' + text + '<input type="checkbox" name="' + name + '" ' + (on ? "checked" : "") + (described ? ' aria-describedby="' + described + '"' : "") + "></label>";
 function categoryRow(r, { suggested, confirm }) {
-  return '<div class="txCategory"><label class="txRow"><span>' + t("Category") + "</span>" + categoryField("cat", r.cat || "", "", { transfer: true, plain: true }) + '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' + (confirm ? btn("acceptCategory", suggested ? t("Accept") : t("Confirm|category"), "acceptCategory") : "") + '</div><div class="txOthers">' + toggle(
-    "remember",
-    true,
-    "<span>" + esc(followers(r)) + '<small aria-live="polite"></small></span>'
-  ) + "</div></div>";
-}
-function followers(r, reach, confirming) {
-  if (reach === "contract")
-    return confirming ? t("Also confirm others of this contract") : t("Also for other transactions of this contract");
-  const name = shopTitle(r);
-  if (!payee(r, app.data)) {
-    const joined = name.replace(" ", "-");
-    return confirming ? t("Also confirm other {name} transactions without a merchant", { name, joined }) : t("Also for other {name} transactions without a merchant", { name, joined });
-  }
-  if (r.name === unnamed)
-    return confirming ? t("Also confirm others without a name") : t("Also for other transactions without a name");
-  return confirming ? t("Also confirm others from {name}", { name }) : t("Also for other transactions from {name}", { name });
-}
-function reachOf(r, cat, contractId2) {
-  if (cat === (r.cat || "") || [cat, r.cat].includes(special.transfer)) return "";
-  const agreed = app.data.plans[contractId2]?.cat;
-  if (contractId2 && cat) return cat === agreed ? "" : "contract";
-  const info = automaticInfo(r, contractId2);
-  if (info.byWording && info.cat === cat) return "";
-  return cat || info.learned ? "partner" : "";
-}
-function spread(s, r, cat, contractId2) {
-  const reach = reachOf(r, cat, contractId2);
-  if (reach === "contract") s.plans[contractId2] = { ...s.plans[contractId2], cat };
-  else if (reach) learn(s, r, cat);
-}
-function withFollowers(r, cat, contractId2) {
-  const { tags, plans } = app.data;
-  const data = { ...app.data, tags: { __proto__: null, ...tags }, plans: { ...plans } };
-  spread(data, r, cat, contractId2);
-  return data;
-}
-function automaticCategory(r, others, contractId2) {
-  const data = others ? withFollowers(r, "", contractId2) : app.data;
-  return category({ ...r, cat: "", transfer: false }, data, contractId2);
-}
-function othersReached(r, cat, contractOf) {
-  const data = withFollowers(r, cat, contractOf.get(r));
-  const state = (x, s, contracts2) => {
-    const contractId2 = contracts2.get(x);
-    return category(x, s, contractId2) + needsReview(x, s, contractId2);
-  };
-  return app.data.rows.filter(
-    (x) => x !== r && state(x, data, contractOf) !== state(x, app.data, app.contractOf)
-  ).length;
+  return '<div class="txCategory"><label class="txRow"><span>' + t("Category") + "</span>" + categoryField("cat", r.cat || "", "", { transfer: true, plain: true }) + '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' + (confirm ? btn("acceptCategory", suggested ? t("Accept") : t("Confirm|category"), "acceptCategory") : "") + '</div><div class="txOthers">' + toggle("remember", true, "<span>" + esc(followers(r)) + "</span>", "txReach") + btn(
+    "showFollowers",
+    '<small id="txReach" aria-live="polite"></small>' + icon("down"),
+    "txReach"
+  ) + '<div class="followerList" hidden></div></div></div>';
 }
 function pairRow(p) {
   const label = "<span>" + t("Matching transaction") + "</span>";
@@ -12205,19 +12345,26 @@ function contractsAfter(r, k, { cycle, ...f }) {
   );
   return contractOf.set(r, contractOf.get(item));
 }
-function saveBooking(i, r, k, f) {
+function saveBooking(i, r, k, f, left2) {
   const item = { ...r };
   item.memo = f.memo.trim();
   if (f.transfer && !r.transfer) f.cat = special.transfer;
   if (!f.transfer && f.cat === special.transfer) f.cat = "";
   item.cat = f.cat;
   item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
-  const contractId2 = contractsAfter(r, k, f).get(r);
+  const contractOf = contractsAfter(r, k, f);
+  const contractId2 = contractOf.get(r);
+  const changed = f.cat !== (r.cat || "");
+  if (changed && f.remember && left2.size) {
+    for (const x of othersReached(r, f.cat, contractOf))
+      if (left2.has(x)) leaveOut(x, app.data, contractIdOf(x));
+  }
   const p = counterpart(app.data, r);
   if (p && (f.transfer ? !p.transfer : r.transfer))
     setTransfer(p, f.pairTransfer ? f.transfer : p.transfer);
-  if (f.cat !== (r.cat || "")) {
+  if (changed) {
     item.noTraining = !f.remember;
+    delete item.noRule;
     delete item.ml;
     if (f.remember) spread(app.data, r, f.cat, contractId2);
     if (f.cat && f.cat === app.data.plans[contractId2]?.cat) item.cat = "";
@@ -12230,7 +12377,7 @@ function saveBooking(i, r, k, f) {
   writeContract(app.data, item, r, k, f);
   return save(t("Transaction saved"));
 }
-function wireBookingDialog(r, p, k, { proposal, confirm }) {
+function wireBookingDialog(r, p, k, { proposal, confirm }, left2) {
   const form = dialog.querySelector("form");
   const memo = $("textarea[name=memo]");
   const cat = $("#cat");
@@ -12240,10 +12387,11 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
   const { assignment, cycle } = form.elements;
   form.querySelector(":scope > .primary").hidden = true;
   const used = ({ target }) => {
-    if (target !== others) offerSaving(target);
+    if (!target.closest(".txOthers")) offerSaving(target);
   };
   form.oninput = form.onchange = memo.onclick = used;
   let decided = false;
+  const showFollowers = followerList(r, left2);
   const update = () => {
     const off = !transfer.checked;
     const changed = cat.value !== (r.cat || "") || off === !!r.transfer;
@@ -12258,18 +12406,19 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     const confirming = confirm && !agreed && !changed;
     const choice2 = confirming ? proposal : cat.value;
     const reach = reachOf(r, choice2, contractId2);
-    if (!decided) others.checked = !r.noTraining && (reach !== "partner" || !!payee(r, app.data));
+    if (!decided)
+      others.checked = !r.noTraining && !r.noRule && (reach !== "partner" || !!payee(r, app.data));
     setAutomatic("cat", found ? special.transfer : automaticCategory(r, others.checked, contractId2));
     const reason = changed && !agreed ? t("Automatic categorization") : categoryHint(r, contractId2);
     const hint = off && !cat.value ? reason : "";
     $("#txSource").innerHTML = hint;
     $(".txHint").hidden = !hint;
     if (confirm) $("[data-act=acceptCategory]").hidden = agreed;
-    const count = reach ? othersReached(r, choice2, contractOf) : 0;
+    const reached = reach ? othersReached(r, choice2, contractOf) : [];
     const later = reach && (reach !== "contract" || cycle?.value !== "0");
-    $(".txOthers").hidden = !count && !(later && changed);
-    $(".txOthers span").firstChild.data = followers(r, reach, confirming && !isExample(proposal));
-    $(".txOthers small").textContent = !others.checked ? t("Only this transaction") : !count ? t("All future ones") : later ? t("{n} more and all future ones", { n: count }) : t("{n} more", { n: count });
+    $(".txOthers").hidden = !reached.length && !(later && changed);
+    $(".txOthers span").textContent = followers(r, reach, confirming && !isExample(proposal));
+    showFollowers(reached, { later, choice: choice2 });
     $(".txContractBox").hidden = !off;
     $(".txPair").hidden = off && !(r.transfer && p);
     if (!p) return;
@@ -12344,16 +12493,17 @@ function edit(i, back, memo) {
   const p = counterpart(app.data, r);
   const proposal = categoryProposal(r);
   const { chart: chart2 = "", others } = merchantHistory(r);
+  const left2 = /* @__PURE__ */ new Set();
   modal(
     t("Transaction"),
     (back ? backLink("bookingBack", back.label) : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + pairRow(p) + contractRow(r, c, k) + memoRow(memo) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact(t("History"), others) : "") + "</dl>" + chart2 + moreOptions(r),
     async (f) => {
-      await saveBooking(i, r, k, f);
+      await saveBooking(i, r, k, f, left2);
       back?.open(true);
     }
   );
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open();
-  wireBookingDialog(r, p, k, proposal);
+  wireBookingDialog(r, p, k, proposal, left2);
   if (memo !== saved2) dialog.querySelector("form > .primary").hidden = false;
   if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back);
   markSeen(r);
@@ -15638,7 +15788,7 @@ function undoImport(s, id, today) {
 }
 
 // shared/version.mjs
-var version = "2026.12.25-7";
+var version = "2026.12.25-8";
 
 // web/ui/settings.mjs
 var openReviews = () => app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length;

@@ -433,7 +433,7 @@ const withPerson =
   const { contractIdOf } = await import('/ui/state.mjs')
   const person = 'Alex Beispiel'
   const pay = (amount, date) => booking({ name: person, amount, date })
-  const payments = () => app.data.rows.filter((r) => r.name === person)
+  const payments = (name = person) => app.data.rows.filter((r) => r.name === name)
   const rents = () => payments().filter((r) => r.amount === 50000)
   const others = () => payments().filter((r) => r.amount !== 50000)
   const addPerson = (last = day(app.today, -5)) => {
@@ -446,7 +446,7 @@ const withPerson =
   }
   // How often the list names each category for the payments of this person.
   const listed = (filter = '') => {
-    Object.assign(app, { merchantFilter: partnerName(rents()[0], app.data), filter })
+    Object.assign(app, { merchantFilter: partnerName(payments()[0], app.data), filter })
     render()
     Object.assign(app, { merchantFilter: '', filter: '' })
     const names = [...document.querySelectorAll('main .row small')].map((el) => el.innerText.split(' · ')[0])
@@ -474,6 +474,37 @@ const withPerson =
     q('dialog form').requestSubmit()
     return closed()
   }
+`
+// The list of the bookings that follow a new category, below its switch.
+const withFollowers =
+  withPerson +
+  `
+  const { needsReview } = await import('/shared/classifier.mjs')
+  const addRates = () => {
+    for (const [days, amount, note] of [
+      [0, -15000, 'Rate 3'],
+      [43, -12000, 'Rate 2'],
+      [118, -48000, 'Urlaub Ostsee'],
+      [240, -9000, 'Rate 1'],
+    ])
+      booking({ name: person, date: day(app.today, -days), amount, note })
+  }
+  // The amount and the visible texts of each line.
+  const followers = () => {
+    const list = q('.followerList')
+    if (!list.checkVisibility()) return null
+    return [...list.children].map((line) =>
+      [...line.querySelectorAll('b, small')].filter((x) => x.checkVisibility()).map((x) => x.innerText),
+    )
+  }
+  // The category of each booking. A question mark stands for one that still needs a check.
+  const found = (name) =>
+    payments(name)
+      .map((r) => {
+        const id = contractIdOf(r)
+        return category(r, app.data, id) + (needsReview(r, app.data, id) ? '?' : '')
+      })
+      .join()
 `
 // A signed-in app with invented banks. Its requests end at window.server instead of the network.
 const withBanks = `
@@ -1459,6 +1490,180 @@ test(
       await page(withBookings + 'show(booking({ name: unnamed }))')
       await chooseCategory('restaurants')
       assert.equal(await text(others), 'Auch für andere Buchungen ohne Namen\nAlle künftigen')
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('single bookings can be left out of a new category', async () => {
+      const [others, line] = ['.txOthers', '.txReach']
+      const [rate2, trip, rate1] = [
+        ['-120,00 €', 'Rate 2'],
+        ['-480,00 €', 'Urlaub Ostsee'],
+        ['-90,00 €', 'Rate 1'],
+      ]
+      const listed = () => page(withFollowers + 'return followers()').then(spaced)
+      await page(withFollowers + 'addRates(); show(payments()[0])')
+      await chooseCategory('kredit')
+      const label = 'Auch für andere Buchungen von Alex Beispiel\n'
+      assert.equal(await text(others), label + '3 weitere und alle künftigen')
+      assert.equal(await listed(), null, 'closed at first')
+      await click(line)
+      assert.deepEqual(await listed(), [rate2, trip, rate1])
+      const second = await page(withFollowers + 'return longDate(payments()[1].date)')
+      assert.equal(await text('.follower span'), second)
+
+      // The line counts along, and what is left out says what becomes of it.
+      await click('.follower:nth-child(2)')
+      await click('.follower:nth-child(3) input')
+      const left = [rate2, [...trip, 'Bleibt in Urlaub'], [...rate1, 'Bleibt in Sonstiges']]
+      assert.deepEqual(await listed(), left)
+      assert.equal(await text(line), '1 weitere und alle künftigen')
+      // With the switch off there is nothing to list. The choice is still there afterwards.
+      await click(others + ' [name=remember]')
+      assert.equal(await text(line), 'Nur diese Buchung')
+      assert.equal(await listed(), null)
+      await click(others + ' [name=remember]')
+      await click('.follower:nth-child(3)')
+      assert.deepEqual(await listed(), left.with(2, rate1))
+      await click(saving)
+      const saved = await page(withFollowers + 'await closed(); return found()')
+      assert.equal(saved, 'Kredit,Kredit,Urlaub,Kredit')
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('what was left out goes its own way from then on', async () => {
+      const seen = await page(
+        withFollowers +
+          `
+          const steps = {}
+          const open = (n, name) => {
+            show(payments(name)[n])
+            if (!q('.txReach').disabled) q('.txReach').click()
+          }
+          const tick = (...lines) => {
+            for (const n of lines) document.querySelectorAll('.follower input')[n].click()
+            return q('.txReach').innerText
+          }
+          const all = async (name) => {
+            await save()
+            return found(name)
+          }
+          addRates()
+          open(0)
+          set('cat', 'Kredit')
+          steps.none = [tick(0, 1, 2), await all()]
+          // A category of its own is no rule for the others, unless the user says so.
+          open(2)
+          steps.own = [q('#txSource').innerText, choose('cat', 'Geschenke')[2], await all()]
+          // With the automatic category it follows the rule again.
+          open(2)
+          set('cat', '')
+          steps.back = await all()
+
+          // With the switch off the ticks count for nothing, so a later choice reaches all of them.
+          for (const n of [1, 2, 3]) booking({ name: 'Testarchiv' })
+          open(0, 'Testarchiv')
+          set('cat', 'Restaurants')
+          tick(0)
+          q('[name=remember]').click()
+          steps.off = [await all('Testarchiv')]
+          open(2, 'Testarchiv')
+          set('cat', 'Drogerie')
+          steps.off.push(await all('Testarchiv'))
+
+          // Confirming works the same way. The ticks alone are nothing to save.
+          for (const n of [1, 2, 3]) booking({})
+          open(0, 'Testladen')
+          const button = q('form > .primary')
+          steps.confirmed = [tick(1), followers().at(-1).at(-1), button.checkVisibility()]
+          press('acceptCategory')
+          await closed()
+          open(2, 'Testladen')
+          steps.confirmed.push(found('Testladen'), q('#txSource').innerText)
+          return steps`,
+      )
+      assert.deepEqual(seen, {
+        none: ['Alle künftigen', 'Kredit,Sonstiges?,Urlaub,Sonstiges?'],
+        own: [
+          'Erkannt an „Urlaub“',
+          'von Alex Beispiel\nNur diese Buchung',
+          'Kredit,Sonstiges?,Geschenke,Sonstiges?',
+        ],
+        back: 'Kredit,Sonstiges?,Kredit,Sonstiges?',
+        off: ['Restaurants,Sonstiges?,Sonstiges?', 'Restaurants,Drogerie,Drogerie'],
+        confirmed: [
+          '1 weitere und alle künftigen',
+          'Noch zu prüfen',
+          false,
+          'Sonstiges,Sonstiges,Sonstiges?',
+          'Von dir ausgenommen',
+        ],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('many bookings that follow are listed step by step', async () => {
+      const open = async (count) => {
+        await page(
+          withBookings +
+            `
+            app.data.rows = app.data.rows.filter((r) => r.name !== 'Testladen')
+            for (let i = 0; i <= ${count}; i++) booking({ date: day(app.today, -i), amount: -1000 - 10 * i })
+            show(app.data.rows.find((r) => r.name === 'Testladen'))`,
+        )
+        await chooseCategory('restaurants')
+        await click('.txReach')
+      }
+      const shown = () =>
+        page(`
+          const lines = [...document.querySelector('.followerList').children]
+          return [lines.filter((x) => x.matches('label')).length, lines.at(-1).textContent.slice(0, 9)]`)
+      await open(70)
+      assert.deepEqual(await shown(), [8, '62 ältere'])
+      await click('.follower')
+      await click('[data-act=olderFollowers]')
+      assert.deepEqual(await shown(), [58, '12 ältere'])
+      await click('[data-act=olderFollowers]')
+      assert.equal((await shown())[0], 70)
+      // The first one is still left out.
+      assert.equal(await text('.txReach'), '69 weitere und alle künftigen')
+      assert.equal(await visible('.follower .stays'), true)
+      // A button for the last two would take as much room as they do.
+      await open(10)
+      assert.equal((await shown())[0], 10)
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a payment left out of a new category stays in its contract', async () => {
+      await page(withPerson + 'addPerson(); show(rents()[0])')
+      await chooseCategory('miete')
+      await click('.txReach')
+      await click('.follower')
+      assert.equal(await text('.txReach'), '4 weitere und alle künftigen')
+      await click(saving)
+      const seen = await page(
+        withPerson +
+          `
+          const [after] = await closed()
+          show(rents()[1])
+          const own = state()
+          const same = contractIdOf(rents()[0]) === contractIdOf(rents()[1])
+          // The next choice for the contract does not reach it either. Another one that is left out
+          // now keeps the category it had from the contract.
+          show(rents()[0])
+          const next = choose('cat', 'Kredit')[2]
+          q('.txReach').click()
+          q('.follower').click()
+          const stays = q('.follower .stays').innerText
+          return { after, own, same, next, stays, later: (await save())[0] }`,
+      )
+      assert.deepEqual(seen, {
+        after: { Miete: 5, Einnahmen: 3, Sonstiges: 1 },
+        own: ['Einnahmen', 'Von dir ausgenommen', ''],
+        same: true,
+        next: 'dieses Vertrags\n4 weitere und alle künftigen',
+        stays: 'Bleibt in Miete',
+        later: { Kredit: 4, Miete: 1, Einnahmen: 3, Sonstiges: 1 },
+      })
       assert.deepEqual(errors, [])
     })
 
