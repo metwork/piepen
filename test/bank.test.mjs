@@ -254,7 +254,7 @@ test('Simulated Enable Banking · consent, pages, card, refresh and revocation',
   assert.ok(revoked)
 })
 
-test('What a bank says about an account is stored, but only the end of its number', async () => {
+test('What a bank says about an account is stored, of a card only the end of its number', async () => {
   let state
   const store = { data: { accounts: [], links: [] }, save: async () => {} }
   const holder = { name: 'Alex Beispiel', currency: 'EUR' }
@@ -271,6 +271,7 @@ test('What a bank says about an account is stored, but only the end of its numbe
     { ...holder, uid: '2', cash_account_type: 'CARD', ...card('5500********4711') },
     { uid: '3', currency: 'EUR', ...card('5500 1234 **** ****') },
     { uid: '4', currency: 'EUR', account_id: null, details: null },
+    { uid: '5', currency: 'EUR', account_id: { iban: 'DE00 **** **** **** **47 13' } },
   ]
   const api = async (path, body) => {
     if (path.startsWith('/aspsps')) return { aspsps: [{ name: 'Test', country: 'DE' }] }
@@ -282,33 +283,107 @@ test('What a bank says about an account is stored, but only the end of its numbe
   const { nonce } = await service.start('Test', 'DE')
   await service.finish(state, nonce, 'code')
   assert.deepEqual(
-    service.snapshot().links[0].accounts.map((a) => a.about),
+    service.snapshot().links[0].accounts.map((a) => [a.iban, a.about]),
     [
-      {
-        type: 'CACC',
-        label: 'Haushalt',
-        product: 'Giro Plus',
-        holder: 'Alex Beispiel',
-        iban: '4455',
-      },
-      { type: 'CARD', holder: 'Alex Beispiel', number: '4711' },
-      {},
-      {},
+      [
+        'DE00111122223333444455',
+        {
+          type: 'CACC',
+          label: 'Haushalt',
+          product: 'Giro Plus',
+          holder: 'Alex Beispiel',
+          iban: '4455',
+        },
+      ],
+      ['', { type: 'CARD', holder: 'Alex Beispiel', number: '4711' }],
+      ['', {}],
+      ['', {}],
+      ['', { iban: '4713' }],
     ],
   )
-  assert.doesNotMatch(JSON.stringify(store.data.links[0].accounts), /1111|2222|3333|5500/)
+  assert.doesNotMatch(JSON.stringify(store.data.links[0].accounts), /5500/)
+})
+
+test('An older connection asks for the IBAN once, and no sync suffers from it', async () => {
+  const link = (name, ids) => ({
+    id: name,
+    name,
+    until: '2099-01-01',
+    accounts: ids.map((id) => ({ id, uid: id, name: id })),
+  })
+  const ids = ['giro', 'card', 'refused', 'busy', 'slow', 'excluded']
+  const links = [link('Nordbank', ids), link('Musterbank', ['broken'])]
+  links[0].accounts[0].about = { label: 'Haushalt', iban: '4711' }
+  const answers = {
+    giro: { product: 'Giro Plus', account_id: { iban: 'DE00 1234 5678 0000 0047 11' } },
+    card: { account_id: { other: { identification: '5500********4712' } } },
+    refused: Error('Enable Banking HTTP 404'),
+    busy: Error('Enable Banking HTTP 429'),
+    slow: Object.assign(Error('private'), { name: 'TimeoutError' }),
+    broken: {},
+  }
+  let asked,
+    broken = true
+  const api = async (path) => {
+    const [, , id, stage] = path.split(/[/?]/)
+    if (stage === 'transactions') return { transactions: [] }
+    if (stage === 'details') asked.push(id)
+    else if (id === 'broken' && broken) throw Error('Enable Banking HTTP 422')
+    else
+      return {
+        balances: [{ balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: '1' } }],
+      }
+    if (answers[id] instanceof Error) throw answers[id]
+    return answers[id]
+  }
+  const data = { accounts: [], links }
+  const isExcluded = (id) => id === 'excluded'
+  const service = banking(api, { data, save: async () => {}, isExcluded })
+  const sync = async () => {
+    asked = []
+    const result = await service.sync(true)
+    return [asked.sort(), result]
+  }
+  // An account with other trouble is not asked about its number as well.
+  assert.deepEqual(await sync(), [
+    ['busy', 'card', 'giro', 'refused', 'slow'],
+    { successful: 5, total: 6, partial: 1 },
+  ])
+  const [{ failedCount, pausedUntil, accounts }] = service.snapshot().links
+  assert.deepEqual([failedCount, pausedUntil], [0, null])
+  assert.deepEqual(
+    accounts.map((a) => a.diagnostics.map((event) => event.stage + event.message)),
+    ids.map((id) => (isExcluded(id) ? [] : ['transactionsErfolgreich', 'balanceErfolgreich'])),
+  )
+  // The next time only those are asked again that may answer differently.
+  broken = false
+  assert.deepEqual(await sync(), [['broken', 'busy', 'slow'], { successful: 6, total: 6 }])
+  assert.deepEqual(links[0].accounts[0].about, {
+    label: 'Haushalt',
+    iban: '4711',
+    product: 'Giro Plus',
+  })
+  // What a file told about an account stays if its bank does not name a number.
+  const s = make()
+  s.accounts = ['giro', 'card'].map((id) => ({ id, name: id, own: 'hash', iban: 'from a file' }))
+  applyBank(s, service.snapshot().accounts)
+  const [first, second, ...others] = s.accounts.map((a) => [a.own, a.iban])
+  assert.deepEqual(first, ['hash', 'DE00123456780000004711'])
+  assert.deepEqual(second, ['hash', 'from a file'])
+  assert.deepEqual(others, Array(4).fill([undefined, undefined]))
 })
 
 test('Missing details of an account are asked for once, also when it is excluded', async () => {
   const account = { id: 'a', uid: 'u/1', name: 'Test' }
   const link = { id: 'l', name: 'Test', until: '2099-01-01', accounts: [account] }
   const calls = []
+  const answer = { name: 'Alex Beispiel', cash_account_type: 'SVGS' }
   let saved = 0,
     broken = true
   const api = async (path, body, method, visitor) => {
     calls.push([path, method, visitor])
     if (broken) throw Error('Enable Banking HTTP 404')
-    return { name: 'Alex Beispiel', cash_account_type: 'SVGS' }
+    return answer
   }
   const save = async () => void saved++
   const service = banking(api, {
@@ -321,12 +396,21 @@ test('Missing details of an account are asked for once, also when it is excluded
   assert.deepEqual([account.about, saved], [undefined, 0], 'a failure leaves nothing behind')
   broken = false
   const about = { type: 'SVGS', holder: 'Alex Beispiel' }
-  assert.deepEqual(await service.describe('a', person), about)
-  assert.deepEqual(await service.describe('a', person), about)
+  assert.deepEqual(await service.describe('a', person), { about, iban: '' })
+  assert.deepEqual(await service.describe('a', person), { about, iban: '' })
   // Neither balance nor bookings are fetched.
   assert.deepEqual(calls, Array(2).fill(['/accounts/u%2F1/details', 'GET', person]))
   assert.equal(saved, 1)
   assert.deepEqual(service.snapshot().links[0].accounts[0].about, about)
+
+  // A connection that knows all but the number asks once more and keeps what it knew.
+  delete account.iban
+  Object.assign(answer, { name: '', account_id: { iban: 'DE00 1234 5678 0000 0047 11' } })
+  const iban = 'DE00123456780000004711'
+  const complete = { about: { ...about, iban: '4711' }, iban }
+  assert.deepEqual(await service.describe('a', person), complete)
+  assert.deepEqual(await service.describe('a', person), complete)
+  assert.equal(calls.length, 3)
 
   // Nothing is asked without a valid consent or while the bank wants a pause.
   delete account.about
@@ -639,8 +723,8 @@ test('All history ranges including a leap year', () => {
 })
 test('History merges per account without data loss on errors and repeated fetches', async () => {
   const accounts = [
-    { id: 'one', uid: 'private1', name: 'A' },
-    { id: 'two', uid: 'private2', name: 'B' },
+    { id: 'one', uid: 'private1', name: 'A', iban: '' },
+    { id: 'two', uid: 'private2', name: 'B', iban: '' },
   ]
   const link = { accounts, until: '2099-01-01' }
   let saves = 0,
@@ -745,7 +829,8 @@ function retryFixture(t) {
     name,
     id: name,
     until: '2099-01-01',
-    accounts: ids.map((id) => ({ id, uid: id, name: id })),
+    // Without an IBAN, which these banks have already been asked for.
+    accounts: ids.map((id) => ({ id, uid: id, name: id, iban: '' })),
   })
   const data = { accounts: [], links: [makeLink('A', ['a', 'b', 'c']), makeLink('B', ['d'])] }
   const calls = [],

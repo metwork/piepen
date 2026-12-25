@@ -13,6 +13,8 @@ The eye icon hides all amounts, and the gear icon opens settings. The color sche
 
 Open **Konten** and select an account to see its balance and when the bank reported it. Select the name to type another one. An empty name brings back the one of the bank. The type decides whether the account counts as an everyday or a savings account.
 
+**IBAN** shows the full number of the account, and the button next to it copies it. Accounts you connected with an older version ask their bank for it once, during the next sync. An account that comes from a [Finanzguru file](#older-transactions-from-finanzguru) takes the number from there. Cards usually have none, so they have no such line.
+
 **Vorgemerkt** adds up the reservations and says whether the balance already contains them. Booked balances (ITBD, CLBD) reflect posted transactions. Available balances (ITAV, CLAV) may include overdraft facilities. Expected balances (XPCD) are provisional bank figures. The balance forecast assumes available and expected balances already include holds.
 
 Turn on **Konto ist geschlossen** once an account no longer exists at its bank. Piepen then stops fetching it and leaves its last balance out of the total, the forecast and the emergency fund. Its transactions stay, also in the evaluations. Closed accounts stand at the end of the list under **Geschlossen**. If a bank reports that it does not know an account any more, the same mark is offered next to that message under **Bankverbindungen**. Contracts go on as soon as the next payment comes from another account. One that you entered by hand keeps the closed account until you choose another one. Turn the switch off to bring the account back.
@@ -202,7 +204,7 @@ The 30-day backtest highlights uncategorized spending and reruns the current rul
 
 ## Device sync and notifications
 
-SQLite stores financial data, bank connections, sign-in data and push subscriptions in separate encrypted records. Transactions include the account number of the other side. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
+SQLite stores financial data, bank connections, sign-in data and push subscriptions in separate encrypted records. Accounts include their number, and transactions include the number of the other side. Server mode does not write new financial data to local storage. Previous local copies remain at their original browser origin. An empty server can import them from account management in the same browser at the same origin. Switching between `127.0.0.1` and `localhost` changes the storage origin.
 
 Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms and a search you are typing stay intact during background refreshes. If a bank sync or another device saved in the meantime, Piepen merges your change into the newer data and saves again. New and removed transactions, other fields and other categories all combine. Only when both sides changed the same value differently, for example the category of one transaction, is your save rejected. Piepen then reloads the saved version and asks you to repeat the change.
 

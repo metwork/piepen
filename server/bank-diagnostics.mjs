@@ -55,7 +55,7 @@ export async function providerCode(response) {
     // Non-JSON errors still carry a usable HTTP status.
   }
 }
-function classify(e) {
+export function classify(e) {
   if (e.message === 'consent expired') return { code: 'EXPIRED_SESSION' }
   const status = Number(/^Enable Banking HTTP (\d{3})$/.exec(e.message)?.[1]) || undefined
   if (status)

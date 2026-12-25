@@ -163,6 +163,7 @@ export async function planImport(s, file, today) {
         account: {
           id: a.newId,
           own: a.own,
+          ...(ending && { iban: a.number }),
           name: (title || 'Konto') + (ending && ' …' + ending),
           kind: /tagesgeld|festgeld|spar(?!kasse|da)/i.test(title) ? 'Sparkonto' : 'Girokonto',
           balance: balance || 0,

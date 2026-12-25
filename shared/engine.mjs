@@ -38,6 +38,7 @@ export {
   rowKey,
   projected,
   counterpart,
+  accountNumber,
   otherSide,
   setTransfer,
 } from './ledger.mjs'

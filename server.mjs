@@ -264,7 +264,7 @@ const handlers = {
   },
   async describeAccount(args, req) {
     try {
-      return { about: await bank.describe(args.id, visitor(req)) }
+      return await bank.describe(args.id, visitor(req))
     } catch (e) {
       return bankFailure(
         e,

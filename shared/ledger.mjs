@@ -98,6 +98,11 @@ export function setTransfer(r, on) {
     delete r.contractId
   } else if (r.cat === special.transfer) r.cat = ''
 }
+// Older bookings only have the hash of a number. A newer one with the same hash knows the number.
+const numberOf = (s, hash) => (hash && s.rows.find((r) => r.iban && r.peer === hash)?.iban) || ''
+// The IBAN of an own account. If neither its bank nor a file told it, a transfer from another
+// account may know it.
+export const accountNumber = (s, a) => a.iban || numberOf(s, a.own)
 // The side of a booking that is not its own account: another own account or whoever the bank names.
 export function otherSide(s, r) {
   const linked = ownerEvidence(s).ids.get(r.peer)
@@ -105,8 +110,7 @@ export function otherSide(s, r) {
     account: linked && linked !== r.account ? linked : s.mirrors.get(r)?.account || '',
     // Without a name from the bank the purpose stands in its place.
     name: r.name === unnamed || r.name === r.note ? '' : r.name,
-    // Older bookings only have the hash. A newer one with the same hash knows the number.
-    iban: r.iban || (r.peer && s.rows.find((x) => x.iban && x.peer === r.peer)?.iban) || '',
+    iban: r.iban || numberOf(s, r.peer),
   }
 }
 // An account that was closed at the bank keeps its bookings, but its last balance is no money

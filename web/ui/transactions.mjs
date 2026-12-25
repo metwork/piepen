@@ -43,6 +43,7 @@ import {
   esc,
   fact,
   fmt,
+  grouped,
   icon,
   modal,
   offerSaving,
@@ -416,7 +417,7 @@ const bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : 
 // Who paid whom. The account of the booking is always one of the two.
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r)
-  const number = iban && '<small>' + esc(iban.replace(/.{4}(?=.)/g, '$& ')) + '</small>'
+  const number = iban && '<small>' + grouped(iban) + '</small>'
   const other = esc(id ? account(id).name : name) + number || '<i>Keine Angabe der Bank</i>'
   const own = esc(account(r.account).name)
   const [from, to] = r.amount < 0 ? [own, other] : [other, own]

@@ -1,6 +1,6 @@
 import { prepare, removeAccount } from '../../shared/engine.mjs'
 import { accountForm, closeAccount, sortAccounts } from './accounts.mjs'
-import { bankAccess, copyText } from './bank-access.mjs'
+import { bankAccess } from './bank-access.mjs'
 import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { pickCategory } from './category-picker.mjs'
 import { manage, manageShops } from './categories.mjs'
@@ -13,7 +13,7 @@ import {
   rejectMissing,
 } from './contract-review.mjs'
 import { contractAt } from './contracts.mjs'
-import { $, backLink, dialog, modal, notice } from './dom.mjs'
+import { $, backLink, copyText, dialog, modal, notice } from './dom.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
 import { chooseFile, undoDialog } from './import-dialog.mjs'

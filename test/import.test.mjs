@@ -325,14 +325,15 @@ test('Accounts that Piepen does not have are created as closed ones', async () =
   const id = await add(s, [...both(), ...missing])
   const created = s.accounts.slice(2)
   assert.deepEqual(
-    created.map(({ name, kind, balance, closed, bank }) => [name, kind, balance, closed, bank]),
+    created.map(({ name, iban, kind, balance }) => [name, iban, kind, balance]),
     [
-      ['Girokonto …4700', 'Girokonto', 12345, true, undefined],
-      ['Tagesgeldkonto …4712', 'Sparkonto', 0, true, undefined],
-      ['Sparkassen-Karte', 'Girokonto', 0, true, undefined],
-      ['Konto …4713', 'Girokonto', 0, true, undefined],
+      ['Girokonto …4700', old, 'Girokonto', 12345],
+      ['Tagesgeldkonto …4712', savings, 'Sparkonto', 0],
+      ['Sparkassen-Karte', undefined, 'Girokonto', 0],
+      ['Konto …4713', 'DE00123456780000004713', 'Girokonto', 0],
     ],
   )
+  assert.ok(created.every((a) => a.closed && !a.bank))
   assert.equal(s.balance, 95000, 'their last balance is no money any more')
   const dates = s.rows.map((r) => r.date)
   assert.deepEqual(dates, dates.toSorted().reverse(), 'the latest booking stands first')

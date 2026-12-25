@@ -328,19 +328,24 @@ test('An excluded account tells what it is and keeps its name', { timeout: 15000
         details: headers['Psu-Ip-Address'],
       }
     }
-    if (path === '/accounts/card/balances')
+    if (path === '/accounts/giro/details') return { account_id: { iban: 'DE00 1234 5678 0000 0047 11' } }
+    if (path.endsWith('/balances'))
       return { balances: [{ balance_type: 'CLBD', balance_amount: { currency: 'EUR', amount: '12.50' } }] }
-    if (path === '/accounts/card/transactions') return { transactions: [] }
+    if (path.endsWith('/transactions')) return { transactions: [] }
     return { status: 500 }
   }`
-  const accounts = ['card', 'gone'].map((id) => ({ id, uid: id, name: 'Alex Beispiel · ' + id }))
+  const accounts = ['card', 'gone', 'giro'].map((id) => ({
+    id,
+    uid: id,
+    name: 'Alex Beispiel · ' + id,
+  }))
   const links = [{ id: 'l', name: 'Kartenbank', until: '2099-01-01', accounts }]
   const finance = { accounts: [], rows: [], tags: {}, cycles: {} }
   const server = await start(t, '55181', {
     answer,
     fill(db) {
       db.put('bank', { accounts: [], links })
-      db.commit({ ...finance, excludedBankIds: ['card', 'gone'] }, 0)
+      db.commit({ ...finance, excludedBankIds: ['card', 'gone', 'giro'] }, 0)
     },
   })
   const { post } = server
@@ -360,8 +365,8 @@ test('An excluded account tells what it is and keeps its name', { timeout: 15000
     product: 'Anfrage 1',
     holder: 'Alex Beispiel',
   }
-  assert.deepEqual(await ask('card'), [200, { about }])
-  assert.deepEqual(await ask('card'), [200, { about }], 'the bank is asked once')
+  assert.deepEqual(await ask('card'), [200, { about, iban: '' }])
+  assert.deepEqual(await ask('card'), [200, { about, iban: '' }], 'the bank is asked once')
   const refused = { error: 'Die Bank liefert im Moment keine weiteren Angaben.' }
   assert.deepEqual(await ask('gone'), [502, refused])
   const unknown = { error: 'Dieses Konto ist nicht mehr verbunden.' }
@@ -383,8 +388,11 @@ test('An excluded account tells what it is and keeps its name', { timeout: 15000
   while ((await (await post('status', {}, cookie)).json()).progress) await delay(20)
   const after = (await state()).state
   assert.deepEqual(
-    after.accounts.map((a) => [a.id, a.name, a.balance]),
-    [['card', 'Reisekarte', 1250]],
+    after.accounts.map((a) => [a.id, a.name, a.balance, a.iban]),
+    [
+      ['card', 'Reisekarte', 1250, undefined],
+      ['giro', 'Alex Beispiel · giro', 1250, 'DE00123456780000004711'],
+    ],
   )
   assert.deepEqual(after.accountNames, {})
   assert.deepEqual(after.excludedBankIds, ['gone'])

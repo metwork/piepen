@@ -1,7 +1,7 @@
 // The access to Enable Banking: an application is registered there and Piepen gets its key. The
 // setup of a new installation and a window of the app lead through the same steps.
 import { bankSettings, connect } from './banks.mjs'
-import { $, backLink, btn, dialog, esc, icon, modal, notice } from './dom.mjs'
+import { $, backLink, btn, copyButton, dialog, esc, icon, modal, notice } from './dom.mjs'
 import { app } from './state.mjs'
 import { api, loadBank } from './sync.mjs'
 
@@ -12,28 +12,8 @@ const controlPanel =
 // What to enter at Enable Banking, under the name it has there.
 const entry = (label, value, end = '') =>
   '<div class="setupEntry"><small>' + label + '</small><b>' + esc(value) + '</b>' + end + '</div>'
-const copyEntry = (label, value) =>
-  entry(
-    label,
-    value,
-    '<button type="button" data-act="copyText" title="Kopieren" aria-label="' +
-      label +
-      ' kopieren">' +
-      icon('copy') +
-      '</button>',
-  )
+const copyEntry = (label, value) => entry(label, value, copyButton(label, value))
 const returnAddress = () => copyEntry('Allowed redirect URLs', location.origin + '/callback')
-
-export async function copyText(button) {
-  try {
-    await navigator.clipboard.writeText(button.previousElementSibling.textContent)
-  } catch {
-    throw Error('Kopieren ist hier nicht möglich. Markiere den Text und kopiere ihn von Hand.')
-  }
-  button.innerHTML = icon('check')
-  setTimeout(() => (button.innerHTML = icon('copy')), 3000)
-  notice('Kopiert')
-}
 
 const guide = () =>
   '<p>Über diesen Dienst ruft Piepen deine Konten ab.</p>' +

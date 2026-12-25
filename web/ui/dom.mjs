@@ -182,6 +182,28 @@ export const field = (label, name, value = '', extra = 'required') =>
 // One line of a box: what it is on the left, the value on the right.
 export const fact = (label, value) =>
   '<div class="txRow"><dt>' + label + '</dt><dd>' + value + '</dd></div>'
+export const copyButton = (label, value) =>
+  '<button type="button" data-act="copyText" title="Kopieren" aria-label="' +
+  label +
+  ' kopieren" value="' +
+  esc(value) +
+  '">' +
+  icon('copy') +
+  '</button>'
+export async function copyText(button) {
+  try {
+    await navigator.clipboard.writeText(button.value)
+  } catch {
+    throw Error('Kopieren ist hier nicht möglich. Markiere den Text und kopiere ihn von Hand.')
+  }
+  button.innerHTML = icon('check')
+  setTimeout(() => (button.innerHTML = icon('copy')), 3000)
+  notice('Kopiert')
+}
+export const grouped = (iban) => esc(iban.replace(/.{4}(?=.)/g, '$& '))
+// The number of an own account. Some forms do not take the gaps, so it is copied without them.
+export const ownNumber = (iban) =>
+  '<span class="txNumber"><b>' + grouped(iban) + '</b>' + copyButton('IBAN', iban) + '</span>'
 // A box with one action and what it leads to.
 export const boxAction = (button, effect) =>
   '<div class="txBox"><div class="txAction">' + button + '<small>' + effect + '</small></div></div>'

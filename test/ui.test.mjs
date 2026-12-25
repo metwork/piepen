@@ -4138,7 +4138,9 @@ test(
           window.asked = []
           window.server.answers.describeAccount = ({ id }) => {
             window.asked.push(id)
-            return window.asked.length > 1 ? { about } : { status: 502, error: 'Im Moment nicht.' }
+            return window.asked.length > 1
+              ? { about, iban: '' }
+              : { status: 502, error: 'Im Moment nicht.' }
           }` +
           saves,
       )
@@ -4154,6 +4156,7 @@ test(
       // The bank does not answer at first. What Piepen knows itself stands there anyway.
       await click(entry)
       await until('.accountNote', /^Im Moment nicht\.$/)
+      assert.equal(await visible('.accountNote'), true)
       const [name, consent, last, ...others] = await facts()
       assert.deepEqual(
         [name, consent, others],
@@ -4237,7 +4240,7 @@ test(
       await click('dialog [data-act=close]')
       const undisturbed = await page(`
         const list = document.querySelector('.inactiveBanks')
-        window.answer({ about: { label: 'Haushalt', product: 'Haushalt' } })
+        window.answer({ about: { label: 'Haushalt', product: 'Haushalt' }, iban: '' })
         await new Promise((r) => setTimeout(r, 50))
         return list.isConnected`)
       assert.equal(undisturbed, true)
@@ -5852,6 +5855,79 @@ test(
       await click(saving)
       await until(message, /^Reihenfolge gespeichert/)
       assert.deepEqual(await order(), [before[1], before[0], ...before.slice(2)])
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('an account shows its number and copies it without gaps', async () => {
+      await open('accounts')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          bank('Kartenbank', {
+            accounts: [
+              { id: 'bank1', name: 'Kartenbank' },
+              { id: 'joint', name: 'Testkonto', about: { label: 'Haushalt', iban: '4712' } },
+            ],
+          })
+          app.data.accounts.find((a) => a.id === 'bank0').iban = 'DE00123456780000004711'
+          app.data.excludedBankIds = ['joint']
+          connect()
+          const { about } = app.links[1].accounts[1]
+          window.asked = 0
+          window.server.answers.describeAccount = () =>
+            window.asked++
+              ? { about, iban: 'DE00123456780000004712' }
+              : { status: 502, error: 'Im Moment nicht.' }
+          navigator.clipboard.writeText = async (text) => { window.copied = text }`,
+      )
+      const number = 'dialog .txNumber'
+      const copy = async () => {
+        await click(number + ' button')
+        await until('dialog .settingsFeedback', /^Kopiert$/)
+        return page('return window.copied')
+      }
+      const close = () => page("document.querySelector('dialog').close()")
+      await click('[data-act=account-bank0]')
+      assert.equal(await text(number), 'DE00 1234 5678 0000 0047 11')
+      assert.equal(await copy(), 'DE00123456780000004711')
+      assert.equal(await visible(saving), false, 'copying is no change')
+      await close()
+      await click('[data-act=account-bank1]')
+      assert.equal(await visible(number), false, 'the bank told no number')
+      await close()
+
+      // For an excluded account the bank is asked. Without an answer all stays as it was.
+      const facts = 'dialog .txFacts'
+      await click('.inactiveBanks > summary')
+      await click('[data-act=excluded-joint]')
+      await page('await new Promise((r) => setTimeout(r, 50))')
+      assert.match(await text(facts), /\nIBAN\nEndet auf 4712\n/)
+      assert.equal(await visible('.accountNote'), false)
+      await close()
+      for (let i = 0; i < 2; i++) {
+        await click('[data-act=excluded-joint]')
+        await until(number, /^DE00 1234 5678 0000 0047 12$/)
+        assert.equal(await copy(), 'DE00123456780000004712')
+        await close()
+      }
+      assert.equal(await page('return window.asked'), 2)
+
+      // The longest number there is still fits on the smallest phone.
+      try {
+        await resize(320, 700)
+        await page(`
+          const { app } = await import('/ui/state.mjs')
+          app.data.accounts.find((a) => a.id === 'bank0').iban = 'MT00' + 'W'.repeat(30)`)
+        await click('[data-act=account-bank0]')
+        const space = await page(`
+          const dialog = document.querySelector('dialog')
+          const button = dialog.querySelector('.txNumber button').getBoundingClientRect()
+          return [dialog.scrollWidth - dialog.clientWidth, button.width, button.height]`)
+        assert.deepEqual(space, [0, 40, 40])
+      } finally {
+        await resize()
+      }
       assert.deepEqual(errors, [])
     })
 

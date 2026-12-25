@@ -14,6 +14,7 @@ import {
   nameHeader,
   notice,
   offerRenaming,
+  ownNumber,
 } from './dom.mjs'
 import { foldState } from './figures.mjs'
 import { render } from './render.mjs'
@@ -86,7 +87,7 @@ function facts(link, a) {
   const { type, label, product, iban, number, holder } = about || {}
   const end = (digits) => 'Endet auf ' + esc(digits)
   const numberFact = iban
-    ? fact('IBAN', end(iban))
+    ? fact('IBAN', a.iban ? ownNumber(a.iban) : end(iban))
     : number
       ? fact(type === 'CARD' ? 'Kartennummer' : 'Kontonummer', end(number))
       : fact('IBAN', 'Nennt die Bank nicht')
@@ -101,13 +102,14 @@ function facts(link, a) {
     (diagnostics?.length ? fact('Letzter Abruf', lastFetch(diagnostics)) : '')
   )
 }
-// Connections from before Piepen stored what a bank says about its accounts.
+// Connections from before Piepen stored what a bank says about its accounts. If only the full number
+// is missing, there is nothing to say about it.
 async function askBank(form, link, a) {
   const note = form.querySelector('.accountNote')
   note.textContent = 'Weitere Angaben werden bei der Bank abgefragt …'
-  note.hidden = false
+  note.hidden = !!a.about
   try {
-    a.about = (await api('describeAccount', { id: a.id })).about
+    Object.assign(a, await api('describeAccount', { id: a.id }))
     form.querySelector('.txFacts').innerHTML = facts(link, a)
     note.hidden = true
     // The list behind the window names the type as well. Once the window is closed, the person may
@@ -156,5 +158,5 @@ export function excludedDialog(id) {
     keepName(id, form.elements.title.value)
     reactivate(id).catch((e) => notice(e.message))
   }
-  if (!a.about) askBank(form, link, a)
+  if (!a.about || a.iban === undefined) askBank(form, link, a)
 }

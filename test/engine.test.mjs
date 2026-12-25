@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   freeShare,
   counterpart,
+  accountNumber,
   otherSide,
   setTransfer,
   pastPeriod,
@@ -978,6 +979,38 @@ test('A settled transfer stays as it is, whatever fits together', () => {
   const shopping = { cat: 'Lebensmittel' }
   setTransfer(shopping, false)
   assert.equal(shopping.cat, 'Lebensmittel')
+})
+
+test('The number of an own account comes from its bank or from a transfer to it', () => {
+  const [bank, transfer] = ['DE00123456780000004711', 'DE00123456780000004712']
+  const booking = (date, extra) => ({
+    account: 'a',
+    date,
+    name: 'x',
+    note: '',
+    amount: -1,
+    ...extra,
+  })
+  const state = prepare({
+    accounts: [
+      { id: 'a', name: 'Giro', balance: 0, own: 'number a', iban: bank },
+      { id: 'b', name: 'Tagesgeld', balance: 0, own: 'number b' },
+      { id: 'c', name: 'Depot', balance: 0, own: 'number c' },
+      { id: 'd', name: 'Karte', balance: 0 },
+    ],
+    tags: {},
+    cycles: {},
+    rows: [
+      booking('2026-05-18', { iban: 'DE00999988887777666655' }),
+      booking('2026-05-17', { peer: 'number b' }),
+      booking('2026-05-16', { peer: 'number b', iban: transfer }),
+      booking('2026-05-15', { peer: 'number c' }),
+    ],
+  })
+  assert.deepEqual(
+    state.accounts.map((a) => accountNumber(state, a)),
+    [bank, transfer, '', ''],
+  )
 })
 
 test('The other side of a booking is an own account or whoever the bank names', () => {

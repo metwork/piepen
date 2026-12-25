@@ -15,6 +15,7 @@ import {
   recordAttempt,
   sessionOver,
   transient,
+  classify,
   explain,
 } from './bank-diagnostics.mjs'
 import { logError } from './log.mjs'
@@ -25,12 +26,13 @@ const pack = (v) => Buffer.from(JSON.stringify(v)).toString('base64url')
 const compactIban = (v) => v.replaceAll(' ', '').toUpperCase()
 // Own accounts are recognized by the hash of their number.
 const ibanHash = (v) => (v ? digest(compactIban(v)) : undefined)
-// Some banks mask the number of the other side. Only a complete one is worth keeping.
+// Some banks mask a number. Only a complete one is worth keeping.
 const readableIban = (v) => v && /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/.exec(compactIban(v))?.[0]
-// The end of a number is enough to recognize it. Some banks mask the rest of it.
+// The end of a number is enough to recognize it. Of a card Piepen keeps no more than that.
 const ending = (v) => v && /[A-Z\d]{4}$/.exec(compactIban(v))?.[0]
-// What a bank says about an account itself. Hardly any bank fills in everything.
-const about = (a) => {
+// What a bank says about an account itself. Hardly any bank fills in everything. The empty text
+// stands for an account without a readable IBAN, so nobody asks for it again.
+const details = (a) => {
   const known = {
     type: a.cash_account_type,
     label: a.details,
@@ -39,7 +41,10 @@ const about = (a) => {
     iban: ending(a.account_id?.iban),
     number: ending(a.account_id?.other?.identification),
   }
-  return Object.fromEntries(Object.entries(known).filter(([, v]) => v))
+  return {
+    about: Object.fromEntries(Object.entries(known).filter(([, v]) => v)),
+    iban: readableIban(a.account_id?.iban) || '',
+  }
 }
 export function client(appId, key, transport = fetch) {
   return async (path, body, method = body ? 'POST' : 'GET', visitor = null) => {
@@ -149,7 +154,8 @@ function combine(a, old, balance, bookings) {
   return {
     ...old,
     id: a.id,
-    own: a.own,
+    ...(a.own && { own: a.own }),
+    ...(a.iban && { iban: a.iban }),
     name: a.name,
     kind: a.kind,
     bank: true,
@@ -490,6 +496,20 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
     }
     return session
   }
+  async function readDetails(session, a) {
+    const path = '/accounts/' + encodeURIComponent(a.uid) + '/details'
+    const { about, iban } = details(await session.get(path))
+    Object.assign(a, { about: { ...a.about, ...about }, iban })
+  }
+  // Connections from before Piepen kept the IBAN ask for it once. This must not disturb a sync that
+  // has everything else. If the bank refuses, there is none.
+  async function askNumber(session, a) {
+    try {
+      await readDetails(session, a)
+    } catch (e) {
+      if (!limited(e) && !transient(classify(e))) a.iban = ''
+    }
+  }
   // Keep the last request open for validation so a malformed response produces just one event.
   async function measured({ a, mode, session }, stage, read) {
     let page = 0,
@@ -586,6 +606,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
       (!a.lastRetry || Date.now() - a.lastRetry >= 24 * hour)
     )
       a.retryDue = Date.now() + 15 * 60000
+    if (a.iban === undefined && !a.failure) await askNumber(job.session, a)
     const fresh = balance || bookings ? combine(a, old, balance, bookings) : null
     if (fresh && !a.failure) fresh.partial = null
     return { fresh, error }
@@ -865,19 +886,19 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
         const earliest = fresh.rows.reduce((d, r) => (!d || r.date < d ? r.date : d), null)
         return { added: fresh.rows.length - baseline.rows.length, earliest, history: fresh.history }
       }, true),
-    // What the bank says about an account. Older connections did not store it, so the bank is asked
-    // once. Neither balance nor bookings are fetched, so this is fine for an excluded account.
+    // What the bank says about an account. Older connections stored nothing or only the end of the
+    // number, so the bank is asked once. Neither balance nor bookings are fetched, so this is fine
+    // for an excluded account.
     async describe(id, visitor = null) {
       const link = data.links.find((l) => l.accounts.some((a) => a.id === id))
       if (!link) throw Error('not connected')
       const a = link.accounts.find((a) => a.id === id)
-      if (!a.about) {
+      if (!a.about || a.iban === undefined) {
         checkAccess(link, visitor)
-        const path = '/accounts/' + encodeURIComponent(a.uid) + '/details'
-        a.about = about(await requests(link, visitor).get(path))
+        await readDetails(requests(link, visitor), a)
         await store.save()
       }
-      return a.about
+      return { about: a.about, iban: a.iban }
     },
     status,
     snapshot: () => ({
@@ -900,6 +921,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
             id: a.id,
             name: a.name,
             about: a.about,
+            iban: a.iban,
             failed: failures.includes(a),
             failure: failures.includes(a) && a.failure ? explain(a.failure) : undefined,
             diagnostics: (a.events || []).map(explain),
@@ -961,7 +983,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
               ' · ' +
               (a.account_id?.iban?.slice(-4) || id.slice(0, 4)),
             kind,
-            about: about(a),
+            ...details(a),
           }
         })
       for (const link of data.links)

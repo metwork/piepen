@@ -1,4 +1,4 @@
-import { containsPending, openAccounts, sum } from '../../shared/engine.mjs'
+import { accountNumber, containsPending, openAccounts, sum } from '../../shared/engine.mjs'
 import { accountGroups } from './account-order.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { clock } from './bank-status.mjs'
@@ -15,6 +15,7 @@ import {
   nameHeader,
   offerRenaming,
   offerSaving,
+  ownNumber,
   pick,
 } from './dom.mjs'
 import { plural } from './figures.mjs'
@@ -72,6 +73,7 @@ export function accountForm(a) {
     stamp ? 'Stand ' + clock(Date.parse(stamp)) : 'Noch nicht abgerufen'
   const balance = asOf(a.balanceAt)
   const bookings = asOf(a.transactionsAt)
+  const iban = accountNumber(app.data, a)
   const form = modal(
     'Konto',
     nameHeader({
@@ -86,6 +88,7 @@ export function accountForm(a) {
       '<div class="txBox txPlain"><label class="txRow"><span>Kontoart</span>' +
       pick('kind', kinds, a.kind) +
       '</label>' +
+      (iban && '<div class="txRow"><span>IBAN</span>' + ownNumber(iban) + '</div>') +
       (a.bank ? reservations(a) : '') +
       // A fetch that was cut short renews only one of the two.
       (bookings !== balance || a.shortDays

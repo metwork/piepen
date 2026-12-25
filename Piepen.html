@@ -1778,6 +1778,29 @@ form:has(.txPair:not([hidden]), .nameHead) {
   user-select: all;
   -webkit-user-select: all;
 }
+/* The number of an own account with the button that copies it. */
+.txNumber {
+  display: flex;
+  grid-column: 2 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.txNumber b {
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.txNumber button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: -10px -11px -10px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
 label.txRow,
 .txRow summary {
   cursor: pointer;
@@ -6051,14 +6074,15 @@ function setTransfer(r, on) {
     delete r.contractId;
   } else if (r.cat === special.transfer) r.cat = "";
 }
+var numberOf = (s, hash) => hash && s.rows.find((r) => r.iban && r.peer === hash)?.iban || "";
+var accountNumber = (s, a) => a.iban || numberOf(s, a.own);
 function otherSide(s, r) {
   const linked = ownerEvidence(s).ids.get(r.peer);
   return {
     account: linked && linked !== r.account ? linked : s.mirrors.get(r)?.account || "",
     // Without a name from the bank the purpose stands in its place.
     name: r.name === unnamed || r.name === r.note ? "" : r.name,
-    // Older bookings only have the hash. A newer one with the same hash knows the number.
-    iban: r.iban || r.peer && s.rows.find((x) => x.iban && x.peer === r.peer)?.iban || ""
+    iban: r.iban || numberOf(s, r.peer)
   };
 }
 var openAccounts = (s) => (s.accounts || []).filter((a) => !a.closed);
@@ -8142,6 +8166,19 @@ function modal(title2, html, submit, label = "Speichern") {
 }
 var field = (label, name, value = "", extra = "required") => "<label>" + label + '<input name="' + name + '" value="' + esc(value) + '" ' + extra + "></label>";
 var fact = (label, value) => '<div class="txRow"><dt>' + label + "</dt><dd>" + value + "</dd></div>";
+var copyButton = (label, value) => '<button type="button" data-act="copyText" title="Kopieren" aria-label="' + label + ' kopieren" value="' + esc(value) + '">' + icon("copy") + "</button>";
+async function copyText(button) {
+  try {
+    await navigator.clipboard.writeText(button.value);
+  } catch {
+    throw Error("Kopieren ist hier nicht möglich. Markiere den Text und kopiere ihn von Hand.");
+  }
+  button.innerHTML = icon("check");
+  setTimeout(() => button.innerHTML = icon("copy"), 3e3);
+  notice("Kopiert");
+}
+var grouped = (iban) => esc(iban.replace(/.{4}(?=.)/g, "$& "));
+var ownNumber = (iban) => '<span class="txNumber"><b>' + grouped(iban) + "</b>" + copyButton("IBAN", iban) + "</span>";
 var boxAction = (button, effect) => '<div class="txBox"><div class="txAction">' + button + "<small>" + effect + "</small></div></div>";
 var nameHeader = ({ badge: badge2, name, note, end = "", label, value, automatic }) => '<div class="txSummary nameHead">' + badge2 + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + note + "</small></div>" + end + '<input name="title" aria-label="' + label + '" autocomplete="off" maxlength="200" value="' + esc(value) + '" placeholder="' + esc(automatic) + '" hidden></div>';
 function offerRenaming(form) {
@@ -8980,7 +9017,7 @@ function pickCategory(button) {
     (n) => n !== special.transfer || "transfer" in button.dataset
   );
   const choice2 = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === chosen ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span>" + (name && name === auto && !current ? "<em>automatisch</em>" : "") + "</button>";
-  function grouped() {
+  function grouped2() {
     const mains = names2.filter((n) => !parentOf(app.data, n)).sort(byName);
     return (auto && !current ? "" : choice2("", empty2)) + mains.map((main) => {
       const children = names2.filter((n) => parentOf(app.data, n) === main).sort(byName);
@@ -9000,7 +9037,7 @@ function pickCategory(button) {
   const list = picker.querySelector(".catList");
   const show = () => {
     const term = search.value.trim().toLowerCase();
-    list.innerHTML = term ? matching(term) : grouped();
+    list.innerHTML = term ? matching(term) : grouped2();
     list.scrollTop = 0;
   };
   search.oninput = show;
@@ -9702,7 +9739,7 @@ function itemHeader(r, note, title2 = shopTitle(r)) {
 var bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : r.date));
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r);
-  const number = iban && "<small>" + esc(iban.replace(/.{4}(?=.)/g, "$& ")) + "</small>";
+  const number = iban && "<small>" + grouped(iban) + "</small>";
   const other = esc(id ? account(id).name : name) + number || "<i>Keine Angabe der Bank</i>";
   const own = esc(account(r.account).name);
   const [from2, to] = r.amount < 0 ? [own, other] : [other, own];
@@ -11402,22 +11439,8 @@ function statementPage() {
 // web/ui/bank-access.mjs
 var controlPanel = '<a class="openPanel" href="https://enablebanking.com/cp/applications" target="_blank" rel="noopener">Control Panel öffnen' + icon("outside") + "</a>";
 var entry2 = (label, value, end = "") => '<div class="setupEntry"><small>' + label + "</small><b>" + esc(value) + "</b>" + end + "</div>";
-var copyEntry = (label, value) => entry2(
-  label,
-  value,
-  '<button type="button" data-act="copyText" title="Kopieren" aria-label="' + label + ' kopieren">' + icon("copy") + "</button>"
-);
+var copyEntry = (label, value) => entry2(label, value, copyButton(label, value));
 var returnAddress = () => copyEntry("Allowed redirect URLs", location.origin + "/callback");
-async function copyText(button) {
-  try {
-    await navigator.clipboard.writeText(button.previousElementSibling.textContent);
-  } catch {
-    throw Error("Kopieren ist hier nicht möglich. Markiere den Text und kopiere ihn von Hand.");
-  }
-  button.innerHTML = icon("check");
-  setTimeout(() => button.innerHTML = icon("copy"), 3e3);
-  notice("Kopiert");
-}
 var guide = () => '<p>Über diesen Dienst ruft Piepen deine Konten ab.</p><div class="setupPart"><h3>1. Anwendung anlegen</h3>' + controlPanel + "<p>Wähle dort „Production“ und übernimm:</p>" + copyEntry("Application name und description", "Piepen") + returnAddress() + copyEntry("Privacy URL und Terms URL", location.origin) + entry2("Email for data protection matters", "deine E-Mail-Adresse") + '</div><div class="setupPart"><h3>2. Schlüsseldatei auswählen</h3><div class="keyFile"><input type="file" aria-label="Schlüsseldatei">' + icon("key") + '<span><b>Datei auswählen<span> oder hierher ziehen</span></b><small>Nach „Register“ lädt dein Browser sie automatisch herunter. Sie endet auf .pem.</small></span></div><label hidden>Application ID<input name="id" autocomplete="off" spellcheck="false" required><small>Sie steht im Control Panel hinter dem Namen der Anwendung.</small></label></div>' + (app.links.length ? "<p>Wechselst du zu einer anderen Anwendung, musst du deine Banken danach neu verbinden.</p>" : "");
 var marks = { fine: "check", open: "alert", saved: "key" };
 var finding = (state, title2, text = "", end = "") => '<li class="' + state + '">' + icon(marks[state]) + "<div><b>" + title2 + "</b>" + text + "</div>" + end + "</li>";
@@ -11569,15 +11592,15 @@ function facts(link, a) {
   const { about, diagnostics } = a;
   const { type, label, product, iban, number, holder } = about || {};
   const end = (digits) => "Endet auf " + esc(digits);
-  const numberFact = iban ? fact("IBAN", end(iban)) : number ? fact(type === "CARD" ? "Kartennummer" : "Kontonummer", end(number)) : fact("IBAN", "Nennt die Bank nicht");
+  const numberFact = iban ? fact("IBAN", a.iban ? ownNumber(a.iban) : end(iban)) : number ? fact(type === "CARD" ? "Kartennummer" : "Kontonummer", end(number)) : fact("IBAN", "Nennt die Bank nicht");
   return fact("Bank", esc(link.name)) + (types[type] ? fact("Kontoart", types[type]) : "") + (label ? fact("Bezeichnung", esc(label)) : "") + (product && product !== label ? fact("Produkt", esc(product)) : "") + (about ? numberFact : "") + (holder ? fact("Inhaber", esc(holder)) : "") + fact("Freigabe", consentText(link)) + (diagnostics?.length ? fact("Letzter Abruf", lastFetch(diagnostics)) : "");
 }
 async function askBank(form, link, a) {
   const note = form.querySelector(".accountNote");
   note.textContent = "Weitere Angaben werden bei der Bank abgefragt …";
-  note.hidden = false;
+  note.hidden = !!a.about;
   try {
-    a.about = (await api("describeAccount", { id: a.id })).about;
+    Object.assign(a, await api("describeAccount", { id: a.id }));
     form.querySelector(".txFacts").innerHTML = facts(link, a);
     note.hidden = true;
     if (dialog.open && form.isConnected) render();
@@ -11619,7 +11642,7 @@ function excludedDialog(id) {
     keepName(id, form.elements.title.value);
     reactivate(id).catch((e) => notice(e.message));
   };
-  if (!a.about) askBank(form, link, a);
+  if (!a.about || a.iban === void 0) askBank(form, link, a);
 }
 
 // web/ui/banks.mjs
@@ -13054,6 +13077,7 @@ function accountForm(a) {
   const asOf = (stamp = a.updated) => stamp ? "Stand " + clock(Date.parse(stamp)) : "Noch nicht abgerufen";
   const balance = asOf(a.balanceAt);
   const bookings2 = asOf(a.transactionsAt);
+  const iban = accountNumber(app.data, a);
   const form = modal(
     "Konto",
     nameHeader({
@@ -13064,7 +13088,7 @@ function accountForm(a) {
       label: "Name des Kontos",
       value: a.name,
       automatic
-    }) + '<div class="txBox txPlain"><label class="txRow"><span>Kontoart</span>' + pick("kind", kinds, a.kind) + "</label>" + (a.bank ? reservations2(a) : "") + // A fetch that was cut short renews only one of the two.
+    }) + '<div class="txBox txPlain"><label class="txRow"><span>Kontoart</span>' + pick("kind", kinds, a.kind) + "</label>" + (iban && '<div class="txRow"><span>IBAN</span>' + ownNumber(iban) + "</div>") + (a.bank ? reservations2(a) : "") + // A fetch that was cut short renews only one of the two.
     (bookings2 !== balance || a.shortDays ? line2(
       "Buchungen",
       bookings2,
@@ -13508,6 +13532,7 @@ async function planImport(s, file, today) {
         account: {
           id: a.newId,
           own: a.own,
+          ...ending && { iban: a.number },
           name: (title2 || "Konto") + (ending && " …" + ending),
           kind: /tagesgeld|festgeld|spar(?!kasse|da)/i.test(title2) ? "Sparkonto" : "Girokonto",
           balance: balance || 0,

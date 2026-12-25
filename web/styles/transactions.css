@@ -111,6 +111,29 @@ form:has(.txPair:not([hidden]), .nameHead) {
   user-select: all;
   -webkit-user-select: all;
 }
+/* The number of an own account with the button that copies it. */
+.txNumber {
+  display: flex;
+  grid-column: 2 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.txNumber b {
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.txNumber button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: -10px -11px -10px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
 label.txRow,
 .txRow summary {
   cursor: pointer;
