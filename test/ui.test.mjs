@@ -1593,12 +1593,12 @@ test(
           steps.next = [state(), choose('cat', 'Strom & Gas'), ...(await save())]
           // A single exception, and its way back to the category of the contract.
           show(rents()[1])
-          set('cat', 'Reisen')
+          set('cat', 'Urlaub')
           q('[name=remember]').click()
           steps.single = [state(), ...(await save())]
           show(rents()[1])
           steps.back = [choose('cat', ''), ...(await save())]
-          rents()[1].cat = 'Reisen'
+          rents()[1].cat = 'Urlaub'
           show(rents()[1])
           steps.same = [choose('cat', 'Strom & Gas'), ...(await save()), rents().some((r) => r.cat)]
           // Money received outside of the contract reaches what else the person paid, but neither the
@@ -1620,8 +1620,8 @@ test(
           ...all,
         ],
         single: [
-          ['Reisen', '', 'dieses Vertrags\nNur diese Buchung'],
-          { [power]: 5, Reisen: 1, ...income },
+          ['Urlaub', '', 'dieses Vertrags\nNur diese Buchung'],
+          { [power]: 5, Urlaub: 1, ...income },
           [plan],
         ],
         back: [[power, hint, ''], ...all],
@@ -1646,7 +1646,7 @@ test(
           show(rents()[3])
           const steps = [listed(), choose('cat', ''), ...(await save()), rules()]
           // Below a contract with its own category the rule makes no difference and stays.
-          app.data.tags['alex beispiel'] = 'Reisen'
+          app.data.tags['alex beispiel'] = 'Urlaub'
           app.data.plans[contractIdOf(rents()[0])] = { cat: 'Miete' }
           rents()[3].cat = 'Sport'
           show(rents()[3])
@@ -1659,9 +1659,9 @@ test(
         [],
         {},
         ['Miete', 'Kategorie des Vertrags', ''],
-        { Miete: 6, Reisen: 3 },
+        { Miete: 6, Urlaub: 3 },
         [{ cat: 'Miete' }],
-        { 'alex beispiel': 'Reisen' },
+        { 'alex beispiel': 'Urlaub' },
       ])
     })
 
@@ -1673,9 +1673,9 @@ test(
           const id = contractIdOf(rents()[0])
           app.data.plans[id] = { cat: 'Miete' }
           show(rents()[0])
-          const none = [state(), choose('assignment', 'none'), choose('cat', 'Reisen')]
+          const none = [state(), choose('assignment', 'none'), choose('cat', 'Urlaub')]
           show(others()[0])
-          const other = [state(), choose('cat', 'Reisen'), choose('assignment', id), choose('cat', '')]
+          const other = [state(), choose('cat', 'Urlaub'), choose('assignment', id), choose('cat', '')]
           other.push(...(await save()))
           // Piepen took this one for a transfer. Without that it belongs to the contract.
           rents()[2].cat = 'Umbuchung'
@@ -1716,12 +1716,12 @@ test(
         none: [
           [rent, hint, ''],
           ['Einnahmen', plain, ''],
-          ['Reisen', '', 'von Alex Beispiel\n2 weitere und alle künftigen'],
+          ['Urlaub', '', 'von Alex Beispiel\n2 weitere und alle künftigen'],
         ],
         other: [
           ['Einnahmen', plain, both],
-          ['Reisen', '', 'von Alex Beispiel\n1 weitere und alle künftigen'],
-          ['Reisen', '', 'dieses Vertrags\n6 weitere und alle künftigen'],
+          ['Urlaub', '', 'von Alex Beispiel\n1 weitere und alle künftigen'],
+          ['Urlaub', '', 'dieses Vertrags\n6 weitere und alle künftigen'],
           [rent, hint, ''],
           { [rent]: 7, Einnahmen: 1, Sonstiges: 1 },
           [{ cat: rent }],
@@ -5485,7 +5485,7 @@ test(
           `
           bank('Nordbank')
           // Up to date, so nothing is migrated.
-          app.data.shopSchema = 9
+          app.data.shopSchema = 10
           app.data.labels = {
             Verein: { parent: 'Freizeit', color: '#e3a51e', symbol: '🎭' },
             // Such as after changes on two devices.

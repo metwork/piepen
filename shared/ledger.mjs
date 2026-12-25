@@ -5,6 +5,7 @@ import { findShop } from './merchants.mjs'
 import { isCardPayment } from './purchases.mjs'
 import { key, unnamed } from './rows.mjs'
 import {
+  alignCategories,
   mergeLabels,
   migrateLabels,
   renameLabels,
@@ -134,6 +135,7 @@ export function prepare(s) {
   splitServiceRules(s)
   separateIncomeRules(s)
   splitCategories(s)
+  alignCategories(s)
   const pos = new Map()
   for (const r of s.rows) {
     r.account ??= 'main'

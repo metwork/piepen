@@ -48,13 +48,13 @@ const directory = {
   Freizeit: 'Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Komoot',
   Sport:
     'McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;RSG Group;Kieser Training;INJOY;Holmes Place;Mrs.Sporty|MrsSporty;Bodystreet;Hansefit;ClassPass;Strava;Freeletics;Peloton',
-  Reisen:
+  Urlaub:
     'Booking.com;Airbnb;Expedia;Hotels.com;HRS.de;Trivago;TUI Deutschland;Lufthansa;Eurowings;Ryanair;easyJet;Condor Flugdienst;Turkish Airlines;Air France;British Airways;KLM;Emirates;Wizz Air;Motel One;Premier Inn;Marriott;Hilton;Accor;ibis Hotel;AIDA Cruises;Mein Schiff',
   Gesundheit: 'Apollo Optik',
   Apotheke:
     'Shop Apotheke|Shop-Apotheke;DocMorris;Medpex;Aponeo;Sanicare;Redcare Pharmacy;mycare|mycare.de;apo.com',
   'Arzt & Behandlung': 'Doctolib',
-  'Futter & Bedarf': 'Fressnapf;Zooplus;Das Futterhaus;ZooRoyal;Futterfreund;Bitiba',
+  'Futter & Tierbedarf': 'Fressnapf;Zooplus;Das Futterhaus;ZooRoyal;Futterfreund;Bitiba',
   Bildung:
     'Udemy;Coursera;Skillshare;Duolingo;Babbel;LinkedIn Learning;Blinkist;MasterClass;DataCamp;Codecademy;Busuu',
   Veranstaltungen: 'Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse',
@@ -202,7 +202,8 @@ const mccGroups = {
   'Tanken & Laden': '5541 5542 5552',
   Auto: '4784 7523 7538 7542',
   Mobilität: '4789',
-  Reisen: '4511 4722 7011',
+  Fahrrad: '5940',
+  Urlaub: '4511 4722 7011',
   Apotheke: '5912',
   'Arzt & Behandlung': '8011 8021 8042 8062',
   Drogerie: '7298',
@@ -211,7 +212,7 @@ const mccGroups = {
   Elektronik: '5732',
   Shopping: '5311 5331 5399',
   Tierarzt: '0742',
-  'Futter & Bedarf': '5995',
+  'Futter & Tierbedarf': '5995',
   Sport: '7997',
   Mitgliedschaft: '8641 8699',
   Kino: '7832',

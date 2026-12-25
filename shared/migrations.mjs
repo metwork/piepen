@@ -7,6 +7,7 @@ import { cycleKey, key, merchant } from './rows.mjs'
 import {
   category,
   families,
+  labelNames,
   learn,
   learnedCategory,
   parentOf,
@@ -40,7 +41,38 @@ export function migrateLabels(s) {
   for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
   s.shopSchema = 1
 }
-// Later renames and merges of built-ins also cover merchant rules and model results.
+const renamer = (names) => (name) => (Object.hasOwn(names, name) ? names[name] : name)
+// Later renames also cover imports, merchant rules and model results.
+function renameAssignments(s, names) {
+  const rename = renamer(names)
+  for (const r of s.rows) {
+    if (r.cat) r.cat = rename(r.cat)
+    if (r.fileCat) r.fileCat = rename(r.fileCat)
+    if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) }
+  }
+  for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k])
+  for (const plan of Object.values(s.plans)) if (plan.cat) plan.cat = rename(plan.cat)
+  // Merchants are looked up in an index of this object, so a change needs a new one.
+  if (s.shops)
+    s.shops = Object.fromEntries(
+      Object.entries(s.shops).map(([id, shop]) => [id, { ...shop, cat: rename(shop.cat) }]),
+    )
+}
+// Colors, symbols and budgets go along. If the user already had a category with the new name, it
+// keeps its looks, and the two budgets add up.
+function renameCategories(s, names) {
+  renameAssignments(s, names)
+  for (const [from, to] of Object.entries(names)) {
+    if (s.labels[from]) s.labels[to] ??= s.labels[from]
+    delete s.labels[from]
+    if (!s.budgets || !Object.hasOwn(s.budgets, from)) continue
+    s.budgets[to] = (s.budgets[to] || 0) + s.budgets[from]
+    delete s.budgets[from]
+  }
+  const rename = renamer(names)
+  for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
+}
+// Built-ins that were merged into others or got a new main category.
 const mergedLabels = { Geschenke: 'Geschenke & Spenden', Domains: 'Hosting & Server' }
 const regroupedLabels = {
   Alltag: 'Lifestyle',
@@ -69,28 +101,19 @@ const formerFamilies = {
 export function mergeLabels(s) {
   if (s.shopSchema >= 3) return
   const renamed = s.shopSchema >= 2 ? regroupedLabels : { ...mergedLabels, ...regroupedLabels }
-  const rename = (name) => (Object.hasOwn(renamed, name) ? renamed[name] : name)
-  for (const r of s.rows) {
-    if (r.cat) r.cat = rename(r.cat)
-    if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) }
-  }
-  for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k])
-  for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
-    if (item.cat) item.cat = rename(item.cat)
+  renameAssignments(s, renamed)
   for (const [from, to] of Object.entries(renamed)) {
     if (s.labels[from] && !droppedStyles.includes(from)) s.labels[to] ??= s.labels[from]
     delete s.labels[from]
   }
+  const rename = renamer(renamed)
   // Built-ins move with the new structure unless the user had placed them elsewhere.
   for (const [name, meta] of Object.entries(s.labels)) {
     if (Object.hasOwn(families, name)) meta.parent = ''
     else if (formerFamilies[meta.parent]?.includes(name))
-      meta.parent = homeOf(renamedLabels[name] || name)
+      meta.parent = homeOf(renamer({ ...renamedLabels, ...alignedLabels })(name))
     else if (meta.parent) meta.parent = rename(meta.parent)
   }
-  // A former main category can be a subcategory now. Keep two levels.
-  for (const meta of Object.values(s.labels))
-    if (meta.parent) meta.parent = parentOf(s, meta.parent) || meta.parent
   s.shopSchema = 3
 }
 // Narrow subcategories that were folded into broader ones.
@@ -103,35 +126,16 @@ const retiredLabels = {
 }
 export function retireLabels(s) {
   if (s.shopSchema >= 4) return
-  const rename = (name) => (Object.hasOwn(retiredLabels, name) ? retiredLabels[name] : name)
-  for (const r of s.rows) {
-    if (r.cat) r.cat = rename(r.cat)
-    if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) }
-  }
-  for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k])
-  for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
-    if (item.cat) item.cat = rename(item.cat)
+  // The broader ones keep their own appearance.
   for (const from of Object.keys(retiredLabels)) delete s.labels[from]
-  for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
+  renameCategories(s, retiredLabels)
   s.shopSchema = 4
 }
-// Built-ins that only changed their name. Custom colors and symbols move along.
+// A built-in that only changed its name.
 const renamedLabels = { Kommunikation: 'Internet & Mobilfunk' }
 export function renameLabels(s) {
   if (s.shopSchema >= 5) return
-  const rename = (name) => (Object.hasOwn(renamedLabels, name) ? renamedLabels[name] : name)
-  for (const r of s.rows) {
-    if (r.cat) r.cat = rename(r.cat)
-    if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) }
-  }
-  for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k])
-  for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
-    if (item.cat) item.cat = rename(item.cat)
-  for (const [from, to] of Object.entries(renamedLabels)) {
-    if (s.labels[from]) s.labels[to] ??= s.labels[from]
-    delete s.labels[from]
-  }
-  for (const meta of Object.values(s.labels)) if (meta.parent) meta.parent = rename(meta.parent)
+  renameCategories(s, renamedLabels)
   s.shopSchema = 5
 }
 // A category chosen for a purchase through a payment service used to apply to every shop behind it.
@@ -314,4 +318,21 @@ export function splitCategories(s) {
   splitBudgets(s)
   moveRentReceived(s, rowsOf)
   s.shopSchema = 9
+}
+// Two built-ins got the names that Finanzguru uses. Its category for bicycles was the only one below
+// transport that Piepen did not have, so an import put these bookings into the main category.
+const alignedLabels = { Reisen: 'Urlaub', 'Futter & Bedarf': 'Futter & Tierbedarf' }
+export function alignCategories(s) {
+  if (s.shopSchema >= 10) return
+  renameCategories(s, alignedLabels)
+  for (const r of s.rows) if (r.fileCat === 'Mobilität') r.fileCat = 'Fahrrad'
+  // An own category can have stood below the one that it replaces, here or in an earlier step. That
+  // place is gone, so it becomes a main category.
+  const names = new Set(labelNames(s))
+  for (const [name, meta] of Object.entries(s.labels))
+    if (meta.parent === name || (meta.parent && !names.has(meta.parent))) meta.parent = ''
+  // A former main category can be a subcategory now. Keep two levels.
+  for (const meta of Object.values(s.labels))
+    if (meta.parent) meta.parent = parentOf(s, meta.parent) || meta.parent
+  s.shopSchema = 10
 }

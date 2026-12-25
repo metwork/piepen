@@ -60,7 +60,7 @@ test('Agreeing with the general category settles only what nothing else fits', (
   paid(1700, 'Dein Anteil')
   paid(900, 'Erstattung')
   paid(-1200)
-  paid(400, '', { cat: 'Reisen', score: 0.6 })
+  paid(400, '', { cat: 'Urlaub', score: 0.6 })
   const [first, second, refund] = s.rows
   const state = () =>
     s.rows.map((r) => categoryInfo(r, s).cat + (needsReview(r, s) ? '?' : '')).join(' ')
@@ -76,8 +76,8 @@ test('Agreeing with the general category settles only what nothing else fits', (
   assert.equal(state(), agreed)
 
   // Another category is a rule for all money received. Agreeing again takes it back.
-  learn(s, second, 'Reisen')
-  assert.equal(state(), 'Reisen Reisen Reisen Sonstiges? Reisen')
+  learn(s, second, 'Urlaub')
+  assert.equal(state(), 'Urlaub Urlaub Urlaub Sonstiges? Urlaub')
   learn(s, second, 'Einnahmen')
   assert.equal(state(), agreed)
   learn(s, second, '')
@@ -92,12 +92,12 @@ test('What was chosen for money received says nothing about payments to the same
   learn(s, received, 'Mieteinnahmen')
   assert.deepEqual(both(), ['Mieteinnahmen', 'Sonstiges'])
   // What was chosen for a payment also counts for a refund, unless that one has its own.
-  learn(s, paid, 'Reisen')
-  assert.deepEqual(both(), ['Mieteinnahmen', 'Reisen'])
+  learn(s, paid, 'Urlaub')
+  assert.deepEqual(both(), ['Mieteinnahmen', 'Urlaub'])
   learn(s, received, '')
-  assert.deepEqual(both(), ['Reisen', 'Reisen'])
+  assert.deepEqual(both(), ['Urlaub', 'Urlaub'])
   learn(s, received, 'Geschenke')
-  assert.deepEqual(both(), ['Geschenke', 'Reisen'])
+  assert.deepEqual(both(), ['Geschenke', 'Urlaub'])
   learn(s, received, '')
   // Without one of its own, forgetting takes the shared rule along.
   learn(s, received, '')

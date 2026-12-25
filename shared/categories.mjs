@@ -28,7 +28,7 @@ export const rules = {
     /thalia|hugendubel|buchhandlung|bücherei|zeitung|zeit online|spiegel ?(?:\+|plus)|spiegel online|der spiegel|handelsblatt|readly|tolino|kindle unlimited/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag/i,
   Tierarzt: /tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
-  'Futter & Bedarf': /fressnapf|zooplus|futterhaus|zooroyal|bitiba|tierbedarf|zoohandlung/i,
+  'Futter & Tierbedarf': /fressnapf|zooplus|futterhaus|zooroyal|bitiba|tierbedarf|zoohandlung/i,
   Kinderbetreuung:
     /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|kinderbetreuung/i,
   'Schule & Förderung':
@@ -55,13 +55,15 @@ export const rules = {
   'Bus & Bahn':
     /(?<!auto)bahn(?!hof)|\b(bvg|mvv|mvg|hvv|vbb|vgn|kvb|rmv|vrr|vvs|flixbus|flixtrain)\b|deutschlandticket|nahverkehr|verkehrsbetriebe|verkehrsverbund/i,
   'Taxi & Sharing':
-    /\b(uber|free ?now|bolt|taxi|share ?now|miles mobility|nextbike|lime|voi|carsharing|cambio|stadtmobil)\b|mietwagen|autovermietung/i,
+    /\b(uber|free ?now|bolt|taxi|share ?now|miles mobility|nextbike|lime|voi|carsharing|cambio|stadtmobil)\b|mietwagen|autovermietung|(?:leih|miet)(?:fahr)?r(?:a|ä|ae)d|\b(?:(?:fahr|motor|lasten)?rad|e?bike)[ -]?(?:ver(?:leih|miet)|sharing)|call[ -]?a[ -]?bike/i,
   Auto: /parkhaus|parkplatz|parkgeb(?:ü|ue)hr|parkschein|easypark|parkster|paybyphone|autowerkstatt|kfz-werkstatt|\bt(?:ü|ue)v\b|dekra|\badac\b|waschstra(?:ß|ss)e|autow(?:ä|ae)sche/i,
   Mobilität: /mobilität/i,
   Sport:
     /fitness|fitx|mcfit|\bgym\b|gymondo|clever fit|urban sports|wellpass|crossfit|\byoga|pilates|kletterhalle|boulder|schwimmbad|hallenbad/i,
   Kino: /\b(?!heimkino)[a-zäöü]*kino[a-zäöü]*|cineplex|cinemaxx/i,
-  Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
+  // Holiday pay and similar parts of a salary are no vacation.
+  Urlaub:
+    /urlaub(?!s(?:geld|abgelt|verg|entg|.{0,8}weihnacht))|hotel|airbnb|booking\.com|ferienwohnung/i,
   Bekleidung:
     /zalando|about you|h&m|\bc&a\b|primark|deichmann|snipes|peek ?& ?cloppenburg|tk ?maxx|new yorker|uniqlo|bekleidung|modehaus/i,
   Elektronik: /media\s?markt|saturn|apple store|cyberport|notebooksbilliger|gravis|euronics/i,
@@ -75,6 +77,9 @@ export const rules = {
     /mobilfunk|handy[ -]?(?:vertrag|rechnung|kosten|tarif)|vodafone|telekom|\bo2\b|telefonica|1&1/i,
   // The dues of a health insurer. The letters BKK also stand for Bangkok.
   Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|huk|axa /i,
+  // After the insurances, because some of them are for a bicycle. A club for cyclists takes dues.
+  Fahrrad:
+    /fahrr?(?:a|ä|ae)d(?![ -]?club)|zweirad|(?:renn|lasten|dienst|job)[ -]?rad\b|\be?bike(?!r|[ -]?park)|mountainbike|bicycle|pedelec|swapfiets/i,
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
   'Arzt & Behandlung': /(?:a|ä|ae)rzt|praxis|klinik|krankenhaus|physiotherap|heilpraktik|doctolib/i,
   Gesundheit: /optiker|sanit(?:ä|ae)tshaus|h(?:ö|oe)rger(?:ä|ae)t/i,
@@ -116,7 +121,7 @@ const businessTypes = {
   'Tanken & Laden': 'Tankstelle Tankautomat Ladestation',
   Auto: 'Autowerkstatt Parkhaus Parkplatz Parkgarage Waschstraße',
   'Taxi & Sharing': 'Mietwagen Carsharing Taxi',
-  Mobilität: 'Fahrradladen',
+  Fahrrad: 'Fahrradladen Radsport',
   Apotheke: 'Apotheke',
   'Arzt & Behandlung': 'Zahnarzt Arztpraxis Physiotherapie Krankenhaus',
   Gesundheit: 'Sanitätshaus Optiker',
@@ -124,12 +129,12 @@ const businessTypes = {
   'Strom & Gas': 'Stadtwerke',
   Bekleidung: 'Schuhgeschäft Modehaus Bekleidung',
   Shopping: 'Kaufhaus Sportgeschäft',
-  'Futter & Bedarf': 'Tierbedarf Zoohandlung',
+  'Futter & Tierbedarf': 'Tierbedarf Zoohandlung',
   Tierarzt: 'Tierarzt Tierklinik',
   Sport: 'Fitnessstudio Schwimmbad Hallenbad Kletterhalle',
   Freizeit: 'Bowlingcenter',
   Kino: 'Filmtheater Filmpalast Lichtspiele Lichtspielhaus',
-  Reisen: 'Jugendherberge Ferienwohnung Campingplatz Reisebüro',
+  Urlaub: 'Jugendherberge Ferienwohnung Campingplatz Reisebüro',
   'Baumarkt & Einrichtung': 'Baumarkt Möbelhaus Gartencenter',
 }
 const typeIndex = new Map(),
@@ -378,14 +383,14 @@ export const families = {
     'Gaming',
     'Veranstaltungen',
     'Kino',
-    'Reisen',
+    'Urlaub',
     'Bildung',
     'Sport',
     'Bücher & Zeitungen',
     'Mitgliedschaft',
   ],
   Gesundheit: ['Apotheke', 'Arzt & Behandlung'],
-  Haustiere: ['Futter & Bedarf', 'Tierarzt'],
+  Haustiere: ['Futter & Tierbedarf', 'Tierarzt'],
   Kinder: ['Kinderbetreuung', 'Schule & Förderung'],
   Lifestyle: [
     'Shopping',
@@ -397,7 +402,7 @@ export const families = {
     'Friseur',
     'Mobilfunk',
   ],
-  Mobilität: ['Tanken & Laden', 'Bus & Bahn', 'Auto', 'Taxi & Sharing'],
+  Mobilität: ['Tanken & Laden', 'Bus & Bahn', 'Auto', 'Fahrrad', 'Taxi & Sharing'],
   Sonstiges: [],
   Sparen: [],
   Versicherungen: [],
@@ -440,6 +445,7 @@ export const variableSpending = [
   'Tanken & Laden',
   'Bus & Bahn',
   'Auto',
+  'Fahrrad',
   'Taxi & Sharing',
   'Drogerie',
   'Friseur',

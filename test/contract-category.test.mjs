@@ -35,7 +35,7 @@ function state(list, extra = {}) {
   }))
   rows.sort((a, b) => b.date.localeCompare(a.date))
   const accounts = [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: 100000 }]
-  return prepare({ shopSchema: 9, accounts, rows, tags: {}, cycles: {}, plans: {}, ...extra })
+  return prepare({ shopSchema: 10, accounts, rows, tags: {}, cycles: {}, plans: {}, ...extra })
 }
 const monthly = (from, count, amount = 50000, more) =>
   Array.from({ length: count }, (_, i) => [month(from, -i), amount, more])
@@ -72,11 +72,11 @@ test('The category of a contract reaches its bookings and no others of the perso
     s.rows.find((r) => r.amount < 0),
     'Sport',
   )
-  s.rows.find((r) => r.date === '2026-05-03').cat = 'Reisen'
+  s.rows.find((r) => r.date === '2026-05-03').cat = 'Urlaub'
   const shown = categories(s)
   assert.deepEqual(
     ['2026-12-03', '2026-05-03', '2026-12-11', '2026-10-08'].map((d) => shown[d]),
-    ['Miete', 'Reisen', 'Geschenke', 'Sport'],
+    ['Miete', 'Urlaub', 'Geschenke', 'Sport'],
   )
 
   // The next payment follows as well, a new one beside it does not.
@@ -142,8 +142,8 @@ test('Merged contracts share one category', () => {
   ]
   // The category of the chosen series wins. Without one the other keeps its own.
   for (const [own, other, expected] of [
-    ['Wohnen', 'Reisen', 'Wohnen'],
-    ['', 'Reisen', 'Reisen'],
+    ['Wohnen', 'Urlaub', 'Wohnen'],
+    ['', 'Urlaub', 'Urlaub'],
     ['Wohnen', '', 'Wohnen'],
     ['', '', special.other],
   ]) {
@@ -160,11 +160,11 @@ test('Merged contracts share one category', () => {
 test('Bookings keep the category when the contract is dropped', () => {
   const s = state(monthly('2026-12-03', 5))
   const { id, rows } = choose(s, 'Miete')
-  rows[1].cat = 'Reisen'
+  rows[1].cat = 'Urlaub'
   dropContract(s, id, rows, today)
   assert.deepEqual([s.plans, s.cycles], [{}, { [id]: 0 }])
   assert.equal(paymentContracts(s, today).length, 0)
-  assert.deepEqual(Object.values(categories(s)), ['Miete', 'Reisen', 'Miete', 'Miete', 'Miete'])
+  assert.deepEqual(Object.values(categories(s)), ['Miete', 'Urlaub', 'Miete', 'Miete', 'Miete'])
   // The local model does not learn from it. Without a category nothing is written.
   assert.ok(rows[0].noTraining && !('noTraining' in rows[1]))
   const plain = state(monthly('2026-12-03', 5))
@@ -181,7 +181,7 @@ test('A category that speaks against a contract no longer removes one with its o
     const s = state(amounts.map((amount, i) => [month('2026-12-03', -i), amount, { name }]))
     assert.equal(paymentContracts(s, today).length + irregular(s, today, []).length, 0, name)
     s.rows[0].cat = 'Geschenke'
-    choose(s, 'Reisen')
+    choose(s, 'Urlaub')
     s.rows[0].cat = ''
     assert.equal(paymentContracts(s, today).length, 1, name)
   }

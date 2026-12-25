@@ -216,7 +216,7 @@ test('Income, housing, mobility and health use their subcategories', () => {
     ['McFIT', '', -2990, 'Sport'],
     ['Thalia', '', -1500, 'Bücher & Zeitungen'],
     ['Musikschule Muster', '', -6000, 'Schule & Förderung'],
-    ['Fressnapf', '', -2500, 'Futter & Bedarf'],
+    ['Fressnapf', '', -2500, 'Futter & Tierbedarf'],
   ])
     assert.equal(category({ name, note, amount }, s), expected, name)
   // A payment is never income-only: outgoing interest stays out of capital gains.
@@ -452,7 +452,9 @@ test('Folded subcategories move to their broader category once', () => {
   assert.equal(s.rows[0].cat, 'Digitale Dienste')
   assert.equal(s.rows[0].ml.cat, 'Digitale Dienste')
   assert.equal(s.labels.Software, undefined)
-  assert.equal(s.labels.Eigenes.parent, 'Digitale Dienste')
+  assert.equal(s.labels['Digitale Dienste'], undefined)
+  // The broader one is a subcategory itself, and there are two levels.
+  assert.equal(s.labels.Eigenes.parent, 'Lifestyle')
   for (const name of ['KI-Abos', 'Software', 'Cloud-Dienste', 'Finanz-Apps', 'Körperpflege'])
     assert.equal(labelNames(s).includes(name), false, name)
   // Known AI subscriptions keep their lenient contract detection.

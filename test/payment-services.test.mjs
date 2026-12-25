@@ -173,7 +173,7 @@ test('The former rule for everything behind PayPal becomes one for each shop', (
     chosen('Testfirma', 'Erstattungen', { amount: 1200 }),
     pay('Testfirma'),
     // The shop has a rule already, or its own place in the directory.
-    chosen('Testdienst', 'Reisen'),
+    chosen('Testdienst', 'Urlaub'),
     pay('Testdienst'),
     chosen('Netflix', 'Geschenke'),
     pay('Netflix'),
@@ -205,7 +205,7 @@ test('The former rule for everything behind PayPal becomes one for each shop', (
 test('A payment service that never names a shop keeps its rule', () => {
   const s = state([pay('Testladen'), booking('Klarna Bank AB', 'Rechnung 12')], {
     shopSchema: 5,
-    tags: { 'klarna bank ab': 'Shopping', 'klarna bank ab|1': 'Einnahmen', paypal: 'Reisen' },
+    tags: { 'klarna bank ab': 'Shopping', 'klarna bank ab|1': 'Einnahmen', paypal: 'Urlaub' },
   })
   assert.deepEqual({ ...s.tags }, { klarna: 'Shopping', 'klarna|1': 'Einnahmen' })
   assert.equal(category(s.rows[1], s), 'Shopping')
@@ -221,17 +221,17 @@ test('The version that only knew the shops behind PayPal left the other rules br
     card('Testfirma'),
     booking('SG VR Payment GmbH', 'Rechnung 12'),
   ]
-  const tags = { paypal: 'Shopping', adyen: 'Bekleidung', 'sg vr payment gmbh': 'Reisen' }
+  const tags = { paypal: 'Shopping', adyen: 'Bekleidung', 'sg vr payment gmbh': 'Urlaub' }
   const s = state(rows, { shopSchema: 6, tags })
   assert.deepEqual(
     { ...s.tags },
-    { paypal: 'Shopping', musterwerk: 'Haushalt', 'vr-payment': 'Reisen' },
+    { paypal: 'Shopping', musterwerk: 'Haushalt', 'vr-payment': 'Urlaub' },
   )
   assert.deepEqual(
     s.rows.map((r) => category(r, s)),
-    ['Elektronik', 'Shopping', 'Haushalt', 'Haushalt', 'Sonstiges', 'Reisen'],
+    ['Elektronik', 'Shopping', 'Haushalt', 'Haushalt', 'Sonstiges', 'Urlaub'],
   )
-  assert.equal(s.shopSchema, 9)
+  assert.equal(s.shopSchema, 10)
 })
 
 test('A category for income that applied to payments as well is left to money received', () => {
@@ -241,7 +241,7 @@ test('A category for income that applied to payments as well is left to money re
   ])
   // What was agreed for one direction only or chosen for a known shop stays.
   const others = {
-    testfirma: 'Reisen',
+    testfirma: 'Urlaub',
     'alex beispiel|1': 'Einnahmen',
     'alex beispiel|-1': 'Sonstiges',
     'shop:rewe': 'Einnahmen',
@@ -251,7 +251,7 @@ test('A category for income that applied to payments as well is left to money re
   const s = state(rows, { shopSchema: 7, tags, labels })
   assert.deepEqual(
     s.rows.map((r) => category(r, s)),
-    ['Einnahmen', 'Sonstiges', 'Zuschuss', 'Sonstiges', 'Reisen', 'Reisen'],
+    ['Einnahmen', 'Sonstiges', 'Zuschuss', 'Sonstiges', 'Urlaub', 'Urlaub'],
   )
   const moved = { 'lena muster|+': 'Einnahmen', 'jonas muster|+': 'Zuschuss' }
   assert.deepEqual({ ...s.tags }, { ...others, ...moved })

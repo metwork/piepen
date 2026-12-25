@@ -389,7 +389,7 @@ test('An own category with one of the new names keeps its looks and its place', 
 
 test('The former categories are only looked for once', () => {
   const s = older([received('Alex Beispiel', 'Danke'), booking('Alex Beispiel', 'Handy')])
-  assert.equal(s.shopSchema, 9)
+  assert.equal(s.shopSchema, 10)
   // Later the names are the user's own.
   s.rows[0].cat = 'Miete'
   s.labels[phone] = { parent: '' }

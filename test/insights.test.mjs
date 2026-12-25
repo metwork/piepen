@@ -240,7 +240,7 @@ test('High amounts, double debits and new merchants stand out', () => {
 test('The year in review compares the same days of the year before', () => {
   const s = state([
     ...household(24),
-    ['2026-07-07', 'Reisebüro', -150000, { cat: 'Reisen' }],
+    ['2026-07-07', 'Reisebüro', -150000, { cat: 'Urlaub' }],
     ['2025-12-20', 'Trattoria', -7000, food],
   ])
   const review = yearReview(base(s), 2026)

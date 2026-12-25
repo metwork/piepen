@@ -359,7 +359,7 @@ export const shopSites = {
   Legoland: 'www.legoland.de',
   'Therme Erding': 'www.therme-erding.de',
   Freeletics: 'www.freeletics.com',
-  // Reisen
+  // Urlaub
   'Booking.com': 'www.booking.com',
   'HRS.de': 'www.hrs.de',
   'TUI Deutschland': 'www.tui.com',
