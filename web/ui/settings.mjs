@@ -286,7 +286,7 @@ export function dataSettings() {
             factLine({ symbol: 'calendar', title: 'Tägliches Backup' }, answered(answers.backup)),
             actionLine('backup', {
               symbol: 'download',
-              title: 'Backup erstellen',
+              title: 'Backup herunterladen',
               hint: 'benötigt zum Entschlüsseln den FM_KEY',
             }),
           )
@@ -523,5 +523,5 @@ export async function backup() {
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-  notice('Backup erstellt · FM_KEY separat aufbewahren')
+  notice('Backup heruntergeladen · FM_KEY separat aufbewahren')
 }

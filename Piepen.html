@@ -13794,7 +13794,7 @@ systemDark.addEventListener("change", applyTheme);
 applyTheme();
 
 // shared/version.mjs
-var version = "2026.12.25";
+var version = "2026.12.25-2";
 
 // web/ui/settings.mjs
 var openReviews = () => app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length;
@@ -14006,7 +14006,7 @@ function dataSettings() {
       factLine({ symbol: "calendar", title: "Tägliches Backup" }, answered(answers.backup)),
       actionLine("backup", {
         symbol: "download",
-        title: "Backup erstellen",
+        title: "Backup herunterladen",
         hint: "benötigt zum Entschlüsseln den FM_KEY"
       })
     ) : "") + (app.demo ? "" : group(
@@ -14171,7 +14171,7 @@ async function backup() {
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 3e4);
-  notice("Backup erstellt · FM_KEY separat aufbewahren");
+  notice("Backup heruntergeladen · FM_KEY separat aufbewahren");
 }
 
 // web/ui/import-dialog.mjs

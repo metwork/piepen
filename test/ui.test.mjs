@@ -5473,7 +5473,7 @@ test(
         await walk('dataPrefs')
         await until('dialog .prefValue', /^noch keins$/)
         const lines = [
-          'Backup erstellen / benötigt zum Entschlüsseln den FM_KEY',
+          'Backup herunterladen / benötigt zum Entschlüsseln den FM_KEY',
           'Buchungen importieren / z. B. aus Finanzguru',
           'Buchungen exportieren / als CSV-Datei',
         ]
@@ -5483,7 +5483,7 @@ test(
         await until('dialog .prefValue', /^heute, 01:12$/)
 
         await click('dialog [data-act=backup]')
-        await until('dialog .settingsFeedback', /^Backup erstellt/)
+        await until('dialog .settingsFeedback', /^Backup heruntergeladen/)
         await click('dialog [data-act=export]')
         assert.deepEqual(await page('return window.files'), ['test.fmb', 'Piepen.csv'])
 

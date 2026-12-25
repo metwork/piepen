@@ -123,7 +123,7 @@ Open account management from the overview or settings. Savings accounts form a s
 Piepen encrypts payloads using AES-256-GCM and derives separate record and backup keys from `FM_KEY`. **Recovery requires the original `FM_KEY`.** Store it separately from your backups. Protect `.env` and private PEM files.
 
 - At startup and hourly, the server checks for a backup for the current UTC day. After the first personal dataset exists, it keeps 30 automatic daily backups in the data directory's `backups` folder. **Einstellungen → Daten & Backup** shows when the last one was made.
-- **Backup erstellen** there downloads a manual `.fmb` backup. Manual backups also remain on the server until removed separately. Keep an off-server copy.
+- **Backup herunterladen** there downloads a manual `.fmb` backup. Manual backups also remain on the server until removed separately. Keep an off-server copy.
 - Backups include bank connections, an access to Enable Banking that was set up in the app, the password hash, the authenticator secret and push subscriptions. They exclude `.env`, a key file on the server, active browser sessions and open setup links. After a restore, sign in with the password and authenticator app from the time of the backup, or run `scripts/reset-access.mjs`. Renew expired bank consent after recovery.
 
 ### Native restore
