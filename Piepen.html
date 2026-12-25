@@ -6900,10 +6900,15 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
     date: date2,
     originalDate: r.date,
     matchedContract: event?.id,
+    matchedPayment: event && paymentKey(event),
     cat: event?.cat || category(r, s)
   }));
   const expected = events.filter((e) => e.date <= end && !settled2.has(e));
   return [...expected, ...pending].sort((a, b) => a.date.localeCompare(b.date));
+}
+function reservedPayments(s, today, series) {
+  const holds = scheduledPayments(s, today, day(today, 31), series).filter((r) => r.matchedPayment);
+  return new Map(holds.map((r) => [r.matchedPayment, { ...r, date: r.originalDate }]));
 }
 function distinctBillingDays(a, b) {
   if (a.interval !== 1 || b.interval !== 1) return false;
@@ -8049,6 +8054,8 @@ var app = {
   active: void 0,
   // The id of the contract for each booking that belongs to one.
   contractOf: /* @__PURE__ */ new Map(),
+  // The payments of contracts that the bank has reserved, by their key.
+  reserved: /* @__PURE__ */ new Map(),
   // The tab a detail page was opened from, and the parts that are unfolded.
   origin: "",
   folds: unfolded(),
@@ -8105,8 +8112,8 @@ var holdKey = (r) => JSON.stringify([r.account, r.name, r.amount, r.originalDate
 function setContracts(active) {
   app.active = active;
   app.contractOf = bookingContracts(app.data, app.today, active);
-  for (const r of scheduledPayments(app.data, app.today, day(app.today, 31), active))
-    if (r.matchedContract) app.contractOf.set(holdKey(r), r.matchedContract);
+  app.reserved = reservedPayments(app.data, app.today, active);
+  for (const r of app.reserved.values()) app.contractOf.set(holdKey(r), r.matchedContract);
 }
 var contractIdOf = (r) => app.contractOf.get(r.pending ? holdKey(r) : r);
 var bookingsOf = (id) => app.data.rows.filter((r) => app.contractOf.get(r) === id);
@@ -10024,7 +10031,7 @@ function contractSummary(r, c) {
   const rhythm2 = periods[c.interval];
   const details = [
     named && rhythm2,
-    c.next && "Nächste Zahlung " + date(c.next),
+    c.next && dueState(c, { usual: "Nächste Zahlung " }),
     c.next && Math.abs(c.amount) !== Math.abs(r.amount) && fmt(Math.abs(c.amount))
   ].filter(Boolean);
   return "<b>" + esc(named || !rhythm2 ? shopTitle(c) : rhythm2) + "</b>" + (details.length ? "<small>" + details.join(" · ") + "</small>" : "");
@@ -10519,10 +10526,15 @@ function offerPartners(form, take) {
 }
 
 // web/ui/contract-dialog.mjs
-var dueState = (c) => app.data.excludedPayments?.includes(paymentKey(c)) ? "Ausgeschlossen am " : c.next < app.today ? "Überfällig seit " : "";
+function dueState(c, { usual = "", format = date, reserved = app.reserved } = {}) {
+  const hold = reserved.get(paymentKey(c));
+  if (hold) return "Vorgemerkt · " + format(budgetDate(hold));
+  const state = app.data.excludedPayments?.includes(paymentKey(c)) ? "Ausgeschlossen am " : c.next < app.today ? "Überfällig seit " : usual;
+  return state + format(c.next);
+}
 var endState = (c) => c.end < app.today ? "Beendet am " : "Gekündigt zum ";
-function dueText(c) {
-  if (c.next) return (dueState(c) || "Nächste Zahlung ") + nearDate(c.next);
+function dueText(c, reserved) {
+  if (c.next) return dueState(c, { usual: "Nächste Zahlung ", format: nearDate, reserved });
   return c.end ? endState(c) + nearDate(c.end) : "Noch nicht eingeplant";
 }
 function rejectContract(c) {
@@ -10791,11 +10803,14 @@ function planForm(c, draft = {}) {
       if (fresh) showTyped(error.message);
       return bookings2.show();
     }
-    const next = withGroupCache(() => paymentContracts(s, app.today)).find((x) => x.id === id);
+    const [next, reserved] = withGroupCache(() => {
+      const series = paymentContracts(s, app.today);
+      return [series.find((x) => x.id === id), reservedPayments(s, app.today, series)];
+    });
     if (!next) return bookings2.show();
     bookings2.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]));
     const { title: own, source: partner } = s.plans[id];
-    changeHeader(form, next, own || shopTitle(next), dueText(next), signedAmount(next));
+    changeHeader(form, next, own || shopTitle(next), dueText(next, reserved), signedAmount(next));
     setAutomatic("planCat", category(next.rows[0] || partner, s));
     if (dom?.value === "0") dom.options[0].text = automaticDay(next.dom);
   }
@@ -11080,7 +11095,7 @@ function contractLine(c) {
     esc(category(c, app.data)),
     // Confirming it confirms the rhythm as well, which the date alone does not tell.
     reviewed && (!c.next || c.interval !== 1) && periods[c.interval],
-    c.next && dueState(c) + date(c.next),
+    c.next && dueState(c),
     c.variable && "variabel"
   ].filter(Boolean);
   return btn(
@@ -12371,6 +12386,7 @@ function lockApp() {
   app.demo = true;
   app.active = [];
   app.contractOf = /* @__PURE__ */ new Map();
+  app.reserved = /* @__PURE__ */ new Map();
   window.graph = [];
   clearFilters();
   leaveList();
@@ -13798,7 +13814,7 @@ systemDark.addEventListener("change", applyTheme);
 applyTheme();
 
 // shared/version.mjs
-var version = "2026.12.25-3";
+var version = "2026.12.25-4";
 
 // web/ui/settings.mjs
 var openReviews = () => app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length;

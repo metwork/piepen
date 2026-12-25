@@ -33,6 +33,7 @@ import { accountChoices, byKind, kindKey } from './account-order.mjs'
 export { accountChoices, byKind, kindKey }
 import { categoryField, setAutomatic } from './category-picker.mjs'
 import { bookingBadge, labelText, paint, shopLine, shopTitle } from './categories.mjs'
+import { dueState } from './contract-dialog.mjs'
 import { periods } from './contracts.mjs'
 import {
   $,
@@ -579,7 +580,7 @@ function contractSummary(r, c) {
   const rhythm = periods[c.interval]
   const details = [
     named && rhythm,
-    c.next && 'Nächste Zahlung ' + date(c.next),
+    c.next && dueState(c, { usual: 'Nächste Zahlung ' }),
     c.next && Math.abs(c.amount) !== Math.abs(r.amount) && fmt(Math.abs(c.amount)),
   ].filter(Boolean)
   return (

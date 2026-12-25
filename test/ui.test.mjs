@@ -1866,6 +1866,69 @@ test(
       assert.deepEqual(errors, [])
     })
 
+    await bookingTest('a contract says that the bank has reserved its payment', async () => {
+      const seen = await page(
+        withContracts +
+          `
+          Object.assign(app.data, { rows: [], plans: {}, cycles: {}, availableUntil: 'salary' })
+          for (const a of app.data.accounts) a.pending = []
+          const payday = day(app.today, -20)
+          for (const n of [-2, -1, 0])
+            booking({ name: 'Testfirma', note: 'Gehalt', amount: 200000, date: month(payday, n) })
+          const name = 'Studio Muster'
+          const plan = { name, account: 'main', amount: -6000, interval: 1, cat: 'Sport', title: '' }
+          const first = month(day(app.today, -2), -1)
+          const id = setContract(app.data, null, { ...plan, start: first })
+          const paid = booking({ name, amount: -6000, date: first })
+          openContract(name)
+          const { next } = contract(name)
+          const held = (...holds) => {
+            const main = app.data.accounts.find((a) => a.id === 'main')
+            main.pending = holds.map((r) => ({ pending: true, account: 'main', name, note: '', ...r }))
+          }
+          // The line in the list of contracts, the one in a booking and the top of the window.
+          const shown = () => {
+            show(paid)
+            const inBooking = q('.txContractBox small').innerText
+            openContract(name)
+            const row = [...document.querySelectorAll('main .contract')].find((el) => el.innerText.includes(name))
+            return [row.querySelector('small').innerText, inBooking, header()[1]]
+          }
+          const typed = (amount) => {
+            set('planned', amount)
+            return header()[1]
+          }
+          location.hash = 'contracts'
+          const open = shown()
+          const yesterday = { date: day(app.today, -1) }
+          held({ ...yesterday, amount: -6500 })
+          const reserved = shown()
+          const other = [typed('500'), typed('70')]
+          held({ ...yesterday, amount: -1700 })
+          const small = shown()
+          app.data.excludedPayments = [JSON.stringify([id, next])]
+          const skipped = shown()
+          // A card payment counts on the day of the purchase, also if the bank books it later.
+          held({ date: day(app.today, 1), purchaseDate: yesterday.date, amount: -6000 })
+          return {
+            open, reserved, other, small, skipped, paid: shown(),
+            due: date(next), late: next < app.today, day: date(day(app.today, -1)),
+          }`,
+      )
+      assert.equal(seen.late, true)
+      const each = (text) => ['Sport · ' + text, text, text]
+      const [late, reserved] = ['Überfällig seit ' + seen.due, 'Vorgemerkt · ' + seen.day]
+      assert.deepEqual(seen.open, each(late))
+      assert.deepEqual(seen.reserved, each(reserved))
+      // The window tells what saving another amount leads to.
+      assert.deepEqual(seen.other, [late, reserved])
+      assert.deepEqual(seen.small, each(late))
+      // The payment came although it was left out.
+      assert.deepEqual(seen.skipped, each('Ausgeschlossen am ' + seen.due))
+      assert.deepEqual(seen.paid, each(reserved))
+      assert.deepEqual(errors, [])
+    })
+
     await bookingTest('payments of a contract with a category are not left to review', async () => {
       const shown = await page(
         withPerson +

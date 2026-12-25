@@ -70,6 +70,7 @@ export {
   payments,
   pendingRows,
   scheduledPayments,
+  reservedPayments,
   containsPending,
   forecast,
   captureForecast,

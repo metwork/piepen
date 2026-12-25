@@ -8,10 +8,12 @@ import {
   openAccounts,
   paymentContracts,
   paymentKey,
+  reservedPayments,
   setContract,
   unnamed,
   withGroupCache,
 } from '../../shared/engine.mjs'
+import { budgetDate } from '../../shared/purchases.mjs'
 import { accountChoices } from './account-order.mjs'
 import { bookingBadge, shopTitle } from './categories.mjs'
 import { automaticText, categoryField, setAutomatic } from './category-picker.mjs'
@@ -21,6 +23,7 @@ import {
   backLink,
   boxAction,
   btn,
+  date,
   dialog,
   esc,
   icon,
@@ -39,17 +42,22 @@ import { account, app, bookingsOf } from './state.mjs'
 import { save } from './sync.mjs'
 import { edit, letters, signedAmount } from './transactions.mjs'
 
-// What is special about the next date, if anything, and what the last day of a contract means.
-export const dueState = (c) =>
-  app.data.excludedPayments?.includes(paymentKey(c))
+// The next date with what is special about it, if anything, and what the last day of a contract
+// means. A payment that the bank has reserved is on its way, so it is not overdue.
+export function dueState(c, { usual = '', format = date, reserved = app.reserved } = {}) {
+  const hold = reserved.get(paymentKey(c))
+  if (hold) return 'Vorgemerkt · ' + format(budgetDate(hold))
+  const state = app.data.excludedPayments?.includes(paymentKey(c))
     ? 'Ausgeschlossen am '
     : c.next < app.today
       ? 'Überfällig seit '
-      : ''
+      : usual
+  return state + format(c.next)
+}
 export const endState = (c) => (c.end < app.today ? 'Beendet am ' : 'Gekündigt zum ')
 
-function dueText(c) {
-  if (c.next) return (dueState(c) || 'Nächste Zahlung ') + nearDate(c.next)
+function dueText(c, reserved) {
+  if (c.next) return dueState(c, { usual: 'Nächste Zahlung ', format: nearDate, reserved })
   return c.end ? endState(c) + nearDate(c.end) : 'Noch nicht eingeplant'
 }
 
@@ -436,11 +444,14 @@ export function planForm(c, draft = {}) {
       if (fresh) showTyped(error.message)
       return bookings.show() // Something is still missing.
     }
-    const next = withGroupCache(() => paymentContracts(s, app.today)).find((x) => x.id === id)
+    const [next, reserved] = withGroupCache(() => {
+      const series = paymentContracts(s, app.today)
+      return [series.find((x) => x.id === id), reservedPayments(s, app.today, series)]
+    })
     if (!next) return bookings.show()
     bookings.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]))
     const { title: own, source: partner } = s.plans[id]
-    changeHeader(form, next, own || shopTitle(next), dueText(next), signedAmount(next))
+    changeHeader(form, next, own || shopTitle(next), dueText(next, reserved), signedAmount(next))
     setAutomatic('planCat', category(next.rows[0] || partner, s))
     if (dom?.value === '0') dom.options[0].text = automaticDay(next.dom)
   }

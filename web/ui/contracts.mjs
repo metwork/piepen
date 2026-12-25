@@ -37,7 +37,7 @@ export function contractLine(c) {
     esc(category(c, app.data)),
     // Confirming it confirms the rhythm as well, which the date alone does not tell.
     reviewed && (!c.next || c.interval !== 1) && periods[c.interval],
-    c.next && dueState(c) + date(c.next),
+    c.next && dueState(c),
     c.variable && 'variabel',
   ].filter(Boolean)
   return btn(

@@ -9,6 +9,7 @@ import {
   paymentContracts,
   periodStatement,
   prepare,
+  reservedPayments,
   scheduledPayments,
   setContract,
 } from '../shared/engine.mjs'
@@ -349,6 +350,31 @@ test('A late debit that is reserved with another amount is not missing', () => {
     ['2026-09-03'],
   )
   assert.deepEqual(missingDebits(state(rows, [row('2026-09-07', -10800)]), today), [])
+})
+test('A reservation names the payment of a contract that it stands for', () => {
+  const rows = ['2026-06-03', '2026-07-03', '2026-08-03'].map((date) => row(date, -10000))
+  const reserved = (...holds) => {
+    const s = state(rows, holds)
+    const active = paymentContracts(s, today)
+    assert.deepEqual(
+      active.map((c) => c.next),
+      ['2026-09-03'],
+    )
+    return [...reservedPayments(s, today, active)].map(([key, r]) => {
+      const [id, due] = JSON.parse(key)
+      assert.equal(id, active[0].id)
+      return [due, r.date, r.amount]
+    })
+  }
+  assert.deepEqual(reserved(), [])
+  assert.deepEqual(reserved(row('2026-09-07', -10800)), [['2026-09-03', '2026-09-07', -10800]])
+  // What comes shortly before the next date belongs to that one. The earlier payment stays open.
+  assert.deepEqual(reserved(row('2026-10-02', -10000)), [['2026-10-05', '2026-10-02', -10000]])
+  assert.deepEqual(reserved(row('2026-10-02', -10000), row('2026-09-14', -10000)), [
+    ['2026-09-03', '2026-09-14', -10000],
+    ['2026-10-05', '2026-10-02', -10000],
+  ])
+  assert.deepEqual(reserved(row('2026-09-14', -10000, 'Musterwerk')), [])
 })
 test('What a contract brings takes its category along, whatever it amounts to', () => {
   const s = state([], [row(due, -10800)])

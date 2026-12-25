@@ -239,10 +239,17 @@ export function scheduledPayments(
     date,
     originalDate: r.date,
     matchedContract: event?.id,
+    matchedPayment: event && paymentKey(event),
     cat: event?.cat || category(r, s),
   }))
   const expected = events.filter((e) => e.date <= end && !settled.has(e))
   return [...expected, ...pending].sort((a, b) => a.date.localeCompare(b.date))
+}
+// The payments of contracts that the bank has reserved already, each with its reservation. That
+// one keeps its own date, also if it is older than today.
+export function reservedPayments(s, today, series) {
+  const holds = scheduledPayments(s, today, day(today, 31), series).filter((r) => r.matchedPayment)
+  return new Map(holds.map((r) => [r.matchedPayment, { ...r, date: r.originalDate }]))
 }
 // Compare actual debits in common months, not the next date alone.
 export function distinctBillingDays(a, b) {

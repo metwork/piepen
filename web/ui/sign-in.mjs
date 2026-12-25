@@ -23,6 +23,7 @@ function lockApp() {
   app.demo = true
   app.active = []
   app.contractOf = new Map()
+  app.reserved = new Map()
   window.graph = []
   clearFilters()
   leaveList()
