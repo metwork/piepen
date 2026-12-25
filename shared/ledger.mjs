@@ -12,6 +12,7 @@ import {
   separateIncomeRules,
   splitServiceRules,
 } from './migrations.mjs'
+import { pairUp, sharedBookings } from './same-bookings.mjs'
 
 function personKey(name) {
   const words =
@@ -130,13 +131,16 @@ export function prepare(s) {
   const pos = new Map()
   for (const r of s.rows) {
     r.account ??= 'main'
-    r.transfer = r.cat === special.transfer
+    r.transfer = (r.cat || (!r.noTransfer && r.fileCat)) === special.transfer
     if (r.amount > 0 && !r.noTransfer) {
       if (!pos.has(r.amount)) pos.set(r.amount, [])
       pos.get(r.amount).push(r)
     }
   }
   const owner = ownerEvidence(s)
+  // Imported bookings leave the number of their account to the account.
+  const numbers = new Map(s.accounts.map((a) => [a.id, a.own]))
+  const leadsTo = (r, p) => r.peer && r.peer === (p.own || numbers.get(p.account))
   const possible = [],
     pairs = [],
     mirrors = new Map()
@@ -146,8 +150,9 @@ export function prepare(s) {
       if (p.account === r.account) continue
       const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs
       if (gap > 4) continue
-      if (!r.transfer && !p.transfer) possible.push({ r, p, gap })
-      const linked = (r.peer && r.peer === p.own) || (p.peer && p.peer === r.own)
+      // For the bookings of a file this question is settled.
+      if (!r.transfer && !p.transfer && !r.imported && !p.imported) possible.push({ r, p, gap })
+      const linked = leadsTo(r, p) || leadsTo(p, r)
       const hint =
         (/\brevolut\b/i.test(r.name) &&
           /top[ -]?up/i.test(p.name) &&
@@ -177,7 +182,7 @@ export function prepare(s) {
     // Only selected transfer pairs supply aliases. Never infer ownership from a surname alone.
     const name = personKey(r.name)
     if (name && name === personKey(p.name)) owner.names.add(name)
-    if ((r.peer && r.peer === p.own) || (p.peer && p.peer === r.own)) {
+    if (leadsTo(r, p) || leadsTo(p, r)) {
       for (const item of [r, p]) if (personKey(item.name)) owner.names.add(personKey(item.name))
     }
   }
@@ -198,36 +203,65 @@ export const bookingKey = (r) => r.account + '/' + r.bankId
 // Finds a booking again after an edit, also one from a file, which has no id.
 export const rowKey = (r) =>
   JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount, r.note]])
+// What was added to a booking. The bank knows nothing of it.
+const additions = (r) => ({
+  cat: r?.cat,
+  fileCat: r?.fileCat,
+  noTransfer: r?.noTransfer,
+  noTraining: r?.noTraining,
+  memo: r?.memo,
+  contractId: r?.contractId,
+  ml: r?.ml,
+})
+// An account that an import created can be connected to its bank later. Then both are one, and
+// everything that refers to the first one goes on with the second. Not every bank tells the number.
+function adopt(s, a) {
+  if (s.accounts.some((x) => x.id === a.id)) return
+  const bookings = (id) => s.rows.filter((r) => r.account === id)
+  const same = s.accounts.find(
+    (x) =>
+      x.imported && (x.own && a.own ? x.own === a.own : sharedBookings(bookings(x.id), a.rows)),
+  )
+  if (!same) return
+  Object.assign(s, JSON.parse(JSON.stringify(s).replaceAll(same.id, a.id)))
+  const account = s.accounts.find((x) => x.id === a.id)
+  delete account.imported
+  delete account.closed
+}
+// What the bank delivers takes the place of the same booking from a file, together with all that was
+// added to it. Returns the imported bookings that stay.
+function besideBank(imported, added) {
+  const pairs = pairUp(added, imported)
+  for (const [r, x] of pairs) Object.assign(r, additions(x))
+  const replaced = new Set(pairs.values())
+  return new Set(imported.filter((r) => !replaced.has(r)))
+}
 // Bookings have a date but no time. Known ones keep their place and new ones go first, so the
 // latest arrivals stand at the top of their day.
 export function applyBank(s, accounts) {
   for (const a of accounts) {
+    adopt(s, a)
     const old = s.accounts.find((x) => x.id === a.id)
     if (old?.updated === a.updated && old) continue
-    const prior = new Map(s.rows.filter((r) => r.account === a.id).map((r) => [r.bankId, r]))
+    const present = s.rows.filter((r) => r.account === a.id)
+    const prior = new Map(present.map((r) => [r.bankId, r]))
     const { rows, ...meta } = a
-    if (old) Object.assign(old, meta, { name: old.name, kind: old.kind })
-    else {
-      // The name it had or was given while it was excluded.
-      s.accounts.push({ ...meta, name: s.accountNames?.[a.id] || meta.name })
-      delete s.accountNames?.[a.id]
-    }
+    // The name it had or was given while it was excluded.
+    const given = s.accountNames?.[a.id]
+    if (old) Object.assign(old, meta, { name: given || old.name, kind: old.kind })
+    else s.accounts.push({ ...meta, name: given || meta.name })
+    delete s.accountNames?.[a.id]
     const current = new Map()
-    for (const r of rows) {
-      const prev = prior.get(r.bankId)
-      current.set(r.bankId, {
-        ...r,
-        account: a.id,
-        cat: prev?.cat,
-        noTransfer: prev?.noTransfer,
-        noTraining: prev?.noTraining,
-        memo: prev?.memo,
-        contractId: prev?.contractId,
-        ml: prev?.ml,
-      })
-    }
-    const kept = s.rows.map((r) => (r.account === a.id ? current.get(r.bankId) : r)).filter(Boolean)
+    for (const r of rows)
+      current.set(r.bankId, { ...r, account: a.id, ...additions(prior.get(r.bankId)) })
     const added = [...current.values()].filter((r) => !prior.has(r.bankId))
+    const imported = besideBank(
+      present.filter((r) => r.imported),
+      added,
+    )
+    const kept = s.rows
+      .map((r) => (r.account !== a.id || imported.has(r) ? r : current.get(r.bankId)))
+      .filter(Boolean)
     s.rows = [...added, ...kept]
   }
   s.rows.sort((x, y) => y.date.localeCompare(x.date))

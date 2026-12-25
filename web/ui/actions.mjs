@@ -1,4 +1,4 @@
-import { leaveAccount, prepare } from '../../shared/engine.mjs'
+import { prepare, removeAccount } from '../../shared/engine.mjs'
 import { accountForm, closeAccount, sortAccounts } from './accounts.mjs'
 import { bankAccess, copyText } from './bank-access.mjs'
 import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
@@ -16,6 +16,7 @@ import { contractAt } from './contracts.mjs'
 import { $, backLink, dialog, modal, notice } from './dom.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
+import { chooseFile, undoDialog } from './import-dialog.mjs'
 import { budgetForm, categoryDialog, openList, reserveForm, showYear } from './insights.mjs'
 import { toggleAmounts } from './preferences.mjs'
 import { evaluations, render } from './render.mjs'
@@ -134,14 +135,7 @@ function removeAccountDialog(id) {
         ;(app.data.excludedBankIds ??= []).push(id)
         keepName(id, account(id).name)
       }
-      for (const [k, p] of Object.entries(app.data.plans))
-        if (p.source?.account === id) {
-          delete app.data.plans[k]
-          delete app.data.cycles[k]
-        }
-      leaveAccount(app.data, id, app.today)
-      app.data.accounts = app.data.accounts.filter((x) => x.id !== id)
-      app.data.rows = app.data.rows.filter((x) => x.account !== id)
+      removeAccount(app.data, id, app.today)
       app.accountFilter = ''
       save('Konto entfernt')
     },
@@ -255,6 +249,7 @@ const actions = {
   close: () => dialog.close(),
   reset: resetDialog,
   export: exportTransactions,
+  import: chooseFile,
 }
 const actionsWithArgument = {
   budget: budgetForm,
@@ -297,6 +292,7 @@ const actionsWithArgument = {
       notice('Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.')
   },
   closeAccount,
+  undoImport: undoDialog,
   excluded: excludedDialog,
   edit: (index) => edit(+index),
 }

@@ -11,7 +11,9 @@ import { serviceWorker } from './server/worker.mjs'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
+import { pipeline } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
+import { createGunzip, createGzip } from 'node:zlib'
 // Only files found here at startup can be requested. Everything in web/ and shared/ is public.
 const assets = new Map([['/', new URL('./web/index.html', import.meta.url)]])
 for (const [prefix, folder] of [
@@ -343,8 +345,18 @@ const server = http
         .end()
     }
     if (path.startsWith('/api/')) {
-      const json = (obj, status = 200) =>
-        res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(obj))
+      const json = (obj, status = 200) => {
+        const text = JSON.stringify(obj)
+        res.statusCode = status
+        res.setHeader('Content-Type', 'application/json')
+        // The whole state is large and shrinks to a fifth.
+        if (text.length < 10000 || !/\bgzip\b/.test(req.headers['accept-encoding']))
+          return res.end(text)
+        res.setHeader('Content-Encoding', 'gzip')
+        const packed = createGzip()
+        packed.pipe(res)
+        packed.end(text)
+      }
       if (req.method !== 'POST' || req.headers.origin !== origin)
         return json({ error: 'Ungültige Anfrage.' }, 403)
       if (!db)
@@ -361,14 +373,16 @@ const server = http
         return json({ error: 'Enable Banking ist noch nicht eingerichtet.' }, 503)
       try {
         let raw = ''
-        req.setEncoding('utf8')
-        for await (const part of req) {
-          raw += part
-          if (raw.length > (sizeLimits.get(action) ?? 65536))
-            return json({ error: 'Datenmenge zu groß.' }, 413)
-        }
         let args
+        const packed = req.headers['content-encoding'] === 'gzip'
+        const body = packed ? pipeline(req, createGunzip(), () => {}) : req
+        body.setEncoding('utf8')
         try {
+          for await (const part of body) {
+            raw += part
+            if (raw.length > (sizeLimits.get(action) ?? 65536))
+              return json({ error: 'Datenmenge zu groß.' }, 413)
+          }
           args = JSON.parse(raw)
         } catch {
           return json({ error: 'Ungültige Anfrage.' }, 400)

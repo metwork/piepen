@@ -39,7 +39,7 @@ function consentEnd({ until }, countDays) {
   return 'Freigabe endet ' + (countDays ? 'in ' + days + ' Tagen' : 'am ' + day)
 }
 // "A, B und C" or "A, B und 4 weitere"
-function enumerate(names) {
+export function enumerate(names) {
   const parts = names.length > 3 ? [...names.slice(0, 2), names.length - 2 + ' weitere'] : names
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' und ' + parts.at(-1) : parts.join('')
 }

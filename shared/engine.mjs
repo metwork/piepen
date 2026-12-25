@@ -54,6 +54,7 @@ export {
   bookingContracts,
   dropContract,
   leaveAccount,
+  removeAccount,
   looseId,
   contracts,
   paymentStart,

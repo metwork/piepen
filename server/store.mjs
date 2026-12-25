@@ -28,7 +28,12 @@ export function changes(previous, next, today) {
   if (!previous) return []
   const existing = new Set(previous.rows.map(rowKey))
   const fresh = next.rows.filter(
-    (r) => !existing.has(rowKey(r)) && !r.transfer && r.amount < 0 && r.date >= day(today, -7),
+    (r) =>
+      !existing.has(rowKey(r)) &&
+      !r.imported &&
+      !r.transfer &&
+      r.amount < 0 &&
+      r.date >= day(today, -7),
   )
   const current = contracts(next, today)
   const fixed = new Set(current.flatMap((c) => c.rows))

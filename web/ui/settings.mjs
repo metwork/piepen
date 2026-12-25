@@ -19,14 +19,15 @@ import {
   notice,
 } from './dom.mjs'
 import { plural } from './figures.mjs'
+import { importPart } from './import-dialog.mjs'
 import { setTheme } from './preferences.mjs'
-import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
+import { choiceLine, factLine, group, pageLine, part, switchLine } from './setting-lines.mjs'
 import { app, contractIdOf } from './state.mjs'
 import { appGuide, codeField, showLogin } from './sign-in.mjs'
 import { api, inTurn, save } from './sync.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 
-const openReviews = () =>
+export const openReviews = () =>
   app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length
 // How far the learning has come. It runs on its own, at the latest once a day.
 function learningProgress() {
@@ -272,8 +273,6 @@ export function dataSettings() {
     : app.demo
       ? 'Du siehst Demodaten.'
       : 'Nur in diesem Browser gespeichert.'
-  const part = (title, text, button) =>
-    '<div class="prefPart"><h3>' + title + '</h3><p>' + text + '</p>' + button + '</div>'
   modal(
     'Daten & Backup',
     backToSettings() +
@@ -289,11 +288,11 @@ export function dataSettings() {
         : part(
             'Mehrere Geräte',
             'Anmeldung, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.',
-            '',
           )) +
       (app.demo
         ? ''
-        : part(
+        : importPart() +
+          part(
             'Buchungen exportieren',
             'Tabelle mit allen Buchungen, zum Beispiel für Excel.',
             btn('export', icon('download') + 'CSV herunterladen'),

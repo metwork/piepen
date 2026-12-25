@@ -7,7 +7,7 @@
 | Contracts    | See recurring income and expenses by frequency, confirm what Piepen has found and check the next 90 days in the calendar.                                                                      |
 | Analysis     | See what came in, what you spent and what is left, month by month. Each evaluation opens on a page of its own.                                                                                 |
 
-The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, transactions left to review, categories, merchants, automatic categorization, the names of the account holders, bank notices without an amount, accounts, the bank sync, sign-in and devices, and notifications. Whatever you choose directly in the list is saved at once. Open data and backup to download a backup or export transactions to CSV with an account column.
+The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the income period, transactions left to review, categories, merchants, automatic categorization, the names of the account holders, bank notices without an amount, accounts, the bank sync, sign-in and devices, and notifications. Whatever you choose directly in the list is saved at once. Open data and backup to download a backup, [bring in older transactions from Finanzguru](#older-transactions-from-finanzguru) or export transactions to CSV with an account column.
 
 ## Accounts
 
@@ -23,7 +23,23 @@ Turn on **Konto ist geschlossen** once an account no longer exists at its bank. 
 
 Transactions that arrive with a sync stay marked until you have looked at them. A red circle on the tab **Buchungen** counts all of them, and the circles on the overview count them per account. A folded group of accounts shows the number at its title. In the lists, new transactions stand first within their day and carry a red dot. **Nur neue zeigen** at the top of **Buchungen** shows them on their own.
 
-Opening the transactions of an account clears its circle, **Buchungen** clears all of them, and opening a single transaction clears that one. If a list is already open when transactions arrive, they stay marked until you tap, type or scroll. The dots remain until you leave the list or return to the app after more than ten minutes. The server keeps the marks, so all devices show the same. The first import of an account and one-time history imports mark nothing.
+Opening the transactions of an account clears its circle, **Buchungen** clears all of them, and opening a single transaction clears that one. If a list is already open when transactions arrive, they stay marked until you tap, type or scroll. The dots remain until you leave the list or return to the app after more than ten minutes. The server keeps the marks, so all devices show the same. The first import of an account, one-time history imports and transactions from a file mark nothing.
+
+## Older transactions from Finanzguru
+
+Many banks only deliver the last months. If you have used Finanzguru, its export brings in the years before that. There, tap your profile at the top right and then **Buchungen exportieren**. In Piepen, connect your banks first. Then open **Einstellungen → Daten & Backup → Buchungen importieren** and choose the Excel file. Your browser reads it, and only the transactions go to your server.
+
+Before anything is saved, Piepen shows what the file would add to each account. Turn off an account to leave it out.
+
+- **Deine Konten ergänzen** lists the accounts you have in Piepen. They only get what is older than the first transaction from their bank, so nothing counts twice. Piepen recognizes an account by its number. Cards usually have none and are recognized by the transactions that both know.
+- **Fehlende Konten als geschlossen anlegen** lists all others, for example those you have given up. They become closed accounts and stay out of the total, as described under [Accounts](#accounts). If you connect one of them to its bank later, it goes on as the same account. One that you excluded from the bank sync is turned off to begin with.
+- **Übernehmen ab** suggests the year from which the file is complete. Before that it often knows a single account, so evaluations would show too little.
+
+Transactions in other currencies are left out. A split transaction counts once with its full amount.
+
+Categories come from the file where Piepen has a matching one. Your own rules and contracts take priority, and the automatic categorization does not learn from the file. What stays open waits under **Noch zu prüfen**. Counterparties get the name they have in Piepen, so your contracts continue into the past, and with several years Piepen also finds yearly ones. Tags become notes.
+
+**Rückgängig machen** under **Daten & Backup** takes an import back at any time. This removes its transactions and the accounts it created, including what you have changed about them. If a bank delivers one of these transactions later, that one takes its place and keeps the category, note and contract.
 
 ## Transaction details
 
@@ -91,7 +107,7 @@ Merchants and common payment services such as PayPal, Klarna or SumUp use icons 
 
 ## Local category learning
 
-Open **Einstellungen → Automatische Zuordnung** to turn learning on or off and to review unresolved transactions. As long as there are any, **Einstellungen → Noch zu prüfen** leads straight to them. **Stand** says how many examples are still missing or how many merchants Piepen has learned from, and how many transactions it has sorted by itself. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections, unconfirmed predictions and payment services that name no shop are excluded. Existing merchant rules also supply labels.
+Open **Einstellungen → Automatische Zuordnung** to turn learning on or off and to review unresolved transactions. As long as there are any, **Einstellungen → Noch zu prüfen** leads straight to them. **Stand** says how many examples are still missing or how many merchants Piepen has learned from, and how many transactions it has sorted by itself. Learning is enabled by default. It requires examples from at least six distinct normalized merchants and two categories. Confirm a suggested category or choose one with learning enabled. Transfers, generic income, salary, refunds, miscellaneous entries, one-off corrections, unconfirmed predictions, categories from a Finanzguru export and payment services that name no shop are excluded. Existing merchant rules also supply labels.
 
 A transaction that nothing fits keeps the general category for income or miscellaneous spending. It counts as unresolved until you confirm that with **Stimmt** or choose another category. The switch below extends this to the counterparty's other transactions in the same direction that nothing fits, including future ones. Whatever Piepen recognizes still takes precedence.
 
@@ -190,4 +206,4 @@ SQLite stores financial data, bank connections, sign-in data and push subscripti
 
 Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms and a search you are typing stay intact during background refreshes. If a bank sync or another device saved in the meantime, Piepen merges your change into the newer data and saves again. New and removed transactions, other fields and other categories all combine. Only when both sides changed the same value differently, for example the category of one transaction, is your save rejected. Piepen then reloads the saved version and asks you to repeat the change.
 
-Push notifications cover higher contract debits, bank consents that end within two weeks or have ended, and unusually large individual expenses from the past seven days. With at least three earlier payments to the same counterparty in 90 days, the threshold is three times the median with a €50 minimum. Otherwise it is €300. Behind a payment service the shop counts as the counterparty. Transfers and recurring charges are excluded from the outlier check. The initial import sends no alerts. Messages omit merchant names and amounts. Subscriptions persist after sign-out. Disable push and sign out before handing a device to someone else.
+Push notifications cover higher contract debits, bank consents that end within two weeks or have ended, and unusually large individual expenses from the past seven days. With at least three earlier payments to the same counterparty in 90 days, the threshold is three times the median with a €50 minimum. Otherwise it is €300. Behind a payment service the shop counts as the counterparty. Transfers and recurring charges are excluded from the outlier check. Neither the initial import nor one from a file sends alerts. Messages omit merchant names and amounts. Subscriptions persist after sign-out. Disable push and sign out before handing a device to someone else.

@@ -45,6 +45,7 @@ const paths = {
   bank: 'M3 9l9-5 9 5M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 2',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  upload: 'M12 15V3m-5 5 5-5 5 5M4 16v4h16v-4',
   logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
   analysis: 'M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z',
   list: 'M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12',

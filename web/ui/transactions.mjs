@@ -219,6 +219,7 @@ const automaticInfo = (r, contractId) =>
 function categoryHint(r, contractId) {
   const info = automaticInfo(r, contractId)
   if (info.contract) return 'Kategorie des Vertrags'
+  if (info.file) return 'Aus Finanzguru'
   if (info.shop)
     return 'Händler erkannt' + (info.match === shopTitle(r) ? '' : ' · ' + esc(info.match))
   if (info.mcc) return 'Händlercode der Bank'

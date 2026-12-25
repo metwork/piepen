@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test",
+    "test": "node --test \"test/*.test.mjs\"",
     "build": "node scripts/build.mjs",
     "format": "prettier --write \"**/*.{mjs,js,css}\"",
     "format:check": "prettier --check \"**/*.{mjs,js,css}\"",

@@ -2,8 +2,8 @@
 // the right what is set.
 import { btn, icon, pick } from './dom.mjs'
 
-const words = ({ symbol, title, hint }) =>
-  (symbol ? icon(symbol) : '') +
+const words = ({ symbol, badge, title, hint }) =>
+  (badge || (symbol ? icon(symbol) : '')) +
   '<span>' +
   title +
   (hint ? '<small>' + hint + '</small>' : '') +
@@ -26,3 +26,6 @@ export const switchLine = (id, text, on) =>
   '></label>'
 export const factLine = (text, value = '') =>
   '<div class="prefRow">' + words(text) + value + '</div>'
+// A part of a page with a text and a button.
+export const part = (title, text, button = '') =>
+  '<div class="prefPart"><h3>' + title + '</h3><p>' + text + '</p>' + button + '</div>'

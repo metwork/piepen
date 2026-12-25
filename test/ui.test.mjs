@@ -4,13 +4,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
-import { generateKeyPairSync, randomBytes } from 'node:crypto'
+import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { totpCode } from '../server/credentials.mjs'
+import { day, distance, month } from '../shared/dates.mjs'
+import { excelFile, finanzguruFile } from './excel-file.mjs'
 
 const firefox = [
   process.env.FIREFOX,
@@ -496,7 +498,10 @@ const withBanks = `
     window.network ??= window.fetch
     window.fetch = async (url, { body }) => {
       const path = url.split('/api/')[1]
-      const args = JSON.parse(body)
+      const packed = body instanceof Blob
+      const unpacked = () => body.stream().pipeThrough(new DecompressionStream('gzip'))
+      const args = JSON.parse(packed ? await new Response(unpacked()).text() : body)
+      if (path === 'save') server.packed = packed
       const { progress, last, version, state } = server
       const answer = (await server.answers[path]?.(args)) ?? {
         progress,
@@ -585,6 +590,23 @@ test(
       })
     // Amounts carry a no-break space.
     const spaced = (value) => JSON.parse(JSON.stringify(value).replaceAll('\u00a0', ' '))
+    const inData = async () => {
+      await click('[data-act=settings]')
+      await click('[data-act=dataPrefs]')
+    }
+    // Chooses a file there without the window of the operating system.
+    const chooseFile = async (bytes) => {
+      await page(`
+        const input = document.querySelector('dialog input[type=file]')
+        input.click = () => {
+          const list = new DataTransfer()
+          const bytes = Uint8Array.from(atob('${bytes.toString('base64')}'), (c) => c.charCodeAt())
+          list.items.add(new File([bytes], 'export.xlsx'))
+          input.files = list.files
+          input.dispatchEvent(new Event('change'))
+        }`)
+      await click('dialog [data-act=import]')
+    }
     const mainDialog = 'dialog:not(.catPicker)'
     const saving = mainDialog + ' form > .primary'
     const visible = (selector) =>
@@ -6001,6 +6023,317 @@ test(
       assert.deepEqual(errors, [])
     })
 
+    await bankTest('older bookings come from a file and go away again', async () => {
+      await open('overview')
+      await inData()
+      assert.equal(await visible('dialog [data-act=import]'), false, 'not into the demo')
+      await click('dialog [data-act=close]')
+
+      // The banks know the last two months. An account of the third one was excluded.
+      const [giro, card, old, away] = ['4711', '', '4700', '4712'].map(
+        (end) => 'DE0012345678000000' + (end || 'card'),
+      )
+      const today = await page("return (await import('/ui/state.mjs')).app.today")
+      const known = [5, 20, 41, 60].flatMap((n) => [
+        { account: giro, date: day(today, -n), amount: -1000 - n, name: 'Testladen' },
+        {
+          account: card,
+          title: 'Visa',
+          date: day(today, -n),
+          amount: -2000 - n,
+          name: 'Testladen',
+        },
+      ])
+      await page(
+        withBanks +
+          `
+          app.data.accounts = []
+          app.data.rows = []
+          bank('Nordbank')
+          bank('Kartenbank')
+          bank('Musterbank')
+          app.data.accounts[0].own = '${createHash('sha256').update(giro).digest('hex')}'
+          app.data.accounts.pop()
+          app.data.excludedBankIds = ['bank2']
+          app.links[2].accounts[0].about = { iban: '4712' }
+          for (const [i, { account, date, amount, name }] of ${JSON.stringify(known)}.entries())
+            app.data.rows.push({ account: account === '${giro}' ? 'bank0' : 'bank1', date, amount, name, note: '', bankId: 'b' + i })
+          app.data.imports = undefined
+          connect()
+          window.before = JSON.stringify([app.data.rows.length, app.data.accounts.length])
+          window.server.answers.save = ({ state }) => {
+            Object.assign(window.server, { state })
+            return { version: ++window.server.version, mlStats: state.mlStats }
+          }`,
+      )
+
+      // The file goes back for years, at first with a single account.
+      const year = +today.slice(0, 4)
+      const [begin, complete] = [year - 5 + '-05-05', year - 3 + '-01-01']
+      const shop = { name: 'Testladen', main: 'Lifestyle', sub: 'Shopping' }
+      const file = [
+        ...known,
+        ...[begin, year - 5 + '-08-08', year - 4 + '-05-05'].map((date) => ({
+          account: giro,
+          date,
+          amount: -100,
+          ...shop,
+        })),
+        ...[11, 23, 35].map((n) => ({
+          account: giro,
+          date: month(today, -n),
+          amount: -24000,
+          name: 'Testversicherung',
+          main: 'Versicherungen',
+          sub: 'Hausrat',
+          contract: 'c1',
+        })),
+        ...[1, 2, 3].map((n) => ({
+          account: old,
+          date: year - 2 + '-11-0' + n,
+          amount: -100 * n,
+          ...shop,
+        })),
+        ...[1, 2].map((n) => ({
+          account: away,
+          title: 'Tagesgeld',
+          date: year - 2 + '-12-0' + n,
+          amount: 50,
+          ...shop,
+        })),
+        {
+          account: giro,
+          date: year - 2 + '-07-07',
+          amount: -4200,
+          name: 'Alex Beispiel',
+          main: 'Sonstiges',
+          sub: 'Sonstige Ausgaben',
+        },
+        {
+          account: giro,
+          date: year - 2 + '-07-08',
+          amount: -4200,
+          name: 'Testladen',
+          currency: 'CHF',
+        },
+      ]
+      const days = distance(day(today, -60), complete)
+      for (let i = 0; i < days; i++)
+        file.push({
+          account: i % 2 ? card : giro,
+          title: i % 2 ? 'Visa' : 'Girokonto',
+          date: day(complete, i),
+          amount: -500 - ((i * 37) % 101),
+          ...shop,
+        })
+      await inData()
+      await chooseFile(Buffer.from('Datum;Betrag'))
+      const alert = 'dialog .prefPart [role=alert]'
+      await until(alert, /^Das ist keine Excel-Datei\.$/)
+      await chooseFile(excelFile([['Buchungstag', 'Referenzkonto', 'Betrag']]))
+      await until(
+        alert,
+        /^Das ist kein Export aus Finanzguru\. Es fehlt die Spalte „Begünstigter\/Auftraggeber“\.$/,
+      )
+      assert.equal(await text('dialog [data-act=import]'), 'Excel-Datei auswählen')
+
+      const bytes = finanzguruFile(file)
+      await chooseFile(bytes)
+      const header = 'dialog .importHead'
+      await until(header, /dazu/)
+      const first = day(today, -60)
+      const added = (from, ...accounts) =>
+        file.filter(
+          (r) => accounts.includes(r.account) && r.date >= from && r.date < first && !r.currency,
+        ).length
+      const count = (n) => n.toLocaleString('de-DE')
+      const longMonth = (date) =>
+        new Date(date).toLocaleDateString('de-DE', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        })
+      // Every switch on screen with its text.
+      const lines = () =>
+        page(`
+          return [...document.querySelectorAll('dialog .txToggle')]
+            .filter((line) => line.checkVisibility())
+            .map((line) => line.innerText.replaceAll('\\n', ': ') + (line.querySelector('input').checked ? '' : ' (aus)'))`)
+      const since = (from) =>
+        page(`
+          const start = document.querySelector('dialog #from')
+          start.value = '${from}'
+          start.dispatchEvent(new Event('change', { bubbles: true }))
+          return start.closest('label').querySelector('small').textContent`)
+      const until1 = await page(`
+        const { nearDate } = await import('/ui/dom.mjs')
+        return ${JSON.stringify([giro, card].map((a) => file.filter((r) => r.account === a && r.date < first).at(-1).date))}.map(nearDate)`)
+      const giroLine = (from) =>
+        'Konto Nordbank: ' + count(added(from, giro)) + ' Buchungen bis ' + until1[0]
+      const cardLine = (from) =>
+        'Konto Kartenbank: ' + count(added(from, card)) + ' Buchungen bis ' + until1[1]
+      const missing = [
+        'Tagesgeld …4712: 2 Buchungen bis Dezember ' +
+          (year - 2) +
+          ' · vom Abruf ausgeschlossen (aus)',
+        'Girokonto …4700: 3 Buchungen bis November ' + (year - 2),
+      ]
+      assert.deepEqual(await lines(), [giroLine(complete), cardLine(complete), ...missing])
+      const total = added(complete, giro, card, old)
+      assert.equal(
+        await text(header),
+        count(total) + ' Buchungen kommen dazu\n8 weitere sind schon in Piepen',
+      )
+      assert.match(await text('dialog'), /\n1 Buchung in anderer Währung bleibt weg\./)
+      assert.deepEqual(
+        await page(
+          "return [...document.querySelectorAll('dialog #from option')].map((o) => o.text)",
+        ),
+        [begin, ...[4, 3, 2, 1, 0].map((n) => year - n + '-01-01').filter((d) => d < first)].map(
+          longMonth,
+        ),
+      )
+      assert.equal(await page("return document.querySelector('dialog #from').value"), complete)
+
+      // An earlier start says what it brings, a later one leaves accounts out.
+      const only = ' ist nur ein Konto in der Datei'
+      assert.equal(await since(begin), 'Vor ' + longMonth(complete) + only)
+      assert.equal((await lines())[0], giroLine(begin))
+      const lastYear = year - 1 + '-01-01'
+      assert.equal(await since(lastYear), '')
+      assert.deepEqual(await lines(), [giroLine(lastYear), cardLine(lastYear)])
+      assert.doesNotMatch(await text('dialog'), /Fehlende Konten/)
+      assert.equal(await since(complete), 'Davor' + only)
+      await resize(320, 800)
+      assert.equal(
+        await page(
+          "const d = document.querySelector('dialog'); return d.scrollWidth - d.clientWidth",
+        ),
+        0,
+      )
+      await resize()
+      // Without an account there is nothing to do.
+      const flip = async () => {
+        for (const i of [0, 1, 3]) await click('dialog #take' + i)
+      }
+      await flip()
+      assert.match(await text(header), /^0 Buchungen kommen dazu/)
+      assert.equal(await page("return document.querySelector('" + saving + "').disabled"), true)
+      await flip()
+
+      // Without an answer from the server nothing counts as imported.
+      const kept = () =>
+        page(`
+          const { app } = await import('/ui/state.mjs')
+          return [app.data.rows.length, app.data.accounts.length, app.data.imports ?? null]`)
+      const importLines = () =>
+        page("return [...document.querySelectorAll('.importLine')].map((el) => el.innerText)")
+      await page(`
+        const { answers } = window.server
+        window.save = answers.save
+        answers.save = () => ({ status: 500, error: 'Fehler' })`)
+      await click(saving)
+      const feedback = 'dialog .settingsFeedback'
+      await until(feedback, /^Speichern nicht bestätigt/)
+      assert.equal(await text('dialog h2'), 'Daten & Backup')
+      assert.deepEqual([await importLines(), await kept()], [[], [8, 2, null]])
+      await page('window.server.answers.save = window.save')
+
+      await chooseFile(bytes)
+      await until(header, /dazu/)
+      await click(saving)
+      await until(header, /importiert/)
+      const contract = 'dialog [data-act=goto-contracts]'
+      const review = 'dialog [data-act=reviewModel]'
+      assert.deepEqual(await Promise.all([header, contract, review].map(text)), [
+        count(total) +
+          ' Buchungen importiert\n' +
+          longMonth(complete) +
+          ' bis ' +
+          longMonth(day(first, -1)),
+        '1 Vertrag neu erkannt\nTestversicherung',
+        // The eight of the banks were open before.
+        '9 Buchungen prüfen\nIhre Kategorie ist noch offen',
+      ])
+      assert.equal(await page('return window.server.packed'), true)
+      assert.deepEqual(await kept(), [8 + total, 3, [{ id: '1', date: today }]])
+      await click(contract)
+      assert.match(await text('main'), /Testversicherung/)
+      await open('accounts')
+      assert.match(
+        spaced(await text('.accountList')),
+        new RegExp(
+          'Geschlossen \\(1\\)\\s+Girokonto …4700\\s+3 Buchungen bis November ' + (year - 2),
+        ),
+      )
+      assert.equal(spaced(await text('.balanceHeader strong')), '2,00 €')
+
+      // What was left out can follow, and then the file has nothing more to give.
+      await inData()
+      const imported = (n) =>
+        page(`
+          const { longDate } = await import('/ui/transactions.mjs')
+          return '${n} Buchungen\\nAm ' + longDate('${today}') + ' importiert\\nRückgängig machen'`)
+      assert.deepEqual(await importLines(), [await imported(count(total))])
+      await chooseFile(bytes)
+      await until(header, /^0 Buchungen kommen dazu/)
+      await since(begin)
+      assert.match(await text(header), /^3 Buchungen kommen dazu/)
+      await click('dialog #take1')
+      await click(saving)
+      await until(header, /^5 Buchungen importiert/)
+      assert.equal(await text(contract), null)
+      await click(review)
+      assert.match(await text('#results'), /Alex Beispiel/)
+      await inData()
+      const both = [await imported(count(total)), await imported(5)]
+      assert.deepEqual(await importLines(), both)
+      await chooseFile(bytes)
+      await until(header, /^Die Datei enthält nichts Neues/)
+      assert.equal(
+        await text(header),
+        'Die Datei enthält nichts Neues\n' + count(total + 13) + ' Buchungen sind schon in Piepen',
+      )
+      assert.equal(await visible(saving), false)
+      await click('dialog [data-act=dataPrefs]')
+
+      // Each import goes away on its own, and with the last one all is as before.
+      await click('dialog [data-act=undoImport-1]')
+      assert.equal(
+        await text('dialog p:not([role=alert])'),
+        'Damit werden ' +
+          count(total) +
+          ' Buchungen und 1 Konto entfernt, auch was du daran geändert hast.',
+      )
+      await click(saving)
+      await until(feedback, /^Import rückgängig gemacht/)
+      assert.deepEqual(
+        [await importLines(), await kept()],
+        [both.slice(1), [13, 3, [{ id: '2', date: today }]]],
+      )
+      // One whose bookings have all come from the bank by now is not offered.
+      const offers = (id) =>
+        page(`
+          const { app } = await import('/ui/state.mjs')
+          const { importPart } = await import('/ui/import-dialog.mjs')
+          const { imports } = app.data
+          app.data.imports = [...imports, { id: '3', date: app.today }]
+          const found = importPart().includes('undoImport-${id}')
+          app.data.imports = imports
+          return found`)
+      assert.deepEqual([await offers(2), await offers(3)], [true, false])
+      await click('dialog [data-act=undoImport-2]')
+      await click(saving)
+      await until('dialog h2', /^Daten & Backup$/)
+      assert.deepEqual([await importLines(), await kept()], [[], [8, 2, null]])
+      assert.equal(
+        await page('return window.server.packed'),
+        false,
+        'a few bookings are not worth it',
+      )
+      assert.deepEqual(errors, [])
+    })
+
     await bankTest('without a bank every page says how to begin', async () => {
       await open('overview')
       await page(
@@ -6245,6 +6578,35 @@ test(
       await click('[data-partner]')
       assert.match(await text('.nameHead strong'), /^Laden "><img/)
       assert.equal(await clean(), true, 'new contract')
+      const evil = '"><img src=x onerror="window.injected=1">'
+      const today = await page(`
+        const { app } = await import('/ui/state.mjs')
+        app.demo = false
+        document.querySelector('dialog').close()
+        return app.today`)
+      await inData()
+      await chooseFile(
+        finanzguruFile(
+          [1, 2, 3].map((n) => ({
+            account: evil,
+            title: evil,
+            date: month(today, -n),
+            amount: -1500,
+            name: evil,
+            note: evil,
+            main: evil,
+            sub: evil,
+            contract: evil,
+            tags: evil,
+          })),
+        ),
+      )
+      await until('dialog .importHead', /^3 Buchungen kommen dazu/)
+      assert.match(await text('dialog .txToggle'), /^"><img/)
+      assert.equal(await clean(), true, 'accounts of a file')
+      await click(saving)
+      await until('dialog [data-act=goto-contracts]', /^1 Vertrag neu erkannt\n"><img/)
+      assert.equal(await clean(), true, 'contracts of a file')
       assert.deepEqual(errors, [])
     })
   },

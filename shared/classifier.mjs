@@ -203,7 +203,7 @@ export function trainClassifier(s) {
     const r = s.rows[x.index]
     if (x.label || r.transfer || r.cat || r.noTraining) continue
     const info = categoryInfo({ ...r, ml: undefined }, s)
-    if (info.learned || (info.match && (!info.term || info.exact))) continue
+    if (info.learned || info.file || (info.match && (!info.term || info.exact))) continue
     const prediction = predict({ direction: x.direction, terms: features(r, s, x.recurring) })
     if (prediction) result.predictions.push([x.index, prediction])
   }
@@ -224,7 +224,8 @@ export function needsDailyTraining(s, now = Date.now()) {
 export function needsReview(r, s, contractId) {
   if (r.transfer || r.cat || s.mlEnabled === false || bankNotice(r)) return false
   const info = categoryInfo(r, s, contractId)
-  return !info.contract && !info.learned && !info.model && (!info.match || !!info.suggestion)
+  if (info.contract || info.learned || info.file || info.model) return false
+  return !info.match || !!info.suggestion
 }
 
 // Compare saved assignments rather than counting changes to unrelated settings.
@@ -255,5 +256,8 @@ export function updateTraining(state, previous, imported = false) {
     previous?.rows.length > state.rows.length ||
     previous?.mlEnabled === false
   if (reset) for (const r of state.rows) delete r.ml
-  return reset || imported || stats.pending >= correctionLimit || needsDailyTraining(state)
+  const fromFile = state.imports?.length > (previous?.imports?.length ?? 0)
+  return (
+    reset || imported || fromFile || stats.pending >= correctionLimit || needsDailyTraining(state)
+  )
 }

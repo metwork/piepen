@@ -85,7 +85,7 @@
 .catFamily {
   position: relative;
 }
-.prefGroup > div > * + *::before,
+.prefGroup > div > :not([hidden]) ~ *::before,
 .catFamily:not([hidden]) ~ .catFamily::before {
   content: '';
   position: absolute;
@@ -117,6 +117,19 @@
 .prefRow > span {
   flex: 1;
   min-width: 0;
+}
+.prefRow > :is(.badge, .logo) {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+.prefRow > .badge svg {
+  width: 17px;
+  height: 17px;
+}
+.prefs [hidden] {
+  display: none;
 }
 .prefRow small {
   display: block;
@@ -313,6 +326,34 @@
 }
 .prefPart .danger {
   padding: 0;
+}
+/* An import, with the way back next to it. */
+.importLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.importLine small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+form:has(.importHead) > .settingsBack {
+  margin-block: -9px -5px;
+}
+.importHead .badge {
+  color: var(--accent);
+}
+.importHead + .prefs {
+  margin-top: 4px;
 }
 dialog .row.acct {
   margin: 0;

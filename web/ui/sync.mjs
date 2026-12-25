@@ -44,7 +44,7 @@ async function saveMerged() {
 }
 
 // Closes the window in use. With next it stays open instead, and next draws what follows. It is told
-// whether saving failed.
+// whether saving failed. Without a message the window itself has to say what was saved.
 export async function save(msg, next) {
   const proceed = (failed = false) => {
     if (!next) dialog.close()
@@ -62,7 +62,7 @@ export async function save(msg, next) {
       app.data.mlStats = result.mlStats
       if (result.clearModel) for (const r of app.data.rows) delete r.ml
       proceed()
-      notice(msg + ' · Synchronisiert')
+      if (msg) notice(msg + ' · Synchronisiert')
     } catch (e) {
       const message =
         e.status === 409 ? e.message : 'Speichern nicht bestätigt. Bitte Daten erneut prüfen.'
@@ -106,7 +106,7 @@ export async function save(msg, next) {
     }
   }
   proceed()
-  notice(msg + (app.demo ? ' · Demo' : ''))
+  if (msg) notice(msg + (app.demo ? ' · Demo' : ''))
 }
 // For what is saved as soon as it is chosen. Each change waits for the one before, so quick ones
 // neither get lost nor overtake each other.
@@ -117,11 +117,19 @@ export const inTurn = (work) => (before = before.then(work, work))
 function unreachable() {
   throw Error('Server nicht erreichbar.')
 }
+// Years of bookings are a few megabytes, and phones send slowly.
+const pack = (text) =>
+  new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob()
 export async function api(path, body = {}) {
+  const text = JSON.stringify(body)
+  const packed = text.length > 100000 && 'CompressionStream' in window
   const res = await fetch('/api/' + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    headers: {
+      'Content-Type': 'application/json',
+      ...(packed && { 'Content-Encoding': 'gzip' }),
+    },
+    body: packed ? await pack(text) : text,
   }).catch(unreachable)
   if (!res.headers.get('content-type')?.includes('application/json')) unreachable()
   const data = await res.json().catch(unreachable)

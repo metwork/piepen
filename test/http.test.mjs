@@ -7,8 +7,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { json } from 'node:stream/consumers'
+import { buffer, json } from 'node:stream/consumers'
 import { setTimeout as delay } from 'node:timers/promises'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { totpCode } from '../server/credentials.mjs'
 import { openStore } from '../server/store.mjs'
 
@@ -546,6 +547,53 @@ test('The bank access can wait, and a reset does not ask for it', { timeout: 150
   const { post } = await start(t, '55185', { fill })
   const { setup, bankStep } = await (await post('session')).json()
   assert.deepEqual({ setup, bankStep }, { setup: true, bankStep: false })
+})
+
+test('Years of bookings travel packed in both directions', { timeout: 15000 }, async (t) => {
+  const server = await start(t, '55186')
+  const { origin } = server
+  const cookie = await signIn(server)
+  // Unlike fetch this neither asks for packed answers nor unpacks them.
+  const ask = (name, body, headers) =>
+    new Promise((resolve, reject) =>
+      request(origin + '/api/' + name, { method: 'POST', headers: { origin, cookie, ...headers } })
+        .on('response', (res) =>
+          buffer(res).then((bytes) => resolve([res.statusCode, bytes, res.headers]), reject),
+        )
+        .on('error', reject)
+        .end(body),
+    )
+  const packed = { 'Content-Encoding': 'gzip' }
+  const wanted = { 'Accept-Encoding': 'br, gzip' }
+  const rows = Array.from({ length: 5000 }, (_, i) => ({
+    account: 'one',
+    date: '2026-03-01',
+    name: 'Bäckerei Muster',
+    amount: -100 - i,
+  }))
+  const state = { accounts: [{ id: 'one', name: 'Test', balance: 0 }], rows, tags: {}, cycles: {} }
+  const save = gzipSync(JSON.stringify({ version: 0, state }))
+  assert.equal((await ask('save', save, packed))[0], 200)
+
+  const [, plain, headers] = await ask('state', '{}')
+  assert.equal(headers['content-encoding'], undefined)
+  const [status, small, smallHeaders] = await ask('state', '{}', wanted)
+  assert.deepEqual([status, smallHeaders['content-encoding']], [200, 'gzip'])
+  assert.equal(smallHeaders['content-type'], 'application/json')
+  assert.ok(small.length * 5 < plain.length, small.length + ' of ' + plain.length)
+  const saved = JSON.parse(gunzipSync(small)).state
+  assert.deepEqual(saved, JSON.parse(plain).state)
+  assert.deepEqual([saved.rows.length, saved.rows[0].name], [5000, 'Bäckerei Muster'])
+  const short = await ask('session', '{}', wanted)
+  assert.equal(short[2]['content-encoding'], undefined, 'packing a few characters is no gain')
+
+  for (const broken of ['{}', gzipSync('{}').subarray(0, 12), gzipSync('{'), ''])
+    assert.equal((await ask('session', broken, packed))[0], 400)
+  // The limit is meant for what comes out of the package.
+  const large = gzipSync(JSON.stringify({ enabled: ' '.repeat(65536) }))
+  assert.ok(large.length < 500)
+  assert.equal((await ask('opening-refresh', large, packed))[0], 413)
+  assert.equal((await ask('session', gzipSync('{}'), packed))[0], 200, 'the server goes on')
 })
 
 test('A stop answers running requests and closes the database', { timeout: 15000 }, async (t) => {

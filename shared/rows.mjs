@@ -24,10 +24,10 @@ export function dayGroups(rows, limit = Infinity) {
   }
   return { groups, remaining: rows.length - shown }
 }
-export const merchant = (r) =>
-  key(r)
-    .replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, '')
-    .trim() || key(r)
+// Leaves out the number of a branch or an order and all that follows.
+export const withoutNumber = (name) =>
+  name.replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, '').trim() || name
+export const merchant = (r) => withoutNumber(key(r))
 export const cycleKey = (r) =>
   (r.account && r.account !== 'main' ? r.account + ':' : '') +
   merchant(r) +

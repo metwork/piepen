@@ -2713,7 +2713,7 @@ form:has(.knownPartners) .txRow input::placeholder {
 .catFamily {
   position: relative;
 }
-.prefGroup > div > * + *::before,
+.prefGroup > div > :not([hidden]) ~ *::before,
 .catFamily:not([hidden]) ~ .catFamily::before {
   content: '';
   position: absolute;
@@ -2745,6 +2745,19 @@ form:has(.knownPartners) .txRow input::placeholder {
 .prefRow > span {
   flex: 1;
   min-width: 0;
+}
+.prefRow > :is(.badge, .logo) {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+.prefRow > .badge svg {
+  width: 17px;
+  height: 17px;
+}
+.prefs [hidden] {
+  display: none;
 }
 .prefRow small {
   display: block;
@@ -2941,6 +2954,34 @@ form:has(.knownPartners) .txRow input::placeholder {
 }
 .prefPart .danger {
   padding: 0;
+}
+/* An import, with the way back next to it. */
+.importLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.importLine small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+form:has(.importHead) > .settingsBack {
+  margin-block: -9px -5px;
+}
+.importHead .badge {
+  color: var(--accent);
+}
+.importHead + .prefs {
+  margin-top: 4px;
 }
 dialog .row.acct {
   margin: 0;
@@ -4704,12 +4745,12 @@ var defaultShops = {};
 function shopIndex(s) {
   const custom = s.shops || defaultShops;
   if (shopIndexes.has(custom)) return shopIndexes.get(custom);
-  const names = /* @__PURE__ */ new Map(), list = [], hits = /* @__PURE__ */ new WeakMap();
+  const names2 = /* @__PURE__ */ new Map(), list = [], hits = /* @__PURE__ */ new WeakMap();
   const add = (shop) => {
     list.push(shop);
     for (const name of [shop.name, ...shop.aliases]) {
       const token = normalizeShop(name);
-      if (token) names.set(token, shop);
+      if (token) names2.set(token, shop);
     }
   };
   for (const item of catalogue) {
@@ -4719,7 +4760,7 @@ function shopIndex(s) {
   for (const [id, item] of Object.entries(custom))
     if (id.startsWith("@")) add({ ...item, id, edited: true, brand: "" });
   const depths = /* @__PURE__ */ new Map();
-  for (const name of names.keys()) {
+  for (const name of names2.keys()) {
     const parts = name.split(" ");
     depths.set(parts[0], Math.max(depths.get(parts[0]) || 0, parts.length));
   }
@@ -4729,7 +4770,7 @@ function shopIndex(s) {
       const depth = depths.get(parts[i]);
       if (!depth) continue;
       for (let j = Math.min(parts.length, i + depth); j > i; j--) {
-        const found = names.get(parts.slice(i, j).join(" "));
+        const found = names2.get(parts.slice(i, j).join(" "));
         if (found) return found;
       }
     }
@@ -4741,7 +4782,7 @@ function shopIndex(s) {
     hits.set(r, { name: r.name, note: r.note, shop });
     return shop;
   }
-  const index2 = { list, names, lookup };
+  const index2 = { list, names: names2, lookup };
   shopIndexes.set(custom, index2);
   return index2;
 }
@@ -4827,8 +4868,8 @@ var shopNames = [
 ];
 function namedShop(note) {
   const text = (note || "").replace(/\s+/g, " ").replace(/^.*remittanceinformation: ?/i, "");
-  const names = shopNames.map((pattern) => pattern.exec(text)?.[1].trim() || "");
-  return names.find((name) => /[\p{L}\d]/u.test(name)) || "";
+  const names2 = shopNames.map((pattern) => pattern.exec(text)?.[1].trim() || "");
+  return names2.find((name) => /[\p{L}\d]/u.test(name)) || "";
 }
 var payee = (r, s) => serviceOf(r.name) ? namedShop(r.note) || findShop(r, s)?.name || "" : r.name;
 function paidTo(r, s) {
@@ -4912,7 +4953,8 @@ function dayGroups(rows2, limit = Infinity) {
   }
   return { groups, remaining: rows2.length - shown };
 }
-var merchant = (r) => key(r).replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, "").trim() || key(r);
+var withoutNumber = (name) => name.replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, "").trim() || name;
+var merchant = (r) => withoutNumber(key(r));
 var cycleKey = (r) => (r.account && r.account !== "main" ? r.account + ":" : "") + merchant(r) + "|" + Math.sign(r.amount);
 
 // shared/categories.mjs
@@ -5130,32 +5172,30 @@ function categoryInfo(r, s, contractId) {
   if (agreed) return { cat: agreed, contract: true };
   const learned = learnedCategory(r, s);
   if (learned) return { cat: learned, learned: true };
-  if (r.amount < 0) {
-    const shop = findShop(r, s);
-    if (shop) {
-      const found = { cat: shop.cat, match: shop.name, shop: true };
-      return shop.edited ? found : duesOrDonation(found, r);
-    }
-    const code = mccCategory(r.mcc);
-    if (code) return duesOrDonation({ cat: code, match: "MCC " + r.mcc, mcc: true }, r);
-  }
+  const shop = r.amount < 0 && findShop(r, s);
+  const found = shop && { cat: shop.cat, match: shop.name, shop: true };
+  if (shop?.edited) return found;
+  if (r.fileCat && r.fileCat !== special.transfer) return { cat: r.fileCat, file: true };
+  if (found) return duesOrDonation(found, r);
+  const code = r.amount < 0 && mccCategory(r.mcc);
+  if (code) return duesOrDonation({ cat: code, match: "MCC " + r.mcc, mcc: true }, r);
   const cached = automaticMatches.get(r);
-  let result;
+  let result2;
   if (cached && cached.name === r.name && cached.note === r.note && cached.amount === r.amount)
-    result = cached.result;
+    result2 = cached.result;
   else {
-    result = classifyText(r);
-    automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result });
+    result2 = classifyText(r);
+    automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result: result2 });
   }
-  if (!result.match && s.tags[generalRule(r, s)])
-    return { ...result, learned: true, confirmed: true };
-  if (s.mlEnabled === false || !r.ml || result.match && (!result.term || result.exact))
-    return result;
+  if (!result2.match && s.tags[generalRule(r, s)])
+    return { ...result2, learned: true, confirmed: true };
+  if (s.mlEnabled === false || !r.ml || result2.match && (!result2.term || result2.exact))
+    return result2;
   const { cat, score } = r.ml;
   if (!Object.hasOwn(rules, cat) && !Object.hasOwn(families, cat) && !Object.hasOwn(s.labels || {}, cat))
-    return result;
+    return result2;
   if (score >= modelThreshold) return { cat, model: true, score };
-  return score >= 0.5 ? { ...result, suggestion: cat, score } : result;
+  return score >= 0.5 ? { ...result2, suggestion: cat, score } : result2;
 }
 function category(r, s, contractId) {
   return categoryInfo(r, s, contractId).cat;
@@ -5267,10 +5307,10 @@ function labelNames(s) {
   ];
 }
 function changeLabel(s, old, name, meta) {
-  const names = labelNames(s);
-  if (!name || name === "Weitere" || name !== old && names.includes(name))
+  const names2 = labelNames(s);
+  if (!name || name === "Weitere" || name !== old && names2.includes(name))
     throw Error("Bitte einen eindeutigen Namen wählen.");
-  if (meta.parent && (!names.includes(meta.parent) || meta.parent === old || parentOf(s, meta.parent) || names.some((n) => old && parentOf(s, n) === old)))
+  if (meta.parent && (!names2.includes(meta.parent) || meta.parent === old || parentOf(s, meta.parent) || names2.some((n) => old && parentOf(s, n) === old)))
     throw Error("Es sind zwei Ebenen möglich.");
   if (old && old !== name) {
     if (Object.hasOwn(rules, old) || Object.hasOwn(families, old))
@@ -5316,9 +5356,9 @@ function payeeName(r, s) {
   return serviceOf(name) ? partnerName(paidTo(r, s), s) : name;
 }
 function mixedShops(rows2, s) {
-  const names = rows2.slice(0, 6).map((r) => payeeName(r, s)).filter((name) => !serviceOf(name));
-  const most = Math.max(0, ...names.map((name) => names.filter((x) => x === name).length));
-  return names.length - most > (most > 2 ? 1 : 0);
+  const names2 = rows2.slice(0, 6).map((r) => payeeName(r, s)).filter((name) => !serviceOf(name));
+  const most = Math.max(0, ...names2.map((name) => names2.filter((x) => x === name).length));
+  return names2.length - most > (most > 2 ? 1 : 0);
 }
 var partnerKey = (r, s) => cycleKey({ ...r, name: partnerName(r, s) });
 function purpose(r) {
@@ -5832,8 +5872,8 @@ var formerFamilies = {
 };
 function mergeLabels(s) {
   if (s.shopSchema >= 3) return;
-  const renamed = s.shopSchema >= 2 ? regroupedLabels : { ...mergedLabels, ...regroupedLabels };
-  const rename = (name) => Object.hasOwn(renamed, name) ? renamed[name] : name;
+  const renamed2 = s.shopSchema >= 2 ? regroupedLabels : { ...mergedLabels, ...regroupedLabels };
+  const rename = (name) => Object.hasOwn(renamed2, name) ? renamed2[name] : name;
   for (const r of s.rows) {
     if (r.cat) r.cat = rename(r.cat);
     if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) };
@@ -5841,7 +5881,7 @@ function mergeLabels(s) {
   for (const k of Object.keys(s.tags)) s.tags[k] = rename(s.tags[k]);
   for (const item of [...Object.values(s.plans), ...Object.values(s.shops || {})])
     if (item.cat) item.cat = rename(item.cat);
-  for (const [from2, to] of Object.entries(renamed)) {
+  for (const [from2, to] of Object.entries(renamed2)) {
     if (s.labels[from2] && !droppedStyles.includes(from2)) s.labels[to] ??= s.labels[from2];
     delete s.labels[from2];
   }
@@ -5926,6 +5966,33 @@ function separateIncomeRules(s) {
   s.shopSchema = 8;
 }
 
+// shared/same-bookings.mjs
+function pairUp(rows2, others) {
+  const place = (date2, r) => date2 + "|" + r.amount;
+  const left2 = Map.groupBy(others, (r) => place(r.date, r));
+  const pairs = /* @__PURE__ */ new Map();
+  for (const gap of [0, 1, -1, 2, -2, 3, -3])
+    for (const named of [true, false])
+      for (const r of rows2) {
+        const list = !pairs.has(r) && left2.get(place(gap ? day(r.date, gap) : r.date, r));
+        const at = list ? list.findIndex((x) => !named || key(x) === key(r)) : -1;
+        if (at >= 0) pairs.set(r, ...list.splice(at, 1));
+      }
+  return pairs;
+}
+function daysOf(rows2) {
+  const dates = rows2.map((r) => r.date).sort();
+  return { first: dates[0], last: dates.at(-1) };
+}
+function sharedBookings(rows2, others) {
+  const [a, b] = [daysOf(rows2), daysOf(others)];
+  const covered = (r) => r.date >= a.first && r.date >= b.first && r.date <= a.last && r.date <= b.last;
+  const [mine, theirs] = [rows2.filter(covered), others.filter(covered)];
+  const pairs = pairUp(mine, theirs);
+  if (pairs.size * 3 < mine.length + theirs.length) return 0;
+  return pairs.size > 1 || [...pairs].some(([r, x]) => key(r) === key(x)) ? pairs.size : 0;
+}
+
 // shared/ledger.mjs
 function personKey(name) {
   const words3 = String(name || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").match(/\p{L}+/gu) || [];
@@ -5950,15 +6017,15 @@ function sameName(a, b) {
   return key(a) === key(b) || shared.length > 1;
 }
 function ownerEvidence(s) {
-  const names = new Set((s.ownerNames || []).map(personKey).filter(Boolean));
+  const names2 = new Set((s.ownerNames || []).map(personKey).filter(Boolean));
   const ids = /* @__PURE__ */ new Map();
   for (const a of s.accounts || []) if (a.own) ids.set(a.own, a.id);
   for (const r of s.rows) if (r.own) ids.set(r.own, r.account);
   const linked = (r) => r.peer && ids.has(r.peer) && ids.get(r.peer) !== r.account;
   for (const r of s.rows)
-    if (linked(r) && !r.noTransfer && personKey(r.name)) names.add(personKey(r.name));
-  const matches = (r) => !r.noTransfer && (linked(r) || names.has(personKey(r.name)));
-  return { matches, linked, ids, names };
+    if (linked(r) && !r.noTransfer && personKey(r.name)) names2.add(personKey(r.name));
+  const matches = (r) => !r.noTransfer && (linked(r) || names2.has(personKey(r.name)));
+  return { matches, linked, ids, names: names2 };
 }
 function plausiblePair(s, owner) {
   const numbered = new Set(owner.ids.values());
@@ -6014,13 +6081,15 @@ function prepare(s) {
   const pos = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     r.account ??= "main";
-    r.transfer = r.cat === special.transfer;
+    r.transfer = (r.cat || !r.noTransfer && r.fileCat) === special.transfer;
     if (r.amount > 0 && !r.noTransfer) {
       if (!pos.has(r.amount)) pos.set(r.amount, []);
       pos.get(r.amount).push(r);
     }
   }
   const owner = ownerEvidence(s);
+  const numbers = new Map(s.accounts.map((a) => [a.id, a.own]));
+  const leadsTo = (r, p) => r.peer && r.peer === (p.own || numbers.get(p.account));
   const possible = [], pairs = [], mirrors = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     if (r.amount >= 0 || r.noTransfer) continue;
@@ -6028,8 +6097,8 @@ function prepare(s) {
       if (p.account === r.account) continue;
       const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
       if (gap > 4) continue;
-      if (!r.transfer && !p.transfer) possible.push({ r, p, gap });
-      const linked = r.peer && r.peer === p.own || p.peer && p.peer === r.own;
+      if (!r.transfer && !p.transfer && !r.imported && !p.imported) possible.push({ r, p, gap });
+      const linked = leadsTo(r, p) || leadsTo(p, r);
       const hint = /\brevolut\b/i.test(r.name) && /top[ -]?up/i.test(p.name) && s.accounts.some((a) => a.id === p.account && /revolut/i.test(a.name)) || /umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test(
         [r.name, r.note, p.name, p.note].join(" ")
       );
@@ -6047,7 +6116,7 @@ function prepare(s) {
     mirrors.set(p, r).set(r, p);
     const name = personKey(r.name);
     if (name && name === personKey(p.name)) owner.names.add(name);
-    if (r.peer && r.peer === p.own || p.peer && p.peer === r.own) {
+    if (leadsTo(r, p) || leadsTo(p, r)) {
       for (const item of [r, p]) if (personKey(item.name)) owner.names.add(personKey(item.name));
     }
   }
@@ -6075,7 +6144,7 @@ function projected(s, id = "") {
 }
 
 // shared/contracts.mjs
-function setContract(s, oldId, { name, account: account2, amount, start, interval, cat, title, end }) {
+function setContract(s, oldId, { name, account: account2, amount, start, interval, cat, title: title2, end }) {
   name = name.trim();
   if (!name || !s.accounts.some((a) => a.id === account2))
     throw Error("Bitte Zahlungspartner und Konto angeben.");
@@ -6103,7 +6172,7 @@ function setContract(s, oldId, { name, account: account2, amount, start, interva
     delete s.plans[oldId];
     delete s.cycles[oldId];
   }
-  s.plans[id] = { source, start, cat, title, amount: Math.abs(amount), ...end ? { end } : {} };
+  s.plans[id] = { source, start, cat, title: title2, amount: Math.abs(amount), ...end ? { end } : {} };
   s.cycles[id] = interval;
   return id;
 }
@@ -6362,16 +6431,16 @@ function steady(rows2, today) {
   return rows2.filter((r) => r.contractId || regular.some((x) => x === r || closePrice(x, r)));
 }
 function bookingContracts(s, today, active) {
-  const result = /* @__PURE__ */ new Map();
+  const result2 = /* @__PURE__ */ new Map();
   const add = (id, rows2, end) => {
-    for (const r of rows2) if (!end || r.date <= end) result.set(r, id);
+    for (const r of rows2) if (!end || r.date <= end) result2.set(r, id);
   };
   for (const [id, rows2] of contractGroups(s, today)) {
     const { cat, end } = s.plans?.[id] || {};
     if (cat) add(id, steady(rows2, today), end);
   }
   for (const c of active) add(c.id, c.rows, c.end);
-  return result;
+  return result2;
 }
 function dropContract(s, id, rows2, today) {
   const { cat } = s.plans[id] || {};
@@ -6421,6 +6490,16 @@ function leaveAccount(s, account2, today) {
     }
   }
 }
+function removeAccount(s, id, today) {
+  for (const [k, p] of Object.entries(s.plans))
+    if (p.source?.account === id) {
+      delete s.plans[k];
+      delete s.cycles[k];
+    }
+  leaveAccount(s, id, today);
+  s.accounts = s.accounts.filter((a) => a.id !== id);
+  s.rows = s.rows.filter((r) => r.account !== id);
+}
 var accountIds = (s) => JSON.stringify(
   openAccounts(s).map((a) => a.id).sort()
 );
@@ -6451,6 +6530,7 @@ function paymentStart(s, today) {
   return incomePeriod(s, today)?.start || month(today, 0, 1);
 }
 var samePayday = 10;
+var recentPayday = 62;
 function salaryDeposits(s, today) {
   const active = contracts(s, today);
   const contractOf = bookingContracts(s, today, active);
@@ -6476,7 +6556,7 @@ function salaryDeposits(s, today) {
 function incomePeriod(s, today) {
   if (s.availableUntil === "month") return { start: month(today, 0, 1), date: month(today, 1, 1) };
   const { salaries, salaryRows, byId, deposits, reserved } = salaryDeposits(s, today);
-  const last = deposits.filter((r) => r.date <= today).reduce((a, r) => !a || r.date > a.date ? r : a, void 0);
+  const last = deposits.filter((r) => r.date <= today && (!r.imported || distance(today, r.date) <= recentPayday)).reduce((a, r) => !a || r.date > a.date ? r : a, void 0);
   if (!last) return null;
   const [hold] = reserved.map((r) => r.date).filter((d) => distance(d, last.date) > samePayday).sort();
   const until = (date3) => ({ start: last.date, date: hold < date3 ? hold : date3 });
@@ -6588,8 +6668,8 @@ function dailyProfile(s, today, recent, fixed, days, active) {
     exposure[weekday(d)] += weight(i);
     if (phase && afterPay(d)) paid += weight(i);
   }
-  const archive = archiveFor(s, today).filter((a) => distance(today, a.date) > 1).slice(-35);
-  const observed = new Set(archive.map((a) => day(a.date, 1)));
+  const archive2 = archiveFor(s, today).filter((a) => distance(today, a.date) > 1).slice(-35);
+  const observed = new Set(archive2.map((a) => day(a.date, 1)));
   for (const r of spend) {
     const name = category(r, s);
     if (!groups.has(name))
@@ -6612,7 +6692,7 @@ function dailyProfile(s, today, recent, fixed, days, active) {
   }
   for (const g of groups.values()) {
     const dates = [...g.dates].sort().reverse();
-    const expected = archive.reduce(
+    const expected = archive2.reduce(
       (v, a) => v + (Object.hasOwn(a.costs, g.name) ? a.costs[g.name] : 0),
       0
     );
@@ -6783,10 +6863,10 @@ function decidePair(s, keep, other, merge, details) {
     if (details) {
       const pair = [keep, other];
       const plans = pair.map((c, i) => {
-        const title = details[i]?.title?.trim();
-        if (!title || title.length > 200)
+        const title2 = details[i]?.title?.trim();
+        if (!title2 || title2.length > 200)
           throw Error("Bitte für beide Verträge einen Namen mit höchstens 200 Zeichen angeben.");
-        return { ...s.plans[c.id], title, cat: details[i].cat || "" };
+        return { ...s.plans[c.id], title: title2, cat: details[i].cat || "" };
       });
       pair.forEach((c, i) => {
         s.plans[c.id] = plans[i];
@@ -6857,18 +6937,18 @@ function forecast(s, today, n, mode = "real", startOfPeriod = paymentStart(s, to
   return { points, daily: Math.round(total / n), days, spread: spread2 };
 }
 function captureForecast(s, today) {
-  const archive = archiveFor(s, today);
+  const archive2 = archiveFor(s, today);
   const { points } = forecast(s, today, 90);
   const costs = Object.fromEntries(points[0].estimates.map((r) => [r.name, -r.amount]));
   const ids = accountIds(s);
   const due = contracts(s, today).filter((c) => c.nominal === points[0].date).map((c) => c.id);
   const balances = Object.fromEntries([1, 7, 30, 60, 90].map((n) => [n, points[n - 1].balance]));
-  s.archive = [...archive, { date: today, ids, costs, due, balances }];
+  s.archive = [...archive2, { date: today, ids, costs, due, balances }];
 }
 function accuracy(s, today) {
-  const archive = archiveFor(s, today);
+  const archive2 = archiveFor(s, today);
   return [1, 7, 30, 60, 90].flatMap((n) => {
-    const a = archive.find((a2) => a2.date === day(today, -n));
+    const a = archive2.find((a2) => a2.date === day(today, -n));
     return a ? [{ n, estimate: a.balances[n], error: s.balance - a.balances[n] }] : [];
   });
 }
@@ -6912,9 +6992,9 @@ function review(s, today, contractOf = /* @__PURE__ */ new Map()) {
   const recent = s.rows.filter((r) => r.date > cutoff);
   const spending = recent.filter((r) => !r.transfer && r.amount < 0);
   const open = spending.filter((r) => category(r, s, contractOf.get(r)) === special.other);
-  const result = { count: spending.length, open, comparison: null };
+  const result2 = { count: spending.length, open, comparison: null };
   const history2 = s.rows.filter((r) => r.date <= cutoff).map((r) => ({ ...r }));
-  if (!history2.some((r) => r.date <= day(cutoff, -29))) return result;
+  if (!history2.some((r) => r.date <= day(cutoff, -29))) return result2;
   const past = prepare({
     ...s,
     accounts: s.accounts.map((a) => ({ ...a, pending: [] })),
@@ -6922,7 +7002,7 @@ function review(s, today, contractOf = /* @__PURE__ */ new Map()) {
   });
   past.balance = s.balance - sum(recent);
   const { points, days } = forecast(past, cutoff, 30);
-  if (days < 30) return result;
+  if (days < 30) return result2;
   const due = points.slice(0, -4).flatMap((p) => p.events.map((c) => ({ ...c, date: p.date })));
   const matched = /* @__PURE__ */ new Set();
   let amountError = 0;
@@ -6935,14 +7015,14 @@ function review(s, today, contractOf = /* @__PURE__ */ new Map()) {
       amountError += Math.abs(hit.amount - event.amount);
     }
   }
-  result.comparison = {
+  result2.comparison = {
     estimate: points.at(-1).balance,
     due: due.length,
     hits: matched.size,
     amountError,
     days
   };
-  return result;
+  return result2;
 }
 function coverage(balance, points) {
   const low = points.reduce((min, p) => p.balance < min.balance ? p : min, { balance });
@@ -7318,8 +7398,8 @@ function yearReview(base2, year2) {
   const before2 = { start: year2 - 1 + "-01-01", end: month(end, -12) };
   const comparable = distance(history2.even, before2.start) <= startTolerance;
   const previous = comparable ? base2.entries.filter((e) => within(e.date, before2)) : [];
-  const plain = items.filter((e) => e.main !== special.savings);
-  const spending = plain.filter((e) => e.amount < 0);
+  const plain2 = items.filter((e) => e.main !== special.savings);
+  const spending = plain2.filter((e) => e.amount < 0);
   const total = (list, key2) => {
     const map = /* @__PURE__ */ new Map();
     for (const e of list) {
@@ -7345,7 +7425,7 @@ function yearReview(base2, year2) {
     // The first known booking, when the year is not covered from the beginning.
     from: distance(history2.all, start) > startTolerance ? history2.all : null,
     comparable,
-    income: sum(plain.filter((e) => e.amount > 0)),
+    income: sum(plain2.filter((e) => e.amount > 0)),
     spent: 0 - sum(spending),
     previous: 0 - sum(previous.filter(isExpense)),
     saved: 0 - sum(items.filter((e) => e.main === special.savings)),
@@ -7394,11 +7474,11 @@ function emergencyFund(base2) {
 var byKind = { "@daily": "Tägliche Konten", "@saving": "Sparkonten" };
 var kindKey = (a) => a.kind === "Sparkonto" ? "@saving" : "@daily";
 function accountGroups(accounts) {
-  return Object.entries(byKind).map(([id, title]) => ({ title, list: accounts.filter((a) => kindKey(a) === id) })).filter((g) => g.list.length);
+  return Object.entries(byKind).map(([id, title2]) => ({ title: title2, list: accounts.filter((a) => kindKey(a) === id) })).filter((g) => g.list.length);
 }
 function accountChoices(accounts) {
-  const names = (closed, note) => accounts.filter((a) => !!a.closed === closed).map((a) => [a.id, a.name + note]);
-  return Object.fromEntries([...names(false, ""), ...names(true, " (geschlossen)")]);
+  const names2 = (closed, note) => accounts.filter((a) => !!a.closed === closed).map((a) => [a.id, a.name + note]);
+  return Object.fromEntries([...names2(false, ""), ...names2(true, " (geschlossen)")]);
 }
 
 // web/bank-list.mjs
@@ -7982,6 +8062,7 @@ var paths = {
   bank: "M3 9l9-5 9 5M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 2",
   download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+  upload: "M12 15V3m-5 5 5-5 5 5M4 16v4h16v-4",
   logout: "M10 4H4v16h6M9 12h12m-5-5 5 5-5 5",
   analysis: "M5 20V10h2v10zM11 20V4h2v16zM17 20V7h2v13z",
   list: "M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12",
@@ -8033,8 +8114,8 @@ function notice(t) {
   timer = setTimeout(() => el.hidden = true, 3200);
 }
 var fmt = (n) => app.hidden ? "•••• €" : money(n);
-var panel = (title, tab, content) => '<section><div class="flex"><h2>' + title + "</h2>" + btn("goto-" + tab, "Alle anzeigen " + icon("right"), "link") + "</div>" + content + "</section>";
-var quick = (act, title, symbol) => '<button type="button" class="gear" data-act="' + act + '" aria-label="' + title + '" title="' + title + '">' + icon(symbol) + "</button>";
+var panel = (title2, tab, content) => '<section><div class="flex"><h2>' + title2 + "</h2>" + btn("goto-" + tab, "Alle anzeigen " + icon("right"), "link") + "</div>" + content + "</section>";
+var quick = (act, title2, symbol) => '<button type="button" class="gear" data-act="' + act + '" aria-label="' + title2 + '" title="' + title2 + '">' + icon(symbol) + "</button>";
 function onSubmit(form, submit) {
   const alert = form.querySelector("[role=alert]");
   const button = form.querySelector(".primary:not([data-act])");
@@ -8053,8 +8134,8 @@ function onSubmit(form, submit) {
   };
   return form;
 }
-function modal(title, html, submit, label = "Speichern") {
-  dialog.innerHTML = '<form><div class="flex"><h2>' + title + "</h2>" + quick("close", "Schließen", "close") + "</div>" + html + '<p class="settingsFeedback" aria-live="polite" hidden></p><div role="alert"></div>' + (submit ? '<button class="primary">' + label + "</button>" : "") + "</form>";
+function modal(title2, html, submit, label = "Speichern") {
+  dialog.innerHTML = '<form><div class="flex"><h2>' + title2 + "</h2>" + quick("close", "Schließen", "close") + "</div>" + html + '<p class="settingsFeedback" aria-live="polite" hidden></p><div role="alert"></div>' + (submit ? '<button class="primary">' + label + "</button>" : "") + "</form>";
   dialog.scrollTop = 0;
   if (!dialog.open) dialog.showModal();
   return onSubmit(dialog.querySelector("form"), submit);
@@ -8062,20 +8143,20 @@ function modal(title, html, submit, label = "Speichern") {
 var field = (label, name, value = "", extra = "required") => "<label>" + label + '<input name="' + name + '" value="' + esc(value) + '" ' + extra + "></label>";
 var fact = (label, value) => '<div class="txRow"><dt>' + label + "</dt><dd>" + value + "</dd></div>";
 var boxAction = (button, effect) => '<div class="txBox"><div class="txAction">' + button + "<small>" + effect + "</small></div></div>";
-var nameHeader = ({ badge, name, note, end = "", label, value, automatic }) => '<div class="txSummary nameHead">' + badge + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + note + "</small></div>" + end + '<input name="title" aria-label="' + label + '" autocomplete="off" maxlength="200" value="' + esc(value) + '" placeholder="' + esc(automatic) + '" hidden></div>';
+var nameHeader = ({ badge: badge2, name, note, end = "", label, value, automatic }) => '<div class="txSummary nameHead">' + badge2 + '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + note + "</small></div>" + end + '<input name="title" aria-label="' + label + '" autocomplete="off" maxlength="200" value="' + esc(value) + '" placeholder="' + esc(automatic) + '" hidden></div>';
 function offerRenaming(form) {
   const button = form.querySelector("[data-act=rename]");
-  const { title } = form.elements;
+  const { title: title2 } = form.elements;
   const show = () => {
     button.hidden = true;
-    title.hidden = false;
+    title2.hidden = false;
   };
   button.onclick = () => {
     show();
-    title.value = button.textContent;
-    title.focus();
-    title.select();
-    offerSaving(title);
+    title2.value = button.textContent;
+    title2.focus();
+    title2.select();
+    offerSaving(title2);
   };
   return show;
 }
@@ -8102,7 +8183,7 @@ async function answer(act, work) {
   next?.focus({ preventScroll: true });
 }
 var options = (list) => Object.fromEntries(list.map((a) => [a.id, a.name]));
-var backLink = (act, title) => btn(act, icon("back") + title, "link settingsBack");
+var backLink = (act, title2) => btn(act, icon("back") + title2, "link settingsBack");
 var backToSettings = () => backLink("settings", "Einstellungen");
 
 // web/ui/bank-icons.mjs
@@ -8863,13 +8944,13 @@ var shopIcon = (slug) => images[slug];
 // web/ui/category-picker.mjs
 var dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
 var byName = (a, b) => a.localeCompare(b, "de");
-function fieldContent(value, { empty: empty2, auto, plain }) {
-  const shown = value || (plain ? auto : "");
-  const parent = !plain && value && parentOf(app.data, value);
+function fieldContent(value, { empty: empty2, auto, plain: plain2 }) {
+  const shown = value || (plain2 ? auto : "");
+  const parent = !plain2 && value && parentOf(app.data, value);
   return (shown ? dot(shown) : "") + "<span>" + esc(shown ? labelText(shown) : empty2) + (parent ? "<small>" + esc(labelText(parent)) + "</small>" : "") + "</span>";
 }
-function categoryField(id, value, empty2, { transfer = false, filter = false, auto = "", plain = false } = {}) {
-  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + (plain ? ' data-plain="true"' : "") + ">" + fieldContent(value, { empty: empty2, auto, plain }) + "</button>" + icon("down") + "</span>";
+function categoryField(id, value, empty2, { transfer = false, filter = false, auto = "", plain: plain2 = false } = {}) {
+  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + (plain2 ? ' data-plain="true"' : "") + ">" + fieldContent(value, { empty: empty2, auto, plain: plain2 }) + "</button>" + icon("down") + "</span>";
 }
 function drawField(input) {
   const button = input.nextElementSibling;
@@ -8895,14 +8976,14 @@ function pickCategory(button) {
   const current = document.getElementById(id).value;
   const auto = button.dataset.auto || "";
   const chosen = current || auto;
-  const names = labelNames(app.data).filter(
+  const names2 = labelNames(app.data).filter(
     (n) => n !== special.transfer || "transfer" in button.dataset
   );
   const choice2 = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === chosen ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span>" + (name && name === auto && !current ? "<em>automatisch</em>" : "") + "</button>";
   function grouped() {
-    const mains = names.filter((n) => !parentOf(app.data, n)).sort(byName);
+    const mains = names2.filter((n) => !parentOf(app.data, n)).sort(byName);
     return (auto && !current ? "" : choice2("", empty2)) + mains.map((main) => {
-      const children = names.filter((n) => parentOf(app.data, n) === main).sort(byName);
+      const children = names2.filter((n) => parentOf(app.data, n) === main).sort(byName);
       if (!children.length) return choice2(main, labelText(main));
       const open = main === chosen || children.includes(chosen);
       return '<details name="categories"' + (open ? " open" : "") + "><summary>" + dot(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("down") + "</summary>" + choice2(main, isFilter ? "Alle in " + main : main + " allgemein") + children.map((n) => choice2(n, labelText(n))).join("") + "</details>";
@@ -8911,7 +8992,7 @@ function pickCategory(button) {
   function matching(term) {
     const path = (n) => [parentOf(app.data, n), n].join(" ").toLowerCase();
     const starts = (n) => Number(n.toLowerCase().startsWith(term));
-    return names.filter((n) => path(n).includes(term)).sort((a, b) => starts(b) - starts(a) || byName(a, b)).map((n) => choice2(n, labelText(n), parentOf(app.data, n))).join("") || "<p>Keine passende Kategorie.</p>";
+    return names2.filter((n) => path(n).includes(term)).sort((a, b) => starts(b) - starts(a) || byName(a, b)).map((n) => choice2(n, labelText(n), parentOf(app.data, n))).join("") || "<p>Keine passende Kategorie.</p>";
   }
   if (!picker) createPicker();
   picker.innerHTML = '<div class="catSearch"><input type="search" placeholder="Kategorie suchen …" aria-label="Kategorie suchen"><button type="button" class="link" data-close autofocus>Abbrechen</button></div><div class="catList"></div>';
@@ -9082,11 +9163,11 @@ function fit(samples) {
 }
 function trainClassifier(s) {
   const stats = trainingStats(s);
-  const result = {
+  const result2 = {
     stats: { ...stats, trainedAt: (/* @__PURE__ */ new Date()).toISOString(), ready: false, pending: 0 },
     predictions: []
   };
-  if (stats.merchants < minMerchants || stats.categories < minCategories) return result;
+  if (stats.merchants < minMerchants || stats.categories < minCategories) return result2;
   const samples = examples(s);
   let taken = 0;
   const counts = /* @__PURE__ */ new Map();
@@ -9099,24 +9180,24 @@ function trainClassifier(s) {
     x.terms = features(s.rows[x.index], s, x.recurring);
     return true;
   });
-  result.stats.count = training.length;
+  result2.stats.count = training.length;
   const predict = fit(training);
-  if (!predict) return result;
-  result.stats.ready = true;
+  if (!predict) return result2;
+  result2.stats.ready = true;
   for (const x of samples) {
     const r = s.rows[x.index];
     if (x.label || r.transfer || r.cat || r.noTraining) continue;
     const info = categoryInfo({ ...r, ml: void 0 }, s);
-    if (info.learned || info.match && (!info.term || info.exact)) continue;
+    if (info.learned || info.file || info.match && (!info.term || info.exact)) continue;
     const prediction = predict({ direction: x.direction, terms: features(r, s, x.recurring) });
-    if (prediction) result.predictions.push([x.index, prediction]);
+    if (prediction) result2.predictions.push([x.index, prediction]);
   }
-  return result;
+  return result2;
 }
-function installClassifier(s, result) {
-  s.mlStats = result.stats;
+function installClassifier(s, result2) {
+  s.mlStats = result2.stats;
   for (const r of s.rows) delete r.ml;
-  for (const [i, p] of result.predictions) s.rows[i].ml = p;
+  for (const [i, p] of result2.predictions) s.rows[i].ml = p;
 }
 function needsDailyTraining(s, now = Date.now()) {
   return !!s?.rows.length && s.mlEnabled !== false && (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 864e5);
@@ -9124,7 +9205,8 @@ function needsDailyTraining(s, now = Date.now()) {
 function needsReview(r, s, contractId) {
   if (r.transfer || r.cat || s.mlEnabled === false || bankNotice(r)) return false;
   const info = categoryInfo(r, s, contractId);
-  return !info.contract && !info.learned && !info.model && (!info.match || !!info.suggestion);
+  if (info.contract || info.learned || info.file || info.model) return false;
+  return !info.match || !!info.suggestion;
 }
 function updateTraining(state, previous, imported = false) {
   if (state.mlEnabled === false || !state.rows.length) {
@@ -9148,7 +9230,8 @@ function updateTraining(state, previous, imported = false) {
   stats.pending = (stats.pending || 0) + Math.max(added, removed);
   const reset = JSON.stringify(previous?.shops) !== JSON.stringify(state.shops) || removed > 0 || previous?.rows.length > state.rows.length || previous?.mlEnabled === false;
   if (reset) for (const r of state.rows) delete r.ml;
-  return reset || imported || stats.pending >= correctionLimit || needsDailyTraining(state);
+  const fromFile = state.imports?.length > (previous?.imports?.length ?? 0);
+  return reset || imported || fromFile || stats.pending >= correctionLimit || needsDailyTraining(state);
 }
 
 // shared/merge.mjs
@@ -9208,12 +9291,12 @@ function mergeArrays(base2, mine, theirs, path) {
     [...b.keys()].filter((k) => m.has(k))
   );
   const order = [.../* @__PURE__ */ new Set([...(reordered ? m : t).keys(), ...t.keys(), ...m.keys()])];
-  const result = [];
+  const result2 = [];
   for (const key2 of order) {
     const value = mergeValue(b.get(key2), m.get(key2), t.get(key2), path + "[" + key2 + "]", "");
-    if (value !== void 0) result.push(value);
+    if (value !== void 0) result2.push(value);
   }
-  return result;
+  return result2;
 }
 function mergeValue(base2, mine, theirs, path, key2) {
   if (equal(mine, theirs) || equal(base2, mine)) return theirs;
@@ -9221,12 +9304,12 @@ function mergeValue(base2, mine, theirs, path, key2) {
   if (serverOwned.has(key2)) return theirs;
   if (isObject(mine) && isObject(theirs)) {
     const from2 = isObject(base2) ? base2 : {};
-    const result = {};
+    const result2 = {};
     for (const k of /* @__PURE__ */ new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
       const value = mergeValue(from2[k], mine[k], theirs[k], path + "." + k, k);
-      if (value !== void 0) result[k] = value;
+      if (value !== void 0) result2[k] = value;
     }
-    return result;
+    return result2;
   }
   if (Array.isArray(mine) && Array.isArray(theirs))
     return mergeArrays(Array.isArray(base2) ? base2 : [], mine, theirs, path);
@@ -9303,7 +9386,7 @@ function chart(n, dataSet, points) {
   const markers = data.map((p, i) => {
     if (!p.events && i !== past) return "";
     const pos = ' style="left:' + i / end * 100 + "%;top:" + y(p.balance) / 2.05 + '%"';
-    const dot4 = (kind, title) => '<span class="mark ' + kind + '" title="' + title + '"' + pos + "></span>";
+    const dot4 = (kind, title2) => '<span class="mark ' + kind + '" title="' + title2 + '"' + pos + "></span>";
     return (p.events?.some((e) => e.amount < 0) ? dot4("debit", "Ausgabe") : "") + (p.events?.some((e) => e.amount > 0) ? dot4(p === payday ? "payday" : "credit", p === payday ? "Nächstes Gehalt" : "Einnahme") : "") + (lowest === p || !lowest.date && i === past ? dot4("bottom", "Tiefster Stand") : "");
   }).join("");
   window.graph = data;
@@ -9319,12 +9402,12 @@ function bindChart(g) {
   function show(index2) {
     const i = Math.min(last, Math.max(0, index2)), p = data[i];
     g.setAttribute("aria-valuenow", i);
-    const title = (p.date === app.today ? "Heute" : date(p.date, { weekday: "short", day: "numeric", month: "short" })) + " · " + fmt(p.balance);
-    g.setAttribute("aria-valuetext", title);
+    const title2 = (p.date === app.today ? "Heute" : date(p.date, { weekday: "short", day: "numeric", month: "short" })) + " · " + fmt(p.balance);
+    g.setAttribute("aria-valuetext", title2);
     pointer.hidden = false;
     pointer.style.left = i / last * 100 + "%";
     readout.hidden = false;
-    readout.innerHTML = "<strong>" + title + "</strong>" + (p.events ? dayItems(p) : "");
+    readout.innerHTML = "<strong>" + title2 + "</strong>" + (p.events ? dayItems(p) : "");
   }
   g.onpointermove = g.onpointerdown = (e) => {
     if (e.type === "pointerdown") g.setPointerCapture(e.pointerId);
@@ -9516,6 +9599,7 @@ var automaticInfo = (r, contractId) => categoryInfo({ ...r, cat: "", transfer: f
 function categoryHint(r, contractId) {
   const info = automaticInfo(r, contractId);
   if (info.contract) return "Kategorie des Vertrags";
+  if (info.file) return "Aus Finanzguru";
   if (info.shop)
     return "Händler erkannt" + (info.match === shopTitle(r) ? "" : " · " + esc(info.match));
   if (info.mcc) return "Händlercode der Bank";
@@ -9575,12 +9659,12 @@ function monthChart(data, { income, first, selected, others }) {
     { length: ticks + 1 },
     (_, i) => '<div style="bottom:' + height(i * step) + '"><span>' + (i * step / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " €</span></div>"
   ).join("");
-  const columns2 = data.map((m, i) => {
+  const columns3 = data.map((m, i) => {
     const { d, total } = m;
     const detail = esc(monthDetail(m));
     return '<span role="button" tabindex="0" aria-pressed="' + (i === selected) + '" aria-label="' + detail + '" data-detail="' + detail + '"><i style="height:' + height(total) + '"></i><small>' + date(d, { month: "short" }).slice(0, 1) + (d.slice(5, 7) === "01" ? "<br>" + d.slice(0, 4) : "") + "</small></span>";
   }).join("");
-  return '<div class="txBox merchantTrend"><div class="trendLine"><b>' + (income ? "Einnahmen" : "Ausgaben") + " pro Monat</b>" + (average ? "<small>Ø " + fmt(Math.round(average)) + " seit " + date(data[first].d, { month: "long" }) + "</small>" : "") + '</div><div class="txBars' + (selected >= 0 ? " chosen" : "") + '">' + grid + (average ? '<div class="txAverage" style="bottom:' + height(average) + '"></div>' : "") + columns2 + '</div><div class="trendLine"><b class="txMonth" aria-live="polite">' + esc(
+  return '<div class="txBox merchantTrend"><div class="trendLine"><b>' + (income ? "Einnahmen" : "Ausgaben") + " pro Monat</b>" + (average ? "<small>Ø " + fmt(Math.round(average)) + " seit " + date(data[first].d, { month: "long" }) + "</small>" : "") + '</div><div class="txBars' + (selected >= 0 ? " chosen" : "") + '">' + grid + (average ? '<div class="txAverage" style="bottom:' + height(average) + '"></div>' : "") + columns3 + '</div><div class="trendLine"><b class="txMonth" aria-live="polite">' + esc(
     selected >= 0 ? monthDetail(data[selected]) : "Tippe auf einen Monat für seine Buchungen."
   ) + "</b>" + others + "</div></div>";
 }
@@ -9612,8 +9696,8 @@ function contractChoices(r, c) {
   if (r.contractId && !assignments[r.contractId]) assignments[r.contractId] = "Bisherige Zuordnung";
   return assignments;
 }
-function itemHeader(r, note, title = shopTitle(r)) {
-  return '<div class="txSummary">' + bookingBadge(r, title) + "<div><strong>" + esc(title) + "</strong><small>" + note + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + signedAmount(r) + "</b></div>";
+function itemHeader(r, note, title2 = shopTitle(r)) {
+  return '<div class="txSummary">' + bookingBadge(r, title2) + "<div><strong>" + esc(title2) + "</strong><small>" + note + '</small></div><b class="' + (r.amount > 0 ? "green" : "") + '">' + signedAmount(r) + "</b></div>";
 }
 var bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : r.date));
 function parties(r) {
@@ -9631,7 +9715,7 @@ function bankData(r) {
   if (!note && !r.mcc) return "";
   return '<dl class="txBox txRaw">' + (note ? "<dt>Verwendungszweck im Original</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>Händlercode (MCC)</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl>";
 }
-var fold = (symbol, title, content) => '<details class="txMore"><summary>' + icon(symbol) + title + icon("down") + "</summary>" + content + "</details>";
+var fold = (symbol, title2, content) => '<details class="txMore"><summary>' + icon(symbol) + title2 + icon("down") + "</summary>" + content + "</details>";
 function categoryProposal(r) {
   const info = bookingInfo(r);
   const proposal = info.suggestion || info.cat;
@@ -9908,7 +9992,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
       form.requestSubmit();
     };
 }
-function edit(i, back, memo) {
+function edit(i, back2, memo) {
   const r = app.data.rows[i];
   if (!r) return;
   const saved2 = r.memo || "";
@@ -9920,25 +10004,25 @@ function edit(i, back, memo) {
   const { chart: chart2 = "", others } = merchantHistory(r);
   modal(
     "Buchung",
-    (back ? backLink("bookingBack", back.label) : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + pairRow(p) + contractRow(r, c, k) + memoRow(memo) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact("Verlauf", others) : "") + "</dl>" + chart2 + moreOptions(r),
+    (back2 ? backLink("bookingBack", back2.label) : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + pairRow(p) + contractRow(r, c, k) + memoRow(memo) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact("Verlauf", others) : "") + "</dl>" + chart2 + moreOptions(r),
     async (f) => {
       await saveBooking(i, r, k, f);
-      back?.open(true);
+      back2?.open(true);
     }
   );
-  if (back) $('[data-act="bookingBack"]').onclick = () => back.open();
+  if (back2) $('[data-act="bookingBack"]').onclick = () => back2.open();
   wireBookingDialog(r, p, k, proposal);
   if (memo !== saved2) dialog.querySelector("form > .primary").hidden = false;
-  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back);
+  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back2);
   markSeen(r);
 }
-function openPair(r, p, back) {
-  if (back?.row === p) return back.open();
+function openPair(r, p, back2) {
+  if (back2?.row === p) return back2.open();
   const form = dialog.querySelector("form");
   edit(app.data.rows.indexOf(p), {
     label: "Zurück zur Buchung",
     row: r,
-    open: (saved2) => saved2 ? edit(app.data.rows.indexOf(r), back, form.elements.memo.value) : dialog.replaceChildren(form)
+    open: (saved2) => saved2 ? edit(app.data.rows.indexOf(r), back2, form.elements.memo.value) : dialog.replaceChildren(form)
   });
 }
 function pendingAction(r) {
@@ -10071,7 +10155,7 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
   const joined = () => [...added].filter((r) => r !== origin || belongs(r, current()));
   let rows2 = [...kept(), ...added];
   let { all } = draft;
-  const [bookings, candidates] = box3.querySelectorAll(".contractList");
+  const [bookings2, candidates] = box3.querySelectorAll(".contractList");
   const search = box3.querySelector("#contractSearch");
   const add = box3.querySelector("[data-act=addBooking]");
   const older = box3.querySelector("[data-act=olderBookings]");
@@ -10085,7 +10169,7 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
     const mixed = list.some((r) => r.account !== now.account);
     const own = (r) => fresh ? !added.has(r) : c.rows.includes(r);
     const state = (r) => !rows2.includes(r) ? "removed" : own(r) ? "kept" : "added";
-    bookings.innerHTML = shown.map((r) => bookingLine(r, state(r), [other(r), mixed && account(r.account).name])).join("");
+    bookings2.innerHTML = shown.map((r) => bookingLine(r, state(r), [other(r), mixed && account(r.account).name])).join("");
     box3.querySelector(".contractCount").innerHTML = bookingSummary(
       list.filter((r) => rows2.includes(r))
     );
@@ -10166,10 +10250,10 @@ function knownPartners(text) {
   for (const r of app.data.rows) {
     if (!r.amount || r.transfer || app.contractOf.has(r)) continue;
     if (r.name === unnamed || !account(r.account)) continue;
-    const names = [shopTitle(r), r.name].map((name) => name.toLowerCase());
-    if (!names.some((name) => name.includes(term))) continue;
+    const names2 = [shopTitle(r), r.name].map((name) => name.toLowerCase());
+    if (!names2.some((name) => name.includes(term))) continue;
     const key2 = cycleKey({ ...r, name: payeeName(r, app.data) });
-    if (!found.has(key2)) found.set(key2, { r, first: names.some((name) => name.startsWith(term)) });
+    if (!found.has(key2)) found.set(key2, { r, first: names2.some((name) => name.startsWith(term)) });
   }
   return [...found.values()].sort((a, b) => b.first - a.first).slice(0, 3).map(({ r }) => r);
 }
@@ -10260,7 +10344,7 @@ function typedContract(f) {
 var partnerLabel = (income) => income ? "Absender" : "Empfänger";
 var anyDay = 'min="1900-01-01" max="9998-12-31"';
 var directions = { out: "Ausgabe", in: "Einnahme" };
-function manualContract(f, title) {
+function manualContract(f, title2) {
   if (!f.partner.trim())
     throw Error("Bitte den " + partnerLabel(f.direction === "in") + " angeben.");
   const amount = f.planned.trim() && Math.abs(cents(f.planned));
@@ -10274,7 +10358,7 @@ function manualContract(f, title) {
     end: f.end,
     interval: +f.interval,
     cat: f.planCat,
-    title
+    title: title2
   };
 }
 var box = (...lines2) => '<div class="txBox txPlain">' + lines2.join("") + "</div>";
@@ -10290,7 +10374,7 @@ var amountLine = (value, placeholder) => choice(
   )
 );
 var nameless = "Neuer Vertrag";
-function contractHeader(c, title, automatic) {
+function contractHeader(c, title2, automatic) {
   const name = shopTitle(c) || nameless;
   return nameHeader({
     badge: bookingBadge(c, name),
@@ -10298,7 +10382,7 @@ function contractHeader(c, title, automatic) {
     note: dueText(c),
     end: '<b class="' + (c.amount > 0 ? "green" : "") + '">' + signedAmount(c) + "</b>",
     label: "Name des Vertrags",
-    value: title,
+    value: title2,
     automatic
   });
 }
@@ -10411,12 +10495,12 @@ function planForm(c, draft = {}) {
   );
   const form = dialog.querySelector("form");
   const find = (act) => form.querySelector("[data-act=" + act + "]");
-  const { title, planned, dom, end, direction } = form.elements;
+  const { title: title2, planned, dom, end, direction } = form.elements;
   const choices = () => Object.fromEntries(new FormData(form));
   const changes = () => Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved2[name]));
   const income = () => direction ? direction.value === "in" : c.amount > 0;
   const current = () => fresh ? typedContract(choices()) : c;
-  const bookings = bookingEditor(form.querySelector(".contractBookings"), c, draft, {
+  const bookings2 = bookingEditor(form.querySelector(".contractBookings"), c, draft, {
     income,
     current,
     changed: update,
@@ -10427,17 +10511,17 @@ function planForm(c, draft = {}) {
     plans: { ...app.data.plans },
     cycles: { ...app.data.cycles },
     rows: app.data.rows.map(
-      (r) => bookings.touches(r) || r.contractId && r.contractId === c.id ? { ...r } : r
+      (r) => bookings2.touches(r) || r.contractId && r.contractId === c.id ? { ...r } : r
     )
   });
   function write(s, f) {
     let { id } = c;
     const own = f.title.trim();
     const titleBy = (r) => own === nameBy(r) ? "" : own;
-    bookings.release(s);
+    bookings2.release(s);
     if (source) id = setContract(s, id, manualContract(f, titleBy(fresh ? current() : source)));
     else {
-      const newest = bookings.newest();
+      const newest = bookings2.newest();
       const amount = f.planned.trim() && Math.abs(cents(f.planned));
       if (amount === 0)
         throw Error("Bitte einen Betrag größer als null angeben oder das Feld leeren.");
@@ -10454,7 +10538,7 @@ function planForm(c, draft = {}) {
       };
       s.cycles[id] = +f.interval;
     }
-    bookings.assign(s, id);
+    bookings2.assign(s, id);
     return id;
   }
   function showTyped(reason) {
@@ -10466,23 +10550,23 @@ function planForm(c, draft = {}) {
     ].filter(Boolean);
     const note = missing.length ? allOf.format(missing) + (missing.length > 1 ? " fehlen noch" : " fehlt noch") : reason;
     const amount = now.plan.amount ? signedAmount(now) : "";
-    changeHeader(form, now, title.value.trim() || nameBy(now), note, amount);
+    changeHeader(form, now, title2.value.trim() || nameBy(now), note, amount);
     setAutomatic("planCat", now.name && category(now, app.data));
   }
   function showOutcome() {
     clearTimeout(typing);
-    if (fresh) title.placeholder = nameBy(current());
+    if (fresh) title2.placeholder = nameBy(current());
     const s = copy();
     let id;
     try {
       id = write(s, choices());
     } catch (error) {
       if (fresh) showTyped(error.message);
-      return bookings.show();
+      return bookings2.show();
     }
     const next = withGroupCache(() => paymentContracts(s, app.today)).find((x) => x.id === id);
-    if (!next) return bookings.show();
-    bookings.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]));
+    if (!next) return bookings2.show();
+    bookings2.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]));
     const { title: own, source: partner } = s.plans[id];
     changeHeader(form, next, own || shopTitle(next), dueText(next), signedAmount(next));
     setAutomatic("planCat", category(next.rows[0] || partner, s));
@@ -10537,7 +10621,7 @@ function planForm(c, draft = {}) {
   const showName = offerRenaming(form);
   if (fresh)
     offerPartners(form, (r) => {
-      bookings.startFrom(r);
+      bookings2.startFrom(r);
       update();
     });
   else if (c.manual) find("removePlan").onclick = () => removeContract(c, form);
@@ -10556,7 +10640,7 @@ function planForm(c, draft = {}) {
           const known = [...app.active, ...app.suggestions, ...app.missing];
           const now = fresh ? c : known.find((x) => x.id === c.id);
           if (!now) return dialog.close();
-          planForm(now, { values: changes(), ...bookings.draft() });
+          planForm(now, { values: changes(), ...bookings2.draft() });
         }
         dialog.scrollTop = top;
       }
@@ -10565,17 +10649,18 @@ function planForm(c, draft = {}) {
   showEnd(!!value.end);
   if (value.title !== saved2.title) showName();
   form.querySelector(":scope > .primary").hidden = !fresh;
-  const { removed, added } = bookings.draft();
+  const { removed, added } = bookings2.draft();
   if (fresh || Object.keys(changes()).length || removed.length || added.length) update();
 }
 
 // web/ui/setting-lines.mjs
-var words2 = ({ symbol, title, hint }) => (symbol ? icon(symbol) : "") + "<span>" + title + (hint ? "<small>" + hint + "</small>" : "") + "</span>";
-var group = (title, ...lines2) => '<div class="prefGroup"><h3>' + title + "</h3><div>" + lines2.join("") + "</div></div>";
+var words2 = ({ symbol, badge: badge2, title: title2, hint }) => (badge2 || (symbol ? icon(symbol) : "")) + "<span>" + title2 + (hint ? "<small>" + hint + "</small>" : "") + "</span>";
+var group = (title2, ...lines2) => '<div class="prefGroup"><h3>' + title2 + "</h3><div>" + lines2.join("") + "</div></div>";
 var pageLine = (act, text, value = "", look = "prefValue") => btn(act, words2(text) + '<b class="' + look + '">' + value + "</b>" + icon("next"), "prefRow");
 var choiceLine = (id, text, items, value) => '<label class="prefRow">' + words2(text) + pick(id, items, value) + "</label>";
 var switchLine = (id, text, on) => '<label class="prefRow txToggle">' + words2(text) + '<input type="checkbox" id="' + id + '"' + (on ? " checked" : "") + "></label>";
 var factLine = (text, value = "") => '<div class="prefRow">' + words2(text) + value + "</div>";
+var part = (title2, text, button = "") => '<div class="prefPart"><h3>' + title2 + "</h3><p>" + text + "</p>" + button + "</div>";
 
 // web/ui/contract-review.mjs
 var accountOf = (c) => esc(account(c.account).name);
@@ -10590,7 +10675,7 @@ var confirmListed = (index2) => answer("confirmListed-" + index2, () => {
   return save("Vertrag bestätigt");
 });
 var rejectListed = (index2) => answer("rejectListed-" + index2, () => rejectContract(contractAt(index2)));
-var section = (title, text, entries) => entries.length ? "<section><h2>" + title + "</h2><p>" + text + "</p>" + entries.join("") + "</section>" : "";
+var section = (title2, text, entries) => entries.length ? "<section><h2>" + title2 + "</h2><p>" + text + "</p>" + entries.join("") + "</section>" : "";
 var question = (act, c, name, details) => btn(
   act,
   bookingBadge(c, name) + "<span>" + esc(name) + details.map((text) => "<small>" + text + "</small>").join("") + "</span><b>" + fmt(c.amount) + "</b>" + icon("right"),
@@ -10637,7 +10722,7 @@ function reviewPage() {
 var rejectMissing = (index2) => rejectContract(app.missing[index2]);
 function missedDialog(index2) {
   const c = app.missing[index2];
-  const reason = (act, symbol, title, hint) => pageLine(act, { symbol, title, hint });
+  const reason = (act, symbol, title2, hint) => pageLine(act, { symbol, title: title2, hint });
   const form = modal(
     "Abbuchung ausgeblieben?",
     itemHeader(c, "Erwartet am " + date(c.date, { day: "numeric", month: "long" })) + group(
@@ -10672,7 +10757,7 @@ function missedDialog(index2) {
   };
   find("checkPlan").onclick = () => planForm(c);
 }
-function endDialog(c, back) {
+function endDialog(c, back2) {
   const last = c.rows[0]?.date;
   const form = modal(
     "Vertrag beendet",
@@ -10687,7 +10772,7 @@ function endDialog(c, back) {
       return save("Vertragsende gespeichert");
     }
   );
-  form.querySelector("[data-act=back]").onclick = back;
+  form.querySelector("[data-act=back]").onclick = back2;
 }
 function pairLabels(pair) {
   const named = shopTitle(pair[0]) !== shopTitle(pair[1]);
@@ -10703,11 +10788,11 @@ function compareDialog(index2) {
     "Ein Vertrag oder zwei?",
     itemHeader(pair[0], "Zweimal der gleiche Betrag", pairName(pair)) + '<div class="seriesCompare">' + pair.map(card2).join("") + '</div><div class="pairActions">' + btn("keepSeparate", "Zwei Verträge") + btn("joinPair", icon("check") + "Ein Vertrag") + '</div><p class="accountNote">Bei „Ein Vertrag“ plant Piepen nur noch eine der beiden Abbuchungen ein.</p>'
   );
-  const back = () => compareDialog(index2);
-  form.querySelector("[data-act=keepSeparate]").onclick = () => separateDialog(pair, back);
-  form.querySelector("[data-act=joinPair]").onclick = () => joinDialog(pair, back);
+  const back2 = () => compareDialog(index2);
+  form.querySelector("[data-act=keepSeparate]").onclick = () => separateDialog(pair, back2);
+  form.querySelector("[data-act=joinPair]").onclick = () => joinDialog(pair, back2);
 }
-function joinDialog(pair, back) {
+function joinDialog(pair, back2) {
   const labels = pairLabels(pair);
   const form = modal(
     "Ein Vertrag",
@@ -10719,7 +10804,7 @@ function joinDialog(pair, back) {
       })
     )
   );
-  form.querySelector("[data-act=back]").onclick = back;
+  form.querySelector("[data-act=back]").onclick = back2;
   pair.forEach((c, i) => {
     form.querySelector("[data-act=keep-" + i + "]").onclick = () => {
       decidePair(app.data, c, pair[1 - i], true);
@@ -10727,7 +10812,7 @@ function joinDialog(pair, back) {
     };
   });
 }
-function separateDialog(pair, back) {
+function separateDialog(pair, back2) {
   const details = (c, i) => {
     const plan = app.data.plans[c.id] || {};
     const automatic = category(c.rows[0] || plan.source, app.data);
@@ -10748,7 +10833,7 @@ function separateDialog(pair, back) {
       return save("Als zwei Verträge gespeichert");
     }
   );
-  form.querySelector("[data-act=back]").onclick = back;
+  form.querySelector("[data-act=back]").onclick = back2;
 }
 
 // web/ui/contracts.mjs
@@ -10788,9 +10873,9 @@ function calendarPage() {
     ) + "</section>"
   ).join("") || "<section><p>In den nächsten 90 Tagen ist keine Zahlung geplant.</p></section>";
 }
-var summaryRow = (target, symbol, title, hint, value = "") => btn(
+var summaryRow = (target, symbol, title2, hint, value = "") => btn(
   "goto-" + target,
-  '<span class="badge">' + icon(symbol) + "</span><span>" + title + "<small>" + hint + "</small></span>" + value + icon("right"),
+  '<span class="badge">' + icon(symbol) + "</span><span>" + title2 + "<small>" + hint + "</small></span>" + value + icon("right"),
   "row"
 );
 function reviewRow(pending, duplicates, parallelCount) {
@@ -10828,14 +10913,14 @@ function contractList(items) {
       (c) => (c.amount < 0 && c.cat === special.savings ? 0 : Math.sign(c.amount)) === sign
     );
     if (!list.length) return "";
-    const group2 = (title, part) => '<div class="flex groupTitle"><b>' + title + " (" + part.length + ")</b>" + (app.contractOrder === "interval" ? "<b>" + fmt(Math.abs(sum(part))) + "</b>" : "") + "</div>" + lines(part);
+    const group2 = (title2, part2) => '<div class="flex groupTitle"><b>' + title2 + " (" + part2.length + ")</b>" + (app.contractOrder === "interval" ? "<b>" + fmt(Math.abs(sum(part2))) + "</b>" : "") + "</div>" + lines(part2);
     if (app.contractOrder !== "date")
       list.sort(
         (a, b) => app.contractOrder === "name" ? shopTitle(a).localeCompare(shopTitle(b), "de") : Math.abs(b.amount) - Math.abs(a.amount)
       );
     return '<h2 class="subhead">' + (sign === 1 ? "Einnahmen" : sign === 0 ? "Sparen & Anlegen" : "Ausgaben") + "</h2>" + (app.contractOrder === "interval" ? Object.entries(periods).map(([n, t]) => {
-      const part = list.filter((c) => c.interval === +n);
-      return part.length ? group2(t, part) : "";
+      const part2 = list.filter((c) => c.interval === +n);
+      return part2.length ? group2(t, part2) : "";
     }).join("") : group2("Verträge", list));
   }).join("");
 }
@@ -10881,7 +10966,7 @@ function overview() {
   const fresh = newCounts();
   const accounts = openAccounts(app.data);
   const kinds2 = new Set(accounts.map(kindKey));
-  const groups = Object.entries(byKind).map(([id, title]) => {
+  const groups = Object.entries(byKind).map(([id, title2]) => {
     const list = accounts.filter((a) => kindKey(a) === id);
     if (!list.length) return "";
     const line3 = (key2, name, balance, symbol, item) => btn(
@@ -10892,7 +10977,7 @@ function overview() {
       ) + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
       "row"
     );
-    return '<details class="accounts"' + foldState(id) + "><summary>" + title + countCircle(id, fresh) + icon("down") + "</summary><section>" + (list.length > 1 ? line3(
+    return '<details class="accounts"' + foldState(id) + "><summary>" + title2 + countCircle(id, fresh) + icon("down") + "</summary><section>" + (list.length > 1 ? line3(
       id,
       id === "@saving" ? "Alle Sparkonten" : "Alle täglichen Konten",
       list.reduce((v, a) => v + a.balance, 0),
@@ -10915,9 +11000,9 @@ var missingSalary = "Kein Gehaltseingang erkannt. Wähle in den Einstellungen de
 var missingSalarySection = () => "<section><h2>Verfügbar bis zum Gehalt</h2><p>" + missingSalary + "</p>" + btn("settings", "Zeitraum ändern", "link") + "</section>";
 function summary() {
   const v = available(app.data, app.today);
-  const title = "Verfügbar bis " + (app.data.availableUntil === "month" ? "Monatsende" : "zum Gehalt");
+  const title2 = "Verfügbar bis " + (app.data.availableUntil === "month" ? "Monatsende" : "zum Gehalt");
   const remaining = !v ? "Zeitraum wählen" : !v.days ? "Gehalt ausstehend" : v.days + " " + (v.days === 1 ? "Tag" : "Tage");
-  const content = '<span class="flex"><b>' + title + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v, app.contractOf)) + '%"></i></span>' : "<small>" + missingSalary + "</small>");
+  const content = '<span class="flex"><b>' + title2 + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v, app.contractOf)) + '%"></i></span>' : "<small>" + missingSalary + "</small>");
   return btn("goto-statistics", content, "summaryCard");
 }
 
@@ -10931,8 +11016,8 @@ var lists = [];
 function resetLists() {
   lists = [];
 }
-function listButton(title, note, find, content, style) {
-  lists.push({ title, note, find, back: app.page });
+function listButton(title2, note, find, content, style) {
+  lists.push({ title: title2, note, find, back: app.page });
   return btn("entries-" + (lists.length - 1), content, style);
 }
 function openList(index2) {
@@ -10985,7 +11070,7 @@ function categoryDialog(index2) {
   const { start } = base().at(offset2);
   const trend = categoryTrend(base(), g.name, offset2);
   const find = (name) => () => categoryTrend(base(), name, offset2, 1)[0].entries.map((e) => e.r);
-  const part = (c) => listButton(
+  const part2 = (c) => listButton(
     c.name,
     periodTitle(start),
     find(c.name),
@@ -11002,7 +11087,7 @@ function categoryDialog(index2) {
         detail: periodTitle(p.start) + ": " + fmt(p.total) + (p.due ? " · davon " + fmt(p.due) + " noch erwartet" : " · " + plural(p.entries.length, "Buchung", "Buchungen"))
       })),
       euros
-    ) + (g.children.length ? "<div>" + g.children.map(part).join("") + "</div>" : "") + (g.entries.length ? listButton(
+    ) + (g.children.length ? "<div>" + g.children.map(part2).join("") + "</div>" : "") + (g.entries.length ? listButton(
       g.name,
       periodTitle(start),
       find(g.name),
@@ -11176,12 +11261,12 @@ function yearPage() {
     return difference({ delta: value - previous, usual: previous });
   };
   const fact2 = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
-  const find = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
-  const line3 = (part) => (g) => listButton(
-    part === "categories" ? g.name : shopTitle(g.entries[0].r),
+  const find = (part2, name) => () => yearReview(base(), year2)[part2].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
+  const line3 = (part2) => (g) => listButton(
+    part2 === "categories" ? g.name : shopTitle(g.entries[0].r),
     String(year2),
-    find(part, g.name),
-    (part === "categories" ? dot2(g.name) : "") + "<span>" + esc(part === "categories" ? labelText(g.name) : shopTitle(g.entries[0].r)) + "<small>" + plural(g.entries.length, "Buchung", "Buchungen") + "</small></span><b>" + fmt(g.total) + (part === "categories" ? change(g.total, g.previous) : "") + "</b>",
+    find(part2, g.name),
+    (part2 === "categories" ? dot2(g.name) : "") + "<span>" + esc(part2 === "categories" ? labelText(g.name) : shopTitle(g.entries[0].r)) + "<small>" + plural(g.entries.length, "Buchung", "Buchungen") + "</small></span><b>" + fmt(g.total) + (part2 === "categories" ? change(g.total, g.previous) : "") + "</b>",
     "row compareRow"
   );
   const nothing = "<p>Keine Ausgaben in diesem Jahr.</p>";
@@ -11295,13 +11380,13 @@ function statementPage() {
   const { now } = p;
   const whole = Math.max(1, p.income, p.spent, p.saved);
   const bar = (label, amount, style) => '<div class="bar ' + style + '"><i style="width:' + (app.hidden ? 100 : 100 * amount / whole) + '%"></i>' + label + "<b>" + fmt(amount) + "</b></div>";
-  const part = (label, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
+  const part2 = (label, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
   const detail = p.groups.map(({ name, booked, pending, expected }, i) => {
     const ignored = i === 4;
     const all = [...booked, ...pending, ...expected];
-    const title = "<span>" + name + "</span><b>" + (ignored ? all.length : fmt(sum(all))) + "</b>";
-    if (!all.length) return '<div class="periodEmpty">' + title + "</div>";
-    return '<details class="periodBreakdown"><summary>' + title + icon("down") + "</summary>" + part(ignored ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + part("Vorgemerkt", pending, true) + part(ignored ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
+    const title2 = "<span>" + name + "</span><b>" + (ignored ? all.length : fmt(sum(all))) + "</b>";
+    if (!all.length) return '<div class="periodEmpty">' + title2 + "</div>";
+    return '<details class="periodBreakdown"><summary>' + title2 + icon("down") + "</summary>" + part2(ignored ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + part2("Vorgemerkt", pending, true) + part2(ignored ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
   }).join("");
   const newest = Math.min(offset2, -1);
   const past = Array.from({ length: 6 }, (_, i) => newest - 5 + i);
@@ -11335,9 +11420,9 @@ async function copyText(button) {
 }
 var guide = () => '<p>Über diesen Dienst ruft Piepen deine Konten ab.</p><div class="setupPart"><h3>1. Anwendung anlegen</h3>' + controlPanel + "<p>Wähle dort „Production“ und übernimm:</p>" + copyEntry("Application name und description", "Piepen") + returnAddress() + copyEntry("Privacy URL und Terms URL", location.origin) + entry2("Email for data protection matters", "deine E-Mail-Adresse") + '</div><div class="setupPart"><h3>2. Schlüsseldatei auswählen</h3><div class="keyFile"><input type="file" aria-label="Schlüsseldatei">' + icon("key") + '<span><b>Datei auswählen<span> oder hierher ziehen</span></b><small>Nach „Register“ lädt dein Browser sie automatisch herunter. Sie endet auf .pem.</small></span></div><label hidden>Application ID<input name="id" autocomplete="off" spellcheck="false" required><small>Sie steht im Control Panel hinter dem Namen der Anwendung.</small></label></div>' + (app.links.length ? "<p>Wechselst du zu einer anderen Anwendung, musst du deine Banken danach neu verbinden.</p>" : "");
 var marks = { fine: "check", open: "alert", saved: "key" };
-var finding = (state, title, text = "", end = "") => '<li class="' + state + '">' + icon(marks[state]) + "<div><b>" + title + "</b>" + text + "</div>" + end + "</li>";
+var finding = (state, title2, text = "", end = "") => '<li class="' + state + '">' + icon(marks[state]) + "<div><b>" + title2 + "</b>" + text + "</div>" + end + "</li>";
 var small = (text) => "<small>" + text + "</small>";
-var keyFinding = (state, title, text) => finding(state, title, text, btn("otherKey", "Ändern", "link"));
+var keyFinding = (state, title2, text) => finding(state, title2, text, btn("otherKey", "Ändern", "link"));
 var box2 = (...list) => '<div class="setupPart"><ul>' + list.join("") + "</ul></div>";
 function findings({ name, production, redirect, active }) {
   const called = "„" + esc(name || "Piepen") + "“";
@@ -11375,7 +11460,7 @@ function findings({ name, production, redirect, active }) {
   );
 }
 async function setUpAccess(show, done) {
-  const title = app.bankReady ? "Zugang zu Enable Banking" : "Enable Banking einrichten";
+  const title2 = app.bankReady ? "Zugang zu Enable Banking" : "Enable Banking einrichten";
   let access = {};
   let form = dialog.open ? $("dialog form") : null;
   const left2 = () => form && (!form.isConnected || form.closest("dialog:not([open])"));
@@ -11387,7 +11472,7 @@ async function setUpAccess(show, done) {
     else showGuide();
   }
   function showState(body, submit, label) {
-    form = show(title, body, submit, label);
+    form = show(title2, body, submit, label);
     form.querySelector("[data-act=otherKey]").onclick = showGuide;
   }
   function showFindings(application, ready) {
@@ -11401,7 +11486,7 @@ async function setUpAccess(show, done) {
       access = { id: id2.trim(), key: key2 };
       return check();
     };
-    form = show(title, guide(), submit, "Zugang prüfen");
+    form = show(title2, guide(), submit, "Zugang prüfen");
     const [input, id] = form.querySelectorAll(".setupPart input");
     const [name, hint] = form.querySelectorAll(".keyFile b, .keyFile small");
     const button = form.querySelector(".primary");
@@ -11431,9 +11516,9 @@ async function setUpAccess(show, done) {
   }
 }
 function bankAccess() {
-  const back = dialog.open ? backLink("bankSettings", "Bankabruf") : "";
+  const back2 = dialog.open ? backLink("bankSettings", "Bankabruf") : "";
   return setUpAccess(
-    (title, body, submit, label) => modal(title, back + body, submit, label),
+    (title2, body, submit, label) => modal(title2, back2 + body, submit, label),
     async () => {
       await loadBank();
       if (app.links.length) bankSettings();
@@ -11466,10 +11551,10 @@ function excludedAccounts() {
 }
 function keepName(id, name) {
   const bankName = linkedAccounts().find(({ a }) => a.id === id)?.a.name;
-  const names = app.data.accountNames ??= {};
+  const names2 = app.data.accountNames ??= {};
   const own = name.trim();
-  if (own && own !== bankName) names[id] = own;
-  else delete names[id];
+  if (own && own !== bankName) names2[id] = own;
+  else delete names2[id];
 }
 function consentText({ until, expired, consent }) {
   const day2 = date(until.slice(0, 10), { dateStyle: "medium" });
@@ -11552,8 +11637,8 @@ async function synchronize(failedOnly = false) {
   try {
     const status = await api("sync", { failedOnly });
     if (!status.progress) return notice("Ein Bankabruf läuft bereits.");
-    const result = await follow(status);
-    if (result) report(result, failedOnly);
+    const result2 = await follow(status);
+    if (result2) report(result2, failedOnly);
   } catch (e) {
     notice(e.message);
   } finally {
@@ -11642,16 +11727,16 @@ function automaticFetches() {
   );
 }
 function olderBookings(accounts) {
-  const title = "Ältere Buchungen nachladen";
+  const title2 = "Ältere Buchungen nachladen";
   if (!accounts.length)
     return group(
-      title,
+      title2,
       pageLine("goto-accounts", { title: "Zu den Konten", hint: "Verbinde dort zuerst eine Bank" })
     );
-  const names = accounts.map((a) => [a.id, app.demo ? a.name : accountName(a)]);
+  const names2 = accounts.map((a) => [a.id, app.demo ? a.name : accountName(a)]);
   return group(
-    title,
-    choiceLine("historyAccount", { title: "Konto" }, Object.fromEntries(names), accounts[0].id),
+    title2,
+    choiceLine("historyAccount", { title: "Konto" }, Object.fromEntries(names2), accounts[0].id),
     choiceLine(
       "backfillRange",
       { title: "Zeitraum" },
@@ -11674,11 +11759,11 @@ function accessGroup() {
 }
 function bankSettings() {
   const linked = app.links.flatMap((link) => link.accounts || []).filter(isFetched);
-  const back = Object.entries(historyRanges).map(([id, name]) => [id, name + " zurück"]);
+  const back2 = Object.entries(historyRanges).map(([id, name]) => [id, name + " zurück"]);
   const firstFetch = choiceLine(
     "historyRange",
     { title: "Erster Abruf", hint: "Soweit die Bank es erlaubt" },
-    Object.fromEntries(back),
+    Object.fromEntries(back2),
     app.historyRange
   );
   const form = modal(
@@ -11697,9 +11782,9 @@ function bankSettings() {
   ]) {
     const control = form.elements[id];
     if (!control) continue;
-    const part = control.type === "checkbox" ? "checked" : "value";
+    const part2 = control.type === "checkbox" ? "checked" : "value";
     control.onchange = () => {
-      const chosen = control[part];
+      const chosen = control[part2];
       error.textContent = "";
       inTurn(async () => {
         try {
@@ -11709,7 +11794,7 @@ function bankSettings() {
           if (id === "syncInterval") await loadBank().catch(() => {
           });
         } catch (e) {
-          control[part] = app[id];
+          control[part2] = app[id];
           tell(error, "Nicht gespeichert. " + e.message);
         }
       });
@@ -11759,22 +11844,22 @@ function bankSettings() {
   };
   form.querySelector("[data-act=backfill]").onclick = () => run(async () => {
     tell(hint, "Ältere Buchungen werden abgerufen …");
-    const result = await loadBank("backfill", {
+    const result2 = await loadBank("backfill", {
       id: accountSelect.value,
       range: backfillRange.value
     });
-    if (!result || !app.token) return;
+    if (!result2 || !app.token) return;
     showEarliest();
     tell(
       hint,
-      result.added === 0 ? "Keine neuen Buchungen geliefert." : result.added === 1 ? "Eine neue Buchung übernommen." : result.added + " neue Buchungen übernommen."
+      result2.added === 0 ? "Keine neuen Buchungen geliefert." : result2.added === 1 ? "Eine neue Buchung übernommen." : result2.added + " neue Buchungen übernommen."
     );
   });
 }
 var countries = () => {
-  const names = new Intl.DisplayNames("de", { type: "region" });
+  const names2 = new Intl.DisplayNames("de", { type: "region" });
   return Object.fromEntries(
-    "AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK".split(" ").map((code) => [code, names.of(code)]).sort(([, a], [, b]) => a.localeCompare(b, "de"))
+    "AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK".split(" ").map((code) => [code, names2.of(code)]).sort(([, a], [, b]) => a.localeCompare(b, "de"))
   );
 };
 function connect() {
@@ -11783,11 +11868,11 @@ function connect() {
     "Bank verbinden",
     "<label>Land" + pick("country", countries(), "DE") + "</label>",
     async ({ country }) => {
-      const names = await api("banks", { country });
-      if (!names.length) throw Error("Keine Banken gefunden.");
+      const names2 = await api("banks", { country });
+      if (!names2.length) throw Error("Keine Banken gefunden.");
       modal(
         "Bank auswählen",
-        "<label>Bank" + pick("institution", Object.fromEntries(names.map((n) => [n, n]))) + "</label><p>Du wirst zu Enable Banking weitergeleitet. Wähle dort die Konten aus und bestätige den Lesezugriff. Zugangsdaten nur bei deiner Bank eingeben.</p>",
+        "<label>Bank" + pick("institution", Object.fromEntries(names2.map((n) => [n, n]))) + "</label><p>Du wirst zu Enable Banking weitergeleitet. Wähle dort die Konten aus und bestätige den Lesezugriff. Zugangsdaten nur bei deiner Bank eingeben.</p>",
         async (g) => {
           const { url } = await api("connect", { country, name: g.institution });
           location.assign(url);
@@ -11817,8 +11902,8 @@ function forecastPage() {
   resetLists();
   const data = projected(app.data, app.scope);
   if (data === app.data) app.scope = "";
-  const result = forecast(data, app.today, app.horizon, app.mode, paymentStart(app.data, app.today));
-  const { points, days, spread: spread2 } = result;
+  const result2 = forecast(data, app.today, app.horizon, app.mode, paymentStart(app.data, app.today));
+  const { points, days, spread: spread2 } = result2;
   const { low, first } = coverage(data.balance, points);
   const label = first ? first.date ? "Unter null ab " + date(first.date) : "Heute unter null" : "Bleibt im Plus";
   const salary = points.find((p) => p.events.some((e) => e.salary));
@@ -11939,7 +12024,7 @@ var pages = {
   year: "Jahresrückblick"
 };
 var formerPages = Object.fromEntries([
-  ...Object.entries(pages).map(([id, title]) => [title.toLowerCase(), id]),
+  ...Object.entries(pages).map(([id, title2]) => [title2.toLowerCase(), id]),
   ["uebersicht", "overview"],
   ["vertraege", "contracts"],
   ["pruefen", "review"],
@@ -12087,9 +12172,9 @@ function lockApp() {
   $("aside").innerHTML = "";
 }
 var logo = () => '<img src="' + $("header img").src + '" alt="">';
-function screen(title, text, body) {
+function screen(title2, text, body) {
   lockApp();
-  $("main").innerHTML = '<section class="signin">' + logo() + "<h1>" + title + "</h1><p>" + text + "</p>" + body + "</section>";
+  $("main").innerHTML = '<section class="signin">' + logo() + "<h1>" + title2 + "</h1><p>" + text + "</p>" + body + "</section>";
 }
 var onForm = (submit) => onSubmit($(".signinForm"), submit);
 var formOf = (fields, label, others = "") => '<form class="signinForm">' + fields + '<div role="alert"></div><button class="primary">' + label + "</button>" + others + "</form>";
@@ -12141,13 +12226,13 @@ async function requireTwoFactor() {
   });
 }
 var allSteps = ["Passwort", "Zwei-Faktor-App", "Enable Banking"];
-function showStep(steps, current, title, body, submit, label, others) {
+function showStep(steps, current, title2, body, submit, label, others) {
   lockApp();
   window.scrollTo(0, 0);
   const marks2 = steps.map(
     (name, i) => "<li" + (i < current ? ' class="done"' : i === current ? ' aria-current="step"' : "") + ">" + (i < current ? icon("check") : "") + name + "</li>"
   );
-  $("main").innerHTML = '<section class="setup"><h1>' + logo() + "Piepen einrichten</h1><ol>" + marks2.join("") + "</ol><h2>" + title + "</h2>" + formOf(body, label, others) + "</section>";
+  $("main").innerHTML = '<section class="setup"><h1>' + logo() + "Piepen einrichten</h1><ol>" + marks2.join("") + "</ol><h2>" + title2 + "</h2>" + formOf(body, label, others) + "</section>";
   return onForm(submit);
 }
 function showSetup(token, withBank) {
@@ -12183,10 +12268,10 @@ function showSetup(token, withBank) {
   showStep(steps, 0, "Passwort festlegen", choosePassword, connectApp, "Weiter");
 }
 var bankStep = () => setUpAccess(
-  (title, body, submit, label) => showStep(
+  (title2, body, submit, label) => showStep(
     allSteps,
     2,
-    title,
+    title2,
     body,
     submit,
     label,
@@ -12216,9 +12301,9 @@ async function saveMerged() {
   let state = prepare(app.data);
   for (let attempt = 1; ; attempt++)
     try {
-      const result = await api("save", { version: app.version, state });
+      const result2 = await api("save", { version: app.version, state });
       app.base = JSON.stringify(state);
-      return result;
+      return result2;
     } catch (e) {
       if (e.status !== 409 || !app.base || attempt === 6) throw e;
       const fresh = await api("state");
@@ -12246,12 +12331,12 @@ async function save(msg, next) {
     app.saving = true;
     document.body.inert = true;
     try {
-      const result = await saveMerged();
-      app.version = result.version;
-      app.data.mlStats = result.mlStats;
-      if (result.clearModel) for (const r of app.data.rows) delete r.ml;
+      const result2 = await saveMerged();
+      app.version = result2.version;
+      app.data.mlStats = result2.mlStats;
+      if (result2.clearModel) for (const r of app.data.rows) delete r.ml;
       proceed();
-      notice(msg + " · Synchronisiert");
+      if (msg) notice(msg + " · Synchronisiert");
     } catch (e) {
       const message = e.status === 409 ? e.message : "Speichern nicht bestätigt. Bitte Daten erneut prüfen.";
       if (!app.locked) {
@@ -12291,18 +12376,24 @@ async function save(msg, next) {
     }
   }
   proceed();
-  notice(msg + (app.demo ? " · Demo" : ""));
+  if (msg) notice(msg + (app.demo ? " · Demo" : ""));
 }
 var before = Promise.resolve();
 var inTurn = (work) => before = before.then(work, work);
 function unreachable() {
   throw Error("Server nicht erreichbar.");
 }
+var pack = (text) => new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
 async function api(path, body = {}) {
+  const text = JSON.stringify(body);
+  const packed = text.length > 1e5 && "CompressionStream" in window;
   const res = await fetch("/api/" + path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
+    headers: {
+      "Content-Type": "application/json",
+      ...packed && { "Content-Encoding": "gzip" }
+    },
+    body: packed ? await pack(text) : text
   }).catch(unreachable);
   if (!res.headers.get("content-type")?.includes("application/json")) unreachable();
   const data = await res.json().catch(unreachable);
@@ -12320,29 +12411,29 @@ async function loadBank(path = "state", args = {}, quiet = false) {
   if (app.saving || !app.token) return response;
   app.bankBusy = true;
   try {
-    const prior = app.version, result = await api("state", { version: app.version });
+    const prior = app.version, result2 = await api("state", { version: app.version });
     if (!app.token || app.saving || prior !== app.version) return response;
     if (quiet ? editing() : dialog.open && $("dialog form") !== form) return response;
-    const marked = updateUnseen(result.unseen);
-    const changed = marked || app.bankReady !== result.bank || app.version !== result.version || JSON.stringify(app.links) !== JSON.stringify(result.links);
-    app.historyRange = result.historyRange || "1y";
-    app.syncInterval = result.syncInterval || "8h";
-    app.openingRefresh = result.openingRefresh !== false;
-    app.attended = !!result.attended;
-    app.links = result.links;
-    app.bankReady = result.bank;
-    app.accessInEnv = !!result.accessInEnv;
-    app.pushKey = result.publicKey;
+    const marked = updateUnseen(result2.unseen);
+    const changed = marked || app.bankReady !== result2.bank || app.version !== result2.version || JSON.stringify(app.links) !== JSON.stringify(result2.links);
+    app.historyRange = result2.historyRange || "1y";
+    app.syncInterval = result2.syncInterval || "8h";
+    app.openingRefresh = result2.openingRefresh !== false;
+    app.attended = !!result2.attended;
+    app.links = result2.links;
+    app.bankReady = result2.bank;
+    app.accessInEnv = !!result2.accessInEnv;
+    app.pushKey = result2.publicKey;
     if (changed) {
-      if (result.state) {
-        app.base = JSON.stringify(result.state);
-        app.data = prepare(result.state);
+      if (result2.state) {
+        app.base = JSON.stringify(result2.state);
+        app.data = prepare(result2.state);
         app.demo = false;
       }
-      app.version = result.version;
+      app.version = result2.version;
     }
     if (changed || !quiet) render();
-    if (result.progress && !following) follow(result).then(announce, () => {
+    if (result2.progress && !following) follow(result2).then(announce, () => {
     });
     return response;
   } finally {
@@ -12382,23 +12473,23 @@ async function loadLatest() {
   await loadBank("state", {}, true).catch(() => {
   });
 }
-async function report(result, failedOnly) {
+async function report(result2, failedOnly) {
   const away = () => document.hidden || editing();
   if (away()) {
     while (app.token && away()) await sleep(500);
     await loadLatest();
   }
-  if (app.token && !app.progress) notice(syncResult(result, failedOnly));
+  if (app.token && !app.progress) notice(syncResult(result2, failedOnly));
 }
-function announce(result) {
-  if (result?.added) report(result);
+function announce(result2) {
+  if (result2?.added) report(result2);
 }
 async function opened() {
   if (!app.token || !app.bankReady || !app.links.length || app.progress || document.hidden) return;
   try {
     const status = await api("opened");
-    const result = status.progress && await follow(status);
-    if (result) report(result);
+    const result2 = status.progress && await follow(status);
+    if (result2) report(result2);
   } catch {
   }
 }
@@ -12518,7 +12609,7 @@ function manageShops({ term = "", own = false, top = 0 } = {}) {
   refresh();
   box3.scrollTop = top;
 }
-function shopForm(item, back) {
+function shopForm(item, back2) {
   const tag = "shop:" + item?.id;
   const reset = item?.edited || app.data.tags[tag];
   const action = item?.brand ? "Standard wiederherstellen" : "Händler entfernen";
@@ -12533,10 +12624,10 @@ function shopForm(item, back) {
     (f) => {
       changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(","));
       if (item) delete app.data.tags[tag];
-      return save("Händler gespeichert", back);
+      return save("Händler gespeichert", back2);
     }
   );
-  $("[data-act=back]").onclick = back;
+  $("[data-act=back]").onclick = back2;
   if (reset)
     $("[data-act=resetShop]").onclick = () => {
       modal(
@@ -12544,11 +12635,11 @@ function shopForm(item, back) {
         backLink("back", "Händler bearbeiten") + "<p>Die eigene Händlerregel für " + esc(item.name) + " wird entfernt. Deine Buchungen bleiben erhalten.</p>",
         () => {
           removeShop(app.data, item.id);
-          return save("Händlerregel entfernt", back);
+          return save("Händlerregel entfernt", back2);
         },
         action
       );
-      $("[data-act=back]").onclick = () => shopForm(item, back);
+      $("[data-act=back]").onclick = () => shopForm(item, back2);
     };
 }
 var familyColors = {
@@ -12588,11 +12679,11 @@ function family(main, children) {
   return '<div class="catFamily">' + entry3(main, dot3(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("next")) + (children.length ? "<div>" + children.map((name) => entry3(name, (own(name) ? dot3(name) : "") + esc(labelText(name)))).join("") + "</div>" : "") + "</div>";
 }
 function manage({ term = "", top = 0 } = {}) {
-  const names = labelNames(app.data).sort((a, b) => a.localeCompare(b, "de"));
+  const names2 = labelNames(app.data).sort((a, b) => a.localeCompare(b, "de"));
   const parent = (name) => parentOf(app.data, name);
-  const alone = (name) => !names.includes(parent(name));
-  const mains = names.filter((name) => alone(name) || !alone(parent(name)));
-  const inside = (main) => names.filter((name) => parent(name) === main);
+  const alone = (name) => !names2.includes(parent(name));
+  const mains = names2.filter((name) => alone(name) || !alone(parent(name)));
+  const inside = (main) => names2.filter((name) => parent(name) === main);
   modal(
     "Kategorien",
     backToSettings() + '<div class="catTools"><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen"><button type="button" class="primary" data-cat="" aria-label="Neue Kategorie">' + icon("plus") + 'Neu</button></div><div class="catFamilies">' + mains.map((main) => family(main, inside(main))).join("") + '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>'
@@ -12620,7 +12711,7 @@ function manage({ term = "", top = 0 } = {}) {
     labelForm(name, () => manage(here));
   };
 }
-function labelForm(old, back) {
+function labelForm(old, back2) {
   const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
   const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
   const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
@@ -12639,10 +12730,10 @@ function labelForm(old, back) {
         symbol: f.symbol.trim()
       });
       app.filter = app.expenseSelection = "";
-      return save("Kategorie gespeichert", back);
+      return save("Kategorie gespeichert", back2);
     }
   );
-  $("[data-act=back]").onclick = back;
+  $("[data-act=back]").onclick = back2;
   if (old && !builtin)
     $('[data-act="delLabel"]').onclick = () => {
       modal(
@@ -12660,18 +12751,18 @@ function labelForm(old, back) {
           delete app.data.labels[old];
           if (app.data.budgets) delete app.data.budgets[old];
           app.filter = app.expenseSelection = "";
-          return save("Kategorie gelöscht", back);
+          return save("Kategorie gelöscht", back2);
         },
         "Löschen"
       );
-      $("[data-act=back]").onclick = () => labelForm(old, back);
+      $("[data-act=back]").onclick = () => labelForm(old, back2);
     };
 }
 
 // web/ui/figures.mjs
 var euros = (n) => app.hidden ? "•••• €" : (Math.round(n / 100) || 0).toLocaleString("de-DE") + " €";
 var percent = (n) => app.hidden ? "•• %" : (Math.round(100 * n) || 0).toLocaleString("de-DE") + " %";
-var plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+var plural = (n, one, many) => n.toLocaleString("de-DE") + " " + (n === 1 ? one : many);
 var periodTitle = (start, opts = { month: "long", year: "numeric" }) => date(day(start, 14), opts);
 var shortPeriod = (start) => periodTitle(start, { month: "short" }).slice(0, 3);
 var swatch = (color) => '<i class="catdot" style="background:' + color + '"></i>';
@@ -12683,15 +12774,15 @@ var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="
 var usualBar = (name, share, usual) => '<span class="usualBar"><i style="width:' + width(share) + "%;background:" + paint(name) + '"></i>' + (usual && !app.hidden ? '<b style="left:' + width(usual) + '%"></b>' : "") + "</span>";
 var splitBar = (parts) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
 var foldState = (id) => ' data-fold="' + esc(id) + '"' + (app.folds.has(id) ? " open" : "");
-var fold2 = (id, title, content, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
+var fold2 = (id, title2, content, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title2 + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
 function rememberFold({ target }) {
   if (!target.dataset?.fold) return;
   if (target.open) app.folds.add(target.dataset.fold);
   else app.folds.delete(target.dataset.fold);
 }
-function stepper(title, before2, after) {
+function stepper(title2, before2, after) {
   const button = ([act, label, disabled], sign) => '<button type="button" data-act="' + act + '" aria-label="' + label + '"' + (disabled ? " disabled" : "") + ">" + sign + "</button>";
-  return '<div class="flex calendarNav">' + button(before2, "‹") + "<b>" + title + "</b>" + button(after, "›") + "</div>";
+  return '<div class="flex calendarNav">' + button(before2, "‹") + "<b>" + title2 + "</b>" + button(after, "›") + "</div>";
 }
 function periodStepper({ at, history: history2 }) {
   const { start } = at(app.monthOffset);
@@ -12719,12 +12810,12 @@ function columns(items, format, selected = items.length - 1) {
     const v = low + i * step;
     return '<div style="bottom:' + place(v) + '%"><span>' + format(v) + "</span></div>";
   }).join("");
-  const column = ({ value, label, detail }, i) => {
+  const column2 = ({ value, label, detail }, i) => {
     const cut = Math.abs(value) > cap;
     const end = !cut ? value : value > 0 ? high : low;
     return '<button type="button" data-act="column" aria-pressed="' + (i === selected) + '" aria-label="' + esc(detail) + '"><i class="' + (value < 0 ? "below" : "") + (cut ? " cut" : "") + '" style="bottom:' + place(Math.min(0, end)) + "%;height:" + (place(Math.abs(end)) - place(0)) + '%"></i><small>' + label + "</small></button>";
   };
-  return '<div class="columns">' + grid + items.map(column).join("") + '</div><p class="columnDetail" aria-live="polite">' + esc(items[selected]?.detail || "") + "</p>" + (cap < Infinity ? '<p class="hint">Angeschnittene Balken reichen über die Skala hinaus.</p>' : "");
+  return '<div class="columns">' + grid + items.map(column2).join("") + '</div><p class="columnDetail" aria-live="polite">' + esc(items[selected]?.detail || "") + "</p>" + (cap < Infinity ? '<p class="hint">Angeschnittene Balken reichen über die Skala hinaus.</p>' : "");
 }
 function selectColumn(button) {
   for (const b of button.parentElement.querySelectorAll("button"))
@@ -12760,8 +12851,8 @@ function consentEnd({ until }, countDays) {
   if (days < 2) return "Freigabe endet " + clock(until);
   return "Freigabe endet " + (countDays ? "in " + days + " Tagen" : "am " + day2);
 }
-function enumerate(names) {
-  const parts = names.length > 3 ? [...names.slice(0, 2), names.length - 2 + " weitere"] : names;
+function enumerate(names2) {
+  const parts = names2.length > 3 ? [...names2.slice(0, 2), names2.length - 2 + " weitere"] : names2;
   return parts.length > 1 ? parts.slice(0, -1).join(", ") + " und " + parts.at(-1) : parts.join("");
 }
 var isExcluded = (a) => !!app.data.excludedBankIds?.includes(a.id);
@@ -12846,10 +12937,10 @@ function dataState() {
 function missingBanks(banks2) {
   const missing = banks2.filter((s) => !isCurrent(s) && !needsAttention(s));
   if (!missing.length) return "";
-  const names = [...new Set(missing.map((s) => s.link.name))];
+  const names2 = [...new Set(missing.map((s) => s.link.name))];
   const next = Math.min(...missing.map((s) => s.link.nextSync || Infinity));
   const retry = Number.isFinite(next) ? ", nächster Versuch " + (next > Date.now() ? around(next) : "in Kürze") : "";
-  return "<small>" + esc(enumerate(names)) + (names.length === 1 ? " fehlt" : " fehlen") + retry + "</small>";
+  return "<small>" + esc(enumerate(names2)) + (names2.length === 1 ? " fehlt" : " fehlen") + retry + "</small>";
 }
 var needsAttention = ({ kind, stamp, renew }) => renew || ["paused", "failed"].includes(kind) && !(Date.now() - stamp < oldAfter());
 function bankAlert() {
@@ -12859,9 +12950,9 @@ function bankAlert() {
   return '<div class="bankAlert">' + icon(issues.every((s) => s.kind === "ending") ? "clock" : "alert") + "<div><b>" + (single ? esc(single.link.name) : issues.length + " " + commonIssue(issues)) + "</b><span>" + (single ? issueText(single) : esc(enumerate(issues.map((s) => s.link.name)))) + "</span></div>" + (single?.renew ? btn("renew-" + single.link.id, "Erneuern") : btn("showBanks", "Ansehen")) + "</div>";
 }
 function missingBalance() {
-  const names = openAccounts(app.data).filter((a) => a.balanceAt === null).map((a) => a.name);
-  if (!names.length) return "";
-  return '<div class="bankAlert">' + icon("alert") + "<div><b>Kontostand fehlt</b><span>" + esc(enumerate(names)) + " · Summen und Prognosen sind unvollständig.</span></div></div>";
+  const names2 = openAccounts(app.data).filter((a) => a.balanceAt === null).map((a) => a.name);
+  if (!names2.length) return "";
+  return '<div class="bankAlert">' + icon("alert") + "<div><b>Kontostand fehlt</b><span>" + esc(enumerate(names2)) + " · Summen und Prognosen sind unvollständig.</span></div></div>";
 }
 function issueText({ link, kind, text, stamp, renew }) {
   if (kind === "ended") return text;
@@ -12886,13 +12977,13 @@ var progressShare = ({ total, done }) => (total ? Math.round(100 * done / total)
 var progressBar = () => '<span class="gauge syncBar"><i style="width:' + progressShare(app.progress) + '"></i></span>';
 function progressRows() {
   const { done, added, active } = app.progress;
-  const row = (symbol, title, note, state = "") => '<li class="' + state + '">' + icon(symbol) + "<b>" + title + "</b>" + note + "</li>";
-  const names = bankNames(active);
+  const row = (symbol, title2, note, state = "") => '<li class="' + state + '">' + icon(symbol) + "<b>" + title2 + "</b>" + note + "</li>";
+  const names2 = bankNames(active);
   return (done ? row(
     "check",
     plural(done, "Bank", "Banken"),
     " · " + (added ? plural(added, "neue Buchung", "neue Buchungen") : "nichts Neues")
-  ) : "") + (names.length > 2 ? row("sync", esc(enumerate(names)), " werden abgerufen …", "running") : names.map((name) => row("sync", esc(name), " wird abgerufen …", "running")).join(""));
+  ) : "") + (names2.length > 2 ? row("sync", esc(enumerate(names2)), " werden abgerufen …", "running") : names2.map((name) => row("sync", esc(name), " wird abgerufen …", "running")).join(""));
 }
 function bankOverview() {
   const box3 = (content) => '<div class="bankOverview">' + content + "</div>";
@@ -12962,7 +13053,7 @@ function accountForm(a) {
   const automatic = link?.accounts.find((x) => x.id === a.id).name || a.name;
   const asOf = (stamp = a.updated) => stamp ? "Stand " + clock(Date.parse(stamp)) : "Noch nicht abgerufen";
   const balance = asOf(a.balanceAt);
-  const bookings = asOf(a.transactionsAt);
+  const bookings2 = asOf(a.transactionsAt);
   const form = modal(
     "Konto",
     nameHeader({
@@ -12974,9 +13065,9 @@ function accountForm(a) {
       value: a.name,
       automatic
     }) + '<div class="txBox txPlain"><label class="txRow"><span>Kontoart</span>' + pick("kind", kinds, a.kind) + "</label>" + (a.bank ? reservations2(a) : "") + // A fetch that was cut short renews only one of the two.
-    (bookings !== balance || a.shortDays ? line2(
+    (bookings2 !== balance || a.shortDays ? line2(
       "Buchungen",
-      bookings,
+      bookings2,
       a.shortDays && "Beim ersten Abruf nur " + a.shortDays + " Tage. Ältere lädst du in den Einstellungen unter „Bankabruf“ nach."
     ) : "") + "</div>" + closing(a) + boxAction(
       btn("remove-" + a.id, "Konto entfernen", "link danger"),
@@ -12994,9 +13085,9 @@ function accountForm(a) {
 }
 function sortAccounts() {
   const groups = accountGroups(openAccounts(app.data));
-  const content = groups.map(({ title, list }) => {
+  const content = groups.map(({ title: title2, list }) => {
     const positions = list.map((_, i) => "<option>" + (i + 1) + "</option>").join("");
-    return "<h3>" + title + '</h3><div class="orderGroup">' + list.map(
+    return "<h3>" + title2 + '</h3><div class="orderGroup">' + list.map(
       (a) => '<div class="orderRow"><select aria-label="Position für ' + esc(a.name) + '" ' + (list.length === 1 ? "disabled" : "") + ">" + positions + "</select><span>" + esc(a.name) + "</span>" + (list.length === 1 ? "" : '<div class="grip" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>') + "</div>"
     ).join("") + "</div>";
   }).join("");
@@ -13036,7 +13127,7 @@ function sortAccounts() {
       handle.setPointerCapture(e.pointerId);
       row.classList.add("lifted");
       box3.classList.add("sorting");
-      function preview() {
+      function preview2() {
         const offset2 = Math.max(
           -from2 * height,
           Math.min((rows2.length - 1 - from2) * height, y + box3.scrollTop - start)
@@ -13057,14 +13148,14 @@ function sortAccounts() {
         const before2 = box3.scrollTop;
         if (speed) box3.scrollTop += speed;
         if (box3.scrollTop !== before2) {
-          preview();
+          preview2();
           frame = requestAnimationFrame(scroll);
         }
       }
       handle.onpointermove = (event) => {
         if (event.pointerId !== e.pointerId) return;
         y = event.clientY;
-        preview();
+        preview2();
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(scroll);
       };
@@ -13074,7 +13165,7 @@ function sortAccounts() {
         handle.onpointermove = handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = null;
         if (event.type === "pointerup") {
           y = event.clientY;
-          preview();
+          preview2();
           move(from2, to);
         }
         box3.classList.remove("sorting");
@@ -13110,7 +13201,7 @@ function accountLine2(a) {
 function accountsPage() {
   const groups = accountGroups(openAccounts(app.data));
   const closed = app.data.accounts.filter((a) => a.closed);
-  const block = ({ title, list }, total2 = "", look = "") => '<div class="accountBlock ' + look + '"><div class="flex"><h3>' + title + " (" + list.length + ")</h3>" + total2 + "</div>" + list.map(accountLine2).join("") + "</div>";
+  const block = ({ title: title2, list }, total2 = "", look = "") => '<div class="accountBlock ' + look + '"><div class="flex"><h3>' + title2 + " (" + list.length + ")</h3>" + total2 + "</div>" + list.map(accountLine2).join("") + "</div>";
   const total = ({ list }) => "<b>" + fmt(list.reduce((v, a) => v + a.balance, 0)) + "</b>";
   const blocks = [
     ...groups.map((g) => block(g, groups.length > 1 ? total(g) : "")),
@@ -13118,6 +13209,338 @@ function accountsPage() {
   ];
   const overview2 = '<section class="accountList"><div class="balanceHeader"><div><h2>Gesamtsaldo</h2><strong>' + fmt(app.data.balance) + "</strong></div>" + (groups.some(({ list }) => list.length > 1) ? btn("sortAccounts", icon("sort") + "Sortieren", "link") : "") + "</div>" + (blocks.join("") || "<p>Noch keine Konten. Verbinde eine Bank, um deine Umsätze abzurufen.</p>") + "</section>";
   return '<div class="accountLayout">' + overview2 + bankSection() + "</div>";
+}
+
+// shared/workbook.mjs
+var largest = 3e8;
+function archive(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 101010256) end--;
+  if (end < 0) throw Error("No zip archive");
+  const files = /* @__PURE__ */ new Map();
+  let at = view.getUint32(end + 16, true);
+  for (let left2 = view.getUint16(end + 10, true); left2; left2--) {
+    const [name, extra, comment] = [28, 30, 32].map((field2) => view.getUint16(at + field2, true));
+    const start = view.getUint32(at + 42, true);
+    const data = start + 30 + view.getUint16(start + 26, true) + view.getUint16(start + 28, true);
+    files.set(new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + name)), {
+      packed: view.getUint16(at + 10, true) !== 0,
+      size: view.getUint32(at + 24, true),
+      bytes: bytes.subarray(data, data + view.getUint32(at + 20, true))
+    });
+    at += 46 + name + extra + comment;
+  }
+  return async (name) => {
+    const file = files.get(name);
+    if (!file) return "";
+    if (file.size > largest) throw Error("Too large");
+    const stream = new Blob([file.bytes]).stream();
+    return new Response(
+      file.packed ? stream.pipeThrough(new DecompressionStream("deflate-raw")) : stream
+    ).text();
+  };
+}
+var entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+var plain = (xml) => xml.replace(
+  /&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi,
+  (all, hex, number, name) => hex || number ? String.fromCodePoint(hex ? parseInt(hex, 16) : +number) : entities[name] ?? all
+).replace(/_x([\da-f]{4})_/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+var attribute = (tag, name) => new RegExp("\\b" + name + '="([^"]*)"').exec(tag)?.[1] ?? "";
+var pieces = (xml) => [...xml.matchAll(/<t\b[^>]*?(?:\/>|>(.*?)<\/t>)/gs)].map(([, text]) => plain(text || "")).join("");
+var column = (name) => [...name].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) - 1;
+async function readSheet(buffer) {
+  const read = archive(buffer);
+  const book = await read("xl/workbook.xml");
+  const links = await read("xl/_rels/workbook.xml.rels");
+  const id = attribute(/<sheet\b[^>]*>/.exec(book)?.[0], "\\w+:id");
+  const link = links.match(/<Relationship\b[^>]*>/g)?.find((tag) => attribute(tag, "Id") === id);
+  if (!link) throw Error("No sheet");
+  const target = attribute(link, "Target");
+  const sheet = await read(target.startsWith("/") ? target.slice(1) : "xl/" + target);
+  const shared = [
+    ...(await read("xl/sharedStrings.xml")).matchAll(/<si\b[^>]*?(?:\/>|>(.*?)<\/si>)/gs)
+  ].map(([, text]) => pieces((text || "").replace(/<rPh\b.*?<\/rPh>/gs, "")));
+  const rows2 = [];
+  for (const [, line3] of sheet.matchAll(/<row\b[^>]*>(.*?)<\/row>/gs)) {
+    const cells = [];
+    for (const [, tag, content] of line3.matchAll(/<c\b([^>]*?)(?:\/>|>(.*?)<\/c>)/gs)) {
+      if (!content) continue;
+      const type = /\bt="(\w+)"/.exec(tag)?.[1];
+      const value = /<v\b[^>]*>(.*?)<\/v>/s.exec(content)?.[1] ?? "";
+      cells[column(/\br="([A-Z]+)/.exec(tag)?.[1] ?? "")] = type === "s" ? shared[+value] : type === "inlineStr" ? pieces(content) : plain(value);
+    }
+    rows2.push(cells);
+  }
+  const later = /^(?:1|true)$/.test(attribute(/<workbookPr\b[^>]*>/.exec(book)?.[0], "date1904"));
+  return { rows: rows2, epoch: later ? "1904-01-01" : "1899-12-30" };
+}
+function sheetDay(value, epoch) {
+  if (/^\d+(?:\.\d+)?$/.test(value)) return day(epoch, Math.floor(+value));
+  const german = /^(\d\d)\.(\d\d)\.(\d{4})/.exec(value);
+  return german ? german.slice(1).reverse().join("-") : value.slice(0, 10);
+}
+
+// shared/finanzguru.mjs
+var fold3 = normalizeShop;
+var compact = (number) => number.replaceAll(" ", "").toUpperCase();
+var columns2 = {
+  date: "Buchungstag",
+  account: "Referenzkonto",
+  title: "Name Referenzkonto",
+  amount: "Betrag",
+  balance: "Kontostand",
+  currency: "Währung",
+  name: "Begünstigter/Auftraggeber",
+  iban: "IBAN Begünstigter/Auftraggeber",
+  note: "Verwendungszweck",
+  main: "Analyse-Hauptkategorie",
+  sub: "Analyse-Unterkategorie",
+  contract: "Analyse-Vertrags-ID",
+  transfer: "Analyse-Umbuchung",
+  id: "Buchungs-ID",
+  original: "Referenz-Original-ID",
+  tags: "Tags"
+};
+var required = ["date", "account", "amount", "name", "note"];
+var renamed = {
+  Gehalt: ["Lohn / Gehalt"],
+  "Rente & Pension": ["Rente/Pension"],
+  "Staatliche Leistungen": ["Elterngeld", "Leistungen der Bundesagentur für Arbeit"],
+  Restaurants: ["Lieferservice"],
+  "Steuern & Abgaben": ["Steuern"],
+  "Geschenke & Spenden": ["Geschenke", "Spende"],
+  "Digitale Dienste": ["Cloud-Dienste", "In-App-Käufe"],
+  Streaming: ["Musik & Podcasts", "Serien & Filme", "Prime-Mitgliedschaft"],
+  Reisen: ["Urlaub"],
+  Elektronik: ["Elektrohandel"],
+  "Arzt & Behandlung": ["Ärztliche Behandlung"],
+  "Futter & Bedarf": ["Futter & Tierbedarf"],
+  Tierarzt: ["Tierärztliche Behandlung"],
+  "Tanken & Laden": ["Tanken", "Laden"],
+  "Taxi & Sharing": ["Taxi", "Sharing / Gemietet"],
+  "Strom & Gas": ["Strom", "Gas"],
+  Rundfunkbeitrag: ["Rundfunkgebühren"],
+  "Internet & Mobilfunk": ["Internet & Telefon", "Mobilfunk"],
+  "Baumarkt & Einrichtung": ["Bauen / Renovieren", "Einrichtung"]
+};
+var names = new Map(
+  [
+    ...Object.entries(families).flatMap(([main, list]) => [main, ...list].map((x) => [x, x])),
+    ...Object.entries(renamed).flatMap(([cat, list]) => list.map((x) => [x, cat]))
+  ].map(([name, cat]) => [fold3(name), cat])
+);
+function categoryOf(r) {
+  if (r.transfer === "ja") return special.transfer;
+  const cat = names.get(fold3(r.sub)) || names.get(fold3(r.main)) || "";
+  return cat === special.other ? "" : cat;
+}
+var amountOf = (text) => Number.isFinite(+text) ? Math.round(+text * 100) : cents(text);
+async function readExport(buffer) {
+  const { rows: rows2, epoch } = await readSheet(buffer).catch(() => {
+    throw Error("Das ist keine Excel-Datei.");
+  });
+  const [head2 = [], ...lines2] = rows2;
+  const titles = Array.from(head2, (title2) => fold3(title2));
+  const place = Object.entries(columns2).map(([field2, title2]) => [
+    field2,
+    titles.indexOf(fold3(title2))
+  ]);
+  const missing = place.find(([field2, at]) => at < 0 && required.includes(field2));
+  if (missing)
+    throw Error(
+      "Das ist kein Export aus Finanzguru. Es fehlt die Spalte „" + columns2[missing[0]] + "“."
+    );
+  const list = lines2.map((line3) => {
+    const r = Object.fromEntries(place.map(([field2, at]) => [field2, (line3[at] ?? "").trim()]));
+    return { ...r, date: sheetDay(r.date, epoch) };
+  }).filter((r) => validDate(r.date) && r.account && r.amount);
+  if (list.length && list[0].date < list.at(-1).date) list.reverse();
+  const ids = new Set(list.map((r) => r.id).filter(Boolean));
+  return list.filter((r) => !ids.has(r.original)).sort((a, b) => b.date.localeCompare(a.date)).map((r) => ({
+    date: r.date,
+    account: compact(r.account),
+    title: r.title,
+    amount: amountOf(r.amount),
+    balance: r.balance && amountOf(r.balance),
+    foreign: !["", "EUR"].includes(r.currency),
+    name: r.name || r.note || unnamed,
+    iban: compact(r.iban),
+    note: r.note,
+    cat: categoryOf(r),
+    contract: r.contract,
+    memo: r.tags
+  }));
+}
+
+// shared/import.mjs
+var isIban = (text) => /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/.test(text);
+async function sha256(text) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(bytes)].map((n) => n.toString(16).padStart(2, "0")).join("");
+}
+async function hashes(ibans) {
+  const list = [...new Set(ibans)].filter(isIban);
+  return new Map(await Promise.all(list.map(async (iban) => [iban, await sha256(iban)])));
+}
+function findAccounts(s, list) {
+  const { ids } = ownerEvidence(s);
+  const free = new Set(s.accounts.map((a) => a.id));
+  const take = (a, id) => {
+    if (free.delete(id)) a.id = id;
+  };
+  for (const a of list) if (a.own) take(a, ids.get(a.own));
+  for (const a of list) if (!a.id) take(a, a.newId);
+  const rows2 = Map.groupBy(s.rows, (r) => r.account);
+  const similar = list.filter((a) => !a.id).flatMap(
+    (a) => [...free].map((id) => ({ a, id, n: sharedBookings(a.rows, rows2.get(id) || []) }))
+  );
+  for (const { a, id, n } of similar.sort((x, y) => y.n - x.n)) if (n && !a.id) take(a, id);
+}
+function partnerNames(s, pairs) {
+  const both = [...pairs].map(([r, x]) => ({ r, x, payee: payeeName(x, s) })).sort((a, b) => b.r.date.localeCompare(a.r.date));
+  const services = both.filter(({ x }) => serviceOf(x.name));
+  const known = both.filter(({ x, payee: payee2 }) => !serviceOf(payee2) && x.name !== unnamed);
+  const clues = [
+    (r) => r.contract && "contract " + r.contract,
+    (r) => "name " + key(r),
+    (r) => isIban(r.iban) && "iban " + r.iban
+  ].map((clue) => {
+    const of = (r) => clue(r) && clue(r) + Math.sign(r.amount);
+    return { of, groups: Map.groupBy(known, ({ r }) => of(r)) };
+  });
+  function sameParty(r) {
+    for (const [i, { of, groups }] of clues.entries()) {
+      const list = of(r) && groups.get(of(r)) || [];
+      const same = list.filter(({ payee: payee2 }) => payee2 === list[0].payee);
+      if (list.length && (!i || same.length * 4 >= list.length * 3)) return list[0];
+    }
+  }
+  return (r) => {
+    const service = serviceOf(r.name);
+    const other = service && services.find(({ x }) => serviceOf(x.name) === service);
+    if (other) return other.x.name;
+    const like = sameParty(r);
+    if (!like) return r.name;
+    const partner = partnerName(like.x, s);
+    const names2 = [r.name, withoutNumber(like.x.name), paidTo(like.x, s).name].filter(
+      (name) => payeeName({ ...r, name }, s) === like.payee
+    );
+    return names2.find((name) => partnerName({ ...r, name }, s) === partner) || names2[0] || r.name;
+  };
+}
+var january = (year2) => year2 + "-01-01";
+function findStart(rows2, fresh) {
+  const { first, last } = daysOf(rows2);
+  const starts = [first];
+  for (let year2 = +first.slice(0, 4) + 1; january(year2) <= last; year2++) starts.push(january(year2));
+  const between = (from2, to) => rows2.filter((r) => r.date >= from2 && r.date < to).length;
+  const usual = between(day(last, -364), day(last, 1)) / 365;
+  const full = (from2, to) => between(from2, to) / Math.max(30, distance(to, from2)) >= usual / 2;
+  let at = starts.length - 1;
+  while (at > 0 && full(starts[at - 1], starts[at])) at--;
+  const added = (from2) => fresh.filter((r) => r.date >= from2).length;
+  const choices = starts.filter(
+    (from2, i) => added(from2) > (starts[i + 1] ? added(starts[i + 1]) : 0)
+  );
+  const complete = starts[at];
+  const before2 = new Set(rows2.filter((r) => r.date < complete).map((r) => r.account));
+  return {
+    starts: choices,
+    start: choices.find((from2) => from2 >= complete) || choices[0],
+    complete,
+    before: before2.size
+  };
+}
+async function planImport(s, file, today) {
+  const rows2 = file.filter((r) => r.date <= today && !r.foreign);
+  const known = await hashes([...rows2.map((r) => r.account), ...rows2.map((r) => r.iban)]);
+  const accounts = await Promise.all(
+    [...Map.groupBy(rows2, (r) => r.account)].map(async ([number, list]) => {
+      const own2 = known.get(number);
+      const newId = "import-" + (own2 || await sha256(number)).slice(0, 16);
+      return { number, own: own2, newId, rows: list };
+    })
+  );
+  findAccounts(s, accounts);
+  const pairs = /* @__PURE__ */ new Map();
+  for (const a of accounts) {
+    const present = s.rows.filter((r) => a.id && r.account === a.id);
+    const { first } = daysOf(present.filter((r) => r.bankId));
+    const same = pairUp(a.rows, present);
+    for (const pair of same) pairs.set(...pair);
+    a.fresh = a.rows.filter((r) => !same.has(r) && (!first || r.date < first));
+  }
+  const own = /* @__PURE__ */ new Set([...ownerEvidence(s).ids.keys(), ...accounts.map((a) => a.own)]);
+  const nameOf2 = partnerNames(s, pairs);
+  const booking = (r, account2) => {
+    const iban = isIban(r.iban) && r.iban;
+    const peer = own.has(known.get(iban)) && known.get(iban);
+    const row = {
+      account: account2,
+      date: r.date,
+      amount: r.amount,
+      name: nameOf2(r),
+      note: r.note,
+      ...iban && { iban },
+      ...peer && { peer },
+      ...r.cat && { fileCat: r.cat },
+      ...r.memo && { memo: r.memo }
+    };
+    return { ...row, ...cardDates({ ...row, transfer: r.cat === special.transfer }, today) };
+  };
+  const adding = accounts.filter((a) => a.fresh.length);
+  const fresh = adding.flatMap((a) => a.fresh);
+  return {
+    known: pairs.size,
+    foreign: file.filter((r) => r.foreign).length,
+    ...fresh.length && findStart(rows2, fresh),
+    accounts: adding.map((a) => {
+      const { title: title2, balance } = a.rows[0];
+      const ending = isIban(a.number) ? a.number.slice(-4) : "";
+      return {
+        id: a.id || a.newId,
+        exists: !!a.id,
+        ending,
+        rows: a.fresh.map((r) => booking(r, a.id || a.newId)),
+        // What a missing account starts with. The bank no longer fetches it, so it is closed.
+        account: {
+          id: a.newId,
+          own: a.own,
+          name: (title2 || "Konto") + (ending && " …" + ending),
+          kind: /tagesgeld|festgeld|spar(?!kasse|da)/i.test(title2) ? "Sparkonto" : "Girokonto",
+          balance: balance || 0,
+          closed: true
+        }
+      };
+    })
+  };
+}
+function applyImport(s, accounts, from2, today) {
+  const id = String(1 + Math.max(0, ...(s.imports || []).map((x) => +x.id)));
+  const added = [];
+  for (const { exists, account: account2, rows: rows2 } of accounts) {
+    const list = rows2.filter((r) => r.date >= from2);
+    if (list.length && !exists) s.accounts.push({ ...account2, imported: id });
+    added.push(...list.map((r) => ({ ...r, imported: id })));
+  }
+  s.rows = [...s.rows, ...added].sort((a, b) => b.date.localeCompare(a.date));
+  s.imports = [...s.imports || [], { id, date: today }];
+  return id;
+}
+var importedRows = (s, id) => s.rows.filter((r) => r.imported === id);
+function importedAccounts(s, id) {
+  const others = new Set(s.rows.filter((r) => r.imported !== id).map((r) => r.account));
+  return s.accounts.filter((a) => a.imported === id && !others.has(a.id));
+}
+function undoImport(s, id, today) {
+  for (const a of importedAccounts(s, id)) removeAccount(s, a.id, today);
+  s.rows = s.rows.filter((r) => r.imported !== id);
+  s.imports = s.imports.filter((x) => x.id !== id);
+  if (s.imports.length) return;
+  delete s.imports;
+  for (const r of s.rows) delete r.fileCat;
 }
 
 // web/ui/preferences.mjs
@@ -13343,7 +13766,6 @@ function ownerSettings() {
 }
 function dataSettings() {
   const status = app.managed ? "Synchronisiert mit deinem Server · Version " + app.version : app.demo ? "Du siehst Demodaten." : "Nur in diesem Browser gespeichert.";
-  const part = (title, text, button) => '<div class="prefPart"><h3>' + title + "</h3><p>" + text + "</p>" + button + "</div>";
   modal(
     "Daten & Backup",
     backToSettings() + "<p>" + status + "</p>" + (app.managed ? part(
@@ -13352,9 +13774,8 @@ function dataSettings() {
       btn("backup", icon("download") + "Backup herunterladen")
     ) : part(
       "Mehrere Geräte",
-      "Anmeldung, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.",
-      ""
-    )) + (app.demo ? "" : part(
+      "Anmeldung, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein."
+    )) + (app.demo ? "" : importPart() + part(
       "Buchungen exportieren",
       "Tabelle mit allen Buchungen, zum Beispiel für Excel.",
       btn("export", icon("download") + "CSV herunterladen")
@@ -13396,10 +13817,10 @@ async function manageAccess() {
       )
     ).join("") + '</div><div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein.</p>' + btn("lockAll", "Überall abmelden", "danger") + "</div>"
   );
-  const back = backLink("access", "Anmeldung & Geräte");
+  const back2 = backLink("access", "Anmeldung & Geräte");
   $("[data-act=setPassword]").onclick = () => modal(
     "Passwort ändern",
-    back + field(
+    back2 + field(
       "Bisheriges Passwort",
       "current",
       "",
@@ -13427,7 +13848,7 @@ async function manageAccess() {
   );
   $("[data-act=totpSetup]").onclick = () => modal(
     "Andere App einrichten",
-    back + "<p>Bestätige mit deinem Passwort.</p>" + field(
+    back2 + "<p>Bestätige mit deinem Passwort.</p>" + field(
       "Passwort",
       "password",
       "",
@@ -13437,7 +13858,7 @@ async function manageAccess() {
       const setup = await api("totp-setup", { password: f.password });
       modal(
         "Andere App einrichten",
-        back + appGuide(setup) + codeField("Code aus der App"),
+        back2 + appGuide(setup) + codeField("Code aus der App"),
         async (g) => {
           await api("totp-enable", { code: g.code });
           await manageAccess();
@@ -13451,7 +13872,7 @@ async function manageAccess() {
   devices.forEach(
     (d, i) => $("[data-act=device-" + i + "]").onclick = () => modal(
       "Gerät abmelden?",
-      back + "<p>„" + esc(d.device) + "“" + (d.current ? " ist dieses Gerät. Du wirst sofort abgemeldet." : " muss sich danach neu anmelden.") + "</p>",
+      back2 + "<p>„" + esc(d.device) + "“" + (d.current ? " ist dieses Gerät. Du wirst sofort abgemeldet." : " muss sich danach neu anmelden.") + "</p>",
       async () => {
         await api("remove-device", { id: d.id });
         if (d.current) return showLogin();
@@ -13502,6 +13923,164 @@ async function backup() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 3e4);
   notice("Backup erstellt · FM_KEY separat aufbewahren");
+}
+
+// web/ui/import-dialog.mjs
+var title = "Buchungen importieren";
+var bookings = (n) => plural(n, "Buchung", "Buchungen");
+var monthOf = (d) => date(d, { month: "long", year: "numeric" });
+var back = () => backLink("dataPrefs", "Daten & Backup");
+var badge = (symbol) => '<span class="badge">' + icon(symbol) + "</span>";
+var head = (symbol, text, note) => '<div class="txSummary importHead" aria-live="polite">' + badge(symbol) + "<div><strong>" + text + "</strong>" + (note ? "<small>" + note + "</small>" : "") + "</div></div>";
+var importPart = () => part(
+  title,
+  "Hol dir ältere Buchungen aus Finanzguru. Tippe dort oben rechts auf dein Profil und dann auf „Buchungen exportieren“.",
+  btn("import", icon("upload") + "<span>Excel-Datei auswählen</span>") + '<input type="file" accept=".xlsx" hidden><p role="alert"></p>' + (app.data.imports || []).map(({ id, date: day2 }) => ({ id, day: day2, n: importedRows(app.data, id).length })).filter(({ n }) => n).map(
+    ({ id, day: day2, n }) => '<div class="importLine"><span>' + bookings(n) + "<small>Am " + longDate(day2) + " importiert</small></span>" + btn("undoImport-" + id, "Rückgängig machen", "link danger") + "</div>"
+  ).join("")
+);
+function chooseFile(button) {
+  const [input, alert] = button.parentElement.querySelectorAll("input, [role=alert]");
+  const label = button.querySelector("span");
+  const text = label.textContent;
+  input.onchange = async () => {
+    const [file] = input.files;
+    if (!file) return;
+    alert.textContent = "";
+    label.textContent = "Datei wird gelesen …";
+    button.disabled = true;
+    try {
+      const bytes = await file.arrayBuffer().catch(() => {
+        throw Error("Die Datei lässt sich nicht öffnen.");
+      });
+      const plan = await planImport(app.data, await readExport(bytes), app.today);
+      if (dialog.open && button.isConnected) preview(plan);
+    } catch (e) {
+      alert.textContent = e.message;
+    } finally {
+      input.value = "";
+      label.textContent = text;
+      button.disabled = false;
+    }
+  };
+  input.click();
+}
+var isUnwanted = ({ ending }) => !!ending && app.links.some((link) => link.accounts.some((a) => isExcluded(a) && a.about?.iban === ending));
+function startHint({ complete, before: before2 }, from2) {
+  if (!before2 || from2 > complete) return "";
+  return (from2 < complete ? "Vor " + monthOf(complete) : "Davor") + (before2 > 1 ? " enthält die Datei viel weniger Buchungen" : " ist nur ein Konto in der Datei");
+}
+function preview(plan) {
+  const { accounts, known, foreign, start, starts } = plan;
+  const already = known && plural(known, "weitere ist", "weitere sind") + " schon in Piepen";
+  const others = foreign ? "<p>" + plural(foreign, "Buchung in anderer Währung bleibt", "Buchungen in anderer Währung bleiben") + " weg.</p>" : "";
+  if (!accounts.length)
+    return modal(
+      title,
+      back() + head(
+        "check",
+        "Die Datei enthält nichts Neues",
+        known && plural(known, "Buchung ist", "Buchungen sind") + " schon in Piepen"
+      ) + others
+    );
+  const since = ({ rows: rows2 }, from3) => rows2.filter((r) => r.date >= from3);
+  const lines2 = accounts.map((a, i) => ({ ...a, name: "take" + i }));
+  const line3 = (a) => switchLine(
+    a.name,
+    {
+      badge: a.exists && accountBadge(a.id) || badge("accounts"),
+      title: esc(a.exists ? account(a.id).name : a.account.name),
+      hint: " "
+    },
+    !isUnwanted(a)
+  );
+  const form = modal(
+    title,
+    back() + head("upload", " ", already) + '<div class="prefs">' + (starts.length > 1 ? '<div class="prefGroup"><div>' + choiceLine(
+      "from",
+      { title: "Übernehmen ab", hint: " " },
+      Object.fromEntries(starts.map((from3) => [from3, monthOf(from3)])),
+      start
+    ) + "</div></div>" : "") + group("Deine Konten ergänzen", ...lines2.filter((a) => a.exists).map(line3)) + group(
+      "Fehlende Konten als geschlossen anlegen",
+      ...lines2.filter((a) => !a.exists).map(line3)
+    ) + "</div>" + others,
+    async () => {
+      const found = new Set(app.active.flatMap((c) => [c.id, ...c.rows.map(rowKey)]));
+      const taken = lines2.filter((a) => form.elements[a.name].checked);
+      const id = applyImport(app.data, taken, from2(), app.today);
+      await save("", (failed) => failed ? dataSettings() : result(id, found));
+    },
+    "Importieren"
+  );
+  const from2 = () => form.elements.from?.value || start;
+  const update = () => {
+    let total = 0;
+    for (const a of lines2) {
+      const rows2 = since(a, from2());
+      const row = form.elements[a.name].closest(".prefRow");
+      row.hidden = !rows2.length;
+      if (!rows2.length) continue;
+      const { last } = daysOf(rows2);
+      row.querySelector("small").textContent = bookings(rows2.length) + " bis " + (a.exists ? nearDate(last) : monthOf(last)) + (isUnwanted(a) ? " · vom Abruf ausgeschlossen" : "");
+      if (form.elements[a.name].checked) total += rows2.length;
+    }
+    for (const box3 of form.querySelectorAll(".prefGroup"))
+      box3.hidden = !box3.querySelector(".prefRow:not([hidden])");
+    form.querySelector(".txSummary strong").textContent = plural(total, "Buchung kommt", "Buchungen kommen") + " dazu";
+    if (form.elements.from)
+      form.elements.from.closest(".prefRow").querySelector("small").textContent = startHint(
+        plan,
+        from2()
+      );
+    form.querySelector(":scope > .primary").disabled = !total;
+  };
+  form.onchange = update;
+  update();
+}
+function result(id, found) {
+  const rows2 = importedRows(app.data, id);
+  const { first, last } = daysOf(rows2);
+  const contracts2 = app.active.filter(
+    (c) => !found.has(c.id) && !c.rows.some((r) => found.has(rowKey(r)))
+  );
+  const open = openReviews();
+  const lines2 = [
+    contracts2.length && pageLine("goto-contracts", {
+      symbol: "contracts",
+      title: plural(contracts2.length, "Vertrag", "Verträge") + " neu erkannt",
+      hint: esc(enumerate(contracts2.map(shopTitle)))
+    }),
+    open && pageLine("reviewModel", {
+      symbol: "check",
+      title: bookings(open) + " prüfen",
+      hint: "Ihre Kategorie ist noch offen"
+    })
+  ].filter(Boolean);
+  modal(
+    title,
+    head(
+      "check",
+      bookings(rows2.length) + " importiert",
+      [...new Set([first, last].map(monthOf))].join(" bis ")
+    ) + (lines2.length ? '<div class="prefs"><div class="prefGroup"><div>' + lines2.join("") + "</div></div></div>" : "") + boxAction(
+      btn("undoImport-" + id, "Import rückgängig machen", "link danger"),
+      "Geht auch später unter „Daten & Backup“."
+    )
+  );
+}
+function undoDialog(id) {
+  const accounts = importedAccounts(app.data, id).length;
+  modal(
+    "Import rückgängig machen?",
+    back() + "<p>Damit " + (importedRows(app.data, id).length === 1 ? "wird " : "werden ") + bookings(importedRows(app.data, id).length) + (accounts ? " und " + plural(accounts, "Konto", "Konten") : "") + " entfernt, auch was du daran geändert hast.</p>",
+    () => {
+      undoImport(app.data, id, app.today);
+      app.accountFilter = "";
+      return save("Import rückgängig gemacht", () => dataSettings());
+    },
+    "Rückgängig machen"
+  );
 }
 
 // web/ui/actions.mjs
@@ -13596,14 +14175,7 @@ function removeAccountDialog(id) {
         (app.data.excludedBankIds ??= []).push(id);
         keepName(id, account(id).name);
       }
-      for (const [k, p] of Object.entries(app.data.plans))
-        if (p.source?.account === id) {
-          delete app.data.plans[k];
-          delete app.data.cycles[k];
-        }
-      leaveAccount(app.data, id, app.today);
-      app.data.accounts = app.data.accounts.filter((x) => x.id !== id);
-      app.data.rows = app.data.rows.filter((x) => x.account !== id);
+      removeAccount(app.data, id, app.today);
       app.accountFilter = "";
       save("Konto entfernt");
     },
@@ -13711,7 +14283,8 @@ var actions = {
   },
   close: () => dialog.close(),
   reset: resetDialog,
-  export: exportTransactions
+  export: exportTransactions,
+  import: chooseFile
 };
 var actionsWithArgument = {
   budget: budgetForm,
@@ -13754,6 +14327,7 @@ var actionsWithArgument = {
       notice("Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.");
   },
   closeAccount,
+  undoImport: undoDialog,
   excluded: excludedDialog,
   edit: (index2) => edit(+index2)
 };

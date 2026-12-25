@@ -281,15 +281,13 @@ export function categoryInfo(r, s, contractId) {
   if (agreed) return { cat: agreed, contract: true }
   const learned = learnedCategory(r, s)
   if (learned) return { cat: learned, learned: true }
-  if (r.amount < 0) {
-    const shop = findShop(r, s)
-    if (shop) {
-      const found = { cat: shop.cat, match: shop.name, shop: true }
-      return shop.edited ? found : duesOrDonation(found, r)
-    }
-    const code = mccCategory(r.mcc)
-    if (code) return duesOrDonation({ cat: code, match: 'MCC ' + r.mcc, mcc: true }, r)
-  }
+  const shop = r.amount < 0 && findShop(r, s)
+  const found = shop && { cat: shop.cat, match: shop.name, shop: true }
+  if (shop?.edited) return found
+  if (r.fileCat && r.fileCat !== special.transfer) return { cat: r.fileCat, file: true }
+  if (found) return duesOrDonation(found, r)
+  const code = r.amount < 0 && mccCategory(r.mcc)
+  if (code) return duesOrDonation({ cat: code, match: 'MCC ' + r.mcc, mcc: true }, r)
   // Only cache text matches. User corrections are evaluated on every call.
   const cached = automaticMatches.get(r)
   let result

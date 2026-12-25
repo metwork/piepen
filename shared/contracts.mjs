@@ -498,6 +498,17 @@ export function leaveAccount(s, account, today) {
     }
   }
 }
+// Removes an account with its bookings and the contracts that were entered for it by hand.
+export function removeAccount(s, id, today) {
+  for (const [k, p] of Object.entries(s.plans))
+    if (p.source?.account === id) {
+      delete s.plans[k]
+      delete s.cycles[k]
+    }
+  leaveAccount(s, id, today)
+  s.accounts = s.accounts.filter((a) => a.id !== id)
+  s.rows = s.rows.filter((r) => r.account !== id)
+}
 // The accounts a forecast was made for. With others it cannot be compared.
 export const accountIds = (s) =>
   JSON.stringify(
@@ -535,6 +546,8 @@ export function paymentStart(s, today) {
 }
 // Deposits up to this many days apart, such as from two employers, are one payday.
 const samePayday = 10
+// A salary that only a file knows starts the current period as long as the next one can still come.
+const recentPayday = 62
 // Salary series and every deposit that counts as salary, booked or only reserved.
 function salaryDeposits(s, today) {
   const active = contracts(s, today)
@@ -569,7 +582,7 @@ export function incomePeriod(s, today) {
   const { salaries, salaryRows, byId, deposits, reserved } = salaryDeposits(s, today)
   // The latest deposit; on the same day the first one listed.
   const last = deposits
-    .filter((r) => r.date <= today)
+    .filter((r) => r.date <= today && (!r.imported || distance(today, r.date) <= recentPayday))
     .reduce((a, r) => (!a || r.date > a.date ? r : a), undefined)
   // A planned payment alone never starts a new period.
   if (!last) return null
