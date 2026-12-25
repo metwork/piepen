@@ -162,6 +162,27 @@ test('Between two dates a reservation counts on top, just like the booking', () 
   // One that is still open counts today.
   assert.deepEqual(expected(state(rows, [row('2026-09-08', -15000)])), [[today, -15000, true]])
 })
+test('A small reservation near its date pays a subscription, just like the booking', () => {
+  const debit = (date, amount) => row(date, amount, 'Spotify')
+  const abo = ['2026-06-16', '2026-07-16', '2026-08-16'].map((date) => debit(date, -2000))
+  const cycles = { 'spotify|-1': 1 }
+  const plans = { 'spotify|-1': { amount: 1000 } }
+  for (let date = '2026-09-05'; date <= '2026-09-21'; date = day(date, 1)) {
+    const small = debit(date, -900)
+    assert.equal(likeBooked(abo, small, date, { cycles }), date < '2026-09-11' ? -2900 : -900, date)
+    // Not if the provider has debited something else before, whatever the user has planned.
+    const all = [...abo, debit('2026-07-03', -400)]
+    assert.equal(likeBooked(all, small, date, { cycles }), -2900, date)
+    assert.equal(likeBooked(all, small, date, { cycles, plans }), -1900, date)
+  }
+  assert.equal(likeBooked(abo, debit(due, -900), due), -900)
+  // The usual one finds its contract first.
+  assert.deepEqual(expected(state(abo, [debit(due, -900), debit(due, -2000)])), [
+    [due, -900, false],
+    [due, -2000, true],
+  ])
+  assert.deepEqual(missingDebits(state(abo, [debit('2026-09-17', -900)]), '2026-09-30'), [])
+})
 test('A schedule entered by hand can be settled late with about its amount', () => {
   const [september, october] = ['2026-09-02', '2026-10-02']
   const days = (amounts, dates, rest) => {

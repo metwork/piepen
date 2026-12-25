@@ -3,7 +3,13 @@ import { bookedUntil, budgetDate, cardDates } from './purchases.mjs'
 import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
 import { category, parentOf } from './categories.mjs'
-import { fitsSchedule, partnerName, purpose, stillDue } from './contract-groups.mjs'
+import {
+  fitsSchedule,
+  partnerName,
+  paysSubscription,
+  purpose,
+  stillDue,
+} from './contract-groups.mjs'
 import { accountIds, archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
 import { openAccounts, prepare } from './ledger.mjs'
 import { unnamed } from './rows.mjs'
@@ -171,7 +177,8 @@ function onlyContract(s, e, name) {
 }
 // Whether a reservation can be the payment of a contract. The rules are those for bookings, so
 // nothing changes once it is booked: a few days and up to half of the expected amount do not
-// matter. Without other payments to the partner it can also be more and at a greater distance.
+// matter. Without other payments to the partner it can also be more and at a greater distance, and
+// for a subscription less.
 function settles(s, r, e, change, late) {
   const planned = s.plans?.[e.id]?.source
   const source = e.rows[0] || planned || e
@@ -182,9 +189,11 @@ function settles(s, r, e, change, late) {
   if (!name || r.name === unnamed || name !== partnerName(source, s)) return false
   if (planned) return late >= -4 && fitsSchedule(change, late)
   if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false
-  // The usual payment can still come, so this is something else.
-  if (stillDue(s, e.id, e.rows, r)) return false
-  return (change <= 0.5 && Math.abs(late) <= 5) || (late >= -15 && onlyContract(s, e, name))
+  // While the usual payment can still come, this is something else.
+  const due = stillDue(s, e.id, e.rows, r)
+  if (due && !paysSubscription(r, due, s)) return false
+  if (!due && change <= 0.5 && Math.abs(late) <= 5) return true
+  return late >= -15 && onlyContract(s, e, name)
 }
 // Every reservation counts exactly once, like the booking it becomes. The contract payment it
 // settles is not expected any more, even with parallel equal subscriptions.

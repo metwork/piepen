@@ -5664,6 +5664,7 @@ function stillDue(s, id, rows2, r) {
   for (let n = 2; r.date > day(due, 5); n++) due = month(last.date, n * step);
   return due;
 }
+var paysSubscription = (r, due, s) => Math.abs(distance(r.date, due)) <= 5 && !!subscription(r, s);
 function withoutExtras(s, today, id, rows2, assigned = []) {
   if (s.cycles[id] === 0) return rows2;
   const sorted = [...rows2, ...assigned].sort(byDate);
@@ -5677,7 +5678,8 @@ function withoutExtras(s, today, id, rows2, assigned = []) {
       const step = steadyInterval(own, s.cycles[id]);
       return near(r, 5) || later.some((x) => offset(r, x, step) <= 5);
     };
-    if (!due || today > day(due, 5) && replaces()) own.unshift(r);
+    const certain = () => paysSubscription(r, due, s) && sorted.slice(0, i).every((x) => own.includes(x) || assigned.includes(x));
+    if (!due || (today > day(due, 5) || certain()) && replaces()) own.unshift(r);
   }
   return rows2.filter((r) => own.includes(r));
 }
@@ -6862,8 +6864,10 @@ function settles(s, r, e, change, late) {
   if (!name || r.name === unnamed || name !== partnerName(source, s)) return false;
   if (planned) return late >= -4 && fitsSchedule(change, late);
   if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false;
-  if (stillDue(s, e.id, e.rows, r)) return false;
-  return change <= 0.5 && Math.abs(late) <= 5 || late >= -15 && onlyContract(s, e, name);
+  const due = stillDue(s, e.id, e.rows, r);
+  if (due && !paysSubscription(r, due, s)) return false;
+  if (!due && change <= 0.5 && Math.abs(late) <= 5) return true;
+  return late >= -15 && onlyContract(s, e, name);
 }
 function scheduledPayments(s, today, end, series = paymentContracts(s, today), budgetStart, matchOriginalDate = false) {
   const holds = [];
@@ -13794,7 +13798,7 @@ systemDark.addEventListener("change", applyTheme);
 applyTheme();
 
 // shared/version.mjs
-var version = "2026.12.25-2";
+var version = "2026.12.25-3";
 
 // web/ui/settings.mjs
 var openReviews = () => app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length;

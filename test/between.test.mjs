@@ -181,6 +181,57 @@ test('Less than half of the amount near its date only replaces a payment that do
   onTop(rent, next, '2026-10-30', { cycles: { [ids.rent]: 1 } })
   assert.deepEqual(told(rent, next.date, -1700, '2026-10-31'), ['2026-11-25', -1700, 7])
 })
+const debit = (date, amount, more) => row(date, 'Spotify', amount, more)
+test('However small, the debit of a subscription near its date is its payment', () => {
+  const abo = paid('Spotify', -2000, '2026-08-20')
+  const behind = { name: 'PayPal Europe', note: 'Ihr Einkauf bei Spotify' }
+  const id = 'spotify|-1'
+  for (const [rows, cycles, from, to] of [
+    // Four days are the limit for a contract that nobody has confirmed.
+    [abo, {}, '2026-09-16', '2026-09-24'],
+    [abo, { [id]: 1 }, '2026-09-15', '2026-09-25'],
+    [abo.map((r) => ({ ...r, ...behind })), { [id]: 1 }, '2026-09-15', '2026-09-25'],
+    // It can have paused for a month.
+    [paid('Spotify', -2000, '2026-07-20'), { [id]: 1 }, '2026-09-15', '2026-09-25'],
+  ])
+    for (const amount of [-10, -900]) {
+      const small = (date) => ({ ...rows[0], date, amount })
+      for (const date of ['2026-09-14', '2026-09-26']) onTop(rows, small(date), date, { cycles })
+      for (const date of days(from, to)) {
+        const s = state([...rows, small(date)], { cycles })
+        for (const today of [date, '2026-10-01']) {
+          const [c, more] = paymentContracts(s, today)
+          assert.deepEqual([c.id, c.amount, c.rows.length, more], [id, amount, 7, undefined], date)
+          assert.equal(c.next.slice(0, 7), '2026-10', date)
+        }
+        assert.equal(available(s, date).free, amount, date)
+        assert.deepEqual(missingDebits(s, '2026-10-01'), [], date)
+      }
+    }
+})
+test('Beside something else from the provider or the usual debit a small one is no payment', () => {
+  const id = 'spotify|-1'
+  const small = debit('2026-09-19', -900)
+  for (const [interval, last, before] of [
+    [1, '2026-08-20', '2026-07-05'],
+    [3, '2026-06-20', '2026-05-05'],
+  ])
+    for (const cycles of [{}, { [id]: interval }]) {
+      const rows = paid('Spotify', -2000, last, interval)
+      const other = debit(before, -500)
+      const found = (more, today) =>
+        next(state([...rows, { ...other, ...more }, small], { cycles }), today)[0].slice(1, 3)
+      for (const today of days(small.date, '2026-09-25'))
+        onTop([...rows, other], small, today, { cycles })
+      assert.deepEqual(found({}, '2026-09-26'), [-900, 7])
+      // What the user has added to the contract is nothing else.
+      if (cycles[id]) assert.deepEqual(found({ contractId: id }, small.date), [-900, 8])
+      // The usual one can come up to two weeks late.
+      for (const date of ['2026-09-16', '2026-09-22', '2026-10-05'])
+        for (const today of [date > small.date ? date : small.date, '2026-10-10'])
+          onTop([...rows, debit(date, -2000)], small, today, { cycles })
+    }
+})
 test('A payment assigned by hand can be the usual one', () => {
   const other = row('2026-09-22', 'Vermieter Muster', -1700)
   const moved = row('2026-09-25', 'Hausverwaltung Muster', -50000, { contractId: ids.rent })

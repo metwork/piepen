@@ -360,6 +360,11 @@ export function stillDue(s, id, rows, r) {
   for (let n = 2; r.date > day(due, 5); n++) due = month(last.date, n * step)
   return due
 }
+// Near its date, what the provider of a subscription debits is the payment for it, however small.
+// The price can have changed, or a balance with the payment service covered a part. This only
+// holds if the provider debits nothing else.
+export const paysSubscription = (r, due, s) =>
+  Math.abs(distance(r.date, due)) <= 5 && !!subscription(r, s)
 // Takes out what is something else. What the user assigned can be the usual payment as well.
 function withoutExtras(s, today, id, rows, assigned = []) {
   if (s.cycles[id] === 0) return rows
@@ -376,7 +381,10 @@ function withoutExtras(s, today, id, rows, assigned = []) {
       const step = steadyInterval(own, s.cycles[id])
       return near(r, 5) || later.some((x) => offset(r, x, step) <= 5)
     }
-    if (!due || (today > day(due, 5) && replaces())) own.unshift(r)
+    const certain = () =>
+      paysSubscription(r, due, s) &&
+      sorted.slice(0, i).every((x) => own.includes(x) || assigned.includes(x))
+    if (!due || ((today > day(due, 5) || certain()) && replaces())) own.unshift(r)
   }
   return rows.filter((r) => own.includes(r))
 }
