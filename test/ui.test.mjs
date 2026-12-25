@@ -596,17 +596,17 @@ test(
       await click('[data-act=importPage]')
     }
     // Chooses a file there without the window of the operating system.
-    const chooseFile = async (bytes) => {
+    const chooseFile = async (bytes, act = 'import', type = '') => {
       await page(`
         const input = document.querySelector('dialog input[type=file]')
         input.click = () => {
           const list = new DataTransfer()
           const bytes = Uint8Array.from(atob('${bytes.toString('base64')}'), (c) => c.charCodeAt())
-          list.items.add(new File([bytes], 'export.xlsx'))
+          list.items.add(new File([bytes], 'export.xlsx', { type: '${type}' }))
           input.files = list.files
           input.dispatchEvent(new Event('change'))
         }`)
-      await click('dialog [data-act=import]')
+      await click('dialog [data-act=' + act + ']')
     }
     const mainDialog = 'dialog:not(.catPicker)'
     const saving = mainDialog + ' form > .primary'
@@ -5293,6 +5293,159 @@ test(
       await until('dialog .settingsFeedback', /^Händlerregel entfernt · Synchronisiert$/)
       assert.deepEqual(await place(), ['testlad', false, 0])
       assert.equal(await text('.shopList'), 'Kein passender Händler.')
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('a merchant takes a picture of the user', async () => {
+      await open('transactions')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          app.data.rows = ['Spotify', 'Testladen'].map((name) => ({
+            account: 'bank0', date: app.today, name, note: '', amount: -1000,
+          }))
+          app.data.plans = {}
+          connect()` +
+          saves,
+      )
+      const badge = 'dialog .ownPicture img'
+      const source = (selector) =>
+        page("return document.querySelector('" + selector + "')?.getAttribute('src') ?? null")
+      const drawing = (content, size = 'width="300" height="200"') =>
+        Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" ${size}>${content}</svg>`)
+      // Chooses a picture and returns the colors of its icon at the given places.
+      const choose = async (bytes, ...places) => {
+        const before = await source(badge)
+        await chooseFile(bytes, 'choosePicture', 'image/svg+xml')
+        for (let i = 0; i < 40 && (await source(badge)) === before; i++) await sleep(50)
+        return page(`
+          const image = document.querySelector('${badge}')
+          await image.decode()
+          const canvas = document.createElement('canvas')
+          const pen = canvas.getContext('2d')
+          pen.drawImage(image, 0, 0)
+          const color = ([x, y]) => [...pen.getImageData(x, y, 1, 1).data.subarray(0, 3)].join(' ')
+          return [image.naturalWidth + 'x' + image.naturalHeight, ...${JSON.stringify(places)}.map(color)]`)
+      }
+      const [red, white, dark] = ['255 0 0', '255 255 255', '23 46 48']
+      const kept = () =>
+        page('const { shops, shopImages } = window.server.state; return { shops, shopImages }')
+
+      await click('[data-act=settings]')
+      await walk('manageShops')
+      await typed('#shopQuery', 'spotify')
+      await walk('shopItem-0')
+      const standard = await text('dialog .ownPicture')
+      assert.equal(standard, 'Eigenes Bild auswählen')
+      await chooseFile(Buffer.from('Test'), 'choosePicture', 'image/png')
+      const message = 'dialog .ownPicture [role=alert]'
+      await until(
+        message,
+        /^Dieses Bild lässt sich nicht öffnen\. Nimm eine JPG- oder PNG-Datei\.$/,
+      )
+      assert.equal(await page("return document.querySelector('" + saving + "').disabled"), false)
+
+      // A logo stays complete: with a margin on white, or up to the edge on its own color.
+      const block = '<rect width="300" height="200" fill="red"/>'
+      const oval = '<ellipse cx="150" cy="100" rx="150" ry="100" fill="red"/>'
+      // In the middle, inside and outside of the margin on the left, and at the top.
+      const spots = [
+        [48, 48],
+        [13, 48],
+        [6, 48],
+        [48, 3],
+      ]
+      assert.deepEqual(await choose(drawing(oval), ...spots), ['96x96', red, red, white, white])
+      assert.equal(await text(message), '')
+      const yellow = '<rect width="300" height="200" fill="#ff0"/>' + oval
+      const ground = '255 255 0'
+      assert.deepEqual(await choose(drawing(yellow), ...spots), ['96x96', red, red, red, ground])
+      // One in white would not show on white.
+      const bright = oval.replace('red', '#fff')
+      assert.deepEqual(await choose(drawing(bright), ...spots), ['96x96', white, white, dark, dark])
+      // An app icon fills the square up to its round corners.
+      const round = '<rect width="200" height="200" rx="40" fill="red"/>'
+      const square = 'width="200" height="200"'
+      assert.deepEqual(await choose(drawing(round, square), ...spots, [0, 0]), [
+        '96x96',
+        red,
+        red,
+        red,
+        red,
+        white,
+      ])
+      // The middle of a photo fills it as well.
+      const photo =
+        '<rect width="100" height="200" fill="blue"/><rect x="100" width="200" height="200" fill="red"/>'
+      const [, left, right, top] = await choose(drawing(photo), [3, 48], [92, 48], [48, 3])
+      assert.match(left, /^\d \d 25\d$/)
+      for (const color of [right, top]) assert.match(color, /^25\d \d \d$/)
+      // A drawing without a size of its own keeps its shape.
+      const [, ...cross] = await choose(
+        drawing('<path d="M10 0h4v24h-4zM0 10h24v4H0z" fill="red"/>', 'viewBox="0 0 24 24"'),
+        [14, 48],
+        [81, 48],
+        [48, 14],
+        [48, 81],
+      )
+      assert.deepEqual(cross, [red, red, red, red])
+
+      // The picture alone makes no rule, and it shows wherever the merchant does.
+      await choose(drawing(block))
+      const own = await source(badge)
+      assert.match(own, /^data:image\/png;base64,/)
+      assert.equal(await text('dialog .ownPicture'), 'Bild ändern\nBild entfernen')
+      await click(saving)
+      await until('dialog .settingsFeedback', /^Händler gespeichert · Synchronisiert$/)
+      assert.deepEqual(await kept(), { shopImages: { spotify: own } })
+      assert.equal(await source('dialog .shopItem img'), own)
+      assert.equal(await text('dialog .shopItem small'), 'Streaming')
+      await click('dialog [data-act=close]')
+      assert.equal(await source('#results .logo img'), own)
+      await click('#results [data-act^=edit-]')
+      assert.equal(await source('dialog .logo img'), own)
+      await click('dialog [data-act=close]')
+
+      // It goes away again on its own.
+      await click('[data-act=settings]')
+      await walk('manageShops')
+      await typed('#shopQuery', 'spotify')
+      await walk('shopItem-0')
+      await click('dialog [data-act=removePicture]')
+      assert.equal(await text('dialog .ownPicture'), standard)
+      await click(saving)
+      await until('dialog .settingsFeedback', /^Händler gespeichert/)
+      assert.deepEqual(await kept(), { shopImages: {} })
+
+      // A new merchant shows its letters until it has a picture. An error of the form stands at
+      // the form and leaves the picture in place.
+      await walk('newShop')
+      await typed('[name=shopName]', 'Spotify')
+      assert.equal(await text('dialog .ownPicture .logo'), 'S')
+      await choose(drawing(block))
+      await click('[data-for=shopCat]')
+      await keys('lebensm\uE007')
+      await click(saving)
+      await until(mainDialog + ' form > [role=alert]', /^Bereits vergeben an Spotify\.$/)
+      assert.equal(await text(message), '')
+      await typed('[name=shopName]', 'Testladen')
+      assert.equal(await source(badge), own)
+      await click(saving)
+      await until('dialog .settingsFeedback', /^Händler gespeichert/)
+      assert.deepEqual(await kept(), {
+        shops: { '@testladen': { name: 'Testladen', cat: 'Lebensmittel', aliases: [] } },
+        shopImages: { '@testladen': own },
+      })
+      await typed('#shopQuery', 'testladen')
+      await walk('shopItem-0', 'resetShop')
+      assert.equal(
+        await text('dialog p:not([role=alert])'),
+        'Deine Händlerregel und dein Bild für Testladen werden entfernt. Deine Buchungen bleiben erhalten.',
+      )
+      await click(saving)
+      await until('dialog .settingsFeedback', /^Händlerregel entfernt/)
+      assert.deepEqual(await kept(), { shops: {}, shopImages: {} })
       assert.deepEqual(errors, [])
     })
 

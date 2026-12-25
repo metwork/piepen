@@ -406,6 +406,26 @@ dialog details summary {
   background: var(--soft);
   color: var(--icon);
 }
+.ownPicture > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.ownPicture .logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  /* A white picture on a white window. */
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.ownPicture > p {
+  margin-top: 8px;
+}
+.ownPicture > p:empty {
+  display: none;
+}
 .shopList {
   max-height: 46dvh;
   overflow: auto;

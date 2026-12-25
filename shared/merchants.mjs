@@ -173,12 +173,21 @@ export function changeShop(s, id, name, cat, aliases) {
     cat,
     aliases: [...new Set(terms.slice(1).filter((x) => normalizeShop(x) !== normalizeShop(name)))],
   }
-  s.shops = { ...s.shops, [id || '@' + normalizeShop(name)]: item }
+  id ||= '@' + normalizeShop(name)
+  s.shops = { ...s.shops, [id]: item }
+  return id
 }
 export function removeShop(s, id) {
   s.shops = { ...s.shops }
   delete s.shops[id]
   delete s.tags['shop:' + id]
+  setShopImage(s, id, '')
+}
+// The user's own picture of a merchant, as a data: address. It is kept apart from the rules,
+// because a merchant with a rule of its own is categorized by that rule alone.
+export function setShopImage(s, id, image) {
+  if (image) s.shopImages = { ...s.shopImages, [id]: image }
+  else if (s.shopImages) delete s.shopImages[id]
 }
 
 // Merchant category codes are independent of bank transaction codes.

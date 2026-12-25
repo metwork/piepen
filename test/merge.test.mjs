@@ -52,6 +52,11 @@ test('Deletions, additions and edits of different rows on two devices combine', 
   assert.equal(merged.rows[1].memo, 'Dezember')
 })
 
+test('Pictures of different merchants from two devices combine', () => {
+  const [mine, theirs] = ['one', 'two'].map((id) => ({ ...base(), shopImages: { [id]: 'data:,' } }))
+  assert.deepEqual(mergeStates(base(), mine, theirs).shopImages, { one: 'data:,', two: 'data:,' })
+})
+
 test('Editing the amount of a manual row replaces it once', () => {
   const mine = base()
   mine.rows[2].amount = -350

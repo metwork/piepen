@@ -9,30 +9,34 @@ import {
   normalizeShop,
   paymentTitle,
   removeShop,
+  setShopImage,
   shopIndex,
   shopSlug,
 } from '../../shared/merchants.mjs'
 import { payee, serviceOf } from '../../shared/payment-services.mjs'
 import { categoryField } from './category-picker.mjs'
 import { $, backLink, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './dom.mjs'
+import { pictureField, wirePicture } from './pictures.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
 import { withCircle } from './unseen.mjs'
 
-export function shopBadge(name, brand, service) {
-  // Icons from web/shops/ come first: the merchant's own, else that of the payment service. Simple
-  // Icons logos and then initials fill the rest.
+const imageBadge = (src, look) =>
+  '<span class="logo imageLogo ' +
+  look +
+  '" aria-hidden="true"><img src="' +
+  esc(src) +
+  '" alt=""></span>'
+const shopImage = (shop) => (shop && app.data.shopImages?.[shop.id]) || ''
+export function shopBadge(name, shop, service, image = shopImage(shop)) {
+  if (image) return imageBadge(image, 'full')
+  // Without a picture of the user, icons from web/shops/ come first: the merchant's own, else that
+  // of the payment service. Simple Icons logos and then initials fill the rest.
+  const brand = shop?.brand
   const slug = [brand && shopSlug(brand), service || providerSlug(name)].find(
     (s) => s && Object.hasOwn(shopFiles, s),
   )
-  if (slug)
-    return (
-      '<span class="logo imageLogo ' +
-      shopFiles[slug] +
-      '" aria-hidden="true"><img src="' +
-      shopIcon(slug) +
-      '" alt=""></span>'
-    )
+  if (slug) return imageBadge(shopIcon(slug), shopFiles[slug])
   const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand]
   if (logo) {
     const [hex, path] = logo
@@ -73,7 +77,7 @@ export function shopTitle(r) {
 // A shop that Piepen does not know gets the icon of the payment service in front of it.
 export function bookingBadge(r, name = shopTitle(r)) {
   const shop = !r.transfer && r.amount < 0 && findShop(r, app.data)
-  return shopBadge(name, shop && shop.brand, !shop && serviceOf(r.name))
+  return shopBadge(name, shop, !shop && serviceOf(r.name))
 }
 
 export const shopLine = (r, mark = '') =>
@@ -119,7 +123,7 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
         .map((item, i) =>
           btn(
             'shopItem-' + i,
-            shopBadge(item.name, item.brand) +
+            shopBadge(item.name, item) +
               '<span>' +
               esc(item.name) +
               '<small>' +
@@ -149,36 +153,56 @@ function shopForm(item, back) {
   const tag = 'shop:' + item?.id
   const reset = item?.edited || app.data.tags[tag]
   const action = item?.brand ? 'Standard wiederherstellen' : 'Händler entfernen'
-  modal(
+  const own = shopImage(item)
+  const given = {
+    shopName: item?.name || '',
+    shopCat: app.data.tags[tag] || item?.cat || '',
+    aliases: item?.aliases.join(', ') || '',
+  }
+  const form = modal(
     item ? 'Händler bearbeiten' : 'Neuer Händler',
     backLink('back', 'Händler') +
-      field('Anzeigename', 'shopName', item?.name || '', 'required maxlength="90"') +
+      pictureField +
+      field('Anzeigename', 'shopName', given.shopName, 'required maxlength="90"') +
       '<label>Kategorie' +
-      categoryField('shopCat', app.data.tags[tag] || item?.cat || '', 'Bitte auswählen') +
+      categoryField('shopCat', given.shopCat, 'Bitte auswählen') +
       '</label>' +
       field(
         'Weitere Schreibweisen (mit Komma trennen)',
         'aliases',
-        item?.aliases.join(', ') || '',
+        given.aliases,
         'maxlength="1000" placeholder="z. B. Muster Markt, Mustermarkt"',
       ) +
       '<p>Gilt auch für frühere Abbuchungen. Manuelle Zuordnungen bleiben erhalten. Namen von Zahlungsdiensten allein sind zu allgemein.</p>' +
       (reset ? btn('resetShop', action, 'danger') : ''),
     (f) => {
-      changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(','))
-      if (item) delete app.data.tags[tag]
+      let id = item?.id
+      const { image } = picture
+      // A picture alone makes no rule. That would change the categories of some bookings.
+      const onlyImage = item && image !== own && Object.keys(given).every((k) => f[k] === given[k])
+      if (!onlyImage) {
+        id = changeShop(app.data, id, f.shopName, f.shopCat, f.aliases.split(','))
+        if (item) delete app.data.tags[tag]
+      }
+      setShopImage(app.data, id, image)
       return save('Händler gespeichert', back)
     },
   )
   $('[data-act=back]').onclick = back
+  const { shopName } = form.elements
+  const picture = wirePicture(form, own, (image) => shopBadge(shopName.value, item, '', image))
+  // Without a picture the letters of the name stand there.
+  shopName.oninput = picture.show
   if (reset)
     $('[data-act=resetShop]').onclick = () => {
       modal(
         action + '?',
         backLink('back', 'Händler bearbeiten') +
-          '<p>Die eigene Händlerregel für ' +
-          esc(item.name) +
-          ' wird entfernt. Deine Buchungen bleiben erhalten.</p>',
+          '<p>' +
+          (own
+            ? 'Deine Händlerregel und dein Bild für ' + esc(item.name) + ' werden'
+            : 'Deine Händlerregel für ' + esc(item.name) + ' wird') +
+          ' entfernt. Deine Buchungen bleiben erhalten.</p>',
         () => {
           removeShop(app.data, item.id)
           return save('Händlerregel entfernt', back)

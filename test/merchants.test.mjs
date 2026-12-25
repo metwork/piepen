@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { paymentTitle, shopIndex, changeShop, findShop, removeShop } from '../shared/merchants.mjs'
+import {
+  paymentTitle,
+  shopIndex,
+  changeShop,
+  findShop,
+  removeShop,
+  setShopImage,
+} from '../shared/merchants.mjs'
 import {
   category,
   categoryInfo,
@@ -90,6 +97,25 @@ test('Custom names and aliases work retroactively, survive serialization and lea
   assert.equal(findShop(a, s).brand, 'Anthropic')
   removeShop(s, id)
   assert.equal(category(a, s), 'Digitale Dienste')
+})
+test('A picture of the user makes no rule, stays with its merchant and goes with it', () => {
+  let s = state()
+  const r = debit('Anthropic')
+  const { id } = findShop(r, s)
+  setShopImage(s, id, 'data:,a')
+  assert.ok(!findShop(r, s).edited)
+  assert.equal(category(r, s), 'Digitale Dienste')
+  // A new merchant tells its id, so that its picture can follow, and keeps it under another name.
+  const own = changeShop(s, null, 'Testladen', 'Lebensmittel', [])
+  assert.equal(findShop(debit('Testladen'), s).id, own)
+  setShopImage(s, own, 'data:,b')
+  assert.equal(changeShop(s, own, 'Musterwerk', 'Lebensmittel', []), own)
+  s = prepare(JSON.parse(JSON.stringify(s)))
+  assert.deepEqual(s.shopImages, { [id]: 'data:,a', [own]: 'data:,b' })
+  setShopImage(s, id, '')
+  assert.deepEqual(s.shopImages, { [own]: 'data:,b' })
+  removeShop(s, own)
+  assert.deepEqual(s.shopImages, {})
 })
 test('Bank MCC is a fallback and never overrides a confirmed category or merchant', () => {
   const s = state(),

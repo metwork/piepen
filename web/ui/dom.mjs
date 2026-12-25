@@ -142,7 +142,8 @@ export const quick = (act, title, symbol) =>
   '</button>'
 // While a form is being processed its button rests. Errors appear in the form itself.
 export function onSubmit(form, submit) {
-  const alert = form.querySelector('[role=alert]')
+  // A part of the form can have a message of its own.
+  const alert = form.querySelector(':scope > [role=alert]')
   const button = form.querySelector('.primary:not([data-act])')
   form.onsubmit = async (e) => {
     e.preventDefault()

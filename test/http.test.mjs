@@ -134,6 +134,9 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
   await t.test('App icons are served in their declared sizes', async () => {
     const manifest = await (await fetch(origin + '/app.webmanifest')).json()
     const html = await (await fetch(origin)).text()
+    // Pictures of the user are part of the data, and nothing comes from elsewhere.
+    const policy = (await fetch(origin)).headers.get('content-security-policy')
+    assert.match(policy, /^default-src 'self'; img-src 'self' data:; /)
     const links = [
       ...html.matchAll(/<link rel="(?:apple-touch-icon|icon)"[^>]*sizes="([^"]+)" href="([^"]+)"/g),
     ]
@@ -250,9 +253,12 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     rows: [],
     tags: {},
     cycles: {},
+    shopImages: { '@testladen': 'data:image/png;base64,' },
   }
   assert.equal((await post('save', { version: 0, state }, one)).status, 200)
-  assert.equal((await (await post('state', {}, two)).json()).state.balance, 10200)
+  const shared = (await (await post('state', {}, two)).json()).state
+  assert.equal(shared.balance, 10200)
+  assert.deepEqual(shared.shopImages, state.shopImages)
   assert.equal((await post('save', { version: 0, state }, two)).status, 409)
   assert.equal((await post('backup', {}, two)).status, 200)
   assert.deepEqual(await (await post('last-backup', {}, two)).json(), { at: 0 })

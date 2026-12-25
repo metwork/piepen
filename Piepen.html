@@ -1631,6 +1631,26 @@ dialog details summary {
   background: var(--soft);
   color: var(--icon);
 }
+.ownPicture > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.ownPicture .logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  /* A white picture on a white window. */
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.ownPicture > p {
+  margin-top: 8px;
+}
+.ownPicture > p:empty {
+  display: none;
+}
 .shopList {
   max-height: 46dvh;
   overflow: auto;
@@ -4858,12 +4878,19 @@ function changeShop(s, id, name, cat, aliases) {
     cat,
     aliases: [...new Set(terms.slice(1).filter((x) => normalizeShop(x) !== normalizeShop(name)))]
   };
-  s.shops = { ...s.shops, [id || "@" + normalizeShop(name)]: item };
+  id ||= "@" + normalizeShop(name);
+  s.shops = { ...s.shops, [id]: item };
+  return id;
 }
 function removeShop(s, id) {
   s.shops = { ...s.shops };
   delete s.shops[id];
   delete s.tags["shop:" + id];
+  setShopImage(s, id, "");
+}
+function setShopImage(s, id, image) {
+  if (image) s.shopImages = { ...s.shopImages, [id]: image };
+  else if (s.shopImages) delete s.shopImages[id];
 }
 var mccGroups = {
   Lebensmittel: "5411 5422 5441 5451 5462 5499 5921",
@@ -5102,9 +5129,9 @@ for (const [cat, types2] of Object.entries(businessTypes)) {
     const word = foldWord(term), entry3 = { word, term, cat };
     typeIndex.set(word, entry3);
     if (word.length < 7) continue;
-    for (const size of [word.length - 1, word.length, word.length + 1]) {
-      if (!similarTypes.has(size)) similarTypes.set(size, []);
-      similarTypes.get(size).push(entry3);
+    for (const size2 of [word.length - 1, word.length, word.length + 1]) {
+      if (!similarTypes.has(size2)) similarTypes.set(size2, []);
+      similarTypes.get(size2).push(entry3);
     }
   }
 }
@@ -8168,7 +8195,7 @@ var fmt = (n) => app.hidden ? "•••• €" : money(n);
 var panel = (title2, tab, content) => '<section><div class="flex"><h2>' + title2 + "</h2>" + btn("goto-" + tab, "Alle anzeigen " + icon("right"), "link") + "</div>" + content + "</section>";
 var quick = (act, title2, symbol) => '<button type="button" class="gear" data-act="' + act + '" aria-label="' + title2 + '" title="' + title2 + '">' + icon(symbol) + "</button>";
 function onSubmit(form, submit) {
-  const alert = form.querySelector("[role=alert]");
+  const alert = form.querySelector(":scope > [role=alert]");
   const button = form.querySelector(".primary:not([data-act])");
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -9090,6 +9117,138 @@ function pickCategory(button) {
     block: "center"
   });
   if (matchMedia("(pointer: fine)").matches) search.focus();
+}
+
+// web/ui/pictures.mjs
+var pictureField = '<div class="ownPicture"><div></div><input type="file" accept="image/*" hidden><p role="alert"></p></div>';
+function wirePicture(form, image, badge2) {
+  const saving = form.querySelector(":scope > .primary");
+  const [view, input, alert] = form.querySelector(".ownPicture").children;
+  const show = () => {
+    view.innerHTML = badge2(image) + btn("choosePicture", image ? "Bild ändern" : "Eigenes Bild auswählen") + (image ? btn("removePicture", "Bild entfernen", "link danger") : "");
+  };
+  view.onclick = ({ target }) => {
+    const act = target.closest("button")?.dataset.act;
+    if (act === "choosePicture") input.click();
+    if (act !== "removePicture") return;
+    image = "";
+    show();
+  };
+  input.onchange = async () => {
+    const [file] = input.files;
+    if (!file) return;
+    alert.textContent = "";
+    saving.disabled = true;
+    try {
+      image = await iconFrom(file);
+      show();
+    } catch {
+      alert.textContent = "Dieses Bild lässt sich nicht öffnen. Nimm eine JPG- oder PNG-Datei.";
+    } finally {
+      input.value = "";
+      saving.disabled = false;
+    }
+  };
+  show();
+  return {
+    show,
+    get image() {
+      return image;
+    }
+  };
+}
+var size = 96;
+var margin = 10;
+function surface(width2, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width2));
+  canvas.height = Math.max(1, Math.round(height));
+  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  pen.imageSmoothingQuality = "high";
+  return { canvas, pen };
+}
+function resized(source, width2, height) {
+  const { canvas, pen } = surface(width2, height);
+  pen.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+function background({ canvas, pen }) {
+  const { width: width2, height } = canvas;
+  const { data } = pen.getImageData(0, 0, width2, height);
+  const at = ([x, y]) => {
+    const start = 4 * (Math.floor(y * height) * width2 + Math.floor(x * width2));
+    return [...data.subarray(start, start + 4)];
+  };
+  const near = 0.02, far = 0.98;
+  const corners = [
+    [near, near],
+    [far, near],
+    [near, far],
+    [far, far]
+  ].map(at);
+  const isClear = ([, , , alpha]) => alpha < 128;
+  if (corners.some(isClear)) {
+    const filled = [
+      [0.5, near],
+      [0.5, far],
+      [near, 0.5],
+      [far, 0.5],
+      [0.13, 0.13],
+      [0.87, 0.13],
+      [0.13, 0.87],
+      [0.87, 0.87]
+    ].every((place) => !isClear(at(place)));
+    let light = 0, seen2 = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      light += data[i + 3] * (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+      seen2 += data[i + 3];
+    }
+    return { color: light > 225 * seen2 ? "#172e30" : "#fff", padded: !filled };
+  }
+  const [first] = corners;
+  const plain2 = corners.every((color) => color.every((part, i) => Math.abs(part - first[i]) < 24));
+  return { color: plain2 && "rgb(" + first.slice(0, 3) + ")" };
+}
+async function withSize(file) {
+  if (file.type !== "image/svg+xml") return file;
+  const drawing = new DOMParser().parseFromString(await file.text(), file.type);
+  const root = drawing.documentElement;
+  const box3 = root.viewBox?.baseVal;
+  if (!box3?.width) return file;
+  root.setAttribute("width", box3.width);
+  root.setAttribute("height", box3.height);
+  return new Blob([new XMLSerializer().serializeToString(drawing)], { type: file.type });
+}
+var asAddress = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = reject;
+  reader.readAsDataURL(file);
+});
+async function iconFrom(file) {
+  const image = new Image();
+  image.src = await asAddress(await withSize(file));
+  await image.decode();
+  const { naturalWidth, naturalHeight } = image;
+  if (!naturalWidth || !naturalHeight) throw Error("Picture without a size");
+  const longest = Math.max(naturalWidth, naturalHeight);
+  const scale = Math.min(2048, Math.max(4 * size, longest)) / longest;
+  let source = resized(image, naturalWidth * scale, naturalHeight * scale);
+  const small2 = 128 / Math.max(source.width, source.height);
+  const sample = surface(source.width * small2, source.height * small2);
+  sample.pen.drawImage(source, 0, 0, sample.canvas.width, sample.canvas.height);
+  const { color, padded } = background(sample);
+  const inner = padded ? size - 2 * margin : size;
+  const side2 = color ? Math.max(source.width, source.height) : Math.min(source.width, source.height);
+  const width2 = inner * source.width / side2;
+  const height = inner * source.height / side2;
+  while (source.width > 2 * width2) source = resized(source, source.width / 2, source.height / 2);
+  const { canvas, pen } = surface(size, size);
+  pen.fillStyle = color || "#fff";
+  pen.fillRect(0, 0, size, size);
+  pen.drawImage(source, (size - width2) / 2, (size - height) / 2, width2, height);
+  const exact = canvas.toDataURL("image/png");
+  return exact.length < 12e3 ? exact : canvas.toDataURL("image/jpeg", 0.9);
 }
 
 // shared/classifier.mjs
@@ -12581,12 +12740,15 @@ var refreshBank = () => {
 };
 
 // web/ui/categories.mjs
-function shopBadge(name, brand, service) {
+var imageBadge = (src, look) => '<span class="logo imageLogo ' + look + '" aria-hidden="true"><img src="' + esc(src) + '" alt=""></span>';
+var shopImage = (shop) => shop && app.data.shopImages?.[shop.id] || "";
+function shopBadge(name, shop, service, image = shopImage(shop)) {
+  if (image) return imageBadge(image, "full");
+  const brand = shop?.brand;
   const slug = [brand && shopSlug(brand), service || providerSlug(name)].find(
     (s) => s && Object.hasOwn(shopFiles, s)
   );
-  if (slug)
-    return '<span class="logo imageLogo ' + shopFiles[slug] + '" aria-hidden="true"><img src="' + shopIcon(slug) + '" alt=""></span>';
+  if (slug) return imageBadge(shopIcon(slug), shopFiles[slug]);
   const logo2 = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand];
   if (logo2) {
     const [hex, path] = logo2;
@@ -12611,7 +12773,7 @@ function shopTitle(r) {
 }
 function bookingBadge(r, name = shopTitle(r)) {
   const shop = !r.transfer && r.amount < 0 && findShop(r, app.data);
-  return shopBadge(name, shop && shop.brand, !shop && serviceOf(r.name));
+  return shopBadge(name, shop, !shop && serviceOf(r.name));
 }
 var shopLine = (r, mark = "") => withCircle(bookingBadge(r), mark) + "<span>" + esc(shopTitle(r));
 function manageShops({ term = "", own = false, top = 0 } = {}) {
@@ -12642,7 +12804,7 @@ function manageShops({ term = "", own = false, top = 0 } = {}) {
     box3.innerHTML = items.map(
       (item, i) => btn(
         "shopItem-" + i,
-        shopBadge(item.name, item.brand) + "<span>" + esc(item.name) + "<small>" + esc(assigned(item)) + (item.edited ? " · Eigene Regel" : "") + "</small></span>" + icon("right"),
+        shopBadge(item.name, item) + "<span>" + esc(item.name) + "<small>" + esc(assigned(item)) + (item.edited ? " · Eigene Regel" : "") + "</small></span>" + icon("right"),
         "shopItem"
       )
     ).join("") || "<p>Kein passender Händler.</p>";
@@ -12663,26 +12825,41 @@ function shopForm(item, back) {
   const tag = "shop:" + item?.id;
   const reset = item?.edited || app.data.tags[tag];
   const action = item?.brand ? "Standard wiederherstellen" : "Händler entfernen";
-  modal(
+  const own = shopImage(item);
+  const given = {
+    shopName: item?.name || "",
+    shopCat: app.data.tags[tag] || item?.cat || "",
+    aliases: item?.aliases.join(", ") || ""
+  };
+  const form = modal(
     item ? "Händler bearbeiten" : "Neuer Händler",
-    backLink("back", "Händler") + field("Anzeigename", "shopName", item?.name || "", 'required maxlength="90"') + "<label>Kategorie" + categoryField("shopCat", app.data.tags[tag] || item?.cat || "", "Bitte auswählen") + "</label>" + field(
+    backLink("back", "Händler") + pictureField + field("Anzeigename", "shopName", given.shopName, 'required maxlength="90"') + "<label>Kategorie" + categoryField("shopCat", given.shopCat, "Bitte auswählen") + "</label>" + field(
       "Weitere Schreibweisen (mit Komma trennen)",
       "aliases",
-      item?.aliases.join(", ") || "",
+      given.aliases,
       'maxlength="1000" placeholder="z. B. Muster Markt, Mustermarkt"'
     ) + "<p>Gilt auch für frühere Abbuchungen. Manuelle Zuordnungen bleiben erhalten. Namen von Zahlungsdiensten allein sind zu allgemein.</p>" + (reset ? btn("resetShop", action, "danger") : ""),
     (f) => {
-      changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(","));
-      if (item) delete app.data.tags[tag];
+      let id = item?.id;
+      const { image } = picture;
+      const onlyImage = item && image !== own && Object.keys(given).every((k) => f[k] === given[k]);
+      if (!onlyImage) {
+        id = changeShop(app.data, id, f.shopName, f.shopCat, f.aliases.split(","));
+        if (item) delete app.data.tags[tag];
+      }
+      setShopImage(app.data, id, image);
       return save("Händler gespeichert", back);
     }
   );
   $("[data-act=back]").onclick = back;
+  const { shopName } = form.elements;
+  const picture = wirePicture(form, own, (image) => shopBadge(shopName.value, item, "", image));
+  shopName.oninput = picture.show;
   if (reset)
     $("[data-act=resetShop]").onclick = () => {
       modal(
         action + "?",
-        backLink("back", "Händler bearbeiten") + "<p>Die eigene Händlerregel für " + esc(item.name) + " wird entfernt. Deine Buchungen bleiben erhalten.</p>",
+        backLink("back", "Händler bearbeiten") + "<p>" + (own ? "Deine Händlerregel und dein Bild für " + esc(item.name) + " werden" : "Deine Händlerregel für " + esc(item.name) + " wird") + " entfernt. Deine Buchungen bleiben erhalten.</p>",
         () => {
           removeShop(app.data, item.id);
           return save("Händlerregel entfernt", back);

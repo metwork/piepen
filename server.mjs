@@ -323,7 +323,7 @@ const server = http
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     )
     if (req.headers.host !== base.host || !req.url.startsWith('/')) return res.writeHead(403).end()
     const [path, query] = req.url.split('?')
