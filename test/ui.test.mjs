@@ -1493,6 +1493,28 @@ test(
       assert.deepEqual(errors, [])
     })
 
+    await bookingTest('controls show the focus, but not the whole window', async () => {
+      const seen = await page(
+        withBookings +
+          `
+          show(booking({}))
+          const window = q('dialog[open]')
+          // As an iPhone does it when a window opens.
+          window.tabIndex = -1
+          return [window, q('.acceptCategory')].map((el) => {
+            el.focus({ focusVisible: true })
+            const { outlineStyle } = getComputedStyle(el)
+            return [document.activeElement === el, el.matches(':focus-visible'), outlineStyle]
+          })`,
+      )
+      assert.deepEqual(seen, [
+        [true, true, 'none'],
+        [true, true, 'solid'],
+      ])
+      await page("document.querySelector('dialog[open]').removeAttribute('tabindex')")
+      assert.deepEqual(errors, [])
+    })
+
     await bookingTest('single bookings can be left out of a new category', async () => {
       const [others, line] = ['.txOthers', '.txReach']
       const [rate2, trip, rate1] = [
@@ -1510,6 +1532,12 @@ test(
       assert.deepEqual(await listed(), [rate2, trip, rate1])
       const second = await page(withFollowers + 'return longDate(payments()[1].date)')
       assert.equal(await text('.follower span'), second)
+      // The ticks stand at the right edge, below the switch and beside the amounts.
+      const order = await page(`
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+        const [day, amount, tick] = ['span', 'b', 'input'].map((x) => box('.follower ' + x))
+        return [day.right <= amount.left, amount.right < tick.left, tick.top < amount.bottom]`)
+      assert.deepEqual(order, [true, true, true])
 
       // The line counts along, and what is left out says what becomes of it.
       await click('.follower:nth-child(2)')

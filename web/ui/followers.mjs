@@ -83,17 +83,17 @@ function followerRow(r, x, choice, left) {
   const cat = bookingCategory(x)
   const about = [name !== shopTitle(r) && name, shortPurpose(x.note)].filter(Boolean)
   return (
-    '<label class="check follower"><input type="checkbox" value="' +
-    app.data.rows.indexOf(x) +
-    '"' +
-    (left ? '' : ' checked') +
-    '><span>' +
+    '<label class="check follower"><span>' +
     longDate(x.date) +
     '</span><b class="' +
     (x.amount > 0 ? 'green' : '') +
     '">' +
     signedAmount(x) +
-    '</b>' +
+    '</b><input type="checkbox" value="' +
+    app.data.rows.indexOf(x) +
+    '"' +
+    (left ? '' : ' checked') +
+    '>' +
     about.map((text) => '<small>' + esc(text) + '</small>').join('') +
     '<small class="stays">' +
     (cat === choice

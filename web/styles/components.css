@@ -404,6 +404,10 @@ header img {
   outline: 3px solid #c78617;
   outline-offset: 3px;
 }
+/* An iPhone gives the focus to the open window itself, which needs no frame. */
+dialog:focus-visible {
+  outline: none;
+}
 @media (max-width: 620px) {
   .free strong {
     font-size: 24px;
