@@ -53,12 +53,18 @@ function dailyProfile(s, today, recent, fixed, days, active) {
   const archive = archiveFor(s, today)
     .filter((a) => distance(today, a.date) > 1)
     .slice(-35)
-  const observed = new Set(archive.map((a) => day(a.date, 1)))
+  const estimated = archive.map((a) => day(a.date, 1))
+  // The days a category can be compared on. A new one has no estimates from before.
+  const comparable = (name) => {
+    const first = archive.findIndex((a) => Object.hasOwn(a.costs, name))
+    return new Set(first < 0 ? [] : estimated.slice(first))
+  }
   for (const r of spend) {
     const name = category(r, s)
     if (!groups.has(name))
       groups.set(name, {
         name,
+        observed: comparable(name),
         dates: new Set(),
         week: Array(7).fill(0),
         paid: 0,
@@ -73,7 +79,7 @@ function dailyProfile(s, today, recent, fixed, days, active) {
     g.total += w
     g.week[weekday(r.date)] += w
     if (phase && afterPay(r.date)) g.paid += w
-    if (observed.has(r.date)) g.actual += amount
+    if (g.observed.has(r.date)) g.actual += amount
   }
   for (const g of groups.values()) {
     const dates = [...g.dates].sort().reverse()
@@ -82,7 +88,7 @@ function dailyProfile(s, today, recent, fixed, days, active) {
       0,
     )
     const factor =
-      observed.size >= 21 && expected && dates.length >= 4
+      g.observed.size >= 21 && expected && dates.length >= 4
         ? Math.max(0.8, Math.min(1.2, 1 + 0.35 * (g.actual / expected - 1)))
         : 1
     g.base = (g.total / total) * factor

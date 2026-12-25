@@ -22,7 +22,8 @@ export const rules = {
     /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
   Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
-  'Geschenke & Spenden': /geschenk|geburtstag|spende/i,
+  Spenden: /spende/i,
+  Geschenke: /geschenk|geburtstag/i,
   'Bücher & Zeitungen':
     /thalia|hugendubel|buchhandlung|bücherei|zeitung|zeit online|spiegel ?(?:\+|plus)|spiegel online|der spiegel|handelsblatt|readly|tolino|kindle unlimited/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag/i,
@@ -59,14 +60,19 @@ export const rules = {
   Mobilität: /mobilität/i,
   Sport:
     /fitness|fitx|mcfit|\bgym\b|gymondo|clever fit|urban sports|wellpass|crossfit|\byoga|pilates|kletterhalle|boulder|schwimmbad|hallenbad/i,
-  Freizeit: /kino|audible|prime video/i,
+  Kino: /\b(?!heimkino)[a-zäöü]*kino[a-zäöü]*|cineplex|cinemaxx/i,
   Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
   Bekleidung:
     /zalando|about you|h&m|\bc&a\b|primark|deichmann|snipes|peek ?& ?cloppenburg|tk ?maxx|new yorker|uniqlo|bekleidung|modehaus/i,
   Elektronik: /media\s?markt|saturn|apple store|cyberport|notebooksbilliger|gravis|euronics/i,
   Shopping: /amazon|amzn|ikea|otto\.de/i,
   Haushalt: /$^/,
-  'Internet & Mobilfunk': /vodafone|telekom|o2 |telefonica|1&1/i,
+  // On its own the word "Internet" only counts at the end or before a month. Elsewhere it is often
+  // part of a name or an address. The DSL Bank grants loans.
+  'Internet & Telefon':
+    /festnetz|\bv?dsl\b(?! ?bank)|glasfaser|telekommunikation|(?:internet|kabel|telefon)[ -]?(?:anschlu(?:ss|ß)|vertrag|rechnung|kosten|geb(?:ü|ue)hr)|\binternet\b(?=\P{L}*(?:(?:jan|feb|mär|maer|apr|mai|jun|jul|aug|sep|okt|nov|dez)\p{L}*\P{L}*)?$)/iu,
+  Mobilfunk:
+    /mobilfunk|handy[ -]?(?:vertrag|rechnung|kosten|tarif)|vodafone|telekom|\bo2\b|telefonica|1&1/i,
   // The dues of a health insurer. The letters BKK also stand for Bangkok.
   Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|huk|axa /i,
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
@@ -85,6 +91,7 @@ export const rules = {
   Kapitalerträge:
     /zinsgutschrift|habenzinsen|\bzinsen\b|dividende|aussch(?:ü|ue)ttung|ertragsgutschrift|kapitalertr(?:ä|ae)g/i,
   Gehalt: /gehalt|lohn|salary/i,
+  Mieteinnahmen: /\b[a-zäöü]*mieten?\b|miet(?:zahlung|einnahme|anteil)[a-z]*/i,
   Umbuchung: /$^/,
   Einnahmen: /$^/,
   Sonstiges: /$^/,
@@ -121,6 +128,7 @@ const businessTypes = {
   Tierarzt: 'Tierarzt Tierklinik',
   Sport: 'Fitnessstudio Schwimmbad Hallenbad Kletterhalle',
   Freizeit: 'Bowlingcenter',
+  Kino: 'Filmtheater Filmpalast Lichtspiele Lichtspielhaus',
   Reisen: 'Jugendherberge Ferienwohnung Campingplatz Reisebüro',
   'Baumarkt & Einrichtung': 'Baumarkt Möbelhaus Gartencenter',
 }
@@ -200,6 +208,7 @@ const incomeRules = [
   'Kapitalerträge',
   special.salary,
   special.refunds,
+  'Mieteinnahmen',
 ]
 const categoryRules = Object.entries(rules)
   .filter(([cat]) => !incomeRules.includes(cat))
@@ -209,22 +218,40 @@ const categoryRules = Object.entries(rules)
 const spendingOnly = new Set([special.savings, special.cash, 'Mitgliedschaft'])
 const automaticMatches = new WeakMap()
 const textOf = (r) => (r.name + ' ' + (r.note || '')).normalize('NFC')
-// Clubs, parties and charities take dues as well as donations. The wording decides, and the
-// payee only without a hint. "Beitrag" alone counts last, as a donation can be called that too.
+// Clubs, parties and charities take dues as well as donations. Phone companies charge for mobile
+// plans as well as for the connection at home. The wording decides, the first hint counts.
 const wordings = [
-  ['Mitgliedschaft', dues],
-  ['Geschenke & Spenden', rules['Geschenke & Spenden']],
-  ['Mitgliedschaft', /\b(?:monats|quartals|(?:halb)?jahres)?beitr[a-zä]*/i],
+  [
+    ['Mitgliedschaft', dues],
+    ['Spenden', rules.Spenden],
+    ['Geschenke', rules.Geschenke],
+    // A donation can be called "Beitrag" too.
+    ['Mitgliedschaft', /\b(?:monats|quartals|(?:halb)?jahres)?beitr[a-zä]*/i],
+  ],
+  [
+    [
+      'Internet & Telefon',
+      /festnetz|\bv?dsl\b|glasfaser|breitband|kabel|[a-z]*cable|[a-z]*zuhause|homespot|vodafone west/i,
+    ],
+    ['Mobilfunk', /[a-z]*mobil[a-z]*|handy[a-z]*|prepaid|\bsim\b/i],
+    // Bills for a mobile plan can name an address on the internet.
+    ['Internet & Telefon', /internet/i],
+  ],
 ]
-// So another payment to the same payee can belong to the other category, which byWording says.
-function duesOrDonation(found, r) {
-  if (r.amount > 0 || !wordings.some(([cat]) => cat === found.cat)) return found
+const hintsFor = (cat) => wordings.find((hints) => hints.some(([name]) => name === cat)) || []
+// What the wording says about a booking of this category or of one that is easily mixed up with it.
+export function wordingOf(cat, r) {
   const text = textOf(r)
-  for (const [cat, pattern] of wordings) {
+  for (const [name, pattern] of hintsFor(cat)) {
     const hit = pattern.exec(text)
-    if (hit) return { cat, match: hit[0], byWording: true }
+    if (hit) return { cat: name, match: hit[0] }
   }
-  return { ...found, byWording: true }
+}
+// The payee only counts without a hint. So another payment to it can belong to another category,
+// which byWording says.
+function goByWording(found, r) {
+  if (r.amount > 0 || !hintsFor(found.cat).length) return found
+  return { ...(wordingOf(found.cat, r) || found), byWording: true }
 }
 function classifyText(r) {
   const text = textOf(r)
@@ -237,7 +264,7 @@ function classifyText(r) {
   for (const [cat, pattern] of categoryRules) {
     if (r.amount > 0 && spendingOnly.has(cat)) continue
     const hit = pattern.exec(text)
-    if (hit) return duesOrDonation({ cat, match: hit[0] }, r)
+    if (hit) return goByWording({ cat, match: hit[0] }, r)
   }
   if (r.amount < 0) {
     const hit =
@@ -286,9 +313,9 @@ export function categoryInfo(r, s, contractId) {
   const found = shop && { cat: shop.cat, match: shop.name, shop: true }
   if (shop?.edited) return found
   if (r.fileCat && r.fileCat !== special.transfer) return { cat: r.fileCat, file: true }
-  if (found) return duesOrDonation(found, r)
+  if (found) return goByWording(found, r)
   const code = r.amount < 0 && mccCategory(r.mcc)
-  if (code) return duesOrDonation({ cat: code, match: 'MCC ' + r.mcc, mcc: true }, r)
+  if (code) return goByWording({ cat: code, match: 'MCC ' + r.mcc, mcc: true }, r)
   // Only cache text matches. User corrections are evaluated on every call.
   const cached = automaticMatches.get(r)
   let result
@@ -342,13 +369,15 @@ export const families = {
     'Rente & Pension',
     'Kapitalerträge',
     'Staatliche Leistungen',
+    'Mieteinnahmen',
   ],
   'Essen & Trinken': ['Lebensmittel', 'Restaurants'],
-  Finanzen: ['Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben', 'Kredit'],
+  Finanzen: ['Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben', 'Kredit', 'Spenden'],
   Freizeit: [
     'Streaming',
     'Gaming',
     'Veranstaltungen',
+    'Kino',
     'Reisen',
     'Bildung',
     'Sport',
@@ -360,12 +389,13 @@ export const families = {
   Kinder: ['Kinderbetreuung', 'Schule & Förderung'],
   Lifestyle: [
     'Shopping',
-    'Geschenke & Spenden',
+    'Geschenke',
     'Hosting & Server',
     'Digitale Dienste',
     'Bekleidung',
     'Elektronik',
     'Friseur',
+    'Mobilfunk',
   ],
   Mobilität: ['Tanken & Laden', 'Bus & Bahn', 'Auto', 'Taxi & Sharing'],
   Sonstiges: [],
@@ -378,11 +408,10 @@ export const families = {
     'Baufinanzierung',
     'Haushalt',
     'Baumarkt & Einrichtung',
-    'Internet & Mobilfunk',
+    'Internet & Telefon',
   ],
 }
-// Regular payments in these categories are everyday spending or income, not likely contracts.
-export const everyday = new Set([
+const everyday = new Set([
   'Drogerie',
   'Friseur',
   'Einnahmen',
@@ -394,6 +423,10 @@ export const everyday = new Set([
   'Elektronik',
   'Bargeld',
 ])
+// Regular payments in these categories are everyday spending or income, not likely contracts. Rent
+// that comes in belongs to a contract, though.
+export const isEveryday = (s, cat) =>
+  cat !== 'Mieteinnahmen' && (everyday.has(cat) || everyday.has(parentOf(s, cat)))
 // Bought often at varying amounts. Repeated equal charges there are no separate contracts.
 export const frequentShops = ['Restaurants', 'Lebensmittel', 'Drogerie', 'Friseur']
 // Spending that only counts as a contract when the amounts stay consistent.

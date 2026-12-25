@@ -155,8 +155,8 @@ test('A refund says nothing about the purchases at a known shop', () => {
   learn(s, refund, 'Shopping')
   assert.equal(category(refund, s), 'Shopping')
   assert.equal(category(pay('Zalando SE'), s), 'Bekleidung')
-  learn(s, pay('Zalando SE'), 'Geschenke & Spenden')
-  assert.equal(category(booking('Zalando'), s), 'Geschenke & Spenden')
+  learn(s, pay('Zalando SE'), 'Geschenke')
+  assert.equal(category(booking('Zalando'), s), 'Geschenke')
 })
 
 test('The former rule for everything behind PayPal becomes one for each shop', () => {
@@ -175,7 +175,7 @@ test('The former rule for everything behind PayPal becomes one for each shop', (
     // The shop has a rule already, or its own place in the directory.
     chosen('Testdienst', 'Reisen'),
     pay('Testdienst'),
-    chosen('Netflix', 'Geschenke & Spenden'),
+    chosen('Netflix', 'Geschenke'),
     pay('Netflix'),
   ]
   const tags = {
@@ -231,7 +231,7 @@ test('The version that only knew the shops behind PayPal left the other rules br
     s.rows.map((r) => category(r, s)),
     ['Elektronik', 'Shopping', 'Haushalt', 'Haushalt', 'Sonstiges', 'Reisen'],
   )
-  assert.equal(s.shopSchema, 8)
+  assert.equal(s.shopSchema, 9)
 })
 
 test('A category for income that applied to payments as well is left to money received', () => {

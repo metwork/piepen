@@ -38,7 +38,7 @@ const renamed = {
   'Staatliche Leistungen': ['Elterngeld', 'Leistungen der Bundesagentur für Arbeit'],
   Restaurants: ['Lieferservice'],
   'Steuern & Abgaben': ['Steuern'],
-  'Geschenke & Spenden': ['Geschenke', 'Spende'],
+  Spenden: ['Spende'],
   'Digitale Dienste': ['Cloud-Dienste', 'In-App-Käufe'],
   Streaming: ['Musik & Podcasts', 'Serien & Filme', 'Prime-Mitgliedschaft'],
   Reisen: ['Urlaub'],
@@ -50,7 +50,6 @@ const renamed = {
   'Taxi & Sharing': ['Taxi', 'Sharing / Gemietet'],
   'Strom & Gas': ['Strom', 'Gas'],
   Rundfunkbeitrag: ['Rundfunkgebühren'],
-  'Internet & Mobilfunk': ['Internet & Telefon', 'Mobilfunk'],
   'Baumarkt & Einrichtung': ['Bauen / Renovieren', 'Einrichtung'],
 }
 const names = new Map(

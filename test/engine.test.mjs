@@ -261,6 +261,25 @@ test('Repeated deviations correct categories and dates while manual settings sta
   assert.equal(contracts(state, '2026-03-15')[0].next, '2026-04-11')
 })
 
+test('A new category is not compared with the days before its first estimate', () => {
+  const rows = Array.from({ length: 60 }, (_, i) => ({
+    date: day(today, -i),
+    name: 'REWE',
+    amount: -100,
+  }))
+  const daily = (known) => {
+    const archive = Array.from({ length: 60 }, (_, i) => ({
+      date: day(today, -60 + i),
+      ids: '["main"]',
+      costs: i >= 60 - known ? { Lebensmittel: 60 } : { 'Essen & Trinken': 60 },
+      due: [],
+    }))
+    return forecast(prepare({ ...s, rows, archive }), today, 1).daily
+  }
+  assert.equal(daily(10), daily(0))
+  assert.ok(daily(30) < daily(0))
+})
+
 test('Salary deposits shape the spending profile of the following week', () => {
   const rows = ['2025-12-03', '2026-01-03', '2026-02-03'].flatMap((date) => [
     { name: 'Gehalt', amount: 250000, date },

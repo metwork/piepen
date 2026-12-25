@@ -53,7 +53,7 @@ test('Processors, different spellings and specific services use broad categories
     ['UBER *EATS', '', 'Uber Eats', 'Restaurants'],
     ['STRIPE', 'ANTHROPIC *CLAUDE SUB', 'Anthropic', 'Digitale Dienste'],
     ['GitHub Copilot', '', 'GitHub Copilot', 'Digitale Dienste'],
-    ['Lidl Connect', '', 'Lidl Connect', 'Internet & Mobilfunk'],
+    ['Lidl Connect', '', 'Lidl Connect', 'Mobilfunk'],
     ['ALDI SUED', '', 'ALDI Süd', 'Lebensmittel'],
   ]) {
     const r = debit(name, note)
@@ -170,8 +170,8 @@ test('Savings, donations, taxes, cash and energy have their own categories', () 
     ['Trade Republic Bank GmbH', 'Sparen'],
     ['Musterbank ETF Sparplan', 'Sparen'],
     ['Forderverein Musterhilfe - Arbeitsgem. fur Nachbarn', 'Mitgliedschaft'],
-    ['NABU.Landesverband Musterland', 'Geschenke & Spenden'],
-    ['Spende Musterhilfe', 'Geschenke & Spenden'],
+    ['NABU.Landesverband Musterland', 'Spenden'],
+    ['Spende Musterhilfe', 'Spenden'],
     ['Finanzamt München', 'Steuern & Abgaben'],
     ['Rundfunk ARD, ZDF, DRadio', 'Rundfunkbeitrag'],
     ['Geldautomat Sparkasse', 'Bargeld'],
@@ -285,7 +285,7 @@ test('The dues of a club are a membership unless the payment says what it is for
 test('Dues and donations to the same payee are told apart', () => {
   const s = state()
   const listed = (cat) => shopIndex(s).list.flatMap((shop) => (shop.cat === cat ? shop.name : []))
-  const charities = listed('Geschenke & Spenden')
+  const charities = listed('Spenden')
   // The friends of a pool or a library are a club as well.
   const clubs = [...listed('Mitgliedschaft'), 'Förderverein Hallenbad', 'Förderverein Bücherei']
   const parties =
@@ -295,27 +295,27 @@ test('Dues and donations to the same payee are told apart', () => {
   assert.ok(charities.includes('UNICEF'))
   for (const name of [...clubs, ...charities])
     for (const [note, expected] of [
-      ['', charities.includes(name) ? 'Geschenke & Spenden' : 'Mitgliedschaft'],
+      ['', charities.includes(name) ? 'Spenden' : 'Mitgliedschaft'],
       ['Mitgliedsbeitrag 2026', 'Mitgliedschaft'],
       ['Fördermitglied 4711', 'Mitgliedschaft'],
       ['Beitrag 2026', 'Mitgliedschaft'],
-      ['Spende', 'Geschenke & Spenden'],
-      ['Spende, Ihr Beitrag für Kinder', 'Geschenke & Spenden'],
+      ['Spende', 'Spenden'],
+      ['Spende, Ihr Beitrag für Kinder', 'Spenden'],
       ['Mitgliedsbeitrag und Spende', 'Mitgliedschaft'],
     ])
       assert.equal(category(debit(name, note), s), expected, name + ' ' + note)
-  assert.equal(category(debit('Alex Beispiel', 'Beitrag Geschenk'), s), 'Geschenke & Spenden')
+  assert.equal(category(debit('Alex Beispiel', 'Beitrag Geschenk'), s), 'Geschenke')
   // Incoming money never pays for a membership.
   for (const [name, note, expected] of [
     ['Förderverein Muster', 'Honorar', 'Einnahmen'],
-    ['Alex Beispiel', 'Geschenk Mitgliedschaft', 'Geschenke & Spenden'],
+    ['Alex Beispiel', 'Geschenk Mitgliedschaft', 'Geschenke'],
   ])
     assert.equal(category({ name, note, amount: 20000 }, s), expected, name)
   // The card code of a club or charity only decides without a hint as well.
   for (const [mcc, note, expected] of [
     ['8641', '', 'Mitgliedschaft'],
-    ['8641', 'Spende', 'Geschenke & Spenden'],
-    ['8398', '', 'Geschenke & Spenden'],
+    ['8641', 'Spende', 'Spenden'],
+    ['8398', '', 'Spenden'],
     ['8398', 'Mitgliedsbeitrag', 'Mitgliedschaft'],
   ])
     assert.equal(category({ ...debit('Testladen', note), mcc }, s), expected, mcc + ' ' + note)
@@ -327,8 +327,8 @@ test('Dues and donations to the same payee are told apart', () => {
   })
   assert.ok(categoryInfo(debit('NABU'), s).shop)
   // A category chosen for the payee applies to all its payments.
-  changeShop(s, 'nabu', 'NABU', 'Geschenke & Spenden', [])
-  assert.equal(category(debit('NABU', 'Mitgliedsbeitrag 2026'), s), 'Geschenke & Spenden')
+  changeShop(s, 'nabu', 'NABU', 'Spenden', [])
+  assert.equal(category(debit('NABU', 'Mitgliedsbeitrag 2026'), s), 'Spenden')
 })
 test('Merged built-ins keep assignments, colors and subcategories in older data', () => {
   const s = prepare({
@@ -353,18 +353,19 @@ test('Merged built-ins keep assignments, colors and subcategories in older data'
   assert.deepEqual(
     [s.rows[0].cat, s.rows[1].cat, s.rows[2].ml.cat, s.tags.a, s.plans.p.cat, s.shops['@x'].cat],
     [
-      'Geschenke & Spenden',
+      'Geschenke',
       'Haushalt',
       'Hosting & Server',
       'Hosting & Server',
-      'Geschenke & Spenden',
+      'Geschenke',
       'Hosting & Server',
     ],
   )
   assert.deepEqual(
     s.labels,
     Object.assign(Object.create(null), {
-      'Geschenke & Spenden': { parent: 'Lifestyle', color: '#112233' },
+      Geschenke: { parent: 'Lifestyle', color: '#112233' },
+      Spenden: { parent: 'Finanzen', color: '#112233' },
       Feste: { parent: 'Lifestyle' },
       Projekte: { parent: 'Lifestyle' },
     }),
@@ -458,7 +459,7 @@ test('Folded subcategories move to their broader category once', () => {
   assert.equal(findShop(debit('Anthropic'), s).kind, 'KI-Abos')
 })
 
-test('Kommunikation is renamed with its assignments and custom color', () => {
+test('Kommunikation keeps its assignments and custom color through all later versions', () => {
   const s = prepare({
     balance: 0,
     shopSchema: 4,
@@ -468,11 +469,11 @@ test('Kommunikation is renamed with its assignments and custom color', () => {
     labels: { Kommunikation: { color: '#123456' } },
     rows: [{ ...debit('A'), cat: 'Kommunikation' }],
   })
-  assert.equal(s.tags.a, 'Internet & Mobilfunk')
-  assert.equal(s.plans.x.cat, 'Internet & Mobilfunk')
-  assert.equal(s.rows[0].cat, 'Internet & Mobilfunk')
-  assert.equal(s.labels['Internet & Mobilfunk'].color, '#123456')
-  assert.equal(s.labels.Kommunikation, undefined)
-  assert.equal(parentOf(s, 'Internet & Mobilfunk'), 'Wohnen')
-  assert.equal(category(debit('Vodafone GmbH'), s), 'Internet & Mobilfunk')
+  const [home, mobile] = ['Internet & Telefon', 'Mobilfunk']
+  assert.deepEqual([s.tags.a, s.plans.x.cat, s.rows[0].cat], [home, home, home])
+  assert.deepEqual(
+    { ...s.labels },
+    { [home]: { color: '#123456' }, [mobile]: { color: '#123456' } },
+  )
+  assert.deepEqual([parentOf(s, home), parentOf(s, mobile)], ['Wohnen', 'Lifestyle'])
 })

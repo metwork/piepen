@@ -34,16 +34,18 @@ const directory = {
     'dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky;Rituals',
   Friseur: 'Klier;Super Cut;HairExpress;Haarwerk',
   Kinder: 'JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind',
-  'Internet & Mobilfunk':
-    'Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL',
+  // Those that offer both count as mobile unless the purpose names the connection at home.
+  Mobilfunk:
+    'Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk',
+  'Internet & Telefon': 'Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL',
   'Baumarkt & Einrichtung':
     'IKEA;OBI;Hornbach;Bauhaus;toom Baumarkt;Hagebau;Globus Baumarkt;Poco Einrichtung;XXXLutz;JYSK;Mömax;Roller Möbel;Möbel Kraft;Höffner;Porta Möbel;Westwing;Home24;Hellweg;Bauzentrum;Dehner;Pflanzen Kölle',
   'Strom & Gas':
     'Vattenfall;E.ON;EnBW;Octopus Energy;Tibber;Eprimo;LichtBlick;Naturstrom;Bürgerwerke|Burgerwerke;Yello Strom;Green Planet Energy|Greenpeace Energy;Mainova;RheinEnergie;EWE Energie;Stadtwerke München;enviaM|envia Mitteldeutsche Energie;SachsenEnergie|DREWAG;N-ERGIE;MVV Energie;E wie Einfach;Polarstern Energie;ExtraEnergie;Ostrom;Rabot Energy;badenova',
   Gaming:
     'Steam|Steamgames|Steampowered;PlayStation|PlayStation Network;Nintendo;Xbox;Epic Games;GOG.com;Humble Bundle;Battle.net;Twitch;Riot Games;Ubisoft;Electronic Arts;Rockstar Games;Blizzard Entertainment;Roblox;GameStop;Minecraft;Driffle',
-  Freizeit:
-    'CinemaxX;CineStar;UCI Kino;Kinopolis;Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Komoot',
+  Kino: 'CinemaxX;CineStar;UCI Kino;Kinopolis',
+  Freizeit: 'Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Komoot',
   Sport:
     'McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;RSG Group;Kieser Training;INJOY;Holmes Place;Mrs.Sporty|MrsSporty;Bodystreet;Hansefit;ClassPass;Strava;Freeletics;Peloton',
   Reisen:
@@ -60,7 +62,7 @@ const directory = {
     'Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;energie-BKK;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Helvetia;Volkswohl Bund',
   Sparen:
     'Scalable Capital;Robinhood|Robinhood Europe;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward;Bausparkasse Schwäbisch Hall|Schwäbisch Hall;LBS Landesbausparkasse|Landesbausparkasse;Wüstenrot Bausparkasse;Vanguard',
-  'Geschenke & Spenden':
+  Spenden:
     'Pro Asyl;Ärzte ohne Grenzen|Arzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt|Brot fur die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia',
   // The names of some unions contain words of other categories, such as "Bahn".
   Mitgliedschaft:
@@ -212,15 +214,15 @@ const mccGroups = {
   'Futter & Bedarf': '5995',
   Sport: '7997',
   Mitgliedschaft: '8641 8699',
-  Freizeit: '7832',
+  Kino: '7832',
   Gaming: '5816',
-  'Internet & Mobilfunk': '4814',
+  Mobilfunk: '4814',
   'Bücher & Zeitungen': '5942 5994',
   Bildung: '8220',
   Bargeld: '6010 6011',
   Sparen: '6211',
   'Steuern & Abgaben': '9222 9311',
-  'Geschenke & Spenden': '8398',
+  Spenden: '8398',
 }
 const merchantCodes = new Map(
   Object.entries(mccGroups).flatMap(([cat, codes]) => codes.split(' ').map((code) => [code, cat])),

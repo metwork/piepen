@@ -10,6 +10,7 @@ import {
   renameLabels,
   retireLabels,
   separateIncomeRules,
+  splitCategories,
   splitServiceRules,
 } from './migrations.mjs'
 import { pairUp, sharedBookings } from './same-bookings.mjs'
@@ -132,6 +133,7 @@ export function prepare(s) {
   renameLabels(s)
   splitServiceRules(s)
   separateIncomeRules(s)
+  splitCategories(s)
   const pos = new Map()
   for (const r of s.rows) {
     r.account ??= 'main'

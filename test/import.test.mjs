@@ -219,15 +219,20 @@ test('A split booking counts once, and the latest booking comes first', async ()
 test('Categories of Finanzguru get the names of Piepen', async () => {
   const cases = [
     ['Einnahmen', 'Lohn / Gehalt', 'Gehalt'],
-    ['Einnahmen', 'Mieteinnahmen', 'Einnahmen'],
+    ['Einnahmen', 'Mieteinnahmen', 'Mieteinnahmen'],
+    ['Einnahmen', 'Sonstige Einnahmen', 'Einnahmen'],
     ['Essen & Trinken', 'Lebensmittel', 'Lebensmittel'],
     ['Essen & Trinken', 'Lieferservice', 'Restaurants'],
     ['Freizeit', 'Buecher & Zeitungen', 'Bücher & Zeitungen'],
-    ['Freizeit', 'Kino', 'Freizeit'],
+    ['Finanzen', 'Spende', 'Spenden'],
+    ['Freizeit', 'Kino', 'Kino'],
+    ['Freizeit', 'Sonstige Freizeitausgaben', 'Freizeit'],
     ['Gesundheit', 'Aerztliche Behandlung', 'Arzt & Behandlung'],
-    ['Lifestyle', 'Mobilfunk', 'Internet & Mobilfunk'],
+    ['Lifestyle', 'Geschenke', 'Geschenke'],
+    ['Lifestyle', 'Mobilfunk', 'Mobilfunk'],
     ['Mobilitaet', 'Tanken', 'Tanken & Laden'],
     ['Versicherungen', 'Haftpflichtversicherung', 'Versicherungen'],
+    ['Wohnen', 'Internet & Telefon', 'Internet & Telefon'],
     ['Wohnen', 'Eigene Kategorie', 'Wohnen'],
     ['Sonstiges', 'Bargeld', 'Bargeld'],
     // These say nothing, so Piepen looks for a category itself.
@@ -640,7 +645,7 @@ test('Categories of the file come after the own rules and need no review', async
   assert.deepEqual(info('Studio Muster'), { cat: 'Streaming', file: true })
   // A merchant that the user has put into a category is a rule of its own, one of the directory
   // is not.
-  assert.deepEqual(info('Netflix'), { cat: 'Freizeit', file: true })
+  assert.deepEqual(info('Netflix'), { cat: 'Kino', file: true })
   changeShop(s, '', 'Studio Muster', 'Sport', [])
   assert.equal(info('Studio Muster').cat, 'Sport')
   removeShop(s, '@studio muster')

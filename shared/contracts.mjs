@@ -11,7 +11,7 @@ import {
   validDate,
 } from './dates.mjs'
 import { cycleKey, merchant } from './rows.mjs'
-import { category, everyday, frequentShops, parentOf, variableSpending } from './categories.mjs'
+import { category, frequentShops, isEveryday, parentOf, variableSpending } from './categories.mjs'
 import { openAccounts, ownerEvidence } from './ledger.mjs'
 import { serviceOf } from './payment-services.mjs'
 import {
@@ -240,9 +240,7 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
   }
   const known = subscription(last, s)
   const pattern =
-    last.amount < 0 && (everyday.has(cat) || everyday.has(parentOf(s, cat)))
-      ? cadence(rows.slice(0, 2), false)
-      : cadence(rows, known)
+    last.amount < 0 && isEveryday(s, cat) ? cadence(rows.slice(0, 2), false) : cadence(rows, known)
   const { interval } = pattern
   if (!interval) return null
   const skipped = !!pattern.skipped
@@ -690,8 +688,7 @@ export function irregular(s, today, active) {
       last.date < day(today, -100) ||
       casualPurchase(rows, s, cat) ||
       mixedShops(rows, s) ||
-      everyday.has(cat) ||
-      everyday.has(parentOf(s, cat))
+      isEveryday(s, cat)
     )
       continue
     const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs

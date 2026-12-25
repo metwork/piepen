@@ -4,7 +4,7 @@ import { findShop } from './merchants.mjs'
 import { day, dayMs, distance, month, monthsBetween, validDate } from './dates.mjs'
 import { paidTo, serviceOf } from './payment-services.mjs'
 import { cycleKey, key, merchant } from './rows.mjs'
-import { category, everyday, frequentShops, parentOf } from './categories.mjs'
+import { category, frequentShops, isEveryday } from './categories.mjs'
 
 // Months between two payments of a contract.
 export const intervals = [1, 2, 3, 6, 12]
@@ -27,7 +27,8 @@ export function partnerName(r, s) {
         'KI-Abos',
         'Wohnen',
         'Strom & Gas',
-        'Internet & Mobilfunk',
+        'Internet & Telefon',
+        'Mobilfunk',
         'Hosting & Server',
       ].includes(shop.kind || shop.cat) ||
       shop.name === 'Vattenfall')
@@ -302,9 +303,7 @@ export function isCrowded(rows) {
 // Several contracts with one partner, such as two insurance policies, form separate tracks.
 function recurringTracks(rest, canonical, s, generic, today, known) {
   const cat = category(rest[0], s)
-  const canSplit =
-    rest[0].amount > 0 ||
-    (!everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat))
+  const canSplit = rest[0].amount > 0 || (!isEveryday(s, cat) && !frequentShops.includes(cat))
   const crowded = isCrowded(rest)
   const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : []
   const recurring = tracks.filter(
@@ -579,8 +578,7 @@ function joinAccountChanges(groups, s) {
     if (
       !name ||
       (!known &&
-        (everyday.has(cat) ||
-          everyday.has(parentOf(s, cat)) ||
+        (isEveryday(s, cat) ||
           frequentShops.includes(cat) ||
           /^(paypal|klarna|stripe|sumup)\b/i.test(name)))
     )

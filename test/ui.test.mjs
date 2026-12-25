@@ -1555,7 +1555,7 @@ test(
     })
 
     await bookingTest('confirming dues leaves the donations to the same payee alone', async () => {
-      const [dues, gift] = ['Mitgliedschaft', 'Geschenke & Spenden']
+      const [dues, donation] = ['Mitgliedschaft', 'Spenden']
       const own = withPerson + "const own = app.data.rows.filter((r) => r.name === 'NABU');"
       const saved = () => page(own + 'return [own.map((r) => category(r, app.data)), rules()]')
       const notes = "['Mitgliedsbeitrag', 'Spende', '', '']"
@@ -1563,14 +1563,14 @@ test(
       for (const n of [0, 1, 2]) {
         await page(own + 'show(own[' + n + '])')
         await click('.acceptCategory')
-        assert.deepEqual(await saved(), [[dues, gift, gift, gift], {}])
+        assert.deepEqual(await saved(), [[dues, donation, donation, donation], {}])
       }
       // Another category than the one Piepen finds still reaches the others.
       await page(own + 'show(own[3])')
       await chooseCategory('mitgliedschaft')
       assert.equal(await text('.txOthers'), 'Auch für andere Buchungen von NABU\nAlle künftigen')
       await click(saving)
-      assert.deepEqual(await saved(), [[dues, gift, gift, dues], { 'shop:nabu': dues }])
+      assert.deepEqual(await saved(), [[dues, donation, donation, dues], { 'shop:nabu': dues }])
       assert.deepEqual(errors, [])
     })
 
@@ -1604,11 +1604,11 @@ test(
           // Money received outside of the contract reaches what else the person paid, but neither the
           // contract nor the payments to the person.
           show(others()[0])
-          steps.outside = [choose('cat', 'Geschenke & Spenden'), ...(await save())]
+          steps.outside = [choose('cat', 'Geschenke'), ...(await save())]
           return { ...steps, rules: rules() }`,
       )
       const income = { Einnahmen: 2, Sonstiges: 1 }
-      const [rent, power, gift] = ['Miete', 'Strom & Gas', 'Geschenke & Spenden']
+      const [rent, power, gift] = ['Miete', 'Strom & Gas', 'Geschenke']
       const plan = { cat: power, title: 'Wohnung' }
       const all = [{ [power]: 6, ...income }, [plan]]
       const hint = 'Kategorie des Vertrags'
@@ -5485,7 +5485,7 @@ test(
           `
           bank('Nordbank')
           // Up to date, so nothing is migrated.
-          app.data.shopSchema = 7
+          app.data.shopSchema = 9
           app.data.labels = {
             Verein: { parent: 'Freizeit', color: '#e3a51e', symbol: '🎭' },
             // Such as after changes on two devices.

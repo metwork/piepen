@@ -281,7 +281,7 @@ export const shopSites = {
   Klier: 'www.klier.de',
   'Super Cut': 'www.super-cut.de',
   HairExpress: 'www.hair-express.de',
-  // Internet & Mobilfunk
+  // Mobilfunk, Internet & Telefon
   'Deutsche Telekom': 'www.telekom.de',
   congstar: 'www.congstar.de',
   'ALDI TALK': 'www.alditalk.de',
@@ -430,7 +430,7 @@ export const shopSites = {
   Coinbase: 'www.coinbase.com',
   Binance: 'www.binance.com',
   'Kraken.com': 'www.kraken.com',
-  // Geschenke & Spenden
+  // Spenden
   'Pro Asyl': 'www.proasyl.de',
   'Ärzte ohne Grenzen': 'www.aerzte-ohne-grenzen.de',
   UNICEF: 'www.unicef.de',

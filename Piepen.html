@@ -5086,6 +5086,7 @@ var init_de = __esm({
       "Choose file": "Datei auswählen",
       "Choose your own picture": "Eigenes Bild auswählen",
       "Chosen accounts": "Gewählte Konten",
+      Cinema: "Kino",
       Close: "Schließen",
       Closed: "Geschlossen",
       Clothing: "Bekleidung",
@@ -5179,6 +5180,7 @@ var init_de = __esm({
       "Does not count. The contract continues.": "Zählt nicht mit. Der Vertrag läuft weiter.",
       "Don’t add after all": "Doch nicht hinzufügen",
       "Don’t assign": "Nicht zuordnen",
+      Donations: "Spenden",
       "Download backup": "Backup herunterladen",
       "Drag the handle or choose the position on the left.": "Am Griff ziehen oder links die Position auswählen.",
       Drugstore: "Drogerie",
@@ -5257,7 +5259,7 @@ var init_de = __esm({
       "From your transactions": "Aus deinen Buchungen",
       "Fuel & charging": "Tanken & Laden",
       Gaming: "Gaming",
-      "Gifts & donations": "Geschenke & Spenden",
+      Gifts: "Geschenke",
       "Give each its own name": "Gib beiden einen eigenen Namen",
       "Go to accounts": "Zu den Konten",
       "Goal reached.": "Ziel erreicht.",
@@ -5298,7 +5300,7 @@ var init_de = __esm({
       Insights: "Analysen",
       Insurance: "Versicherungen",
       "Internal transfers": "Interne Umbuchungen",
-      "Internet & mobile": "Internet & Mobilfunk",
+      "Internet & landline": "Internet & Telefon",
       Interval: "Turnus",
       "Invalid amount": "Ungültiger Betrag",
       "Invalid interval.": "Ungültiger Abstand.",
@@ -5377,6 +5379,7 @@ var init_de = __esm({
       Merchants: "Händler",
       "Messages without an amount": "Meldungen ohne Betrag",
       "Missing payments": "Ausgebliebene Abbuchungen",
+      "Mobile phone": "Mobilfunk",
       "Model suggestion · {category} ({percent})": "Modellvorschlag · {category} ({percent})",
       Monthly: "Monatlich",
       "Monthly on the {day}": "Monatlich am {day}",
@@ -5632,6 +5635,7 @@ var init_de = __esm({
       "Renew {n} consents": "{n} Freigaben erneuern",
       "Renew consent": "Freigabe erneuern",
       Rent: "Miete",
+      "Rental income": "Mieteinnahmen",
       "Repeat new password": "Neues Passwort wiederholen",
       "Repeat password": "Passwort wiederholen",
       "Required details are missing from a transaction.": "Bei einer Buchung fehlen erforderliche Angaben.",
@@ -6008,6 +6012,7 @@ var english = {
   "Rente & Pension": "Pension",
   Kapitalerträge: "Investment income",
   "Staatliche Leistungen": "Government benefits",
+  Mieteinnahmen: "Rental income",
   "Essen & Trinken": "Food & drink",
   Lebensmittel: "Groceries",
   Restaurants: "Restaurants",
@@ -6017,10 +6022,12 @@ var english = {
   Bargeld: "Cash",
   "Steuern & Abgaben": "Taxes & duties",
   Kredit: "Loan",
+  Spenden: "Donations",
   Freizeit: "Leisure",
   Streaming: "Streaming",
   Gaming: "Gaming",
   Veranstaltungen: "Events",
+  Kino: "Cinema",
   Reisen: "Travel",
   Bildung: "Education",
   Sport: "Sports",
@@ -6037,12 +6044,13 @@ var english = {
   "Schule & Förderung": "School & tutoring",
   Lifestyle: "Lifestyle",
   Shopping: "Shopping",
-  "Geschenke & Spenden": "Gifts & donations",
+  Geschenke: "Gifts",
   "Hosting & Server": "Hosting & servers",
   "Digitale Dienste": "Digital services",
   Bekleidung: "Clothing",
   Elektronik: "Electronics",
   Friseur: "Hairdresser",
+  Mobilfunk: "Mobile phone",
   Mobilität: "Transport",
   "Tanken & Laden": "Fuel & charging",
   "Bus & Bahn": "Public transport",
@@ -6058,7 +6066,7 @@ var english = {
   Baufinanzierung: "Mortgage",
   Haushalt: "Household",
   "Baumarkt & Einrichtung": "DIY & furniture",
-  "Internet & Mobilfunk": "Internet & mobile"
+  "Internet & Telefon": "Internet & landline"
 };
 var categoryName = (name) => Object.hasOwn(english, name) ? t(english[name]) : name;
 
@@ -6082,11 +6090,14 @@ var directory = {
   Drogerie: "dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky;Rituals",
   Friseur: "Klier;Super Cut;HairExpress;Haarwerk",
   Kinder: "JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind",
-  "Internet & Mobilfunk": "Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk;Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL",
+  // Those that offer both count as mobile unless the purpose names the connection at home.
+  Mobilfunk: "Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk",
+  "Internet & Telefon": "Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL",
   "Baumarkt & Einrichtung": "IKEA;OBI;Hornbach;Bauhaus;toom Baumarkt;Hagebau;Globus Baumarkt;Poco Einrichtung;XXXLutz;JYSK;Mömax;Roller Möbel;Möbel Kraft;Höffner;Porta Möbel;Westwing;Home24;Hellweg;Bauzentrum;Dehner;Pflanzen Kölle",
   "Strom & Gas": "Vattenfall;E.ON;EnBW;Octopus Energy;Tibber;Eprimo;LichtBlick;Naturstrom;Bürgerwerke|Burgerwerke;Yello Strom;Green Planet Energy|Greenpeace Energy;Mainova;RheinEnergie;EWE Energie;Stadtwerke München;enviaM|envia Mitteldeutsche Energie;SachsenEnergie|DREWAG;N-ERGIE;MVV Energie;E wie Einfach;Polarstern Energie;ExtraEnergie;Ostrom;Rabot Energy;badenova",
   Gaming: "Steam|Steamgames|Steampowered;PlayStation|PlayStation Network;Nintendo;Xbox;Epic Games;GOG.com;Humble Bundle;Battle.net;Twitch;Riot Games;Ubisoft;Electronic Arts;Rockstar Games;Blizzard Entertainment;Roblox;GameStop;Minecraft;Driffle",
-  Freizeit: "CinemaxX;CineStar;UCI Kino;Kinopolis;Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Komoot",
+  Kino: "CinemaxX;CineStar;UCI Kino;Kinopolis",
+  Freizeit: "Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Komoot",
   Sport: "McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;RSG Group;Kieser Training;INJOY;Holmes Place;Mrs.Sporty|MrsSporty;Bodystreet;Hansefit;ClassPass;Strava;Freeletics;Peloton",
   Reisen: "Booking.com;Airbnb;Expedia;Hotels.com;HRS.de;Trivago;TUI Deutschland;Lufthansa;Eurowings;Ryanair;easyJet;Condor Flugdienst;Turkish Airlines;Air France;British Airways;KLM;Emirates;Wizz Air;Motel One;Premier Inn;Marriott;Hilton;Accor;ibis Hotel;AIDA Cruises;Mein Schiff",
   Gesundheit: "Apollo Optik",
@@ -6097,7 +6108,7 @@ var directory = {
   Veranstaltungen: "Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse",
   Versicherungen: "Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;energie-BKK;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Helvetia;Volkswohl Bund",
   Sparen: "Scalable Capital;Robinhood|Robinhood Europe;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward;Bausparkasse Schwäbisch Hall|Schwäbisch Hall;LBS Landesbausparkasse|Landesbausparkasse;Wüstenrot Bausparkasse;Vanguard",
-  "Geschenke & Spenden": "Pro Asyl;Ärzte ohne Grenzen|Arzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt|Brot fur die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia",
+  Spenden: "Pro Asyl;Ärzte ohne Grenzen|Arzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt|Brot fur die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia",
   // The names of some unions contain words of other categories, such as "Bahn".
   Mitgliedschaft: "ver.di|Vereinte Dienstleistungsgewerkschaft;IG Metall;IG BCE;IG BAU|IG Bauen-Agrar-Umwelt;Eisenbahn- und Verkehrsgewerkschaft;Gewerkschaft NGG|Gewerkschaft Nahrung-Genuss-Gaststätten;Marburger Bund;Sozialverband VdK;Sozialverband Deutschland|SoVD;CDU;CSU;SPD;FDP;AfD;Bündnis 90|Bundnis 90|Die Grünen;Die Linke Landesverband|Die Linke Kreisverband|Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht",
   Rundfunkbeitrag: "Rundfunkbeitrag|ARD ZDF Deutschlandradio Beitragsservice|Rundfunk ARD ZDF DRadio",
@@ -6219,15 +6230,15 @@ var mccGroups = {
   "Futter & Bedarf": "5995",
   Sport: "7997",
   Mitgliedschaft: "8641 8699",
-  Freizeit: "7832",
+  Kino: "7832",
   Gaming: "5816",
-  "Internet & Mobilfunk": "4814",
+  Mobilfunk: "4814",
   "Bücher & Zeitungen": "5942 5994",
   Bildung: "8220",
   Bargeld: "6010 6011",
   Sparen: "6211",
   "Steuern & Abgaben": "9222 9311",
-  "Geschenke & Spenden": "8398"
+  Spenden: "8398"
 };
 var merchantCodes = new Map(
   Object.entries(mccGroups).flatMap(([cat, codes]) => codes.split(" ").map((code) => [code, cat]))
@@ -6354,7 +6365,8 @@ var rules = {
   Bankgebühren: /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
   Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
-  "Geschenke & Spenden": /geschenk|geburtstag|spende/i,
+  Spenden: /spende/i,
+  Geschenke: /geschenk|geburtstag/i,
   "Bücher & Zeitungen": /thalia|hugendubel|buchhandlung|bücherei|zeitung|zeit online|spiegel ?(?:\+|plus)|spiegel online|der spiegel|handelsblatt|readly|tolino|kindle unlimited/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag/i,
   Tierarzt: /tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
@@ -6378,13 +6390,16 @@ var rules = {
   Auto: /parkhaus|parkplatz|parkgeb(?:ü|ue)hr|parkschein|easypark|parkster|paybyphone|autowerkstatt|kfz-werkstatt|\bt(?:ü|ue)v\b|dekra|\badac\b|waschstra(?:ß|ss)e|autow(?:ä|ae)sche/i,
   Mobilität: /mobilität/i,
   Sport: /fitness|fitx|mcfit|\bgym\b|gymondo|clever fit|urban sports|wellpass|crossfit|\byoga|pilates|kletterhalle|boulder|schwimmbad|hallenbad/i,
-  Freizeit: /kino|audible|prime video/i,
+  Kino: /\b(?!heimkino)[a-zäöü]*kino[a-zäöü]*|cineplex|cinemaxx/i,
   Reisen: /hotel|airbnb|booking\.com|ferienwohnung/i,
   Bekleidung: /zalando|about you|h&m|\bc&a\b|primark|deichmann|snipes|peek ?& ?cloppenburg|tk ?maxx|new yorker|uniqlo|bekleidung|modehaus/i,
   Elektronik: /media\s?markt|saturn|apple store|cyberport|notebooksbilliger|gravis|euronics/i,
   Shopping: /amazon|amzn|ikea|otto\.de/i,
   Haushalt: /$^/,
-  "Internet & Mobilfunk": /vodafone|telekom|o2 |telefonica|1&1/i,
+  // On its own the word "Internet" only counts at the end or before a month. Elsewhere it is often
+  // part of a name or an address. The DSL Bank grants loans.
+  "Internet & Telefon": /festnetz|\bv?dsl\b(?! ?bank)|glasfaser|telekommunikation|(?:internet|kabel|telefon)[ -]?(?:anschlu(?:ss|ß)|vertrag|rechnung|kosten|geb(?:ü|ue)hr)|\binternet\b(?=\P{L}*(?:(?:jan|feb|mär|maer|apr|mai|jun|jul|aug|sep|okt|nov|dez)\p{L}*\P{L}*)?$)/iu,
+  Mobilfunk: /mobilfunk|handy[ -]?(?:vertrag|rechnung|kosten|tarif)|vodafone|telekom|\bo2\b|telefonica|1&1/i,
   // The dues of a health insurer. The letters BKK also stand for Bangkok.
   Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|huk|axa /i,
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
@@ -6399,6 +6414,7 @@ var rules = {
   "Rente & Pension": /rentenversicherung|rentenservice|renten?zahlung|\brente\b|altersrente|betriebsrente|pensionskasse|versorgungswerk/i,
   Kapitalerträge: /zinsgutschrift|habenzinsen|\bzinsen\b|dividende|aussch(?:ü|ue)ttung|ertragsgutschrift|kapitalertr(?:ä|ae)g/i,
   Gehalt: /gehalt|lohn|salary/i,
+  Mieteinnahmen: /\b[a-zäöü]*mieten?\b|miet(?:zahlung|einnahme|anteil)[a-z]*/i,
   Umbuchung: /$^/,
   Einnahmen: /$^/,
   Sonstiges: /$^/
@@ -6427,6 +6443,7 @@ var businessTypes = {
   Tierarzt: "Tierarzt Tierklinik",
   Sport: "Fitnessstudio Schwimmbad Hallenbad Kletterhalle",
   Freizeit: "Bowlingcenter",
+  Kino: "Filmtheater Filmpalast Lichtspiele Lichtspielhaus",
   Reisen: "Jugendherberge Ferienwohnung Campingplatz Reisebüro",
   "Baumarkt & Einrichtung": "Baumarkt Möbelhaus Gartencenter"
 };
@@ -6494,25 +6511,42 @@ var incomeRules = [
   "Rente & Pension",
   "Kapitalerträge",
   special.salary,
-  special.refunds
+  special.refunds,
+  "Mieteinnahmen"
 ];
 var categoryRules = Object.entries(rules).filter(([cat]) => !incomeRules.includes(cat)).flatMap((rule) => further[rule[0]] ? [further[rule[0]], rule] : [rule]);
 var spendingOnly = /* @__PURE__ */ new Set([special.savings, special.cash, "Mitgliedschaft"]);
 var automaticMatches = /* @__PURE__ */ new WeakMap();
 var textOf = (r) => (r.name + " " + (r.note || "")).normalize("NFC");
 var wordings = [
-  ["Mitgliedschaft", dues],
-  ["Geschenke & Spenden", rules["Geschenke & Spenden"]],
-  ["Mitgliedschaft", /\b(?:monats|quartals|(?:halb)?jahres)?beitr[a-zä]*/i]
+  [
+    ["Mitgliedschaft", dues],
+    ["Spenden", rules.Spenden],
+    ["Geschenke", rules.Geschenke],
+    // A donation can be called "Beitrag" too.
+    ["Mitgliedschaft", /\b(?:monats|quartals|(?:halb)?jahres)?beitr[a-zä]*/i]
+  ],
+  [
+    [
+      "Internet & Telefon",
+      /festnetz|\bv?dsl\b|glasfaser|breitband|kabel|[a-z]*cable|[a-z]*zuhause|homespot|vodafone west/i
+    ],
+    ["Mobilfunk", /[a-z]*mobil[a-z]*|handy[a-z]*|prepaid|\bsim\b/i],
+    // Bills for a mobile plan can name an address on the internet.
+    ["Internet & Telefon", /internet/i]
+  ]
 ];
-function duesOrDonation(found, r) {
-  if (r.amount > 0 || !wordings.some(([cat]) => cat === found.cat)) return found;
+var hintsFor = (cat) => wordings.find((hints) => hints.some(([name]) => name === cat)) || [];
+function wordingOf(cat, r) {
   const text = textOf(r);
-  for (const [cat, pattern] of wordings) {
+  for (const [name, pattern] of hintsFor(cat)) {
     const hit = pattern.exec(text);
-    if (hit) return { cat, match: hit[0], byWording: true };
+    if (hit) return { cat: name, match: hit[0] };
   }
-  return { ...found, byWording: true };
+}
+function goByWording(found, r) {
+  if (r.amount > 0 || !hintsFor(found.cat).length) return found;
+  return { ...wordingOf(found.cat, r) || found, byWording: true };
 }
 function classifyText(r) {
   const text = textOf(r);
@@ -6525,7 +6559,7 @@ function classifyText(r) {
   for (const [cat, pattern] of categoryRules) {
     if (r.amount > 0 && spendingOnly.has(cat)) continue;
     const hit = pattern.exec(text);
-    if (hit) return duesOrDonation({ cat, match: hit[0] }, r);
+    if (hit) return goByWording({ cat, match: hit[0] }, r);
   }
   if (r.amount < 0) {
     const hit = businessMatch(r.name.normalize("NFC")) || businessMatch((r.note || "").normalize("NFC"));
@@ -6550,10 +6584,10 @@ function learnedCategory(r, s) {
 }
 var generalRule = (r, s) => merchant(paidTo(r, s)) + "|" + Math.sign(r.amount);
 var modelThreshold = 0.85;
-function categoryInfo(r, s, contractId) {
+function categoryInfo(r, s, contractId2) {
   if (r.transfer) return { cat: special.transfer, transfer: true };
   if (r.cat) return { cat: r.cat, manual: true };
-  const agreed = s.plans?.[contractId]?.cat;
+  const agreed = s.plans?.[contractId2]?.cat;
   if (agreed) return { cat: agreed, contract: true };
   const learned = learnedCategory(r, s);
   if (learned) return { cat: learned, learned: true };
@@ -6561,9 +6595,9 @@ function categoryInfo(r, s, contractId) {
   const found = shop && { cat: shop.cat, match: shop.name, shop: true };
   if (shop?.edited) return found;
   if (r.fileCat && r.fileCat !== special.transfer) return { cat: r.fileCat, file: true };
-  if (found) return duesOrDonation(found, r);
+  if (found) return goByWording(found, r);
   const code = r.amount < 0 && mccCategory(r.mcc);
-  if (code) return duesOrDonation({ cat: code, match: "MCC " + r.mcc, mcc: true }, r);
+  if (code) return goByWording({ cat: code, match: "MCC " + r.mcc, mcc: true }, r);
   const cached = automaticMatches.get(r);
   let result2;
   if (cached && cached.name === r.name && cached.note === r.note && cached.amount === r.amount)
@@ -6582,8 +6616,8 @@ function categoryInfo(r, s, contractId) {
   if (score >= modelThreshold) return { cat, model: true, score };
   return score >= 0.5 ? { ...result2, suggestion: cat, score } : result2;
 }
-function category(r, s, contractId) {
-  return categoryInfo(r, s, contractId).cat;
+function category(r, s, contractId2) {
+  return categoryInfo(r, s, contractId2).cat;
 }
 function learn(s, r, cat) {
   if (cat === special.transfer) return;
@@ -6609,14 +6643,16 @@ var families = {
     "Kindergeld",
     "Rente & Pension",
     "Kapitalerträge",
-    "Staatliche Leistungen"
+    "Staatliche Leistungen",
+    "Mieteinnahmen"
   ],
   "Essen & Trinken": ["Lebensmittel", "Restaurants"],
-  Finanzen: ["Umbuchung", "Bankgebühren", "Bargeld", "Steuern & Abgaben", "Kredit"],
+  Finanzen: ["Umbuchung", "Bankgebühren", "Bargeld", "Steuern & Abgaben", "Kredit", "Spenden"],
   Freizeit: [
     "Streaming",
     "Gaming",
     "Veranstaltungen",
+    "Kino",
     "Reisen",
     "Bildung",
     "Sport",
@@ -6628,12 +6664,13 @@ var families = {
   Kinder: ["Kinderbetreuung", "Schule & Förderung"],
   Lifestyle: [
     "Shopping",
-    "Geschenke & Spenden",
+    "Geschenke",
     "Hosting & Server",
     "Digitale Dienste",
     "Bekleidung",
     "Elektronik",
-    "Friseur"
+    "Friseur",
+    "Mobilfunk"
   ],
   Mobilität: ["Tanken & Laden", "Bus & Bahn", "Auto", "Taxi & Sharing"],
   Sonstiges: [],
@@ -6646,7 +6683,7 @@ var families = {
     "Baufinanzierung",
     "Haushalt",
     "Baumarkt & Einrichtung",
-    "Internet & Mobilfunk"
+    "Internet & Telefon"
   ]
 };
 var everyday = /* @__PURE__ */ new Set([
@@ -6661,6 +6698,7 @@ var everyday = /* @__PURE__ */ new Set([
   "Elektronik",
   "Bargeld"
 ]);
+var isEveryday = (s, cat) => cat !== "Mieteinnahmen" && (everyday.has(cat) || everyday.has(parentOf(s, cat)));
 var frequentShops = ["Restaurants", "Lebensmittel", "Drogerie", "Friseur"];
 var variableSpending = [
   "Lebensmittel",
@@ -6731,7 +6769,8 @@ function partnerName(r, s) {
     "KI-Abos",
     "Wohnen",
     "Strom & Gas",
-    "Internet & Mobilfunk",
+    "Internet & Telefon",
+    "Mobilfunk",
     "Hosting & Server"
   ].includes(shop.kind || shop.cat) || shop.name === "Vattenfall"))
     return shop.name;
@@ -6936,7 +6975,7 @@ function isCrowded(rows2) {
 }
 function recurringTracks(rest, canonical, s, generic, today, known) {
   const cat = category(rest[0], s);
-  const canSplit = rest[0].amount > 0 || !everyday.has(cat) && !everyday.has(parentOf(s, cat)) && !frequentShops.includes(cat);
+  const canSplit = rest[0].amount > 0 || !isEveryday(s, cat) && !frequentShops.includes(cat);
   const crowded = isCrowded(rest);
   const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : [];
   const recurring = tracks.filter(
@@ -7136,7 +7175,7 @@ function joinAccountChanges(groups, s) {
     const name = partnerName(rows2[0], s);
     const known = subscription(rows2[0], s);
     const cat = category(rows2[0], s);
-    if (!name || !known && (everyday.has(cat) || everyday.has(parentOf(s, cat)) || frequentShops.includes(cat) || /^(paypal|klarna|stripe|sumup)\b/i.test(name)))
+    if (!name || !known && (isEveryday(s, cat) || frequentShops.includes(cat) || /^(paypal|klarna|stripe|sumup)\b/i.test(name)))
       continue;
     const key2 = JSON.stringify([known, name, known ? null : purpose(rows2[0])]);
     if (!byPartner.has(key2)) byPartner.set(key2, []);
@@ -7276,7 +7315,7 @@ function mergeLabels(s) {
   for (const [name, meta] of Object.entries(s.labels)) {
     if (Object.hasOwn(families, name)) meta.parent = "";
     else if (formerFamilies[meta.parent]?.includes(name))
-      meta.parent = parentOf({}, renamedLabels[name] || name);
+      meta.parent = homeOf(renamedLabels[name] || name);
     else if (meta.parent) meta.parent = rename(meta.parent);
   }
   for (const meta of Object.values(s.labels))
@@ -7352,6 +7391,132 @@ function separateIncomeRules(s) {
     s.tags[k + "|+"] ??= cat;
   }
   s.shopSchema = 8;
+}
+var splitLabels = {
+  "Geschenke & Spenden": { home: "Lifestyle", parts: ["Geschenke", "Spenden"] },
+  "Internet & Mobilfunk": { home: "Wohnen", parts: ["Internet & Telefon", "Mobilfunk"] }
+};
+var isSplit = (cat) => Object.hasOwn(splitLabels, cat);
+var homeOf = (name) => splitLabels[name]?.home ?? parentOf({}, name);
+var charity = /\be\.? ?v\b|verein|stiftung|hilfe\b|hilfswerk|foundation|kirche\b|gemeinde|caritas|diakonie|tafel\b|tierheim|tierschutz/i;
+function toPart(old, cat) {
+  const part = cat === "Mitgliedschaft" ? "Spenden" : cat;
+  return splitLabels[old].parts.includes(part) ? part : "";
+}
+var partByWords = (old, r) => toPart(old, wordingOf(splitLabels[old].parts[0], r)?.cat);
+var partByPayee = (old, r) => toPart(old, findShop(r, {})?.cat) || toPart(old, mccCategory(r.mcc)) || toPart(old, charity.test(r.name) && "Spenden");
+function partOf(old, ...lists2) {
+  const [first, second] = splitLabels[old].parts;
+  for (const rows2 of lists2) {
+    const hints = rows2.map((r) => partByWords(old, r) || partByPayee(old, r)).filter(Boolean);
+    if (hints.length)
+      return hints.filter((part) => part === second).length * 2 > hints.length ? second : first;
+  }
+  return first;
+}
+function rowIndex(s) {
+  const index2 = /* @__PURE__ */ new Map();
+  for (const r of s.rows) {
+    const to = paidTo(r, s);
+    const shop = findShop(r, s);
+    const names2 = [merchant(to), key(to), cycleKey(r), partnerKey(r, s), r.contractId];
+    if (shop) names2.push("shop:" + shop.id);
+    for (const name of new Set(names2)) {
+      if (!index2.has(name)) index2.set(name, []);
+      index2.get(name).push(r);
+    }
+  }
+  return (name) => index2.get(name) || [];
+}
+function splitStyles(s) {
+  for (const [old, { home, parts }] of Object.entries(splitLabels)) {
+    const style = s.labels[old];
+    delete s.labels[old];
+    if (style)
+      for (const part of parts)
+        s.labels[part] ??= { ...style, ...style.parent === home && { parent: homeOf(part) } };
+    for (const meta of Object.values(s.labels))
+      if (meta.parent === old) meta.parent = parentOf(s, parts[0]) || parts[0];
+  }
+}
+function splitShops(s, rowsOf) {
+  const split = ([id, shop]) => {
+    const names2 = { name: [id, shop.name, ...shop.aliases].join(" ") };
+    return [id, { ...shop, cat: partOf(shop.cat, rowsOf("shop:" + id), [names2]) }];
+  };
+  const shops = Object.entries(s.shops || {});
+  if (shops.some(([, shop]) => isSplit(shop.cat)))
+    s.shops = Object.fromEntries(shops.map((item) => isSplit(item[1].cat) ? split(item) : item));
+}
+function splitRows(s, rowsOf) {
+  const added = { Einnahmen: "Mieteinnahmen", Freizeit: "Kino" };
+  for (const r of s.rows) {
+    const part = (old) => partOf(old, [r], rowsOf(merchant(paidTo(r, s))));
+    if (isSplit(r.cat)) r.cat = part(r.cat);
+    if (isSplit(r.fileCat)) r.fileCat = part(r.fileCat);
+    if (isSplit(r.ml?.cat)) r.ml = { ...r.ml, cat: part(r.ml.cat) };
+    if (!Object.hasOwn(added, r.fileCat)) continue;
+    const { name, note, amount, mcc } = r;
+    if (category({ name, note, amount, mcc }, { tags: {} }) === added[r.fileCat])
+      r.fileCat = added[r.fileCat];
+  }
+}
+function splitTags(s, rowsOf) {
+  for (const [k, cat] of Object.entries(s.tags)) {
+    if (!isSplit(cat)) continue;
+    const [name, side2] = k.split(/(?=\|\+$)/);
+    const rows2 = rowsOf(name).filter((r) => !side2 || r.amount > 0);
+    s.tags[k] = partOf(cat, rows2, [{ name }]);
+    const shop = !side2 && cat === "Internet & Mobilfunk" && findShop({ name }, s);
+    if (shop && !shop.edited && toPart(cat, shop.cat)) delete s.tags[k];
+  }
+}
+var contractId = /^(.*?)(?:\|(\d{4}-\d\d-\d\d)\|(-?\d+)(?:\|own)?|#\d+)?$/;
+function splitPlans(s, rowsOf) {
+  for (const [id, plan] of Object.entries(s.plans)) {
+    if (!isSplit(plan.cat)) continue;
+    const [, partner, date2, amount] = contractId.exec(id);
+    const rows2 = rowsOf(partner);
+    const first = rows2.filter((r) => r.date === date2 && r.amount === +amount);
+    const source = plan.source || { name: partner };
+    plan.cat = partByWords(plan.cat, { name: plan.title || "" }) || partOf(plan.cat, rowsOf(id), first, rows2, [source]);
+  }
+}
+function splitBudgets(s) {
+  for (const [old, { parts }] of Object.entries(splitLabels)) {
+    if (!s.budgets || !Object.hasOwn(s.budgets, old)) continue;
+    const paid = s.rows.filter((r) => r.amount < 0 && !r.transfer);
+    const [first, second] = parts.map((part) => sum(paid.filter((r) => category(r, s) === part)));
+    s.budgets[parts[second < first ? 1 : 0]] ??= s.budgets[old];
+    delete s.budgets[old];
+  }
+}
+function moveRentReceived(s, rowsOf) {
+  const [paid, received2] = ["Miete", "Mieteinnahmen"];
+  const refund = (r) => rules[special.refunds].test(r.name + " " + (r.note || ""));
+  for (const r of s.rows) if (r.cat === paid && r.amount > 0 && !refund(r)) r.cat = received2;
+  for (const [k, cat] of Object.entries(s.tags)) {
+    if (cat !== paid) continue;
+    const [name, side2] = k.split(/(?=\|\+$)/);
+    const rows2 = rowsOf(name);
+    if (!side2 && !(rows2.length && rows2.every((r) => r.amount > 0))) continue;
+    delete s.tags[k];
+    s.tags[name + "|+"] ??= received2;
+  }
+  for (const [id, plan] of Object.entries(s.plans))
+    if (plan.cat === paid && contractId.exec(id)[1].endsWith("|1")) plan.cat = received2;
+}
+function splitCategories(s) {
+  if (s.shopSchema >= 9) return;
+  const rowsOf = rowIndex(s);
+  splitStyles(s);
+  splitShops(s, rowsOf);
+  splitRows(s, rowsOf);
+  splitTags(s, rowsOf);
+  splitPlans(s, rowsOf);
+  splitBudgets(s);
+  moveRentReceived(s, rowsOf);
+  s.shopSchema = 9;
 }
 
 // shared/same-bookings.mjs
@@ -7467,6 +7632,7 @@ function prepare(s) {
   renameLabels(s);
   splitServiceRules(s);
   separateIncomeRules(s);
+  splitCategories(s);
   const pos = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     r.account ??= "main";
@@ -7675,7 +7841,7 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
       ownerReview?.push({ ...last, id, rows: rows2, interval: interval2, reviewReason });
   };
   const known = subscription(last, s);
-  const pattern = last.amount < 0 && (everyday.has(cat) || everyday.has(parentOf(s, cat))) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
+  const pattern = last.amount < 0 && isEveryday(s, cat) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
   const { interval } = pattern;
   if (!interval) return null;
   const skipped = !!pattern.skipped;
@@ -8017,7 +8183,7 @@ function irregular(s, today, active) {
     if (!rows2 || rows2.length < 3) continue;
     rows2.sort((a, b) => b.date.localeCompare(a.date));
     const last = rows2[0], cat = category(last, s);
-    if (last.date < day(today, -100) || casualPurchase(rows2, s, cat) || mixedShops(rows2, s) || everyday.has(cat) || everyday.has(parentOf(s, cat)))
+    if (last.date < day(today, -100) || casualPurchase(rows2, s, cat) || mixedShops(rows2, s) || isEveryday(s, cat))
       continue;
     const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs;
     const gaps = [gap(last, rows2[1]), gap(rows2[1], rows2[2])];
@@ -8069,12 +8235,17 @@ function dailyProfile(s, today, recent, fixed, days, active) {
     if (phase && afterPay(d)) paid += weight(i);
   }
   const archive2 = archiveFor(s, today).filter((a) => distance(today, a.date) > 1).slice(-35);
-  const observed = new Set(archive2.map((a) => day(a.date, 1)));
+  const estimated = archive2.map((a) => day(a.date, 1));
+  const comparable = (name) => {
+    const first = archive2.findIndex((a) => Object.hasOwn(a.costs, name));
+    return new Set(first < 0 ? [] : estimated.slice(first));
+  };
   for (const r of spend) {
     const name = category(r, s);
     if (!groups.has(name))
       groups.set(name, {
         name,
+        observed: comparable(name),
         dates: /* @__PURE__ */ new Set(),
         week: Array(7).fill(0),
         paid: 0,
@@ -8088,7 +8259,7 @@ function dailyProfile(s, today, recent, fixed, days, active) {
     g.total += w;
     g.week[weekday(r.date)] += w;
     if (phase && afterPay(r.date)) g.paid += w;
-    if (observed.has(r.date)) g.actual += amount;
+    if (g.observed.has(r.date)) g.actual += amount;
   }
   for (const g of groups.values()) {
     const dates = [...g.dates].sort().reverse();
@@ -8096,7 +8267,7 @@ function dailyProfile(s, today, recent, fixed, days, active) {
       (v, a) => v + (Object.hasOwn(a.costs, g.name) ? a.costs[g.name] : 0),
       0
     );
-    const factor = observed.size >= 21 && expected && dates.length >= 4 ? Math.max(0.8, Math.min(1.2, 1 + 0.35 * (g.actual / expected - 1))) : 1;
+    const factor = g.observed.size >= 21 && expected && dates.length >= 4 ? Math.max(0.8, Math.min(1.2, 1 + 0.35 * (g.actual / expected - 1))) : 1;
     g.base = g.total / total * factor;
     g.period = dates.length >= 4 && [7, 14].find(
       (n) => dates.slice(0, 3).every((d, i) => Math.abs(distance(d, dates[i + 1]) - n) <= 1)
@@ -10007,9 +10178,9 @@ function installClassifier(s, result2) {
 function needsDailyTraining(s, now = Date.now()) {
   return !!s?.rows.length && s.mlEnabled !== false && (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 864e5);
 }
-function needsReview(r, s, contractId) {
+function needsReview(r, s, contractId2) {
   if (r.transfer || r.cat || s.mlEnabled === false || bankNotice(r)) return false;
-  const info = categoryInfo(r, s, contractId);
+  const info = categoryInfo(r, s, contractId2);
   if (info.contract || info.learned || info.file || info.model) return false;
   return !info.match || !!info.suggestion;
 }
@@ -11735,9 +11906,9 @@ function filtered() {
   showList(booked);
   return summary2 + (holds.length ? '<h3 class="dayHead">' + t("Pending") + "</h3>" + rows(holds) : "") + (booked.length || !holds.length ? ledger(booked) : "");
 }
-var automaticInfo = (r, contractId) => categoryInfo({ ...r, cat: "", transfer: false }, app.data, contractId);
-function categoryHint(r, contractId) {
-  const info = automaticInfo(r, contractId);
+var automaticInfo = (r, contractId2) => categoryInfo({ ...r, cat: "", transfer: false }, app.data, contractId2);
+function categoryHint(r, contractId2) {
+  const info = automaticInfo(r, contractId2);
   if (info.contract) return t("Category of the contract");
   if (info.file) return t("From Finanzguru");
   if (info.shop)
@@ -11894,34 +12065,34 @@ function followers(r, reach, confirming) {
     return confirming ? t("Also confirm others without a name") : t("Also for other transactions without a name");
   return confirming ? t("Also confirm others from {name}", { name }) : t("Also for other transactions from {name}", { name });
 }
-function reachOf(r, cat, contractId) {
+function reachOf(r, cat, contractId2) {
   if (cat === (r.cat || "") || [cat, r.cat].includes(special.transfer)) return "";
-  const agreed = app.data.plans[contractId]?.cat;
-  if (contractId && cat) return cat === agreed ? "" : "contract";
-  const info = automaticInfo(r, contractId);
+  const agreed = app.data.plans[contractId2]?.cat;
+  if (contractId2 && cat) return cat === agreed ? "" : "contract";
+  const info = automaticInfo(r, contractId2);
   if (info.byWording && info.cat === cat) return "";
   return cat || info.learned ? "partner" : "";
 }
-function spread(s, r, cat, contractId) {
-  const reach = reachOf(r, cat, contractId);
-  if (reach === "contract") s.plans[contractId] = { ...s.plans[contractId], cat };
+function spread(s, r, cat, contractId2) {
+  const reach = reachOf(r, cat, contractId2);
+  if (reach === "contract") s.plans[contractId2] = { ...s.plans[contractId2], cat };
   else if (reach) learn(s, r, cat);
 }
-function withFollowers(r, cat, contractId) {
+function withFollowers(r, cat, contractId2) {
   const { tags, plans } = app.data;
   const data = { ...app.data, tags: { __proto__: null, ...tags }, plans: { ...plans } };
-  spread(data, r, cat, contractId);
+  spread(data, r, cat, contractId2);
   return data;
 }
-function automaticCategory(r, others, contractId) {
-  const data = others ? withFollowers(r, "", contractId) : app.data;
-  return category({ ...r, cat: "", transfer: false }, data, contractId);
+function automaticCategory(r, others, contractId2) {
+  const data = others ? withFollowers(r, "", contractId2) : app.data;
+  return category({ ...r, cat: "", transfer: false }, data, contractId2);
 }
 function othersReached(r, cat, contractOf) {
   const data = withFollowers(r, cat, contractOf.get(r));
   const state = (x, s, contracts2) => {
-    const contractId = contracts2.get(x);
-    return category(x, s, contractId) + needsReview(x, s, contractId);
+    const contractId2 = contracts2.get(x);
+    return category(x, s, contractId2) + needsReview(x, s, contractId2);
   };
   return app.data.rows.filter(
     (x) => x !== r && state(x, data, contractOf) !== state(x, app.data, app.contractOf)
@@ -12022,15 +12193,15 @@ function saveBooking(i, r, k, f) {
   if (!f.transfer && f.cat === special.transfer) f.cat = "";
   item.cat = f.cat;
   item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
-  const contractId = contractsAfter(r, k, f).get(r);
+  const contractId2 = contractsAfter(r, k, f).get(r);
   const p = counterpart(app.data, r);
   if (p && (f.transfer ? !p.transfer : r.transfer))
     setTransfer(p, f.pairTransfer ? f.transfer : p.transfer);
   if (f.cat !== (r.cat || "")) {
     item.noTraining = !f.remember;
     delete item.ml;
-    if (f.remember) spread(app.data, r, f.cat, contractId);
-    if (f.cat && f.cat === app.data.plans[contractId]?.cat) item.cat = "";
+    if (f.remember) spread(app.data, r, f.cat, contractId2);
+    if (f.cat && f.cat === app.data.plans[contractId2]?.cat) item.cat = "";
     else if (app.demo && f.remember && (!f.cat || isExample(f.cat))) {
       app.data.mlStats ??= {};
       app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1;
@@ -12063,14 +12234,14 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
       assignment: assignment.value,
       cycle: cycle?.value
     });
-    const contractId = contractOf.get(r);
-    const agreed = !!app.data.plans[contractId]?.cat;
+    const contractId2 = contractOf.get(r);
+    const agreed = !!app.data.plans[contractId2]?.cat;
     const confirming = confirm && !agreed && !changed;
     const choice2 = confirming ? proposal : cat.value;
-    const reach = reachOf(r, choice2, contractId);
+    const reach = reachOf(r, choice2, contractId2);
     if (!decided) others.checked = !r.noTraining && (reach !== "partner" || !!payee(r, app.data));
-    setAutomatic("cat", found ? special.transfer : automaticCategory(r, others.checked, contractId));
-    const reason = changed && !agreed ? t("Automatic categorization") : categoryHint(r, contractId);
+    setAutomatic("cat", found ? special.transfer : automaticCategory(r, others.checked, contractId2));
+    const reason = changed && !agreed ? t("Automatic categorization") : categoryHint(r, contractId2);
     const hint = off && !cat.value ? reason : "";
     $("#txSource").innerHTML = hint;
     $(".txHint").hidden = !hint;
@@ -15214,7 +15385,7 @@ var renamed = {
   "Staatliche Leistungen": ["Elterngeld", "Leistungen der Bundesagentur für Arbeit"],
   Restaurants: ["Lieferservice"],
   "Steuern & Abgaben": ["Steuern"],
-  "Geschenke & Spenden": ["Geschenke", "Spende"],
+  Spenden: ["Spende"],
   "Digitale Dienste": ["Cloud-Dienste", "In-App-Käufe"],
   Streaming: ["Musik & Podcasts", "Serien & Filme", "Prime-Mitgliedschaft"],
   Reisen: ["Urlaub"],
@@ -15226,7 +15397,6 @@ var renamed = {
   "Taxi & Sharing": ["Taxi", "Sharing / Gemietet"],
   "Strom & Gas": ["Strom", "Gas"],
   Rundfunkbeitrag: ["Rundfunkgebühren"],
-  "Internet & Mobilfunk": ["Internet & Telefon", "Mobilfunk"],
   "Baumarkt & Einrichtung": ["Bauen / Renovieren", "Einrichtung"]
 };
 var names = new Map(
@@ -15451,7 +15621,7 @@ function undoImport(s, id, today) {
 }
 
 // shared/version.mjs
-var version = "2026.12.25-5";
+var version = "2026.12.25-6";
 
 // web/ui/settings.mjs
 var openReviews = () => app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length;
