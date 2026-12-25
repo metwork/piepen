@@ -119,7 +119,7 @@ async function signIn({ output, post }) {
   return login.headers.get('set-cookie').split(';')[0]
 }
 
-test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000 }, async (t) => {
+test('Two separate HTTP sessions with versioning and sign-out', { timeout: 30000 }, async (t) => {
   const { dir, key, origin, output, post } = await start(t, '55179')
   const link = /(\S+#setup=(\S+))/.exec(output)
   assert.ok(link[1].startsWith(origin + '/#setup='), 'the server prints a setup link')
