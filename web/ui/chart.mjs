@@ -1,6 +1,8 @@
+import { categoryName } from '../../shared/category-names.mjs'
 import { coverage, day, sum } from '../../shared/engine.mjs'
+import { t } from '../../shared/language.mjs'
 import { shopTitle } from './categories.mjs'
-import { $, date, esc, fmt, signed } from './dom.mjs'
+import { $, date, esc, fmt, scaleMoney, signed } from './dom.mjs'
 import { app } from './state.mjs'
 
 // The balance per day: the past worked back from the bookings, today and the forecast.
@@ -84,9 +86,7 @@ export function chart(n, dataSet, points) {
       '<small style="top:' +
       (14 + 44 * i) / 2.05 +
       '%">' +
-      (app.hidden
-        ? '•••'
-        : ((top - i * step) / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' €') +
+      (app.hidden ? '•••' : scaleMoney(top - i * step)) +
       '</small><i style="top:' +
       (14 + 44 * i) / 2.05 +
       '%"></i>',
@@ -110,7 +110,7 @@ export function chart(n, dataSet, points) {
     '%" class="' +
     (i === past ? 'blue' : i === end ? 'end' : '') +
     '">' +
-    (i === past ? 'Heute' : date(data[i].date)) +
+    (i === past ? t('Today') : date(data[i].date)) +
     '</em>'
   const band =
     path(past, end, 'high') +
@@ -129,17 +129,22 @@ export function chart(n, dataSet, points) {
       const dot = (kind, title) =>
         '<span class="mark ' + kind + '" title="' + title + '"' + pos + '></span>'
       return (
-        (p.events?.some((e) => e.amount < 0) ? dot('debit', 'Ausgabe') : '') +
+        (p.events?.some((e) => e.amount < 0) ? dot('debit', t('Expense')) : '') +
         (p.events?.some((e) => e.amount > 0)
-          ? dot(p === payday ? 'payday' : 'credit', p === payday ? 'Nächstes Gehalt' : 'Einnahme')
+          ? dot(
+              p === payday ? 'payday' : 'credit',
+              p === payday ? t('Next salary') : t('Income|one payment'),
+            )
           : '') +
-        (lowest === p || (!lowest.date && i === past) ? dot('bottom', 'Tiefster Stand') : '')
+        (lowest === p || (!lowest.date && i === past) ? dot('bottom', t('Lowest balance')) : '')
       )
     })
     .join('')
   window.graph = data
   return (
-    '<div class="graph" tabindex="0" role="slider" aria-label="Kontostand pro Tag" aria-valuemin="0" aria-valuemax="' +
+    '<div class="graph" tabindex="0" role="slider" aria-label="' +
+    t('Balance per day') +
+    '" aria-valuemin="0" aria-valuemax="' +
     end +
     '" aria-valuenow="' +
     past +
@@ -167,26 +172,26 @@ export function dayItems(p) {
       .map(
         (r, i) =>
           '<div class="dayitem"><span>' +
-          esc(i < p.events.length ? shopTitle(r) : r.name) +
+          esc(i < p.events.length ? shopTitle(r) : categoryName(r.name)) +
           ' <small>' +
           (i >= p.events.length
-            ? 'geschätzt'
+            ? t('estimated')
             : r.pending
-              ? 'vorgemerkt'
+              ? t('pending')
               : r.overdue
-                ? 'überfällig · ' + date(r.date)
+                ? t('overdue') + ' · ' + date(r.date)
                 : r.date === app.today
-                  ? 'heute fällig'
+                  ? t('due today')
                   : r.salary
-                    ? 'Gehalt'
-                    : 'regelmäßig') +
+                    ? t('salary')
+                    : t('regular')) +
           '</small></span><b class="' +
           (r.amount > 0 ? 'green' : '') +
           '">' +
           (app.hidden ? fmt(0) : signed(r.amount)) +
           '</b></div>',
       )
-      .join('') || '<p>Keine Zahlungen erwartet.</p>'
+      .join('') || '<p>' + t('No payments expected.') + '</p>'
   )
 }
 
@@ -201,7 +206,7 @@ export function bindChart(g) {
     g.setAttribute('aria-valuenow', i)
     const title =
       (p.date === app.today
-        ? 'Heute'
+        ? t('Today')
         : date(p.date, { weekday: 'short', day: 'numeric', month: 'short' })) +
       ' · ' +
       fmt(p.balance)

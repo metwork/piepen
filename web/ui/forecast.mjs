@@ -10,12 +10,15 @@ import {
   projected,
   review,
 } from '../../shared/engine.mjs'
+import { locale, plural, t } from '../../shared/language.mjs'
 import { chart, dayItems } from './chart.mjs'
 import { date, fmt, options, pick, signed } from './dom.mjs'
-import { fold, plural, stepper } from './figures.mjs'
+import { fold, stepper } from './figures.mjs'
 import { listButton, resetLists } from './insights.mjs'
 import { app } from './state.mjs'
 import { paymentRows, rows } from './transactions.mjs'
+
+const horizons = () => Object.fromEntries([30, 60, 90].map((n) => [n, t('{n} days', { n })]))
 
 export function forecastPage() {
   resetLists()
@@ -26,11 +29,15 @@ export function forecastPage() {
   const { low, first } = coverage(data.balance, points)
   const label = first
     ? first.date
-      ? 'Unter null ab ' + date(first.date)
-      : 'Heute unter null'
-    : 'Bleibt im Plus'
+      ? t('Below zero from {day}', { day: date(first.date) })
+      : t('Below zero today')
+    : t('Stays above zero')
   const salary = points.find((p) => p.events.some((e) => e.salary))
-  const scenarios = Object.entries({ fixed: 'Fixkosten', real: 'Realistisch', safe: 'Vorsichtig' })
+  const scenarios = Object.entries({
+    fixed: t('Fixed costs'),
+    real: t('Realistic'),
+    safe: t('Cautious'),
+  })
     .map(
       ([v, name]) =>
         '<button type="button" aria-pressed="' +
@@ -42,36 +49,41 @@ export function forecastPage() {
         '</button>',
     )
     .join('')
-  const range = Math.round(spread * 100)
+  const percent = spread.toLocaleString(locale, { style: 'percent' })
   const about = {
-    fixed: 'Nur Verträge und bekannte Termine, ohne tägliche Ausgaben',
-    real: 'Mit täglichen Ausgaben wie in den letzten ' + days + ' Tagen',
-    safe: 'Mit ' + range + ' % höheren täglichen Ausgaben',
+    fixed: t('Only contracts and known dates, without everyday spending'),
+    real: t('With everyday spending as in the last {n} days', { n: days }),
+    safe: t('With everyday spending {percent} higher', { percent }),
   }
   const everyday = 0 - points.reduce((v, p) => v + p.variable, 0)
   const included = data.accounts.some((a) => a.pending?.length && containsPending(a))
+  const estimate = { amount: fmt(everyday), n: days, percent }
   const explanation =
-    '<p>Die Prognose beginnt mit deinem Kontostand von ' +
-    fmt(data.balance) +
-    ' und rechnet alle erwarteten regelmäßigen Zahlungen und Vormerkungen ein. Interne Umbuchungen bleiben außen vor.' +
+    '<p>' +
+    t(
+      'The forecast starts with your balance of {amount} and includes all expected regular payments and pending transactions. Transfers between your own accounts are left out.',
+      { amount: fmt(data.balance) },
+    ) +
     (points[0].events.some((r) => r.date <= app.today)
-      ? ' Überfällige und heute fällige Zahlungen stehen am ersten Tag.'
+      ? ' ' + t('Overdue payments and those due today are on the first day.')
       : '') +
     (included
-      ? ' Bei verfügbarem oder erwartetem Kontostand sind Vormerkungen vermutlich schon enthalten.'
+      ? ' ' + t('An available or expected balance probably includes pending transactions already.')
       : '') +
     '</p>' +
     (app.mode === 'fixed'
       ? ''
-      : '<p>Dazu kommen geschätzte Alltagsausgaben von zusammen ' +
-        fmt(everyday) +
-        ', abgeleitet aus ' +
-        days +
-        ' Tagen' +
-        (app.mode === 'safe' ? ' und um ' + range + ' % erhöht' : '') +
-        '. Die Schattierung zeigt die Spanne, falls sie um ' +
-        range +
-        ' % höher oder niedriger ausfallen.</p>')
+      : '<p>' +
+        (app.mode === 'safe'
+          ? t(
+              'On top of that come estimated everyday expenses of {amount} in total, derived from {n} days and increased by {percent}. The shading shows the range if they turn out {percent} higher or lower.',
+              estimate,
+            )
+          : t(
+              'On top of that come estimated everyday expenses of {amount} in total, derived from {n} days. The shading shows the range if they turn out {percent} higher or lower.',
+              estimate,
+            )) +
+        '</p>')
   const events = points.flatMap((p) => p.events)
   const start = app.calendarPage * 7,
     week = points.slice(start, start + 7)
@@ -90,50 +102,65 @@ export function forecastPage() {
     .join('')
   const controls = stepper(
     date(week[0].date) + ' – ' + date(week.at(-1).date),
-    ['prevWeek', 'Vorherige Woche', !start],
-    ['nextWeek', 'Nächste Woche', start + 7 >= app.horizon],
+    ['prevWeek', t('Previous week'), !start],
+    ['nextWeek', t('Next week'), start + 7 >= app.horizon],
   )
   return (
     '<section><div class="pickPair">' +
-    pick('scope', { '': 'Alle Konten', ...options(openAccounts(app.data)) }, app.scope) +
-    pick('horizon', { 30: '30 Tage', 60: '60 Tage', 90: '90 Tage' }, app.horizon) +
+    pick('scope', { '': t('All accounts'), ...options(openAccounts(app.data)) }, app.scope) +
+    pick('horizon', horizons(), app.horizon) +
     '</div><div class="segments">' +
     scenarios +
     '</div><p class="hint modeHint">' +
     about[app.mode] +
-    '</p><div class="muted">Erwartet am ' +
-    date(points.at(-1).date) +
+    '</p><div class="muted">' +
+    t('Expected on {day}', { day: date(points.at(-1).date) }) +
     '</div><div class="amount">' +
     fmt(points.at(-1).balance) +
     '</div>' +
     chart(app.horizon, data, points) +
-    '<div class="plotkey"><span>Ausgabe</span><span>Einnahme</span><span>Tiefster Stand</span>' +
+    '<div class="plotkey"><span>' +
+    t('Expense') +
+    '</span><span>' +
+    t('Income|one payment') +
+    '</span><span>' +
+    t('Lowest balance') +
+    '</span>' +
     (salary
-      ? '<span>Gehalt am ' + date(salary.events.find((e) => e.salary).date) + '</span>'
+      ? '<span>' +
+        t('Salary on {day}', { day: date(salary.events.find((e) => e.salary).date) }) +
+        '</span>'
       : '') +
     '</div><div class="cover"><b>' +
     label +
-    '</b><p>Tiefster Stand ' +
-    fmt(low.balance) +
+    '</b><p>' +
+    t('Lowest balance {amount}', { amount: fmt(low.balance) }) +
     ' · ' +
-    (low.date ? date(low.date) : 'heute') +
+    (low.date ? date(low.date) : t('today')) +
     '</p></div>' +
-    fold('forecast', 'Wie wird gerechnet?', explanation) +
+    fold('forecast', t('How is this calculated?'), explanation) +
     '</section><section class="folds">' +
-    fold('days', 'Tag für Tag', controls + calendar, 'Erwarteter Kontostand am Ende jedes Tages') +
+    fold(
+      'days',
+      t('Day by day'),
+      controls + calendar,
+      t('Expected balance at the end of each day'),
+    ) +
     fold(
       'payments',
-      'Erwartete Zahlungen',
-      paymentRows(events) || '<p>Keine Termine.</p>',
-      plural(events.length, 'Zahlung', 'Zahlungen') + ' bis ' + date(points.at(-1).date),
+      t('Expected payments'),
+      paymentRows(events) || '<p>' + t('No payments due.') + '</p>',
+      plural(events.length, '{n} payment until {day}', '{n} payments until {day}', {
+        day: date(points.at(-1).date),
+      }),
     ) +
     (app.scope
       ? ''
       : fold(
           'accuracy',
-          'Wie gut passt die Prognose?',
+          t('How accurate is the forecast?'),
           accuracyPanel(),
-          'Vergleich mit früheren Schätzungen',
+          t('Comparison with earlier estimates'),
         )) +
     '</section>'
   )
@@ -143,7 +170,7 @@ export function forecastPage() {
 function dayHint({ events }) {
   const salary = events.some((e) => e.salary)
   const others = events.length - (salary ? 1 : 0)
-  return [salary && 'Gehalt', others && plural(others, 'Zahlung', 'Zahlungen')]
+  return [salary && t('salary'), others && plural(others, '{n} payment', '{n} payments')]
     .filter(Boolean)
     .map((text) => '<small> · ' + text + '</small>')
     .join('')
@@ -152,17 +179,24 @@ function dayHint({ events }) {
 function savedAccuracy() {
   const comparisons = accuracy(app.data, app.today)
   if (!comparisons.length)
-    return '<p>Sobald eine gespeicherte Prognose für heute vorliegt, siehst du hier den Vergleich.</p>'
+    return (
+      '<p>' +
+      t('As soon as there is a saved forecast for today, you will see the comparison here.') +
+      '</p>'
+    )
   return (
-    '<h3>Gespeicherte Prognosen · Realistisch</h3><p>Aktueller Saldo ' +
-    fmt(app.data.balance) +
-    ' · Differenz gegenüber der damaligen Schätzung</p>' +
+    '<h3>' +
+    t('Saved forecasts · Realistic') +
+    '</h3><p>' +
+    t('Current balance {amount} · Difference to the estimate at that time', {
+      amount: fmt(app.data.balance),
+    }) +
+    '</p>' +
     comparisons
       .map(
         (a) =>
-          '<div class="dayitem"><span>Vor ' +
-          a.n +
-          (a.n === 1 ? ' Tag' : ' Tagen') +
+          '<div class="dayitem"><span>' +
+          plural(a.n, '{n} day ago', '{n} days ago') +
           ' · ' +
           fmt(a.estimate) +
           '</span><b>' +
@@ -176,50 +210,67 @@ function savedAccuracy() {
 // How earlier estimates compare with today, and what makes them less reliable.
 function accuracyPanel() {
   const { count, open, comparison: c } = review(app.data, app.today, app.contractOf)
+  const missed = c && { amount: fmt(Math.abs(app.data.balance - c.estimate)) }
   const audit = c
-    ? '<h3>Rückrechnung · 30 Tage</h3><p>Vor 30 Tagen hätte Piepen mit ' +
-      fmt(c.estimate) +
-      ' gerechnet. Tatsächlich sind es ' +
-      fmt(app.data.balance) +
-      '. Abweichung: ' +
-      fmt(Math.abs(app.data.balance - c.estimate)) +
+    ? '<h3>' +
+      t('Backtest · 30 days') +
+      '</h3><p>' +
+      t('30 days ago Piepen would have expected {estimate}. In fact it is {balance}.', {
+        estimate: fmt(c.estimate),
+        balance: fmt(app.data.balance),
+      }) +
       ' ' +
-      (app.data.balance === c.estimate ? '' : app.data.balance > c.estimate ? 'mehr' : 'weniger') +
-      '.</p><p>' +
+      (app.data.balance === c.estimate
+        ? t('Difference: {amount}.', missed)
+        : app.data.balance > c.estimate
+          ? t('Difference: {amount} more.', missed)
+          : t('Difference: {amount} less.', missed)) +
+      '</p><p>' +
       (c.due
-        ? c.hits +
-          ' von ' +
-          c.due +
-          ' erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht.' +
+        ? t(
+            '{hits} of {due} expected regular payments were booked with the same partner within four days.',
+            c,
+          ) +
           (c.hits
-            ? ' Mittlere absolute Abweichung pro Treffer ' +
-              fmt(Math.round(c.amountError / c.hits)) +
-              '.'
+            ? ' ' +
+              t('Mean absolute difference per match {amount}.', {
+                amount: fmt(Math.round(c.amountError / c.hits)),
+              })
             : '')
-        : 'Keine abschließend prüfbaren regelmäßigen Zahlungen.') +
-      '</p><p>Rückrechnung mit heutigen Regeln, ' +
-      c.days +
-      ' Tagen Vorgeschichte und dem aus den Umsätzen rekonstruierten Startsaldo. Die letzten vier Tage bleiben beim Terminvergleich offen. Fehlende Umsätze können das Ergebnis verzerren.</p>'
-    : '<p>Für den Prognosevergleich braucht Piepen mindestens 30 Tage Vorgeschichte vor dem Prüfzeitraum.</p>'
+        : t('No regular payments that can be checked conclusively.')) +
+      '</p><p>' +
+      t(
+        'Backtest with today’s rules, {n} days of history and the starting balance worked out from the transactions. The last four days stay open when dates are compared. Missing transactions can distort the result.',
+        { n: c.days },
+      ) +
+      '</p>'
+    : '<p>' +
+      t(
+        'To compare forecasts, Piepen needs at least 30 days of history before the period it checks.',
+      ) +
+      '</p>'
   return (
     savedAccuracy() +
     audit +
-    '<h3>Kategorien</h3><p>' +
+    '<h3>' +
+    t('Categories') +
+    '</h3><p>' +
     (count
-      ? count -
-        open.length +
-        ' von ' +
-        count +
-        ' Ausgaben der letzten 30 Tage haben eine konkrete Kategorie.'
-      : 'Keine Ausgaben in diesem Zeitraum.') +
-    ' Je mehr davon, desto genauer die Schätzung.</p>' +
+      ? t('{n} of {count} expenses of the last 30 days have a specific category.', {
+          n: count - open.length,
+          count,
+        })
+      : t('No expenses in this period.')) +
+    ' ' +
+    t('The more of them, the more accurate the estimate.') +
+    '</p>' +
     (open.length
       ? rows([...open].sort((a, b) => a.amount - b.amount).slice(0, 5)) +
         listButton(
-          'Sonstiges',
-          'letzte 30 Tage',
+          t('Other'),
+          t('last 30 days'),
           () => review(app.data, app.today, app.contractOf).open,
-          'Alle ohne Kategorie anzeigen (' + open.length + ')',
+          t('Show all without a category ({n})', { n: open.length }),
           'link',
         )
       : '')

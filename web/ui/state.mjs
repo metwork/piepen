@@ -1,4 +1,5 @@
 import { bookingContracts, day, iso, month, reservedPayments } from '../../shared/engine.mjs'
+import { t } from '../../shared/language.mjs'
 import { byKind } from './account-order.mjs'
 
 export function localDay() {
@@ -58,9 +59,9 @@ export function example() {
         )
   }
   s.accounts = [
-    { id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance + 18423 },
+    { id: 'main', name: t('Current account'), kind: 'Girokonto', balance: s.balance + 18423 },
     { id: 'card', name: 'Visa', kind: 'Girokonto', balance: -18423 },
-    { id: 'savings', name: 'Tagesgeld', kind: 'Sparkonto', balance: 240000 },
+    { id: 'savings', name: t('Savings'), kind: 'Sparkonto', balance: 240000 },
   ]
   s.budgets = { 'Essen & Trinken': 45000, Mobilität: 20000 }
   for (let i = 0; i <= 4; i++)
@@ -99,7 +100,7 @@ export const storage =
   localStorage.getItem('finanzmomo-v1') !== null ? 'finanzmomo-v1' : 'piepen-v1'
 const saved = JSON.parse(localStorage.getItem(storage) || 'null')
 // The account groups are open from the start, all other parts once somebody unfolds them.
-export const unfolded = () => new Set(Object.keys(byKind))
+export const unfolded = () => new Set(Object.keys(byKind()))
 // Shared UI state. Local variables of a single view stay in their module.
 export const app = {
   today: localDay(),

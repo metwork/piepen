@@ -170,6 +170,7 @@ test('Encrypted server state and a wrong key', async () => {
 })
 test('Simulated Enable Banking · consent, pages, card, refresh and revocation', async () => {
   let state,
+    language = 'de',
     requests = 0,
     broken = false,
     revoked = false
@@ -179,6 +180,7 @@ test('Simulated Enable Banking · consent, pages, card, refresh and revocation',
       return { aspsps: [{ name: 'Test', country: 'DE', maximum_consent_validity: 86400 }] }
     if (path === '/auth') {
       state = body.state
+      assert.equal(body.language, language, 'the page of the consent speaks the same language')
       return { url: 'https://auth.enablebanking.com/test' }
     }
     if (path === '/sessions')
@@ -215,8 +217,11 @@ test('Simulated Enable Banking · consent, pages, card, refresh and revocation',
       continuation_key: second ? null : 'next',
     }
   }
-  const service = banking(api, store, 'http://127.0.0.1:5173/callback')
+  const redirect = 'http://127.0.0.1:5173/callback'
+  const service = banking(api, store, redirect, undefined, undefined, () => language)
   await service.list('DE')
+  await service.start('Test', 'DE')
+  language = 'en'
   const { nonce } = await service.start('Test', 'DE')
   await assert.rejects(service.finish(state, 'other', 'code'))
   await service.finish(state, nonce, 'code')
@@ -353,7 +358,7 @@ test('An older connection asks for the IBAN once, and no sync suffers from it', 
   assert.deepEqual([failedCount, pausedUntil], [0, null])
   assert.deepEqual(
     accounts.map((a) => a.diagnostics.map((event) => event.stage + event.message)),
-    ids.map((id) => (isExcluded(id) ? [] : ['transactionsErfolgreich', 'balanceErfolgreich'])),
+    ids.map((id) => (isExcluded(id) ? [] : ['transactionsSuccessful', 'balanceSuccessful'])),
   )
   // The next time only those are asked again that may answer differently.
   broken = false
@@ -1013,7 +1018,7 @@ test('Per-account diagnostics keep only safe codes, stage and time across restar
   assert.equal(b.failure.stage, 'transactions')
   assert.equal(b.failure.status, 422)
   assert.equal(b.failure.code, 'PSU_HEADER_NOT_PROVIDED')
-  assert.match(b.failure.message, /Nutzung/)
+  assert.match(b.failure.message, /active use/)
   assert.equal(c.failure.code, undefined)
   assert.equal(c.failure.status, 422)
   assert.ok(!JSON.stringify(data.links).includes('private'))
@@ -1336,7 +1341,7 @@ test('A bank consent survives a server restart and unknown input gets a clear me
       () => assert.fail('accepted'),
       (e) => [e.status, e.message],
     )
-  assert.deepEqual(await message(restarted.list('de')), [400, 'Unbekanntes Land.'])
+  assert.deepEqual(await message(restarted.list('de')), [400, 'Unknown country.'])
   assert.equal((await message(restarted.start('Andere', 'DE')))[0], 400)
   assert.equal((await message(restarted.disconnect('fehlt')))[0], 404)
 })

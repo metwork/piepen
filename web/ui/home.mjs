@@ -1,10 +1,11 @@
 // The start page: available income, accounts, latest bookings and upcoming payments.
 import { available, freeShare, openAccounts, pendingRows, sum } from '../../shared/engine.mjs'
+import { plural, t } from '../../shared/language.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { bankAlert, dataState, missingBalance } from './bank-status.mjs'
 import { contractPayments } from './contracts.mjs'
 import { btn, esc, fmt, icon, panel } from './dom.mjs'
-import { foldState, plural } from './figures.mjs'
+import { foldState } from './figures.mjs'
 import { app } from './state.mjs'
 import { byKind, kindKey, paymentRows, rows, signedAmount } from './transactions.mjs'
 import { countCircle, newCounts, withCircle } from './unseen.mjs'
@@ -21,8 +22,10 @@ function reservations() {
       '<span class="badge round">' +
         icon('clock') +
         '</span><span>' +
-        plural(held.length, 'vorgemerkter Umsatz', 'vorgemerkte Umsätze') +
-        '<small>Noch nicht endgültig gebucht</small></span><b class="' +
+        plural(held.length, '{n} pending transaction', '{n} pending transactions') +
+        '<small>' +
+        t('Not booked yet') +
+        '</small></span><b class="' +
         (total > 0 ? 'green' : '') +
         '">' +
         signedAmount({ amount: total }) +
@@ -38,7 +41,7 @@ export function overview() {
   const fresh = newCounts()
   const accounts = openAccounts(app.data)
   const kinds = new Set(accounts.map(kindKey))
-  const groups = Object.entries(byKind)
+  const groups = Object.entries(byKind())
     .map(([id, title]) => {
       const list = accounts.filter((a) => kindKey(a) === id)
       if (!list.length) return ''
@@ -51,7 +54,9 @@ export function overview() {
           ) +
             '<span>' +
             esc(name) +
-            (item?.partial ? '<small style="display:block">Teilweise synchronisiert</small>' : '') +
+            (item?.partial
+              ? '<small style="display:block">' + t('Partly synchronized') + '</small>'
+              : '') +
             '</span><b class="' +
             (balance >= 0 ? 'green' : 'negative') +
             '">' +
@@ -70,7 +75,7 @@ export function overview() {
         (list.length > 1
           ? line(
               id,
-              id === '@saving' ? 'Alle Sparkonten' : 'Alle täglichen Konten',
+              id === '@saving' ? t('All savings accounts') : t('All everyday accounts'),
               list.reduce((v, a) => v + a.balance, 0),
               'list',
             )
@@ -91,51 +96,57 @@ export function overview() {
       ? '<section class="totals">' +
         btn(
           'goto-transactions',
-          'Gesamtsumme<b>' + fmt(app.data.balance) + '</b>' + icon('right'),
+          t('Total') + '<b>' + fmt(app.data.balance) + '</b>' + icon('right'),
           'row',
         ) +
         '</section>'
       : '') +
     '<div class="manageBar">' +
-    btn('goto-accounts', 'Konten verwalten', 'link') +
+    btn('goto-accounts', t('Manage accounts'), 'link') +
     (app.bankReady && app.links.length
-      ? btn('connect', icon('plus') + 'Konto hinzufügen', 'link')
+      ? btn('connect', icon('plus') + t('Add account'), 'link')
       : '') +
     '</div></div>' +
     '<div>' +
-    panel('Letzte Buchungen', 'transactions', rows(app.data.rows.slice(0, 5))) +
+    panel(t('Latest transactions'), 'transactions', rows(app.data.rows.slice(0, 5))) +
     panel(
-      'Anstehende Zahlungen',
+      t('Upcoming payments'),
       'calendar',
       reservations() +
         (paymentRows(
           contractPayments()
             .filter((c) => !c.excluded && c.amount < 0)
             .slice(0, 5),
-        ) || '<p>Keine anstehenden Abbuchungen in den nächsten 90 Tagen.</p>'),
+        ) || '<p>' + t('No upcoming payments in the next 90 days.') + '</p>'),
     ) +
     '</div></div>'
   )
 }
 
 // The money left in the current period, or why it cannot be named.
-const missingSalary =
-  'Kein Gehaltseingang erkannt. Wähle in den Einstellungen den Kalendermonat oder ordne eine Buchung der Kategorie Gehalt zu.'
+const missingSalary = () =>
+  t(
+    'No salary payment found. Choose the calendar month in the settings or assign the category Salary to a transaction.',
+  )
 export const missingSalarySection = () =>
-  '<section><h2>Verfügbar bis zum Gehalt</h2><p>' +
-  missingSalary +
+  '<section><h2>' +
+  t('Available until payday') +
+  '</h2><p>' +
+  missingSalary() +
   '</p>' +
-  btn('settings', 'Zeitraum ändern', 'link') +
+  btn('settings', t('Change period'), 'link') +
   '</section>'
 function summary() {
   const v = available(app.data, app.today)
   const title =
-    'Verfügbar bis ' + (app.data.availableUntil === 'month' ? 'Monatsende' : 'zum Gehalt')
+    app.data.availableUntil === 'month'
+      ? t('Available until the end of the month')
+      : t('Available until payday')
   const remaining = !v
-    ? 'Zeitraum wählen'
+    ? t('Choose a period')
     : !v.days
-      ? 'Gehalt ausstehend'
-      : v.days + ' ' + (v.days === 1 ? 'Tag' : 'Tage')
+      ? t('Salary outstanding')
+      : plural(v.days, '{n} day', '{n} days')
   const content =
     '<span class="flex"><b>' +
     title +
@@ -152,6 +163,6 @@ function summary() {
         '"><i style="width:' +
         (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v, app.contractOf)) +
         '%"></i></span>'
-      : '<small>' + missingSalary + '</small>')
+      : '<small>' + missingSalary() + '</small>')
   return btn('goto-statistics', content, 'summaryCard')
 }

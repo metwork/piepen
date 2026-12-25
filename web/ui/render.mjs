@@ -1,4 +1,5 @@
 import { paymentContracts, prepare, withGroupCache } from '../../shared/engine.mjs'
+import { t } from '../../shared/language.mjs'
 import { accountsPage } from './accounts.mjs'
 import { analysisPage, statementPage } from './analysis.mjs'
 import { missingBalance } from './bank-status.mjs'
@@ -24,32 +25,46 @@ import { transferPanel } from './transfers.mjs'
 import { countCircle, leaveList, newCounts } from './unseen.mjs'
 
 // Page identifiers appear in the address. The values are the titles shown in the app.
-export const pages = {
-  overview: 'Übersicht',
-  transactions: 'Buchungen',
-  contracts: 'Verträge',
-  accounts: 'Konten',
-  calendar: 'Kalender',
-  review: 'Prüfen',
-  analysis: 'Analysen',
-  statistics: 'Monatsbilanz',
-  spending: 'Ausgaben',
-  budgets: 'Budgets',
-  forecast: 'Prognose',
-  reserve: 'Notgroschen',
-  savings: 'Sparquote',
-  fixed: 'Fixkosten',
-  unusual: 'Auffälligkeiten',
-  year: 'Jahresrückblick',
-}
+export const pages = () => ({
+  overview: t('Overview'),
+  transactions: t('Transactions'),
+  contracts: t('Contracts'),
+  accounts: t('Accounts'),
+  calendar: t('Calendar'),
+  review: t('Review'),
+  analysis: t('Insights'),
+  statistics: t('Monthly statement'),
+  spending: t('Spending'),
+  budgets: t('Budgets'),
+  forecast: t('Forecast'),
+  reserve: t('Emergency fund'),
+  savings: t('Savings rate'),
+  fixed: t('Fixed costs'),
+  unusual: t('Unusual activity'),
+  year: t('Year in review'),
+})
 // Addresses from older versions used the German titles.
-const formerPages = Object.fromEntries([
-  ...Object.entries(pages).map(([id, title]) => [title.toLowerCase(), id]),
-  ['uebersicht', 'overview'],
-  ['vertraege', 'contracts'],
-  ['pruefen', 'review'],
-  ['statistik', 'statistics'],
-])
+const formerPages = {
+  übersicht: 'overview',
+  uebersicht: 'overview',
+  buchungen: 'transactions',
+  verträge: 'contracts',
+  vertraege: 'contracts',
+  konten: 'accounts',
+  kalender: 'calendar',
+  prüfen: 'review',
+  pruefen: 'review',
+  analysen: 'analysis',
+  monatsbilanz: 'statistics',
+  statistik: 'statistics',
+  ausgaben: 'spending',
+  prognose: 'forecast',
+  notgroschen: 'reserve',
+  sparquote: 'savings',
+  fixkosten: 'fixed',
+  auffälligkeiten: 'unusual',
+  jahresrückblick: 'year',
+}
 const tabs = ['overview', 'transactions', 'contracts', 'analysis']
 // Each evaluation answers one question on its own page. The overview leads to all of them.
 export const evaluations = {
@@ -77,7 +92,7 @@ function parentPage() {
 }
 function currentPage() {
   const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase()
-  if (Object.hasOwn(pages, hash)) return hash
+  if (Object.hasOwn(pages(), hash)) return hash
   const id = formerPages[hash]
   if (id) history.replaceState(null, '', '#' + id)
   return id || 'overview'
@@ -88,17 +103,23 @@ const withoutBank = () =>
   app.managed && !app.data.accounts.length && !app.links.length && app.page !== 'accounts'
 function firstSteps() {
   const later = {
-    overview: 'deine Konten, die letzten Buchungen und was bis zum Gehalt übrig bleibt',
-    transactions: 'alle Buchungen, nach Tagen geordnet und mit Kategorie',
-    contracts: 'Miete, Abos und andere regelmäßige Zahlungen, die Piepen selbst erkennt',
+    overview: t(
+      'You will then find your accounts here, the latest transactions and what is left until payday.',
+    ),
+    transactions: t('You will then find all transactions here, sorted by day and with a category.'),
+    contracts: t(
+      'You will then find rent, subscriptions and other regular payments here. Piepen recognizes them on its own.',
+    ),
   }
   return (
     '<section class="firstSteps">' +
     icon('bank') +
-    '<h2>Verbinde deine erste Bank</h2><p>Danach findest du hier ' +
-    (later[app.page] || 'deine Auswertungen') +
-    '.</p>' +
-    btn('connect', 'Bank verbinden', 'primary') +
+    '<h2>' +
+    t('Connect your first bank') +
+    '</h2><p>' +
+    (later[app.page] || t('You will then find your insights here.')) +
+    '</p>' +
+    btn('connect', t('Connect bank'), 'primary') +
     '</section>'
   )
 }
@@ -124,23 +145,23 @@ function renderPage(motion) {
   const selected = parent || app.page
   const fresh = newCounts()
   $('nav').innerHTML = tabs
-    .map((t) =>
+    .map((tab) =>
       btn(
-        'goto-' + t,
-        icon(t) + pages[t] + (t === 'transactions' ? countCircle('@all', fresh) : ''),
-        selected === t ? 'selected' : '',
+        'goto-' + tab,
+        icon(tab) + pages()[tab] + (tab === 'transactions' ? countCircle('@all', fresh) : ''),
+        selected === tab ? 'selected' : '',
       ),
     )
     .join('')
   $('nav .selected')?.setAttribute('aria-current', 'page')
   $('aside').innerHTML =
-    (app.demo ? btn('settings', 'Demo', 'demo') : '') +
+    (app.demo ? btn('settings', t('Demo'), 'demo') : '') +
     quick(
       'eye',
-      app.hidden ? 'Beträge anzeigen' : 'Beträge ausblenden',
+      app.hidden ? t('Show amounts') : t('Hide amounts'),
       app.hidden ? 'eyeOff' : 'eye',
     ) +
-    quick('settings', 'Einstellungen', 'settings')
+    quick('settings', t('Settings'), 'settings')
   const empty = withoutBank()
   let body = ''
   if (empty) {
@@ -153,23 +174,27 @@ function renderPage(motion) {
     body =
       (app.expenseSelection ? '' : transferPanel()) +
       '<section><div class="flex search ledgerTools">' +
-      '<input type="search" id="query" aria-label="Buchungen nach Name, Verwendungszweck, Betrag oder Datum suchen" placeholder="Name, Betrag, Datum …" value="' +
+      '<input type="search" id="query" aria-label="' +
+      t('Search transactions by name, reference, amount or date') +
+      '" placeholder="' +
+      t('Name, amount, date…') +
+      '" value="' +
       esc(app.query) +
       '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' +
       open +
       '">' +
       icon('sort') +
-      'Filter' +
+      t('Filter') +
       (active ? ' (' + active + ')' : '') +
       '</button><div id="filters" class="filters' +
       (open ? ' open' : '') +
       '">' +
       pick(
         'accountFilter',
-        { '': 'Alle Konten', ...byKind, ...accountChoices(app.data.accounts) },
+        { '': t('All accounts'), ...byKind(), ...accountChoices(app.data.accounts) },
         app.accountFilter,
       ) +
-      categoryField('filter', app.filter, 'Alle Kategorien', { transfer: true, filter: true }) +
+      categoryField('filter', app.filter, t('All categories'), { transfer: true, filter: true }) +
       '</div></div><div id="results">' +
       filtered() +
       '</div></section>'
@@ -180,16 +205,18 @@ function renderPage(motion) {
   else body = '<div class="insights">' + evaluations[app.page]() + '</div>'
   $('main').innerHTML =
     '<div class="head flex"><div>' +
-    (parent ? quick('goto-' + parent, 'Zurück zu ' + pages[parent], 'back') : '') +
+    (parent
+      ? quick('goto-' + parent, t('Back to {page}', { page: pages()[parent] }), 'back')
+      : '') +
     '<h1>' +
-    pages[app.page] +
+    pages()[app.page] +
     '</h1><div class="muted">' +
     date(app.today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
     '</div></div><div class="actions">' +
     (empty
       ? ''
       : app.page === 'contracts'
-        ? btn('newPlan', icon('plus') + 'Vertrag hinzufügen', 'primary')
+        ? btn('newPlan', icon('plus') + t('Add contract'), 'primary')
         : syncAction()) +
     '</div></div>' +
     (balancePages.includes(app.page) ? missingBalance() : '') +

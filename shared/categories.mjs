@@ -1,5 +1,6 @@
 // Built-in categories, their hierarchy and the automatic categorization.
-import { special } from './category-names.mjs'
+import { categoryName, special } from './category-names.mjs'
+import { t } from './language.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
 import { paidTo, serviceOf } from './payment-services.mjs'
 import { key, merchant } from './rows.mjs'
@@ -427,8 +428,10 @@ export function labelNames(s) {
 }
 export function changeLabel(s, old, name, meta) {
   const names = labelNames(s)
-  if (!name || name === 'Weitere' || (name !== old && names.includes(name)))
-    throw Error('Bitte einen eindeutigen Namen wählen.')
+  // A name that a built-in category is shown under is taken as well.
+  const taken = (n) => n !== old && [n, categoryName(n)].includes(name)
+  if (!name || name === 'Weitere' || names.some(taken))
+    throw Error(t('Please choose a unique name.'))
   if (
     meta.parent &&
     (!names.includes(meta.parent) ||
@@ -436,10 +439,10 @@ export function changeLabel(s, old, name, meta) {
       parentOf(s, meta.parent) ||
       names.some((n) => old && parentOf(s, n) === old))
   )
-    throw Error('Es sind zwei Ebenen möglich.')
+    throw Error(t('Two levels are possible.'))
   if (old && old !== name) {
     if (Object.hasOwn(rules, old) || Object.hasOwn(families, old))
-      throw Error('Standardnamen bleiben erhalten.')
+      throw Error(t('Built-in names stay as they are.'))
     for (const r of s.rows) if (r.cat === old) r.cat = name
     for (const plan of Object.values(s.plans)) if (plan.cat === old) plan.cat = name
     for (const k of Object.keys(s.tags)) if (s.tags[k] === old) s.tags[k] = name

@@ -6,9 +6,11 @@ import {
   updateTraining,
 } from '../../shared/classifier.mjs'
 import { captureForecast, prepare } from '../../shared/engine.mjs'
+import { language, t } from '../../shared/language.mjs'
 import { mergeStates, MergeConflict } from '../../shared/merge.mjs'
 import { showProgress, syncResult } from './bank-status.mjs'
 import { $, dialog, notice } from './dom.mjs'
+import { useLanguage } from './preferences.mjs'
 import { render } from './render.mjs'
 import { showLogin } from './sign-in.mjs'
 import { app, example, localDay, storage } from './state.mjs'
@@ -62,10 +64,10 @@ export async function save(msg, next) {
       app.data.mlStats = result.mlStats
       if (result.clearModel) for (const r of app.data.rows) delete r.ml
       proceed()
-      if (msg) notice(msg + ' · Synchronisiert')
+      if (msg) notice(msg + ' · ' + t('Synchronized'))
     } catch (e) {
       const message =
-        e.status === 409 ? e.message : 'Speichern nicht bestätigt. Bitte Daten erneut prüfen.'
+        e.status === 409 ? e.message : t('Saving was not confirmed. Please check your data again.')
       if (!app.locked) {
         try {
           const fresh = await api('state')
@@ -101,12 +103,12 @@ export async function save(msg, next) {
       app.saved = app.data
     } catch {
       proceed(true)
-      notice('Speichern fehlgeschlagen. Bitte Daten exportieren.')
+      notice(t('Saving failed. Please export your data.'))
       return
     }
   }
   proceed()
-  if (msg) notice(msg + (app.demo ? ' · Demo' : ''))
+  if (msg) notice(msg + (app.demo ? ' · ' + t('Demo') : ''))
 }
 // For what is saved as soon as it is chosen. Each change waits for the one before, so quick ones
 // neither get lost nor overtake each other.
@@ -115,7 +117,7 @@ export const inTurn = (work) => (before = before.then(work, work))
 
 // The browser reports a lost connection in its own words, so they are replaced.
 function unreachable() {
-  throw Error('Server nicht erreichbar.')
+  throw Error(t('Server not reachable.'))
 }
 // Years of bookings are a few megabytes, and phones send slowly.
 const pack = (text) =>
@@ -134,7 +136,7 @@ export async function api(path, body = {}) {
   if (!res.headers.get('content-type')?.includes('application/json')) unreachable()
   const data = await res.json().catch(unreachable)
   if (res.status === 401) showLogin()
-  if (data.error) throw Object.assign(Error(data.error), { status: res.status })
+  if (data.error) throw Object.assign(Error(t(data.error, data.values)), { status: res.status })
   return data
 }
 
@@ -157,9 +159,13 @@ export async function loadBank(path = 'state', args = {}, quiet = false) {
       result = await api('state', { version: app.version })
     if (!app.token || app.saving || prior !== app.version) return response
     if (quiet ? editing() : dialog.open && $('dialog form') !== form) return response
+    // Chosen on another device.
+    const translated = result.language !== language
+    if (translated) await useLanguage(result.language)
     const marked = updateUnseen(result.unseen)
     const changed =
       marked ||
+      translated ||
       app.bankReady !== result.bank ||
       app.version !== result.version ||
       JSON.stringify(app.links) !== JSON.stringify(result.links)
@@ -283,7 +289,7 @@ export const refreshBank = () => {
     try {
       localStorage.setItem(storage, JSON.stringify(app.data))
     } catch {
-      notice('Training konnte nicht gespeichert werden.')
+      notice(t('The training could not be saved.'))
     }
     render()
   }

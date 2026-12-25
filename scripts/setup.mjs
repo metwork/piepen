@@ -5,20 +5,18 @@ import { createInterface } from 'node:readline/promises'
 const io = createInterface({ input: process.stdin, output: process.stdout })
 try {
   const id = (await io.question('Enable Banking Application ID (UUID) > ')).trim()
-  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))
-    throw Error('Ungültige Application ID')
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) throw Error('Invalid Application ID')
   const path = resolve(
-    (await io.question('Pfad zur privaten PEM-Datei > ')).trim().replace(/^"|"$/g, ''),
+    (await io.question('Path to the private PEM file > ')).trim().replace(/^"|"$/g, ''),
   )
   if (path.includes('"') || createPrivateKey(await readFile(path)).asymmetricKeyType !== 'rsa')
-    throw Error('RSA-Schlüssel erwartet')
+    throw Error('This is not an RSA key')
   const origin =
-    (
-      await io.question('Öffentliche HTTPS-Adresse oder Enter für http://localhost:5173 > ')
-    ).trim() || 'http://localhost:5173'
+    (await io.question('Public HTTPS address, or Enter for http://localhost:5173 > ')).trim() ||
+    'http://localhost:5173'
   const url = new URL(origin)
   if (url.origin !== origin || (url.protocol !== 'https:' && origin !== 'http://localhost:5173'))
-    throw Error('Bitte nur die Basisadresse ohne abschließenden Schrägstrich angeben.')
+    throw Error('Please give only the address, without a path or a slash at the end.')
   const secret = randomBytes(32).toString('hex')
   const content = [
     'EB_APP_ID=' + id,
@@ -27,13 +25,13 @@ try {
     'FM_KEY=' + secret,
   ].join('\n')
   await writeFile('.env', content + '\n', { flag: 'wx', mode: 0o600 })
-  console.log('Konfiguration in .env gespeichert. Datei privat halten.')
-  console.log('Redirect URL für Enable Banking', origin + '/callback')
+  console.log('Configuration saved in .env. Keep this file private.')
+  console.log('Redirect URL for Enable Banking', origin + '/callback')
   console.log(
-    'Piepen mit node server.mjs neu starten. Beim ersten Start zeigt Piepen einen Einrichtungslink an.',
+    'Now restart Piepen with node server.mjs. On its first start Piepen shows a setup link.',
   )
 } catch (e) {
-  console.error(e.code === 'EEXIST' ? 'Vorhandene .env bleibt unverändert.' : e.message)
+  console.error(e.code === 'EEXIST' ? 'The existing .env was left unchanged.' : e.message)
   process.exitCode = 1
 } finally {
   io.close()

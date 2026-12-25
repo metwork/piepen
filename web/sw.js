@@ -40,17 +40,7 @@ self.addEventListener('fetch', (e) => {
     )
 })
 self.addEventListener('push', (e) => {
-  const alerts = e.data?.json()?.alerts || []
-  const body = alerts.includes('test')
-    ? 'Benachrichtigungen sind aktiv.'
-    : [
-        alerts.includes('price') ? 'Ein Vertrag wurde teurer.' : '',
-        alerts.includes('expense') ? 'Ungewöhnliche Ausgabe erkannt.' : '',
-        alerts.includes('consentEnding') ? 'Eine Bankfreigabe endet bald.' : '',
-        alerts.includes('consentEnded') ? 'Eine Bankfreigabe ist beendet.' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')
+  const { alerts, body } = e.data.json()
   const page = alerts.includes('price')
     ? 'contracts'
     : alerts.some((a) => a.startsWith('consent'))

@@ -73,7 +73,7 @@ export function client(appId, key, transport = fetch) {
 }
 export async function vault(file, secret) {
   const key = Buffer.from(secret, 'hex')
-  if (key.length !== 32) throw Error('FM_KEY muss 64 Hexzeichen enthalten.')
+  if (key.length !== 32) throw Error('FM_KEY must contain 64 hexadecimal characters.')
   let data = { links: [], accounts: [] }
   try {
     const raw = await readFile(file)
@@ -102,9 +102,9 @@ function euro(v) {
 // for the longest period itself, possibly with several requests to the bank.
 export const longest = 'max'
 export const validBackfill = (range) =>
-  range === longest || (typeof range === 'string' && Object.hasOwn(historyRanges, range))
+  range === longest || (typeof range === 'string' && Object.hasOwn(historyRanges(), range))
 export function historyStart(today, range) {
-  if (typeof range !== 'string' || !Object.hasOwn(historyRanges, range))
+  if (typeof range !== 'string' || !Object.hasOwn(historyRanges(), range))
     throw Error('Invalid range')
   const n = parseInt(range, 10)
   return range.endsWith('y') ? month(today, -12 * n) : day(today, -n)
@@ -377,7 +377,14 @@ function retryDeadline(error, strikes) {
     return Math.max(now + 60000, deadline)
   return now + Math.min(24, 8 * 2 ** (strikes - 1)) * hour
 }
-export function banking(api, store, redirect, getRange = () => '1y', getInterval = () => '8h') {
+export function banking(
+  api,
+  store,
+  redirect,
+  getRange = () => '1y',
+  getInterval = () => '8h',
+  getLanguage = () => 'en',
+) {
   const { data } = store
   // When the server fetches again on its own. The choice can change at any time.
   const nextRegular = (link) => (link.attempt || 0) + parseInt(getInterval()) * hour
@@ -424,7 +431,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
   }
   async function loadBanks(country) {
     if (typeof country !== 'string' || !/^[A-Z]{2}$/.test(country))
-      throw new RequestError('Unbekanntes Land.', 400)
+      throw new RequestError('Unknown country.', 400)
     const { aspsps } = await api('/aspsps?country=' + country + '&service=AIS&psu_type=personal')
     banks = [...banks.filter((b) => b.country !== country), ...aspsps]
     return aspsps
@@ -813,8 +820,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
     // After a restart the list is empty, so it is loaded again before giving up.
     if (!find()) await loadBanks(country)
     const b = find()
-    if (!b)
-      throw new RequestError('Diese Bank ist nicht mehr verfügbar. Bitte die Liste neu laden.', 400)
+    if (!b) throw new RequestError('This bank is no longer available. Please reload the list.', 400)
     const state = randomUUID(),
       nonce = randomUUID()
     const until = new Date(
@@ -826,7 +832,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
       redirect_url: redirect,
       access: { valid_until: until },
       psu_type: 'personal',
-      language: 'de',
+      language: getLanguage(),
     })
     if (new URL(res.url).protocol !== 'https:') throw Error('Bank page not on HTTPS')
     consents.write([
@@ -837,7 +843,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
   }
   function connection(id) {
     const link = data.links.find((l) => l.id === id)
-    if (!link) throw new RequestError('Diese Bankverbindung besteht nicht mehr.', 404)
+    if (!link) throw new RequestError('This bank connection no longer exists.', 404)
     return link
   }
   return {
@@ -915,7 +921,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
           until,
           consent: consent(link),
           background: !!(schedule.pausedUntil && link.background),
-          error: failures.length ? error || 'Abruf fehlgeschlagen' : '',
+          error: failures.length ? error || 'Bank sync failed' : '',
           skipped,
           accounts: accounts.map((a) => ({
             id: a.id,
@@ -943,7 +949,7 @@ export function banking(api, store, redirect, getRange = () => '1y', getInterval
     },
     // What to remind of now. Each message comes once per consent and only during the day.
     async reminders() {
-      const time = new Intl.DateTimeFormat('de-DE', {
+      const time = new Intl.DateTimeFormat('sv-SE', {
         timeZone: 'Europe/Berlin',
         hour: '2-digit',
         minute: '2-digit',

@@ -1,23 +1,23 @@
 // The password rule, shared so the browser can explain it before the server rejects it.
-export const passwordLength = { min: 16, max: 200 }
-export const passwordHint =
-  'Mindestens ' + passwordLength.min + ' Zeichen mit Buchstaben, Zahlen und Sonderzeichen.'
+import { listed, t } from './language.mjs'
 
-// Returns what is missing in German, or an empty string when the password is fine.
+export const passwordLength = { min: 16, max: 200 }
+export const passwordHint = () =>
+  t('At least {n} characters with letters, numbers and symbols.', { n: passwordLength.min })
+
+// Returns what is missing, or an empty string when the password is fine.
 // Length counts characters as people see them, so "ä" or an emoji counts once.
 export function passwordProblem(password) {
-  if (typeof password !== 'string') return 'Bitte ein Passwort eingeben.'
+  if (typeof password !== 'string') return t('Please enter a password.')
   const length = [...password].length
   if (length > passwordLength.max)
-    return 'Das Passwort darf höchstens ' + passwordLength.max + ' Zeichen lang sein.'
+    return t('The password can be at most {n} characters long.', { n: passwordLength.max })
   const missing = []
-  if (length < passwordLength.min) missing.push('mindestens ' + passwordLength.min + ' Zeichen')
-  if (!/\p{L}/u.test(password)) missing.push('Buchstaben')
-  if (!/\p{N}/u.test(password)) missing.push('Zahlen')
-  // Spaces are allowed but do not count as special characters.
-  if (!/[^\p{L}\p{N}\s]/u.test(password)) missing.push('Sonderzeichen')
-  if (!missing.length) return ''
-  const list =
-    missing.length === 1 ? missing[0] : missing.slice(0, -1).join(', ') + ' und ' + missing.at(-1)
-  return 'Das Passwort braucht ' + list + '.'
+  if (length < passwordLength.min)
+    missing.push(t('at least {n} characters', { n: passwordLength.min }))
+  if (!/\p{L}/u.test(password)) missing.push(t('letters'))
+  if (!/\p{N}/u.test(password)) missing.push(t('numbers'))
+  // Spaces are allowed but do not count as symbols.
+  if (!/[^\p{L}\p{N}\s]/u.test(password)) missing.push(t('symbols'))
+  return missing.length ? t('The password needs {parts}.', { parts: listed(missing) }) : ''
 }

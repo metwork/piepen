@@ -1,11 +1,14 @@
 // Offers partners of earlier bookings while the partner of a new contract is typed.
 import { cycleKey, partnerKey, partnerName, payeeName, unnamed } from '../../shared/engine.mjs'
+import { t } from '../../shared/language.mjs'
 import { shopTitle } from './categories.mjs'
 import { esc, fmt, money, nearDate } from './dom.mjs'
 import { account, app } from './state.mjs'
 
-export const partnerOffers =
-  '<div class="knownPartners" role="group" aria-label="Aus deinen Buchungen" hidden></div>'
+export const partnerOffers = () =>
+  '<div class="knownPartners" role="group" aria-label="' +
+  t('From your transactions') +
+  '" hidden></div>'
 
 // The latest booking of every partner that fits and has no contract yet. Names that begin with
 // what has been typed come first.
@@ -38,8 +41,8 @@ const offer = (r, i) =>
   i +
   '"><span>' +
   esc(shopTitle(r)) +
-  '<small>Zuletzt ' +
-  nearDate(r.date) +
+  '<small>' +
+  t('Latest on {day}', { day: nearDate(r.date) }) +
   ' · ' +
   esc(account(r.account).name) +
   '</small></span><b>' +

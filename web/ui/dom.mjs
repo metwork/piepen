@@ -1,4 +1,5 @@
 import { distance } from '../../shared/dates.mjs'
+import { locale, t } from '../../shared/language.mjs'
 import { app } from './state.mjs'
 
 export const $ = (q) => document.querySelector(q)
@@ -23,7 +24,7 @@ export function closeOnBackdrop(el) {
   })
 }
 export const date = (d, opts = { day: 'numeric', month: 'short' }) =>
-  new Date(d).toLocaleDateString('de-DE', { ...opts, timeZone: 'UTC' })
+  new Date(d).toLocaleDateString(locale, { ...opts, timeZone: 'UTC' })
 // The year only stands where the date would be ambiguous without it.
 export const nearDate = (d) =>
   date(d, {
@@ -31,8 +32,14 @@ export const nearDate = (d) =>
     month: 'short',
     ...(Math.abs(distance(app.today, d)) > 330 && { year: 'numeric' }),
   })
-export const money = (n) =>
-  (n / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
+const currency = { style: 'currency', currency: 'EUR' }
+export const money = (n) => (n / 100).toLocaleString(locale, currency)
+// On the scale of a chart, where cents only stand if there are any.
+export const scaleMoney = (n) =>
+  (n / 100).toLocaleString(locale, { ...currency, minimumFractionDigits: 0 })
+// As somebody would type it.
+export const plainMoney = (n) =>
+  (n / 100).toLocaleString(locale, { minimumFractionDigits: 2, useGrouping: false })
 export const signed = (n) => (n > 0 ? '+' : '') + money(n)
 export const esc = (v) =>
   String(v)
@@ -71,6 +78,8 @@ const paths = {
   pause: 'M9 6v12M15 6v12',
   eye: 'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   moon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9',
+  globe:
+    'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M3 12h18 M12 3c4.6 5.4 4.6 12.6 0 18 M12 3c-4.6 5.4-4.6 12.6 0 18',
   tag: 'M3 3h9l9 9-9 9-9-9z M8 8h.01',
   shop: 'M4 10v11h16V10M2 10l2-7h16l2 7zM10 21v-6h4v6',
   bell: 'M6 17V10a6 6 0 0 1 12 0v7l2 2H4zM10 22h4',
@@ -87,8 +96,8 @@ export const icon = (k) =>
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="' +
   paths[k] +
   '"/></svg>'
-export const btn = (a, t, cl = '') =>
-  '<button type="button" class="' + cl + '" data-act="' + a + '">' + t + '</button>'
+export const btn = (act, label, cl = '') =>
+  '<button type="button" class="' + cl + '" data-act="' + act + '">' + label + '</button>'
 export const pick = (id, items, val) =>
   '<span class="pick"><select id="' +
   id +
@@ -97,13 +106,13 @@ export const pick = (id, items, val) =>
   '">' +
   Object.entries(items)
     .map(
-      ([v, t]) =>
+      ([v, label]) =>
         '<option value="' +
         esc(v) +
         '" ' +
         (v == val ? 'selected' : '') +
         '>' +
-        esc(t) +
+        esc(label) +
         '</option>',
     )
     .join('') +
@@ -113,20 +122,21 @@ export const pick = (id, items, val) =>
 let timer
 paths.accounts = 'M2 5h20v14H2zM2 10h20M6 15h4'
 
-export function notice(t) {
+export function notice(text) {
   const el = $('dialog[open] .settingsFeedback') || $('[role=status]')
-  el.textContent = t
+  el.textContent = text
   el.hidden = false
   clearTimeout(timer)
   timer = setTimeout(() => (el.hidden = true), 3200)
 }
 
-export const fmt = (n) => (app.hidden ? '•••• €' : money(n))
+export const hiddenAmount = () => t('€••••')
+export const fmt = (n) => (app.hidden ? hiddenAmount() : money(n))
 export const panel = (title, tab, content) =>
   '<section><div class="flex"><h2>' +
   title +
   '</h2>' +
-  btn('goto-' + tab, 'Alle anzeigen ' + icon('right'), 'link') +
+  btn('goto-' + tab, t('Show all') + ' ' + icon('right'), 'link') +
   '</div>' +
   content +
   '</section>'
@@ -161,12 +171,12 @@ export function onSubmit(form, submit) {
   return form
 }
 // Fills the window, opens it if necessary and returns its form.
-export function modal(title, html, submit, label = 'Speichern') {
+export function modal(title, html, submit, label = t('Save')) {
   dialog.innerHTML =
     '<form><div class="flex"><h2>' +
     title +
     '</h2>' +
-    quick('close', 'Schließen', 'close') +
+    quick('close', t('Close'), 'close') +
     '</div>' +
     html +
     '<p class="settingsFeedback" aria-live="polite" hidden></p><div role="alert"></div>' +
@@ -184,9 +194,11 @@ export const field = (label, name, value = '', extra = 'required') =>
 export const fact = (label, value) =>
   '<div class="txRow"><dt>' + label + '</dt><dd>' + value + '</dd></div>'
 export const copyButton = (label, value) =>
-  '<button type="button" data-act="copyText" title="Kopieren" aria-label="' +
-  label +
-  ' kopieren" value="' +
+  '<button type="button" data-act="copyText" title="' +
+  t('Copy') +
+  '" aria-label="' +
+  t('Copy {what}', { what: label }) +
+  '" value="' +
   esc(value) +
   '">' +
   icon('copy') +
@@ -195,11 +207,11 @@ export async function copyText(button) {
   try {
     await navigator.clipboard.writeText(button.value)
   } catch {
-    throw Error('Kopieren ist hier nicht möglich. Markiere den Text und kopiere ihn von Hand.')
+    throw Error(t('Copying is not possible here. Select the text and copy it by hand.'))
   }
   button.innerHTML = icon('check')
   setTimeout(() => (button.innerHTML = icon('copy')), 3000)
-  notice('Kopiert')
+  notice(t('Copied'))
 }
 export const grouped = (iban) => esc(iban.replace(/.{4}(?=.)/g, '$& '))
 // The number of an own account. Some forms do not take the gaps, so it is copied without them.
@@ -214,7 +226,9 @@ export const boxAction = (button, effect) =>
 export const nameHeader = ({ badge, name, note, end = '', label, value, automatic }) =>
   '<div class="txSummary nameHead">' +
   badge +
-  '<div><strong><button type="button" data-act="rename" title="Namen ändern"><span>' +
+  '<div><strong><button type="button" data-act="rename" title="' +
+  t('Change name') +
+  '"><span>' +
   icon('pencil') +
   esc(name) +
   '</span></button></strong><small aria-live="polite">' +
@@ -274,4 +288,4 @@ export async function answer(act, work) {
 export const options = (list) => Object.fromEntries(list.map((a) => [a.id, a.name]))
 // The link at the top of a window that leads back to the one it was opened from.
 export const backLink = (act, title) => btn(act, icon('back') + title, 'link settingsBack')
-export const backToSettings = () => backLink('settings', 'Einstellungen')
+export const backToSettings = () => backLink('settings', t('Settings'))

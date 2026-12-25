@@ -57,6 +57,13 @@
 .setup form > p {
   text-wrap: balance;
 }
+/* The language stands above the first step and is as high as the fields below it. */
+.setup > label {
+  margin-bottom: 26px;
+}
+.setup select {
+  height: 44px;
+}
 .setup form > .primary {
   height: 46px;
 }

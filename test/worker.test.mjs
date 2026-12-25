@@ -35,7 +35,7 @@ test('The service worker lists app files and renames its cache when one changes'
   assert.notEqual(icons, first.cache)
 })
 
-test('A push says what happened and opens the matching page', () => {
+test('A push shows its text and opens the matching page', () => {
   const handlers = {},
     shown = []
   const self = {
@@ -49,11 +49,11 @@ test('A push says what happened and opens the matching page', () => {
     ['expense'],
     ['price', 'expense'],
   ])
-    handlers.push({ data: { json: () => ({ alerts }) }, waitUntil() {} })
+    handlers.push({ data: { json: () => ({ alerts, body: alerts.join() }) }, waitUntil() {} })
   assert.deepEqual(shown, [
-    ['Eine Bankfreigabe endet bald.', '/#accounts'],
-    ['Eine Bankfreigabe endet bald. Eine Bankfreigabe ist beendet.', '/#accounts'],
-    ['Ungewöhnliche Ausgabe erkannt.', '/#transactions'],
-    ['Ein Vertrag wurde teurer. Ungewöhnliche Ausgabe erkannt.', '/#contracts'],
+    ['consentEnding', '/#accounts'],
+    ['consentEnding,consentEnded', '/#accounts'],
+    ['expense', '/#transactions'],
+    ['price,expense', '/#contracts'],
   ])
 })

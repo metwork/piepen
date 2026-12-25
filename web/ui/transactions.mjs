@@ -1,3 +1,4 @@
+import { categoryName } from '../../shared/category-names.mjs'
 import { isTopUp } from '../../shared/contract-groups.mjs'
 import { bankNotice } from '../../shared/contracts.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
@@ -27,6 +28,7 @@ import {
   unnamed,
   withGroupCache,
 } from '../../shared/engine.mjs'
+import { locale, plural, t } from '../../shared/language.mjs'
 import { payee } from '../../shared/payment-services.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
 import { accountChoices, byKind, kindKey } from './account-order.mjs'
@@ -49,9 +51,9 @@ import {
   modal,
   offerSaving,
   pick,
+  scaleMoney,
   signed,
 } from './dom.mjs'
-import { plural } from './figures.mjs'
 import { account, app, contractIdOf, holdKey } from './state.mjs'
 import { render } from './render.mjs'
 import { save } from './sync.mjs'
@@ -90,12 +92,12 @@ export function rows(list, showDate = true) {
             paint(cat) +
             '"></i>' +
             esc(labelText(cat)) +
-            (r.pending ? ' · Vorgemerkt' : '') +
+            (r.pending ? ' · ' + t('Pending') : '') +
             (app.page === 'transactions' ? ' · ' + esc(account(r.account).name) : '') +
             '</small></span>' +
             (showDate
               ? '<time>' +
-                (r.date === app.today ? 'Heute' : date(r.pending ? budgetDate(r) : r.date)) +
+                (r.date === app.today ? t('Today') : date(r.pending ? budgetDate(r) : r.date)) +
                 '</time>'
               : '') +
             '<b class="' +
@@ -106,13 +108,13 @@ export function rows(list, showDate = true) {
           'row',
         )
       })
-      .join('') || '<p>Keine passenden Buchungen.</p>'
+      .join('') || '<p>' + t('No matching transactions.') + '</p>'
   )
 }
 
 function dayTitle(value) {
-  if (value === app.today) return 'Heute'
-  if (value === day(app.today, -1)) return 'Gestern'
+  if (value === app.today) return t('Today')
+  if (value === day(app.today, -1)) return t('Yesterday')
   const year = value.slice(0, 4) === app.today.slice(0, 4) ? {} : { year: 'numeric' }
   return date(value, { weekday: 'short', day: 'numeric', month: 'long', ...year })
 }
@@ -129,14 +131,18 @@ function ledger(list) {
           '</span>' +
           (g.total === null || g.rows.length === 1
             ? ''
-            : '<span title="Tagessumme ohne Umbuchungen">' +
+            : '<span title="' +
+              t('Total of the day without transfers') +
+              '">' +
               (app.hidden ? fmt(0) : signed(g.total)) +
               '</span>') +
           '</h3>' +
           rows(g.rows, false),
       )
       .join('') +
-    (remaining ? btn('moreRows', 'Weitere Buchungen anzeigen (' + remaining + ')', 'moreRows') : '')
+    (remaining
+      ? btn('moreRows', t('Show more transactions ({n})', { n: remaining }), 'moreRows')
+      : '')
   )
 }
 
@@ -145,9 +151,11 @@ function newLine(fresh, all) {
   if (!app.newOnly && (!fresh || fresh === all)) return ''
   return (
     '<div class="expenseFilter"><span>' +
-    (fresh ? plural(fresh, 'neue Buchung', 'neue Buchungen') : 'Keine neuen Buchungen') +
+    (fresh
+      ? plural(fresh, '{n} new transaction', '{n} new transactions')
+      : t('No new transactions')) +
     '</span>' +
-    btn('newOnly', app.newOnly ? 'Alle zeigen' : 'Nur neue zeigen', 'link') +
+    btn('newOnly', app.newOnly ? t('Show all|again') : t('Show new ones only'), 'link') +
     '</div>'
   )
 }
@@ -184,13 +192,15 @@ export function filtered() {
       ' · ' +
       matches.length +
       '</span>' +
-      btn('clearFilters', 'Filter zurücksetzen', 'link') +
+      btn('clearFilters', t('Reset filters'), 'link') +
       '</div>'
     : app.reviewOnly
-      ? '<div class="expenseFilter"><span>Zu prüfen · ' +
+      ? '<div class="expenseFilter"><span>' +
+        t('To review') +
+        ' · ' +
         matches.length +
         '</span>' +
-        btn('clearFilters', 'Filter zurücksetzen', 'link') +
+        btn('clearFilters', t('Reset filters'), 'link') +
         '</div>'
       : selected
         ? '<div class="expenseFilter"><span>' +
@@ -200,8 +210,8 @@ export function filtered() {
           ' · ' +
           fmt(Math.abs(sum(matches))) +
           '</span>' +
-          btn('goto-' + selection.back, icon('back') + 'Zurück', 'link') +
-          btn('clearFilters', 'Filter zurücksetzen', 'link') +
+          btn('goto-' + selection.back, icon('back') + t('Back'), 'link') +
+          btn('clearFilters', t('Reset filters'), 'link') +
           '</div>'
         : newLine(fresh.length, matches.length)
   const shown = app.newOnly ? fresh : matches
@@ -210,7 +220,7 @@ export function filtered() {
   showList(booked)
   return (
     summary +
-    (holds.length ? '<h3 class="dayHead">Vorgemerkt</h3>' + rows(holds) : '') +
+    (holds.length ? '<h3 class="dayHead">' + t('Pending') + '</h3>' + rows(holds) : '') +
     (booked.length || !holds.length ? ledger(booked) : '')
   )
 }
@@ -220,20 +230,24 @@ const automaticInfo = (r, contractId) =>
   categoryInfo({ ...r, cat: '', transfer: false }, app.data, contractId)
 function categoryHint(r, contractId) {
   const info = automaticInfo(r, contractId)
-  if (info.contract) return 'Kategorie des Vertrags'
-  if (info.file) return 'Aus Finanzguru'
+  if (info.contract) return t('Category of the contract')
+  if (info.file) return t('From Finanzguru')
   if (info.shop)
-    return 'Händler erkannt' + (info.match === shopTitle(r) ? '' : ' · ' + esc(info.match))
-  if (info.mcc) return 'Händlercode der Bank'
-  if (info.model) return 'Lokales Modell · Modellwert ' + Math.round(100 * info.score) + ' %'
+    return t('Merchant recognized') + (info.match === shopTitle(r) ? '' : ' · ' + esc(info.match))
+  if (info.mcc) return t('Merchant code of the bank')
+  const score = { percent: info.score?.toLocaleString(locale, { style: 'percent' }) }
+  if (info.model) return t('Local model · Score {percent}', score)
   if (info.suggestion)
-    return 'Modellvorschlag · ' + esc(info.suggestion) + ' (' + Math.round(100 * info.score) + ' %)'
-  if (info.confirmed) return 'Von dir bestätigt'
-  if (info.learned) return 'Aus deiner Korrektur gelernt'
-  if (!info.match) return 'Keine passende Regel gefunden'
+    return t('Model suggestion · {category} ({percent})', {
+      category: esc(categoryName(info.suggestion)),
+      ...score,
+    })
+  if (info.confirmed) return t('Confirmed by you')
+  if (info.learned) return t('Learned from your correction')
+  if (!info.match) return t('No matching rule found')
   const term =
     info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? ' → ' + esc(info.term) : ''
-  return 'Erkannt an „' + esc(info.match) + '“' + term
+  return t('Recognized by “{match}”', { match: esc(info.match) }) + term
 }
 
 export const longDate = (d) => date(d, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -243,13 +257,13 @@ export const signedAmount = (r) => (app.hidden ? fmt(0) : signed(r.amount))
 function otherDates(r) {
   if (r.pending)
     return fact(
-      'Buchung',
-      r.noBookingEstimate ? 'Noch offen' : 'Voraussichtlich ' + longDate(r.date),
+      t('Booking'),
+      r.noBookingEstimate ? t('Still open') : t('Probably {day}', { day: longDate(r.date) }),
     )
   if (r.purchaseDate && r.purchaseDate !== r.date)
-    return fact('Kaufdatum', longDate(r.purchaseDate))
+    return fact(t('Purchase date'), longDate(r.purchaseDate))
   if (r.reservedOn && r.reservedOn !== r.date)
-    return fact('Im Budget', 'Seit ' + longDate(r.reservedOn))
+    return fact(t('In the budget'), t('Since {day}', { day: longDate(r.reservedOn) }))
   return ''
 }
 // The purpose without the long reference number some banks put in front, such as
@@ -268,28 +282,30 @@ function shortPurpose(note) {
 function purposeFact(note) {
   const text = shortPurpose(note)
   if (!text) return ''
-  if (text.length <= 240) return fact('Zweck', '<span>' + esc(text) + '</span>')
+  if (text.length <= 240) return fact(t('Reference|short'), '<span>' + esc(text) + '</span>')
   const start = text.slice(0, 160).replace(/\s\S*$/, '')
   return fact(
-    'Zweck',
+    t('Reference|short'),
     '<span>' +
       esc(start) +
       '<span hidden>' +
       esc(text.slice(start.length)) +
       '</span> ' +
-      btn('wholePurpose', '… mehr', 'link') +
+      btn('wholePurpose', t('… more'), 'link') +
       '</span>',
   )
 }
 // What a month's bar is made of, for example "Dezember: 4,50 € + 4,50 € = 9,00 €".
 function monthDetail({ d, items, total }) {
+  const month = date(d, { month: 'long' })
+  if (!items.length) return t('{month}: no transactions', { month })
   const parts =
     items.length > 4
-      ? items.length + ' Buchungen · '
+      ? t('{n} transactions', { n: items.length }) + ' · '
       : items.length > 1
         ? items.map((item) => fmt(Math.abs(item.amount))).join(' + ') + ' = '
         : ''
-  return date(d, { month: 'long' }) + ': ' + (items.length ? parts + fmt(total) : 'keine Buchung')
+  return month + ': ' + parts + fmt(total)
 }
 function monthChart(data, { income, first, selected, others }) {
   // Income mostly comes once a month. Until then the current month would only lower the average.
@@ -310,8 +326,8 @@ function monthChart(data, { income, first, selected, others }) {
       '<div style="bottom:' +
       height(i * step) +
       '"><span>' +
-      ((i * step) / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 }) +
-      ' €</span></div>',
+      scaleMoney(i * step) +
+      '</span></div>',
   ).join('')
   const columns = data
     .map((m, i) => {
@@ -335,13 +351,14 @@ function monthChart(data, { income, first, selected, others }) {
     .join('')
   return (
     '<div class="txBox merchantTrend"><div class="trendLine"><b>' +
-    (income ? 'Einnahmen' : 'Ausgaben') +
-    ' pro Monat</b>' +
+    (income ? t('Income per month') : t('Spending per month')) +
+    '</b>' +
     (average
-      ? '<small>Ø ' +
-        fmt(Math.round(average)) +
-        ' seit ' +
-        date(data[first].d, { month: 'long' }) +
+      ? '<small>' +
+        t('Ø {amount} since {month}', {
+          amount: fmt(Math.round(average)),
+          month: date(data[first].d, { month: 'long' }),
+        }) +
         '</small>'
       : '') +
     '</div><div class="txBars' +
@@ -351,9 +368,7 @@ function monthChart(data, { income, first, selected, others }) {
     (average ? '<div class="txAverage" style="bottom:' + height(average) + '"></div>' : '') +
     columns +
     '</div><div class="trendLine"><b class="txMonth" aria-live="polite">' +
-    esc(
-      selected >= 0 ? monthDetail(data[selected]) : 'Tippe auf einen Monat für seine Buchungen.',
-    ) +
+    esc(selected >= 0 ? monthDetail(data[selected]) : t('Tap a month to see its transactions.')) +
     '</b>' +
     others +
     '</div></div>'
@@ -379,8 +394,8 @@ function merchantHistory(r) {
   const selected = data.findIndex((m) => m.items.includes(r))
   const others =
     matches.length > 1
-      ? btn('merchantHistory', 'Alle ' + matches.length + ' Buchungen', 'link')
-      : '<small>Einzige Buchung</small>'
+      ? btn('merchantHistory', t('All {n} transactions', { n: matches.length }), 'link')
+      : '<small>' + t('Only transaction') + '</small>'
   return first < 0 || app.hidden
     ? { others }
     : { chart: monthChart(data, { income, first, selected, others }) }
@@ -388,13 +403,14 @@ function merchantHistory(r) {
 // Contracts this booking can be assigned to: same account, same direction, still running.
 function contractChoices(r, c) {
   const assignments = {
-    '': 'Automatisch' + (c && !r.contractId ? ' · ' + shopTitle(c) : ''),
-    none: 'Nicht zuordnen',
+    '': t('Automatic') + (c && !r.contractId ? ' · ' + shopTitle(c) : ''),
+    none: t('Don’t assign'),
   }
   for (const x of app.active)
     if (x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next)
       assignments[x.id] = shopTitle(x) + ' · ' + fmt(x.amount) + ' · ' + date(x.next)
-  if (r.contractId && !assignments[r.contractId]) assignments[r.contractId] = 'Bisherige Zuordnung'
+  if (r.contractId && !assignments[r.contractId])
+    assignments[r.contractId] = t('Previous assignment')
   return assignments
 }
 // The top of a window about one booking, payment or contract.
@@ -419,10 +435,11 @@ const bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : 
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r)
   const number = iban && '<small>' + grouped(iban) + '</small>'
-  const other = esc(id ? account(id).name : name) + number || '<i>Keine Angabe der Bank</i>'
+  const other =
+    esc(id ? account(id).name : name) + number || '<i>' + t('Not stated by the bank') + '</i>'
   const own = esc(account(r.account).name)
   const [from, to] = r.amount < 0 ? [own, other] : [other, own]
-  return fact('Von', from) + fact('An', to)
+  return fact(t('From'), from) + fact(t('To'), to)
 }
 const bankFacts = (r) => parties(r) + purposeFact(r.note) + otherDates(r)
 // What the bank delivered beyond these lines: the untouched purpose and the merchant code.
@@ -432,8 +449,8 @@ function bankData(r) {
   if (!note && !r.mcc) return ''
   return (
     '<dl class="txBox txRaw">' +
-    (note ? '<dt>Verwendungszweck im Original</dt><dd>' + esc(note) + '</dd>' : '') +
-    (r.mcc ? '<dt>Händlercode (MCC)</dt><dd>' + esc(r.mcc) + '</dd>' : '') +
+    (note ? '<dt>' + t('Original reference') + '</dt><dd>' + esc(note) + '</dd>' : '') +
+    (r.mcc ? '<dt>' + t('Merchant code (MCC)') + '</dt><dd>' + esc(r.mcc) + '</dd>' : '') +
     '</dl>'
   )
 }
@@ -468,10 +485,14 @@ const toggle = (name, on, text) =>
 // The dialog fills in the reason and the reach of a new category once it is wired.
 function categoryRow(r, { suggested, confirm }) {
   return (
-    '<div class="txCategory"><label class="txRow"><span>Kategorie</span>' +
+    '<div class="txCategory"><label class="txRow"><span>' +
+    t('Category') +
+    '</span>' +
     categoryField('cat', r.cat || '', '', { transfer: true, plain: true }) +
     '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' +
-    (confirm ? btn('acceptCategory', suggested ? 'Übernehmen' : 'Stimmt', 'acceptCategory') : '') +
+    (confirm
+      ? btn('acceptCategory', suggested ? t('Accept') : t('Confirm|category'), 'acceptCategory')
+      : '') +
     '</div><div class="txOthers">' +
     toggle(
       'remember',
@@ -482,17 +503,25 @@ function categoryRow(r, { suggested, confirm }) {
   )
 }
 function followers(r, reach, confirming) {
-  if (reach !== 'contract' && !payee(r, app.data)) {
-    const others = 'andere ' + shopTitle(r).replace(' ', '-') + '-Buchungen ohne Händler'
-    return confirming ? 'Auch ' + others + ' bestätigen' : 'Auch für ' + others
+  if (reach === 'contract')
+    return confirming
+      ? t('Also confirm others of this contract')
+      : t('Also for other transactions of this contract')
+  const name = shopTitle(r)
+  if (!payee(r, app.data)) {
+    // For languages that make one word of it, as in "Muster-Pay-Buchungen".
+    const joined = name.replace(' ', '-')
+    return confirming
+      ? t('Also confirm other {name} transactions without a merchant', { name, joined })
+      : t('Also for other {name} transactions without a merchant', { name, joined })
   }
-  const group =
-    reach === 'contract'
-      ? 'dieses Vertrags'
-      : r.name === unnamed
-        ? 'ohne Namen'
-        : 'von ' + shopTitle(r)
-  return confirming ? 'Auch andere ' + group + ' bestätigen' : 'Auch für andere Buchungen ' + group
+  if (r.name === unnamed)
+    return confirming
+      ? t('Also confirm others without a name')
+      : t('Also for other transactions without a name')
+  return confirming
+    ? t('Also confirm others from {name}', { name })
+    : t('Also for other transactions from {name}', { name })
 }
 // Which other bookings can follow a new category: those of the contract, or without one those of
 // the partner. Transfers have none. Going back to the automatic category only reaches others if
@@ -537,12 +566,14 @@ function othersReached(r, cat, contractOf) {
 // The other side of a transfer. The line leads there, and the switch below it decides whether
 // that booking changes along with this one.
 function pairRow(p) {
-  const label = '<span>Gegenbuchung</span>'
+  const label = '<span>' + t('Matching transaction') + '</span>'
   if (!p)
     return (
       '<div class="txPair"><div class="txRow">' +
       label +
-      '<span><i>Keine in deinen Konten</i></span></div></div>'
+      '<span><i>' +
+      t('None in your accounts') +
+      '</i></span></div></div>'
     )
   return (
     '<div class="txPair">' +
@@ -562,7 +593,9 @@ function pairRow(p) {
     toggle(
       'pairTransfer',
       true,
-      '<span>Auch für die Gegenbuchung<small aria-live="polite"></small></span>',
+      '<span>' +
+        t('Also for the matching transaction') +
+        '<small aria-live="polite"></small></span>',
     ) +
     '</div>'
   )
@@ -573,14 +606,16 @@ export const letters = (name) => name.toLowerCase().replace(/[^\p{L}\d]/gu, '')
 function contractSummary(r, c) {
   if (!c)
     return (
-      (contractIdOf(r) ? '<i>Zurzeit nicht aktiv</i>' : '<i>Keiner</i>') +
-      (isTopUp(r) && r.contractId !== 'none' ? '<small>Guthabenaufladung</small>' : '')
+      (contractIdOf(r)
+        ? '<i>' + t('Currently not active') + '</i>'
+        : '<i>' + t('None|contract') + '</i>') +
+      (isTopUp(r) && r.contractId !== 'none' ? '<small>' + t('Top-up') + '</small>' : '')
     )
   const named = !letters(shopTitle(r)).includes(letters(shopTitle(c)))
-  const rhythm = periods[c.interval]
+  const rhythm = periods()[c.interval]
   const details = [
     named && rhythm,
-    c.next && dueState(c, { usual: 'Nächste Zahlung ' }),
+    c.next && dueState(c, { named: true }),
     c.next && Math.abs(c.amount) !== Math.abs(r.amount) && fmt(Math.abs(c.amount)),
   ].filter(Boolean)
   return (
@@ -593,11 +628,15 @@ function contractSummary(r, c) {
 // One line names the contract and opens the assignment and the interval.
 function contractRow(r, c, k) {
   return (
-    '<details class="txContractBox"><summary class="txRow"><span>Vertrag</span><span>' +
+    '<details class="txContractBox"><summary class="txRow"><span>' +
+    t('Contract') +
+    '</span><span>' +
     contractSummary(r, c) +
     '</span>' +
     icon('down') +
-    '</summary><div class="txContractFields"><label class="txRow"><span>Zuordnung</span>' +
+    '</summary><div class="txContractFields"><label class="txRow"><span>' +
+    t('Assignment') +
+    '</span>' +
     pick('assignment', contractChoices(r, c), r.contractId || '') +
     '</label>' +
     cycleField(c, k) +
@@ -608,13 +647,15 @@ function contractRow(r, c, k) {
 const moreOptions = (r) =>
   fold(
     'settings',
-    'Weitere Optionen',
-    '<div class="txBox">' + toggle('transfer', r.transfer, 'Umbuchung') + '</div>' + bankData(r),
+    t('More options'),
+    '<div class="txBox">' + toggle('transfer', r.transfer, t('Transfer')) + '</div>' + bankData(r),
   )
 function memoRow(memo) {
   return (
-    '<label class="txRow txMemo"><span>Notiz</span>' +
-    (memo ? '' : btn('addMemo', 'Hinzufügen', 'link')) +
+    '<label class="txRow txMemo"><span>' +
+    t('Note') +
+    '</span>' +
+    (memo ? '' : btn('addMemo', t('Add'), 'link')) +
     '<textarea name="memo" rows="2" maxlength="1000"' +
     (memo ? '' : ' hidden') +
     '>' +
@@ -626,18 +667,22 @@ function memoRow(memo) {
 function cycleField(c, k) {
   if (c && app.data.plans[k]?.source)
     return (
-      '<div class="txRow"><span>Turnus</span>' +
-      btn('plan-' + app.active.indexOf(c), 'Vertrag bearbeiten') +
+      '<div class="txRow"><span>' +
+      t('Interval') +
+      '</span>' +
+      btn('plan-' + app.active.indexOf(c), t('Edit contract')) +
       '</div>'
     )
   return (
-    '<label class="txRow"><span>Turnus</span>' +
+    '<label class="txRow"><span>' +
+    t('Interval') +
+    '</span>' +
     pick(
       'cycle',
       {
-        '': 'Automatisch' + (c && !c.manual ? ' · ' + periods[c.interval] : ''),
-        0: 'Kein Vertrag',
-        ...periods,
+        '': t('Automatic') + (c && !c.manual ? ' · ' + periods()[c.interval] : ''),
+        0: t('Not a contract'),
+        ...periods(),
       },
       String(app.data.cycles[k] ?? ''),
     ) +
@@ -715,7 +760,7 @@ function saveBooking(i, r, k, f) {
   }
   app.data.rows[i] = item
   writeContract(app.data, item, r, k, f)
-  return save('Buchung gespeichert')
+  return save(t('Transaction saved'))
 }
 // Keeps all lines in step with the choices while the dialog is open.
 function wireBookingDialog(r, p, k, { proposal, confirm }) {
@@ -754,7 +799,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     if (!decided) others.checked = !r.noTraining && (reach !== 'partner' || !!payee(r, app.data))
     setAutomatic('cat', found ? special.transfer : automaticCategory(r, others.checked, contractId))
     // A choice of the user and a transfer speak for themselves.
-    const reason = changed && !agreed ? 'Automatische Zuordnung' : categoryHint(r, contractId)
+    const reason = changed && !agreed ? t('Automatic categorization') : categoryHint(r, contractId)
     const hint = off && !cat.value ? reason : ''
     $('#txSource').innerHTML = hint
     $('.txHint').hidden = !hint
@@ -764,10 +809,12 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     $('.txOthers').hidden = !count && !(later && changed)
     $('.txOthers span').firstChild.data = followers(r, reach, confirming && !isExample(proposal))
     $('.txOthers small').textContent = !others.checked
-      ? 'Nur diese Buchung'
+      ? t('Only this transaction')
       : !count
-        ? 'Alle künftigen'
-        : count + ' weitere' + (later ? ' und alle künftigen' : '')
+        ? t('All future ones')
+        : later
+          ? t('{n} more and all future ones', { n: count })
+          : t('{n} more', { n: count })
     // Transfers belong to no contract.
     $('.txContractBox').hidden = !off
     // A former transfer still names its other side, because that one would change along.
@@ -775,10 +822,10 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
     if (!p) return
     $('.txPair .txToggle').hidden = !off && p.transfer
     $('.txPair .txToggle small').textContent = !both.checked
-      ? 'Nur diese Buchung'
+      ? t('Only this transaction')
       : off
-        ? 'Beide sind keine Umbuchung mehr'
-        : 'Beide sind eine Umbuchung'
+        ? t('Both are no longer a transfer')
+        : t('Both are a transfer')
   }
   others.onchange = () => {
     decided = true
@@ -854,7 +901,7 @@ export function edit(i, back, memo) {
   const { chart = '', others } = merchantHistory(r)
   // First what can be changed, then what the bank says.
   modal(
-    'Buchung',
+    t('Transaction'),
     (back ? backLink('bookingBack', back.label) : '') +
       bookingHeader(r) +
       '<div class="txBox">' +
@@ -864,7 +911,7 @@ export function edit(i, back, memo) {
       memoRow(memo) +
       '</div><dl class="txBox txFacts">' +
       bankFacts(r) +
-      (others ? fact('Verlauf', others) : '') +
+      (others ? fact(t('History'), others) : '') +
       '</dl>' +
       chart +
       moreOptions(r),
@@ -886,7 +933,7 @@ function openPair(r, p, back) {
   if (back?.row === p) return back.open()
   const form = dialog.querySelector('form')
   edit(app.data.rows.indexOf(p), {
-    label: 'Zurück zur Buchung',
+    label: t('Back to transaction'),
     row: r,
     open: (saved) =>
       saved
@@ -918,18 +965,22 @@ export function pendingDialog(index) {
   const cat = bookingCategory(r)
   const more = bankData(r)
   modal(
-    'Vorgemerkt',
+    t('Pending'),
     bookingHeader(r) +
       '<dl class="txBox txFacts">' +
       fact(
-        'Kategorie',
+        t('Category'),
         '<i class="catdot" style="background:' + paint(cat) + '"></i>' + esc(labelText(cat)),
       ) +
       bankFacts(r) +
       '</dl><p class="pendingNote">' +
       icon('clock') +
-      '<span>Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.</span></p>' +
-      (more && fold('list', 'Bankdaten', more)),
+      '<span>' +
+      t(
+        'The bank has reported this transaction provisionally. Amount and date can still change. You can edit it as soon as it is booked.',
+      ) +
+      '</span></p>' +
+      (more && fold('list', t('Bank data'), more)),
   )
 }
 // Only what is special about a payment is named. The day of the week helps where the list is a
@@ -941,10 +992,10 @@ export function paymentRows(items, { weekday = false } = {}) {
       const index = app.active.findIndex((c) => c.id === r.id)
       const due = r.pending ? budgetDate(r) : r.date
       const state = r.pending
-        ? 'Vorgemerkt'
+        ? t('Pending')
         : r.excluded
-          ? 'Ausgeschlossen'
-          : r.overdue && 'Überfällig'
+          ? t('Excluded')
+          : r.overdue && t('Overdue')
       return (
         '<div class="paymentItem">' +
         btn(
@@ -954,7 +1005,7 @@ export function paymentRows(items, { weekday = false } = {}) {
             (r.overdue && !r.excluded ? 'latePayment' : '') +
             '">' +
             (state ? state + ' · ' : '') +
-            (due === app.today ? 'Heute' : date(due, format)) +
+            (due === app.today ? t('Today') : date(due, format)) +
             '</small></span><b class="' +
             (r.amount > 0 ? 'green' : '') +
             '">' +
@@ -977,20 +1028,26 @@ export function paymentDialog(arg) {
   const event = payments(app.data, app.today, due, [c]).find((r) => r.date === due)
   if (!event) return
   const effect = (planned) =>
-    planned ? 'Zählt in „Verfügbar“ und Prognose mit' : 'Zählt nicht mit. Der Vertrag läuft weiter.'
+    planned
+      ? t('Counts toward “Available” and the forecast')
+      : t('Does not count. The contract continues.')
   const last = c.rows[0]
   const form = modal(
-    event.overdue && !event.excluded ? 'Überfällige Zahlung' : 'Erwartete Zahlung',
+    event.overdue && !event.excluded ? t('Overdue payment') : t('Expected payment'),
     itemHeader(c, date(due, { weekday: 'long', day: 'numeric', month: 'long' })) +
-      '<div class="txBox"><div class="txRow"><span>Konto</span><b>' +
+      '<div class="txBox"><div class="txRow"><span>' +
+      t('Account') +
+      '</span><b>' +
       esc(account(c.account).name) +
       '</b></div><div class="txPair">' +
       btn(
         'plan-' + index,
-        '<span>Vertrag</span><span><b>' +
-          periods[c.interval] +
+        '<span>' +
+          t('Contract') +
+          '</span><span><b>' +
+          periods()[c.interval] +
           '</b><small>' +
-          (last ? 'Zuletzt am ' + date(last.date) : 'Noch keine Buchung') +
+          (last ? t('Last on {day}', { day: date(last.date) }) : t('No transaction yet')) +
           '</small></span>' +
           icon('right'),
         'txRow',
@@ -999,14 +1056,16 @@ export function paymentDialog(arg) {
       toggle(
         'planned',
         !event.excluded,
-        '<span>Diesen Termin einplanen<small aria-live="polite">' +
+        '<span>' +
+          t('Include this payment') +
+          '<small aria-live="polite">' +
           effect(!event.excluded) +
           '</small></span>',
       ) +
       '</div>',
     ({ planned }) => {
       setPaymentExcluded(app.data, event, !planned)
-      return save(planned ? 'Termin eingeplant' : 'Termin ausgelassen')
+      return save(planned ? t('Payment included') : t('Payment left out'))
     },
   )
   form.querySelector(':scope > .primary').hidden = true

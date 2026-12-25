@@ -1,34 +1,34 @@
 // Persist only known codes. Provider messages, URLs and parser errors can contain account data.
 const providerReasons = {
-  ACCESS_DENIED: 'Enable Banking verweigert den Zugriff. Prüfe die Berechtigungen der Anwendung.',
-  ACCOUNT_DOES_NOT_EXIST: 'Die Bank findet dieses Konto nicht.',
-  APPLICATION_DOES_NOT_EXIST: 'Enable Banking kennt die Anwendung nicht mehr.',
-  ASPSP_ACCOUNT_NOT_ACCESSIBLE: 'Das Konto ist nicht verfügbar oder nicht freigegeben.',
-  ASPSP_ERROR: 'Enable Banking konnte die Anfrage bei der Bank nicht abschließen.',
-  ASPSP_PSU_ACTION_REQUIRED: 'Die Bank verlangt eine Bestätigung durch dich.',
-  ASPSP_RATE_LIMIT_EXCEEDED: 'Das Abruflimit der Bank ist erreicht.',
-  ASPSP_TIMEOUT: 'Die Bank hat nicht rechtzeitig geantwortet.',
-  CLOSED_SESSION: 'Die Sitzung wurde beendet. Erneuere die Freigabe.',
-  EXPIRED_SESSION: 'Die Freigabe ist abgelaufen. Erneuere sie.',
-  REVOKED_SESSION: 'Die Freigabe wurde widerrufen. Erneuere sie.',
-  SESSION_DOES_NOT_EXIST: 'Die Sitzung fehlt. Erneuere die Freigabe.',
-  INVALID_ACCOUNT_ID: 'Die Bank akzeptiert die Kontokennung nicht.',
-  DATE_FROM_IN_FUTURE: 'Der gewünschte Abruf beginnt in der Zukunft.',
-  PSU_HEADER_INVALID: 'Die Angaben zur aktiven Nutzung sind ungültig.',
+  ACCESS_DENIED: 'Enable Banking denies access. Check the permissions of the application.',
+  ACCOUNT_DOES_NOT_EXIST: 'The bank cannot find this account.',
+  APPLICATION_DOES_NOT_EXIST: 'Enable Banking no longer knows the application.',
+  ASPSP_ACCOUNT_NOT_ACCESSIBLE: 'The account is not available or not covered by the consent.',
+  ASPSP_ERROR: 'Enable Banking could not complete the request at the bank.',
+  ASPSP_PSU_ACTION_REQUIRED: 'The bank requires a confirmation from you.',
+  ASPSP_RATE_LIMIT_EXCEEDED: 'The bank’s limit for syncs has been reached.',
+  ASPSP_TIMEOUT: 'The bank did not respond in time.',
+  CLOSED_SESSION: 'The session was ended. Renew the consent.',
+  EXPIRED_SESSION: 'The consent has expired. Renew it.',
+  REVOKED_SESSION: 'The consent was revoked. Renew it.',
+  SESSION_DOES_NOT_EXIST: 'The session is missing. Renew the consent.',
+  INVALID_ACCOUNT_ID: 'The bank does not accept the account identifier.',
+  DATE_FROM_IN_FUTURE: 'The requested period starts in the future.',
+  PSU_HEADER_INVALID: 'The details about active use are invalid.',
   PSU_HEADER_NOT_PROVIDED:
-    'Die Bank verlangt Angaben zur aktiven Nutzung, die bei diesem Abruf fehlen.',
-  UNAUTHORIZED_IP: 'Die IP-Adresse des Servers ist nicht freigegeben.',
+    'The bank requires details about active use, which are missing from this sync.',
+  UNAUTHORIZED_IP: 'The IP address of the server is not allowed.',
 }
 const reasons = {
   ...providerReasons,
-  TIMEOUT: 'Die Zeit für die Anfrage ist abgelaufen.',
-  NETWORK: 'Die Netzwerkverbindung wurde unterbrochen oder konnte nicht aufgebaut werden.',
-  INVALID_RESPONSE: 'Die Antwort konnte nicht gelesen werden.',
-  MISSING_BALANCE: 'Die Bank liefert keinen unterstützten Saldo.',
-  CURRENCY: 'Die Daten liegen nicht in Euro vor.',
-  INCOMPLETE: 'Bei einer Buchung fehlen erforderliche Angaben.',
-  PAGINATION: 'Die Bank hat dieselbe Umsatzseite mehrfach geliefert.',
-  UNKNOWN: 'Abruf fehlgeschlagen. Die Ursache ist unbekannt.',
+  TIMEOUT: 'The request took too long.',
+  NETWORK: 'The network connection was interrupted or could not be established.',
+  INVALID_RESPONSE: 'The response could not be read.',
+  MISSING_BALANCE: 'The bank does not provide a supported balance.',
+  CURRENCY: 'The data is not in euros.',
+  INCOMPLETE: 'Required details are missing from a transaction.',
+  PAGINATION: 'The bank delivered the same page of transactions several times.',
+  UNKNOWN: 'The sync failed. The cause is unknown.',
 }
 const dataErrors = new Map([
   ['No booked balance', 'MISSING_BALANCE'],
@@ -37,12 +37,12 @@ const dataErrors = new Map([
   ['Repeated page', 'PAGINATION'],
 ])
 const statuses = {
-  400: 'Die Anfrage wurde abgelehnt.',
-  401: 'Die Anmeldung bei Enable Banking wurde abgelehnt.',
-  403: 'Der Zugriff wurde verweigert.',
-  404: 'Die angeforderten Daten wurden nicht gefunden.',
+  400: 'The request was rejected.',
+  401: 'The sign-in at Enable Banking was rejected.',
+  403: 'Access was denied.',
+  404: 'The requested data was not found.',
   408: reasons.TIMEOUT,
-  422: 'Enable Banking konnte die Anfrage nicht verarbeiten.',
+  422: 'Enable Banking could not process the request.',
   429: reasons.ASPSP_RATE_LIMIT_EXCEEDED,
 }
 export async function providerCode(response) {
@@ -111,16 +111,12 @@ export function sessionOver(failure) {
     'SESSION_DOES_NOT_EXIST',
   ].includes(failure?.code)
 }
+// Adds what the event means, in English. The browser translates it.
 export function explain(event) {
   const { status, code } = event
   const reason =
     reasons[code] ||
     statuses[status] ||
-    (status >= 500
-      ? 'Der Bankdienst meldet einen Serverfehler.'
-      : 'Die Anfrage ist fehlgeschlagen.')
-  return {
-    ...event,
-    message: status || code ? (status ? 'HTTP ' + status + ' · ' : '') + reason : 'Erfolgreich',
-  }
+    (status >= 500 ? 'The bank service reports a server error.' : 'The request failed.')
+  return { ...event, message: status || code ? reason : 'Successful' }
 }

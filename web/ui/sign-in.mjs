@@ -1,9 +1,11 @@
 // The screens in front of the app: signing in and the setup of a new installation.
+import { language, languages, t } from '../../shared/language.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
 import { setUpAccess } from './bank-access.mjs'
 import { connect } from './banks.mjs'
-import { $, btn, dialog, esc, field, icon, notice, onSubmit } from './dom.mjs'
+import { $, btn, dialog, esc, field, icon, notice, onSubmit, pick } from './dom.mjs'
 import { resetLists } from './insights.mjs'
+import { useLanguage } from './preferences.mjs'
 import { app, example, unfolded } from './state.mjs'
 import { api, signedIn } from './sync.mjs'
 import { clearFilters } from './transactions.mjs'
@@ -62,8 +64,10 @@ const formOf = (fields, label, others = '') =>
   '</form>'
 
 // Own devices stay signed in. Untick it on a shared computer.
-const remember =
-  '<label class="check"><input type="checkbox" name="remember" checked>Auf diesem Gerät 30 Tage angemeldet bleiben</label>'
+const remember = () =>
+  '<label class="check"><input type="checkbox" name="remember" checked>' +
+  t('Stay signed in on this device for 30 days') +
+  '</label>'
 export const codeField = (label) =>
   field(
     label,
@@ -76,11 +80,19 @@ const passwordField = (label, name, purpose, extra = '') =>
 // Connects an authenticator app. The server builds the QR code from the link alone, so the SVG
 // holds no user text.
 export const appGuide = ({ secret, uri, qr }) =>
-  '<div class="appGuide"><div>' +
+  '<div class="appGuide"><div role="img" aria-label="' +
+  t('QR code for the authenticator app') +
+  '">' +
   qr +
-  '</div><div><p>Scanne den Code mit einer App wie Aegis, 2FAS oder Google Authenticator.</p><a href="' +
+  '</div><div><p>' +
+  t('Scan the code with an app such as Aegis, 2FAS or Google Authenticator.') +
+  '</p><a href="' +
   esc(uri) +
-  '">Auf diesem Handy öffnen</a><details><summary>Schlüssel von Hand eingeben</summary><code>' +
+  '">' +
+  t('Open on this phone') +
+  '</a><details><summary>' +
+  t('Enter the key by hand') +
+  '</summary><code>' +
   esc(secret.match(/.{1,4}/g).join(' ')) +
   '</code></details></div></div>'
 
@@ -95,13 +107,13 @@ export async function enter(session, setupToken) {
 
 export function showLogin() {
   screen(
-    'Willkommen zurück',
-    'Öffne deine Finanzübersicht auf diesem Gerät.',
+    t('Welcome back'),
+    t('Open your finances on this device.'),
     formOf(
-      passwordField('Passwort', 'password', 'current', ' autofocus') +
-        (app.twoFactor ? codeField('Zwei-Faktor-Code') : '') +
-        remember,
-      'Anmelden',
+      passwordField(t('Password'), 'password', 'current', ' autofocus') +
+        (app.twoFactor ? codeField(t('Two-factor code')) : '') +
+        remember(),
+      t('Sign in'),
     ),
   )
   onForm(async ({ password, code, remember }) => {
@@ -114,23 +126,23 @@ export function showLogin() {
 async function requireTwoFactor() {
   const setup = await api('totp-setup')
   screen(
-    'Zwei-Faktor-App einrichten',
-    'Piepen verlangt jetzt bei jeder neuen Anmeldung zusätzlich einen Code aus einer Authenticator-App.',
+    t('Set up a two-factor app'),
+    t('From now on Piepen also asks for a code from an authenticator app at every new sign-in.'),
     formOf(
-      appGuide(setup) + codeField('Code aus der App'),
-      'Bestätigen',
-      btn('lock', 'Abmelden', 'link'),
+      appGuide(setup) + codeField(t('Code from the app')),
+      t('Confirm'),
+      btn('lock', t('Sign out'), 'link'),
     ),
   )
   onForm(async ({ code }) => {
     await api('totp-enable', { code })
-    notice('Zwei-Faktor-App aktiv')
+    notice(t('Two-factor app active'))
     await enter(await api('session'))
   })
 }
 
 // The setup of a new installation. After a reset only the first two steps are left.
-const allSteps = ['Passwort', 'Zwei-Faktor-App', 'Enable Banking']
+const allSteps = () => [t('Password'), t('Two-factor app'), 'Enable Banking']
 function showStep(steps, current, title, body, submit, label, others) {
   lockApp()
   window.scrollTo(0, 0)
@@ -146,7 +158,8 @@ function showStep(steps, current, title, body, submit, label, others) {
   $('main').innerHTML =
     '<section class="setup"><h1>' +
     logo() +
-    'Piepen einrichten</h1><ol>' +
+    t('Set up Piepen') +
+    '</h1><ol>' +
     marks.join('') +
     '</ol><h2>' +
     title +
@@ -160,40 +173,69 @@ function showStep(steps, current, title, body, submit, label, others) {
 function showSetup(token, withBank) {
   if (!token) {
     screen(
-      'Piepen einrichten',
-      'Öffne den Einrichtungslink vom Server. Er ist eine Stunde gültig und nur einmal nutzbar.',
-      '<p class="hint">Du findest ihn im Serverprotokoll, bei Docker mit <code>docker compose logs piepen</code>. Ist er abgelaufen, erzeugst du mit <code>node scripts/reset-access.mjs</code> einen neuen.</p>',
+      t('Set up Piepen'),
+      t('Open the setup link from the server. It is valid for one hour and can only be used once.'),
+      '<p class="hint">' +
+        t(
+          'You will find it in the server log, with Docker via {logs}. If it has expired, {reset} creates a new one.',
+          {
+            logs: '<code>docker compose logs piepen</code>',
+            reset: '<code>node scripts/reset-access.mjs</code>',
+          },
+        ) +
+        '</p>',
     )
     return
   }
-  const steps = withBank ? allSteps : allSteps.slice(0, 2)
+  const steps = withBank ? allSteps() : allSteps().slice(0, 2)
   const choosePassword =
-    passwordField('Passwort', 'password', 'new', ' autofocus') +
-    passwordField('Passwort wiederholen', 'repeat', 'new') +
+    passwordField(t('Password'), 'password', 'new', ' autofocus') +
+    passwordField(t('Repeat password'), 'repeat', 'new') +
     '<p>' +
-    passwordHint +
+    passwordHint() +
     '</p>' +
-    remember
+    remember()
   async function connectApp({ password, repeat, remember }) {
     const problem = passwordProblem(password)
     if (problem) throw Error(problem)
-    if (password !== repeat) throw Error('Die beiden Passwörter sind verschieden.')
+    if (password !== repeat) throw Error(t('The two passwords are different.'))
     const setup = await api('setup-start', { token })
     const finish = async ({ code }) => {
-      await api('setup-finish', { token, password, totp: code, remember: remember === 'on' })
-      if (!withBank) notice('Piepen ist eingerichtet')
+      await api('setup-finish', {
+        token,
+        language,
+        password,
+        totp: code,
+        remember: remember === 'on',
+      })
+      if (!withBank) notice(t('Piepen is set up'))
       await enter(await api('session'))
     }
     showStep(
       steps,
       1,
-      'Zwei-Faktor-App verbinden',
-      appGuide(setup) + codeField('Code aus der App'),
+      t('Connect a two-factor app'),
+      appGuide(setup) + codeField(t('Code from the app')),
       finish,
-      withBank ? 'Weiter' : 'Einrichtung abschließen',
+      withBank ? t('Next') : t('Finish setup'),
     )
   }
-  showStep(steps, 0, 'Passwort festlegen', choosePassword, connectApp, 'Weiter')
+  const form = showStep(steps, 0, t('Choose a password'), choosePassword, connectApp, t('Next'))
+  $('.setup ol').insertAdjacentHTML(
+    'afterend',
+    '<label>' + t('Language') + pick('language', languages, language) + '</label>',
+  )
+  // Draws the step again in the new language and keeps what has been entered.
+  $('#language').onchange = async ({ target }) => {
+    const { password, repeat, remember } = form
+    await useLanguage(target.value)
+    const next = showSetup(token, withBank)
+    next.password.value = password.value
+    next.repeat.value = repeat.value
+    next.remember.checked = remember.checked
+    $('#language').focus()
+  }
+  return form
 }
 
 // Comes back after a reload until the access works or the step is put off.
@@ -201,26 +243,26 @@ const bankStep = () =>
   setUpAccess(
     (title, body, submit, label) =>
       showStep(
-        allSteps,
+        allSteps(),
         2,
         title,
         body,
         submit,
         label,
-        btn('skipBankAccess', 'Später einrichten', 'link'),
+        btn('skipBankAccess', t('Set up later'), 'link'),
       ),
     () =>
       showStep(
-        allSteps,
+        allSteps(),
         3,
-        '<span>' + icon('check') + '</span>Piepen ist eingerichtet',
-        '<p>Als Nächstes verbindest du deine erste Bank.</p>',
+        '<span>' + icon('check') + '</span>' + t('Piepen is set up'),
+        '<p>' + t('Next, connect your first bank.') + '</p>',
         async () => {
           await signedIn()
           connect()
         },
-        'Bank verbinden',
-        btn('openApp', 'Zur Übersicht', 'link'),
+        t('Connect bank'),
+        btn('openApp', t('To the overview'), 'link'),
       ),
   )
 export async function skipBankAccess() {

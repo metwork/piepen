@@ -1,4 +1,13 @@
-import { changeLabel, families, labelNames, parentOf, rules } from '../../shared/engine.mjs'
+import { categoryName } from '../../shared/category-names.mjs'
+import {
+  changeLabel,
+  families,
+  labelNames,
+  parentOf,
+  rules,
+  unnamed,
+} from '../../shared/engine.mjs'
+import { byName, t } from '../../shared/language.mjs'
 import { brandLogos } from '../logos.mjs'
 import { providerName, providerSlug } from '../payment-providers.mjs'
 import { shopFiles, shopIcon } from '../shop-icons.mjs'
@@ -62,17 +71,19 @@ export function shopBadge(name, shop, service, image = shopImage(shop)) {
   return '<span class="logo initials" aria-hidden="true">' + esc(letters || '?') + '</span>'
 }
 
+// Without any name from the bank a booking is stored under a German one.
+export const bookedName = (r) => (r.name === unnamed ? t('Bank transaction') : r.name)
 export function shopTitle(r) {
-  if (r.transfer || app.data.plans?.[r.id]?.title) return r.name
+  if (r.transfer || app.data.plans?.[r.id]?.title) return bookedName(r)
   if (r.amount < 0) {
-    if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name)) return 'Kontoführung'
+    if (/^kontoführung$|kontof(ü|ue)hrungspreis/i.test(r.name)) return t('Account fee')
     if (/^paypal/i.test(r.name) && /apple services/i.test(r.note || '')) return 'Apple Services'
     const shop = findShop(r, app.data)
     if (shop) return shop.name
   }
   const service = serviceOf(r.name)
   if (service) return calmName(payee(r, app.data)) || providerName(service)
-  return r.amount < 0 ? paymentTitle(r.name) : r.name
+  return r.amount < 0 ? paymentTitle(bookedName(r)) : bookedName(r)
 }
 // A shop that Piepen does not know gets the icon of the payment service in front of it.
 export function bookingBadge(r, name = shopTitle(r)) {
@@ -88,7 +99,7 @@ export const shopLine = (r, mark = '') =>
 export function manageShops({ term = '', own = false, top = 0 } = {}) {
   const list = shopIndex(app.data)
     .list.slice()
-    .sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || a.name.localeCompare(b.name, 'de'))
+    .sort((a, b) => Number(!!b.edited) - Number(!!a.edited) || byName(a.name, b.name))
   const counts = new Map()
   for (const r of app.data.rows) {
     const shop = r.amount < 0 && !r.transfer && findShop(r, app.data)
@@ -96,11 +107,17 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
   }
   const assigned = (item) => app.data.tags['shop:' + item.id] || item.cat
   modal(
-    'Händler verwalten',
+    t('Manage merchants'),
     backToSettings() +
-      btn('newShop', icon('plus') + 'Händler hinzufügen', 'primary') +
-      '<input type="search" id="shopQuery" placeholder="Händler oder Kategorie suchen" aria-label="Händler oder Kategorie suchen">' +
-      '<label class="check"><input type="checkbox" id="myShops">Nur Händler aus meinen Buchungen</label>' +
+      btn('newShop', icon('plus') + t('Add merchant'), 'primary') +
+      '<input type="search" id="shopQuery" placeholder="' +
+      t('Search merchant or category') +
+      '" aria-label="' +
+      t('Search merchant or category') +
+      '">' +
+      '<label class="check"><input type="checkbox" id="myShops">' +
+      t('Only merchants from my transactions') +
+      '</label>' +
       '<small id="shopCount" aria-live="polite"></small><div class="shopList"></div>',
   )
   const box = $('.shopList')
@@ -115,9 +132,14 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
     const items = list.filter(
       (item) =>
         (!mine.checked || counts.has(item.id)) &&
-        normalizeShop([item.name, ...item.aliases, assigned(item)].join(' ')).includes(q),
+        normalizeShop(
+          [item.name, ...item.aliases, categoryName(assigned(item))].join(' '),
+        ).includes(q),
     )
-    $('#shopCount').textContent = items.length + ' von ' + list.length + ' Händlern'
+    $('#shopCount').textContent = t('{n} of {all} merchants', {
+      n: items.length,
+      all: list.length,
+    })
     box.innerHTML =
       items
         .map((item, i) =>
@@ -127,14 +149,14 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
               '<span>' +
               esc(item.name) +
               '<small>' +
-              esc(assigned(item)) +
-              (item.edited ? ' · Eigene Regel' : '') +
+              esc(categoryName(assigned(item))) +
+              (item.edited ? ' · ' + t('Your own rule') : '') +
               '</small></span>' +
               icon('right'),
             'shopItem',
           ),
         )
-        .join('') || '<p>Kein passender Händler.</p>'
+        .join('') || '<p>' + t('No matching merchant.') + '</p>'
     box.scrollTop = 0
     box.onclick = (e) => {
       const action = e.target.closest('button')?.dataset.act
@@ -152,7 +174,7 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
 function shopForm(item, back) {
   const tag = 'shop:' + item?.id
   const reset = item?.edited || app.data.tags[tag]
-  const action = item?.brand ? 'Standard wiederherstellen' : 'Händler entfernen'
+  const action = item?.brand ? t('Restore default') : t('Remove merchant')
   const own = shopImage(item)
   const given = {
     shopName: item?.name || '',
@@ -160,20 +182,25 @@ function shopForm(item, back) {
     aliases: item?.aliases.join(', ') || '',
   }
   const form = modal(
-    item ? 'Händler bearbeiten' : 'Neuer Händler',
-    backLink('back', 'Händler') +
+    item ? t('Edit merchant') : t('New merchant'),
+    backLink('back', t('Merchants')) +
       pictureField +
-      field('Anzeigename', 'shopName', given.shopName, 'required maxlength="90"') +
-      '<label>Kategorie' +
-      categoryField('shopCat', given.shopCat, 'Bitte auswählen') +
+      field(t('Display name'), 'shopName', given.shopName, 'required maxlength="90"') +
+      '<label>' +
+      t('Category') +
+      categoryField('shopCat', given.shopCat, t('Please choose')) +
       '</label>' +
       field(
-        'Weitere Schreibweisen (mit Komma trennen)',
+        t('Other spellings (separated by commas)'),
         'aliases',
         given.aliases,
-        'maxlength="1000" placeholder="z. B. Muster Markt, Mustermarkt"',
+        'maxlength="1000" placeholder="' + t('e.g. Sample Market, Samplemarket') + '"',
       ) +
-      '<p>Gilt auch für frühere Abbuchungen. Manuelle Zuordnungen bleiben erhalten. Namen von Zahlungsdiensten allein sind zu allgemein.</p>' +
+      '<p>' +
+      t(
+        'Also applies to earlier debits. What you assigned by hand stays. Names of payment services alone are too general.',
+      ) +
+      '</p>' +
       (reset ? btn('resetShop', action, 'danger') : ''),
     (f) => {
       let id = item?.id
@@ -185,7 +212,7 @@ function shopForm(item, back) {
         if (item) delete app.data.tags[tag]
       }
       setShopImage(app.data, id, image)
-      return save('Händler gespeichert', back)
+      return save(t('Merchant saved'), back)
     },
   )
   $('[data-act=back]').onclick = back
@@ -197,15 +224,20 @@ function shopForm(item, back) {
     $('[data-act=resetShop]').onclick = () => {
       modal(
         action + '?',
-        backLink('back', 'Händler bearbeiten') +
+        backLink('back', t('Edit merchant')) +
           '<p>' +
           (own
-            ? 'Deine Händlerregel und dein Bild für ' + esc(item.name) + ' werden'
-            : 'Deine Händlerregel für ' + esc(item.name) + ' wird') +
-          ' entfernt. Deine Buchungen bleiben erhalten.</p>',
+            ? t(
+                'This removes your merchant rule and your picture for {name}. Your transactions stay.',
+                { name: esc(item.name) },
+              )
+            : t('This removes your merchant rule for {name}. Your transactions stay.', {
+                name: esc(item.name),
+              })) +
+          '</p>',
         () => {
           removeShop(app.data, item.id)
-          return save('Händlerregel entfernt', back)
+          return save(t('Merchant rule removed'), back)
         },
         action,
       )
@@ -251,7 +283,7 @@ export function paint(name) {
 
 export function labelText(name) {
   const symbol = app.data.labels[name]?.symbol
-  return (symbol ? symbol + ' ' : '') + name
+  return (symbol ? symbol + ' ' : '') + categoryName(name)
 }
 
 const dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>'
@@ -277,7 +309,7 @@ function family(main, children) {
 // The way back from a category leads to the list as it was left: with its search and at the same
 // place.
 export function manage({ term = '', top = 0 } = {}) {
-  const names = labelNames(app.data).sort((a, b) => a.localeCompare(b, 'de'))
+  const names = labelNames(app.data).sort((a, b) => byName(categoryName(a), categoryName(b)))
   // Changes from two devices can leave a category without its main category or below a subcategory.
   // It then stands on its own, so none is missing here.
   const parent = (name) => parentOf(app.data, name)
@@ -285,15 +317,24 @@ export function manage({ term = '', top = 0 } = {}) {
   const mains = names.filter((name) => alone(name) || !alone(parent(name)))
   const inside = (main) => names.filter((name) => parent(name) === main)
   modal(
-    'Kategorien',
+    t('Categories'),
     backToSettings() +
-      '<div class="catTools"><input type="search" id="findCategory" aria-label="Kategorie suchen" placeholder="Kategorie suchen">' +
-      '<button type="button" class="primary" data-cat="" aria-label="Neue Kategorie">' +
+      '<div class="catTools"><input type="search" id="findCategory" aria-label="' +
+      t('Search category') +
+      '" placeholder="' +
+      t('Search category') +
+      '">' +
+      '<button type="button" class="primary" data-cat="" aria-label="' +
+      t('New category') +
+      '">' +
       icon('plus') +
-      'Neu</button></div>' +
+      t('New') +
+      '</button></div>' +
       '<div class="catFamilies">' +
       mains.map((main) => family(main, inside(main))).join('') +
-      '</div><p id="noCategories" hidden>Keine passende Kategorie.</p>',
+      '</div><p id="noCategories" hidden>' +
+      t('No matching category.') +
+      '</p>',
   )
   const search = $('#findCategory')
   const list = $('.catFamilies')
@@ -326,38 +367,49 @@ function labelForm(old, back) {
   const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old)
   const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1]
   modal(
-    old ? 'Kategorie bearbeiten' : 'Neue Kategorie',
-    backLink('back', 'Kategorien') +
-      field('Name', 'labelName', old, 'maxlength="40" required ' + (builtin ? 'readonly' : '')) +
+    old ? t('Edit category') : t('New category'),
+    backLink('back', t('Categories')) +
+      field(
+        t('Name'),
+        'labelName',
+        categoryName(old),
+        'maxlength="40" required ' + (builtin ? 'readonly' : ''),
+      ) +
       (children
-        ? '<p>Hauptkategorie mit Unterkategorien</p>'
-        : '<label>Gehört zu' +
+        ? '<p>' + t('Main category with subcategories') + '</p>'
+        : '<label>' +
+          t('Belongs to') +
           pick(
             'parent',
-            { '': 'Eigene Hauptkategorie', ...Object.fromEntries(parents.map((k) => [k, k])) },
+            {
+              '': t('Main category of its own'),
+              ...Object.fromEntries(parents.map((k) => [k, categoryName(k)])),
+            },
             parentOf(app.data, old),
           ) +
           '</label>') +
-      field('Farbe', 'color', color, 'type="color"') +
-      field('Symbol oder Emoji', 'symbol', app.data.labels[old]?.symbol || '', 'maxlength="8"') +
-      (old && !builtin ? btn('delLabel', 'Kategorie löschen', 'danger') : ''),
+      field(t('Color'), 'color', color, 'type="color"') +
+      field(t('Symbol or emoji'), 'symbol', app.data.labels[old]?.symbol || '', 'maxlength="8"') +
+      (old && !builtin ? btn('delLabel', t('Delete category'), 'danger') : ''),
     (f) => {
-      changeLabel(app.data, old, f.labelName.trim(), {
+      changeLabel(app.data, old, builtin ? old : f.labelName.trim(), {
         parent: f.parent || '',
         color: f.color === color ? app.data.labels[old]?.color || '' : f.color,
         symbol: f.symbol.trim(),
       })
       app.filter = app.expenseSelection = ''
-      return save('Kategorie gespeichert', back)
+      return save(t('Category saved'), back)
     },
   )
   $('[data-act=back]').onclick = back
   if (old && !builtin)
     $('[data-act="delLabel"]').onclick = () => {
       modal(
-        'Kategorie löschen?',
-        backLink('back', 'Kategorie bearbeiten') +
-          '<p>Buchungen werden neu eingeordnet. Unterkategorien bleiben als Hauptkategorien erhalten.</p>',
+        t('Delete category?'),
+        backLink('back', t('Edit category')) +
+          '<p>' +
+          t('Its transactions are categorized again. Subcategories become main categories.') +
+          '</p>',
         () => {
           for (const r of app.data.rows) if (r.cat === old) delete r.cat
           for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat
@@ -370,9 +422,9 @@ function labelForm(old, back) {
           delete app.data.labels[old]
           if (app.data.budgets) delete app.data.budgets[old]
           app.filter = app.expenseSelection = ''
-          return save('Kategorie gelöscht', back)
+          return save(t('Category deleted'), back)
         },
-        'Löschen',
+        t('Delete'),
       )
       $('[data-act=back]').onclick = () => labelForm(old, back)
     }

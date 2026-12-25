@@ -1,8 +1,8 @@
 // How current the bank data is: the state of each connection, the line and the hint on the
 // start page and the progress of a running sync.
 import { openAccounts } from '../../shared/engine.mjs'
+import { listed, locale, plural, t } from '../../shared/language.mjs'
 import { $, btn, esc, icon } from './dom.mjs'
-import { plural } from './figures.mjs'
 import { account, app } from './state.mjs'
 
 const anHour = 3600000
@@ -17,9 +17,9 @@ function moment(ms) {
   return {
     days,
     day:
-      { '-1': 'gestern', 0: 'heute', 1: 'morgen' }[days] ??
-      at.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year }),
-    time: at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
+      { '-1': t('yesterday'), 0: t('today'), 1: t('tomorrow') }[days] ??
+      at.toLocaleDateString(locale, { day: 'numeric', month: 'short', year }),
+    time: at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
   }
 }
 // "heute, 14:54" or "24. Dez., 06:54"
@@ -30,19 +30,18 @@ export function clock(ms) {
 // Times ahead do not name today: "gegen 22:54" or "morgen gegen 06:54"
 function around(ms) {
   const { days, day, time } = moment(ms)
-  return (days ? day + ' ' : '') + 'gegen ' + time
+  return days ? t('{day} around {time}', { day, time }) : t('around {time}', { time })
 }
-const from = (ms) => 'ab ' + (moment(ms).days ? clock(ms) : moment(ms).time)
 function consentEnd({ until }, countDays) {
   const { days, day } = moment(until)
-  if (days < 2) return 'Freigabe endet ' + clock(until)
-  return 'Freigabe endet ' + (countDays ? 'in ' + days + ' Tagen' : 'am ' + day)
+  if (days < 2) return t('Consent ends {time}', { time: clock(until) })
+  return countDays
+    ? t('Consent ends in {days} days', { days })
+    : t('Consent ends on {day}', { day })
 }
-// "A, B und C" or "A, B und 4 weitere"
-export function enumerate(names) {
-  const parts = names.length > 3 ? [...names.slice(0, 2), names.length - 2 + ' weitere'] : names
-  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' und ' + parts.at(-1) : parts.join('')
-}
+// "A, B and C" or "A, B and 4 more"
+export const enumerate = (names) =>
+  listed(names.length > 3 ? [...names.slice(0, 2), t('{n} more', { n: names.length - 2 })] : names)
 
 export const isExcluded = (a) => !!app.data.excludedBankIds?.includes(a.id)
 // Neither excluded nor closed.
@@ -51,6 +50,10 @@ export const isFetched = (a) => !isExcluded(a) && !account(a.id)?.closed
 export const accountName = (a) => account(a.id)?.name || app.data.accountNames?.[a.id] || a.name
 // A pause because of too many fetches in the background does not hold back a person.
 export const isHeld = (link) => !!link.pausedUntil && !(link.background && app.attended)
+
+// Why a fetch failed. The server knows the reason, the interface its translation.
+export const failureText = ({ status, message }) =>
+  (status ? 'HTTP ' + status + ' · ' : '') + t(message)
 
 // When the data of an account was last complete. A partial fetch renews only one of the two.
 function completeAt({ id }) {
@@ -79,51 +82,60 @@ export function bankState(link) {
     stamp,
     renew,
   })
-  if (!accounts.length) return { ...state('inactive', 'Keine aktiven Konten'), renew: false }
+  if (!accounts.length) return { ...state('inactive', t('No active accounts')), renew: false }
   if (ended)
-    return state('ended', link.expired ? 'Freigabe abgelaufen' : 'Freigabe beendet', 'bad', 'alert')
-  if (link.failedCount && link.pausedUntil)
-    return state(
-      'paused',
-      (link.maintenance ? 'Bankdienst nicht erreichbar' : 'Abruflimit erreicht') +
-        (isHeld(link) ? ', weiter ' : ', automatisch weiter ') +
-        from(link.pausedUntil),
-      'bad',
-      'pause',
-    )
+    return state('ended', link.expired ? t('Consent expired') : t('Consent ended'), 'bad', 'alert')
+  if (link.failedCount && link.pausedUntil) {
+    const { days, time } = moment(link.pausedUntil)
+    const values = {
+      reason: link.maintenance ? t('Bank service not reachable') : t('Sync limit reached'),
+      time: days ? clock(link.pausedUntil) : time,
+    }
+    const text = isHeld(link)
+      ? t('{reason}, continues from {time}', values)
+      : t('{reason}, continues automatically from {time}', values)
+    return state('paused', text, 'bad', 'pause')
+  }
   if (link.failedCount) {
     const failed = accounts.filter((a) => a.failed)
-    const reason = failed.find((a) => a.failure)?.failure.message.replace(/^HTTP \d+ · /, '')
+    const reason = failed.find((a) => a.failure)?.failure.message
+    const text =
+      esc(reason ? t(reason) : t('Sync failed.')) +
+      (link.nextSync > Date.now()
+        ? ' ' + t('Next try {time}.', { time: around(link.nextSync) })
+        : '')
     return state(
       'failed',
-      (failed.length && failed.length < accounts.length
-        ? failed.length + ' von ' + accounts.length + ' Konten: '
-        : '') +
-        esc(reason || 'Abruf fehlgeschlagen.') +
-        (link.nextSync > Date.now() ? ' Nächster Versuch ' + around(link.nextSync) + '.' : ''),
+      failed.length && failed.length < accounts.length
+        ? t('{failed} of {all} accounts: {reason}', {
+            failed: failed.length,
+            all: accounts.length,
+            reason: text,
+          })
+        : text,
       'bad',
       'alert',
     )
   }
-  if (!Number.isFinite(stamp)) return state('new', 'Erster Abruf steht aus')
+  if (!Number.isFinite(stamp)) return state('new', t('Waiting for the first sync'))
   if (renew) return state('ending', consentEnd(link), 'warn', 'clock')
   if (Date.now() - stamp > oldAfter())
-    return state('stale', 'Keine neuen Daten seit ' + clock(stamp), 'warn', 'clock')
-  return state('ok', 'Stand ' + clock(stamp))
+    return state('stale', t('No new data since {time}', { time: clock(stamp) }), 'warn', 'clock')
+  return state('ok', t('As of {time}', { time: clock(stamp) }))
 }
 const activeStates = () => app.links.map(bankState).filter((s) => s.kind !== 'inactive')
 const isCurrent = (s) => s.kind === 'ok' || s.kind === 'ending'
-// "Alle Konten aktuell" or "7 von 9 Konten aktuell". One account can fail while the others of the
+// "All accounts up to date" or "7 of 9 accounts up to date". One account can fail while the others of the
 // same bank are current.
 function currentAccounts(banks) {
   const accounts = banks.flatMap(({ link, kind }) =>
     link.accounts.filter(isFetched).map((a) => kind !== 'ended' && !a.failed && isFresh(a)),
   )
   const current = accounts.filter(Boolean).length
-  if (accounts.length === 1) return current ? 'Konto aktuell' : 'Konto nicht aktuell'
-  return (
-    (current < accounts.length ? current + ' von ' + accounts.length : 'Alle') + ' Konten aktuell'
-  )
+  if (accounts.length === 1) return current ? t('Account up to date') : t('Account not up to date')
+  return current < accounts.length
+    ? t('{n} of {all} accounts up to date', { n: current, all: accounts.length })
+    : t('All accounts up to date')
 }
 
 // The oldest data among the current banks counts, so nothing is missing up to that time.
@@ -146,7 +158,9 @@ export function dataState() {
   const banks = activeStates()
   if (!banks.length) return ''
   const time = lastUpdate(banks)
-  const state = time ? currentAccounts(banks) + ' · Stand ' + time : 'Noch keine Bankdaten'
+  const state = time
+    ? currentAccounts(banks) + ' · ' + t('As of {time}', { time })
+    : t('No bank data yet')
   if (banks.every(isCurrent)) return line('check', state)
   return line('alert', state + missingBanks(banks), 'behind')
 }
@@ -157,17 +171,14 @@ function missingBanks(banks) {
   if (!missing.length) return ''
   const names = [...new Set(missing.map((s) => s.link.name))]
   const next = Math.min(...missing.map((s) => s.link.nextSync || Infinity))
-  const retry = Number.isFinite(next)
-    ? ', nächster Versuch ' + (next > Date.now() ? around(next) : 'in Kürze')
-    : ''
-  return (
-    '<small>' +
-    esc(enumerate(names)) +
-    (names.length === 1 ? ' fehlt' : ' fehlen') +
-    retry +
-    '</small>'
-  )
+  const retry = Number.isFinite(next) ? ', ' + t('next try {time}', { time: soon(next) }) : ''
+  const text =
+    names.length === 1
+      ? t('{bank} is missing', { bank: names[0] })
+      : t('{banks} are missing', { banks: enumerate(names) })
+  return '<small>' + esc(text) + retry + '</small>'
 }
+const soon = (ms) => (ms > Date.now() ? around(ms) : t('shortly'))
 
 // A bank needs a person for its consent. Any other failure counts once the data is old.
 const needsAttention = ({ kind, stamp, renew }) =>
@@ -180,11 +191,11 @@ export function bankAlert() {
     '<div class="bankAlert">' +
     icon(issues.every((s) => s.kind === 'ending') ? 'clock' : 'alert') +
     '<div><b>' +
-    (single ? esc(single.link.name) : issues.length + ' ' + commonIssue(issues)) +
+    (single ? esc(single.link.name) : commonIssue(issues)) +
     '</b><span>' +
     (single ? issueText(single) : esc(enumerate(issues.map((s) => s.link.name)))) +
     '</span></div>' +
-    (single?.renew ? btn('renew-' + single.link.id, 'Erneuern') : btn('showBanks', 'Ansehen')) +
+    (single?.renew ? btn('renew-' + single.link.id, t('Renew')) : btn('showBanks', t('View'))) +
     '</div>'
   )
 }
@@ -197,31 +208,38 @@ export function missingBalance() {
   return (
     '<div class="bankAlert">' +
     icon('alert') +
-    '<div><b>Kontostand fehlt</b><span>' +
+    '<div><b>' +
+    t('Balance missing') +
+    '</b><span>' +
     esc(enumerate(names)) +
-    ' · Summen und Prognosen sind unvollständig.</span></div></div>'
+    ' · ' +
+    t('Totals and forecasts are incomplete.') +
+    '</span></div></div>'
   )
 }
 function issueText({ link, kind, text, stamp, renew }) {
   if (kind === 'ended') return text
   if (renew) return consentEnd(link, true)
   return Number.isFinite(stamp)
-    ? 'Keine neuen Daten seit ' + clock(stamp)
-    : 'Noch keine Daten erhalten'
+    ? t('No new data since {time}', { time: clock(stamp) })
+    : t('No data received yet')
 }
 function commonIssue(issues) {
-  if (issues.every((s) => s.kind === 'ended')) return 'Freigaben sind beendet'
-  if (issues.every((s) => s.kind === 'ending')) return 'Freigaben enden bald'
-  if (issues.every((s) => s.renew)) return 'Freigaben erneuern'
-  return issues.some((s) => s.renew) ? 'Banken prüfen' : 'Banken ohne neue Daten'
+  const n = issues.length
+  if (issues.every((s) => s.kind === 'ended')) return t('{n} consents have ended', { n })
+  if (issues.every((s) => s.kind === 'ending')) return t('{n} consents end soon', { n })
+  if (issues.every((s) => s.renew)) return t('Renew {n} consents', { n })
+  return issues.some((s) => s.renew)
+    ? t('Check {n} banks', { n })
+    : t('{n} banks without new data', { n })
 }
 
 const bankNames = (ids) => ids.map((id) => app.links.find((l) => l.id === id)?.name).filter(Boolean)
 function progressText() {
   const { total, done, active } = app.progress
-  if (!total) return 'Abruf startet …'
-  if (total > 1) return done + ' von ' + total + ' Banken fertig'
-  return (bankNames(active)[0] || 'Bank') + ' wird abgerufen …'
+  if (!total) return t('Starting sync…')
+  if (total > 1) return t('{done} of {total} banks done', { done, total })
+  return t('Fetching {bank}…', { bank: bankNames(active)[0] || t('Bank') })
 }
 const progressLabel = (tag) =>
   '<' + tag + ' class="syncLabel">' + esc(progressText()) + '</' + tag + '>'
@@ -230,20 +248,26 @@ const progressBar = () =>
   '<span class="gauge syncBar"><i style="width:' + progressShare(app.progress) + '"></i></span>'
 function progressRows() {
   const { done, added, active } = app.progress
-  const row = (symbol, title, note, state = '') =>
-    '<li class="' + state + '">' + icon(symbol) + '<b>' + title + '</b>' + note + '</li>'
+  const row = (symbol, content, state = '') =>
+    '<li class="' + state + '">' + icon(symbol) + content + '</li>'
+  const bold = (text) => '<b>' + text + '</b>'
   const names = bankNames(active)
   return (
     (done
       ? row(
           'check',
-          plural(done, 'Bank', 'Banken'),
-          ' · ' + (added ? plural(added, 'neue Buchung', 'neue Buchungen') : 'nichts Neues'),
+          bold(plural(done, '{n} bank', '{n} banks')) +
+            ' · ' +
+            (added
+              ? plural(added, '{n} new transaction', '{n} new transactions')
+              : t('nothing new')),
         )
       : '') +
     (names.length > 2
-      ? row('sync', esc(enumerate(names)), ' werden abgerufen …', 'running')
-      : names.map((name) => row('sync', esc(name), ' wird abgerufen …', 'running')).join(''))
+      ? row('sync', t('Fetching {banks}…', { banks: bold(esc(enumerate(names))) }), 'running')
+      : names
+          .map((name) => row('sync', t('Fetching {bank}…', { bank: bold(esc(name)) }), 'running'))
+          .join(''))
   )
 }
 
@@ -262,34 +286,32 @@ export function bankOverview() {
     '<strong>' +
       currentAccounts(banks) +
       '</strong>' +
-      (time ? '<span>Zuletzt ' + time + '</span>' : '') +
+      (time ? '<span>' + t('Last sync {time}', { time }) + '</span>' : '') +
       (Number.isFinite(next)
-        ? '<span>Nächster Abruf ' + (next > Date.now() ? around(next) : 'in Kürze') + '</span>'
+        ? '<span>' + t('Next sync {time}', { time: soon(next) }) + '</span>'
         : ''),
   )
 }
 
 // What a finished sync has to say: how many accounts are current now and what it brought.
 export function syncResult({ successful, total, partial, paused, added, broken }, failedOnly) {
-  if (broken) return 'Die Bankdaten konnten nicht gespeichert werden.'
+  if (broken) return t('The bank data could not be saved.')
   if (!total && !paused)
-    return failedOnly
-      ? 'Keine fehlgeschlagenen Abrufe offen.'
-      : 'Keine aktiven Konten zum Synchronisieren.'
+    return failedOnly ? t('No failed syncs left.') : t('No active accounts to sync.')
   return (
     currentAccounts(activeStates()) +
     ' · ' +
     (added
-      ? plural(added, 'neue Buchung', 'neue Buchungen')
+      ? plural(added, '{n} new transaction', '{n} new transactions')
       : successful || partial
-        ? 'keine neuen Buchungen'
+        ? t('no new transactions')
         : total
-          ? 'Abruf fehlgeschlagen'
-          : 'Abruf pausiert')
+          ? t('sync failed')
+          : t('sync paused'))
   )
 }
 
-export const syncLabel = () => (app.progress ? 'Synchronisiere …' : 'Synchronisieren')
+export const syncLabel = () => (app.progress ? t('Syncing…') : t('Sync'))
 // Shows that a sync has started, moved on or ended without rendering the page again.
 export function showProgress() {
   if (app.progress && $('.syncBar')) {

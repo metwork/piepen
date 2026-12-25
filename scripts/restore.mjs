@@ -1,12 +1,15 @@
 import { existsSync } from 'node:fs'
+import { languageOf } from '../server/access.mjs'
 import { openStore } from '../server/store.mjs'
+import { translator } from '../shared/language.mjs'
 if (existsSync('.env')) process.loadEnvFile('.env')
 const [file, dir] = process.argv.slice(2)
-if (!file || !dir) throw Error('node scripts/restore.mjs <Backup.fmb> <leeres Zielverzeichnis>')
+if (!file || !dir) throw Error('node scripts/restore.mjs <backup.fmb> <empty folder>')
 const store = openStore(dir, process.env.FM_KEY)
 try {
   store.restore(file)
-  console.log('Wiederherstellung abgeschlossen.')
+  const t = await translator(languageOf(store))
+  console.log(t('Backup restored.'))
 } finally {
   store.close()
 }

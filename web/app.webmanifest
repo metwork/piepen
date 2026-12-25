@@ -1,7 +1,7 @@
 {
   "name": "Piepen",
   "short_name": "Piepen",
-  "lang": "de",
+  "lang": "en",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f7f5ee",
@@ -20,5 +20,5 @@
   ],
   "id": "./",
   "scope": "./",
-  "description": "Konten, Verträge und Prognosen für deine privaten Finanzen"
+  "description": "Accounts, contracts and forecasts for your personal finances"
 }

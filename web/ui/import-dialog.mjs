@@ -9,20 +9,20 @@ import {
   planImport,
   undoImport,
 } from '../../shared/import.mjs'
+import { listed, plural, t } from '../../shared/language.mjs'
 import { daysOf } from '../../shared/same-bookings.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { enumerate, isExcluded } from './bank-status.mjs'
 import { shopTitle } from './categories.mjs'
 import { backLink, boxAction, btn, date, dialog, esc, icon, modal, nearDate } from './dom.mjs'
-import { plural } from './figures.mjs'
 import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
 import { openReviews } from './settings.mjs'
 import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
 import { longDate } from './transactions.mjs'
 
-const title = 'Buchungen importieren'
-const bookings = (n) => plural(n, 'Buchung', 'Buchungen')
+const title = () => t('Import transactions')
+const bookings = (n) => plural(n, '{n} transaction', '{n} transactions')
 const monthOf = (d) => date(d, { month: 'long', year: 'numeric' })
 const badge = (symbol) => '<span class="badge">' + icon(symbol) + '</span>'
 const head = (symbol, text, note) =>
@@ -39,19 +39,25 @@ export function importPage() {
     .map(({ id, date: day }) => ({ id, day, n: importedRows(app.data, id).length }))
     .filter(({ n }) => n)
   modal(
-    title,
-    backLink('dataPrefs', 'Daten & Backup') +
-      '<ol class="steps"><li>Tippe in Finanzguru oben rechts auf dein Profil.</li><li>Wähle „Buchungen exportieren“.</li><li>Lade die Datei hier hoch.</li></ol><div class="importFile">' +
-      btn('import', icon('upload') + '<span>Excel-Datei auswählen</span>', 'primary') +
+    title(),
+    backLink('dataPrefs', t('Data & backup')) +
+      '<ol class="steps"><li>' +
+      t('In Finanzguru, tap your profile at the top right.') +
+      '</li><li>' +
+      t('Choose “Buchungen exportieren”.') +
+      '</li><li>' +
+      t('Upload the file here.') +
+      '</li></ol><div class="importFile">' +
+      btn('import', icon('upload') + '<span>' + t('Choose an Excel file') + '</span>', 'primary') +
       '<input type="file" accept=".xlsx" hidden><p role="alert"></p></div>' +
       (imports.length
         ? '<div class="prefs">' +
           group(
-            'Bisher importiert',
+            t('Imported so far'),
             ...imports.map(({ id, day, n }) =>
               factLine(
-                { title: bookings(n), hint: 'Am ' + longDate(day) },
-                btn('undoImport-' + id, 'Rückgängig machen', 'link danger'),
+                { title: bookings(n), hint: t('On {day}', { day: longDate(day) }) },
+                btn('undoImport-' + id, t('Undo'), 'link danger'),
               ),
             ),
           ) +
@@ -68,11 +74,11 @@ export function chooseFile(button) {
     const [file] = input.files
     if (!file) return
     alert.textContent = ''
-    label.textContent = 'Datei wird gelesen …'
+    label.textContent = t('Reading the file…')
     button.disabled = true
     try {
       const bytes = await file.arrayBuffer().catch(() => {
-        throw Error('Die Datei lässt sich nicht öffnen.')
+        throw Error(t('The file cannot be opened.'))
       })
       const plan = await planImport(app.data, await readExport(bytes), app.today)
       // The window may have been closed or changed in the meantime.
@@ -96,31 +102,45 @@ const isUnwanted = ({ ending }) =>
 // Before a certain month a file mostly knows a single account.
 function startHint({ complete, before }, from) {
   if (!before || from > complete) return ''
-  return (
-    (from < complete ? 'Vor ' + monthOf(complete) : 'Davor') +
-    (before > 1 ? ' enthält die Datei viel weniger Buchungen' : ' ist nur ein Konto in der Datei')
-  )
+  const month = { month: monthOf(complete) }
+  if (before > 1)
+    return from < complete
+      ? t('Before {month} the file has far fewer transactions', month)
+      : t('Before that the file has far fewer transactions')
+  return from < complete
+    ? t('Before {month} the file has only one account', month)
+    : t('Before that the file has only one account')
 }
 
 // What the file would add. The numbers follow the choices, and nothing happens before the button
 // is pressed.
-const otherFile = () => backLink('importPage', 'Andere Datei wählen')
+const otherFile = () => backLink('importPage', t('Choose another file'))
 function preview(plan) {
   const { accounts, known, foreign, start, starts } = plan
-  const already = known && plural(known, 'weitere ist', 'weitere sind') + ' schon in Piepen'
+  const already =
+    known && plural(known, '{n} more is already in Piepen', '{n} more are already in Piepen')
   const others = foreign
     ? '<p>' +
-      plural(foreign, 'Buchung in anderer Währung bleibt', 'Buchungen in anderer Währung bleiben') +
-      ' weg.</p>'
+      plural(
+        foreign,
+        '{n} transaction in another currency is left out.',
+        '{n} transactions in another currency are left out.',
+      ) +
+      '</p>'
     : ''
   if (!accounts.length)
     return modal(
-      title,
+      title(),
       otherFile() +
         head(
           'check',
-          'Die Datei enthält nichts Neues',
-          known && plural(known, 'Buchung ist', 'Buchungen sind') + ' schon in Piepen',
+          t('The file contains nothing new'),
+          known &&
+            plural(
+              known,
+              '{n} transaction is already in Piepen',
+              '{n} transactions are already in Piepen',
+            ),
         ) +
         others,
     )
@@ -137,7 +157,7 @@ function preview(plan) {
       !isUnwanted(a),
     )
   const form = modal(
-    title,
+    title(),
     otherFile() +
       head('upload', ' ', already) +
       '<div class="prefs">' +
@@ -145,15 +165,15 @@ function preview(plan) {
         ? '<div class="prefGroup"><div>' +
           choiceLine(
             'from',
-            { title: 'Übernehmen ab', hint: ' ' },
+            { title: t('Import from'), hint: ' ' },
             Object.fromEntries(starts.map((from) => [from, monthOf(from)])),
             start,
           ) +
           '</div></div>'
         : '') +
-      group('Deine Konten ergänzen', ...lines.filter((a) => a.exists).map(line)) +
+      group(t('Add to your accounts'), ...lines.filter((a) => a.exists).map(line)) +
       group(
-        'Fehlende Konten als geschlossen anlegen',
+        t('Create missing accounts as closed ones'),
         ...lines.filter((a) => !a.exists).map(line),
       ) +
       '</div>' +
@@ -165,7 +185,7 @@ function preview(plan) {
       // Without an answer from the server the list of the imports says whether it arrived.
       await save('', (failed) => (failed ? importPage() : result(id, found)))
     },
-    'Importieren',
+    t('Import'),
   )
   const from = () => form.elements.from?.value || start
   const update = () => {
@@ -177,16 +197,18 @@ function preview(plan) {
       if (!rows.length) continue
       const { last } = daysOf(rows)
       row.querySelector('small').textContent =
-        bookings(rows.length) +
-        ' bis ' +
-        (a.exists ? nearDate(last) : monthOf(last)) +
-        (isUnwanted(a) ? ' · vom Abruf ausgeschlossen' : '')
+        plural(rows.length, '{n} transaction until {day}', '{n} transactions until {day}', {
+          day: a.exists ? nearDate(last) : monthOf(last),
+        }) + (isUnwanted(a) ? ' · ' + t('excluded from the sync') : '')
       if (form.elements[a.name].checked) total += rows.length
     }
     for (const box of form.querySelectorAll('.prefGroup'))
       box.hidden = !box.querySelector('.prefRow:not([hidden])')
-    form.querySelector('.txSummary strong').textContent =
-      plural(total, 'Buchung kommt', 'Buchungen kommen') + ' dazu'
+    form.querySelector('.txSummary strong').textContent = plural(
+      total,
+      '{n} transaction will be added',
+      '{n} transactions will be added',
+    )
     if (form.elements.from)
       form.elements.from.closest('.prefRow').querySelector('small').textContent = startHint(
         plan,
@@ -210,48 +232,56 @@ function result(id, found) {
     contracts.length &&
       pageLine('goto-contracts', {
         symbol: 'contracts',
-        title: plural(contracts.length, 'Vertrag', 'Verträge') + ' neu erkannt',
+        title: plural(contracts.length, '{n} new contract detected', '{n} new contracts detected'),
         hint: esc(enumerate(contracts.map(shopTitle))),
       }),
     open &&
       pageLine('reviewModel', {
         symbol: 'check',
-        title: bookings(open) + ' prüfen',
-        hint: 'Ihre Kategorie ist noch offen',
+        title: plural(open, 'Review {n} transaction', 'Review {n} transactions'),
+        hint: t('Their category is still open'),
       }),
   ].filter(Boolean)
   modal(
-    title,
+    title(),
     head(
       'check',
-      bookings(rows.length) + ' importiert',
-      [...new Set([first, last].map(monthOf))].join(' bis '),
+      plural(rows.length, '{n} transaction imported', '{n} transactions imported'),
+      first.slice(0, 7) === last.slice(0, 7)
+        ? monthOf(first)
+        : t('{from} to {to}', { from: monthOf(first), to: monthOf(last) }),
     ) +
       (lines.length
         ? '<div class="prefs"><div class="prefGroup"><div>' + lines.join('') + '</div></div></div>'
         : '') +
       boxAction(
-        btn('undoImport-' + id, 'Import rückgängig machen', 'link danger'),
-        'Geht auch später unter „Buchungen importieren“.',
+        btn('undoImport-' + id, t('Undo import'), 'link danger'),
+        t('Also possible later under “Import transactions”.'),
       ),
   )
 }
 
 export function undoDialog(id) {
+  const n = importedRows(app.data, id).length
   const accounts = importedAccounts(app.data, id).length
+  const what = {
+    what: accounts
+      ? listed([bookings(n), plural(accounts, '{n} account', '{n} accounts')])
+      : bookings(n),
+  }
   modal(
-    'Import rückgängig machen?',
-    backLink('importPage', title) +
-      '<p>Damit ' +
-      (importedRows(app.data, id).length === 1 ? 'wird ' : 'werden ') +
-      bookings(importedRows(app.data, id).length) +
-      (accounts ? ' und ' + plural(accounts, 'Konto', 'Konten') : '') +
-      ' entfernt, auch was du daran geändert hast.</p>',
+    t('Undo the import?'),
+    backLink('importPage', title()) +
+      '<p>' +
+      (n === 1
+        ? t('This removes {what}, including what you have changed in it.', what)
+        : t('This removes {what}, including what you have changed in them.', what)) +
+      '</p>',
     () => {
       undoImport(app.data, id, app.today)
       app.accountFilter = ''
-      return save('Import rückgängig gemacht', () => importPage())
+      return save(t('Import undone'), () => importPage())
     },
-    'Rückgängig machen',
+    t('Undo'),
   )
 }

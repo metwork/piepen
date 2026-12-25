@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { generateVAPIDKeys, sendNotification } from 'web-push'
+import { languages, translator } from '../shared/language.mjs'
 import { logError } from './log.mjs'
 import { RequestError } from './errors.mjs'
 import {
@@ -21,6 +22,10 @@ const sessionLength = 12 * hour,
 // Rejected attempts before each further attempt waits, doubling up to the limit.
 const freeAttempts = 5,
   maxDelay = 15 * minute
+// The language of the interface. Installations from before there was a choice are in German.
+export const languageOf = (db) =>
+  db.read('language') ?? (db.version('password') || db.version() ? 'de' : 'en')
+
 // A short name for the device list, derived from the browser's user agent.
 export function deviceName(agent = '') {
   const browser =
@@ -147,10 +152,11 @@ export function access(db, origin, now = Date.now) {
     if (now() >= blockedUntil) return
     const minutes = Math.ceil((blockedUntil - now()) / minute)
     throw new RequestError(
-      'Zu viele Fehlversuche. Bitte in ' +
-        (minutes === 1 ? 'einer Minute' : minutes + ' Minuten') +
-        ' erneut versuchen.',
+      minutes === 1
+        ? 'Too many failed attempts. Please try again in one minute.'
+        : 'Too many failed attempts. Please try again in {n} minutes.',
       429,
+      { n: minutes },
     )
   }
   function reject(message) {
@@ -170,13 +176,13 @@ export function access(db, origin, now = Date.now) {
       password()
     )
       reject(
-        'Dieser Einrichtungslink ist ungültig oder abgelaufen. Einen neuen erzeugt der Befehl reset-access auf dem Server.',
+        'This setup link is invalid or has expired. The command reset-access on the server creates a new one.',
       )
     failures = 0
   }
   async function checkPassword(given) {
     guard()
-    if (!(await verifyPassword(given, password()))) reject('Das Passwort ist falsch.')
+    if (!(await verifyPassword(given, password()))) reject('The password is wrong.')
   }
   // Starts or restarts an app setup. The secret only applies after a matching code.
   function startTotp() {
@@ -188,9 +194,9 @@ export function access(db, origin, now = Date.now) {
   function finishTotp(code) {
     const pending = db.read('totpPending')
     if (!pending || now() - pending.created > 15 * minute)
-      throw new RequestError('Bitte die Einrichtung neu starten.', 400)
+      throw new RequestError('Please start the setup again.', 400)
     const counter = checkTotp(pending.secret, code, now())
-    if (counter === null) throw new RequestError('Der Zwei-Faktor-Code stimmt nicht.', 400)
+    if (counter === null) throw new RequestError('The two-factor code is not correct.', 400)
     db.put('totp', { secret: pending.secret, last: counter })
     db.put('totpPending', null)
   }
@@ -203,6 +209,7 @@ export function access(db, origin, now = Date.now) {
         twoFactor: !!totp(),
         // Signed in with the password, but the app still has to be set up.
         twoFactorMissing: !totp() && !!signedIn(req),
+        language: languageOf(db),
       }
     },
     'setup-start'(args) {
@@ -214,6 +221,10 @@ export function access(db, origin, now = Date.now) {
       const problem = passwordProblem(args.password)
       if (problem) throw new RequestError(problem, 400)
       finishTotp(args.totp)
+      db.put(
+        'language',
+        Object.keys(languages).find((id) => id === args.language) ?? languageOf(db),
+      )
       db.put('password', await hashPassword(args.password))
       db.put('setup', null)
       end()
@@ -221,11 +232,11 @@ export function access(db, origin, now = Date.now) {
     },
     async login(args, req, res) {
       guard()
-      if (!password()) throw new RequestError('Piepen ist noch nicht eingerichtet.', 400)
+      if (!password()) throw new RequestError('Piepen is not set up yet.', 400)
       const second = totp()
       const counter = second && checkTotp(second.secret, args.totp, now(), second.last)
       if (!(await verifyPassword(args.password, password())) || (second && counter === null))
-        reject('Passwort oder Zwei-Faktor-Code ist falsch.')
+        reject('Password or two-factor code is wrong.')
       if (second) db.put('totp', { ...second, last: counter })
       failures = 0
       return login(req, res, args.remember === true)
@@ -260,7 +271,7 @@ export function access(db, origin, now = Date.now) {
           .filter(([, s]) => s.until > now())
           .map(([id, s]) => ({
             id: id.slice(0, 16),
-            device: s.device || 'Unbekanntes Gerät',
+            device: s.device,
             created: s.created ? new Date(s.created).toISOString() : null,
             seen: s.seen ? new Date(s.seen).toISOString() : null,
             until: new Date(s.until).toISOString(),
@@ -272,7 +283,7 @@ export function access(db, origin, now = Date.now) {
     },
     'remove-device'(args, req, res, current) {
       const id = [...sessions.keys()].find((k) => k.slice(0, 16) === String(args.id))
-      if (!id) throw new RequestError('Dieses Gerät ist nicht mehr angemeldet.', 404)
+      if (!id) throw new RequestError('This device is no longer signed in.', 404)
       sessions.delete(id)
       persist()
       if (id === current) signOut(res)
@@ -283,7 +294,7 @@ export function access(db, origin, now = Date.now) {
       if (problem) throw new RequestError(problem, 400)
       guard()
       if (!(await verifyPassword(args.current, password())))
-        reject('Das bisherige Passwort ist falsch.')
+        reject('The current password is wrong.')
       db.put('password', await hashPassword(args.password))
       // Devices that knew the old password must sign in again.
       end(current)
@@ -301,17 +312,25 @@ export function access(db, origin, now = Date.now) {
     ...Object.keys(signedInActions),
   ])
   async function route(action, args, req, res) {
-    if (!names.has(action)) throw new RequestError('Unbekannte Aktion.', 404)
+    if (!names.has(action)) throw new RequestError('Unknown action.', 404)
     if (Object.hasOwn(actions, action)) return actions[action](args, req, res)
     if (Object.hasOwn(pending, action)) {
-      if (!signedIn(req)) throw new RequestError('Bitte erneut anmelden.', 401)
+      if (!signedIn(req)) throw new RequestError('Please sign in again.', 401)
       return pending[action](args, req, res)
     }
     const sid = session(req)
-    if (!sid) throw new RequestError('Bitte erneut anmelden.', 401)
+    if (!sid) throw new RequestError('Please sign in again.', 401)
     return signedInActions[action](args, req, res, digest(sid))
   }
   return { session, route, actions: names }
+}
+// What a notification says about each alert.
+const news = {
+  test: 'Notifications are active.',
+  price: 'A contract has become more expensive.',
+  expense: 'Unusual expense detected.',
+  consentEnding: 'A bank consent ends soon.',
+  consentEnded: 'A bank consent has ended.',
 }
 export function pushService(db, subject, send = sendNotification) {
   let pair = db.read('vapid')
@@ -338,10 +357,7 @@ export function pushService(db, subject, send = sendNotification) {
       !sub.keys?.auth ||
       !sub.keys?.p256dh
     )
-      throw new RequestError(
-        'Der Benachrichtigungsdienst dieses Browsers wird nicht unterstützt.',
-        400,
-      )
+      throw new RequestError('The notification service of this browser is not supported.', 400)
     db.put('subscriptions', [...subscriptions().filter((s) => s.endpoint !== sub.endpoint), sub])
   }
   function remove(endpoint) {
@@ -353,11 +369,14 @@ export function pushService(db, subject, send = sendNotification) {
   async function notify(alerts, endpoint) {
     const devices = subscriptions().filter((s) => !endpoint || s.endpoint === endpoint)
     if (endpoint && !devices.length)
-      throw new RequestError('Dieses Gerät ist für Benachrichtigungen nicht angemeldet.', 404)
+      throw new RequestError('This device is not registered for notifications.', 404)
+    const t = await translator(languageOf(db))
+    const lines = Object.keys(news).filter((alert) => alerts.includes(alert))
+    const body = lines.map((alert) => t(news[alert])).join(' ')
     await Promise.all(
       devices.map(async (sub) => {
         try {
-          await send(sub, JSON.stringify({ alerts }), {
+          await send(sub, JSON.stringify({ alerts, body }), {
             vapidDetails: { subject, ...pair },
             TTL: 86400,
             timeout: 15000,

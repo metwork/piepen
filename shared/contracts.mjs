@@ -28,16 +28,17 @@ import {
   offset,
   closePrice,
 } from './contract-groups.mjs'
+import { ordinal, t } from './language.mjs'
 
 export function setContract(s, oldId, { name, account, amount, start, interval, cat, title, end }) {
   name = name.trim()
   if (!name || !s.accounts.some((a) => a.id === account))
-    throw Error('Bitte Zahlungspartner und Konto angeben.')
+    throw Error(t('Please enter the counterparty and the account.'))
   if (!Number.isSafeInteger(amount) || !amount)
-    throw Error('Bitte einen Betrag größer als null angeben.')
+    throw Error(t('Please enter an amount greater than zero.'))
   if (!validDate(start) || !intervals.includes(interval))
-    throw Error('Bitte Termin und Intervall prüfen.')
-  if (end && !validDate(end)) throw Error('Bitte das Vertragsende prüfen.')
+    throw Error(t('Please check the date and the interval.'))
+  if (end && !validDate(end)) throw Error(t('Please check the end of the contract.'))
   const source = { name, account, amount }
   const base = cycleKey(source)
   if (
@@ -51,7 +52,7 @@ export function setContract(s, oldId, { name, account, amount, start, interval, 
         s.cycles[k] === interval,
     )
   )
-    throw Error('Dieser Vertrag existiert bereits.')
+    throw Error(t('This contract already exists.'))
   let id =
     oldId && s.plans[oldId]?.source && cycleKey(s.plans[oldId].source) === base ? oldId : base
   if (id !== oldId && (s.plans[id] || s.cycles[id] != null)) {
@@ -179,20 +180,24 @@ function erratic(rows, interval) {
 
 // What speaks for or against a contract that nobody has confirmed yet.
 export function recognitionReason(c) {
-  if (c.possibleOwner) return 'Mögliche Zahlung zwischen eigenen Konten.'
+  if (c.possibleOwner) return t('Possible payment between your own accounts.')
   if (c.reviewReason) return c.reviewReason
   if (c.skipped)
-    return 'Eine Abbuchung fehlt. Die übrigen Termine liegen regelmäßig am gleichen oder einem ähnlichen Kalendertag.'
+    return t(
+      'One debit is missing. The other dates regularly fall on the same or a similar day of the month.',
+    )
   const recent = c.rows.slice(0, 6)
-  if (recent.length < 3) return 'Erst zwei Buchungen mit passendem Abstand.'
+  if (recent.length < 3) return t('Only two transactions with a matching interval so far.')
   const sameDay = recent.every((r) => r.date.slice(-2) === recent[0].date.slice(-2))
   const regular = recent.slice(1).every((older, i) => offset(older, recent[i], c.interval) <= 6)
   const similar = recent.every((r) => closePrice(r, recent[0]))
-  if (!regular) return 'Die Zahlungstermine haben sich verschoben.'
-  if (!similar) return 'Regelmäßige Abstände bei wechselnden Beträgen.'
+  if (!regular) return t('The payment dates have shifted.')
+  if (!similar) return t('Regular intervals with changing amounts.')
   return sameDay
-    ? 'Regelmäßig am ' + Number(recent[0].date.slice(-2)) + '. des Monats mit ähnlichen Beträgen.'
-    : 'Regelmäßige Abstände und ähnliche Beträge.'
+    ? t('Regularly on the {day} of the month with similar amounts.', {
+        day: ordinal(Number(recent[0].date.slice(-2))),
+      })
+    : t('Regular intervals and similar amounts.')
 }
 
 // The partner as contracts name them without a title of the user.
@@ -242,7 +247,10 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
   if (!interval) return null
   const skipped = !!pattern.skipped
   if (last.amount < 0 && !skipped && !pattern.moved && erratic(rows, interval)) {
-    review('Die Zahlungsabstände schwanken. Möglicherweise zahlst du nur bei Bedarf.', interval)
+    review(
+      t('The intervals between the payments vary. Perhaps you only pay when you need something.'),
+      interval,
+    )
     return null
   }
   const stable = pattern.stable || (rows[2] && offset(rows[2], prev, interval) <= 6)
@@ -256,7 +264,9 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
   if (!stable && variable && !plausibleChange) {
     if (known)
       review(
-        'Bekannter Abo-Anbieter mit deutlicher Betragsänderung. Bitte prüfe Turnus und Betrag.',
+        t(
+          'Known subscription provider with a clear change in the amount. Please check the interval and the amount.',
+        ),
         interval,
       )
     return null
@@ -273,7 +283,7 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
     variable,
     moved: pattern.moved,
     skipped,
-    recognition: known ? 'Bekannter Abo-Anbieter' : '',
+    recognition: known ? t('Known subscription provider') : '',
   }
 }
 // Works out the next due date: the day of month, a usual shift around weekends and the first
@@ -337,8 +347,8 @@ function describeContract(s, id, rows, plan, rhythm, timing, history) {
     skipped,
     recognition: [
       recognition,
-      moved && 'Abbuchungstag verschoben',
-      rows.some((r) => r.account !== last.account) && 'Konto gewechselt',
+      moved && t('Day of the debit shifted'),
+      rows.some((r) => r.account !== last.account) && t('Account changed'),
     ]
       .filter(Boolean)
       .join(' · '),
@@ -424,8 +434,8 @@ export function contracts(
 // have another amount, unless the user assigned them.
 function steady(rows, today) {
   const tracks = trackRows(rows, today)
-  const enough = Math.min(3, Math.max(...tracks.map((t) => t.length)))
-  const regular = tracks.filter((t) => t.length >= enough).flat()
+  const enough = Math.min(3, Math.max(...tracks.map((track) => track.length)))
+  const regular = tracks.filter((track) => track.length >= enough).flat()
   return rows.filter((r) => r.contractId || regular.some((x) => x === r || closePrice(x, r)))
 }
 // The contract of each booking, by its id. One that stopped or is not recognized any more keeps
@@ -695,7 +705,9 @@ export function irregular(s, today, active) {
       id,
       rows,
       interval,
-      reviewReason: 'Die Abstände der Zahlungen schwanken. Bitte prüfe den vorgeschlagenen Turnus.',
+      reviewReason: t(
+        'The intervals between the payments vary. Please check the suggested interval.',
+      ),
     })
   }
   return possible

@@ -13,6 +13,7 @@ import {
   unusual,
   yearReview,
 } from '../../shared/engine.mjs'
+import { plural, t } from '../../shared/language.mjs'
 import { labelText, paint } from './categories.mjs'
 import { sparkline } from './chart.mjs'
 import { btn, date, esc, fmt, icon } from './dom.mjs'
@@ -35,7 +36,7 @@ import { app } from './state.mjs'
 import { paymentRows, rows } from './transactions.mjs'
 
 // The name of what is left. Only the current period can still be planned with.
-const restTitle = (p) => (p.now ? 'Frei verfügbar' : 'Übrig')
+const restTitle = (p) => (p.now ? t('Available') : t('Left over'))
 
 function periodCard() {
   const b = base()
@@ -47,9 +48,9 @@ function periodCard() {
     periodStepper(b) +
     btn(
       'goto-statistics',
-      line('Einnahmen', p.income) +
-        line('Ausgaben', 0 - p.spent) +
-        (p.saved ? line('Gespart', 0 - p.saved) : '') +
+      line(t('Income'), p.income) +
+        line(t('Spending'), 0 - p.spent) +
+        (p.saved ? line(t('Saved|money'), 0 - p.saved) : '') +
         line(restTitle(p), p.left, 'rest' + (p.left < 0 && !app.hidden ? ' negative' : '')),
       'sumLines',
     ) +
@@ -57,10 +58,10 @@ function periodCard() {
     (!b.known(app.monthOffset)
       ? incomplete(b)
       : p.expected
-        ? 'Mit allen bis ' + date(p.end) + ' erwarteten Zahlungen'
+        ? t('Including all payments expected until {day}', { day: date(p.end) })
         : '') +
     '</p>' +
-    btn('goto-statistics', 'Im Detail ' + icon('right'), 'link') +
+    btn('goto-statistics', t('In detail') + ' ' + icon('right'), 'link') +
     '</div></section>'
   )
 }
@@ -90,10 +91,10 @@ function spendingCard() {
       'row amountRow',
     )
   return (
-    '<section class="spendingCard"><div class="flex"><h2>Ausgaben im ' +
-    periodTitle(start, { month: 'long' }) +
+    '<section class="spendingCard"><div class="flex"><h2>' +
+    t('Spending in {month}', { month: periodTitle(start, { month: 'long' }) }) +
     '</h2>' +
-    btn('goto-spending', 'Alle anzeigen ' + icon('right'), 'link') +
+    btn('goto-spending', t('Show all') + ' ' + icon('right'), 'link') +
     '</div>' +
     (spent.length
       ? verdict(comparison) +
@@ -104,14 +105,14 @@ function spendingCard() {
               'goto-spending',
               restDot +
                 '<span>' +
-                others.length +
-                ' weitere</span><b>' +
+                t('{n} more', { n: others.length }) +
+                '</span><b>' +
                 euros(sum(others)) +
                 '</b>',
               'row amountRow',
             )
           : '')
-      : '<p>Keine Ausgaben im Zeitraum.</p>') +
+      : '<p>' + t('No spending in this period.') + '</p>') +
     '</section>'
   )
 }
@@ -124,21 +125,26 @@ function forecastCard() {
     'goto-forecast',
     '<span class="tileName">' +
       icon('forecast') +
-      'Prognose</span><strong>' +
+      t('Forecast') +
+      '</span><strong>' +
       euros(points.at(-1).balance) +
-      '</strong><small>in ' +
-      forecastDays +
-      ' Tagen, heute ' +
-      euros(app.data.balance) +
+      '</strong><small>' +
+      t('in {days} days, {amount} today', { days: forecastDays, amount: euros(app.data.balance) }) +
       '</small>' +
       sparkline(app.data, forecastDays / 2, points) +
       (first
         ? '<small class="more">' +
-          (first.date ? 'Unter null ab ' + date(first.date) : 'Heute unter null') +
+          (first.date
+            ? t('Below zero from {day}', { day: date(first.date) })
+            : t('Below zero today')) +
           '</small>'
-        : '<small>Tiefster Stand ' +
-          euros(low.balance) +
-          (low.date ? ' am ' + date(low.date) : ' heute') +
+        : '<small>' +
+          (low.date
+            ? t('Lowest balance {amount} on {day}', {
+                amount: euros(low.balance),
+                day: date(low.date),
+              })
+            : t('Lowest balance {amount} today', { amount: euros(low.balance) })) +
           '</small>'),
     'tile forecastTile',
   )
@@ -151,7 +157,7 @@ function tiles() {
       'goto-' + page,
       '<span class="tileName">' +
         icon(symbol) +
-        pages[page] +
+        pages()[page] +
         '</span><strong>' +
         value +
         '</strong>' +
@@ -177,28 +183,28 @@ function tiles() {
           // Rounding must not announce a target that is still missed.
           percent(Math.floor(100 * fund.share) / 100),
           fund.missing
-            ? euros(fund.saved) + ' von ' + euros(fund.target)
-            : 'Ziel ' + euros(fund.target) + ' erreicht',
+            ? t('{saved} of {target}', { saved: euros(fund.saved), target: euros(fund.target) })
+            : t('Target of {target} reached', { target: euros(fund.target) }),
           gauge(fund.share, fund.missing ? '' : 'full'),
         )
-      : tile('reserve', 'shield', '–', 'Noch kein Einkommen erkannt')) +
+      : tile('reserve', 'shield', '–', t('No income recognized yet'))) +
     tile(
       'savings',
       'in',
       rate === null ? '–' : percent(rate),
-      rate === null ? 'Noch kein voller Zeitraum' : 'bleiben üblicherweise übrig',
+      rate === null ? t('No full period yet') : t('usually left over'),
     ) +
-    tile('fixed', 'repeat', euros(fixedCosts(b).total), 'pro Monat für Verträge') +
+    tile('fixed', 'repeat', euros(fixedCosts(b).total), t('per month for contracts')) +
     (budgets.length
       ? tile(
           'budgets',
           'tag',
-          (over || budgets.length) + ' von ' + budgets.length,
-          over ? 'überschritten' : 'eingehalten',
+          t('{n} of {all}', { n: over || budgets.length, all: budgets.length }),
+          over ? t('exceeded') : t('within the limit'),
         )
-      : tile('budgets', 'tag', '–', 'Noch keins festgelegt')) +
-    tile('unusual', 'eye', found || 'Keine', 'in den letzten 30 Tagen') +
-    tile('year', 'calendar', euros(yearReview(b, year).spent), year + ' ausgegeben') +
+      : tile('budgets', 'tag', '–', t('None set yet'))) +
+    tile('unusual', 'eye', found || t('None'), t('in the last 30 days')) +
+    tile('year', 'calendar', euros(yearReview(b, year).spent), t('spent in {year}', { year })) +
     '</div>'
   )
 }
@@ -247,9 +253,9 @@ export function statementPage() {
         title +
         icon('down') +
         '</summary>' +
-        part(ignored ? 'Interne Umbuchungen' : 'Bereits gebucht', booked, false) +
-        part('Vorgemerkt', pending, true) +
-        part(ignored ? 'Ausgeschlossene Termine' : 'Noch erwartet', expected, true) +
+        part(ignored ? t('Internal transfers') : t('Already booked'), booked, false) +
+        part(t('Pending'), pending, true) +
+        part(ignored ? t('Excluded dates') : t('Still expected'), expected, true) +
         '</details>'
       )
     })
@@ -283,12 +289,12 @@ export function statementPage() {
     date(p.start) +
     ' – ' +
     date(p.end) +
-    (now && !now.days ? ' · Gehalt ausstehend' : '') +
+    (now && !now.days ? ' · ' + t('Salary outstanding') : '') +
     (b.known(offset) ? '' : ' · ' + incomplete(b)) +
     '</p>' +
-    bar('Einnahmen', p.income, 'green') +
-    bar('Ausgaben', p.spent, 'negative') +
-    (p.saved ? bar('Gespart', p.saved, 'saved') : '') +
+    bar(t('Income'), p.income, 'green') +
+    bar(t('Spending'), p.spent, 'negative') +
+    (p.saved ? bar(t('Saved|money'), p.saved, 'saved') : '') +
     '<div class="flex net">' +
     restTitle(p) +
     '<strong class="' +
@@ -297,20 +303,31 @@ export function statementPage() {
     fmt(p.left) +
     '</strong></div>' +
     (now?.days
-      ? '<p>Ø ' +
-        fmt(Math.round(now.free / now.days)) +
-        ' pro Tag · ' +
-        now.days +
-        ' Tage einschließlich heute</p>'
+      ? '<p>' +
+        plural(
+          now.days,
+          'Ø {amount} per day · {n} day including today',
+          'Ø {amount} per day · {n} days including today',
+          {
+            amount: fmt(Math.round(now.free / now.days)),
+          },
+        ) +
+        '</p>'
       : '') +
-    (now ? btn('settings', 'Zeitraum ändern', 'link') : '') +
-    '</section><section><h2>Im Detail</h2>' +
+    (now ? btn('settings', t('Change period'), 'link') : '') +
+    '</section><section><h2>' +
+    t('In detail') +
+    '</h2>' +
     detail +
     '</section>' +
     (trail &&
-      '<section><h2>Verlauf</h2><p>Was je ' +
-        (b.salary ? 'Gehaltszeitraum' : 'Kalendermonat') +
-        ' übrig war</p><div class="monthTrail">' +
+      '<section><h2>' +
+        t('History') +
+        '</h2><p>' +
+        (b.salary
+          ? t('What was left over in each pay cycle')
+          : t('What was left over in each calendar month')) +
+        '</p><div class="monthTrail">' +
         trail +
         '</div></section>')
   )

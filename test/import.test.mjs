@@ -168,12 +168,12 @@ test('Days count from the year the file names, and texts are read as days too', 
 })
 
 test('Other files are refused with a reason', async () => {
-  const notExcel = { message: 'Das ist keine Excel-Datei.' }
+  const notExcel = { message: 'This is not an Excel file.' }
   await assert.rejects(readExport(new TextEncoder().encode('Datum;Betrag').buffer), notExcel)
   await assert.rejects(readExport(new ArrayBuffer(0)), notExcel)
   await assert.rejects(readExport(bytes(excelFile([]).subarray(0, 300))), notExcel)
   const missing = (title) => ({
-    message: 'Das ist kein Export aus Finanzguru. Es fehlt die Spalte „' + title + '“.',
+    message: 'This is not an export from Finanzguru. The column “' + title + '” is missing.',
   })
   await assert.rejects(readExport(bytes(excelFile([]))), missing('Buchungstag'))
   await assert.rejects(
@@ -330,7 +330,7 @@ test('Accounts that Piepen does not have are created as closed ones', async () =
       ['Girokonto …4700', old, 'Girokonto', 12345],
       ['Tagesgeldkonto …4712', savings, 'Sparkonto', 0],
       ['Sparkassen-Karte', undefined, 'Girokonto', 0],
-      ['Konto …4713', 'DE00123456780000004713', 'Girokonto', 0],
+      ['Account …4713', 'DE00123456780000004713', 'Girokonto', 0],
     ],
   )
   assert.ok(created.every((a) => a.closed && !a.bank))

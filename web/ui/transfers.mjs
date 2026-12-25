@@ -1,9 +1,10 @@
 // Suggested transfers between own accounts. The amount matches, the rest is for a person to judge.
 import { setTransfer } from '../../shared/engine.mjs'
+import { plural, t } from '../../shared/language.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { shopTitle } from './categories.mjs'
 import { answer, btn, date, esc, fmt, icon } from './dom.mjs'
-import { fold, plural } from './figures.mjs'
+import { fold } from './figures.mjs'
 import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
 
@@ -28,12 +29,10 @@ function side(r) {
   )
 }
 function suggestion({ r, p }, i) {
-  const [from, to] = [r, p].map((t) => esc(account(t.account).name))
+  const [from, to] = [r, p].map((x) => esc(account(x.account).name))
   return (
-    '<div class="pair" role="group" aria-label="Von ' +
-    from +
-    ' an ' +
-    to +
+    '<div class="pair" role="group" aria-label="' +
+    t('From {from} to {to}', { from, to }) +
     '">' +
     side(r) +
     '<span class="pairArrow">' +
@@ -43,8 +42,8 @@ function suggestion({ r, p }, i) {
     '<b>' +
     fmt(p.amount) +
     '</b><div class="pairActions">' +
-    btn('rejectPair-' + i, 'Ablehnen') +
-    btn('confirmPair-' + i, icon('check') + 'Bestätigen') +
+    btn('rejectPair-' + i, t('Reject')) +
+    btn('confirmPair-' + i, icon('check') + t('Confirm')) +
     '</div></div>'
   )
 }
@@ -55,10 +54,14 @@ export function transferPanel() {
     '<section class="folds">' +
     fold(
       'transfers',
-      'Mögliche Umbuchungen',
-      '<p>Gleicher Betrag auf zwei deiner Konten. Bestätigst du, zählt er nicht mehr als Einnahme und Ausgabe.</p>' +
+      t('Possible transfers'),
+      '<p>' +
+        t(
+          'Same amount in two of your accounts. Once you confirm it, it no longer counts as income and expense.',
+        ) +
+        '</p>' +
         possible.map(suggestion).join(''),
-      plural(possible.length, 'Vorschlag', 'Vorschläge'),
+      plural(possible.length, '{n} suggestion', '{n} suggestions'),
     ) +
     '</section>'
   )
@@ -67,13 +70,13 @@ export function transferPanel() {
 export const confirmPair = (i) =>
   answer('confirmPair-' + i, () => {
     const { r, p } = app.data.possible[i]
-    for (const t of [r, p]) setTransfer(t, true)
-    return save('Umbuchung bestätigt')
+    for (const x of [r, p]) setTransfer(x, true)
+    return save(t('Transfer confirmed'))
   })
 export const rejectPair = (i) =>
   answer('rejectPair-' + i, () => {
     const { r, p } = app.data.possible[i]
     // A side that leads to the owner can still belong to another booking, so only the other one goes.
     setTransfer(app.data.ownerMatch(r) ? p : r, false)
-    return save('Vorschlag abgelehnt')
+    return save(t('Suggestion rejected'))
   })

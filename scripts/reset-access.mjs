@@ -3,29 +3,32 @@
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { openStore } from '../server/store.mjs'
-import { resetAccess } from '../server/access.mjs'
+import { languageOf, resetAccess } from '../server/access.mjs'
+import { translator } from '../shared/language.mjs'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 const { FM_KEY, FM_DATA = 'data', FM_PORT = '5173' } = process.env
 const origin = process.env.FM_ORIGIN || 'http://127.0.0.1:' + FM_PORT
 try {
-  if (!FM_KEY) throw Error('FM_KEY fehlt. Bitte im Piepen-Ordner oder im Container ausführen.')
+  if (!FM_KEY) throw Error('FM_KEY is missing. Run this in the Piepen folder or in the container.')
+  const db = openStore(FM_DATA, FM_KEY)
+  const t = await translator(languageOf(db))
   if (!process.argv.includes('--yes')) {
     const io = createInterface({ input: process.stdin, output: process.stdout })
     const answer = await io.question(
-      'Passwort, Zwei-Faktor-App und alle Anmeldungen werden entfernt. Fortfahren? (ja/nein) > ',
+      t('Password, two-factor app and all sign-ins will be removed. Continue? (yes/no) >') + ' ',
     )
     io.close()
-    if (answer.trim().toLowerCase() !== 'ja') {
-      console.log('Abgebrochen. Nichts wurde geändert.')
+    if (!['yes', 'ja'].includes(answer.trim().toLowerCase())) {
+      console.log(t('Canceled. Nothing was changed.'))
+      db.close()
       process.exit()
     }
   }
-  const db = openStore(FM_DATA, FM_KEY)
   const link = resetAccess(db, origin)
   db.close()
-  console.log('Anmeldung zurückgesetzt. Alle Geräte sind abgemeldet.')
-  console.log('Einrichtungslink, eine Stunde gültig und nur einmal nutzbar:')
+  console.log(t('Sign-in reset. All devices are signed out.'))
+  console.log(t('Setup link, valid for one hour and only usable once:'))
   console.log(link)
 } catch (e) {
   console.error(e.message)

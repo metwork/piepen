@@ -1,4 +1,5 @@
 // Pictures of the user: a field to choose one, and the icon that is made of it.
+import { t } from '../../shared/language.mjs'
 import { btn } from './dom.mjs'
 
 export const pictureField =
@@ -11,8 +12,8 @@ export function wirePicture(form, image, badge) {
   const show = () => {
     view.innerHTML =
       badge(image) +
-      btn('choosePicture', image ? 'Bild ändern' : 'Eigenes Bild auswählen') +
-      (image ? btn('removePicture', 'Bild entfernen', 'link danger') : '')
+      btn('choosePicture', image ? t('Change picture') : t('Choose your own picture')) +
+      (image ? btn('removePicture', t('Remove picture'), 'link danger') : '')
   }
   view.onclick = ({ target }) => {
     const act = target.closest('button')?.dataset.act
@@ -30,7 +31,7 @@ export function wirePicture(form, image, badge) {
       image = await iconFrom(file)
       show()
     } catch {
-      alert.textContent = 'Dieses Bild lässt sich nicht öffnen. Nimm eine JPG- oder PNG-Datei.'
+      alert.textContent = t('This picture cannot be opened. Use a JPG or PNG file.')
     } finally {
       // Otherwise the same file could not be chosen again.
       input.value = ''

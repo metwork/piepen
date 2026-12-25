@@ -1,19 +1,19 @@
 // Booking search. Every word of the query has to match, each in one of three ways:
-// the text (payee, purpose, note), the amount ("29,50", "1.234,50", "-12", "1234")
-// or the date ("17.05.", "17.05.2026", "17.5.26", "05.2026", "2026-05-17").
+// the text (payee, purpose, note), the amount ("29,50", "1.234,50", "1,234.50", "-12", "1234")
+// or the date ("17.05.", "17.05.2026", "17.5.26", "17/05/2026", "05.2026", "2026-05-17").
 
-// Cents for "1.234,50", "1234.50" or "-29,50 €"; whole euros keep exact = false.
+// One or two digits at the end are cents. Before them, separators split groups of three digits.
+const amountPattern = /^([+-]?)(\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?:,\d{3})+)(?:[.,](\d\d?))?$/
+// Cents for "1.234,50", "1234.50", "€29.50" or "-29,50 €"; whole euros keep exact = false.
 function parseAmount(term) {
-  const text = term.replace(/€$/, '')
-  if (!/^[+-]?\d[\d.,]*$/.test(text)) return null
-  const sign = text[0] === '-' ? -1 : text[0] === '+' ? 1 : 0
-  let digits = text.replace(/^[+-]/, '')
-  if (digits.includes(',')) digits = digits.replace(/\./g, '').replace(',', '.')
-  // "1.234" is a thousands separator, "29.50" a decimal point.
-  else if (/\.\d{3}$/.test(digits) || (digits.match(/\./g) || []).length > 1)
-    digits = digits.replace(/\./g, '')
-  if (!/^\d+(\.\d{1,2})?$/.test(digits)) return null
-  return { cents: Math.round(Number(digits) * 100), exact: digits.includes('.'), sign }
+  const parts = term.replace('€', '').match(amountPattern)
+  if (!parts) return null
+  const [, sign, whole, decimals = ''] = parts
+  return {
+    cents: Number(whole.replace(/\D/g, '') + decimals.padEnd(2, '0')),
+    exact: !!decimals,
+    sign: { '-': -1, '+': 1 }[sign] || 0,
+  }
 }
 
 function amountMatches(r, amount) {
@@ -26,7 +26,8 @@ const year = (y) => (y.length === 2 ? '20' + y : y)
 const two = (n) => n.padStart(2, '0')
 
 // Returns a test for an ISO date, or null when the word is no date.
-function parseDate(term) {
+function parseDate(word) {
+  const term = word.replaceAll('/', '.')
   let m = term.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/)
   if (m) return (d) => d.startsWith(m[0])
   m = term.match(/^(\d{1,2})\.(\d{4})$/)

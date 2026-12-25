@@ -28,9 +28,10 @@ const rows = [
 const s = { rows, tags: {}, cycles: {}, balance: 100000 }
 test('Cent amounts', () => {
   assert.equal(cents('1.234,56 €'), 123456)
+  assert.equal(cents('-€1,234,567.8'), -123456780)
   // Somebody is still typing.
   assert.equal(cents('45,'), 4500)
-  for (const text of ['zwölf', ',', '4,567']) assert.throws(() => cents(text), text)
+  for (const text of ['zwölf', ',', '4.567', '4,56,7']) assert.throws(() => cents(text), text)
 })
 test('Categories and custom rules', () => {
   assert.equal(category(rows[2], s), 'Lebensmittel')

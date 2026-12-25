@@ -38,16 +38,16 @@ test('Failures are classified without keeping their messages', () => {
   assert.equal(account.events[0].code, undefined)
 })
 
-test('Retries only follow temporary problems and every event gets a German text', () => {
+test('Retries only follow temporary problems and every event says what it means', () => {
   assert.ok(transient({ code: 'NETWORK' }))
   assert.ok(transient({ status: 503 }))
   assert.ok(!transient({ status: 429 }))
   assert.ok(!transient({ status: 503, code: 'EXPIRED_SESSION' }))
-  assert.equal(explain({}).message, 'Erfolgreich')
-  assert.equal(explain({ status: 429 }).message, 'HTTP 429 · Das Abruflimit der Bank ist erreicht.')
-  assert.equal(
-    explain({ status: 500 }).message,
-    'HTTP 500 · Der Bankdienst meldet einen Serverfehler.',
-  )
-  assert.equal(explain({ code: 'NETWORK' }).message.startsWith('Die Netzwerkverbindung'), true)
+  assert.equal(explain({}).message, 'Successful')
+  assert.deepEqual(explain({ status: 429 }), {
+    status: 429,
+    message: 'The bank’s limit for syncs has been reached.',
+  })
+  assert.equal(explain({ status: 500 }).message, 'The bank service reports a server error.')
+  assert.match(explain({ code: 'NETWORK' }).message, /^The network connection/)
 })

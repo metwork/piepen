@@ -16,9 +16,9 @@ function isPrivateKey(key) {
 // Rejects what cannot be an access before anything is sent.
 function readAccess({ id, key }) {
   if (!isPrivateKey(key))
-    throw new RequestError('Diese Datei enthält keinen Schlüssel von Enable Banking.', 400)
+    throw new RequestError('This file does not contain a key from Enable Banking.', 400)
   if (typeof id !== 'string' || !applicationId.test(id))
-    throw new RequestError('Die Application ID ist nicht vollständig.', 400)
+    throw new RequestError('The Application ID is not complete.', 400)
   return { id, key }
 }
 
@@ -33,11 +33,11 @@ async function lookUp({ id, key }) {
     logError('Bank access check failed', e, 'warn')
     if ([400, 401, 403, 404, 422].includes(status))
       throw new RequestError(
-        'Enable Banking kennt diese Anwendung nicht. Prüfe, ob Schlüsseldatei und Application ID stimmen.',
+        'Enable Banking does not know this application. Check whether the key file and the Application ID are correct.',
         400,
       )
     throw new RequestError(
-      'Enable Banking antwortet im Moment nicht. Bitte später erneut versuchen.',
+      'Enable Banking is not responding at the moment. Please try again later.',
       502,
     )
   }

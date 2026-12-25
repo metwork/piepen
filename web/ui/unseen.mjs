@@ -1,9 +1,9 @@
 // Bookings that arrived since somebody last looked: a number on each account and on the tab of
 // the bookings, and a dot on each booking. The server keeps them, so all devices show the same.
 import { bookingKey } from '../../shared/engine.mjs'
+import { plural, t } from '../../shared/language.mjs'
 import { kindKey } from './account-order.mjs'
 import { esc } from './dom.mjs'
-import { plural } from './figures.mjs'
 import { account, app } from './state.mjs'
 import { api } from './sync.mjs'
 
@@ -82,9 +82,11 @@ export function newCounts() {
 }
 export function countCircle(key, counts) {
   const n = counts[key]
-  return n ? circle(key, plural(n, 'neue Buchung', 'neue Buchungen'), n > 99 ? '99+' : n) : ''
+  return n
+    ? circle(key, plural(n, '{n} new transaction', '{n} new transactions'), n > 99 ? '99+' : n)
+    : ''
 }
-export const newDot = (r) => (isNew(r) ? circle(bookingKey(r), 'Neue Buchung') : '')
+export const newDot = (r) => (isNew(r) ? circle(bookingKey(r), t('New transaction')) : '')
 export const withCircle = (symbol, mark) =>
   mark ? '<span class="marked">' + symbol + mark + '</span>' : symbol
 

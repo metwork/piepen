@@ -84,7 +84,7 @@ test('Base salary, persistent raise and explicit override', () => {
     )
   const c = contracts(s, today)[0]
   assert.equal(c.amount, 300000)
-  assert.match(recognitionReason(c), /wechselnden Beträgen/)
+  assert.match(recognitionReason(c), /changing amounts/)
   s.rows[2].amount = s.rows[3].amount = 370000
   assert.equal(contracts(s, today)[0].amount, 370000)
   s.plans[c.id] = { amount: 330000 }
@@ -172,7 +172,7 @@ test('Hosting history remains one two-month subscription after a bank switch, ne
   assert.equal(c.account, 'other')
   assert.equal(c.increase, 600)
   assert.equal(c.amount, -1200)
-  assert.match(c.recognition, /Konto gewechselt/)
+  assert.match(c.recognition, /Account changed/)
   assert.equal(available(s, today).free, -1200)
   assert.equal(available(s, today).fixed, 0)
   assert.equal(statementGroups(s, list, available(s, today).booked, [], [])[1].booked.length, 1)
@@ -358,7 +358,7 @@ test('Irregular equal charges are review-only until confirmed, with a reason', (
   s.rows = ['08-10', '10-22', '11-22'].map((d) => row('Club', -900, d))
   assert.equal(available(s, today).fixed, 0)
   const [p] = irregular(s, today, [])
-  assert.match(recognitionReason(p), /Bedarf/)
+  assert.match(recognitionReason(p), /when you need/)
   s.cycles[p.id] = p.interval
   assert.equal(available(s, today).fixed, 900)
   s.cycles[p.id] = 0
@@ -367,8 +367,8 @@ test('Irregular equal charges are review-only until confirmed, with a reason', (
 test('The reason names the evidence and a rejected track stays separate on backfill', () => {
   const s = appleState()
   const [a, b] = paymentContracts(s, today)
-  assert.match(recognitionReason(a), /^Regelmäßige Abstände und ähnliche Beträge/)
-  assert.match(recognitionReason({ ...b, rows: b.rows.slice(0, 2) }), /^Erst zwei Buchungen/)
+  assert.match(recognitionReason(a), /^Regular intervals and similar amounts/)
+  assert.match(recognitionReason({ ...b, rows: b.rows.slice(0, 2) }), /^Only two transactions/)
   s.cycles[a.id] = 0
   s.rows.push(row('PayPal Europe', -249, '08-21', 'Apple Services'))
   const loaded = prepare(JSON.parse(JSON.stringify(s)))
@@ -389,7 +389,7 @@ test('Known subscriptions keep their cadence through one gap without charging tw
     const [c] = list
     assert.equal(c.interval, 1)
     assert.equal(c.next, '2027-01-05')
-    assert.match(recognitionReason(c), /fehlt/)
+    assert.match(recognitionReason(c), /missing/)
     assert.equal(available(s, today).fixed, 0)
     assert.equal(available(s, '2027-01-01').fixed, 1560)
     assert.deepEqual(irregular(s, today, list), [])

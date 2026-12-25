@@ -5,6 +5,7 @@ import {
   trainingStats,
 } from '../../shared/classifier.mjs'
 import { categoryInfo, openAccounts, syncIntervals } from '../../shared/engine.mjs'
+import { language, languages, locale, plural, t } from '../../shared/language.mjs'
 import {
   $,
   backLink,
@@ -19,8 +20,8 @@ import {
   notice,
 } from './dom.mjs'
 import { clock } from './bank-status.mjs'
-import { plural } from './figures.mjs'
-import { setTheme } from './preferences.mjs'
+import { setTheme, useLanguage } from './preferences.mjs'
+import { render } from './render.mjs'
 import { actionLine, choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
 import { app, contractIdOf } from './state.mjs'
 import { appGuide, codeField, showLogin } from './sign-in.mjs'
@@ -33,16 +34,25 @@ export const openReviews = () =>
 // How far the learning has come. It runs on its own, at the latest once a day.
 function learningProgress() {
   const { ready, merchants } = app.data.mlStats || {}
-  if (ready) return factLine({ title: 'Gelernt von' }, answered(merchants + ' Händlern'))
+  if (ready)
+    return factLine({ title: t('Learned from') }, answered(t('{n} merchants', { n: merchants })))
   const examples = trainingStats(app.data)
   if (examples.merchants >= minMerchants && examples.categories >= minCategories)
-    return factLine({ title: 'Genug Beispiele', hint: 'Piepen lernt spätestens morgen daraus' })
+    return factLine({
+      title: t('Enough examples'),
+      hint: t('Piepen learns from them by tomorrow at the latest'),
+    })
   return factLine(
     {
-      title: 'Braucht noch Beispiele',
-      hint: 'Bestätige Buchungen von sechs Händlern aus zwei Kategorien',
+      title: t('Still needs examples'),
+      hint: t('Confirm transactions of six merchants from two categories'),
     },
-    answered(Math.min(examples.merchants, minMerchants) + ' von ' + minMerchants),
+    answered(
+      t('{amount} of {total}', {
+        amount: Math.min(examples.merchants, minMerchants),
+        total: minMerchants,
+      }),
+    ),
   )
 }
 const answered = (text) => '<b class="prefValue">' + text + '</b>'
@@ -53,17 +63,17 @@ export function modelSettings() {
     (r) => categoryInfo(r, app.data, contractIdOf(r)).model,
   ).length
   modal(
-    'Automatische Zuordnung',
+    t('Automatic categorization'),
     backToSettings() +
       '<div class="prefs">' +
       group(
-        'Kategorien lernen',
+        t('Learning categories'),
         switchLine(
           'enableModel',
           {
             symbol: 'spark',
-            title: 'Aus deinen Korrekturen lernen',
-            hint: 'Piepen ordnet dann auch neue Händler selbst ein',
+            title: t('Learn from your corrections'),
+            hint: t('Piepen will also categorize new merchants on its own'),
           },
           enabled,
         ),
@@ -72,8 +82,8 @@ export function modelSettings() {
               'reviewModel',
               {
                 symbol: 'check',
-                title: 'Kategorien prüfen',
-                hint: 'Jede Antwort hilft beim Lernen',
+                title: t('Review categories'),
+                hint: t('Every answer helps with learning'),
               },
               open,
               'prefBadge',
@@ -82,11 +92,11 @@ export function modelSettings() {
       ) +
       (enabled
         ? group(
-            'Stand',
+            t('Status'),
             learningProgress(),
             factLine(
-              { title: 'Selbst eingeordnet' },
-              answered(plural(classified, 'Buchung', 'Buchungen')),
+              { title: t('Categorized automatically') },
+              answered(plural(classified, '{n} transaction', '{n} transactions')),
             ),
           )
         : '') +
@@ -99,7 +109,7 @@ export function modelSettings() {
         delete app.data.mlStats
         for (const r of app.data.rows) delete r.ml
       }
-      return save(checked ? 'Lernen eingeschaltet' : 'Lernen ausgeschaltet', () => {
+      return save(checked ? t('Learning turned on') : t('Learning turned off'), () => {
         modelSettings()
         $('#enableModel').focus()
       })
@@ -125,105 +135,126 @@ async function showAnswer(name, ask, line = '[data-act=' + name + ']') {
 // again with what is really set.
 function choose({ id, value, checked }) {
   if (id === 'theme') return setTheme(value)
+  if (id === 'language') return inTurn(() => chooseLanguage(value))
   inTurn(() => {
     if (id === 'availableUntil') app.data.availableUntil = value
     else if (checked) app.data.showNotices = true
     else delete app.data.showNotices
-    const notices = checked ? 'Bankhinweise werden angezeigt' : 'Bankhinweise ausgeblendet'
+    const notices = checked ? t('Bank notices are shown') : t('Bank notices hidden')
     return save(
-      id === 'availableUntil' ? 'Zeitraum gespeichert' : notices,
+      id === 'availableUntil' ? t('Period saved') : notices,
       (failed) => failed && settings(),
     )
   })
+}
+
+// The page and this window are drawn again in the new language.
+async function chooseLanguage(id) {
+  let failure
+  try {
+    if (app.managed) await api('language', { language: id })
+    await useLanguage(id)
+  } catch (e) {
+    failure = e.message
+  }
+  render()
+  if (dialog.open) {
+    settings()
+    $('#language').focus()
+  }
+  if (failure) notice(failure)
 }
 
 export function settings() {
   const top = dialog.open ? left : 0
   const open = openReviews()
   modal(
-    'Einstellungen',
+    t('Settings'),
     '<div class="prefs">' +
       group(
-        'Anzeige',
+        t('Display'),
+        choiceLine('language', { symbol: 'globe', title: t('Language') }, languages, language),
         choiceLine(
           'theme',
-          { symbol: 'moon', title: 'Farbschema' },
-          { auto: 'Wie das Gerät', light: 'Hell', dark: 'Dunkel' },
+          { symbol: 'moon', title: t('Color scheme') },
+          { auto: t('Same as the device'), light: t('Light'), dark: t('Dark') },
           app.theme,
         ),
         choiceLine(
           'availableUntil',
-          { symbol: 'calendar', title: 'Verfügbar bis', hint: 'Für Übersicht & Analysen' },
-          { salary: 'zum Gehalt', month: 'Monatsende' },
+          { symbol: 'calendar', title: t('Available until'), hint: t('For overview & insights') },
+          { salary: t('payday'), month: t('end of the month') },
           app.data.availableUntil || 'salary',
         ),
       ) +
       group(
-        'Buchungen',
+        t('Transactions'),
         open
           ? pageLine(
               'reviewModel',
               {
                 symbol: 'check',
-                title: 'Noch zu prüfen',
-                hint: 'Buchungen ohne sichere Kategorie',
+                title: t('Still to review'),
+                hint: t('Transactions with an uncertain category'),
               },
               open,
               'prefBadge',
             )
           : '',
-        pageLine('prefCategories', { symbol: 'tag', title: 'Kategorien' }),
-        pageLine('manageShops', { symbol: 'shop', title: 'Händler' }),
+        pageLine('prefCategories', { symbol: 'tag', title: t('Categories') }),
+        pageLine('manageShops', { symbol: 'shop', title: t('Merchants') }),
         pageLine(
           'modelPrefs',
           {
             symbol: 'spark',
-            title: 'Automatische Zuordnung',
-            hint: 'Lernt aus deinen Korrekturen',
+            title: t('Automatic categorization'),
+            hint: t('Learns from your corrections'),
           },
-          app.data.mlEnabled === false ? 'Aus' : 'An',
+          app.data.mlEnabled === false ? t('Off') : t('On'),
         ),
         pageLine('ownerSettings', {
           symbol: 'person',
-          title: 'Kontoinhaber',
-          hint: 'So erkennt Piepen eigene Umbuchungen',
+          title: t('Account holders'),
+          hint: t('This is how Piepen recognizes your own transfers'),
         }),
         // Such as the notice that a new account statement is there.
         switchLine(
           'bankNotices',
-          { symbol: 'list', title: 'Bankhinweise zeigen', hint: 'Meldungen ohne Betrag' },
+          { symbol: 'list', title: t('Show bank notices'), hint: t('Messages without an amount') },
           app.data.showNotices,
         ),
       ) +
       group(
-        'Konten & Bank',
+        t('Accounts & bank'),
         pageLine(
           'goto-accounts',
-          { symbol: 'accounts', title: 'Konten' },
+          { symbol: 'accounts', title: t('Accounts') },
           openAccounts(app.data).length,
         ),
         pageLine(
           'bankSettings',
-          { symbol: 'sync', title: 'Bankabruf' },
-          app.bankReady ? syncIntervals[app.syncInterval] : '',
+          { symbol: 'sync', title: t('Bank sync') },
+          app.bankReady ? syncIntervals()[app.syncInterval] : '',
         ),
       ) +
       group(
-        'Sicherheit & Daten',
+        t('Security & data'),
         app.managed
-          ? pageLine('access', { symbol: 'key', title: 'Anmeldung & Geräte' }, answers.access) +
+          ? pageLine('access', { symbol: 'key', title: t('Sign-in & devices') }, answers.access) +
               pageLine(
                 'notifications',
-                { symbol: 'bell', title: 'Benachrichtigungen' },
+                { symbol: 'bell', title: t('Notifications') },
                 answers.notifications,
               )
           : '',
-        pageLine('dataPrefs', { symbol: 'download', title: 'Daten & Backup' }),
+        pageLine('dataPrefs', { symbol: 'download', title: t('Data & backup') }),
       ) +
       (app.managed
-        ? btn('lock', icon('logout') + 'Auf diesem Gerät abmelden', 'sessionAction')
+        ? btn('lock', icon('logout') + t('Sign out on this device'), 'sessionAction')
         : '') +
-      '<p class="appVersion">Version ' +
+      '<p class="appVersion">' +
+      t('Version') +
+      ' ' +
       version +
       '</p></div>',
   )
@@ -239,19 +270,23 @@ export function settings() {
     choose(target)
   }
   if (!app.managed) return
-  showAnswer('access', async () => (await api('devices')).devices.length + ' angemeldet')
+  showAnswer('access', async () => t('{n} signed in', { n: (await api('devices')).devices.length }))
   showAnswer('notifications', async () =>
-    pushSupported() && (await pushSubscription()) ? 'An' : 'Aus',
+    pushSupported() && (await pushSubscription()) ? t('On') : t('Off'),
   )
 }
 
 export function ownerSettings() {
   modal(
-    'Kontoinhaber',
+    t('Account holders'),
     backToSettings() +
-      '<p>Daran erkennt Piepen Umbuchungen zwischen deinen Konten. Trenne mehrere Namen mit Komma.</p>' +
+      '<p>' +
+      t(
+        'This is how Piepen recognizes transfers between your accounts. Separate several names with commas.',
+      ) +
+      '</p>' +
       field(
-        'Namen der Kontoinhaber',
+        t('Names of the account holders'),
         'names',
         (app.data.ownerNames || []).join(', '),
         'maxlength="500"',
@@ -265,69 +300,73 @@ export function ownerSettings() {
             .filter(Boolean),
         ),
       ]
-      return save('Kontoinhaber gespeichert', settings)
+      return save(t('Account holders saved'), settings)
     },
   )
 }
 
 export function dataSettings() {
   modal(
-    'Daten & Backup',
+    t('Data & backup'),
     backToSettings() +
       (app.managed
         ? ''
         : '<p>' +
-          (app.demo ? 'Du siehst Demodaten.' : 'Nur in diesem Browser gespeichert.') +
+          (app.demo ? t('This is demo data.') : t('Only saved in this browser.')) +
           '</p>') +
       '<div class="prefs">' +
       (app.managed
         ? group(
-            'Backup',
-            factLine({ symbol: 'calendar', title: 'Tägliches Backup' }, answered(answers.backup)),
+            t('Backup'),
+            factLine({ symbol: 'calendar', title: t('Daily backup') }, answered(answers.backup)),
             actionLine('backup', {
               symbol: 'download',
-              title: 'Backup herunterladen',
-              hint: 'benötigt zum Entschlüsseln den FM_KEY',
+              title: t('Download backup'),
+              hint: t('needs the FM_KEY to be decrypted'),
             }),
           )
         : '') +
       (app.demo
         ? ''
         : group(
-            'Buchungen',
+            t('Transactions'),
             pageLine('importPage', {
               symbol: 'upload',
-              title: 'Buchungen importieren',
-              hint: 'z. B. aus Finanzguru',
+              title: t('Import transactions'),
+              hint: t('e.g. from Finanzguru'),
             }),
             actionLine('export', {
               symbol: 'list',
-              title: 'Buchungen exportieren',
-              hint: 'als CSV-Datei',
+              title: t('Export transactions'),
+              hint: t('as a CSV file'),
             }),
           )) +
       (app.managed && app.saved && app.version === 0
         ? group(
-            'Ältere lokale Daten',
+            t('Older local data'),
             pageLine('migrate', {
-              title: 'Lokale Daten übernehmen',
-              hint: 'In diesem Browser liegen noch Daten aus dem lokalen Betrieb',
+              title: t('Copy local data'),
+              hint: t('This browser still holds data from the local mode'),
             }),
           )
         : '') +
       (app.managed
         ? ''
         : group(
-            'Mehrere Geräte',
-            '<p>Anmeldung, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.</p>',
+            t('Several devices'),
+            '<p>' +
+              t(
+                'Sign-in, synchronization and notifications come with the server mode. Set it up with node scripts/init.mjs.',
+              ) +
+              '</p>',
           )) +
-      (app.managed || app.demo ? '' : btn('reset', 'Lokale Daten löschen', 'sessionAction')) +
+      (app.managed || app.demo ? '' : btn('reset', t('Delete local data'), 'sessionAction')) +
       '</div>',
   )
   if (!app.managed) return
   const daily = async () => {
     const { at } = await api('last-backup')
-    return at ? clock(at) : 'noch keins'
+    return at ? clock(at) : t('none yet')
   }
   showAnswer('backup', daily, 'div.prefRow')
 }
@@ -344,102 +383,141 @@ export async function notificationSettings() {
   const supported = pushSupported()
   const active = supported && !!(await pushSubscription())
   modal(
-    'Benachrichtigungen',
+    t('Notifications'),
     backToSettings() +
-      '<p>Piepen meldet sich bei höheren Vertragsabbuchungen, ungewöhnlichen Ausgaben und Bankfreigaben, die in den nächsten zwei Wochen enden.</p>' +
+      '<p>' +
+      t(
+        'Piepen lets you know about higher contract payments, unusual expenses and bank consents that end within the next two weeks.',
+      ) +
+      '</p>' +
       (supported
-        ? '<p>Auf diesem Gerät: <b>' +
-          (active ? 'Eingeschaltet' : 'Ausgeschaltet') +
+        ? '<p>' +
+          t('On this device:') +
+          ' <b>' +
+          (active ? t('Turned on') : t('Turned off')) +
           '</b></p>' +
           (active
-            ? btn('testpush', 'Test senden') + btn('unpush', 'Ausschalten', 'danger')
-            : btn('push', icon('bell') + 'Einschalten', 'primary'))
-        : '<p>Dieser Browser unterstützt keine Benachrichtigungen. Auf dem iPhone füge die App zuerst über Safari zum Home-Bildschirm hinzu und öffne sie dort.</p>'),
+            ? btn('testpush', t('Send a test')) + btn('unpush', t('Turn off'), 'danger')
+            : btn('push', icon('bell') + t('Turn on'), 'primary'))
+        : '<p>' +
+          t(
+            'This browser does not support notifications. On an iPhone, first add the app to the Home Screen in Safari and open it there.',
+          ) +
+          '</p>'),
   )
 }
 
+const deviceName = ({ device }) => esc(device || t('Unknown device'))
 export async function manageAccess() {
   const { devices } = await api('devices')
-  const when = (d) => (d ? date(d, { dateStyle: 'medium' }) : 'unbekannt')
+  const when = (d) => (d ? date(d, { dateStyle: 'medium' }) : t('unknown'))
   const seen = (d) =>
     d
-      ? new Date(d).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
-      : 'unbekannt'
+      ? new Date(d).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
+      : t('unknown')
   modal(
-    'Anmeldung & Geräte',
+    t('Sign-in & devices'),
     backToSettings() +
-      '<div class="prefPart"><h3>Passwort</h3><p>Beim Ändern werden alle anderen Geräte abgemeldet.</p>' +
-      btn('setPassword', 'Passwort ändern') +
+      '<div class="prefPart"><h3>' +
+      t('Password') +
+      '</h3><p>' +
+      t('Changing it signs out all other devices.') +
+      '</p>' +
+      btn('setPassword', t('Change password')) +
       '</div>' +
-      '<div class="prefPart"><h3>Zwei-Faktor-App</h3><p>Aktiv. Neues Handy oder andere App? Richte sie hier neu ein; der bisherige Code gilt danach nicht mehr.</p>' +
-      btn('totpSetup', 'Andere App einrichten') +
+      '<div class="prefPart"><h3>' +
+      t('Two-factor app') +
+      '</h3><p>' +
+      t(
+        'Active. New phone or another app? Set it up again here; the previous code is no longer valid after that.',
+      ) +
+      '</p>' +
+      btn('totpSetup', t('Set up another app')) +
       '</div>' +
-      '<div class="prefPart"><h3>Angemeldete Geräte</h3>' +
+      '<div class="prefPart"><h3>' +
+      t('Signed-in devices') +
+      '</h3>' +
       devices
         .map((d, i) =>
           btn(
             'device-' + i,
             '<span>' +
-              esc(d.device) +
-              (d.current ? ' · dieses Gerät' : '') +
-              '<small>Zuletzt aktiv: ' +
-              seen(d.seen) +
+              deviceName(d) +
+              (d.current ? ' · ' + t('this device') : '') +
+              '<small>' +
+              t('Last active: {time}', { time: seen(d.seen) }) +
               ' · ' +
-              (d.remember ? 'Angemeldet bis ' + when(d.until) : 'Abmeldung um ' + seen(d.until)) +
-              '</small></span><b>Abmelden</b>',
+              (d.remember
+                ? t('Signed in until {day}', { day: when(d.until) })
+                : t('Signs out on {time}', { time: seen(d.until) })) +
+              '</small></span><b>' +
+              t('Sign out') +
+              '</b>',
             'row acct',
           ),
         )
         .join('') +
       '</div>' +
-      '<div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein.</p>' +
-      btn('lockAll', 'Überall abmelden', 'danger') +
+      '<div class="prefPart"><h3>' +
+      t('Lost a device?') +
+      '</h3><p>' +
+      t(
+        'Sign it out above or end all sign-ins, including this one. If the two-factor app was only on that device, set up another one here.',
+      ) +
+      '</p>' +
+      btn('lockAll', t('Sign out everywhere'), 'danger') +
       '</div>',
   )
-  const back = backLink('access', 'Anmeldung & Geräte')
+  const back = backLink('access', t('Sign-in & devices'))
   $('[data-act=setPassword]').onclick = () =>
     modal(
-      'Passwort ändern',
+      t('Change password'),
       back +
         field(
-          'Bisheriges Passwort',
+          t('Current password'),
           'current',
           '',
           'type="password" required autocomplete="current-password"',
         ) +
         field(
-          'Neues Passwort',
+          t('New password'),
           'password',
           '',
           'type="password" required minlength="16" maxlength="400" autocomplete="new-password"',
         ) +
         field(
-          'Neues Passwort wiederholen',
+          t('Repeat new password'),
           'repeat',
           '',
           'type="password" required autocomplete="new-password"',
         ) +
         '<p>' +
-        passwordHint +
-        ' Ein Satz aus mehreren Wörtern mit einer Zahl und einem Satzzeichen ist leicht zu merken und schwer zu erraten.</p>',
+        passwordHint() +
+        ' ' +
+        t(
+          'A sentence of several words with a number and a punctuation mark is easy to remember and hard to guess.',
+        ) +
+        '</p>',
       async (f) => {
         const problem = passwordProblem(f.password)
         if (problem) throw Error(problem)
-        if (f.password !== f.repeat) throw Error('Die beiden Passwörter sind verschieden.')
+        if (f.password !== f.repeat) throw Error(t('The two passwords are different.'))
         await api('set-password', { current: f.current, password: f.password })
         await manageAccess()
-        notice('Passwort geändert · andere Geräte abgemeldet')
+        notice(t('Password changed · other devices signed out'))
       },
-      'Speichern',
+      t('Save'),
     )
   // A new app needs the password, so an unlocked device alone cannot take over the second factor.
   $('[data-act=totpSetup]').onclick = () =>
     modal(
-      'Andere App einrichten',
+      t('Set up another app'),
       back +
-        '<p>Bestätige mit deinem Passwort.</p>' +
+        '<p>' +
+        t('Confirm with your password.') +
+        '</p>' +
         field(
-          'Passwort',
+          t('Password'),
           'password',
           '',
           'type="password" required autocomplete="current-password"',
@@ -447,38 +525,38 @@ export async function manageAccess() {
       async (f) => {
         const setup = await api('totp-setup', { password: f.password })
         modal(
-          'Andere App einrichten',
-          back + appGuide(setup) + codeField('Code aus der App'),
+          t('Set up another app'),
+          back + appGuide(setup) + codeField(t('Code from the app')),
           async (g) => {
             await api('totp-enable', { code: g.code })
             await manageAccess()
-            notice('Neue Zwei-Faktor-App aktiv')
+            notice(t('New two-factor app active'))
           },
-          'Bestätigen',
+          t('Confirm'),
         )
       },
-      'Weiter',
+      t('Next'),
     )
   devices.forEach(
     (d, i) =>
       ($('[data-act=device-' + i + ']').onclick = () =>
         modal(
-          'Gerät abmelden?',
+          t('Sign out this device?'),
           back +
-            '<p>„' +
-            esc(d.device) +
-            '“' +
+            '<p>' +
             (d.current
-              ? ' ist dieses Gerät. Du wirst sofort abgemeldet.'
-              : ' muss sich danach neu anmelden.') +
+              ? t('“{device}” is this device. You will be signed out at once.', {
+                  device: deviceName(d),
+                })
+              : t('“{device}” will have to sign in again.', { device: deviceName(d) })) +
             '</p>',
           async () => {
             await api('remove-device', { id: d.id })
             if (d.current) return showLogin()
             await manageAccess()
-            notice('Gerät abgemeldet')
+            notice(t('Device signed out'))
           },
-          'Abmelden',
+          t('Sign out'),
         )),
   )
 }
@@ -491,9 +569,11 @@ export async function changePush(action) {
 
 async function pushAction(action) {
   if (!pushSupported())
-    throw Error('Web Push nicht verfügbar. Auf dem iPhone bitte über den Home-Bildschirm starten.')
+    throw Error(
+      t('Web push is not available. On an iPhone, please open the app from the Home Screen.'),
+    )
   if (action === 'push' && (await Notification.requestPermission()) !== 'granted')
-    throw Error('Benachrichtigungen wurden nicht erlaubt.')
+    throw Error(t('Notifications were not allowed.'))
   const reg = await navigator.serviceWorker.ready
   let sub = await reg.pushManager.getSubscription()
   if (action === 'push') {
@@ -502,16 +582,16 @@ async function pushAction(action) {
     )
     sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
     await api('subscribe', sub.toJSON())
-    return 'Benachrichtigungen eingeschaltet'
+    return t('Notifications turned on')
   }
-  if (!sub) throw Error('Bitte zuerst einschalten.')
+  if (!sub) throw Error(t('Please turn them on first.'))
   if (action === 'unpush') {
     await api('unsubscribe', { endpoint: sub.endpoint })
     await sub.unsubscribe()
-    return 'Benachrichtigungen ausgeschaltet'
+    return t('Notifications turned off')
   }
   await api('test-push', { endpoint: sub.endpoint })
-  return 'Test gesendet'
+  return t('Test sent')
 }
 
 export async function backup() {
@@ -523,5 +603,5 @@ export async function backup() {
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-  notice('Backup heruntergeladen · FM_KEY separat aufbewahren')
+  notice(t('Backup downloaded · Keep the FM_KEY in a separate place'))
 }

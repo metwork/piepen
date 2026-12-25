@@ -1,6 +1,18 @@
-import { app } from './state.mjs'
+import { language, setLanguage } from '../../shared/language.mjs'
+import { app, example } from './state.mjs'
 
-// Display preferences belong to this device and are never synchronized.
+// The language applies to all devices. Each one remembers it for the screens before the sign-in,
+// and without a server it is kept nowhere else.
+export const rememberedLanguage = () => localStorage.getItem('piepen-language')
+export async function useLanguage(id) {
+  await setLanguage(id)
+  localStorage.setItem('piepen-language', language)
+  document.documentElement.lang = language
+  // The accounts of the example have translated names.
+  if (app.demo) app.data = example()
+}
+
+// The other display preferences belong to this device and are never synchronized.
 const systemDark = matchMedia('(prefers-color-scheme: dark)')
 
 function applyTheme() {

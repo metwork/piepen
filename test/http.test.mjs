@@ -185,7 +185,7 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
   assert.match(setup.qr, /^<svg /)
   const next = codes(setup.secret)
   const weak = await post('setup-finish', { token, password: 'kurz', totp: '000000' })
-  assert.match((await weak.json()).error, /mindestens 16/)
+  assert.match((await weak.json()).error, /at least 16/)
   const finished = await post('setup-finish', { token, password, totp: next() })
   assert.equal(finished.status, 200)
   const one = finished.headers.get('set-cookie').split(';')[0]
@@ -228,6 +228,18 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     // Without bank access there is nothing to fetch or renew.
     for (const action of ['opened', 'status', 'renew', 'describeAccount'])
       assert.equal((await post(action, {}, one)).status, 503, action)
+  })
+  await t.test('The language is a setting for all devices', async () => {
+    const setting = async () => (await (await post('state', {}, two)).json()).language
+    assert.equal(await setting(), 'en')
+    assert.equal((await post('language', { language: 'de' })).status, 401)
+    for (const language of ['fr', null, ['de'], 'constructor'])
+      assert.equal((await post('language', { language }, one)).status, 400)
+    assert.equal(await setting(), 'en')
+    assert.equal((await post('language', { language: 'de' }, one)).status, 200)
+    assert.equal(await setting(), 'de')
+    // The sign-in page of another device is in this language as well.
+    assert.equal((await (await post('session')).json()).language, 'de')
   })
   await t.test('New bookings are seen for all devices at once', async () => {
     const unseen = async () => (await (await post('state', {}, two)).json()).unseen
@@ -301,6 +313,7 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
   reset.stdout.on('data', (part) => (printed += part))
   const [exit] = await once(reset, 'exit')
   assert.equal(exit, 0)
+  assert.match(printed, /^Anmeldung zurückgesetzt\./, 'in the language of the installation')
   const again = /#setup=(\S+)/.exec(printed)[1]
   assert.equal((await post('state', {}, two)).status, 401)
   assert.equal((await (await post('session')).json()).setup, true)
@@ -322,7 +335,11 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
     assert.equal((await post('login', { password: 'wrong', totp: fresh() })).status, 403)
   const blocked = await post('login', { password, totp: fresh() })
   assert.equal(blocked.status, 429)
-  assert.match((await blocked.json()).error, /Zu viele Fehlversuche/)
+  // The browser translates the message and puts in the values.
+  assert.deepEqual(await blocked.json(), {
+    error: 'Too many failed attempts. Please try again in one minute.',
+    values: { n: 1 },
+  })
 })
 
 test('An excluded account tells what it is and keeps its name', { timeout: 15000 }, async (t) => {
@@ -375,9 +392,9 @@ test('An excluded account tells what it is and keeps its name', { timeout: 15000
   }
   assert.deepEqual(await ask('card'), [200, { about, iban: '' }])
   assert.deepEqual(await ask('card'), [200, { about, iban: '' }], 'the bank is asked once')
-  const refused = { error: 'Die Bank liefert im Moment keine weiteren Angaben.' }
+  const refused = { error: 'The bank provides no further details at the moment.' }
   assert.deepEqual(await ask('gone'), [502, refused])
-  const unknown = { error: 'Dieses Konto ist nicht mehr verbunden.' }
+  const unknown = { error: 'This account is no longer connected.' }
   assert.deepEqual(await ask('other'), [502, unknown])
 
   const before = await state()
@@ -472,19 +489,19 @@ test('The access to Enable Banking is set up in the app', { timeout: 30000 }, as
   assert.equal((await ask('banks', { country: 'DE' }))[0], 503)
   assert.deepEqual(await ask('check-bank-access'), [200, { ready: false }], 'nothing is stored')
 
-  const noKey = [400, { error: 'Diese Datei enthält keinen Schlüssel von Enable Banking.' }]
+  const noKey = [400, { error: 'This file does not contain a key from Enable Banking.' }]
   const id = applicationId(6)
   for (const wrong of ['', 'Text', 7, null, newKey('ec', { namedCurve: 'P-256' })])
     assert.deepEqual(await ask('check-bank-access', { id, key: wrong }), noKey)
-  const noId = [400, { error: 'Die Application ID ist nicht vollständig.' }]
+  const noId = [400, { error: 'The Application ID is not complete.' }]
   for (const wrong of [undefined, '', 6, id + '0', '../' + id])
     assert.deepEqual(await ask('check-bank-access', { id: wrong, key }), noId)
   const [unknown, refusal] = await check(0)
   assert.equal(unknown, 400)
-  assert.match(refusal.error, /^Enable Banking kennt diese Anwendung nicht\./)
+  assert.match(refusal.error, /^Enable Banking does not know this application\./)
   const [unreachable, failure] = await check(1)
   assert.equal(unreachable, 502)
-  assert.match(failure.error, /^Enable Banking antwortet im Moment nicht\./)
+  assert.match(failure.error, /^Enable Banking is not responding at the moment\./)
   assert.deepEqual(await ask('check-bank-access'), [200, { ready: false }], 'nothing was stored')
 
   // An application that is not complete yet is stored, so the check goes on without the file.

@@ -1,11 +1,13 @@
+import { categoryName } from '../../shared/category-names.mjs'
 import { special } from '../../shared/engine.mjs'
 import { labelNames, parentOf } from '../../shared/engine.mjs'
+import { byName, t } from '../../shared/language.mjs'
 import { labelText, paint } from './categories.mjs'
 import { closeOnBackdrop, esc, icon } from './dom.mjs'
 import { app } from './state.mjs'
 
 const dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>'
-const byName = (a, b) => a.localeCompare(b, 'de')
+const byShownName = (a, b) => byName(categoryName(a), categoryName(b))
 
 // A plain field only names the category in effect, also the automatic one.
 function fieldContent(value, { empty, auto, plain }) {
@@ -58,7 +60,8 @@ function drawField(input) {
   const button = input.nextElementSibling
   button.innerHTML = fieldContent(input.value, button.dataset)
 }
-export const automaticText = (auto) => (auto ? labelText(auto) + ' (automatisch)' : 'Automatisch')
+export const automaticText = (auto) =>
+  auto ? t('{category} (automatic)', { category: labelText(auto) }) : t('Automatic')
 // Names the category that applies without a choice, in the field and in its picker.
 export function setAutomatic(id, auto) {
   const input = document.getElementById(id)
@@ -70,7 +73,6 @@ let picker
 function createPicker() {
   picker = document.createElement('dialog')
   picker.className = 'catPicker'
-  picker.setAttribute('aria-label', 'Kategorie auswählen')
   document.body.append(picker)
   closeOnBackdrop(picker)
 }
@@ -96,18 +98,18 @@ export function pickCategory(button) {
     esc(text) +
     (extra ? '<small>' + esc(extra) + '</small>' : '') +
     '</span>' +
-    (name && name === auto && !current ? '<em>automatisch</em>' : '') +
+    (name && name === auto && !current ? '<em>' + t('automatic') + '</em>' : '') +
     '</button>'
 
   function grouped() {
-    const mains = names.filter((n) => !parentOf(app.data, n)).sort(byName)
+    const mains = names.filter((n) => !parentOf(app.data, n)).sort(byShownName)
     // With an automatic category in effect, the list shows it. The choice to return to it
     // only appears after a manual choice.
     return (
       (auto && !current ? '' : choice('', empty)) +
       mains
         .map((main) => {
-          const children = names.filter((n) => parentOf(app.data, n) === main).sort(byName)
+          const children = names.filter((n) => parentOf(app.data, n) === main).sort(byShownName)
           if (!children.length) return choice(main, labelText(main))
           const open = main === chosen || children.includes(chosen)
           return (
@@ -120,7 +122,12 @@ export function pickCategory(button) {
             '</span>' +
             icon('down') +
             '</summary>' +
-            choice(main, isFilter ? 'Alle in ' + main : main + ' allgemein') +
+            choice(
+              main,
+              isFilter
+                ? t('All in {category}', { category: categoryName(main) })
+                : t('{category} (general)', { category: categoryName(main) }),
+            ) +
             children.map((n) => choice(n, labelText(n))).join('') +
             '</details>'
           )
@@ -129,21 +136,29 @@ export function pickCategory(button) {
     )
   }
   function matching(term) {
-    const path = (n) => [parentOf(app.data, n), n].join(' ').toLowerCase()
-    const starts = (n) => Number(n.toLowerCase().startsWith(term))
+    const parent = (n) => categoryName(parentOf(app.data, n))
+    const path = (n) => (parent(n) + ' ' + categoryName(n)).toLowerCase()
+    const starts = (n) => Number(categoryName(n).toLowerCase().startsWith(term))
     return (
       names
         .filter((n) => path(n).includes(term))
-        .sort((a, b) => starts(b) - starts(a) || byName(a, b))
-        .map((n) => choice(n, labelText(n), parentOf(app.data, n)))
-        .join('') || '<p>Keine passende Kategorie.</p>'
+        .sort((a, b) => starts(b) - starts(a) || byShownName(a, b))
+        .map((n) => choice(n, labelText(n), parent(n)))
+        .join('') || '<p>' + t('No matching category.') + '</p>'
     )
   }
 
   if (!picker) createPicker()
+  picker.ariaLabel = t('Choose a category')
   picker.innerHTML =
-    '<div class="catSearch"><input type="search" placeholder="Kategorie suchen …" aria-label="Kategorie suchen">' +
-    '<button type="button" class="link" data-close autofocus>Abbrechen</button></div><div class="catList"></div>'
+    '<div class="catSearch"><input type="search" placeholder="' +
+    t('Search category…') +
+    '" aria-label="' +
+    t('Search category') +
+    '">' +
+    '<button type="button" class="link" data-close autofocus>' +
+    t('Cancel') +
+    '</button></div><div class="catList"></div>'
   const search = picker.querySelector('input')
   const list = picker.querySelector('.catList')
   const show = () => {

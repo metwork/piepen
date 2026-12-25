@@ -1,9 +1,10 @@
 // The bookings of a contract inside its window: which ones belong to it, which are left out and which
 // could join.
 import { cycleKey, partnerKey, rowKey } from '../../shared/engine.mjs'
+import { t } from '../../shared/language.mjs'
 import { serviceOf } from '../../shared/payment-services.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
-import { shopTitle } from './categories.mjs'
+import { bookedName, shopTitle } from './categories.mjs'
 import { btn, date, esc, fmt, icon, nearDate } from './dom.mjs'
 import { account, app } from './state.mjs'
 import { longDate } from './transactions.mjs'
@@ -21,18 +22,24 @@ function belongs(r, c) {
 const partnerRow = (c) => c.rows.find((r) => belongs(r, c)) || planOf(c).source || c.rows[0]
 export const partnerOf = (c) => partnerRow(c).name
 // The partner as the bank calls them. Behind a payment service that is the shop.
-const nameOf = (r) => (serviceOf(r.name) ? shopTitle(r) : r.name)
+const nameOf = (r) => (serviceOf(r.name) ? shopTitle(r) : bookedName(r))
 
 export const bookingBox = (open) =>
   '<details class="contractBookings"' +
   (open ? ' open' : '') +
-  '><summary class="txRow"><span>Buchungen</span><span class="contractCount"></span>' +
+  '><summary class="txRow"><span>' +
+  t('Transactions') +
+  '</span><span class="contractCount"></span>' +
   icon('down') +
   '</summary><div class="contractList"></div><div class="contractLinks">' +
-  btn('addBooking', icon('plus') + 'Buchung hinzufügen', 'link') +
+  btn('addBooking', icon('plus') + t('Add transaction'), 'link') +
   btn('olderBookings', '', 'link') +
   '</div><div class="contractAdd" hidden>' +
-  '<input id="contractSearch" type="search" autocomplete="off" placeholder="Name, Betrag, Datum …" aria-label="Buchungen zum Hinzufügen suchen">' +
+  '<input id="contractSearch" type="search" autocomplete="off" placeholder="' +
+  t('Name, amount, date…') +
+  '" aria-label="' +
+  t('Search for transactions to add') +
+  '">' +
   '<div class="contractList"></div></div></details>'
 
 const newestFirst = (a, b) => b.date.localeCompare(a.date)
@@ -40,10 +47,10 @@ const newestFirst = (a, b) => b.date.localeCompare(a.date)
 function bookingLine(r, state, details) {
   const i = app.data.rows.indexOf(r)
   const [act, label, symbol, note] = {
-    kept: ['drop', 'Aus dem Vertrag entfernen', 'close'],
-    added: ['drop', 'Doch nicht hinzufügen', 'close', 'Wird hinzugefügt'],
-    removed: ['restore', 'Doch behalten', 'plus', 'Wird entfernt'],
-    candidate: ['take', 'Zum Vertrag hinzufügen', 'plus'],
+    kept: ['drop', t('Remove from contract'), 'close'],
+    added: ['drop', t('Don’t add after all'), 'close', t('Will be added')],
+    removed: ['restore', t('Keep after all'), 'plus', t('Will be removed')],
+    candidate: ['take', t('Add to contract'), 'plus'],
   }[state]
   const text = details.filter(Boolean).join(' · ')
   return (
@@ -96,16 +103,27 @@ function bookingCandidates(c, income, taken, query) {
   return list.slice(0, query ? 20 : 6).map((r) => {
     const owner = owners.get(r)
     const name = nameOf(r)
-    const details = [owner !== name && name, account(r.account).name, owner && 'Vertrag ' + owner]
+    const details = [
+      owner !== name && name,
+      account(r.account).name,
+      owner && t('Contract {name}', { name: owner }),
+    ]
     return bookingLine(r, 'candidate', details)
   })
 }
 function bookingSummary(rows) {
-  if (!rows.length) return '<i>Keine</i>'
+  if (!rows.length) return '<i>' + t('None') + '</i>'
   const last = nearDate(rows[0].date)
-  if (rows.length === 1) return '<b>Eine</b><small>Am ' + last + '</small>'
-  const first = date(rows.at(-1).date, { month: 'short', year: 'numeric' })
-  return '<b>' + rows.length + ' seit ' + first + '</b><small>Zuletzt ' + last + '</small>'
+  if (rows.length === 1)
+    return '<b>' + t('One') + '</b><small>' + t('On {day}', { day: last }) + '</small>'
+  const month = date(rows.at(-1).date, { month: 'short', year: 'numeric' })
+  return (
+    '<b>' +
+    t('{n} since {month}', { n: rows.length, month }) +
+    '</b><small>' +
+    t('Latest on {day}', { day: last }) +
+    '</small>'
+  )
 }
 
 // Saving a booking replaces its row, so the ones chosen before are looked up again.
@@ -160,11 +178,11 @@ export function bookingEditor(box, c, draft, { income, changed, open, current = 
       list.filter((r) => rows.includes(r)),
     )
     older.hidden = shown.length === list.length
-    older.textContent = list.length - shown.length + ' ältere'
+    older.textContent = t('{n} older', { n: list.length - shown.length })
     if (search.parentElement.hidden) return
     candidates.innerHTML =
       bookingCandidates(now, income(), new Set(list), search.value.trim()).join('') ||
-      '<p>Keine passende Buchung gefunden.</p>'
+      '<p>' + t('No matching transaction found.') + '</p>'
   }
   box.onclick = (e) => {
     const target = e.target.closest('[data-pay]')

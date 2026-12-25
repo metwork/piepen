@@ -1,7 +1,8 @@
 import { createTrainer } from './server/training.mjs'
 import { historyRanges, syncIntervals } from './shared/engine.mjs'
+import { languages } from './shared/language.mjs'
 import { openStore } from './server/store.mjs'
-import { access, ensureSetup, pushService } from './server/access.mjs'
+import { access, ensureSetup, languageOf, pushService } from './server/access.mjs'
 import { RequestError } from './server/errors.mjs'
 import { banking, client, validBackfill, vault } from './server/bank.mjs'
 import { checkAccess } from './server/bank-access.mjs'
@@ -23,6 +24,7 @@ for (const [prefix, folder] of [
   ['/banks/', 'web/banks/'],
   ['/shops/', 'web/shops/'],
   ['/shared/', 'shared/'],
+  ['/shared/languages/', 'shared/languages/'],
 ])
   for (const entry of readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }))
     if (entry.isFile())
@@ -45,7 +47,7 @@ if (
   base.origin !== origin ||
   (!['127.0.0.1', 'localhost'].includes(base.hostname) && base.protocol !== 'https:')
 )
-  throw Error('Ungültiger FM_ORIGIN')
+  throw Error('Invalid FM_ORIGIN')
 let bank, db, auth, push, trainer
 let delivery // The latest push delivery
 const send = (alerts) => {
@@ -71,6 +73,7 @@ function openBank({ id, key }, store) {
     callback,
     historyRange,
     syncInterval,
+    () => languageOf(db),
   )
   const tick = () => inBackground(bank.sync(), 'Bank sync incomplete')
   tick()
@@ -80,7 +83,7 @@ function openBank({ id, key }, store) {
 const accessInEnv = !!(EB_APP_ID && EB_KEY_FILE)
 let setupLink = null
 if (FM_KEY || EB_APP_ID || EB_KEY_FILE) {
-  if (!FM_KEY || FM_KEY.length < 32) throw Error('Bitte FM_KEY konfigurieren.')
+  if (!FM_KEY || FM_KEY.length < 32) throw Error('FM_KEY is missing')
   db = openStore(process.env.FM_DATA || 'data', FM_KEY, send, () => trainer.queue())
   trainer = createTrainer(db)
   auth = access(db, origin)
@@ -143,11 +146,11 @@ const bankActions = new Set([
 ])
 const isOffered = (choices, value) => typeof value === 'string' && Object.hasOwn(choices, value)
 const bankErrors = {
-  busy: 'Ein Bankabruf läuft bereits. Bitte später erneut versuchen.',
-  'not connected': 'Dieses Konto ist nicht mehr verbunden.',
-  'consent expired': 'Die Freigabe ist abgelaufen. Erneuere sie unter „Konten“.',
-  'Enable Banking HTTP 503': 'Der Bankdienst ist vorübergehend nicht verfügbar.',
-  'Enable Banking HTTP 429': 'Das Abruflimit ist erreicht. Bitte später erneut versuchen.',
+  busy: 'A bank sync is already running. Please try again later.',
+  'not connected': 'This account is no longer connected.',
+  'consent expired': 'The consent has expired. Renew it under “Accounts”.',
+  'Enable Banking HTTP 503': 'The bank service is temporarily unavailable.',
+  'Enable Banking HTTP 429': 'The limit for syncs has been reached. Please try again later.',
 }
 // Tells known reasons. The log only gets those and the status of an answer, never other text.
 function bankFailure(e, title, other) {
@@ -172,7 +175,7 @@ const handlers = {
   save(args) {
     if (!db.commit(args.state, args.version))
       return failure(
-        'Die Daten wurden inzwischen aktualisiert. Bitte Änderung erneut eingeben.',
+        'The data has been updated in the meantime. Please enter your change again.',
         409,
       )
     return {
@@ -203,6 +206,7 @@ const handlers = {
     const version = db.version()
     return {
       version,
+      language: languageOf(db),
       historyRange: historyRange(),
       syncInterval: syncInterval(),
       openingRefresh: db.read('openingRefresh', true),
@@ -219,29 +223,34 @@ const handlers = {
   // New bookings stay marked on all devices until one of them has listed them.
   seen({ bookings }) {
     if (!Array.isArray(bookings) || bookings.some((key) => typeof key !== 'string'))
-      return failure('Ungültige Buchungen.', 400)
+      return failure('Invalid transactions.', 400)
     db.markSeen(bookings)
     return { ok: true }
   },
+  language(args) {
+    if (!isOffered(languages, args.language)) return failure('Invalid setting.', 400)
+    db.put('language', args.language)
+    return { ok: true }
+  },
   'history-range'(args) {
-    if (!isOffered(historyRanges, args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
+    if (!isOffered(historyRanges(), args.range)) return failure('Invalid period.', 400)
     db.put('historyRange', args.range)
     return { ok: true }
   },
   'sync-interval'(args) {
-    if (!isOffered(syncIntervals, args.interval)) return failure('Ungültiger Abstand.', 400)
+    if (!isOffered(syncIntervals(), args.interval)) return failure('Invalid interval.', 400)
     db.put('syncInterval', args.interval)
     return { ok: true }
   },
   'opening-refresh'(args) {
-    if (typeof args.enabled !== 'boolean') return failure('Ungültige Einstellung.', 400)
+    if (typeof args.enabled !== 'boolean') return failure('Invalid setting.', 400)
     db.put('openingRefresh', args.enabled)
     return { ok: true }
   },
   // Without arguments it checks the stored access again.
   async 'check-bank-access'(args) {
     if (accessInEnv)
-      return failure('Der Zugang steht auf dem Server in der Datei .env. Ändere ihn dort.', 409)
+      return failure('The access is set on the server in the file .env. Change it there.', 409)
     const result = await checkAccess(db, args, callback)
     if (result.ready) openBank(db.read('bankAccess'))
     return result
@@ -251,15 +260,15 @@ const handlers = {
     return { ok: true }
   },
   async backfill(args, req) {
-    if (!validBackfill(args.range)) return failure('Ungültiger Abrufzeitraum.', 400)
-    if (!bank) return failure('Enable Banking ist noch nicht eingerichtet.', 503)
+    if (!validBackfill(args.range)) return failure('Invalid period.', 400)
+    if (!bank) return failure('Enable Banking is not set up yet.', 503)
     try {
       return await bank.backfill(args.id, args.range, visitor(req))
     } catch (e) {
       return bankFailure(
         e,
         'Backfill failed',
-        'Nachladen fehlgeschlagen. Prüfe die Bankfreigabe oder wähle einen kürzeren Zeitraum.',
+        'Older transactions could not be loaded. Check the bank consent or choose a shorter period.',
       )
     }
   },
@@ -270,7 +279,7 @@ const handlers = {
       return bankFailure(
         e,
         'Account details failed',
-        'Die Bank liefert im Moment keine weiteren Angaben.',
+        'The bank provides no further details at the moment.',
       )
     }
   },
@@ -284,7 +293,7 @@ const handlers = {
       !links.some((l) => l.accounts.some((a) => a.id === args.id)) ||
       state.accounts.some((a) => a.id === args.id)
     )
-      return failure('Das Konto ist bereits importiert oder nicht mehr verbunden.', 409)
+      return failure('The account is already imported or no longer connected.', 409)
     state.excludedBankIds = [...new Set([...(state.excludedBankIds || []), args.id])]
     db.commit(state, db.version())
     return { ok: true }
@@ -297,7 +306,7 @@ const handlers = {
   // hides nothing, and a second device joins the sync that is already running.
   sync(args, req) {
     if (args.failedOnly !== undefined && typeof args.failedOnly !== 'boolean')
-      return failure('Ungültiger Abrufmodus.', 400)
+      return failure('Invalid sync mode.', 400)
     inBackground(bank.sync(true, args.failedOnly === true, visitor(req)), 'Bank sync failed')
     return bank.status()
   },
@@ -359,19 +368,19 @@ const server = http
         packed.end(text)
       }
       if (req.method !== 'POST' || req.headers.origin !== origin)
-        return json({ error: 'Ungültige Anfrage.' }, 403)
+        return json({ error: 'Invalid request.' }, 403)
       if (!db)
         return path === '/api/session'
           ? json({ managed: false })
-          : json({ error: 'Server noch nicht eingerichtet.' }, 503)
+          : json({ error: 'The server is not set up yet.' }, 503)
       const action = path.slice(5)
       // auth.route checks sessions for its own actions.
       const accessRoute = auth.actions.has(action)
       const handler = Object.hasOwn(handlers, action) ? handlers[action] : null
       if (!accessRoute && !handler) return json({}, 404)
-      if (!accessRoute && !auth.session(req)) return json({ error: 'Bitte erneut anmelden.' }, 401)
+      if (!accessRoute && !auth.session(req)) return json({ error: 'Please sign in again.' }, 401)
       if (bankActions.has(action) && !bank)
-        return json({ error: 'Enable Banking ist noch nicht eingerichtet.' }, 503)
+        return json({ error: 'Enable Banking is not set up yet.' }, 503)
       try {
         let raw = ''
         let args
@@ -382,11 +391,11 @@ const server = http
           for await (const part of body) {
             raw += part
             if (raw.length > (sizeLimits.get(action) ?? 65536))
-              return json({ error: 'Datenmenge zu groß.' }, 413)
+              return json({ error: 'Too much data.' }, 413)
           }
           args = JSON.parse(raw)
         } catch {
-          return json({ error: 'Ungültige Anfrage.' }, 400)
+          return json({ error: 'Invalid request.' }, 400)
         }
         if (accessRoute) {
           const answer = await auth.route(action, args, req, res)
@@ -397,14 +406,17 @@ const server = http
         return result instanceof Reply ? json(result.body, result.status) : json(result)
       } catch (e) {
         if (e instanceof Reply) return json(e.body, e.status)
-        if (e instanceof RequestError) return json({ error: e.message }, e.status)
+        if (e instanceof RequestError) return json({ error: e.message, values: e.values }, e.status)
         // The name comes from the URL, so only harmless characters reach the log.
         const name = action.replace(/[^\w-]/g, '?').slice(0, 40)
         if (accessRoute) logError('Sign-in rejected (' + name + ')', e, 'warn')
         else logError('Request ' + name + ' failed', e)
         return accessRoute
-          ? json({ error: 'Anmeldung fehlgeschlagen.' }, 403)
-          : json({ error: 'Anfrage fehlgeschlagen. Bitte Server und Konfiguration prüfen.' }, 502)
+          ? json({ error: 'Sign-in failed.' }, 403)
+          : json(
+              { error: 'The request failed. Please check the server and its configuration.' },
+              502,
+            )
       }
     }
 

@@ -1,4 +1,5 @@
 // The page with all contracts, the lines above them and the calendar of their payments.
+import { categoryName } from '../../shared/category-names.mjs'
 import { recognitionReason } from '../../shared/contracts.mjs'
 import { distinctBillingDays, duplicateContracts, missingDebits } from '../../shared/forecast.mjs'
 import {
@@ -10,6 +11,7 @@ import {
   special,
   sum,
 } from '../../shared/engine.mjs'
+import { byName, plural, t } from '../../shared/language.mjs'
 import { shopLine, shopTitle } from './categories.mjs'
 import { dueState, endState } from './contract-dialog.mjs'
 import { reviewPage } from './contract-review.mjs'
@@ -17,28 +19,28 @@ import { btn, date, esc, fmt, icon, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { paymentRows } from './transactions.mjs'
 
-export const periods = {
-  1: 'Monatlich',
-  2: 'Alle zwei Monate',
-  3: 'Vierteljährlich',
-  6: 'Halbjährlich',
-  12: 'Jährlich',
-}
+export const periods = () => ({
+  1: t('Monthly'),
+  2: t('Every two months'),
+  3: t('Quarterly'),
+  6: t('Half-yearly'),
+  12: t('Yearly'),
+})
 // Buttons name a contract by its place among the planned ones and the suggestions after them.
-const listed = () => [...app.active, ...app.suggestions]
-export const contractAt = (index) => listed()[index]
-export const placeOf = (c) => listed().indexOf(c)
+const shownContracts = () => [...app.active, ...app.suggestions]
+export const contractAt = (index) => shownContracts()[index]
+export const placeOf = (c) => shownContracts().indexOf(c)
 
 // While a contract is reviewed its line says why it may be one. In the other lists only those that
 // nobody has confirmed are marked.
 export function contractLine(c) {
   const reviewed = app.page === 'review'
   const about = [
-    esc(category(c, app.data)),
+    esc(categoryName(category(c, app.data))),
     // Confirming it confirms the rhythm as well, which the date alone does not tell.
-    reviewed && (!c.next || c.interval !== 1) && periods[c.interval],
+    reviewed && (!c.next || c.interval !== 1) && periods()[c.interval],
     c.next && dueState(c),
-    c.variable && 'variabel',
+    c.variable && t('variable'),
   ].filter(Boolean)
   return btn(
     'plan-' + placeOf(c),
@@ -50,18 +52,16 @@ export function contractLine(c) {
         ? '<small class="reason">' + esc(recognitionReason(c)) + '</small>'
         : c.manual
           ? ''
-          : '<small class="unconfirmed">Nicht bestätigt</small>') +
+          : '<small class="unconfirmed">' + t('Not confirmed') + '</small>') +
       (c.end
         ? '<small class="endDate">' +
-          endState(c) +
-          date(c.end, { dateStyle: 'medium' }) +
+          endState(c, (d) => date(d, { dateStyle: 'medium' })) +
           '</small>'
         : '') +
       (c.next && c.increase
-        ? '<small class="increase">↗ Um ' +
-          fmt(c.increase) +
-          ' erhöht' +
-          (c.foreign ? ' · Fremdwährung' : '') +
+        ? '<small class="increase">↗ ' +
+          t('Up by {amount}', { amount: fmt(c.increase) }) +
+          (c.foreign ? ' · ' + t('Foreign currency') : '') +
           '</small>'
         : '') +
       '</span><b class="' +
@@ -92,7 +92,8 @@ function calendarPage() {
           ) +
           '</section>',
       )
-      .join('') || '<section><p>In den nächsten 90 Tagen ist keine Zahlung geplant.</p></section>'
+      .join('') ||
+    '<section><p>' + t('No payment is planned in the next 90 days.') + '</p></section>'
   )
 }
 const summaryRow = (target, symbol, title, hint, value = '') =>
@@ -117,16 +118,16 @@ function reviewRow(pending, duplicates, parallelCount) {
     'review',
     'shield',
     warnings
-      ? warnings + (warnings === 1 ? ' Hinweis prüfen' : ' Hinweise prüfen')
+      ? plural(warnings, '{n} notice to check', '{n} notices to check')
       : parallelCount
-        ? 'Parallele Abos prüfen'
-        : pending.length + (pending.length === 1 ? ' Vertrag' : ' Verträge') + ' zu prüfen',
+        ? t('Check parallel subscriptions')
+        : plural(pending.length, '{n} contract to review', '{n} contracts to review'),
     warnings
-      ? [duplicates && 'Mögliche Doppelverträge', app.missing.length && 'Ausgebliebene Abbuchungen']
+      ? [duplicates && t('Possible duplicates'), app.missing.length && t('Missing payments')]
           .filter(Boolean)
           .join(' · ')
       : parallelCount
-        ? 'Namen und Kategorien zuordnen'
+        ? t('Assign names and categories')
         : pending
             .slice(0, 3)
             .map((c) => esc(shopTitle(c)))
@@ -136,26 +137,27 @@ function reviewRow(pending, duplicates, parallelCount) {
 function calendarRow() {
   const first = contractPayments().find((c) => !c.excluded)
   if (!first && !app.active.some((c) => c.next)) return ''
+  const due = (day) =>
+    first.date < app.today
+      ? t('Overdue since {day}', { day })
+      : first.date === app.today
+        ? t('Next payment today')
+        : t('Next payment {day}', { day })
   return summaryRow(
     'calendar',
     'calendar',
-    'Vertragskalender',
-    first
-      ? (first.date < app.today ? 'Überfällig seit ' : 'Nächste Zahlung ') +
-          (first.date === app.today ? 'heute' : date(first.date)) +
-          ' · ' +
-          esc(shopTitle(first))
-      : 'Nächste 90 Tage',
+    t('Contract calendar'),
+    first ? due(date(first.date)) + ' · ' + esc(shopTitle(first)) : t('Next 90 days'),
   )
 }
 
-const contractFilters = {
-  all: 'Alle Verträge',
-  confirmed: 'Bestätigt',
-  auto: 'Nicht bestätigt',
-  increase: 'Preiserhöhungen',
-  cancelled: 'Gekündigt',
-}
+const contractFilters = () => ({
+  all: t('All contracts'),
+  confirmed: t('Confirmed'),
+  auto: t('Not confirmed'),
+  increase: t('Price increases'),
+  cancelled: t('Canceled'),
+})
 const matchesFilter = (c) =>
   app.contractFilter === 'all' ||
   (app.contractFilter === 'cancelled'
@@ -186,21 +188,21 @@ function contractList(items) {
       if (app.contractOrder !== 'date')
         list.sort((a, b) =>
           app.contractOrder === 'name'
-            ? shopTitle(a).localeCompare(shopTitle(b), 'de')
+            ? byName(shopTitle(a), shopTitle(b))
             : Math.abs(b.amount) - Math.abs(a.amount),
         )
       return (
         '<h2 class="subhead">' +
-        (sign === 1 ? 'Einnahmen' : sign === 0 ? 'Sparen & Anlegen' : 'Ausgaben') +
+        (sign === 1 ? t('Income') : sign === 0 ? t('Savings & investments') : t('Spending')) +
         '</h2>' +
         (app.contractOrder === 'interval'
-          ? Object.entries(periods)
-              .map(([n, t]) => {
+          ? Object.entries(periods())
+              .map(([n, title]) => {
                 const part = list.filter((c) => c.interval === +n)
-                return part.length ? group(t, part) : ''
+                return part.length ? group(title, part) : ''
               })
               .join('')
-          : group('Verträge', list))
+          : group(t('Contracts'), list))
       )
     })
     .join('')
@@ -225,8 +227,8 @@ export function contractPanel() {
     summaryRow(
       'fixed',
       'repeat',
-      'Ausgaben für Verträge',
-      'Durchschnitt pro Monat',
+      t('Spending on contracts'),
+      t('Average per month'),
       '<b>' + fmt(monthlyCosts(app.active)) + '</b>',
     ) +
     calendarRow() +
@@ -234,14 +236,19 @@ export function contractPanel() {
     '<div class="flex search sort">' +
     pick(
       'contractOrder',
-      { interval: 'Nach Turnus', date: 'Nach Termin', name: 'Nach Name', amount: 'Nach Betrag' },
+      {
+        interval: t('By interval'),
+        date: t('By date'),
+        name: t('By name'),
+        amount: t('By amount'),
+      },
       app.contractOrder,
     ) +
-    pick('contractFilter', contractFilters, app.contractFilter) +
+    pick('contractFilter', contractFilters(), app.contractFilter) +
     '</div>' +
     (contractList(shown.filter((c) => c.next)) +
       (archived.length
-        ? '<h2 class="subhead">Keine weiteren Zahlungen</h2>' + lines(archived)
-        : '') || '<section>Keine passenden Verträge.</section>')
+        ? '<h2 class="subhead">' + t('No further payments') + '</h2>' + lines(archived)
+        : '') || '<section>' + t('No matching contracts.') + '</section>')
   )
 }

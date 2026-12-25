@@ -1,3 +1,3 @@
 // The day of the last change to the program. scripts/build.mjs renews it.
-export const version = '2026.12.25-4'
-export const fingerprint = '9e8d2e2c915d'
+export const version = '2026.12.25-5'
+export const fingerprint = '05f7d6b966b1'

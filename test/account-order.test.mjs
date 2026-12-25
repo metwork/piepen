@@ -8,9 +8,9 @@ test('Accounts are grouped by kind and keep their order', () => {
   const daily = [account('a', 'Girokonto'), account('b', 'Girokonto')]
   const saving = [account('c', 'Sparkonto'), account('d', 'Sparkonto')]
   assert.deepEqual(groups([saving[1], daily[1], saving[0], daily[0]]), [
-    ['Tägliche Konten', 'b,a'],
-    ['Sparkonten', 'd,c'],
+    ['Everyday accounts', 'b,a'],
+    ['Savings accounts', 'd,c'],
   ])
-  assert.deepEqual(groups(saving), [['Sparkonten', 'c,d']])
+  assert.deepEqual(groups(saving), [['Savings accounts', 'c,d']])
   assert.deepEqual(groups([]), [])
 })

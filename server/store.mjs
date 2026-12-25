@@ -73,7 +73,7 @@ const bankFields = [
 ]
 
 export function openStore(dir, secret, notify = () => {}, scheduleTraining = () => {}) {
-  if (!/^[a-f0-9]{64}$/i.test(secret)) throw Error('FM_KEY muss 64 Hexzeichen enthalten.')
+  if (!/^[a-f0-9]{64}$/i.test(secret)) throw Error('FM_KEY must contain 64 hexadecimal characters.')
   const folder = join(dir, 'backups')
   mkdirSync(folder, { recursive: true, mode: 0o700 })
   const legacy = join(dir, 'finanzmomo.sqlite')
@@ -301,9 +301,9 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
   }
   function restore(path) {
     const { format, records } = unseal('backup-v1', readFileSync(path))
-    if (format !== 1 || !records.some(([name]) => name === 'check')) throw Error('Backup ungültig')
+    if (format !== 1 || !records.some(([name]) => name === 'check')) throw Error('Invalid backup')
     if (db.prepare('SELECT count(*) AS n FROM records').get().n > 1)
-      throw Error('Nur in ein leeres Verzeichnis wiederherstellen.')
+      throw Error('A backup can only be restored into an empty folder.')
     db.exec('BEGIN IMMEDIATE')
     try {
       for (const [name, v, value] of records) upsert.run(name, v, seal(name, value))

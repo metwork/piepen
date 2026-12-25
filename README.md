@@ -15,7 +15,7 @@
 
 </div>
 
-Piepen is a personal finance app for one person on all of their devices. It fetches the transactions of your euro accounts, sorts them into categories, finds your contracts and shows how much of your income is left. The interface is in German. So is the name: _piepen_ means to chirp, and _Piepen_ is slang for money.
+Piepen is a personal finance app for one person on all of their devices. It fetches the transactions of your euro accounts, sorts them into categories, finds your contracts and shows how much of your income is left. The interface comes in English and German. The name is German: _piepen_ means to chirp, and _Piepen_ is slang for money.
 
 ## What it does
 
@@ -30,10 +30,10 @@ Piepen is a personal finance app for one person on all of their devices. It fetc
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/phones-dark.png">
-  <img src="docs/images/phones-light.png" width="880" alt="Transactions, contracts, evaluations and the forecast on a phone">
+  <img src="docs/images/phones-light.png" width="880" alt="Transactions, contracts, insights and the forecast on a phone">
 </picture>
 
-_Transactions, contracts, evaluations and forecast on the phone. All pictures show fictional data._
+_Transactions, contracts, insights and forecast on the phone. All pictures show fictional data._
 
 </div>
 
@@ -66,7 +66,7 @@ In PowerShell, leave out `--user "$(id -u):$(id -g)"`.
 
 Open the setup link from the log. It is valid for one hour and works once. The setup has three steps:
 
-1. Choose a password.
+1. Choose the language and a password.
 2. Add Piepen to an authenticator app such as Aegis, 2FAS or Google Authenticator.
 3. [Set up Enable Banking](docs/setup.md#enable-banking), the service that fetches your accounts. This step can wait.
 
@@ -88,7 +88,7 @@ node server.mjs
 
 ## Documentation
 
-- [Using Piepen](docs/usage.md) explains categories, contracts, forecasts, evaluations and notifications.
+- [Using Piepen](docs/usage.md) explains categories, contracts, forecasts, insights and notifications.
 - [Setup and operation](docs/setup.md) covers Docker, HTTPS, bank access, updates and backups.
 - [Sign-in and lost access](docs/setup.md#sign-in-and-lost-access) helps with a lost device or a forgotten password.
 
@@ -106,11 +106,18 @@ npm run build
 | ----------------------- | -------------------------------------------------------------------------------------------------- |
 | `server.mjs`, `server/` | HTTP server, sign-in, bank access, storage and training                                            |
 | `shared/`               | Calculations and categorization for browser and server. `engine.mjs` re-exports the topic modules. |
+| `shared/languages/`     | Translations of the interface, one file per language                                               |
 | `web/`                  | Frontend, with views and dialogs in `web/ui/` and stylesheets in `web/styles/`                     |
 | `scripts/`              | Setup, restore and build commands                                                                  |
 | `test/`                 | Automated tests                                                                                    |
 
-All files in `web/` and `shared/` are publicly served. The server fills in the service worker's file list and cache name itself, so a changed file reaches installed apps without a manual version bump. Stylesheets load in the order `web/index.html` links them, so a later file overrides an earlier one. Write code comments, commit messages and documentation in English. Keep the interface in German.
+All files in `web/` and `shared/` are publicly served. The server fills in the service worker's file list and cache name itself, so a changed file reaches installed apps without a manual version bump. Stylesheets load in the order `web/index.html` links them, so a later file overrides an earlier one. Write code comments, commit messages and documentation in English.
+
+### Languages
+
+The code holds the English text of everything the interface shows, as in `t('Overdue since {day}', { day })`. `shared/languages/de.mjs` lists the German translation of each. `npm test` names every text that is missing there, and every one that is no longer used.
+
+To add a language, translate a copy of that file and enter its code, for example `fr`, three times at the top of `shared/language.mjs`: with its name, its file and the way it writes dates and numbers. It then appears in the setup and in the settings. The app only loads the file of the chosen language.
 
 ## License
 

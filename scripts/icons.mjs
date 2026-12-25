@@ -10,7 +10,7 @@ import { shopSlug } from '../shared/merchants.mjs'
 import { shopSites } from './shop-sites.mjs'
 
 const targets = {
-  banks: { list: banks, folder: 'banks', module: 'bank-files', name: 'bankFiles', noun: 'Banken' },
+  banks: { list: banks, folder: 'banks', module: 'bank-files', name: 'bankFiles', noun: 'banks' },
   shops: {
     list: [
       ...Object.entries(shopSites).map(([name, site]) => ({
@@ -23,13 +23,13 @@ const targets = {
     folder: 'shops',
     module: 'shop-files',
     name: 'shopFiles',
-    noun: 'Händlern und Zahlungsdiensten',
+    noun: 'merchants and payment services',
   },
 }
 const [group_, ...only] = process.argv.slice(2)
 const target = targets[group_]
 if (!target) {
-  console.log('Aufruf: node scripts/icons.mjs banks|shops [Kürzel ...]')
+  console.log('Usage: node scripts/icons.mjs banks|shops [slug ...]')
   process.exit(1)
 }
 const size = 96
@@ -171,10 +171,10 @@ async function collect(entry) {
   // Explains a gap: a refusing site, only small images, or none at all.
   const reason = Error(
     declared.status >= 400
-      ? 'Webseite verweigert den Abruf (HTTP ' + declared.status + ')'
+      ? 'website refuses the request (HTTP ' + declared.status + ')'
       : small
-        ? 'nur kleine Icons bis ' + small + ' px'
-        : 'keine Icons gefunden',
+        ? 'only small icons up to ' + small + ' px'
+        : 'no icons found',
   )
   reason.gap = true
   throw reason
@@ -203,7 +203,7 @@ await Promise.all(
       } catch (e) {
         const reason = e.gap
           ? e.message
-          : 'Webseite nicht erreichbar (' + (e.cause?.code || e.name) + ')'
+          : 'website not reachable (' + (e.cause?.code || e.name) + ')'
         console.log('– ' + names + ': ' + reason)
       }
     }
@@ -232,10 +232,5 @@ writeFileSync(
     '\n',
 )
 console.log(
-  Object.keys(sorted).length +
-    ' von ' +
-    target.list.length +
-    ' ' +
-    target.noun +
-    ' haben ein Icon.',
+  Object.keys(sorted).length + ' of ' + target.list.length + ' ' + target.noun + ' have an icon.',
 )

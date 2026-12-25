@@ -1,20 +1,22 @@
 // Calendar dates as ISO strings in UTC, plus euro amounts in cents.
+import { decimalSign, t } from './language.mjs'
 
-export const historyRanges = {
-  '90d': '90 Tage',
-  '180d': '180 Tage',
-  '1y': '1 Jahr',
-  '2y': '2 Jahre',
-  '3y': '3 Jahre',
-  '5y': '5 Jahre',
-}
+// How far back the bookings of an account are fetched.
+export const historyRanges = () => ({
+  '90d': t('90 days'),
+  '180d': t('180 days'),
+  '1y': t('1 year'),
+  '2y': t('2 years'),
+  '3y': t('3 years'),
+  '5y': t('5 years'),
+})
 // How often the server fetches on its own. Many banks allow only four such fetches a day.
-export const syncIntervals = {
-  '6h': 'Alle 6 Stunden',
-  '8h': 'Alle 8 Stunden',
-  '12h': 'Alle 12 Stunden',
-  '24h': 'Alle 24 Stunden',
-}
+export const syncIntervals = () => ({
+  '6h': t('Every 6 hours'),
+  '8h': t('Every 8 hours'),
+  '12h': t('Every 12 hours'),
+  '24h': t('Every 24 hours'),
+})
 export const dayMs = 86400000
 export const iso = (d) => d.toISOString().slice(0, 10)
 export const day = (date, n) => iso(new Date(Date.parse(date) + dayMs * n))
@@ -24,13 +26,13 @@ export const validDate = (d) =>
   Number.isFinite(Date.parse(d)) &&
   iso(new Date(d)) === d
 export function month(date, n, dom = Number(date.slice(-2))) {
-  const t = new Date(date)
-  t.setUTCDate(1)
-  t.setUTCMonth(t.getUTCMonth() + n)
-  const last = new Date(t)
+  const moved = new Date(date)
+  moved.setUTCDate(1)
+  moved.setUTCMonth(moved.getUTCMonth() + n)
+  const last = new Date(moved)
   last.setUTCMonth(last.getUTCMonth() + 1, 0)
-  t.setUTCDate(Math.min(dom, last.getUTCDate()))
-  return iso(t)
+  moved.setUTCDate(Math.min(dom, last.getUTCDate()))
+  return iso(moved)
 }
 export const sum = (rows) => rows.reduce((n, r) => n + r.amount, 0)
 // TARGET closing days, including Good Friday and Easter Monday.
@@ -64,9 +66,15 @@ export const monthsBetween = (from, to) =>
   Number(to.slice(5, 7)) -
   Number(from.slice(5, 7))
 export const distance = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / dayMs)
+// Reads "1.234,56" and "1,234.56" alike: the last separator starts the cents. "12,50" holds cents as
+// well, but where a comma splits thousands, "1,234" does not.
 export function cents(v) {
-  let a = String(v).replace(/[\s€]/g, '').replace(/EUR/gi, '')
-  if (a.includes(',')) a = a.replace(/\./g, '').replace(',', '.')
-  if (!/^[+-]?\d+(\.\d{0,2})?$/.test(a) || Math.abs(+a) > 1e10) throw Error('Ungültiger Betrag')
+  const text = String(v).replace(/[\s€]|EUR/gi, '')
+  const thousands = decimalSign() === '.' && /^[+-]?\d{1,3}(,\d{3})+$/.test(text)
+  const a =
+    thousands || text.lastIndexOf('.') > text.lastIndexOf(',')
+      ? text.replace(/,/g, '')
+      : text.replace(/\./g, '').replace(',', '.')
+  if (!/^[+-]?\d+(\.\d{0,2})?$/.test(a) || Math.abs(+a) > 1e10) throw Error(t('Invalid amount'))
   return Math.round(+a * 100)
 }

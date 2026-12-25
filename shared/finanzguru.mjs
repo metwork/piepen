@@ -2,6 +2,7 @@
 import { families } from './categories.mjs'
 import { special } from './category-names.mjs'
 import { cents, validDate } from './dates.mjs'
+import { t } from './language.mjs'
 import { normalizeShop } from './merchants.mjs'
 import { unnamed } from './rows.mjs'
 import { readSheet, sheetDay } from './workbook.mjs'
@@ -71,7 +72,7 @@ const amountOf = (text) => (Number.isFinite(+text) ? Math.round(+text * 100) : c
 // the whole one stands in the file as well.
 export async function readExport(buffer) {
   const { rows, epoch } = await readSheet(buffer).catch(() => {
-    throw Error('Das ist keine Excel-Datei.')
+    throw Error(t('This is not an Excel file.'))
   })
   const [head = [], ...lines] = rows
   const titles = Array.from(head, (title) => fold(title))
@@ -82,7 +83,9 @@ export async function readExport(buffer) {
   const missing = place.find(([field, at]) => at < 0 && required.includes(field))
   if (missing)
     throw Error(
-      'Das ist kein Export aus Finanzguru. Es fehlt die Spalte „' + columns[missing[0]] + '“.',
+      t('This is not an export from Finanzguru. The column “{name}” is missing.', {
+        name: columns[missing[0]],
+      }),
     )
   const list = lines
     .map((line) => {

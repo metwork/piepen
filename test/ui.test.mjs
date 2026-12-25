@@ -202,8 +202,14 @@ async function browser(t) {
   await resize()
   // The app checks the server every 15 seconds, which could happen between any two steps of a
   // test. Tests that need a check start it themselves.
+  // Most tests look at the German texts. A new installation starts without a language, and so does
+  // a browser that opens the app for the first time.
   await send('script.addPreloadScript', {
-    functionDeclaration: '() => { window.setInterval = () => 0 }',
+    functionDeclaration: `() => {
+      window.setInterval = () => 0
+      const known = location.protocol === 'file:' || location.port === '${port}'
+      if (known && !sessionStorage.newcomer) localStorage['piepen-language'] ??= 'de'
+    }`,
   })
 
   // Runs an async function body in the page and returns its JSON result.
@@ -495,7 +501,7 @@ const withBanks = `
     app.base = JSON.stringify(app.data)
     const server = (window.server = {
       version: 1, state: JSON.parse(app.base), progress: null, last: null, unseen: [], answers: {},
-      settings: {},
+      settings: { language: 'de' },
     })
     window.network ??= window.fetch
     window.fetch = async (url, { body }) => {
@@ -626,7 +632,8 @@ test(
       return offered
     }
     await open('overview')
-    const everyPage = await page('return Object.keys((await import("/ui/render.mjs")).pages)')
+    const everyPage = await page('return Object.keys((await import("/ui/render.mjs")).pages())')
+    assert.equal(everyPage.length, 16)
 
     await t.test('addresses from older versions lead to the English ones', async () => {
       for (const [former, id] of [
@@ -1535,7 +1542,10 @@ test(
           for (const note of ['Miete', '', '']) booking({ name: 'Alex Beispiel', note })
           show(app.data.rows.find((r) => r.name === 'Testladen'))`,
       )
-      assert.equal(await text('.txHint'), 'Modellvorschlag · Restaurants (60 %)\nÜbernehmen')
+      assert.equal(
+        spaced(await text('.txHint')),
+        'Modellvorschlag · Restaurants (60 %)\nÜbernehmen',
+      )
       const reach = '\n2 weitere und alle künftigen'
       assert.equal(await text(others), 'Auch für andere Buchungen von Testladen' + reach)
       await page(withBookings + "show(app.data.rows.find((r) => r.name === 'Alex Beispiel'))")
@@ -2379,7 +2389,7 @@ test(
           app.hidden = false
           return q('dialog').innerText`,
       )
-      assert.match(hidden, /Gegenbuchung\nTagesgeld\n.* · •••• €/)
+      assert.match(hidden, /Gegenbuchung\nTagesgeld\n.* · ••••\s€/)
       assert.doesNotMatch(hidden, /123/)
       assert.deepEqual(errors, [])
     })
@@ -3521,7 +3531,7 @@ test(
           return [q('dialog').innerText, [planned.value, getComputedStyle(planned).webkitTextSecurity]]`,
       )
       assert.doesNotMatch(shown, /900|950|876/)
-      assert.match(shown, /•••• €/)
+      assert.match(shown, /••••\s€/)
       assert.deepEqual(spaced(veiled), ['876,00 €', 'disc'])
     })
 
@@ -3652,7 +3662,8 @@ test(
           bank('Kartenbank', { consent: 'ending', until: iso(9 * 24) })
           bank('Stadtkasse', { failedCount: 1, nextSync: Date.now() + hour }, 2)
           Object.assign(app.links[3].accounts[0], {
-            failed: true, failure: { stage: 'balance', message: 'HTTP 408 · Zu langsam.' },
+            failed: true,
+            failure: { stage: 'balance', status: 408, message: 'The request took too long.' },
           })
           bank('Direktbank', { consent: 'ended' })
           bank('Talerbank')
@@ -3667,7 +3678,7 @@ test(
         assert.match(rows[0], /^Musterbank Abruflimit erreicht, weiter ab /)
         assert.match(
           rows[1],
-          /^Stadtkasse Zu langsam\. Nächster Versuch (morgen )?gegen \d\d:\d\d\.$/,
+          /^Stadtkasse Die Zeit für die Anfrage ist abgelaufen\. Nächster Versuch (morgen )?gegen \d\d:\d\d\.$/,
         )
         assert.equal(rows[2], 'Direktbank Freigabe beendet Erneuern')
         assert.match(rows[3], /^Kartenbank Freigabe endet am .* Erneuern$/)
@@ -3679,7 +3690,7 @@ test(
         await click('[data-fold=bank-bank3] > summary')
         assert.match(
           await text('[data-fold=bank-bank3] .bankAccountStatus'),
-          /Letzter erfolgreicher Abruf · .*Saldo · HTTP 408 · Zu langsam\./s,
+          /Letzter erfolgreicher Abruf · .*Saldo · HTTP 408 · Die Zeit für die Anfrage ist abgelaufen\./s,
         )
         // The button lies on top of the row and must not fold it out.
         await page(
@@ -4199,7 +4210,7 @@ test(
               { id: 'bank1', name: 'Kartenbank' },
               {
                 id: 'travel', name: 'Alex Beispiel · a1b2',
-                diagnostics: [{ at: Date.now() - 72 * hour, status: 422, message: 'HTTP 422 · Test' }],
+                diagnostics: [{ at: Date.now() - 72 * hour, status: 422, message: 'Test' }],
               },
             ],
           })
@@ -4420,6 +4431,7 @@ test(
       const count = await text('.prefBadge')
       assert.match(count, /^[1-9]\d*$/)
       assert.deepEqual(await settingLines(), [
+        'Sprache → Deutsch',
         'Farbschema → Wie das Gerät',
         'Verfügbar bis / Für Übersicht & Analysen → zum Gehalt',
         'Noch zu prüfen / Buchungen ohne sichere Kategorie → ' + count,
@@ -4548,6 +4560,229 @@ test(
       } finally {
         await page("(await import('/ui/preferences.mjs')).setTheme('auto')")
         await resize()
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    // Puts the German texts back even if the test fails.
+    const germanAgain = `
+      const { useLanguage } = await import('/ui/preferences.mjs')
+      const { render } = await import('/ui/render.mjs')
+      await useLanguage('de')
+      render()`
+    await bookingTest('every page and window shows the texts of one language', async () => {
+      // Texts that belong to the other language only. The names of bookings and merchants are the
+      // same in both.
+      const strangers = (id) =>
+        page(`
+          const { app } = await import('/ui/state.mjs')
+          const { pages, render } = await import('/ui/render.mjs')
+          const { useLanguage } = await import('/ui/preferences.mjs')
+          const { settings } = await import('/ui/settings.mjs')
+          const { edit } = await import('/ui/transactions.mjs')
+          const { newContract, planForm } = await import('/ui/contract-dialog.mjs')
+          const { pickCategory } = await import('/ui/category-picker.mjs')
+          const { default: german } = await import('/shared/languages/de.mjs')
+          const { shopIndex } = await import('/shared/merchants.mjs')
+          await useLanguage('${id}')
+          const names = [...app.data.rows, ...shopIndex(app.data).list].map((x) => x.name)
+          const all = Object.entries(german).map(([en, de]) => [en.replace(/\\|.*$/, ''), de])
+          if ('${id}' === 'de') for (const both of all) both.reverse()
+          // "{n} accounts" as a pattern for "3 accounts". "{n}st" has no word of its own.
+          const patterns = (texts) =>
+            texts
+              .filter((text) => /\\p{L}/u.test(text.replace(/\\{\\w+\\}\\p{L}*/gu, '')))
+              .map((text) => RegExp('^' + text.replace(/[.*+?^$()|[\\]]/g, '\\\\$&').replace(/{\\w+}/g, '.+') + '$'))
+          const own = patterns(all.map(([text]) => text))
+          const other = patterns(all.map(([, text]) => text))
+          const found = new Set()
+          const titles = new Set()
+          // Without the last message and the last list of categories, which stay behind unseen.
+          const look = (where, places = 'body > :not(.catPicker, [role=status])') => {
+            const texts = []
+            for (const place of document.querySelectorAll(places)) {
+              const nodes = document.createTreeWalker(place, NodeFilter.SHOW_TEXT)
+              while (nodes.nextNode())
+                if (!names.includes(nodes.currentNode.data)) texts.push(nodes.currentNode.data)
+              for (const el of place.querySelectorAll('[aria-label], [title], [placeholder]'))
+                texts.push(el.ariaLabel, el.title, el.placeholder)
+            }
+            for (const text of new Set(texts.flatMap((x) => (x || '').split(' · ').map((y) => y.trim())))) {
+              const fits = (pattern) => pattern.test(text)
+              if (other.some(fits) && !own.some(fits)) found.add(where + ': ' + text)
+            }
+          }
+          const dialog = document.querySelector('dialog')
+          dialog.replaceChildren()
+          for (const name of Object.keys(pages())) {
+            location.hash = name
+            render()
+            titles.add(document.querySelector('main h1').innerText)
+            look(name)
+          }
+          for (const act of ['', 'prefCategories', 'manageShops', 'modelPrefs', 'ownerSettings', 'bankSettings', 'dataPrefs']) {
+            settings()
+            if (act) dialog.querySelector('[data-act=' + act + ']').click()
+            look('settings ' + act)
+            // The icons of all merchants. A reload would break off what still loads.
+            await Promise.allSettled([...dialog.querySelectorAll('img')].map((img) => img.decode()))
+          }
+          edit(0)
+          look('booking')
+          pickCategory(dialog.querySelector('[data-act=pickCategory]'))
+          look('categories', '.catPicker')
+          document.querySelector('.catPicker').close()
+          planForm(app.active[0])
+          look('contract')
+          newContract()
+          look('new contract')
+          dialog.close()
+          return [titles.size, [...found]]`)
+      try {
+        assert.deepEqual(await strangers('en'), [everyPage.length, []])
+        assert.deepEqual(await strangers('de'), [everyPage.length, []])
+      } finally {
+        await page(germanAgain)
+      }
+      assert.deepEqual(errors, [])
+    })
+    await bookingTest('amounts, days and categories follow the language', async () => {
+      const amount = 'dialog [name=planned]'
+      const listed = () =>
+        page(`
+          return [...document.querySelectorAll('#results .row')]
+            .slice(0, 3)
+            .map((row) => [...row.children].slice(1).map((el) => el.innerText).join(' '))
+            .map((line) => line.replace(/\\s+/g, ' ').trim())`)
+      try {
+        await click('[data-act=settings]')
+        assert.equal((await settingLines())[0], 'Sprache → Deutsch')
+        assert.equal(await page('return document.documentElement.lang'), 'de')
+        await chosen('#language', 'en')
+        await until('dialog h2', /^Settings$/)
+        // The window is drawn again in the new language, and the choice keeps the focus.
+        assert.equal((await settingLines())[0], 'Language → English')
+        assert.deepEqual(
+          await page('return [document.activeElement.id, document.documentElement.lang]'),
+          ['language', 'en'],
+        )
+        assert.equal(await text('nav'), 'Overview\nTransactions\nContracts\nInsights')
+        await page(
+          withBookings +
+            `
+            app.data.labels.Modellbau = { parent: 'Freizeit' }
+            booking({ amount: -123456, cat: 'Lebensmittel' })
+            booking({ name: 'Buchladen Muster', cat: 'Modellbau' })
+            booking({ name: unnamed, cat: 'Freizeit' })
+            prepare(app.data)
+            q('dialog').close()
+            render()`,
+        )
+        const all = {
+          Testladen: 'Testladen Groceries · Current account -€1,234.56',
+          'Buchladen Muster': 'Buchladen Muster Modellbau · Current account -€10.00',
+          'Bank transaction': 'Bank transaction Leisure · Current account -€10.00',
+        }
+        const today = (await page("return (await import('/ui/state.mjs')).app.today")).split('-')
+        for (const [query, ...names] of [
+          ['testladen', 'Testladen'],
+          ['1,234.56', 'Testladen'],
+          ['buchladen ' + today.reverse().join('/'), 'Buchladen Muster'],
+          ['bank transaction', 'Bank transaction'],
+        ]) {
+          await typed('#query', query)
+          assert.deepEqual(
+            await listed(),
+            names.map((name) => all[name]),
+            query,
+          )
+        }
+        // Only what is shown is translated. The data keeps the German names.
+        assert.deepEqual(
+          await page(`
+            const { app } = await import('/ui/state.mjs')
+            const names = ['Testladen', 'Buchladen Muster', 'Bankbuchung']
+            return names.map((name) => app.data.rows.find((r) => r.name === name)?.cat)`),
+          ['Lebensmittel', 'Modellbau', 'Freizeit'],
+        )
+
+        // An amount is typed as it is shown.
+        await page(withContracts + 'openRent({ confirmed: true })')
+        await typed(amount, '1,234.5')
+        await click(saving)
+        await page(withContracts + 'openContract(rent)')
+        assert.deepEqual(
+          await page(`
+            const { app } = await import('/ui/state.mjs')
+            const plan = Object.values(app.data.plans).find((x) => x.amount)
+            return [plan.amount, document.querySelector('${amount}').value]`),
+          [123450, '€1,234.50'],
+        )
+        await page("document.querySelector('dialog').close()")
+
+        // The choice is still there after the app was closed.
+        await reload()
+        assert.equal(await text('nav'), 'Overview\nTransactions\nContracts\nInsights')
+        // Without a choice a new app is in English. One that was in use before there was one stays
+        // German.
+        const forgotten = "sessionStorage.newcomer = 1; localStorage.removeItem('piepen-language');"
+        await page(forgotten)
+        await reload()
+        assert.equal(await text('main h1'), 'Transactions')
+        await page(
+          forgotten +
+            `
+            const { app, storage } = await import('/ui/state.mjs')
+            localStorage.setItem(storage, JSON.stringify(app.data))`,
+        )
+        await reload()
+        assert.equal(await text('main h1'), 'Buchungen')
+      } finally {
+        await page(
+          `
+          const { app, example, storage } = await import('/ui/state.mjs')
+          localStorage.removeItem(storage)
+          sessionStorage.removeItem('newcomer')
+          Object.assign(app, { demo: true, saved: null, query: '' })` +
+            germanAgain +
+            '; window.saved = example()',
+        )
+      }
+      assert.deepEqual(errors, [])
+    })
+    await bankTest('the language is the same on all devices', async () => {
+      await open('overview')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          connect()
+          window.server.answers.language = ({ language }) => {
+            window.server.settings.language = language
+          }`,
+      )
+      try {
+        await click('[data-act=settings]')
+        await chosen('#language', 'en')
+        await until('dialog h2', /^Settings$/)
+        assert.equal(await page('return window.server.settings.language'), 'en')
+
+        // If the server does not take it, the window shows what is really set.
+        await page(`
+          window.server.answers.language = () => ({ status: 502, error: 'The request failed.' })`)
+        await chosen('#language', 'de')
+        await until('dialog .settingsFeedback', /^The request failed\.$/)
+        assert.equal((await settingLines())[0], 'Language → English')
+
+        // Another device chooses German. It waits until the window is closed.
+        const check = "await (await import('/ui/sync.mjs')).loadBank('state', {}, true)"
+        await page("window.server.settings.language = 'de';" + check)
+        assert.equal(await text('dialog h2'), 'Settings')
+        await page("document.querySelector('dialog').close();" + check)
+        assert.match(await text('nav'), /^Übersicht\n/)
+        assert.equal(await page("return localStorage['piepen-language']"), 'de')
+      } finally {
+        await page(germanAgain)
       }
       assert.deepEqual(errors, [])
     })
@@ -4895,11 +5130,30 @@ test(
       try {
         await resize(320, 800)
         await open('', address)
-        assert.match(await text('.signin'), /^Piepen einrichten\s+Öffne den Einrichtungslink/)
+        // A new installation starts in English.
+        assert.match(await text('.signin'), /^Set up Piepen\s+Open the setup link/)
         // The link also works in the same tab. Its token does not stay in the address.
         await page("location.hash = 'setup=" + token + "'").catch(() => {})
-        await until('.setup h2', /^Passwort festlegen$/)
+        await until('.setup h2', /^Choose a password$/)
         assert.equal(await page('return location.href'), address)
+        // The language stands above the first step. Changing it keeps what has been entered.
+        const fields = () =>
+          page(`
+            const fields = document.querySelectorAll('.setup :is(select, h2, input[type=password])')
+            return [...fields].map((el) => [el.name ?? el.innerText, el.value, el.offsetWidth])`)
+        const [, , width] = (await fields())[0]
+        const filled = (id, title) => [
+          ['language', id, width],
+          [title, null, width],
+          ['password', 'too short', width],
+          ['repeat', 'too short', width],
+        ]
+        await choosePassword('too short')
+        await until(message, /^The password needs at least 16 characters, numbers and symbols\.$/)
+        assert.deepEqual(await fields(), filled('en', 'Choose a password'))
+        await chosen('.setup [name=language]', 'de')
+        await until('.setup h2', /^Passwort festlegen$/)
+        assert.deepEqual(await fields(), filled('de', 'Passwort festlegen'))
         await choosePassword('zu kurz')
         await until(message, /^Das Passwort braucht mindestens 16 Zeichen, Zahlen und Sonder/)
         await choosePassword(password, password + '?')
@@ -4942,7 +5196,10 @@ test(
         await typed('.setup [name=code]', totpCode(secret, Math.floor(Date.now() / 30000)))
         await click(next)
         await until('.setup h2', /^Enable Banking einrichten$/)
-        assert.equal(await page('return window.finished.remember'), false)
+        assert.deepEqual(
+          await page('return [window.finished.remember, window.finished.language]'),
+          [false, 'de'],
+        )
 
         assert.deepEqual(await setupStep(), [
           ['✓ ' + first, '✓ ' + second, '→ ' + third].join(', '),
@@ -4995,8 +5252,12 @@ test(
         await click('dialog [data-act=lock]')
         await until('.signin h1', /^Willkommen zurück$/)
         assert.equal(await visible('.signin [name=code]'), true)
-        await reload()
-        await until('.signin h1', /^Willkommen zurück$/)
+        // Another device gets the language from the server, whatever it remembers.
+        for (const remembered of ['', "localStorage['piepen-language'] = 'en'"]) {
+          await page('localStorage.clear();' + remembered)
+          await reload()
+          await until('.signin h1', /^Willkommen zurück$/)
+        }
         assert.deepEqual(await firstLook(), [80, 'password'])
         assert.deepEqual(errors, [])
       } finally {
@@ -5597,7 +5858,7 @@ test(
         const result = await page(`
         const { app } = await import('/ui/state.mjs')
         const { render } = await import('/ui/render.mjs')
-        const error={stage:'transactions',mode:'regular',durationMs:1250,page:2,status:422,code:'PSU_HEADER_INVALID',at:Date.now(),message:'HTTP 422 · Test'}
+        const error={stage:'transactions',mode:'regular',durationMs:1250,page:2,status:422,code:'PSU_HEADER_INVALID',at:Date.now(),message:'Test'}
         app.links=[{name:'Testbank',id:'bank',until:'2099-12-31',failedCount:1,nextSync:Date.now()+3600000,
           accounts:[app.data.accounts[0],{id:'missing',name:'Zweitkonto',failed:true,retryStages:['transactions'],retryDue:Date.now()+900000,failure:error,diagnostics:[error]}]}]
         render()
@@ -6012,7 +6273,7 @@ test(
       await open('forecast')
       for (const [mode, hint] of [
         ['fixed', /^Nur Verträge und bekannte Termine, ohne tägliche Ausgaben$/],
-        ['safe', /^Mit \d+ % höheren täglichen Ausgaben$/],
+        ['safe', /^Mit \d+\s% höheren täglichen Ausgaben$/],
         ['real', /^Mit täglichen Ausgaben wie in den letzten \d+ Tagen$/],
       ]) {
         await click('[data-act=mode-' + mode + ']')
@@ -6228,7 +6489,7 @@ test(
           bank('Nordbank')
           bank('Musterbank', { failedCount: 1, nextSync: Date.now() + hour })
           bank('Kartenbank')
-          const message = 'HTTP 404 · Die Bank findet dieses Konto nicht.'
+          const message = 'The bank cannot find this account.'
           const failure = { stage: 'balance', status: 404, code: 'ACCOUNT_DOES_NOT_EXIST', message }
           Object.assign(app.links[1].accounts[0], { failed: true, failure })
           const book = (account, days) =>

@@ -2,6 +2,7 @@
 // alike are the same and why a debit did not arrive. The last two have windows of their own.
 import { category, paymentKey } from '../../shared/engine.mjs'
 import { decidePair, distinctBillingDays } from '../../shared/forecast.mjs'
+import { ordinal, t } from '../../shared/language.mjs'
 import { bookingBadge, shopTitle } from './categories.mjs'
 import { automaticText, categoryField } from './category-picker.mjs'
 import { choice, planForm, rejectContract, typed } from './contract-dialog.mjs'
@@ -14,7 +15,9 @@ import { itemHeader } from './transactions.mjs'
 
 const accountOf = (c) => esc(account(c.account).name)
 const rhythm = (c) =>
-  periods[c.interval] + (c.interval === 1 ? ' am\u00a0' + c.dom + '.' : ' · ' + date(c.next))
+  c.interval === 1
+    ? t('Monthly on the\u00a0{day}', { day: ordinal(c.dom) })
+    : periods()[c.interval] + ' · ' + date(c.next)
 
 // A contract with both answers below it. The line itself opens the contract to change it.
 function entry(c) {
@@ -23,8 +26,8 @@ function entry(c) {
     '<div class="reviewEntry">' +
     contractLine(c) +
     '<div class="pairActions">' +
-    btn('rejectListed-' + place, 'Kein Vertrag') +
-    btn('confirmListed-' + place, icon('check') + 'Bestätigen') +
+    btn('rejectListed-' + place, t('Not a contract')) +
+    btn('confirmListed-' + place, icon('check') + t('Confirm')) +
     '</div></div>'
   )
 }
@@ -32,7 +35,7 @@ export const confirmListed = (index) =>
   answer('confirmListed-' + index, () => {
     const { id, interval } = contractAt(index)
     app.data.cycles[id] = interval
-    return save('Vertrag bestätigt')
+    return save(t('Contract confirmed'))
   })
 export const rejectListed = (index) =>
   answer('rejectListed-' + index, () => rejectContract(contractAt(index)))
@@ -73,34 +76,38 @@ export function reviewPage() {
   // The questions at the top settle these contracts as well.
   const asked = new Set([...app.contractPairs.flat(), ...app.missing].map((c) => c.id))
   const missed = app.missing.map((c, i) =>
-    question('missed-' + i, c, shopTitle(c), [accountOf(c) + ' · erwartet am ' + date(c.date)]),
+    question('missed-' + i, c, shopTitle(c), [
+      accountOf(c) + ' · ' + t('expected on {day}', { day: date(c.date) }),
+    ]),
   )
   return (
     section(
-      'Mögliche Doppelverträge',
-      'Gleicher Anbieter und gleicher Betrag. Ist es ein Vertrag oder sind es zwei?',
+      t('Possible duplicates'),
+      t('Same provider and same amount. Is it one contract or two?'),
       pairQuestions(false),
     ) +
       section(
-        'Parallele Abos',
-        'Derselbe Anbieter bucht zweimal im Monat den gleichen Betrag ab. Sind es zwei Verträge, gib ihnen eigene Namen.',
+        t('Parallel subscriptions'),
+        t(
+          'The same provider charges the same amount twice a month. If these are two contracts, give each its own name.',
+        ),
         pairQuestions(true),
       ) +
       section(
-        'Abbuchung ausgeblieben?',
-        'Seit mindestens sieben Tagen fehlt die erwartete Buchung.',
+        t('Payment missing?'),
+        t('The expected transaction has been missing for at least seven days.'),
         missed,
       ) +
       section(
-        'Vorschläge',
-        'Zählen erst mit, wenn du sie bestätigst.',
+        t('Suggestions'),
+        t('They only count once you confirm them.'),
         app.suggestions.map(entry),
       ) +
       section(
-        'Schon eingeplant',
-        'Automatisch erkannt. Stimmen Betrag und Termin?',
+        t('Already planned'),
+        t('Detected automatically. Are the amount and the date right?'),
         app.active.filter((c) => !c.manual && !asked.has(c.id)).map(entry),
-      ) || '<section><p>Alle Verträge geprüft.</p></section>'
+      ) || '<section><p>' + t('All contracts reviewed.') + '</p></section>'
   )
 }
 
@@ -109,30 +116,30 @@ export function missedDialog(index) {
   const c = app.missing[index]
   const reason = (act, symbol, title, hint) => pageLine(act, { symbol, title, hint })
   const form = modal(
-    'Abbuchung ausgeblieben?',
-    itemHeader(c, 'Erwartet am ' + date(c.date, { day: 'numeric', month: 'long' })) +
+    t('Payment missing?'),
+    itemHeader(
+      c,
+      t('Expected on {day}', {
+        day: date(c.date, { day: 'numeric', month: 'long' }),
+      }),
+    ) +
       group(
-        'Was ist passiert?',
-        reason(
-          'finishPlan',
-          'check',
-          'Der Vertrag ist beendet',
-          'Keine weiteren Zahlungen einplanen',
-        ),
-        reason('dismissDue', 'clock', 'Die Zahlung kommt später', 'Diesen Hinweis ausblenden'),
+        t('What happened?'),
+        reason('finishPlan', 'check', t('The contract has ended'), t('Plan no further payments')),
+        reason('dismissDue', 'clock', t('The payment comes later'), t('Hide this notice')),
         reason(
           'checkPlan',
           'pencil',
-          'Etwas hat sich geändert',
-          'Betrag, Tag oder Turnus anpassen',
+          t('Something has changed'),
+          t('Adjust amount, day or interval'),
         ),
         c.manual
           ? ''
           : reason(
               'rejectMissing-' + index,
               'close',
-              'Es war nie ein Vertrag',
-              'Nicht mehr einplanen',
+              t('It was never a contract'),
+              t('Stop planning it'),
             ),
       ),
   )
@@ -141,31 +148,31 @@ export function missedDialog(index) {
   find('dismissDue').onclick = () => {
     app.data.dismissedDebits ??= []
     app.data.dismissedDebits.push(paymentKey(c))
-    save('Hinweis ausgeblendet')
+    save(t('Notice hidden'))
   }
   find('checkPlan').onclick = () => planForm(c)
 }
 function endDialog(c, back) {
   const last = c.rows[0]?.date
   const form = modal(
-    'Vertrag beendet',
-    backLink('back', 'Zurück') +
-      itemHeader(c, last ? 'Zuletzt am ' + nearDate(last) : 'Noch keine Buchung') +
+    t('Contract ended'),
+    backLink('back', t('Back')) +
+      itemHeader(c, last ? t('Last on {day}', { day: nearDate(last) }) : t('No transaction yet')) +
       '<div class="txBox txPlain">' +
       choice(
-        'Vertragsende',
+        t('End of contract'),
         '<span class="pick"><input type="date" name="until" required value="' +
           (last || app.today) +
           '" max="' +
           app.today +
           '"></span>',
-        'Danach plant Piepen keine Zahlung mehr ein.',
+        t('Piepen will not plan any payments after that.'),
       ) +
       '</div>',
     (f) => {
       app.data.plans[c.id] = { ...app.data.plans[c.id], end: f.until }
       app.data.cycles[c.id] = c.interval
-      return save('Vertragsende gespeichert')
+      return save(t('End of contract saved'))
     },
   )
   form.querySelector('[data-act=back]').onclick = back
@@ -193,19 +200,21 @@ export function compareDialog(index) {
     (c.rows
       .slice(0, 4)
       .map((r) => '<li>' + nearDate(r.date) + '</li>')
-      .join('') || '<li>Noch keine Buchung</li>') +
+      .join('') || '<li>' + t('No transaction yet') + '</li>') +
     '</ul>' +
-    btn('plan-' + placeOf(c), 'Öffnen ' + icon('right'), 'link') +
+    btn('plan-' + placeOf(c), t('Open') + ' ' + icon('right'), 'link') +
     '</div>'
   const form = modal(
-    'Ein Vertrag oder zwei?',
-    itemHeader(pair[0], 'Zweimal der gleiche Betrag', pairName(pair)) +
+    t('One contract or two?'),
+    itemHeader(pair[0], t('The same amount twice'), pairName(pair)) +
       '<div class="seriesCompare">' +
       pair.map(card).join('') +
       '</div><div class="pairActions">' +
-      btn('keepSeparate', 'Zwei Verträge') +
-      btn('joinPair', icon('check') + 'Ein Vertrag') +
-      '</div><p class="accountNote">Bei „Ein Vertrag“ plant Piepen nur noch eine der beiden Abbuchungen ein.</p>',
+      btn('keepSeparate', t('Two contracts')) +
+      btn('joinPair', icon('check') + t('One contract')) +
+      '</div><p class="accountNote">' +
+      t('With “One contract”, Piepen will only plan one of the two payments.') +
+      '</p>',
   )
   const back = () => compareDialog(index)
   form.querySelector('[data-act=keepSeparate]').onclick = () => separateDialog(pair, back)
@@ -215,13 +224,15 @@ export function compareDialog(index) {
 function joinDialog(pair, back) {
   const labels = pairLabels(pair)
   const form = modal(
-    'Ein Vertrag',
-    backLink('back', 'Zurück zum Vergleich') +
-      itemHeader(pair[0], 'Alle Buchungen bleiben erhalten', pairName(pair)) +
+    t('One contract'),
+    backLink('back', t('Back to comparison')) +
+      itemHeader(pair[0], t('All transactions are kept'), pairName(pair)) +
       group(
-        'Welche Abbuchung läuft weiter?',
+        t('Which payment continues?'),
         ...pair.map((c, i) => {
-          const last = c.rows.length ? ' · zuletzt am ' + nearDate(c.rows[0].date) : ''
+          const last = c.rows.length
+            ? ' · ' + t('last on {day}', { day: nearDate(c.rows[0].date) })
+            : ''
           return pageLine('keep-' + i, { ...labels[i], hint: labels[i].hint + last })
         }),
       ),
@@ -230,7 +241,7 @@ function joinDialog(pair, back) {
   pair.forEach((c, i) => {
     form.querySelector('[data-act=keep-' + i + ']').onclick = () => {
       decidePair(app.data, c, pair[1 - i], true)
-      save('Verträge zusammengeführt')
+      save(t('Contracts merged'))
     }
   })
 }
@@ -244,9 +255,9 @@ function separateDialog(pair, back) {
       ' · ' +
       rhythm(c) +
       '</h3><div class="txBox txPlain">' +
-      choice('Name', typed('title' + i, shopTitle(c), 'required maxlength="200"')) +
+      choice(t('Name'), typed('title' + i, shopTitle(c), 'required maxlength="200"')) +
       choice(
-        'Kategorie',
+        t('Category'),
         categoryField('planCat' + i, plan.cat || '', automaticText(automatic), {
           auto: automatic,
           plain: true,
@@ -256,14 +267,14 @@ function separateDialog(pair, back) {
     )
   }
   const form = modal(
-    'Zwei Verträge',
-    backLink('back', 'Zurück zum Vergleich') +
-      itemHeader(pair[0], 'Gib beiden einen eigenen Namen', pairName(pair)) +
+    t('Two contracts'),
+    backLink('back', t('Back to comparison')) +
+      itemHeader(pair[0], t('Give each its own name'), pairName(pair)) +
       pair.map(details).join(''),
     (f) => {
       const chosen = pair.map((c, i) => ({ title: f['title' + i], cat: f['planCat' + i] }))
       decidePair(app.data, ...pair, false, chosen)
-      return save('Als zwei Verträge gespeichert')
+      return save(t('Saved as two contracts'))
     },
   )
   form.querySelector('[data-act=back]').onclick = back

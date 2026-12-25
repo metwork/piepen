@@ -1,15 +1,23 @@
 // Building blocks of the evaluation pages: whole amounts, bars, columns and folded parts.
 import { day } from '../../shared/engine.mjs'
+import { locale, t } from '../../shared/language.mjs'
 import { paint } from './categories.mjs'
-import { date, esc, icon } from './dom.mjs'
+import { date, esc, hiddenAmount, icon } from './dom.mjs'
 import { app } from './state.mjs'
 
 // Overviews show whole euros. The pages behind them have the cents.
+const whole = {
+  style: 'currency',
+  currency: 'EUR',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+}
 export const euros = (n) =>
-  app.hidden ? '••••\u00a0€' : (Math.round(n / 100) || 0).toLocaleString('de-DE') + '\u00a0€'
+  app.hidden ? hiddenAmount() : (Math.round(n / 100) || 0).toLocaleString(locale, whole)
 export const percent = (n) =>
-  app.hidden ? '••\u00a0%' : (Math.round(100 * n) || 0).toLocaleString('de-DE') + '\u00a0%'
-export const plural = (n, one, many) => n.toLocaleString('de-DE') + ' ' + (n === 1 ? one : many)
+  app.hidden
+    ? t('••%')
+    : (Math.round(100 * n) / 100 || 0).toLocaleString(locale, { style: 'percent' })
 // A period is named after the month most of it falls in.
 export const periodTitle = (start, opts = { month: 'long', year: 'numeric' }) =>
   date(day(start, 14), opts)
@@ -90,21 +98,23 @@ export function periodStepper({ at, history }) {
   const { start } = at(app.monthOffset)
   return stepper(
     periodTitle(start),
-    ['older', 'Vorheriger Zeitraum', start <= history.all],
-    ['newer', 'Nächster Zeitraum', !app.monthOffset],
+    ['older', t('Previous period'), start <= history.all],
+    ['newer', t('Next period'), !app.monthOffset],
   )
 }
 
 // Named below a period whose beginning lies before the first booking.
 export const incomplete = ({ history }) =>
   history.first.size
-    ? 'Buchungen erst ab dem ' + date(history.all, { day: 'numeric', month: 'long' })
-    : 'Noch keine Buchungen'
+    ? t('Transactions only go back to {day}', {
+        day: date(history.all, { day: 'numeric', month: 'long' }),
+      })
+    : t('No transactions yet')
 
 // Columns with a tap target each. The text below names the selected one. Columns far above
 // the others are cut off at the edge, so that the others stay readable.
 export function columns(items, format, selected = items.length - 1) {
-  if (app.hidden) return '<p>Das Diagramm ist zusammen mit den Beträgen ausgeblendet.</p>'
+  if (app.hidden) return '<p>' + t('The chart is hidden along with the amounts.') + '</p>'
   if (!items.length) return ''
   const sizes = items
     .map((m) => Math.abs(m.value))
@@ -150,9 +160,7 @@ export function columns(items, format, selected = items.length - 1) {
     '</div><p class="columnDetail" aria-live="polite">' +
     esc(items[selected]?.detail || '') +
     '</p>' +
-    (cap < Infinity
-      ? '<p class="hint">Angeschnittene Balken reichen über die Skala hinaus.</p>'
-      : '')
+    (cap < Infinity ? '<p class="hint">' + t('Cut-off bars go beyond the scale.') + '</p>' : '')
   )
 }
 export function selectColumn(button) {

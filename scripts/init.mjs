@@ -3,7 +3,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 const origin = process.argv[2] || 'http://localhost:5173'
 const url = new URL(origin)
 if (url.origin !== origin || (url.protocol !== 'https:' && origin !== 'http://localhost:5173'))
-  throw Error('HTTPS-Basisadresse ohne Pfad angeben')
+  throw Error('Please give the HTTPS address without a path')
 mkdirSync('secrets', { recursive: true, mode: 0o700 })
 const key = () => randomBytes(32).toString('hex')
 const config = [
@@ -15,5 +15,5 @@ const config = [
 ].join('\n')
 writeFileSync('.env', config + '\n', { flag: 'wx', mode: 0o600 })
 console.log(
-  'Konfiguration in .env gespeichert. FM_KEY separat sichern. Beim ersten Start zeigt Piepen einen Einrichtungslink an.',
+  'Configuration saved in .env. Keep a copy of the FM_KEY in a separate place. On its first start Piepen shows a setup link.',
 )

@@ -115,7 +115,10 @@ test('Push subscriptions · simulated delivery and removal of expired devices', 
   const { db } = fixture(t)
   let count = 0
   const service = pushService(db, 'mailto:user@example.org', async (sub, msg) => {
-    assert.deepEqual(JSON.parse(msg), { alerts: ['price'] })
+    assert.deepEqual(JSON.parse(msg), {
+      alerts: ['price'],
+      body: 'A contract has become more expensive.',
+    })
     count++
     throw Object.assign(Error(), { statusCode: 410 })
   })
@@ -131,6 +134,21 @@ test('Push subscriptions · simulated delivery and removal of expired devices', 
   await assert.rejects(service.notify(['test'], 'https://web.push.apple.com/test'), {
     status: 404,
   })
+})
+test('Notifications speak the language of the installation', async (t) => {
+  const { db } = fixture(t)
+  const sent = []
+  const send = async (sub, message) => sent.push(JSON.parse(message).body)
+  const service = pushService(db, 'mailto:user@example.org', send)
+  const endpoint = 'https://web.push.apple.com/test'
+  service.subscribe({ endpoint, keys: { auth: 'a', p256dh: 'b' } })
+  await service.notify(['price', 'expense'])
+  db.put('language', 'de')
+  await service.notify(['price', 'expense'])
+  assert.deepEqual(sent, [
+    'A contract has become more expensive. Unusual expense detected.',
+    'Ein Vertrag wurde teurer. Ungewöhnliche Ausgabe erkannt.',
+  ])
 })
 test('Compose · local service, persistent data path and optional HTTPS', () => {
   const app = parse(readFileSync('compose.yaml', 'utf8')).services.piepen

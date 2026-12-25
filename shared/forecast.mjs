@@ -11,6 +11,7 @@ import {
   stillDue,
 } from './contract-groups.mjs'
 import { accountIds, archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
+import { t } from './language.mjs'
 import { openAccounts, prepare } from './ledger.mjs'
 import { unnamed } from './rows.mjs'
 
@@ -298,14 +299,14 @@ export function duplicateContracts(s, active) {
 
 export function decidePair(s, keep, other, merge, details) {
   if (!duplicateContracts(s, [keep, other]).length || keep.id === other.id)
-    throw Error('Bitte die Verträge erneut prüfen.')
+    throw Error(t('Please check the contracts again.'))
   if (!merge) {
     if (details) {
       const pair = [keep, other]
       const plans = pair.map((c, i) => {
         const title = details[i]?.title?.trim()
         if (!title || title.length > 200)
-          throw Error('Bitte für beide Verträge einen Namen mit höchstens 200 Zeichen angeben.')
+          throw Error(t('Please enter a name with at most 200 characters for both contracts.'))
         return { ...s.plans[c.id], title, cat: details[i].cat || '' }
       })
       // Naming both says as well that they are contracts.
@@ -522,11 +523,11 @@ export function statementGroups(s, active, posted, expected, excluded, contractO
     active.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end).map((r) => [r, c])),
   )
   const groups = [
-    'Einnahmen',
-    'Verträge',
-    'Sparen & Anlegen',
-    'Sonstige Ausgaben',
-    'Nicht mitgezählt',
+    t('Income'),
+    t('Contracts'),
+    t('Savings & investments'),
+    t('Other spending'),
+    t('Not counted'),
   ].map((name) => ({ name, booked: [], pending: [], expected: [] }))
   const isSaving = (cat) => (parentOf(s, cat) || cat) === special.savings
   for (const r of posted) {

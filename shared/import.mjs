@@ -4,6 +4,7 @@ import { special } from './category-names.mjs'
 import { partnerName, payeeName } from './contract-groups.mjs'
 import { removeAccount } from './contracts.mjs'
 import { day, distance } from './dates.mjs'
+import { t } from './language.mjs'
 import { ownerEvidence } from './ledger.mjs'
 import { paidTo, serviceOf } from './payment-services.mjs'
 import { cardDates } from './purchases.mjs'
@@ -164,7 +165,7 @@ export async function planImport(s, file, today) {
           id: a.newId,
           own: a.own,
           ...(ending && { iban: a.number }),
-          name: (title || 'Konto') + (ending && ' …' + ending),
+          name: (title || t('Account')) + (ending && ' …' + ending),
           kind: /tagesgeld|festgeld|spar(?!kasse|da)/i.test(title) ? 'Sparkonto' : 'Girokonto',
           balance: balance || 0,
           closed: true,

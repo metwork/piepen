@@ -1,9 +1,10 @@
 import { prepare, removeAccount } from '../../shared/engine.mjs'
+import { decimalSign, t } from '../../shared/language.mjs'
 import { accountForm, closeAccount, sortAccounts } from './accounts.mjs'
 import { bankAccess } from './bank-access.mjs'
 import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { pickCategory } from './category-picker.mjs'
-import { manage, manageShops } from './categories.mjs'
+import { bookedName, manage, manageShops } from './categories.mjs'
 import { newContract, planForm } from './contract-dialog.mjs'
 import {
   compareDialog,
@@ -13,7 +14,7 @@ import {
   rejectMissing,
 } from './contract-review.mjs'
 import { contractAt } from './contracts.mjs'
-import { $, backLink, copyText, dialog, modal, notice } from './dom.mjs'
+import { $, backLink, copyText, dialog, modal, notice, plainMoney } from './dom.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
 import { chooseFile, importPage, undoDialog } from './import-dialog.mjs'
@@ -93,42 +94,52 @@ async function signOut() {
 async function signOutEverywhere() {
   await api('logout-all')
   showLogin()
-  notice('Alle Geräte abgemeldet')
+  notice(t('All devices signed out'))
 }
-const backToData = () => backLink('dataPrefs', 'Daten & Backup')
+const backToData = () => backLink('dataPrefs', t('Data & backup'))
 function migrateDialog() {
   if (app.version !== 0 || !app.saved) return
   modal(
-    'Lokale Daten übernehmen?',
+    t('Copy local data to the server?'),
     backToData() +
-      '<p>Konten, Umsätze und Regeln werden auf diesem Server gespeichert. Die bisherige lokale Kopie bleibt bestehen.</p>',
+      '<p>' +
+      t(
+        'Accounts, transactions and rules are stored on this server. The local copy stays as it is.',
+      ) +
+      '</p>',
     async () => {
       app.data = prepare(structuredClone(app.saved))
       app.demo = false
-      await save('Übernommen')
+      await save(t('Local data copied'))
     },
-    'Übernehmen',
+    t('Copy|local data'),
   )
 }
 function disconnectDialog(id) {
   modal(
-    'Verbindung trennen?',
-    '<p>Piepen ruft bei dieser Bank dann nichts mehr ab. Deine Buchungen bleiben erhalten.</p>',
+    t('Disconnect?'),
+    '<p>' +
+      t('Piepen will no longer fetch anything from this bank. Your transactions stay.') +
+      '</p>',
     async () => {
       await loadBank('disconnect', { id: id })
       dialog.close()
     },
-    'Verbindung trennen',
+    t('Disconnect'),
   )
 }
 function removeAccountDialog(id) {
   modal(
-    'Konto entfernen?',
-    '<p>Damit werden alle Buchungen des Kontos entfernt.' +
-      (app.managed ? ' Das betrifft alle synchronisierten Geräte.' : '') +
-      (account(id).bank
-        ? ' Das Konto bleibt vom Bankabruf ausgeschlossen, bis du es wieder aktivierst.'
-        : '') +
+    t('Remove account?'),
+    '<p>' +
+      [
+        t('This removes all transactions of the account.'),
+        app.managed && t('It affects all synchronized devices.'),
+        account(id).bank &&
+          t('The account stays excluded from the bank sync until you activate it again.'),
+      ]
+        .filter(Boolean)
+        .join(' ') +
       '</p>',
     () => {
       if (account(id).bank) {
@@ -137,15 +148,15 @@ function removeAccountDialog(id) {
       }
       removeAccount(app.data, id, app.today)
       app.accountFilter = ''
-      save('Konto entfernt')
+      save(t('Account removed'))
     },
-    'Entfernen',
+    t('Remove'),
   )
 }
 function resetDialog() {
   modal(
-    'Alle eigenen Daten löschen?',
-    backToData() + '<p>Damit gehen alle lokalen Buchungen und Regeln verloren.</p>',
+    t('Delete all your data?'),
+    backToData() + '<p>' + t('This deletes all local transactions and rules.') + '</p>',
     () => {
       localStorage.removeItem(storage)
       sessionStorage.removeItem('fm-access')
@@ -156,23 +167,20 @@ function resetDialog() {
       dialog.close()
       render()
     },
-    'Endgültig löschen',
+    t('Delete for good'),
   )
 }
 function exportTransactions() {
+  // Spreadsheets expect a semicolon where the comma stands in the amounts.
+  const separator = decimalSign() === ',' ? ';' : ','
+  const titles = [t('Date'), t('Name'), t('Amount'), t('Reference'), t('Account')]
   const csv = [
-    'Datum;Name;Betrag;Verwendungszweck;Konto',
+    titles.join(separator),
     ...app.data.rows.map((r) =>
-      [
-        r.date,
-        r.name,
-        (r.amount / 100).toFixed(2).replace('.', ','),
-        r.note || '',
-        account(r.account).name,
-      ]
+      [r.date, bookedName(r), plainMoney(r.amount), r.note || '', account(r.account).name]
         .map((v, i) => (i !== 2 && /^[=+@-]/.test(v) ? "'" + v : v))
         .map((v) => '"' + v.replaceAll('"', '""') + '"')
-        .join(';'),
+        .join(separator),
     ),
   ].join('\r\n')
   const link = document.createElement('a')
@@ -201,7 +209,7 @@ const actions = {
   wholePurpose(button) {
     const rest = button.previousElementSibling
     rest.hidden = !rest.hidden
-    button.textContent = rest.hidden ? '… mehr' : 'weniger'
+    button.textContent = rest.hidden ? t('… more') : t('less')
   },
   filters(button) {
     app.filtersOpen = button.ariaExpanded !== 'true'
@@ -290,7 +298,7 @@ const actionsWithArgument = {
   excludeBank: async (id) => {
     await loadBank('excludeBank', { id })
     if (app.data.excludedBankIds?.includes(id))
-      notice('Konto vom Abruf ausgeschlossen. Du kannst es jederzeit wieder aktivieren.')
+      notice(t('Account excluded from the sync. You can activate it again at any time.'))
   },
   closeAccount,
   undoImport: undoDialog,

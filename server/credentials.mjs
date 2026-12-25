@@ -89,7 +89,7 @@ export function qrSvg(text) {
     full +
     ' ' +
     full +
-    '" shape-rendering="crispEdges" role="img" aria-label="QR-Code für die Authenticator-App">' +
+    '" shape-rendering="crispEdges">' +
     '<rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' +
     path +
     '"/></svg>'
