@@ -37,7 +37,7 @@ const line = (label, value, hint) =>
   '</span></div>'
 function reservations(a) {
   const held = a.pending || []
-  if (!held.length) return line('Vorgemerkt', 'Nichts')
+  if (!held.length) return line('Vorgemerkt', 'Keine Umsätze')
   const total = sum(held)
   // Not every bank says what its balance consists of.
   const known = containsPending(a)
@@ -59,9 +59,9 @@ async function saveClosed(a, closed) {
 }
 export const closeAccount = (id) => saveClosed(account(id), true)
 const closing = (a) =>
-  '<div class="txBox"><label class="check txToggle"><span>Konto ist geschlossen<small>' +
-  (a.bank ? 'Wird nicht mehr abgerufen und zählt' : 'Zählt') +
-  ' nicht mehr zum Gesamtsaldo. Seine Buchungen bleiben.</small></span>' +
+  '<div class="txBox"><label class="check txToggle"><span>Konto als geschlossen markieren<small>' +
+  (a.bank ? 'Piepen ruft es dann nicht mehr ab und zählt es' : 'Es zählt dann') +
+  ' nicht mehr zum Gesamtsaldo. Die Buchungen bleiben erhalten.</small></span>' +
   '<input type="checkbox" name="closed"' +
   (a.closed ? ' checked' : '') +
   '></label></div>'
@@ -105,7 +105,7 @@ export function accountForm(a) {
       closing(a) +
       boxAction(
         btn('remove-' + a.id, 'Konto entfernen', 'link danger'),
-        'Seine Buchungen verschwinden aus Piepen, auch aus den Analysen.',
+        'Piepen löscht auch alle Buchungen dieses Kontos. Sie fehlen dann in den Analysen.',
       ),
     (f) => {
       a.name = f.title.trim() || automatic

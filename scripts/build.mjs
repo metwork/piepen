@@ -1,10 +1,40 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { findShop, shopSlug } from '../shared/merchants.mjs'
 import { shopFiles } from '../web/shop-files.mjs'
 
-const read = (f) => readFileSync('web/' + f, 'utf8').replaceAll('\r\n', '\n')
+const text = (f) => readFileSync(f, 'utf8').replaceAll('\r\n', '\n')
+const read = (f) => text('web/' + f)
 const image = (f) => 'data:image/png;base64,' + readFileSync('web/' + f).toString('base64')
+
+// The version names the day of the last change to the program, with a number from the second one
+// that day. The fingerprint tells whether a file has changed since, so the check on GitHub fails if
+// the version was not renewed.
+async function renewVersion() {
+  const module = 'shared/version.mjs'
+  const { version, fingerprint } = await import('../' + module)
+  const files = ['server', 'shared', 'web'].flatMap((folder) =>
+    readdirSync(folder, { recursive: true }).map((f) => folder + '/' + f.replaceAll('\\', '/')),
+  )
+  const hash = createHash('sha256')
+  for (const f of ['package-lock.json', 'server.mjs', ...files.sort()]) {
+    if (f === module || !/\.(css|html|js|json|mjs|png|webmanifest)$/.test(f)) continue
+    hash.update(f).update(f.endsWith('.png') ? readFileSync(f) : text(f))
+  }
+  const current = hash.digest('hex').slice(0, 12)
+  if (current === fingerprint) return
+  const today = new Date().toLocaleDateString('sv').replaceAll('-', '.')
+  const [day, n = 1] = version.split('-')
+  const next = day === today ? day + '-' + (Number(n) + 1) : today
+  writeFileSync(
+    module,
+    text(module)
+      .replace("'" + version + "'", "'" + next + "'")
+      .replace("'" + fingerprint + "'", "'" + current + "'"),
+  )
+}
+await renewVersion()
 
 // The merchants of the example data that have an icon. Without anything saved in the browser the
 // app state holds the example data.

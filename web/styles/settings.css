@@ -128,6 +128,10 @@
   width: 17px;
   height: 17px;
 }
+.prefRow > .link {
+  flex: none;
+  font-size: 14px;
+}
 .prefs [hidden] {
   display: none;
 }
@@ -216,6 +220,11 @@
   padding: 0 8px;
   border: none;
   color: var(--danger);
+}
+.appVersion {
+  color: var(--dim);
+  font-size: 13px;
+  text-align: center;
 }
 /* Categories: a search, and one block for each main category with its subcategories below. The
    search may shrink, otherwise it would be wider than a small phone. */
@@ -327,24 +336,42 @@
 .prefPart .danger {
   padding: 0;
 }
-/* An import, with the way back next to it. */
-.importLine {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 4px;
-  padding: 10px 14px;
-  border-radius: 13px;
-  background: var(--soft);
-  font-size: 14px;
-  font-weight: 600;
+/* What to do, one step after the other. */
+.steps {
+  display: grid;
+  gap: 11px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
 }
-.importLine small {
-  display: block;
-  color: var(--dim);
+.steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  font-size: 15px;
+  line-height: 1.45;
+  counter-increment: step;
+}
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  height: 26px;
+  /* In the middle of the first line. */
+  margin-top: -2px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--accent);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 700;
+}
+.importFile > .primary {
+  width: 100%;
+}
+.importFile > p:empty {
+  display: none;
 }
 form:has(.importHead) > .settingsBack {
   margin-block: -9px -5px;

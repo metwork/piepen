@@ -185,6 +185,7 @@ const handlers = {
     const { name, bytes } = db.backup()
     return { name, content: bytes.toString('base64') }
   },
+  'last-backup': () => ({ at: db.lastBackup() }),
   subscribe(args) {
     push.subscribe(args)
     return { ok: true }

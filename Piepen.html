@@ -2779,6 +2779,10 @@ form:has(.knownPartners) .txRow input::placeholder {
   width: 17px;
   height: 17px;
 }
+.prefRow > .link {
+  flex: none;
+  font-size: 14px;
+}
 .prefs [hidden] {
   display: none;
 }
@@ -2867,6 +2871,11 @@ form:has(.knownPartners) .txRow input::placeholder {
   padding: 0 8px;
   border: none;
   color: var(--danger);
+}
+.appVersion {
+  color: var(--dim);
+  font-size: 13px;
+  text-align: center;
 }
 /* Categories: a search, and one block for each main category with its subcategories below. The
    search may shrink, otherwise it would be wider than a small phone. */
@@ -2978,24 +2987,42 @@ form:has(.knownPartners) .txRow input::placeholder {
 .prefPart .danger {
   padding: 0;
 }
-/* An import, with the way back next to it. */
-.importLine {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 4px;
-  padding: 10px 14px;
-  border-radius: 13px;
-  background: var(--soft);
-  font-size: 14px;
-  font-weight: 600;
+/* What to do, one step after the other. */
+.steps {
+  display: grid;
+  gap: 11px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
 }
-.importLine small {
-  display: block;
-  color: var(--dim);
+.steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  font-size: 15px;
+  line-height: 1.45;
+  counter-increment: step;
+}
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  height: 26px;
+  /* In the middle of the first line. */
+  margin-top: -2px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--accent);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 700;
+}
+.importFile > .primary {
+  width: 100%;
+}
+.importFile > p:empty {
+  display: none;
 }
 form:has(.importHead) > .settingsBack {
   margin-block: -9px -5px;
@@ -10029,7 +10056,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm }) {
       form.requestSubmit();
     };
 }
-function edit(i, back2, memo) {
+function edit(i, back, memo) {
   const r = app.data.rows[i];
   if (!r) return;
   const saved2 = r.memo || "";
@@ -10041,25 +10068,25 @@ function edit(i, back2, memo) {
   const { chart: chart2 = "", others } = merchantHistory(r);
   modal(
     "Buchung",
-    (back2 ? backLink("bookingBack", back2.label) : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + pairRow(p) + contractRow(r, c, k) + memoRow(memo) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact("Verlauf", others) : "") + "</dl>" + chart2 + moreOptions(r),
+    (back ? backLink("bookingBack", back.label) : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + pairRow(p) + contractRow(r, c, k) + memoRow(memo) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact("Verlauf", others) : "") + "</dl>" + chart2 + moreOptions(r),
     async (f) => {
       await saveBooking(i, r, k, f);
-      back2?.open(true);
+      back?.open(true);
     }
   );
-  if (back2) $('[data-act="bookingBack"]').onclick = () => back2.open();
+  if (back) $('[data-act="bookingBack"]').onclick = () => back.open();
   wireBookingDialog(r, p, k, proposal);
   if (memo !== saved2) dialog.querySelector("form > .primary").hidden = false;
-  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back2);
+  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back);
   markSeen(r);
 }
-function openPair(r, p, back2) {
-  if (back2?.row === p) return back2.open();
+function openPair(r, p, back) {
+  if (back?.row === p) return back.open();
   const form = dialog.querySelector("form");
   edit(app.data.rows.indexOf(p), {
     label: "Zurück zur Buchung",
     row: r,
-    open: (saved2) => saved2 ? edit(app.data.rows.indexOf(r), back2, form.elements.memo.value) : dialog.replaceChildren(form)
+    open: (saved2) => saved2 ? edit(app.data.rows.indexOf(r), back, form.elements.memo.value) : dialog.replaceChildren(form)
   });
 }
 function pendingAction(r) {
@@ -10694,10 +10721,10 @@ function planForm(c, draft = {}) {
 var words2 = ({ symbol, badge: badge2, title: title2, hint }) => (badge2 || (symbol ? icon(symbol) : "")) + "<span>" + title2 + (hint ? "<small>" + hint + "</small>" : "") + "</span>";
 var group = (title2, ...lines2) => '<div class="prefGroup"><h3>' + title2 + "</h3><div>" + lines2.join("") + "</div></div>";
 var pageLine = (act, text, value = "", look = "prefValue") => btn(act, words2(text) + '<b class="' + look + '">' + value + "</b>" + icon("next"), "prefRow");
+var actionLine = (act, text) => btn(act, words2(text), "prefRow");
 var choiceLine = (id, text, items, value) => '<label class="prefRow">' + words2(text) + pick(id, items, value) + "</label>";
 var switchLine = (id, text, on) => '<label class="prefRow txToggle">' + words2(text) + '<input type="checkbox" id="' + id + '"' + (on ? " checked" : "") + "></label>";
 var factLine = (text, value = "") => '<div class="prefRow">' + words2(text) + value + "</div>";
-var part = (title2, text, button = "") => '<div class="prefPart"><h3>' + title2 + "</h3><p>" + text + "</p>" + button + "</div>";
 
 // web/ui/contract-review.mjs
 var accountOf = (c) => esc(account(c.account).name);
@@ -10794,7 +10821,7 @@ function missedDialog(index2) {
   };
   find("checkPlan").onclick = () => planForm(c);
 }
-function endDialog(c, back2) {
+function endDialog(c, back) {
   const last = c.rows[0]?.date;
   const form = modal(
     "Vertrag beendet",
@@ -10809,7 +10836,7 @@ function endDialog(c, back2) {
       return save("Vertragsende gespeichert");
     }
   );
-  form.querySelector("[data-act=back]").onclick = back2;
+  form.querySelector("[data-act=back]").onclick = back;
 }
 function pairLabels(pair) {
   const named = shopTitle(pair[0]) !== shopTitle(pair[1]);
@@ -10825,11 +10852,11 @@ function compareDialog(index2) {
     "Ein Vertrag oder zwei?",
     itemHeader(pair[0], "Zweimal der gleiche Betrag", pairName(pair)) + '<div class="seriesCompare">' + pair.map(card2).join("") + '</div><div class="pairActions">' + btn("keepSeparate", "Zwei Verträge") + btn("joinPair", icon("check") + "Ein Vertrag") + '</div><p class="accountNote">Bei „Ein Vertrag“ plant Piepen nur noch eine der beiden Abbuchungen ein.</p>'
   );
-  const back2 = () => compareDialog(index2);
-  form.querySelector("[data-act=keepSeparate]").onclick = () => separateDialog(pair, back2);
-  form.querySelector("[data-act=joinPair]").onclick = () => joinDialog(pair, back2);
+  const back = () => compareDialog(index2);
+  form.querySelector("[data-act=keepSeparate]").onclick = () => separateDialog(pair, back);
+  form.querySelector("[data-act=joinPair]").onclick = () => joinDialog(pair, back);
 }
-function joinDialog(pair, back2) {
+function joinDialog(pair, back) {
   const labels = pairLabels(pair);
   const form = modal(
     "Ein Vertrag",
@@ -10841,7 +10868,7 @@ function joinDialog(pair, back2) {
       })
     )
   );
-  form.querySelector("[data-act=back]").onclick = back2;
+  form.querySelector("[data-act=back]").onclick = back;
   pair.forEach((c, i) => {
     form.querySelector("[data-act=keep-" + i + "]").onclick = () => {
       decidePair(app.data, c, pair[1 - i], true);
@@ -10849,7 +10876,7 @@ function joinDialog(pair, back2) {
     };
   });
 }
-function separateDialog(pair, back2) {
+function separateDialog(pair, back) {
   const details = (c, i) => {
     const plan = app.data.plans[c.id] || {};
     const automatic = category(c.rows[0] || plan.source, app.data);
@@ -10870,7 +10897,7 @@ function separateDialog(pair, back2) {
       return save("Als zwei Verträge gespeichert");
     }
   );
-  form.querySelector("[data-act=back]").onclick = back2;
+  form.querySelector("[data-act=back]").onclick = back;
 }
 
 // web/ui/contracts.mjs
@@ -10950,14 +10977,14 @@ function contractList(items) {
       (c) => (c.amount < 0 && c.cat === special.savings ? 0 : Math.sign(c.amount)) === sign
     );
     if (!list.length) return "";
-    const group2 = (title2, part2) => '<div class="flex groupTitle"><b>' + title2 + " (" + part2.length + ")</b>" + (app.contractOrder === "interval" ? "<b>" + fmt(Math.abs(sum(part2))) + "</b>" : "") + "</div>" + lines(part2);
+    const group2 = (title2, part) => '<div class="flex groupTitle"><b>' + title2 + " (" + part.length + ")</b>" + (app.contractOrder === "interval" ? "<b>" + fmt(Math.abs(sum(part))) + "</b>" : "") + "</div>" + lines(part);
     if (app.contractOrder !== "date")
       list.sort(
         (a, b) => app.contractOrder === "name" ? shopTitle(a).localeCompare(shopTitle(b), "de") : Math.abs(b.amount) - Math.abs(a.amount)
       );
     return '<h2 class="subhead">' + (sign === 1 ? "Einnahmen" : sign === 0 ? "Sparen & Anlegen" : "Ausgaben") + "</h2>" + (app.contractOrder === "interval" ? Object.entries(periods).map(([n, t]) => {
-      const part2 = list.filter((c) => c.interval === +n);
-      return part2.length ? group2(t, part2) : "";
+      const part = list.filter((c) => c.interval === +n);
+      return part.length ? group2(t, part) : "";
     }).join("") : group2("Verträge", list));
   }).join("");
 }
@@ -11107,7 +11134,7 @@ function categoryDialog(index2) {
   const { start } = base().at(offset2);
   const trend = categoryTrend(base(), g.name, offset2);
   const find = (name) => () => categoryTrend(base(), name, offset2, 1)[0].entries.map((e) => e.r);
-  const part2 = (c) => listButton(
+  const part = (c) => listButton(
     c.name,
     periodTitle(start),
     find(c.name),
@@ -11124,7 +11151,7 @@ function categoryDialog(index2) {
         detail: periodTitle(p.start) + ": " + fmt(p.total) + (p.due ? " · davon " + fmt(p.due) + " noch erwartet" : " · " + plural(p.entries.length, "Buchung", "Buchungen"))
       })),
       euros
-    ) + (g.children.length ? "<div>" + g.children.map(part2).join("") + "</div>" : "") + (g.entries.length ? listButton(
+    ) + (g.children.length ? "<div>" + g.children.map(part).join("") + "</div>" : "") + (g.entries.length ? listButton(
       g.name,
       periodTitle(start),
       find(g.name),
@@ -11298,12 +11325,12 @@ function yearPage() {
     return difference({ delta: value - previous, usual: previous });
   };
   const fact2 = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
-  const find = (part2, name) => () => yearReview(base(), year2)[part2].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
-  const line3 = (part2) => (g) => listButton(
-    part2 === "categories" ? g.name : shopTitle(g.entries[0].r),
+  const find = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
+  const line3 = (part) => (g) => listButton(
+    part === "categories" ? g.name : shopTitle(g.entries[0].r),
     String(year2),
-    find(part2, g.name),
-    (part2 === "categories" ? dot2(g.name) : "") + "<span>" + esc(part2 === "categories" ? labelText(g.name) : shopTitle(g.entries[0].r)) + "<small>" + plural(g.entries.length, "Buchung", "Buchungen") + "</small></span><b>" + fmt(g.total) + (part2 === "categories" ? change(g.total, g.previous) : "") + "</b>",
+    find(part, g.name),
+    (part === "categories" ? dot2(g.name) : "") + "<span>" + esc(part === "categories" ? labelText(g.name) : shopTitle(g.entries[0].r)) + "<small>" + plural(g.entries.length, "Buchung", "Buchungen") + "</small></span><b>" + fmt(g.total) + (part === "categories" ? change(g.total, g.previous) : "") + "</b>",
     "row compareRow"
   );
   const nothing = "<p>Keine Ausgaben in diesem Jahr.</p>";
@@ -11417,13 +11444,13 @@ function statementPage() {
   const { now } = p;
   const whole = Math.max(1, p.income, p.spent, p.saved);
   const bar = (label, amount, style) => '<div class="bar ' + style + '"><i style="width:' + (app.hidden ? 100 : 100 * amount / whole) + '%"></i>' + label + "<b>" + fmt(amount) + "</b></div>";
-  const part2 = (label, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
+  const part = (label, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
   const detail = p.groups.map(({ name, booked, pending, expected }, i) => {
     const ignored = i === 4;
     const all = [...booked, ...pending, ...expected];
     const title2 = "<span>" + name + "</span><b>" + (ignored ? all.length : fmt(sum(all))) + "</b>";
     if (!all.length) return '<div class="periodEmpty">' + title2 + "</div>";
-    return '<details class="periodBreakdown"><summary>' + title2 + icon("down") + "</summary>" + part2(ignored ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + part2("Vorgemerkt", pending, true) + part2(ignored ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
+    return '<details class="periodBreakdown"><summary>' + title2 + icon("down") + "</summary>" + part(ignored ? "Interne Umbuchungen" : "Bereits gebucht", booked, false) + part("Vorgemerkt", pending, true) + part(ignored ? "Ausgeschlossene Termine" : "Noch erwartet", expected, true) + "</details>";
   }).join("");
   const newest = Math.min(offset2, -1);
   const past = Array.from({ length: 6 }, (_, i) => newest - 5 + i);
@@ -11539,9 +11566,9 @@ async function setUpAccess(show, done) {
   }
 }
 function bankAccess() {
-  const back2 = dialog.open ? backLink("bankSettings", "Bankabruf") : "";
+  const back = dialog.open ? backLink("bankSettings", "Bankabruf") : "";
   return setUpAccess(
-    (title2, body, submit, label) => modal(title2, back2 + body, submit, label),
+    (title2, body, submit, label) => modal(title2, back + body, submit, label),
     async () => {
       await loadBank();
       if (app.links.length) bankSettings();
@@ -11564,7 +11591,7 @@ var linkedAccounts = () => app.links.flatMap((link) => link.accounts.map((a) => 
 function excludedAccounts() {
   const list = linkedAccounts().filter(({ a }) => isExcluded(a));
   if (!list.length) return "";
-  return '<details class="inactiveBanks"' + foldState("excluded") + "><summary>Vom Abruf ausgeschlossen (" + list.length + ")" + icon("down") + "</summary>" + list.map(
+  return '<details class="inactiveBanks"' + foldState("excluded") + "><summary>Ausgeschlossene Konten (" + list.length + ")" + icon("down") + "</summary>" + list.map(
     ({ link, a }) => btn(
       "excluded-" + esc(a.id),
       bankBadge(link) + '<span class="bankName"><b>' + esc(accountName(a)) + "</b><small>" + [esc(link.name), types[a.about?.type]].filter(Boolean).join(" · ") + "</small></span>" + icon("right"),
@@ -11731,7 +11758,7 @@ function bankSection() {
   const rows2 = others.map(bankRow).join("");
   return '<section class="bankList"><div class="flex"><h2>Bankverbindungen</h2>' + (app.bankReady ? btn("connect", icon("plus") + "Bank verbinden", "link") : "") + "</div>" + (app.bankReady ? bankOverview() : missingAccess()) + retryAction() + open.map(bankRow).join("") + (others.length < 3 ? rows2 : fold2(
     "banks",
-    open.length ? others.length + " weitere Banken" : "Alle Banken anzeigen",
+    open.length ? others.length + " weitere Banken" : "Verbundene Banken (" + others.length + ")",
     rows2,
     open.length && others.every((s) => s.kind === "ok") ? "Alle aktuell" : ""
   )) + excludedAccounts() + "</section>";
@@ -11782,11 +11809,11 @@ function accessGroup() {
 }
 function bankSettings() {
   const linked = app.links.flatMap((link) => link.accounts || []).filter(isFetched);
-  const back2 = Object.entries(historyRanges).map(([id, name]) => [id, name + " zurück"]);
+  const back = Object.entries(historyRanges).map(([id, name]) => [id, name + " zurück"]);
   const firstFetch = choiceLine(
     "historyRange",
     { title: "Erster Abruf", hint: "Soweit die Bank es erlaubt" },
-    Object.fromEntries(back2),
+    Object.fromEntries(back),
     app.historyRange
   );
   const form = modal(
@@ -11805,9 +11832,9 @@ function bankSettings() {
   ]) {
     const control = form.elements[id];
     if (!control) continue;
-    const part2 = control.type === "checkbox" ? "checked" : "value";
+    const part = control.type === "checkbox" ? "checked" : "value";
     control.onchange = () => {
-      const chosen = control[part2];
+      const chosen = control[part];
       error.textContent = "";
       inTurn(async () => {
         try {
@@ -11817,7 +11844,7 @@ function bankSettings() {
           if (id === "syncInterval") await loadBank().catch(() => {
           });
         } catch (e) {
-          control[part2] = app[id];
+          control[part] = app[id];
           tell(error, "Nicht gespeichert. " + e.message);
         }
       });
@@ -12632,7 +12659,7 @@ function manageShops({ term = "", own = false, top = 0 } = {}) {
   refresh();
   box3.scrollTop = top;
 }
-function shopForm(item, back2) {
+function shopForm(item, back) {
   const tag = "shop:" + item?.id;
   const reset = item?.edited || app.data.tags[tag];
   const action = item?.brand ? "Standard wiederherstellen" : "Händler entfernen";
@@ -12647,10 +12674,10 @@ function shopForm(item, back2) {
     (f) => {
       changeShop(app.data, item?.id, f.shopName, f.shopCat, f.aliases.split(","));
       if (item) delete app.data.tags[tag];
-      return save("Händler gespeichert", back2);
+      return save("Händler gespeichert", back);
     }
   );
-  $("[data-act=back]").onclick = back2;
+  $("[data-act=back]").onclick = back;
   if (reset)
     $("[data-act=resetShop]").onclick = () => {
       modal(
@@ -12658,11 +12685,11 @@ function shopForm(item, back2) {
         backLink("back", "Händler bearbeiten") + "<p>Die eigene Händlerregel für " + esc(item.name) + " wird entfernt. Deine Buchungen bleiben erhalten.</p>",
         () => {
           removeShop(app.data, item.id);
-          return save("Händlerregel entfernt", back2);
+          return save("Händlerregel entfernt", back);
         },
         action
       );
-      $("[data-act=back]").onclick = () => shopForm(item, back2);
+      $("[data-act=back]").onclick = () => shopForm(item, back);
     };
 }
 var familyColors = {
@@ -12734,7 +12761,7 @@ function manage({ term = "", top = 0 } = {}) {
     labelForm(name, () => manage(here));
   };
 }
-function labelForm(old, back2) {
+function labelForm(old, back) {
   const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
   const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
   const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
@@ -12753,10 +12780,10 @@ function labelForm(old, back2) {
         symbol: f.symbol.trim()
       });
       app.filter = app.expenseSelection = "";
-      return save("Kategorie gespeichert", back2);
+      return save("Kategorie gespeichert", back);
     }
   );
-  $("[data-act=back]").onclick = back2;
+  $("[data-act=back]").onclick = back;
   if (old && !builtin)
     $('[data-act="delLabel"]').onclick = () => {
       modal(
@@ -12774,11 +12801,11 @@ function labelForm(old, back2) {
           delete app.data.labels[old];
           if (app.data.budgets) delete app.data.budgets[old];
           app.filter = app.expenseSelection = "";
-          return save("Kategorie gelöscht", back2);
+          return save("Kategorie gelöscht", back);
         },
         "Löschen"
       );
-      $("[data-act=back]").onclick = () => labelForm(old, back2);
+      $("[data-act=back]").onclick = () => labelForm(old, back);
     };
 }
 
@@ -12888,6 +12915,7 @@ function completeAt({ id }) {
   return a ? Math.min(at(a.balanceAt), at(a.transactionsAt)) : NaN;
 }
 var oldAfter = () => Math.max(aDay, 1.5 * parseInt(app.syncInterval) * anHour);
+var isFresh = (a) => Date.now() - completeAt(a) <= oldAfter();
 function bankState(link) {
   const accounts = link.accounts.filter(isFetched);
   const stamp = Math.min(...accounts.map(completeAt));
@@ -12930,12 +12958,13 @@ function bankState(link) {
 }
 var activeStates = () => app.links.map(bankState).filter((s) => s.kind !== "inactive");
 var isCurrent = (s) => s.kind === "ok" || s.kind === "ending";
-function currentBanks(banks2) {
-  const { length } = banks2;
-  const current = banks2.filter(isCurrent).length;
-  if (length === 1) return current ? "Bankdaten aktuell" : "Bankdaten nicht aktuell";
-  if (current < length) return current + " von " + length + " Banken aktuell";
-  return (length === 2 ? "Beide" : "Alle " + length) + " Banken aktuell";
+function currentAccounts(banks2) {
+  const accounts = banks2.flatMap(
+    ({ link, kind }) => link.accounts.filter(isFetched).map((a) => kind !== "ended" && !a.failed && isFresh(a))
+  );
+  const current = accounts.filter(Boolean).length;
+  if (accounts.length === 1) return current ? "Konto aktuell" : "Konto nicht aktuell";
+  return (current < accounts.length ? current + " von " + accounts.length : "Alle") + " Konten aktuell";
 }
 function lastUpdate(banks2) {
   const stamps = (list) => list.map((s) => s.stamp).filter(Number.isFinite);
@@ -12953,7 +12982,7 @@ function dataState() {
   const banks2 = activeStates();
   if (!banks2.length) return "";
   const time = lastUpdate(banks2);
-  const state = time ? currentBanks(banks2) + " · Stand " + time : "Noch keine Bankdaten";
+  const state = time ? currentAccounts(banks2) + " · Stand " + time : "Noch keine Bankdaten";
   if (banks2.every(isCurrent)) return line3("check", state);
   return line3("alert", state + missingBanks(banks2), "behind");
 }
@@ -13019,14 +13048,14 @@ function bankOverview() {
   const next = Math.min(...banks2.map((s) => s.link.nextSync || Infinity));
   const time = lastUpdate(banks2);
   return box3(
-    "<strong>" + currentBanks(banks2) + "</strong>" + (time ? "<span>Zuletzt " + time + "</span>" : "") + (Number.isFinite(next) ? "<span>Nächster Abruf " + (next > Date.now() ? around(next) : "in Kürze") + "</span>" : "")
+    "<strong>" + currentAccounts(banks2) + "</strong>" + (time ? "<span>Zuletzt " + time + "</span>" : "") + (Number.isFinite(next) ? "<span>Nächster Abruf " + (next > Date.now() ? around(next) : "in Kürze") + "</span>" : "")
   );
 }
 function syncResult({ successful, total, partial, paused, added, broken }, failedOnly) {
   if (broken) return "Die Bankdaten konnten nicht gespeichert werden.";
   if (!total && !paused)
     return failedOnly ? "Keine fehlgeschlagenen Abrufe offen." : "Keine aktiven Konten zum Synchronisieren.";
-  return currentBanks(activeStates()) + " · " + (added ? plural(added, "neue Buchung", "neue Buchungen") : successful || partial ? "keine neuen Buchungen" : total ? "Abruf fehlgeschlagen" : "Abruf pausiert");
+  return currentAccounts(activeStates()) + " · " + (added ? plural(added, "neue Buchung", "neue Buchungen") : successful || partial ? "keine neuen Buchungen" : total ? "Abruf fehlgeschlagen" : "Abruf pausiert");
 }
 var syncLabel = () => app.progress ? "Synchronisiere …" : "Synchronisieren";
 function showProgress() {
@@ -13053,7 +13082,7 @@ var kinds = { Girokonto: "Girokonto", Sparkonto: "Sparkonto" };
 var line2 = (label, value, hint) => '<div class="txRow"><span>' + label + "</span><span><b>" + value + "</b>" + (hint ? "<small>" + hint + "</small>" : "") + "</span></div>";
 function reservations2(a) {
   const held = a.pending || [];
-  if (!held.length) return line2("Vorgemerkt", "Nichts");
+  if (!held.length) return line2("Vorgemerkt", "Keine Umsätze");
   const total = sum(held);
   const known = containsPending(a) ? "schon" : ["ITBD", "CLBD"].includes(a.balanceType) && "noch nicht";
   return line2(
@@ -13069,7 +13098,7 @@ async function saveClosed(a, closed) {
   await loadBank();
 }
 var closeAccount = (id) => saveClosed(account(id), true);
-var closing = (a) => '<div class="txBox"><label class="check txToggle"><span>Konto ist geschlossen<small>' + (a.bank ? "Wird nicht mehr abgerufen und zählt" : "Zählt") + ' nicht mehr zum Gesamtsaldo. Seine Buchungen bleiben.</small></span><input type="checkbox" name="closed"' + (a.closed ? " checked" : "") + "></label></div>";
+var closing = (a) => '<div class="txBox"><label class="check txToggle"><span>Konto als geschlossen markieren<small>' + (a.bank ? "Piepen ruft es dann nicht mehr ab und zählt es" : "Es zählt dann") + ' nicht mehr zum Gesamtsaldo. Die Buchungen bleiben erhalten.</small></span><input type="checkbox" name="closed"' + (a.closed ? " checked" : "") + "></label></div>";
 function accountForm(a) {
   if (!a) return;
   const link = app.links.find((l) => l.accounts.some((x) => x.id === a.id));
@@ -13095,7 +13124,7 @@ function accountForm(a) {
       a.shortDays && "Beim ersten Abruf nur " + a.shortDays + " Tage. Ältere lädst du in den Einstellungen unter „Bankabruf“ nach."
     ) : "") + "</div>" + closing(a) + boxAction(
       btn("remove-" + a.id, "Konto entfernen", "link danger"),
-      "Seine Buchungen verschwinden aus Piepen, auch aus den Analysen."
+      "Piepen löscht auch alle Buchungen dieses Kontos. Sie fehlen dann in den Analysen."
     ),
     (f) => {
       a.name = f.title.trim() || automatic;
@@ -13587,6 +13616,9 @@ function toggleAmounts() {
 systemDark.addEventListener("change", applyTheme);
 applyTheme();
 
+// shared/version.mjs
+var version = "2026.12.25";
+
 // web/ui/settings.mjs
 var openReviews = () => app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length;
 function learningProgress() {
@@ -13655,15 +13687,15 @@ function modelSettings() {
   });
 }
 var left = 0;
-var answers = { access: "", notifications: "" };
-async function showAnswer(act, ask) {
+var answers = { access: "", notifications: "", backup: "" };
+async function showAnswer(name, ask, line3 = "[data-act=" + name + "]") {
   try {
-    answers[act] = await ask();
+    answers[name] = await ask();
   } catch {
     return;
   }
-  const value = dialog.querySelector(".prefs [data-act=" + act + "] .prefValue");
-  if (value) value.textContent = answers[act];
+  const value = dialog.querySelector(".prefs " + line3 + " .prefValue");
+  if (value) value.textContent = answers[name];
 }
 function choose({ id, value, checked }) {
   if (id === "theme") return setTheme(value);
@@ -13751,7 +13783,7 @@ function settings() {
         answers.notifications
       ) : "",
       pageLine("dataPrefs", { symbol: "download", title: "Daten & Backup" })
-    ) + (app.managed ? btn("lock", icon("logout") + "Auf diesem Gerät abmelden", "sessionAction") : "") + "</div>"
+    ) + (app.managed ? btn("lock", icon("logout") + "Auf diesem Gerät abmelden", "sessionAction") : "") + '<p class="appVersion">Version ' + version + "</p></div>"
   );
   dialog.scrollTop = top;
   const remember2 = () => {
@@ -13790,30 +13822,45 @@ function ownerSettings() {
   );
 }
 function dataSettings() {
-  const status = app.managed ? "Synchronisiert mit deinem Server · Version " + app.version : app.demo ? "Du siehst Demodaten." : "Nur in diesem Browser gespeichert.";
   modal(
     "Daten & Backup",
-    backToSettings() + "<p>" + status + "</p>" + (app.managed ? part(
+    backToSettings() + (app.managed ? "" : "<p>" + (app.demo ? "Du siehst Demodaten." : "Nur in diesem Browser gespeichert.") + "</p>") + '<div class="prefs">' + (app.managed ? group(
       "Backup",
-      "Dein Server sichert alle Daten jeden Tag verschlüsselt und behält die letzten 30 Sicherungen. Lade ab und zu eine herunter, falls der Server einmal ausfällt. Zum Wiederherstellen brauchst du auch den FM_KEY aus deiner Serverkonfiguration.",
-      btn("backup", icon("download") + "Backup herunterladen")
-    ) : part(
-      "Mehrere Geräte",
-      "Anmeldung, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein."
-    )) + (app.demo ? "" : importPart() + part(
-      "Buchungen exportieren",
-      "Tabelle mit allen Buchungen, zum Beispiel für Excel.",
-      btn("export", icon("download") + "CSV herunterladen")
-    )) + (app.managed && app.saved && app.version === 0 ? part(
+      factLine({ symbol: "calendar", title: "Tägliches Backup" }, answered(answers.backup)),
+      actionLine("backup", {
+        symbol: "download",
+        title: "Backup erstellen",
+        hint: "benötigt zum Entschlüsseln den FM_KEY"
+      })
+    ) : "") + (app.demo ? "" : group(
+      "Buchungen",
+      pageLine("importPage", {
+        symbol: "upload",
+        title: "Buchungen importieren",
+        hint: "z. B. aus Finanzguru"
+      }),
+      actionLine("export", {
+        symbol: "list",
+        title: "Buchungen exportieren",
+        hint: "als CSV-Datei"
+      })
+    )) + (app.managed && app.saved && app.version === 0 ? group(
       "Ältere lokale Daten",
-      "In diesem Browser liegen noch Daten aus dem lokalen Betrieb.",
-      btn("migrate", "Lokale Daten übernehmen")
-    ) : "") + (!app.managed && !app.demo ? part(
-      "Daten löschen",
-      "Entfernt alle Buchungen und Regeln aus diesem Browser.",
-      btn("reset", "Lokale Daten löschen", "danger")
-    ) : "")
+      pageLine("migrate", {
+        title: "Lokale Daten übernehmen",
+        hint: "In diesem Browser liegen noch Daten aus dem lokalen Betrieb"
+      })
+    ) : "") + (app.managed ? "" : group(
+      "Mehrere Geräte",
+      "<p>Anmeldung, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.</p>"
+    )) + (app.managed || app.demo ? "" : btn("reset", "Lokale Daten löschen", "sessionAction")) + "</div>"
   );
+  if (!app.managed) return;
+  const daily = async () => {
+    const { at } = await api("last-backup");
+    return at ? clock(at) : "noch keins";
+  };
+  showAnswer("backup", daily, "div.prefRow");
 }
 var pushSupported = () => "PushManager" in window && "Notification" in window && !!navigator.serviceWorker;
 async function pushSubscription() {
@@ -13842,10 +13889,10 @@ async function manageAccess() {
       )
     ).join("") + '</div><div class="prefPart"><h3>Gerät verloren?</h3><p>Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein.</p>' + btn("lockAll", "Überall abmelden", "danger") + "</div>"
   );
-  const back2 = backLink("access", "Anmeldung & Geräte");
+  const back = backLink("access", "Anmeldung & Geräte");
   $("[data-act=setPassword]").onclick = () => modal(
     "Passwort ändern",
-    back2 + field(
+    back + field(
       "Bisheriges Passwort",
       "current",
       "",
@@ -13873,7 +13920,7 @@ async function manageAccess() {
   );
   $("[data-act=totpSetup]").onclick = () => modal(
     "Andere App einrichten",
-    back2 + "<p>Bestätige mit deinem Passwort.</p>" + field(
+    back + "<p>Bestätige mit deinem Passwort.</p>" + field(
       "Passwort",
       "password",
       "",
@@ -13883,7 +13930,7 @@ async function manageAccess() {
       const setup = await api("totp-setup", { password: f.password });
       modal(
         "Andere App einrichten",
-        back2 + appGuide(setup) + codeField("Code aus der App"),
+        back + appGuide(setup) + codeField("Code aus der App"),
         async (g) => {
           await api("totp-enable", { code: g.code });
           await manageAccess();
@@ -13897,7 +13944,7 @@ async function manageAccess() {
   devices.forEach(
     (d, i) => $("[data-act=device-" + i + "]").onclick = () => modal(
       "Gerät abmelden?",
-      back2 + "<p>„" + esc(d.device) + "“" + (d.current ? " ist dieses Gerät. Du wirst sofort abgemeldet." : " muss sich danach neu anmelden.") + "</p>",
+      back + "<p>„" + esc(d.device) + "“" + (d.current ? " ist dieses Gerät. Du wirst sofort abgemeldet." : " muss sich danach neu anmelden.") + "</p>",
       async () => {
         await api("remove-device", { id: d.id });
         if (d.current) return showLogin();
@@ -13954,16 +14001,23 @@ async function backup() {
 var title = "Buchungen importieren";
 var bookings = (n) => plural(n, "Buchung", "Buchungen");
 var monthOf = (d) => date(d, { month: "long", year: "numeric" });
-var back = () => backLink("dataPrefs", "Daten & Backup");
 var badge = (symbol) => '<span class="badge">' + icon(symbol) + "</span>";
 var head = (symbol, text, note) => '<div class="txSummary importHead" aria-live="polite">' + badge(symbol) + "<div><strong>" + text + "</strong>" + (note ? "<small>" + note + "</small>" : "") + "</div></div>";
-var importPart = () => part(
-  title,
-  "Hol dir ältere Buchungen aus Finanzguru. Tippe dort oben rechts auf dein Profil und dann auf „Buchungen exportieren“.",
-  btn("import", icon("upload") + "<span>Excel-Datei auswählen</span>") + '<input type="file" accept=".xlsx" hidden><p role="alert"></p>' + (app.data.imports || []).map(({ id, date: day2 }) => ({ id, day: day2, n: importedRows(app.data, id).length })).filter(({ n }) => n).map(
-    ({ id, day: day2, n }) => '<div class="importLine"><span>' + bookings(n) + "<small>Am " + longDate(day2) + " importiert</small></span>" + btn("undoImport-" + id, "Rückgängig machen", "link danger") + "</div>"
-  ).join("")
-);
+function importPage() {
+  const imports = (app.data.imports || []).map(({ id, date: day2 }) => ({ id, day: day2, n: importedRows(app.data, id).length })).filter(({ n }) => n);
+  modal(
+    title,
+    backLink("dataPrefs", "Daten & Backup") + '<ol class="steps"><li>Tippe in Finanzguru oben rechts auf dein Profil.</li><li>Wähle „Buchungen exportieren“.</li><li>Lade die Datei hier hoch.</li></ol><div class="importFile">' + btn("import", icon("upload") + "<span>Excel-Datei auswählen</span>", "primary") + '<input type="file" accept=".xlsx" hidden><p role="alert"></p></div>' + (imports.length ? '<div class="prefs">' + group(
+      "Bisher importiert",
+      ...imports.map(
+        ({ id, day: day2, n }) => factLine(
+          { title: bookings(n), hint: "Am " + longDate(day2) },
+          btn("undoImport-" + id, "Rückgängig machen", "link danger")
+        )
+      )
+    ) + "</div>" : "")
+  );
+}
 function chooseFile(button) {
   const [input, alert] = button.parentElement.querySelectorAll("input, [role=alert]");
   const label = button.querySelector("span");
@@ -13995,6 +14049,7 @@ function startHint({ complete, before: before2 }, from2) {
   if (!before2 || from2 > complete) return "";
   return (from2 < complete ? "Vor " + monthOf(complete) : "Davor") + (before2 > 1 ? " enthält die Datei viel weniger Buchungen" : " ist nur ein Konto in der Datei");
 }
+var otherFile = () => backLink("importPage", "Andere Datei wählen");
 function preview(plan) {
   const { accounts, known, foreign, start, starts } = plan;
   const already = known && plural(known, "weitere ist", "weitere sind") + " schon in Piepen";
@@ -14002,7 +14057,7 @@ function preview(plan) {
   if (!accounts.length)
     return modal(
       title,
-      back() + head(
+      otherFile() + head(
         "check",
         "Die Datei enthält nichts Neues",
         known && plural(known, "Buchung ist", "Buchungen sind") + " schon in Piepen"
@@ -14021,7 +14076,7 @@ function preview(plan) {
   );
   const form = modal(
     title,
-    back() + head("upload", " ", already) + '<div class="prefs">' + (starts.length > 1 ? '<div class="prefGroup"><div>' + choiceLine(
+    otherFile() + head("upload", " ", already) + '<div class="prefs">' + (starts.length > 1 ? '<div class="prefGroup"><div>' + choiceLine(
       "from",
       { title: "Übernehmen ab", hint: " " },
       Object.fromEntries(starts.map((from3) => [from3, monthOf(from3)])),
@@ -14034,7 +14089,7 @@ function preview(plan) {
       const found = new Set(app.active.flatMap((c) => [c.id, ...c.rows.map(rowKey)]));
       const taken = lines2.filter((a) => form.elements[a.name].checked);
       const id = applyImport(app.data, taken, from2(), app.today);
-      await save("", (failed) => failed ? dataSettings() : result(id, found));
+      await save("", (failed) => failed ? importPage() : result(id, found));
     },
     "Importieren"
   );
@@ -14090,7 +14145,7 @@ function result(id, found) {
       [...new Set([first, last].map(monthOf))].join(" bis ")
     ) + (lines2.length ? '<div class="prefs"><div class="prefGroup"><div>' + lines2.join("") + "</div></div></div>" : "") + boxAction(
       btn("undoImport-" + id, "Import rückgängig machen", "link danger"),
-      "Geht auch später unter „Daten & Backup“."
+      "Geht auch später unter „Buchungen importieren“."
     )
   );
 }
@@ -14098,11 +14153,11 @@ function undoDialog(id) {
   const accounts = importedAccounts(app.data, id).length;
   modal(
     "Import rückgängig machen?",
-    back() + "<p>Damit " + (importedRows(app.data, id).length === 1 ? "wird " : "werden ") + bookings(importedRows(app.data, id).length) + (accounts ? " und " + plural(accounts, "Konto", "Konten") : "") + " entfernt, auch was du daran geändert hast.</p>",
+    backLink("importPage", title) + "<p>Damit " + (importedRows(app.data, id).length === 1 ? "wird " : "werden ") + bookings(importedRows(app.data, id).length) + (accounts ? " und " + plural(accounts, "Konto", "Konten") : "") + " entfernt, auch was du daran geändert hast.</p>",
     () => {
       undoImport(app.data, id, app.today);
       app.accountFilter = "";
-      return save("Import rückgängig gemacht", () => dataSettings());
+      return save("Import rückgängig gemacht", () => importPage());
     },
     "Rückgängig machen"
   );
@@ -14309,6 +14364,7 @@ var actions = {
   close: () => dialog.close(),
   reset: resetDialog,
   export: exportTransactions,
+  importPage: () => importPage(),
   import: chooseFile
 };
 var actionsWithArgument = {

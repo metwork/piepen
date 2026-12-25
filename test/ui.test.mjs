@@ -486,7 +486,7 @@ const withBanks = `
     })
     app.links.push({
       id, name, until: iso(2400), consent: 'valid', failedCount: 0, nextSync: Date.now() + 8 * hour,
-      accounts: [{ id, name }], ...link,
+      accounts: [{ id, name, failed: !!link.failedCount }], ...link,
     })
   }
   const connect = () => {
@@ -590,9 +590,10 @@ test(
       })
     // Amounts carry a no-break space.
     const spaced = (value) => JSON.parse(JSON.stringify(value).replaceAll('\u00a0', ' '))
-    const inData = async () => {
+    const inImport = async () => {
       await click('[data-act=settings]')
       await click('[data-act=dataPrefs]')
+      await click('[data-act=importPage]')
     }
     // Chooses a file there without the window of the operating system.
     const chooseFile = async (bytes) => {
@@ -3593,7 +3594,7 @@ test(
           bank('Sparbank')
           connect()`,
         )
-        assert.match(await text('.bankOverview'), /^4 von 7 Banken aktuell\sZuletzt heute, /)
+        assert.match(await text('.bankOverview'), /^4 von 7 Konten aktuell\sZuletzt heute, /)
         const rows = await page(
           "return [...document.querySelectorAll('.bankList > .bankRow')].map((r) => r.innerText.replace(/\\s+/g, ' '))",
         )
@@ -3641,19 +3642,25 @@ test(
         return [await text('.dataState'), (await text('.bankAlert'))?.replace(/\s+/g, ' ') ?? null]
       }
       const [current, none] = await state("bank('Nordbank'); bank('Musterbank')")
-      assert.match(current, /^Beide Banken aktuell · Stand heute, \d\d:\d\d$/)
+      assert.match(current, /^Alle Konten aktuell · Stand heute, \d\d:\d\d$/)
       assert.equal(none, null)
       const [single] = await state("bank('Nordbank')")
-      assert.match(single, /^Bankdaten aktuell · Stand heute, \d\d:\d\d$/)
+      assert.match(single, /^Konto aktuell · Stand heute, \d\d:\d\d$/)
       const failing = '{ failedCount: 1 }'
       const [recent, quiet] = await state(
         "bank('Nordbank'); bank('Musterbank', " + failing + ', 3)',
       )
       assert.match(
         recent,
-        /^1 von 2 Banken aktuell · Stand heute, \d\d:\d\d\nMusterbank fehlt, nächster Versuch (morgen )?gegen \d\d:\d\d$/,
+        /^1 von 2 Konten aktuell · Stand heute, \d\d:\d\d\nMusterbank fehlt, nächster Versuch (morgen )?gegen \d\d:\d\d$/,
       )
       assert.equal(quiet, null, 'a bank that failed a few hours ago needs nobody')
+      const [partly] = await state(
+        `bank('Nordbank'); bank('Kartenbank'); bank('Musterbank', ${failing})
+        const [, card, { accounts }] = app.links.splice(1, 1).concat(app.links)
+        accounts.unshift(...card.accounts)`,
+      )
+      assert.match(partly, /^2 von 3 Konten aktuell · /)
       const overdue = '{ failedCount: 1, nextSync: Date.now() - hour }'
       const [several] = await state(
         `bank('Nordbank'); bank('Musterbank', ${failing}, 3); bank('Kartenbank', ${overdue}, 3)`,
@@ -3661,14 +3668,14 @@ test(
       assert.match(several, /\nMusterbank und Kartenbank fehlen, nächster Versuch in Kürze$/)
       const [short, late] = await state("bank('Nordbank'); bank('Musterbank', " + failing + ', 50)')
       assert.match(late, /^Musterbank Keine neuen Daten seit .* Ansehen$/)
-      assert.match(short, /^1 von 2 Banken aktuell · Stand heute, \d\d:\d\d$/, 'named once')
+      assert.match(short, /^1 von 2 Konten aktuell · Stand heute, \d\d:\d\d$/, 'named once')
       // Where the server fetches once a day, older data is still current.
       for (const [interval, age, line, alert] of [
-        ['8h', 23, /^Bankdaten aktuell/, false],
-        ['8h', 25, /^Bankdaten nicht aktuell/, true],
-        ['12h', 25, /^Bankdaten nicht aktuell/, true],
-        ['24h', 35, /^Bankdaten aktuell/, false],
-        ['24h', 37, /^Bankdaten nicht aktuell/, true],
+        ['8h', 23, /^Konto aktuell/, false],
+        ['8h', 25, /^Konto nicht aktuell/, true],
+        ['12h', 25, /^Konto nicht aktuell/, true],
+        ['24h', 35, /^Konto aktuell/, false],
+        ['24h', 37, /^Konto nicht aktuell/, true],
       ]) {
         const chosen = `app.syncInterval = '${interval}';`
         const [old] = await state(`${chosen} bank('Nordbank', {}, ${age})`)
@@ -3773,8 +3780,8 @@ test(
       await page(`
         window.server.progress = null
         window.server.last = { started: 5, successful: 3, total: 3, added: 2 }`)
-      await until('.bankOverview', /^Alle 3 Banken aktuell/)
-      assert.equal(await text('[role=status]'), 'Alle 3 Banken aktuell · 2 neue Buchungen')
+      await until('.bankOverview', /^Alle Konten aktuell/)
+      assert.equal(await text('[role=status]'), 'Alle Konten aktuell · 2 neue Buchungen')
       assert.deepEqual(await button(), ['Synchronisieren', false])
       await page("window.server.answers.sync = () => { throw TypeError('NetworkError') }")
       await click('[data-act=sync]')
@@ -3808,15 +3815,16 @@ test(
       assert.equal(await text(toast), '')
       await page('window.server.finish()')
       // The refresh on opening also says when there is nothing new.
-      await until(toast, /^Alle 3 Banken aktuell · keine neuen Buchungen$/)
+      await until(toast, /^Alle Konten aktuell · keine neuen Buchungen$/)
       // The data is three hours old, which is yesterday shortly after midnight.
-      await until('.dataState', /^Alle 3 Banken aktuell · Stand (heute|gestern), /)
+      await until('.dataState', /^Alle Konten aktuell · Stand (heute|gestern), /)
 
       // An open form holds back the new data, so the message waits as well.
       await page(`
         document.querySelector('[role=status]').textContent = ''
         window.server.links = structuredClone((await import('/ui/state.mjs')).app.links)
-        window.server.links[1].failedCount = 1`)
+        window.server.links[1].failedCount = 1
+        window.server.links[1].accounts[0].failed = true`)
       await opened()
       await until('.dataState', /^0 von 3 Banken fertig$/)
       await click('main [data-act^=edit-]')
@@ -3824,8 +3832,8 @@ test(
       await page('await new Promise((r) => setTimeout(r, 2500))')
       assert.equal(await text(toast), '')
       await click('dialog [data-act=close]')
-      await until(toast, /^2 von 3 Banken aktuell · 1 neue Buchung$/)
-      assert.match(await text('.dataState'), /^2 von 3 Banken aktuell · Stand (heute|gestern), /)
+      await until(toast, /^2 von 3 Konten aktuell · 1 neue Buchung$/)
+      assert.match(await text('.dataState'), /^2 von 3 Konten aktuell · Stand (heute|gestern), /)
 
       // Nobody would see it in the background either.
       await page("document.querySelector('[role=status]').textContent = ''")
@@ -3837,7 +3845,7 @@ test(
         await new Promise((r) => setTimeout(r, 2500))`)
       assert.equal(await text(toast), '')
       await page('delete document.hidden')
-      await until(toast, /^2 von 3 Banken aktuell · 2 neue Buchungen$/)
+      await until(toast, /^2 von 3 Konten aktuell · 2 neue Buchungen$/)
       assert.deepEqual(errors, [])
     })
 
@@ -4275,7 +4283,7 @@ test(
       await click('.inactiveBanks > summary')
       assert.equal(
         await text('.inactiveBanks'),
-        'Vom Abruf ausgeschlossen (2)\nKonto Nordbank\nNordbank\nMusterbank\nMusterbank',
+        'Ausgeschlossene Konten (2)\nKonto Nordbank\nNordbank\nMusterbank\nMusterbank',
       )
     })
 
@@ -4361,6 +4369,11 @@ test(
         'Benachrichtigungen → Aus',
         'Daten & Backup',
       ])
+      // Below everything else stands which version runs.
+      assert.match(
+        await page("return document.querySelector('dialog .prefs').lastElementChild.innerText"),
+        /^Version \d{4}\.\d\d\.\d\d(-\d+)?$/,
+      )
       // All values end at the same edge, on a phone as well.
       const edges = () =>
         page(`
@@ -5283,6 +5296,54 @@ test(
       assert.deepEqual(errors, [])
     })
 
+    await bankTest('data and backup say what is there and hand out files', async () => {
+      await open('overview')
+      await page(
+        withBanks +
+          `
+          bank('Nordbank')
+          connect()
+          Object.assign(window.server.answers, {
+            'last-backup': () => ({ at: window.at ?? 0 }),
+            backup: () => ({ name: 'test.fmb', content: btoa('Test') }),
+          })
+          window.files = []
+          window.openLink = HTMLAnchorElement.prototype.click
+          HTMLAnchorElement.prototype.click = function () {
+            window.files.push(this.download)
+          }`,
+      )
+      try {
+        await click('[data-act=settings]')
+        await walk('dataPrefs')
+        await until('dialog .prefValue', /^noch keins$/)
+        const lines = [
+          'Backup erstellen / benötigt zum Entschlüsseln den FM_KEY',
+          'Buchungen importieren / z. B. aus Finanzguru',
+          'Buchungen exportieren / als CSV-Datei',
+        ]
+        assert.deepEqual(await settingLines(), ['Tägliches Backup → noch keins', ...lines])
+        await page('window.at = new Date().setHours(1, 12)')
+        await walk('settings', 'dataPrefs')
+        await until('dialog .prefValue', /^heute, 01:12$/)
+
+        await click('dialog [data-act=backup]')
+        await until('dialog .settingsFeedback', /^Backup erstellt/)
+        await click('dialog [data-act=export]')
+        assert.deepEqual(await page('return window.files'), ['test.fmb', 'Piepen.csv'])
+
+        // Without a server there are no backups, and the data can be deleted.
+        await page("(await import('/ui/state.mjs')).app.managed = false")
+        await walk('settings', 'dataPrefs')
+        assert.deepEqual(await settingLines(), lines.slice(1))
+        assert.match(await text('dialog'), /\nNur in diesem Browser gespeichert\.\n/)
+        assert.equal(await text('dialog [data-act=reset]'), 'Lokale Daten löschen')
+      } finally {
+        await page('HTMLAnchorElement.prototype.click = window.openLink')
+      }
+      assert.deepEqual(errors, [])
+    })
+
     await bankTest('a window closed while it is saving stays closed', async () => {
       await open('transactions')
       await page(
@@ -5834,7 +5895,7 @@ test(
       // Only a fetch that was cut short gives balance and bookings a time of their own.
       await click('[data-act=account-bank1]')
       const [held, bookings] = await facts()
-      assert.equal(held, 'Vorgemerkt Nichts')
+      assert.equal(held, 'Vorgemerkt Keine Umsätze')
       assert.match(
         bookings,
         /^Buchungen Stand heute, \d\d:\d\d$|^Buchungen Stand gestern, \d\d:\d\d$/,
@@ -5937,7 +5998,7 @@ test(
       await click('[data-act=account-card]')
       assert.equal(
         await text('dialog .txToggle'),
-        'Konto ist geschlossen\nZählt nicht mehr zum Gesamtsaldo. Seine Buchungen bleiben.',
+        'Konto als geschlossen markieren\nEs zählt dann nicht mehr zum Gesamtsaldo. Die Buchungen bleiben erhalten.',
       )
       await page(
         withBanks +
@@ -5992,13 +6053,13 @@ test(
         'Geschlossen (1) | Konto Musterbank | 2 Buchungen bis ' + (await lastMonth(40)),
       ]
       assert.deepEqual(await blocks(), opened)
-      assert.match(await text('.bankOverview'), /^2 von 3 Banken aktuell/)
+      assert.match(await text('.bankOverview'), /^2 von 3 Konten aktuell/)
 
       // Where the bank does not know the account, it can be marked right away.
       await click('[data-fold=bank-bank1] > summary')
       await click('.bankAccountStatus [data-act=closeAccount-bank1]')
       await until(message, /^Konto als geschlossen markiert/)
-      await until('.bankOverview', /^Beide Banken aktuell/)
+      await until('.bankOverview', /^Alle Konten aktuell/)
       assert.deepEqual(await blocks(), closed)
       assert.equal(spaced(await text('.balanceHeader strong')), '2,00 €')
       assert.equal(await visible('.retryBank'), false)
@@ -6012,11 +6073,14 @@ test(
       }
       await flip()
       await until(message, /^Konto wieder geöffnet/)
-      await until('.bankOverview', /^2 von 3 Banken aktuell/)
+      await until('.bankOverview', /^2 von 3 Konten aktuell/)
       assert.deepEqual(await blocks(), opened)
       await flip()
       await until(message, /^Konto als geschlossen markiert/)
       assert.deepEqual(await blocks(), closed)
+      await click('[data-act=account-bank1]')
+      assert.match(await text('dialog .txToggle'), /\nPiepen ruft es dann nicht mehr ab und zählt/)
+      await click('dialog [data-act=close]')
       assert.equal(
         await page("return window.server.state.accounts.find((a) => a.id === 'bank1').balance"),
         100,
@@ -6101,8 +6165,9 @@ test(
 
     await bankTest('older bookings come from a file and go away again', async () => {
       await open('overview')
-      await inData()
-      assert.equal(await visible('dialog [data-act=import]'), false, 'not into the demo')
+      await click('[data-act=settings]')
+      await click('[data-act=dataPrefs]')
+      assert.equal(await visible('dialog [data-act=importPage]'), false, 'not into the demo')
       await click('dialog [data-act=close]')
 
       // The banks know the last two months. An account of the third one was excluded.
@@ -6202,9 +6267,13 @@ test(
           amount: -500 - ((i * 37) % 101),
           ...shop,
         })
-      await inData()
+      await inImport()
       await chooseFile(Buffer.from('Datum;Betrag'))
-      const alert = 'dialog .prefPart [role=alert]'
+      assert.equal(
+        await text('dialog .steps'),
+        'Tippe in Finanzguru oben rechts auf dein Profil.\nWähle „Buchungen exportieren“.\nLade die Datei hier hoch.',
+      )
+      const alert = 'dialog .importFile [role=alert]'
       await until(alert, /^Das ist keine Excel-Datei\.$/)
       await chooseFile(excelFile([['Buchungstag', 'Referenzkonto', 'Betrag']]))
       await until(
@@ -6303,7 +6372,8 @@ test(
           const { app } = await import('/ui/state.mjs')
           return [app.data.rows.length, app.data.accounts.length, app.data.imports ?? null]`)
       const importLines = () =>
-        page("return [...document.querySelectorAll('.importLine')].map((el) => el.innerText)")
+        page(`
+          return [...document.querySelectorAll('dialog .prefRow')].map((el) => el.innerText)`)
       await page(`
         const { answers } = window.server
         window.save = answers.save
@@ -6311,7 +6381,7 @@ test(
       await click(saving)
       const feedback = 'dialog .settingsFeedback'
       await until(feedback, /^Speichern nicht bestätigt/)
-      assert.equal(await text('dialog h2'), 'Daten & Backup')
+      assert.equal(await visible('dialog .steps'), true)
       assert.deepEqual([await importLines(), await kept()], [[], [8, 2, null]])
       await page('window.server.answers.save = window.save')
 
@@ -6345,11 +6415,11 @@ test(
       assert.equal(spaced(await text('.balanceHeader strong')), '2,00 €')
 
       // What was left out can follow, and then the file has nothing more to give.
-      await inData()
+      await inImport()
       const imported = (n) =>
         page(`
           const { longDate } = await import('/ui/transactions.mjs')
-          return '${n} Buchungen\\nAm ' + longDate('${today}') + ' importiert\\nRückgängig machen'`)
+          return '${n} Buchungen\\nAm ' + longDate('${today}') + '\\nRückgängig machen'`)
       assert.deepEqual(await importLines(), [await imported(count(total))])
       await chooseFile(bytes)
       await until(header, /^0 Buchungen kommen dazu/)
@@ -6361,7 +6431,7 @@ test(
       assert.equal(await text(contract), null)
       await click(review)
       assert.match(await text('#results'), /Alex Beispiel/)
-      await inData()
+      await inImport()
       const both = [await imported(count(total)), await imported(5)]
       assert.deepEqual(await importLines(), both)
       await chooseFile(bytes)
@@ -6371,7 +6441,8 @@ test(
         'Die Datei enthält nichts Neues\n' + count(total + 13) + ' Buchungen sind schon in Piepen',
       )
       assert.equal(await visible(saving), false)
-      await click('dialog [data-act=dataPrefs]')
+      assert.equal(await text('dialog [data-act=importPage]'), 'Andere Datei wählen')
+      await click('dialog [data-act=importPage]')
 
       // Each import goes away on its own, and with the last one all is as before.
       await click('dialog [data-act=undoImport-1]')
@@ -6388,19 +6459,18 @@ test(
         [both.slice(1), [13, 3, [{ id: '2', date: today }]]],
       )
       // One whose bookings have all come from the bank by now is not offered.
-      const offers = (id) =>
-        page(`
-          const { app } = await import('/ui/state.mjs')
-          const { importPart } = await import('/ui/import-dialog.mjs')
-          const { imports } = app.data
-          app.data.imports = [...imports, { id: '3', date: app.today }]
-          const found = importPart().includes('undoImport-${id}')
-          app.data.imports = imports
-          return found`)
-      assert.deepEqual([await offers(2), await offers(3)], [true, false])
+      const offers = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { importPage } = await import('/ui/import-dialog.mjs')
+        const { imports } = app.data
+        app.data.imports = [...imports, { id: '3', date: app.today }]
+        importPage()
+        app.data.imports = imports
+        return [...document.querySelectorAll('dialog [data-act^=undoImport]')].map((el) => el.dataset.act)`)
+      assert.deepEqual(offers, ['undoImport-2'])
       await click('dialog [data-act=undoImport-2]')
       await click(saving)
-      await until('dialog h2', /^Daten & Backup$/)
+      await until('dialog .steps', /Lade die Datei hier hoch/)
       assert.deepEqual([await importLines(), await kept()], [[], [8, 2, null]])
       assert.equal(
         await page('return window.server.packed'),
@@ -6660,7 +6730,7 @@ test(
         app.demo = false
         document.querySelector('dialog').close()
         return app.today`)
-      await inData()
+      await inImport()
       await chooseFile(
         finanzguruFile(
           [1, 2, 3].map((n) => ({

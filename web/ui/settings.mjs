@@ -18,14 +18,15 @@ import {
   modal,
   notice,
 } from './dom.mjs'
+import { clock } from './bank-status.mjs'
 import { plural } from './figures.mjs'
-import { importPart } from './import-dialog.mjs'
 import { setTheme } from './preferences.mjs'
-import { choiceLine, factLine, group, pageLine, part, switchLine } from './setting-lines.mjs'
+import { actionLine, choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
 import { app, contractIdOf } from './state.mjs'
 import { appGuide, codeField, showLogin } from './sign-in.mjs'
 import { api, inTurn, save } from './sync.mjs'
 import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
+import { version } from '../../shared/version.mjs'
 
 export const openReviews = () =>
   app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length
@@ -109,15 +110,15 @@ export function modelSettings() {
 let left = 0
 // What only the server or the browser can say follows a moment later. Until then a line shows the
 // last answer, so nothing moves on the way back from a page.
-const answers = { access: '', notifications: '' }
-async function showAnswer(act, ask) {
+const answers = { access: '', notifications: '', backup: '' }
+async function showAnswer(name, ask, line = '[data-act=' + name + ']') {
   try {
-    answers[act] = await ask()
+    answers[name] = await ask()
   } catch {
     return
   }
-  const value = dialog.querySelector('.prefs [data-act=' + act + '] .prefValue')
-  if (value) value.textContent = answers[act]
+  const value = dialog.querySelector('.prefs ' + line + ' .prefValue')
+  if (value) value.textContent = answers[name]
 }
 
 // A choice is saved at once and the window stays as it is. If that fails, the window is drawn
@@ -222,7 +223,9 @@ export function settings() {
       (app.managed
         ? btn('lock', icon('logout') + 'Auf diesem Gerät abmelden', 'sessionAction')
         : '') +
-      '</div>',
+      '<p class="appVersion">Version ' +
+      version +
+      '</p></div>',
   )
   dialog.scrollTop = top
   // The way back from a page leads to the same place.
@@ -268,50 +271,65 @@ export function ownerSettings() {
 }
 
 export function dataSettings() {
-  const status = app.managed
-    ? 'Synchronisiert mit deinem Server · Version ' + app.version
-    : app.demo
-      ? 'Du siehst Demodaten.'
-      : 'Nur in diesem Browser gespeichert.'
   modal(
     'Daten & Backup',
     backToSettings() +
-      '<p>' +
-      status +
-      '</p>' +
       (app.managed
-        ? part(
-            'Backup',
-            'Dein Server sichert alle Daten jeden Tag verschlüsselt und behält die letzten 30 Sicherungen. Lade ab und zu eine herunter, falls der Server einmal ausfällt. Zum Wiederherstellen brauchst du auch den FM_KEY aus deiner Serverkonfiguration.',
-            btn('backup', icon('download') + 'Backup herunterladen'),
-          )
-        : part(
-            'Mehrere Geräte',
-            'Anmeldung, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.',
-          )) +
-      (app.demo
         ? ''
-        : importPart() +
-          part(
-            'Buchungen exportieren',
-            'Tabelle mit allen Buchungen, zum Beispiel für Excel.',
-            btn('export', icon('download') + 'CSV herunterladen'),
-          )) +
-      (app.managed && app.saved && app.version === 0
-        ? part(
-            'Ältere lokale Daten',
-            'In diesem Browser liegen noch Daten aus dem lokalen Betrieb.',
-            btn('migrate', 'Lokale Daten übernehmen'),
+        : '<p>' +
+          (app.demo ? 'Du siehst Demodaten.' : 'Nur in diesem Browser gespeichert.') +
+          '</p>') +
+      '<div class="prefs">' +
+      (app.managed
+        ? group(
+            'Backup',
+            factLine({ symbol: 'calendar', title: 'Tägliches Backup' }, answered(answers.backup)),
+            actionLine('backup', {
+              symbol: 'download',
+              title: 'Backup erstellen',
+              hint: 'benötigt zum Entschlüsseln den FM_KEY',
+            }),
           )
         : '') +
-      (!app.managed && !app.demo
-        ? part(
-            'Daten löschen',
-            'Entfernt alle Buchungen und Regeln aus diesem Browser.',
-            btn('reset', 'Lokale Daten löschen', 'danger'),
+      (app.demo
+        ? ''
+        : group(
+            'Buchungen',
+            pageLine('importPage', {
+              symbol: 'upload',
+              title: 'Buchungen importieren',
+              hint: 'z. B. aus Finanzguru',
+            }),
+            actionLine('export', {
+              symbol: 'list',
+              title: 'Buchungen exportieren',
+              hint: 'als CSV-Datei',
+            }),
+          )) +
+      (app.managed && app.saved && app.version === 0
+        ? group(
+            'Ältere lokale Daten',
+            pageLine('migrate', {
+              title: 'Lokale Daten übernehmen',
+              hint: 'In diesem Browser liegen noch Daten aus dem lokalen Betrieb',
+            }),
           )
-        : ''),
+        : '') +
+      (app.managed
+        ? ''
+        : group(
+            'Mehrere Geräte',
+            '<p>Anmeldung, Synchronisation und Benachrichtigungen gibt es im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.</p>',
+          )) +
+      (app.managed || app.demo ? '' : btn('reset', 'Lokale Daten löschen', 'sessionAction')) +
+      '</div>',
   )
+  if (!app.managed) return
+  const daily = async () => {
+    const { at } = await api('last-backup')
+    return at ? clock(at) : 'noch keins'
+  }
+  showAnswer('backup', daily, 'div.prefRow')
 }
 
 const pushSupported = () =>

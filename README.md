@@ -100,7 +100,7 @@ npm run format
 npm run build
 ```
 
-`npm run build` regenerates `Piepen.html`. Run it after frontend changes. `test/ui.test.mjs` clicks through the app in headless Firefox and is skipped when Firefox is not installed. Set `FIREFOX` to its path if it is not found. GitHub Actions checks formatting, tests, the build and the Docker container.
+`npm run build` regenerates `Piepen.html`. If the program has changed since the last build, it also sets a new version in `shared/version.mjs`: the current day, with a number for further builds on the same day. Run it after changes to the server or the frontend and commit both files. `test/ui.test.mjs` clicks through the app in headless Firefox and is skipped when Firefox is not installed. Set `FIREFOX` to its path if it is not found. GitHub Actions checks formatting, tests, the build and the Docker container.
 
 | Path                    | Contents                                                                                           |
 | ----------------------- | -------------------------------------------------------------------------------------------------- |

@@ -14,6 +14,8 @@ export const group = (title, ...lines) =>
 // Leads to a page of its own.
 export const pageLine = (act, text, value = '', look = 'prefValue') =>
   btn(act, words(text) + '<b class="' + look + '">' + value + '</b>' + icon('next'), 'prefRow')
+// Does something at once, so no arrow leads on.
+export const actionLine = (act, text) => btn(act, words(text), 'prefRow')
 export const choiceLine = (id, text, items, value) =>
   '<label class="prefRow">' + words(text) + pick(id, items, value) + '</label>'
 export const switchLine = (id, text, on) =>
@@ -26,6 +28,3 @@ export const switchLine = (id, text, on) =>
   '></label>'
 export const factLine = (text, value = '') =>
   '<div class="prefRow">' + words(text) + value + '</div>'
-// A part of a page with a text and a button.
-export const part = (title, text, button = '') =>
-  '<div class="prefPart"><h3>' + title + '</h3><p>' + text + '</p>' + button + '</div>'

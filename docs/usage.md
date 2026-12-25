@@ -17,7 +17,7 @@ Open **Konten** and select an account to see its balance and when the bank repor
 
 **Vorgemerkt** adds up the reservations and says whether the balance already contains them. Booked balances (ITBD, CLBD) reflect posted transactions. Available balances (ITAV, CLAV) may include overdraft facilities. Expected balances (XPCD) are provisional bank figures. The balance forecast assumes available and expected balances already include holds.
 
-Turn on **Konto ist geschlossen** once an account no longer exists at its bank. Piepen then stops fetching it and leaves its last balance out of the total, the forecast and the emergency fund. Its transactions stay, also in the evaluations. Closed accounts stand at the end of the list under **Geschlossen**. If a bank reports that it does not know an account any more, the same mark is offered next to that message under **Bankverbindungen**. Contracts go on as soon as the next payment comes from another account. One that you entered by hand keeps the closed account until you choose another one. Turn the switch off to bring the account back.
+Turn on **Konto als geschlossen markieren** once an account no longer exists at its bank. Piepen then stops fetching it and leaves its last balance out of the total, the forecast and the emergency fund. Its transactions stay, also in the evaluations. Closed accounts stand at the end of the list under **Geschlossen**. If a bank reports that it does not know an account any more, the same mark is offered next to that message under **Bankverbindungen**. Contracts go on as soon as the next payment comes from another account. One that you entered by hand keeps the closed account until you choose another one. Turn the switch off to bring the account back.
 
 **Sortieren** changes the order within each group. Expand a bank under **Bankverbindungen** to review consent and connection details.
 
@@ -41,7 +41,7 @@ Transactions in other currencies are left out. A split transaction counts once w
 
 Categories come from the file where Piepen has a matching one. Your own rules and contracts take priority, and the automatic categorization does not learn from the file. What stays open waits under **Noch zu prüfen**. Counterparties get the name they have in Piepen, so your contracts continue into the past, and with several years Piepen also finds yearly ones. Tags become notes.
 
-**Rückgängig machen** under **Daten & Backup** takes an import back at any time. This removes its transactions and the accounts it created, including what you have changed about them. If a bank delivers one of these transactions later, that one takes its place and keeps the category, note and contract.
+**Rückgängig machen** below the file selection takes an import back at any time. This removes its transactions and the accounts it created, including what you have changed about them. If a bank delivers one of these transactions later, that one takes its place and keeps the category, note and contract.
 
 ## Transaction details
 

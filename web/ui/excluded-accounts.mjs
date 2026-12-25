@@ -38,7 +38,7 @@ export function excludedAccounts() {
   return (
     '<details class="inactiveBanks"' +
     foldState('excluded') +
-    '><summary>Vom Abruf ausgeschlossen (' +
+    '><summary>Ausgeschlossene Konten (' +
     list.length +
     ')' +
     icon('down') +

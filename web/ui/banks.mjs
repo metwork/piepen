@@ -236,7 +236,9 @@ export function bankSection() {
       ? rows
       : fold(
           'banks',
-          open.length ? others.length + ' weitere Banken' : 'Alle Banken anzeigen',
+          open.length
+            ? others.length + ' weitere Banken'
+            : 'Verbundene Banken (' + others.length + ')',
           rows,
           open.length && others.every((s) => s.kind === 'ok') ? 'Alle aktuell' : '',
         )) +

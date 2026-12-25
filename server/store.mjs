@@ -10,6 +10,7 @@ import {
   renameSync,
   unlinkSync,
   existsSync,
+  statSync,
 } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -286,13 +287,17 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     const bytes = seal('backup-v1', { format: 1, records })
     writeFileSync(path + '.tmp', bytes, { mode: 0o600 })
     renameSync(path + '.tmp', path)
-    if (auto) {
-      const files = readdirSync(folder)
-        .filter((n) => /^(?:fm|piepen)-\d{4}-\d\d-\d\d\.fmb$/.test(n))
-        .sort()
-      for (const n of files.slice(0, -30)) unlinkSync(join(folder, n))
-    }
+    if (auto) for (const n of dailyBackups().slice(0, -30)) unlinkSync(join(folder, n))
     return { name, bytes }
+  }
+  const dailyBackups = () =>
+    readdirSync(folder)
+      .filter((n) => /^(?:fm|piepen)-\d{4}-\d\d-\d\d\.fmb$/.test(n))
+      .sort()
+  // When the last daily backup was made, or 0 without one.
+  function lastBackup() {
+    const name = dailyBackups().at(-1)
+    return name ? statSync(join(folder, name)).mtimeMs : 0
   }
   function restore(path) {
     const { format, records } = unseal('backup-v1', readFileSync(path))
@@ -319,6 +324,7 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     markSeen,
     bankStore,
     backup,
+    lastBackup,
     restore,
     close: () => db.close(),
   }

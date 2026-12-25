@@ -3,7 +3,7 @@ import { parse } from 'yaml'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openStore, changes } from '../server/store.mjs'
@@ -38,10 +38,19 @@ test('SQLite · version conflict, bank import, encrypted backup and restore', (t
   bank.save()
   assert.equal(db.read('finance').balance, 10500)
   assert.equal(db.version(), 2)
+  assert.equal(db.lastBackup(), 0)
+  // One made by hand does not count as the daily one, one of an older version does.
+  db.backup()
+  assert.equal(db.lastBackup(), 0)
+  const older = join(dir, 'backups', 'fm-2026-01-01.fmb')
+  writeFileSync(older, '')
+  utimesSync(older, 1, 1)
+  assert.equal(db.lastBackup(), 1000)
   const backup = db.backup(true)
   assert.equal(db.backup(true), undefined)
   assert.equal(backup.bytes.includes('Private Testbank'), false)
   const file = join(dir, 'backups', backup.name)
+  assert.equal(db.lastBackup(), statSync(file).mtimeMs)
   const destination = join(dir, 'restore')
   const dest = openStore(destination, secret)
   try {

@@ -16,7 +16,7 @@ import { contractAt } from './contracts.mjs'
 import { $, backLink, copyText, dialog, modal, notice } from './dom.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
-import { chooseFile, undoDialog } from './import-dialog.mjs'
+import { chooseFile, importPage, undoDialog } from './import-dialog.mjs'
 import { budgetForm, categoryDialog, openList, reserveForm, showYear } from './insights.mjs'
 import { toggleAmounts } from './preferences.mjs'
 import { evaluations, render } from './render.mjs'
@@ -249,6 +249,7 @@ const actions = {
   close: () => dialog.close(),
   reset: resetDialog,
   export: exportTransactions,
+  importPage: () => importPage(),
   import: chooseFile,
 }
 const actionsWithArgument = {

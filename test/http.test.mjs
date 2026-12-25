@@ -255,6 +255,8 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 15000
   assert.equal((await (await post('state', {}, two)).json()).state.balance, 10200)
   assert.equal((await post('save', { version: 0, state }, two)).status, 409)
   assert.equal((await post('backup', {}, two)).status, 200)
+  assert.deepEqual(await (await post('last-backup', {}, two)).json(), { at: 0 })
+  assert.equal((await post('last-backup')).status, 401)
   await t.test('Local training follows the corrections and reaches every session', async () => {
     state.rows = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot'].map((name, i) => ({
       account: 'one',

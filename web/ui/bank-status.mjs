@@ -62,6 +62,7 @@ function completeAt({ id }) {
 // Data is old after a day. If the server fetches only once a day, half a day more leaves time for
 // the next fetch.
 const oldAfter = () => Math.max(aDay, 1.5 * parseInt(app.syncInterval) * anHour)
+const isFresh = (a) => Date.now() - completeAt(a) <= oldAfter()
 
 // What a connection needs, if anything. States with a tone want attention.
 export function bankState(link) {
@@ -112,13 +113,17 @@ export function bankState(link) {
 }
 const activeStates = () => app.links.map(bankState).filter((s) => s.kind !== 'inactive')
 const isCurrent = (s) => s.kind === 'ok' || s.kind === 'ending'
-// "Alle 8 Banken aktuell" or "7 von 8 Banken aktuell"
-function currentBanks(banks) {
-  const { length } = banks
-  const current = banks.filter(isCurrent).length
-  if (length === 1) return current ? 'Bankdaten aktuell' : 'Bankdaten nicht aktuell'
-  if (current < length) return current + ' von ' + length + ' Banken aktuell'
-  return (length === 2 ? 'Beide' : 'Alle ' + length) + ' Banken aktuell'
+// "Alle Konten aktuell" or "7 von 9 Konten aktuell". One account can fail while the others of the
+// same bank are current.
+function currentAccounts(banks) {
+  const accounts = banks.flatMap(({ link, kind }) =>
+    link.accounts.filter(isFetched).map((a) => kind !== 'ended' && !a.failed && isFresh(a)),
+  )
+  const current = accounts.filter(Boolean).length
+  if (accounts.length === 1) return current ? 'Konto aktuell' : 'Konto nicht aktuell'
+  return (
+    (current < accounts.length ? current + ' von ' + accounts.length : 'Alle') + ' Konten aktuell'
+  )
 }
 
 // The oldest data among the current banks counts, so nothing is missing up to that time.
@@ -141,7 +146,7 @@ export function dataState() {
   const banks = activeStates()
   if (!banks.length) return ''
   const time = lastUpdate(banks)
-  const state = time ? currentBanks(banks) + ' · Stand ' + time : 'Noch keine Bankdaten'
+  const state = time ? currentAccounts(banks) + ' · Stand ' + time : 'Noch keine Bankdaten'
   if (banks.every(isCurrent)) return line('check', state)
   return line('alert', state + missingBanks(banks), 'behind')
 }
@@ -242,7 +247,7 @@ function progressRows() {
   )
 }
 
-// The head of the bank connections: how many are current and when the next fetch follows.
+// The head of the bank connections: how many accounts are current and when the next fetch follows.
 export function bankOverview() {
   const box = (content) => '<div class="bankOverview">' + content + '</div>'
   if (app.progress)
@@ -255,7 +260,7 @@ export function bankOverview() {
   const time = lastUpdate(banks)
   return box(
     '<strong>' +
-      currentBanks(banks) +
+      currentAccounts(banks) +
       '</strong>' +
       (time ? '<span>Zuletzt ' + time + '</span>' : '') +
       (Number.isFinite(next)
@@ -264,7 +269,7 @@ export function bankOverview() {
   )
 }
 
-// What a finished sync has to say: how many banks are current now and what it brought.
+// What a finished sync has to say: how many accounts are current now and what it brought.
 export function syncResult({ successful, total, partial, paused, added, broken }, failedOnly) {
   if (broken) return 'Die Bankdaten konnten nicht gespeichert werden.'
   if (!total && !paused)
@@ -272,7 +277,7 @@ export function syncResult({ successful, total, partial, paused, added, broken }
       ? 'Keine fehlgeschlagenen Abrufe offen.'
       : 'Keine aktiven Konten zum Synchronisieren.'
   return (
-    currentBanks(activeStates()) +
+    currentAccounts(activeStates()) +
     ' · ' +
     (added
       ? plural(added, 'neue Buchung', 'neue Buchungen')

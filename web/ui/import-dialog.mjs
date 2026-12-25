@@ -1,5 +1,5 @@
-// Older bookings from Finanzguru: the window that shows what a file would add, the one that says
-// what it has added, and the way back.
+// Older bookings from Finanzguru: the page with the way to the file, the window that shows what it
+// would add, the one that says what it has added, and the way back.
 import { rowKey } from '../../shared/engine.mjs'
 import { readExport } from '../../shared/finanzguru.mjs'
 import {
@@ -15,8 +15,8 @@ import { enumerate, isExcluded } from './bank-status.mjs'
 import { shopTitle } from './categories.mjs'
 import { backLink, boxAction, btn, date, dialog, esc, icon, modal, nearDate } from './dom.mjs'
 import { plural } from './figures.mjs'
-import { choiceLine, group, pageLine, part, switchLine } from './setting-lines.mjs'
-import { dataSettings, openReviews } from './settings.mjs'
+import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
+import { openReviews } from './settings.mjs'
 import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
 import { longDate } from './transactions.mjs'
@@ -24,7 +24,6 @@ import { longDate } from './transactions.mjs'
 const title = 'Buchungen importieren'
 const bookings = (n) => plural(n, 'Buchung', 'Buchungen')
 const monthOf = (d) => date(d, { month: 'long', year: 'numeric' })
-const back = () => backLink('dataPrefs', 'Daten & Backup')
 const badge = (symbol) => '<span class="badge">' + icon(symbol) + '</span>'
 const head = (symbol, text, note) =>
   '<div class="txSummary importHead" aria-live="polite">' +
@@ -35,28 +34,31 @@ const head = (symbol, text, note) =>
   (note ? '<small>' + note + '</small>' : '') +
   '</div></div>'
 
-// The part of the page "Daten & Backup".
-export const importPart = () =>
-  part(
+export function importPage() {
+  const imports = (app.data.imports || [])
+    .map(({ id, date: day }) => ({ id, day, n: importedRows(app.data, id).length }))
+    .filter(({ n }) => n)
+  modal(
     title,
-    'Hol dir ältere Buchungen aus Finanzguru. Tippe dort oben rechts auf dein Profil und dann auf „Buchungen exportieren“.',
-    btn('import', icon('upload') + '<span>Excel-Datei auswählen</span>') +
-      '<input type="file" accept=".xlsx" hidden><p role="alert"></p>' +
-      (app.data.imports || [])
-        .map(({ id, date: day }) => ({ id, day, n: importedRows(app.data, id).length }))
-        .filter(({ n }) => n)
-        .map(
-          ({ id, day, n }) =>
-            '<div class="importLine"><span>' +
-            bookings(n) +
-            '<small>Am ' +
-            longDate(day) +
-            ' importiert</small></span>' +
-            btn('undoImport-' + id, 'Rückgängig machen', 'link danger') +
-            '</div>',
-        )
-        .join(''),
+    backLink('dataPrefs', 'Daten & Backup') +
+      '<ol class="steps"><li>Tippe in Finanzguru oben rechts auf dein Profil.</li><li>Wähle „Buchungen exportieren“.</li><li>Lade die Datei hier hoch.</li></ol><div class="importFile">' +
+      btn('import', icon('upload') + '<span>Excel-Datei auswählen</span>', 'primary') +
+      '<input type="file" accept=".xlsx" hidden><p role="alert"></p></div>' +
+      (imports.length
+        ? '<div class="prefs">' +
+          group(
+            'Bisher importiert',
+            ...imports.map(({ id, day, n }) =>
+              factLine(
+                { title: bookings(n), hint: 'Am ' + longDate(day) },
+                btn('undoImport-' + id, 'Rückgängig machen', 'link danger'),
+              ),
+            ),
+          ) +
+          '</div>'
+        : ''),
   )
+}
 
 export function chooseFile(button) {
   const [input, alert] = button.parentElement.querySelectorAll('input, [role=alert]')
@@ -102,6 +104,7 @@ function startHint({ complete, before }, from) {
 
 // What the file would add. The numbers follow the choices, and nothing happens before the button
 // is pressed.
+const otherFile = () => backLink('importPage', 'Andere Datei wählen')
 function preview(plan) {
   const { accounts, known, foreign, start, starts } = plan
   const already = known && plural(known, 'weitere ist', 'weitere sind') + ' schon in Piepen'
@@ -113,7 +116,7 @@ function preview(plan) {
   if (!accounts.length)
     return modal(
       title,
-      back() +
+      otherFile() +
         head(
           'check',
           'Die Datei enthält nichts Neues',
@@ -135,7 +138,7 @@ function preview(plan) {
     )
   const form = modal(
     title,
-    back() +
+    otherFile() +
       head('upload', ' ', already) +
       '<div class="prefs">' +
       (starts.length > 1
@@ -160,7 +163,7 @@ function preview(plan) {
       const taken = lines.filter((a) => form.elements[a.name].checked)
       const id = applyImport(app.data, taken, from(), app.today)
       // Without an answer from the server the list of the imports says whether it arrived.
-      await save('', (failed) => (failed ? dataSettings() : result(id, found)))
+      await save('', (failed) => (failed ? importPage() : result(id, found)))
     },
     'Importieren',
   )
@@ -229,7 +232,7 @@ function result(id, found) {
         : '') +
       boxAction(
         btn('undoImport-' + id, 'Import rückgängig machen', 'link danger'),
-        'Geht auch später unter „Daten & Backup“.',
+        'Geht auch später unter „Buchungen importieren“.',
       ),
   )
 }
@@ -238,7 +241,7 @@ export function undoDialog(id) {
   const accounts = importedAccounts(app.data, id).length
   modal(
     'Import rückgängig machen?',
-    back() +
+    backLink('importPage', title) +
       '<p>Damit ' +
       (importedRows(app.data, id).length === 1 ? 'wird ' : 'werden ') +
       bookings(importedRows(app.data, id).length) +
@@ -247,7 +250,7 @@ export function undoDialog(id) {
     () => {
       undoImport(app.data, id, app.today)
       app.accountFilter = ''
-      return save('Import rückgängig gemacht', () => dataSettings())
+      return save('Import rückgängig gemacht', () => importPage())
     },
     'Rückgängig machen',
   )
