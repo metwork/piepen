@@ -1,0 +1,262 @@
+/* Contracts: the list, what is to review and the windows. The files load in the order of index.html. */
+.groupTitle {
+  padding: 10px 4px;
+  color: var(--dim);
+}
+.groupTitle:not(:first-of-type) {
+  margin-top: 16px;
+}
+.contract {
+  height: auto;
+  min-height: 74px;
+  padding: 12px 0;
+}
+.contract .increase {
+  color: var(--rise);
+}
+.contract .endDate {
+  color: var(--accent);
+  font-weight: 600;
+}
+.contract small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.contract .unconfirmed {
+  width: fit-content;
+  margin-top: 5px;
+  padding: 1px 8px;
+  border-radius: 1em;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--rise);
+  font-size: 12px;
+  font-weight: 650;
+}
+/* Two contracts side by side with their latest bookings. */
+.seriesCompare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.seriesCompare > div {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 15px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.seriesCompare strong {
+  margin: 0;
+  font-size: 15px;
+}
+.seriesCompare small {
+  font-size: 13px;
+}
+.seriesCompare ul {
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.75;
+  list-style: none;
+}
+.seriesCompare .link {
+  justify-self: start;
+}
+.seriesDetails h3 {
+  margin: 0 0 7px 2px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--dim);
+}
+/* A contract to review and both answers, beside it or on narrow screens below it. */
+.reviewEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.reviewEntry + .reviewEntry {
+  border-top: 1px solid var(--border);
+}
+.reviewEntry .row {
+  width: auto;
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 10px;
+}
+@media (max-width: 920px) {
+  .reviewEntry {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 14px;
+  }
+  .reviewEntry .pairActions {
+    margin-top: 0;
+  }
+}
+.contractAsk {
+  padding-block: 13px 14px;
+}
+.contractAsk > * + * {
+  border: 0;
+}
+.contractAsk b {
+  font-weight: 600;
+}
+.contractAsk p {
+  margin: 4px 0 12px;
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.45;
+}
+/* Two answers in a window. */
+dialog .pairActions {
+  margin: 0;
+}
+dialog .pairActions button {
+  flex: 1;
+  height: 44px;
+  padding: 0 10px;
+}
+dialog .pairActions button:first-child {
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.contractAsk .pairActions button + button {
+  background: var(--fill);
+  color: white;
+}
+/* What still has to be typed for a new contract is paler than what is set already. */
+form:has(.knownPartners) .txRow input::placeholder {
+  color: var(--dim);
+  font-weight: 400;
+}
+.veiled:not(:focus) {
+  -webkit-text-security: disc;
+}
+/* The end of a contract: the date and the button that takes it away. */
+.contractEnd {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  row-gap: 2px;
+}
+.contractEnd .gear {
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  margin: -11px -11px -11px 0;
+  padding: 0;
+  color: var(--dim);
+}
+.contractEnd .gear svg {
+  width: 17px;
+}
+.contractEnd small {
+  grid-column: 1 / -1;
+}
+/* The bookings of a contract. The date opens one, the button beside it takes it out or adds it. */
+.contractBookings > summary {
+  list-style: none;
+}
+.contractBookings > summary::-webkit-details-marker {
+  display: none;
+}
+.contractPayment {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+}
+.contractPayment > button:first-child {
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.contractPayment span {
+  flex: 1;
+  min-width: 0;
+}
+.contractPayment small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.contractPayment b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.contractPayment .gear {
+  width: 40px;
+  height: 44px;
+  margin-right: -11px;
+  padding: 0;
+  color: var(--dim);
+}
+.contractPayment .gear svg {
+  width: 16px;
+}
+.contractPayment[data-state='removed'] > button:first-child {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+.contractPayment .paymentNote {
+  display: inline-block;
+  width: 100%;
+  color: var(--accent);
+}
+.contractPayment[data-state='removed'] :is(.paymentNote, .gear) {
+  color: var(--negative);
+}
+.contractPayment[data-state='candidate'] .gear {
+  color: var(--accent);
+}
+/* Partners of earlier bookings, offered while the partner of a new contract is typed. */
+.txBox > .knownPartners {
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+}
+.knownPartners > :first-child {
+  border: 0;
+}
+.contractLinks {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+.contractLinks .link {
+  height: 34px;
+  font-size: 14px;
+}
+.contractLinks svg {
+  width: 16px;
+}
+.contractAdd {
+  padding-bottom: 8px;
+}
+.contractAdd input {
+  width: 100%;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+.contractAdd p {
+  margin: 10px 0;
+}

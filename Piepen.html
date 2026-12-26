@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Piepen">
 <meta name="color-scheme" content="light dark">
-<title>Piepen</title><style>/* Theme variables, page layout, buttons and form elements. The files load in the order of index.html. */
+<title>Piepen</title><style>/* The colors of both themes, page layout, buttons and form elements. The files load in the order of index.html. */
 * {
   box-sizing: border-box;
 }
@@ -68,6 +68,59 @@ header img,
   --cat-other: #7d8a84;
   /* Keeps the menu in place regardless of the page length. */
   scrollbar-gutter: stable;
+}
+/* The dark theme stays neutral. Green only marks links, main buttons and income. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121314;
+  --card: #1c1e20;
+  --raised: #3d4145;
+  --text: #ececea;
+  --dim: #a6aaae;
+  --accent: #8fcdb9;
+  --fill: #23765f;
+  --fill-hover: #1c6350;
+  --soft: #282b2e;
+  --border: #2e3134;
+  --line: #45494d;
+  --off: #5a5f64;
+  --badge: #2d3033;
+  --warm: #2d3033;
+  --rise: #f0a463;
+  --green: #4fd1a5;
+  --negative: #ff9088;
+  --danger: #ff8f96;
+  --history: #5cc4a8;
+  --forecast: #e6a53c;
+  --mark-in: #4fd1a5;
+  --mark-out: #ee7d68;
+  --mark-low: #b79af0;
+  --cat-home: #17a884;
+  --cat-food: #c2911b;
+  --cat-leisure: #c85434;
+  --cat-mobility: #5c9eea;
+  --cat-finance: #8f58c8;
+  --cat-savings: #d47be8;
+  --cat-income: #7fb54a;
+  --cat-lifestyle: #4f63ee;
+  --cat-insurance: #0c6d97;
+  --cat-drugstore: #3cc4cc;
+  --cat-health: #f2708f;
+  --cat-pets: #8c7d2b;
+  --cat-kids: #b0257a;
+  --cat-other: #8d9c95;
+  --chrome: #1c1e20;
+  --chrome-line: #34373a;
+  --hero: #25282b;
+  --hero-hover: #2d3033;
+  --icon: #d0d3d6;
+  dialog::backdrop {
+    background: #0009;
+  }
+  .demo {
+    background: #34373a;
+    color: var(--text);
+  }
 }
 /* Avoids a bright flash before the script applies the chosen theme. */
 @media (prefers-color-scheme: dark) {
@@ -181,12 +234,6 @@ aside,
   border-radius: 20px;
   position: relative;
 }
-.demo i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #20ac8c;
-}
 .gear {
   padding: 9px;
 }
@@ -273,65 +320,10 @@ option {
   transform: translateY(-50%);
   width: 15px;
 }
-.graph {
-  height: 205px;
-  margin: 20px 19px 56px 66px;
-  position: relative;
-  touch-action: pan-y;
-}
-.graph svg {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  stroke-linecap: round;
-  overflow: visible;
-}
-.graph small,
-.graph i,
-.today,
-.today b,
-.graph em,
-output {
-  position: absolute;
-}
-.graph small {
-  right: calc(100% + 13px);
-  transform: translateY(-50%);
-}
-.graph i {
-  border-top: 1px dashed var(--border);
-  width: 100%;
-}
-.graph em,
-.graph small {
-  font-style: normal;
-  font-size: 12px;
-  color: var(--dim);
-  white-space: nowrap;
-}
-.graph em {
-  top: calc(100% + 8px);
-  transform: translateX(-50%);
-}
-.graph .blue,
 .link {
   color: var(--accent);
   font-weight: 600;
 }
-.today {
-  height: 100%;
-  border-left: 1px dashed var(--forecast);
-}
-.today b {
-  background: var(--history);
-  border: 3px solid var(--card);
-  box-shadow: 0 0 0 4px #10766624;
-  border-radius: 50%;
-  width: 15px;
-  height: 15px;
-  transform: translate(-54%, -50%);
-}
-output,
 [role='status'],
 .settingsFeedback {
   background: linear-gradient(112deg, #0d3534, #145647);
@@ -341,10 +333,6 @@ output,
   border-radius: 9px;
   white-space: nowrap;
   transform: translateX(-50%);
-}
-output {
-  top: -18px;
-  pointer-events: none;
 }
 /* A notice stands in the same place, whether a window is open or not. */
 [role='status'],
@@ -381,7 +369,7 @@ strong {
   gap: 4px;
 }
 
-/* Rows, charts, dialogs, sign-in and category labels. The files load in the order of index.html. */
+/* Rows, logos, marks for new bookings, windows, forms and the sign-in. The files load in the order of index.html. */
 /* The distance between a logo and the text beside it is the same in every list. */
 :root {
   --row-gap: 12px;
@@ -433,6 +421,9 @@ strong {
 }
 .green {
   color: var(--green);
+}
+.negative {
+  color: var(--negative);
 }
 time {
   font-size: 13px;
@@ -493,22 +484,6 @@ time {
 .marked > .newCount {
   top: -7px;
   right: -8px;
-}
-.rewe {
-  font-size: 10px;
-  letter-spacing: -0.5px;
-}
-.db {
-  border: 2px solid;
-  border-radius: 3px;
-  font-size: 13px;
-  line-height: 14px;
-  padding: 0 2px;
-}
-.amazon {
-  font: bold 27px Georgia;
-  margin-top: -8px;
-  text-decoration: underline #ffad2e;
 }
 dialog {
   width: min(440px, 94%);
@@ -633,17 +608,6 @@ form .link {
   strong {
     font-size: 14px;
   }
-  .graph {
-    height: 160px;
-    margin: 21px 18px 46px 52px;
-  }
-  .graph small,
-  .graph em {
-    font-size: 10px;
-  }
-  .graph small {
-    right: calc(100% + 7px);
-  }
   .row {
     font-size: 14px;
   }
@@ -663,46 +627,9 @@ form .link {
     width: 100%;
   }
 }
-.free {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
-  border-color: #0d3534;
-  padding: 17px 24px;
-  background: linear-gradient(112deg, #0d3534, #145647);
-}
-.free h2 {
-  color: #fff8e6;
-  font-size: 16px;
-}
-.free p {
-  margin: 5px 0 0;
-  font-size: 13px;
-  color: #d7e6dc;
-}
-.free strong {
-  color: #ffca53;
-  font-size: 28px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.acct span {
-  flex: 1;
-}
-.acct {
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 14px;
-}
-.bank,
 .search {
   flex-wrap: wrap;
   gap: 10px;
-}
-.acct span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 form,
 form label,
@@ -717,24 +644,12 @@ form label,
   }
 }
 @media (max-width: 620px) {
-  .free {
-    padding: 14px;
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 2px;
-  }
   nav {
     gap: 0;
   }
   nav button {
     font-size: 11px;
     padding: 0 3px;
-  }
-  .bank button {
-    flex: auto;
-  }
-  .acct span {
-    white-space: normal;
   }
   .search .pick,
   .search input {
@@ -791,10 +706,30 @@ header img {
 dialog:focus-visible {
   outline: none;
 }
-@media (max-width: 620px) {
-  .free strong {
-    font-size: 24px;
-  }
+dialog b {
+  overflow-wrap: anywhere;
+}
+dialog :disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+dialog .gear {
+  color: var(--icon);
+  flex: none;
+}
+dialog .gear:hover {
+  background: var(--soft);
+}
+dialog [role='alert']:empty {
+  display: none;
+}
+dialog details p {
+  font-size: 13px;
+  margin-top: 8px;
+}
+dialog details summary {
+  color: var(--accent);
+  cursor: pointer;
 }
 .catdot {
   display: inline-block;
@@ -819,18 +754,6 @@ input[type='color'] {
   height: 46px;
   padding: 4px;
 }
-dialog b {
-  overflow-wrap: anywhere;
-}
-dialog .acct {
-  height: auto;
-  padding: 10px 0;
-}
-dialog .acct span {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 @media (max-width: 620px) {
   .search button {
     width: 100%;
@@ -852,72 +775,68 @@ dialog .acct span {
   font-size: 0.9rem;
 }
 
-/* Daily forecast and calendar. The files load in the order of index.html. */
-/* Daily forecast */
-.pickPair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  max-width: 510px;
-  margin-bottom: 14px;
-}
-.segments {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 13px;
-  background: var(--soft);
-  margin: 0 0 20px;
-  max-width: 510px;
-}
-.segments button {
-  flex: 1;
-  background: transparent;
-  border: 0;
-  color: var(--dim);
-  padding: 0 10px;
-}
-/* In a form the choices are radio buttons, each as large as its label. */
-.segments label {
-  position: relative;
-  display: grid;
-  flex: 1;
-  place-items: center;
-  min-height: 38px;
-  border-radius: 10px;
-  color: var(--dim);
-  font-size: 14px;
-  font-weight: 600;
-}
-.segments input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.segments :is([aria-pressed='true'], :has(:checked)) {
-  background: var(--raised);
-  color: var(--icon);
-  box-shadow: 0 1px 5px #18393322;
-}
-.segments label:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-}
-dialog .segments {
-  max-width: none;
-  margin: 0;
-}
+/* The chart of the balance, the daily forecast and the calendar. The files load in the order of index.html. */
 .graph {
+  position: relative;
+  height: 205px;
+  margin: 20px 19px 56px 80px;
   cursor: crosshair;
-  margin-left: 80px;
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
 }
 .graph:focus-visible {
   outline: 2px solid var(--accent);
+}
+.graph svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.graph small,
+.graph i,
+.today,
+.today b,
+.graph em {
+  position: absolute;
+}
+.graph small {
+  right: calc(100% + 13px);
+  transform: translateY(-50%);
+}
+.graph i {
+  border-top: 1px dashed var(--border);
+  width: 100%;
+}
+.graph em,
+.graph small {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.graph em {
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+}
+.graph .blue {
+  color: var(--accent);
+  font-weight: 600;
+}
+.today {
+  height: 100%;
+  border-left: 1px dashed var(--forecast);
+}
+.today b {
+  background: var(--history);
+  border: 3px solid var(--card);
+  box-shadow: 0 0 0 4px #10766624;
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+  transform: translate(-54%, -50%);
 }
 .graph .pointer {
   position: absolute;
@@ -925,6 +844,7 @@ dialog .segments {
   border-left: 1px solid var(--dim);
   pointer-events: none;
 }
+/* The payments of a day on the course, and the same marks in the key below it. */
 .plotkey {
   display: flex;
   gap: 8px 18px;
@@ -985,6 +905,94 @@ dialog .segments {
   margin: 0 0 6px;
   font-size: 15px;
 }
+@media (max-width: 620px) {
+  .graph {
+    height: 160px;
+    margin: 21px 16px 46px 60px;
+  }
+  .graph small,
+  .graph em {
+    font-size: 10px;
+  }
+  .graph small {
+    right: calc(100% + 7px);
+  }
+  /* There is room for the first day, today and the last one. When today comes first, another day
+     joins them. */
+  .graph em {
+    display: none;
+  }
+  .graph em:first-of-type,
+  .graph em.blue,
+  .graph em.end,
+  .graph em.blue:first-of-type ~ em:nth-of-type(3) {
+    display: block;
+  }
+  .mark {
+    width: 8px;
+    height: 8px;
+  }
+  .plotkey {
+    gap: 7px 12px;
+  }
+}
+/* The choices of the daily forecast. Forms use them as well. */
+.pickPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 510px;
+  margin-bottom: 14px;
+}
+.segments {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--soft);
+  margin: 0 0 20px;
+  max-width: 510px;
+}
+.segments button {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: var(--dim);
+  padding: 0 10px;
+}
+/* In a form the choices are radio buttons, each as large as its label. */
+.segments label {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 38px;
+  border-radius: 10px;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 600;
+}
+.segments input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segments :is([aria-pressed='true'], :has(:checked)) {
+  background: var(--raised);
+  color: var(--icon);
+  box-shadow: 0 1px 5px #18393322;
+}
+.segments label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+dialog .segments {
+  max-width: none;
+  margin: 0;
+}
 .calendarNav {
   margin: 15px 0;
 }
@@ -1031,10 +1039,6 @@ dialog .segments {
   padding-bottom: 16px;
 }
 @media (max-width: 620px) {
-  .graph {
-    margin-left: 60px;
-    margin-right: 16px;
-  }
   .segments button {
     font-size: 12px;
     padding: 0 4px;
@@ -1046,22 +1050,6 @@ dialog .segments {
   .dayitem small {
     display: block;
     margin-left: 0;
-  }
-  .mark {
-    width: 8px;
-    height: 8px;
-  }
-  .graph em {
-    display: none;
-  }
-  .graph em:first-of-type,
-  .graph em.blue,
-  .graph em.end,
-  .graph em.blue:first-of-type ~ em:nth-of-type(3) {
-    display: block;
-  }
-  .plotkey {
-    gap: 7px 12px;
   }
 }
 
@@ -1182,36 +1170,6 @@ dialog .segments {
     animation: piepen-notice 0.18s ease-out;
   }
 }
-dialog hr {
-  border: 0;
-  border-top: 1px solid var(--border);
-  width: 100%;
-  margin: 0;
-}
-dialog :disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-.expenseFilter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  flex-wrap: wrap;
-  border-radius: 12px;
-  padding: 8px 14px;
-  background: var(--soft);
-  color: var(--accent);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.expenseFilter .link {
-  padding: 0;
-  height: 32px;
-}
-.head .actions:empty {
-  display: none;
-}
 button[data-act='sync']:disabled {
   opacity: 0.72;
   cursor: wait;
@@ -1227,7 +1185,7 @@ button[data-act='sync']:disabled {
   }
 }
 
-/* Navigation, account lists and page sections. The files load in the order of index.html. */
+/* The menu, the start page and what several pages share. The files load in the order of index.html. */
 /* The number of new bookings stands at the corner of the tab, on phones at its icon. A tap goes
    through it, because it disappears as soon as the list is used. */
 nav button {
@@ -1240,7 +1198,6 @@ nav .newCount {
   box-shadow: 0 0 0 2px var(--chrome);
   pointer-events: none;
 }
-/* Navigation and grouped account lists */
 .head > div:first-child {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1260,6 +1217,9 @@ nav .newCount {
 }
 .head .actions {
   width: auto;
+}
+.head .actions:empty {
+  display: none;
 }
 aside {
   gap: 4px;
@@ -1398,46 +1358,6 @@ aside {
   margin: 26px 0 12px;
   cursor: auto;
 }
-.groupTitle {
-  padding: 10px 4px;
-  color: var(--dim);
-}
-.groupTitle:not(:first-of-type) {
-  margin-top: 16px;
-}
-.contract {
-  height: auto;
-  min-height: 74px;
-  padding: 12px 0;
-}
-.contract .increase {
-  color: var(--rise);
-}
-.bar {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  justify-content: space-between;
-  padding: 12px;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-.bar i {
-  position: absolute;
-  inset: 0;
-  background: currentColor;
-  opacity: 0.13;
-  z-index: -1;
-  border-radius: 8px;
-}
-.negative {
-  color: var(--negative);
-}
-.net {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-  font-weight: 600;
-}
 @media (max-width: 920px) {
   header {
     position: sticky;
@@ -1523,76 +1443,32 @@ aside {
   .row > b {
     min-width: 0;
   }
-}
-#accountOrder {
-  min-width: 0;
-  max-height: 52dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 6px 6px;
-}
-#accountOrder h3 {
-  margin: 12px 0 6px;
-  font-size: 14px;
-  color: var(--accent);
-}
-.orderRow {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) 44px;
-  align-items: center;
-  gap: 10px;
-  height: 62px;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
-}
-.orderRow span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.orderRow select {
-  width: 100%;
-  height: 44px;
-  padding: 0 6px;
-  appearance: auto;
-  font-size: 16px;
-  text-align: center;
-  color: var(--accent);
-  background: var(--soft);
-  border-color: transparent;
-}
-.orderRow select:disabled {
-  cursor: default;
-}
-.grip {
-  display: grid;
-  place-items: center;
-  touch-action: none;
-  cursor: grab;
-  height: 52px;
-  color: var(--dim);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-.sorting .orderRow:not(.lifted) {
-  transition: transform 0.15s ease;
-}
-.orderRow.lifted {
-  position: relative;
-  z-index: 1;
-  box-shadow: 0 3px 12px #0d353430;
-  border-radius: 12px;
-  outline: 2px solid var(--accent);
-}
-.lifted .grip {
-  cursor: grabbing;
-  color: var(--accent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .sorting .orderRow:not(.lifted) {
-    transition: none;
+  /* Comfortable touch targets */
+  .link,
+  .expenseFilter .link,
+  .pick select,
+  .head .actions button,
+  .segments :is(button, label),
+  .calendarNav button {
+    min-height: 44px;
+  }
+  .flex > .link {
+    margin-block: -10px;
+  }
+  .gear {
+    min-width: 44px;
+    height: 44px;
+  }
+  aside {
+    gap: 0;
+  }
+  header a {
+    min-height: 44px;
+  }
+  .demo::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
   }
 }
 @media (max-width: 380px) {
@@ -1601,28 +1477,21 @@ aside {
     padding: 0 2px;
   }
 }
-dialog .gear {
-  color: var(--icon);
-  flex: none;
+/* Keeps the menu in place regardless of the icons beside it. */
+@media (min-width: 921px) {
+  header .wrap {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  header a {
+    justify-self: start;
+  }
+  aside {
+    justify-self: end;
+  }
 }
-dialog .gear:hover {
-  background: var(--soft);
-}
-dialog [role='alert']:empty {
-  display: none;
-}
-.contract .endDate {
-  color: var(--accent);
-  font-weight: 600;
-}
-dialog details p {
-  font-size: 13px;
-  margin-top: 8px;
-}
-dialog details summary {
-  color: var(--accent);
-  cursor: pointer;
-}
+
+/* The merchants and their pictures. The files load in the order of index.html. */
 .shopLogo svg,
 .shopItem .shopLogo svg {
   width: 68%;
@@ -1689,8 +1558,231 @@ dialog details summary {
   width: 15px;
 }
 
-/* Transaction editor and transactions grouped by day. The files load in the order of index.html. */
-/* Transaction editor */
+/* The bookings by day with their search and filters, and the suggested transfers. The files load in the order of index.html. */
+.compact {
+  padding-block: 3px;
+}
+.compact .row {
+  height: auto;
+  min-height: 70px;
+  padding: 10px 0;
+}
+.compact .row > b {
+  min-width: 0;
+}
+.dayHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dayHead:first-child {
+  margin-top: 0;
+}
+.moreRows {
+  width: 100%;
+  height: 46px;
+  margin-top: 18px;
+}
+.ledgerTools {
+  flex-wrap: nowrap;
+}
+.ledgerTools #query {
+  flex: 1;
+}
+.filters {
+  display: flex;
+  gap: 10px;
+}
+.filterToggle {
+  display: none;
+}
+@media (max-width: 620px) {
+  .ledgerTools {
+    flex-wrap: wrap;
+  }
+  .ledgerTools #query {
+    width: auto;
+    height: 44px;
+  }
+  .ledgerTools .filterToggle {
+    display: flex;
+    width: auto;
+    height: 44px;
+  }
+  .filters {
+    display: none;
+    width: 100%;
+  }
+  .filters.open {
+    display: grid;
+    gap: 8px;
+  }
+}
+/* One row of equally tall controls with the same type. */
+.ledgerTools,
+.filters {
+  align-items: center;
+}
+.ledgerTools #query,
+.filters select,
+.filters .catPick > button {
+  height: 42px;
+  min-height: 42px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.filters select,
+.filters .catPick > button {
+  font-weight: 500;
+}
+.filters .pick {
+  flex: 0 0 auto;
+}
+.filters .catPick {
+  min-width: 170px;
+}
+@media (max-width: 1100px) {
+  .ledgerTools {
+    flex-wrap: wrap;
+  }
+  .filters {
+    width: 100%;
+  }
+  .filters .pick {
+    flex: 1 1 0;
+  }
+}
+/* What the list shows at the moment, with the way back to all bookings. */
+.expenseFilter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  border-radius: 12px;
+  padding: 8px 14px;
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.expenseFilter .link {
+  padding: 0;
+  height: 32px;
+}
+/* Suggested transfers: the way from one account to the other, the amount and the decision. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.pairSide {
+  justify-content: flex-start;
+  gap: var(--row-gap);
+  min-width: 0;
+  height: auto;
+  margin-inline: -8px;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.pairSide > span:last-child {
+  min-width: 0;
+}
+.pairSide :is(strong, small) {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pairSide strong {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.pairSide small {
+  margin-top: 3px;
+  font-size: 13px;
+}
+.pairArrow {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.pair > b {
+  min-width: 100px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pairActions {
+  display: flex;
+  gap: 8px;
+  margin-left: 12px;
+}
+.pairActions button {
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+}
+.pairActions button + button {
+  background: var(--soft);
+  color: var(--accent);
+}
+/* On a touch screen the next entry would keep the look of the button that was just tapped. */
+@media (hover: hover) {
+  .pairActions button:hover {
+    background: var(--soft);
+    color: var(--accent);
+  }
+  .pairActions button + button:hover {
+    background: var(--fill);
+    color: white;
+  }
+}
+@media (max-width: 920px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 14px;
+    padding: 12px 0 16px;
+  }
+  .pair > b {
+    grid-area: 1 / 2;
+    min-width: 0;
+  }
+  .pairArrow {
+    width: 36px;
+    height: 14px;
+    transform: rotate(90deg);
+  }
+  .pairArrow ~ .pairSide,
+  .pairActions {
+    grid-column: 1 / -1;
+  }
+  .pairActions {
+    margin: 10px 0 0;
+  }
+  .pairActions button {
+    flex: 1;
+    height: 44px;
+  }
+  .pairActions button:first-child {
+    border: 1px solid var(--line);
+  }
+}
+
+/* The window of a booking. Other windows use its boxes and lines as well. The files load in the order of index.html. */
 dialog:has(.txSummary) {
   width: min(490px, 94%);
   padding: 18px 24px 24px;
@@ -1825,8 +1917,7 @@ form:has(.txPair:not([hidden]), .nameHead) {
   background: none;
   color: var(--accent);
 }
-label.txRow,
-.txRow summary {
+label.txRow {
   cursor: pointer;
 }
 .txRow .pick {
@@ -2173,102 +2264,6 @@ form:has(.txSummary) > .primary[hidden] {
     grid-column: 2;
   }
 }
-.compact {
-  padding-block: 3px;
-}
-.compact .row {
-  height: auto;
-  min-height: 70px;
-  padding: 10px 0;
-}
-.compact .row > b {
-  min-width: 0;
-}
-/* Transactions grouped by day */
-.dayHead {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 22px 0 0;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-  color: var(--dim);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.dayHead:first-child {
-  margin-top: 0;
-}
-.moreRows {
-  width: 100%;
-  height: 46px;
-  margin-top: 18px;
-}
-.ledgerTools {
-  flex-wrap: nowrap;
-}
-.ledgerTools #query {
-  flex: 1;
-}
-.filters {
-  display: flex;
-  gap: 10px;
-}
-.filterToggle {
-  display: none;
-}
-@media (max-width: 920px) {
-  /* Comfortable touch targets */
-  .link,
-  .expenseFilter .link,
-  .pick select,
-  .head .actions button,
-  .segments :is(button, label),
-  .calendarNav button {
-    min-height: 44px;
-  }
-  .flex > .link {
-    margin-block: -10px;
-  }
-  .gear {
-    min-width: 44px;
-    height: 44px;
-  }
-  aside {
-    gap: 0;
-  }
-  header a {
-    min-height: 44px;
-  }
-  .demo::after {
-    content: '';
-    position: absolute;
-    inset: -8px 0;
-  }
-}
-@media (max-width: 620px) {
-  .ledgerTools {
-    flex-wrap: wrap;
-  }
-  .ledgerTools #query {
-    width: auto;
-    height: 44px;
-  }
-  .ledgerTools .filterToggle {
-    display: flex;
-    width: auto;
-    height: 44px;
-  }
-  .filters {
-    display: none;
-    width: 100%;
-  }
-  .filters.open {
-    display: grid;
-    gap: 8px;
-  }
-}
 .pendingNote {
   display: flex;
   gap: 10px;
@@ -2285,218 +2280,6 @@ form:has(.txSummary) > .primary[hidden] {
   flex: none;
   margin-top: 1px;
 }
-/* Two contracts side by side with their latest bookings. */
-.seriesCompare {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.seriesCompare > div {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  gap: 8px;
-  padding: 14px;
-  border-radius: 15px;
-  background: var(--soft);
-  overflow-wrap: anywhere;
-}
-.seriesCompare strong {
-  margin: 0;
-  font-size: 15px;
-}
-.seriesCompare small {
-  font-size: 13px;
-}
-.seriesCompare ul {
-  margin: 0;
-  padding: 8px 0 0;
-  border-top: 1px solid var(--line);
-  color: var(--dim);
-  font-size: 14px;
-  line-height: 1.75;
-  list-style: none;
-}
-.seriesCompare .link {
-  justify-self: start;
-}
-/* One row of equally tall controls with the same type. */
-.ledgerTools,
-.filters {
-  align-items: center;
-}
-.ledgerTools #query,
-.filters select,
-.filters .catPick > button {
-  height: 42px;
-  min-height: 42px;
-  border-radius: 10px;
-  font-size: 14px;
-}
-.filters select,
-.filters .catPick > button {
-  font-weight: 500;
-}
-.filters .pick {
-  flex: 0 0 auto;
-}
-.filters .catPick {
-  min-width: 170px;
-}
-@media (max-width: 1100px) {
-  .ledgerTools {
-    flex-wrap: wrap;
-  }
-  .filters {
-    width: 100%;
-  }
-  .filters .pick {
-    flex: 1 1 0;
-  }
-}
-
-/* Suggested transfers: the way from one account to the other, the amount and the decision. */
-.pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 9px 0;
-  border-top: 1px solid var(--border);
-}
-.pairSide {
-  justify-content: flex-start;
-  gap: var(--row-gap);
-  min-width: 0;
-  height: auto;
-  margin-inline: -8px;
-  padding: 7px 8px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-}
-.pairSide > span:last-child {
-  min-width: 0;
-}
-.pairSide :is(strong, small) {
-  display: block;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pairSide strong {
-  font-size: 15px;
-  letter-spacing: 0;
-}
-.pairSide small {
-  margin-top: 3px;
-  font-size: 13px;
-}
-.pairArrow {
-  display: grid;
-  place-items: center;
-  color: var(--accent);
-}
-.pair > b {
-  min-width: 100px;
-  text-align: right;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.pairActions {
-  display: flex;
-  gap: 8px;
-  margin-left: 12px;
-}
-.pairActions button {
-  height: 38px;
-  border: 0;
-  background: transparent;
-  color: var(--dim);
-}
-.pairActions button + button {
-  background: var(--soft);
-  color: var(--accent);
-}
-/* On a touch screen the next entry would keep the look of the button that was just tapped. */
-@media (hover: hover) {
-  .pairActions button:hover {
-    background: var(--soft);
-    color: var(--accent);
-  }
-  .pairActions button + button:hover {
-    background: var(--fill);
-    color: white;
-  }
-}
-@media (max-width: 920px) {
-  .pair {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 14px;
-    padding: 12px 0 16px;
-  }
-  .pair > b {
-    grid-area: 1 / 2;
-    min-width: 0;
-  }
-  .pairArrow {
-    width: 36px;
-    height: 14px;
-    transform: rotate(90deg);
-  }
-  .pairArrow ~ .pairSide,
-  .pairActions {
-    grid-column: 1 / -1;
-  }
-  .pairActions {
-    margin: 10px 0 0;
-  }
-  .pairActions button {
-    flex: 1;
-    height: 44px;
-  }
-  .pairActions button:first-child {
-    border: 1px solid var(--line);
-  }
-}
-/* A contract to review and both answers, beside it or on narrow screens below it. */
-.reviewEntry {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-}
-.reviewEntry + .reviewEntry {
-  border-top: 1px solid var(--border);
-}
-.reviewEntry .row {
-  width: auto;
-  margin-inline: -8px;
-  padding-inline: 8px;
-  border-radius: 10px;
-}
-.contract small {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.contract .unconfirmed {
-  width: fit-content;
-  margin-top: 5px;
-  padding: 1px 8px;
-  border-radius: 1em;
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  color: var(--rise);
-  font-size: 12px;
-  font-weight: 650;
-}
-@media (max-width: 920px) {
-  .reviewEntry {
-    grid-template-columns: minmax(0, 1fr);
-    padding-bottom: 14px;
-  }
-  .reviewEntry .pairActions {
-    margin-top: 0;
-  }
-}
-
 /* A window whose name can be changed. The name turns into a field in the same place. */
 .nameHead strong button {
   display: block;
@@ -2545,38 +2328,6 @@ form:has(.txSummary) > .primary[hidden] {
 .nameHead [hidden] {
   display: none;
 }
-.contractAsk {
-  padding-block: 13px 14px;
-}
-.contractAsk > * + * {
-  border: 0;
-}
-.contractAsk b {
-  font-weight: 600;
-}
-.contractAsk p {
-  margin: 4px 0 12px;
-  color: var(--dim);
-  font-size: 14px;
-  line-height: 1.45;
-}
-/* Two answers in a window. */
-dialog .pairActions {
-  margin: 0;
-}
-dialog .pairActions button {
-  flex: 1;
-  height: 44px;
-  padding: 0 10px;
-}
-dialog .pairActions button:first-child {
-  border: 1px solid var(--line);
-  color: var(--text);
-}
-.contractAsk .pairActions button + button {
-  background: var(--fill);
-  color: white;
-}
 /* Lines whose value is the field itself. The symbol at the end says how it is changed. */
 .txPlain .txRow {
   row-gap: 2px;
@@ -2611,11 +2362,6 @@ dialog .pairActions button:first-child {
 .txPlain .txRow input:focus::placeholder {
   color: var(--dim);
 }
-/* What still has to be typed for a new contract is paler than what is set already. */
-form:has(.knownPartners) .txRow input::placeholder {
-  color: var(--dim);
-  font-weight: 400;
-}
 .txPlain .pick > svg {
   right: 0;
   width: 17px;
@@ -2625,9 +2371,204 @@ form:has(.knownPartners) .txRow input::placeholder {
 .txPlain label.txRow > small {
   grid-column: 2 / -1;
 }
+.txAction {
+  padding: 12px 0 13px;
+}
+.txAction .link {
+  height: auto;
+  min-height: 0;
+  font-size: 15px;
+}
+.txAction .danger {
+  color: var(--negative);
+}
+.txAction small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+}
+/* A switch in a box of its own, with what it leads to. */
+.txBox > .txToggle:has(small) {
+  gap: 16px;
+  padding: 11px 0 13px;
+  font-size: 15px;
+}
+.txBox > .txToggle small {
+  margin-top: 3px;
+  line-height: 1.4;
+}
+@media (max-width: 760px) {
+  .txMemo textarea,
+  .txPlain .txRow :is(select, input) {
+    font-size: 16px;
+  }
+  dialog:has(.txSummary) {
+    max-height: 92dvh;
+    margin-bottom: 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .txToggle input::before {
+    transition: transform 0.18s ease;
+  }
+  @media (max-width: 760px) {
+    dialog[open]:has(.txSummary) {
+      animation: sheet-in 0.24s ease-out;
+    }
+    @keyframes sheet-in {
+      from {
+        transform: translateY(25%);
+        opacity: 0;
+      }
+      to {
+        transform: none;
+        opacity: 1;
+      }
+    }
+  }
+}
+
+/* Contracts: the list, what is to review and the windows. The files load in the order of index.html. */
+.groupTitle {
+  padding: 10px 4px;
+  color: var(--dim);
+}
+.groupTitle:not(:first-of-type) {
+  margin-top: 16px;
+}
+.contract {
+  height: auto;
+  min-height: 74px;
+  padding: 12px 0;
+}
+.contract .increase {
+  color: var(--rise);
+}
+.contract .endDate {
+  color: var(--accent);
+  font-weight: 600;
+}
+.contract small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.contract .unconfirmed {
+  width: fit-content;
+  margin-top: 5px;
+  padding: 1px 8px;
+  border-radius: 1em;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--rise);
+  font-size: 12px;
+  font-weight: 650;
+}
+/* Two contracts side by side with their latest bookings. */
+.seriesCompare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.seriesCompare > div {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 15px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.seriesCompare strong {
+  margin: 0;
+  font-size: 15px;
+}
+.seriesCompare small {
+  font-size: 13px;
+}
+.seriesCompare ul {
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.75;
+  list-style: none;
+}
+.seriesCompare .link {
+  justify-self: start;
+}
+.seriesDetails h3 {
+  margin: 0 0 7px 2px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--dim);
+}
+/* A contract to review and both answers, beside it or on narrow screens below it. */
+.reviewEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.reviewEntry + .reviewEntry {
+  border-top: 1px solid var(--border);
+}
+.reviewEntry .row {
+  width: auto;
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 10px;
+}
+@media (max-width: 920px) {
+  .reviewEntry {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 14px;
+  }
+  .reviewEntry .pairActions {
+    margin-top: 0;
+  }
+}
+.contractAsk {
+  padding-block: 13px 14px;
+}
+.contractAsk > * + * {
+  border: 0;
+}
+.contractAsk b {
+  font-weight: 600;
+}
+.contractAsk p {
+  margin: 4px 0 12px;
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.45;
+}
+/* Two answers in a window. */
+dialog .pairActions {
+  margin: 0;
+}
+dialog .pairActions button {
+  flex: 1;
+  height: 44px;
+  padding: 0 10px;
+}
+dialog .pairActions button:first-child {
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.contractAsk .pairActions button + button {
+  background: var(--fill);
+  color: white;
+}
+/* What still has to be typed for a new contract is paler than what is set already. */
+form:has(.knownPartners) .txRow input::placeholder {
+  color: var(--dim);
+  font-weight: 400;
+}
 .veiled:not(:focus) {
   -webkit-text-security: disc;
 }
+/* The end of a contract: the date and the button that takes it away. */
 .contractEnd {
   display: grid;
   grid-column: 2 / -1;
@@ -2649,6 +2590,7 @@ form:has(.knownPartners) .txRow input::placeholder {
 .contractEnd small {
   grid-column: 1 / -1;
 }
+/* The bookings of a contract. The date opens one, the button beside it takes it out or adds it. */
 .contractBookings > summary {
   list-style: none;
 }
@@ -2750,89 +2692,10 @@ form:has(.knownPartners) .txRow input::placeholder {
 .contractAdd p {
   margin: 10px 0;
 }
-.txAction {
-  padding: 12px 0 13px;
-}
-.txAction .link {
-  height: auto;
-  min-height: 0;
-  font-size: 15px;
-}
-.txAction .danger {
-  color: var(--negative);
-}
-.txAction small {
-  display: block;
-  margin-top: 3px;
-  font-size: 13px;
-}
-/* A switch in a box of its own, with what it leads to. */
-.txBox > .txToggle:has(small) {
-  gap: 16px;
-  padding: 11px 0 13px;
-  font-size: 15px;
-}
-.txBox > .txToggle small {
-  margin-top: 3px;
-  line-height: 1.4;
-}
 
-/* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
-/* The dark theme stays neutral. Green only marks links, main buttons and income. */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #121314;
-  --card: #1c1e20;
-  --raised: #3d4145;
-  --text: #ececea;
-  --dim: #a6aaae;
-  --accent: #8fcdb9;
-  --fill: #23765f;
-  --fill-hover: #1c6350;
-  --soft: #282b2e;
-  --border: #2e3134;
-  --line: #45494d;
-  --off: #5a5f64;
-  --badge: #2d3033;
-  --warm: #2d3033;
-  --rise: #f0a463;
-  --green: #4fd1a5;
-  --negative: #ff9088;
-  --danger: #ff8f96;
-  --history: #5cc4a8;
-  --forecast: #e6a53c;
-  --mark-in: #4fd1a5;
-  --mark-out: #ee7d68;
-  --mark-low: #b79af0;
-  --cat-home: #17a884;
-  --cat-food: #c2911b;
-  --cat-leisure: #c85434;
-  --cat-mobility: #5c9eea;
-  --cat-finance: #8f58c8;
-  --cat-savings: #d47be8;
-  --cat-income: #7fb54a;
-  --cat-lifestyle: #4f63ee;
-  --cat-insurance: #0c6d97;
-  --cat-drugstore: #3cc4cc;
-  --cat-health: #f2708f;
-  --cat-pets: #8c7d2b;
-  --cat-kids: #b0257a;
-  --cat-other: #8d9c95;
-  --chrome: #1c1e20;
-  --chrome-line: #34373a;
-  --hero: #25282b;
-  --hero-hover: #2d3033;
-  --icon: #d0d3d6;
-  dialog::backdrop {
-    background: #0009;
-  }
-  .demo {
-    background: #34373a;
-    color: var(--text);
-  }
-}
-/* Settings: boxes with one line for each setting. The left side says what it is about and what it
-   does, the right side what is set. */
+/* The settings and the pages behind them. The files load in the order of index.html. */
+/* Boxes with one line for each setting. The left side says what it is about and what it does, the
+   right side what is set. */
 .settingsBack {
   justify-self: start;
 }
@@ -2844,8 +2707,7 @@ form:has(.knownPartners) .txRow input::placeholder {
 .prefGroup {
   min-width: 0;
 }
-.prefGroup h3,
-.seriesDetails h3 {
+.prefGroup h3 {
   margin: 0 0 7px 2px;
   font-size: 13px;
   font-weight: 650;
@@ -3160,23 +3022,6 @@ form:has(.importHead) > .settingsBack {
 }
 .importHead + .prefs {
   margin-top: 4px;
-}
-dialog .row.acct {
-  margin: 0;
-  border-bottom: 0;
-}
-/* Keeps the menu in place regardless of the icons beside it. */
-@media (min-width: 921px) {
-  header .wrap {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-  }
-  header a {
-    justify-self: start;
-  }
-  aside {
-    justify-self: end;
-  }
 }
 
 /* The setup of a new installation, connecting an authenticator app and the access to Enable
@@ -3661,80 +3506,107 @@ label .catPick > button {
   }
 }
 
-/* Statement breakdowns, account management and monthly bars. The files load in the order of index.html. */
-.periodBreakdown summary,
-.periodEmpty {
-  display: flex;
+/* The accounts, their page and their order. The files load in the order of index.html. */
+.acct {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.acct span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 620px) {
+  .acct span {
+    white-space: normal;
+  }
+}
+dialog .acct {
+  height: auto;
+  padding: 10px 0;
+}
+dialog .acct span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+dialog .row.acct {
+  margin: 0;
+  border-bottom: 0;
+}
+/* The window in which the accounts change their places, by dragging them or by a number. */
+#accountOrder {
+  min-width: 0;
+  max-height: 52dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px 6px;
+}
+#accountOrder h3 {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  color: var(--accent);
+}
+.orderRow {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 10px;
-  min-height: 50px;
-  padding: 8px 0;
-  font-size: 15px;
+  height: 62px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
 }
-.periodBreakdown summary {
-  cursor: pointer;
-  list-style: none;
-}
-.periodBreakdown summary::-webkit-details-marker {
-  display: none;
-}
-.periodBreakdown summary span,
-.periodEmpty span {
-  flex: 1;
-}
-.periodBreakdown summary b,
-.periodEmpty b {
+.orderRow span {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.periodBreakdown summary svg {
-  color: var(--accent);
-  flex: none;
-}
-:is(.periodBreakdown, .bookingStatus)[open] > summary svg {
-  transform: rotate(180deg);
-}
-:is(.periodBreakdown, .bookingStatus)[open] > summary {
-  color: var(--accent);
-}
-.periodEmpty {
-  color: var(--dim);
-  padding-right: 28px;
-}
-.periodBreakdown,
-.periodEmpty,
-.paymentItem + .paymentItem {
-  border-top: 1px solid var(--border);
-}
-.periodBreakdown .row {
-  height: 60px;
-}
-.paymentLink > svg {
-  margin: 0;
-  flex: none;
-  color: var(--accent);
-}
-.paymentLink small.latePayment {
-  color: var(--rise);
   font-weight: 600;
 }
-.paymentLink small {
-  white-space: normal;
+.orderRow select {
+  width: 100%;
+  height: 44px;
+  padding: 0 6px;
+  appearance: auto;
+  font-size: 16px;
+  text-align: center;
+  color: var(--accent);
+  background: var(--soft);
+  border-color: transparent;
 }
-.periodBreakdown + .net,
-.periodEmpty + .net {
-  padding-bottom: 10px;
+.orderRow select:disabled {
+  cursor: default;
 }
-@media (max-width: 500px) {
-  .periodBreakdown summary,
-  .periodEmpty {
-    font-size: 14px;
-    gap: 6px;
+.grip {
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+  height: 52px;
+  color: var(--dim);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sorting .orderRow:not(.lifted) {
+  transition: transform 0.15s ease;
+}
+.orderRow.lifted {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 3px 12px #0d353430;
+  border-radius: 12px;
+  outline: 2px solid var(--accent);
+}
+.lifted .grip {
+  cursor: grabbing;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sorting .orderRow:not(.lifted) {
+    transition: none;
   }
-  .periodEmpty {
-    padding-right: 24px;
-  }
 }
+/* The page with the accounts beside the bank connections. */
 .accountLayout {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -3842,6 +3714,102 @@ label .catPick > button {
     flex-shrink: 0;
   }
 }
+
+/* The monthly statement. The files load in the order of index.html. */
+.bar {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: space-between;
+  padding: 12px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.bar i {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0.13;
+  z-index: -1;
+  border-radius: 8px;
+}
+.bar.saved i {
+  background: var(--cat-savings);
+}
+.net {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  font-weight: 600;
+}
+.periodBreakdown summary,
+.periodEmpty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 0;
+  font-size: 15px;
+}
+.periodBreakdown summary {
+  cursor: pointer;
+  list-style: none;
+}
+.periodBreakdown summary::-webkit-details-marker {
+  display: none;
+}
+.periodBreakdown summary span,
+.periodEmpty span {
+  flex: 1;
+}
+.periodBreakdown summary b,
+.periodEmpty b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.periodBreakdown summary svg {
+  color: var(--accent);
+  flex: none;
+}
+:is(.periodBreakdown, .bookingStatus)[open] > summary svg {
+  transform: rotate(180deg);
+}
+:is(.periodBreakdown, .bookingStatus)[open] > summary {
+  color: var(--accent);
+}
+.periodEmpty {
+  color: var(--dim);
+  padding-right: 28px;
+}
+.periodBreakdown,
+.periodEmpty,
+.paymentItem + .paymentItem {
+  border-top: 1px solid var(--border);
+}
+.periodBreakdown .row {
+  height: 60px;
+}
+.paymentLink > svg {
+  margin: 0;
+  flex: none;
+  color: var(--accent);
+}
+.paymentLink small.latePayment {
+  color: var(--rise);
+  font-weight: 600;
+}
+.paymentLink small {
+  white-space: normal;
+}
+@media (max-width: 500px) {
+  .periodBreakdown summary,
+  .periodEmpty {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .periodEmpty {
+    padding-right: 24px;
+  }
+}
 .monthTrail {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -3859,6 +3827,29 @@ label .catPick > button {
 .monthTrail button:hover {
   outline: 1px solid var(--accent);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .periodBreakdown[open] > *:not(summary) {
+    animation: piepen-enter 0.2s ease-out;
+  }
+}
+@media (max-width: 760px) {
+  .monthTrail {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .calendarNav,
+  .periodBreakdown {
+    scroll-margin-top: calc(76px + env(safe-area-inset-top));
+  }
+  .periodBreakdown summary {
+    min-height: 56px;
+  }
+}
+.bookingStatus > summary {
+  font-size: 0.9rem;
+  padding-inline: 8px;
+}
+
+/* The bars in the window of a booking: what the same merchant booked per month. The files load in the order of index.html. */
 .merchantTrend {
   padding-block: 14px 12px;
 }
@@ -3933,58 +3924,10 @@ label .catPick > button {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-@media (max-width: 760px) {
-  .monthTrail {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .txMemo textarea,
-  .txPlain .txRow :is(select, input) {
-    font-size: 16px;
-  }
-  dialog:has(.txSummary) {
-    max-height: 92dvh;
-    margin-bottom: 0;
-    border-radius: 24px 24px 0 0;
-    padding-bottom: calc(18px + env(safe-area-inset-bottom));
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .periodBreakdown[open] > *:not(summary),
   .txBars i {
     animation: piepen-enter 0.2s ease-out;
   }
-  .txToggle input::before {
-    transition: transform 0.18s ease;
-  }
-  @media (max-width: 760px) {
-    dialog[open]:has(.txSummary) {
-      animation: sheet-in 0.24s ease-out;
-    }
-    @keyframes sheet-in {
-      from {
-        transform: translateY(25%);
-        opacity: 0;
-      }
-      to {
-        transform: none;
-        opacity: 1;
-      }
-    }
-  }
-}
-@media (max-width: 760px) {
-  .calendarNav,
-  .periodBreakdown {
-    scroll-margin-top: calc(76px + env(safe-area-inset-top));
-  }
-  .periodBreakdown summary {
-    min-height: 56px;
-  }
-}
-.bookingStatus > summary {
-  font-size: 0.9rem;
-  padding-inline: 8px;
-  color: var(--muted);
 }
 
 /* The evaluation overview, the pages behind it and their bars and columns. The files load in the order of index.html. */
@@ -4286,10 +4229,6 @@ label .catPick > button {
   font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
-.yearFacts em {
-  display: block;
-  margin-top: 3px;
-}
 /* Parts that stay folded until they are needed. */
 .fold {
   margin-top: 18px;
@@ -4393,9 +4332,6 @@ label .catPick > button {
 }
 .splitBar i {
   min-width: 3px;
-}
-.bar.saved i {
-  background: var(--cat-savings);
 }
 /* Columns */
 .columns {
@@ -4954,6 +4890,11 @@ label .catPick > button {
   }
 }
 </style>
+
+
+
+
+
 
 
 
@@ -11067,8 +11008,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.26-9";
-var fingerprint = "f3e38a7acf2b";
+var version = "2026.12.26-10";
+var fingerprint = "d189e0c4fd14";
 
 // web/ui/update.mjs
 var longestWait = 1e4;

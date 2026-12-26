@@ -115,36 +115,6 @@
     animation: piepen-notice 0.18s ease-out;
   }
 }
-dialog hr {
-  border: 0;
-  border-top: 1px solid var(--border);
-  width: 100%;
-  margin: 0;
-}
-dialog :disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-.expenseFilter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  flex-wrap: wrap;
-  border-radius: 12px;
-  padding: 8px 14px;
-  background: var(--soft);
-  color: var(--accent);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.expenseFilter .link {
-  padding: 0;
-  height: 32px;
-}
-.head .actions:empty {
-  display: none;
-}
 button[data-act='sync']:disabled {
   opacity: 0.72;
   cursor: wait;

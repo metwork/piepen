@@ -1,0 +1,66 @@
+/* The merchants and their pictures. The files load in the order of index.html. */
+.shopLogo svg,
+.shopItem .shopLogo svg {
+  width: 68%;
+  height: 68%;
+  margin: 0;
+  stroke: none;
+}
+.logo.initials {
+  font-size: 15px;
+  background: var(--soft);
+  color: var(--icon);
+}
+.ownPicture > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.ownPicture .logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  /* A white picture on a white window. */
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.ownPicture > p {
+  margin-top: 8px;
+}
+.ownPicture > p:empty {
+  display: none;
+}
+.shopList {
+  max-height: 46dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.shopItem {
+  display: flex;
+  width: 100%;
+  height: auto;
+  min-height: 58px;
+  gap: 12px;
+  justify-content: flex-start;
+  padding: 9px 5px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+.shopItem > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shopItem small {
+  display: block;
+  color: var(--dim);
+  margin-top: 4px;
+}
+.shopItem > svg {
+  color: var(--dim);
+  width: 15px;
+}

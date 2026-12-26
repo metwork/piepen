@@ -1,59 +1,6 @@
-/* Dark theme details, settings and the fixed menu. The files load in the order of index.html. */
-/* The dark theme stays neutral. Green only marks links, main buttons and income. */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #121314;
-  --card: #1c1e20;
-  --raised: #3d4145;
-  --text: #ececea;
-  --dim: #a6aaae;
-  --accent: #8fcdb9;
-  --fill: #23765f;
-  --fill-hover: #1c6350;
-  --soft: #282b2e;
-  --border: #2e3134;
-  --line: #45494d;
-  --off: #5a5f64;
-  --badge: #2d3033;
-  --warm: #2d3033;
-  --rise: #f0a463;
-  --green: #4fd1a5;
-  --negative: #ff9088;
-  --danger: #ff8f96;
-  --history: #5cc4a8;
-  --forecast: #e6a53c;
-  --mark-in: #4fd1a5;
-  --mark-out: #ee7d68;
-  --mark-low: #b79af0;
-  --cat-home: #17a884;
-  --cat-food: #c2911b;
-  --cat-leisure: #c85434;
-  --cat-mobility: #5c9eea;
-  --cat-finance: #8f58c8;
-  --cat-savings: #d47be8;
-  --cat-income: #7fb54a;
-  --cat-lifestyle: #4f63ee;
-  --cat-insurance: #0c6d97;
-  --cat-drugstore: #3cc4cc;
-  --cat-health: #f2708f;
-  --cat-pets: #8c7d2b;
-  --cat-kids: #b0257a;
-  --cat-other: #8d9c95;
-  --chrome: #1c1e20;
-  --chrome-line: #34373a;
-  --hero: #25282b;
-  --hero-hover: #2d3033;
-  --icon: #d0d3d6;
-  dialog::backdrop {
-    background: #0009;
-  }
-  .demo {
-    background: #34373a;
-    color: var(--text);
-  }
-}
-/* Settings: boxes with one line for each setting. The left side says what it is about and what it
-   does, the right side what is set. */
+/* The settings and the pages behind them. The files load in the order of index.html. */
+/* Boxes with one line for each setting. The left side says what it is about and what it does, the
+   right side what is set. */
 .settingsBack {
   justify-self: start;
 }
@@ -65,8 +12,7 @@
 .prefGroup {
   min-width: 0;
 }
-.prefGroup h3,
-.seriesDetails h3 {
+.prefGroup h3 {
   margin: 0 0 7px 2px;
   font-size: 13px;
   font-weight: 650;
@@ -381,21 +327,4 @@ form:has(.importHead) > .settingsBack {
 }
 .importHead + .prefs {
   margin-top: 4px;
-}
-dialog .row.acct {
-  margin: 0;
-  border-bottom: 0;
-}
-/* Keeps the menu in place regardless of the icons beside it. */
-@media (min-width: 921px) {
-  header .wrap {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-  }
-  header a {
-    justify-self: start;
-  }
-  aside {
-    justify-self: end;
-  }
 }

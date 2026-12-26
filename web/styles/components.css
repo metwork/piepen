@@ -1,4 +1,4 @@
-/* Rows, charts, dialogs, sign-in and category labels. The files load in the order of index.html. */
+/* Rows, logos, marks for new bookings, windows, forms and the sign-in. The files load in the order of index.html. */
 /* The distance between a logo and the text beside it is the same in every list. */
 :root {
   --row-gap: 12px;
@@ -50,6 +50,9 @@
 }
 .green {
   color: var(--green);
+}
+.negative {
+  color: var(--negative);
 }
 time {
   font-size: 13px;
@@ -110,22 +113,6 @@ time {
 .marked > .newCount {
   top: -7px;
   right: -8px;
-}
-.rewe {
-  font-size: 10px;
-  letter-spacing: -0.5px;
-}
-.db {
-  border: 2px solid;
-  border-radius: 3px;
-  font-size: 13px;
-  line-height: 14px;
-  padding: 0 2px;
-}
-.amazon {
-  font: bold 27px Georgia;
-  margin-top: -8px;
-  text-decoration: underline #ffad2e;
 }
 dialog {
   width: min(440px, 94%);
@@ -250,17 +237,6 @@ form .link {
   strong {
     font-size: 14px;
   }
-  .graph {
-    height: 160px;
-    margin: 21px 18px 46px 52px;
-  }
-  .graph small,
-  .graph em {
-    font-size: 10px;
-  }
-  .graph small {
-    right: calc(100% + 7px);
-  }
   .row {
     font-size: 14px;
   }
@@ -280,46 +256,9 @@ form .link {
     width: 100%;
   }
 }
-.free {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
-  border-color: #0d3534;
-  padding: 17px 24px;
-  background: linear-gradient(112deg, #0d3534, #145647);
-}
-.free h2 {
-  color: #fff8e6;
-  font-size: 16px;
-}
-.free p {
-  margin: 5px 0 0;
-  font-size: 13px;
-  color: #d7e6dc;
-}
-.free strong {
-  color: #ffca53;
-  font-size: 28px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.acct span {
-  flex: 1;
-}
-.acct {
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 14px;
-}
-.bank,
 .search {
   flex-wrap: wrap;
   gap: 10px;
-}
-.acct span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 form,
 form label,
@@ -334,24 +273,12 @@ form label,
   }
 }
 @media (max-width: 620px) {
-  .free {
-    padding: 14px;
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 2px;
-  }
   nav {
     gap: 0;
   }
   nav button {
     font-size: 11px;
     padding: 0 3px;
-  }
-  .bank button {
-    flex: auto;
-  }
-  .acct span {
-    white-space: normal;
   }
   .search .pick,
   .search input {
@@ -408,10 +335,30 @@ header img {
 dialog:focus-visible {
   outline: none;
 }
-@media (max-width: 620px) {
-  .free strong {
-    font-size: 24px;
-  }
+dialog b {
+  overflow-wrap: anywhere;
+}
+dialog :disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+dialog .gear {
+  color: var(--icon);
+  flex: none;
+}
+dialog .gear:hover {
+  background: var(--soft);
+}
+dialog [role='alert']:empty {
+  display: none;
+}
+dialog details p {
+  font-size: 13px;
+  margin-top: 8px;
+}
+dialog details summary {
+  color: var(--accent);
+  cursor: pointer;
 }
 .catdot {
   display: inline-block;
@@ -435,18 +382,6 @@ dialog:focus-visible {
 input[type='color'] {
   height: 46px;
   padding: 4px;
-}
-dialog b {
-  overflow-wrap: anywhere;
-}
-dialog .acct {
-  height: auto;
-  padding: 10px 0;
-}
-dialog .acct span {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 @media (max-width: 620px) {
   .search button {

@@ -1,0 +1,647 @@
+/* The window of a booking. Other windows use its boxes and lines as well. The files load in the order of index.html. */
+dialog:has(.txSummary) {
+  width: min(490px, 94%);
+  padding: 18px 24px 24px;
+}
+form:has(.txSummary) {
+  --label: 76px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+/* Room for the longest label. */
+form:has(.txPair:not([hidden]), .nameHead) {
+  --label: 98px;
+}
+.txSummary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.txSummary :is(.logo, .badge) {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+}
+.txSummary strong,
+.txSummary small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.txSummary strong {
+  font-size: 17px;
+}
+.txSummary small {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.txSummary b {
+  font-size: 21px;
+  letter-spacing: -0.6px;
+  font-variant-numeric: tabular-nums;
+}
+/* Boxes with one line per fact: what it is on the left, all values on one edge. */
+.txBox {
+  margin: 0;
+  padding: 3px 16px;
+  border-radius: 15px;
+  background: var(--soft);
+}
+.txBox > * + * {
+  border-top: 1px solid var(--line);
+}
+.txBox .txRow {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 14px;
+  padding: 11px 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.txRow > :first-child {
+  color: var(--dim);
+  font-size: 14px;
+}
+.txRow b,
+.txRow dd {
+  font-weight: 600;
+}
+.txRow dd {
+  grid-column: 2 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.txRow dd > span {
+  font-weight: 400;
+}
+.txRow i {
+  color: var(--dim);
+  font-style: normal;
+  font-weight: 400;
+}
+.txRow small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.txRow .link {
+  justify-self: start;
+  height: auto;
+  min-height: 0;
+  font-size: inherit;
+}
+/* Only lines that can be changed have a rule between them. */
+.txFacts {
+  padding-block: 8px;
+}
+.txFacts .txRow {
+  padding: 5px 0;
+  border: 0;
+}
+.txFacts .catdot {
+  margin-right: 8px;
+}
+/* The number of the other side, to be copied as a whole. */
+.txRow dd > small {
+  user-select: all;
+  -webkit-user-select: all;
+}
+/* The number of an own account with the button that copies it. */
+.txNumber {
+  display: flex;
+  grid-column: 2 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.txNumber b {
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.txNumber button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: -10px -11px -10px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+label.txRow {
+  cursor: pointer;
+}
+.txRow .pick {
+  grid-column: 2 / -1;
+}
+.txRow .catPick > button {
+  min-height: 0;
+  padding: 0 28px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: inherit;
+}
+.txRow .catPick svg,
+:is(.txContractBox > summary, .contractBookings > summary, .txPair > button) > svg {
+  width: 17px;
+  height: 17px;
+  color: var(--dim);
+}
+.txRow .catPick svg {
+  right: 0;
+}
+.txHint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -8px;
+  padding: 0 0 8px calc(var(--label) + 14px);
+}
+.txHint small {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.txHint .acceptCategory {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--raised);
+  color: var(--accent);
+  font-size: 13px;
+}
+/* Belong to the line above. The full width keeps the question on one line. */
+:is(.txOthers, .txPair) .txToggle {
+  min-height: 0;
+  margin-top: -4px;
+  padding: 0 0 11px;
+  line-height: 1.4;
+}
+.txOthers .txToggle {
+  padding-bottom: 0;
+}
+/* Lines that open a list or lead to another booking. */
+button.txReach,
+.txPair > button {
+  width: 100%;
+  height: auto;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+/* How far a new category reaches. It takes up the gap to the switch, so it is easier to tap. */
+button.txReach {
+  justify-content: flex-start;
+  gap: 5px;
+  margin-top: -5px;
+  padding: 8px 0 13px;
+  color: var(--accent);
+}
+.txReach small {
+  color: inherit;
+  font-size: 13px;
+}
+.txReach svg {
+  width: 15px;
+  height: 15px;
+}
+.txReach[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+button.txReach:disabled {
+  color: var(--dim);
+  opacity: 1;
+  cursor: default;
+}
+.txReach:disabled svg {
+  display: none;
+}
+.followerList {
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--card);
+}
+.follower {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: start;
+  gap: 2px 14px;
+  padding: 10px 0;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.follower + * {
+  border-top: 1px solid var(--line);
+}
+/* Drawn here, so that it has the color of the switch on every device. */
+.follower input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 1.5px solid var(--dim);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.follower input:checked {
+  background: var(--fill);
+  border-color: var(--fill);
+}
+.follower input:checked:before {
+  content: '';
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+/* The reference below the date has room for the text of a whole transfer. */
+.follower small {
+  display: -webkit-box;
+  grid-column: 1 / 3;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  color: var(--dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.follower b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Only what is left out has to say what becomes of it. */
+.follower:has(:checked) .stays {
+  display: none;
+}
+.follower .stays {
+  color: var(--accent);
+}
+.followerList .link {
+  width: 100%;
+  height: 42px;
+  border-radius: 0;
+}
+.txPair > button:hover > svg {
+  color: var(--accent);
+}
+.txContractBox > summary {
+  list-style: none;
+}
+.txContractBox > summary::-webkit-details-marker {
+  display: none;
+}
+:is(.txContractBox > summary, .contractBookings > summary, .txPair > button) > svg {
+  align-self: start;
+  margin-top: 2px;
+}
+:is(.txContractBox, .contractBookings)[open] > summary > svg,
+.txMore[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.txContractFields {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+.txContractFields .txRow {
+  align-items: center;
+  padding: 0;
+}
+.txContractFields .txRow > button {
+  justify-self: start;
+}
+.txMemo:has(textarea:not([hidden])) {
+  align-items: start;
+}
+.txMemo textarea {
+  grid-column: 2 / -1;
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+  /* Where supported the field starts with one line and grows with the text. */
+  field-sizing: content;
+}
+.txMemo:has(textarea:not([hidden])) > span {
+  padding-top: 9px;
+}
+.txMore > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 2px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+}
+.txMore > summary::-webkit-details-marker {
+  display: none;
+}
+.txMore > summary svg:last-child {
+  margin-left: auto;
+}
+.txMore > .txBox {
+  margin-top: 10px;
+}
+.txRaw {
+  padding-block: 12px;
+  font-size: 14px;
+}
+.txRaw > * + * {
+  border: 0;
+}
+.txRaw dt {
+  color: var(--dim);
+  font-size: 13px;
+}
+.txRaw dd {
+  margin: 3px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.txRaw dd + dt {
+  margin-top: 12px;
+}
+.txToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 7px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+.txToggle small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+}
+.txToggle input {
+  appearance: none;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  margin: 0;
+  background: var(--off);
+  border: 0;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.txToggle input:checked {
+  background: var(--fill);
+}
+.txToggle input:before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0002;
+}
+.txToggle input:checked:before {
+  transform: translateX(16px);
+}
+/* The field in use is not hidden behind the button at the lower edge. */
+dialog:has(.txSummary) {
+  scroll-padding-bottom: 84px;
+}
+form:has(.txSummary) > .primary {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  height: 46px;
+  /* Covers what scrolls behind the button, also below it down to the edge of the window. */
+  box-shadow:
+    0 0 0 10px var(--card),
+    0 48px 0 10px var(--card);
+}
+.txBox [hidden],
+form:has(.txSummary) > .primary[hidden] {
+  display: none;
+}
+@media (max-width: 500px) {
+  dialog:has(.txSummary) {
+    padding: 12px 16px 16px;
+  }
+  form:has(.txSummary) {
+    gap: 12px;
+  }
+  .txSummary {
+    gap: 9px;
+  }
+  .txSummary .logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+  .txSummary strong {
+    font-size: 16px;
+  }
+  .txSummary b {
+    font-size: 18px;
+  }
+  .txBox {
+    padding-inline: 12px;
+  }
+  .txToggle {
+    min-height: 52px;
+  }
+}
+@media (max-width: 360px) {
+  .txSummary {
+    grid-template-columns: auto 1fr;
+  }
+  .txSummary b {
+    grid-column: 2;
+  }
+}
+.pendingNote {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--badge);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pendingNote svg {
+  flex: none;
+  margin-top: 1px;
+}
+/* A window whose name can be changed. The name turns into a field in the same place. */
+.nameHead strong button {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: -8px 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  white-space: normal;
+}
+/* A new contract has no name to change yet. */
+.nameHead strong button:disabled {
+  color: inherit;
+  opacity: 1;
+  cursor: auto;
+}
+.nameHead strong button:disabled svg {
+  display: none;
+}
+/* The pencil stays with the last word of a long name. */
+.nameHead strong span {
+  position: relative;
+  padding-right: 24px;
+}
+.nameHead strong svg {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  width: 15px;
+  height: 15px;
+  color: var(--dim);
+}
+.nameHead > input {
+  grid-area: 1 / 2 / auto / -1;
+  height: 40px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.nameHead:has(> input:not([hidden])) > :is(.logo, .badge) {
+  grid-row: 1 / 3;
+}
+.nameHead [hidden] {
+  display: none;
+}
+/* Lines whose value is the field itself. The symbol at the end says how it is changed. */
+.txPlain .txRow {
+  row-gap: 2px;
+}
+.txPlain .txRow :is(select, input) {
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  /* The whole height of the line can be tapped. */
+  margin: -11px 0;
+  padding: 11px 28px 11px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: inherit;
+  font-weight: 600;
+}
+/* The ring around the field ends above a hint. */
+.txPlain :is(.txRow, .contractEnd):has(> small) input {
+  margin-bottom: 0;
+  padding-bottom: 1px;
+  outline-offset: 1px;
+}
+/* The browser adds the symbol of a date itself. */
+.txPlain .txRow input[type='date'] {
+  padding-right: 0;
+}
+.txPlain .txRow input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+.txPlain .txRow input:focus::placeholder {
+  color: var(--dim);
+}
+.txPlain .pick > svg {
+  right: 0;
+  width: 17px;
+  height: 17px;
+  color: var(--dim);
+}
+.txPlain label.txRow > small {
+  grid-column: 2 / -1;
+}
+.txAction {
+  padding: 12px 0 13px;
+}
+.txAction .link {
+  height: auto;
+  min-height: 0;
+  font-size: 15px;
+}
+.txAction .danger {
+  color: var(--negative);
+}
+.txAction small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+}
+/* A switch in a box of its own, with what it leads to. */
+.txBox > .txToggle:has(small) {
+  gap: 16px;
+  padding: 11px 0 13px;
+  font-size: 15px;
+}
+.txBox > .txToggle small {
+  margin-top: 3px;
+  line-height: 1.4;
+}
+@media (max-width: 760px) {
+  .txMemo textarea,
+  .txPlain .txRow :is(select, input) {
+    font-size: 16px;
+  }
+  dialog:has(.txSummary) {
+    max-height: 92dvh;
+    margin-bottom: 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .txToggle input::before {
+    transition: transform 0.18s ease;
+  }
+  @media (max-width: 760px) {
+    dialog[open]:has(.txSummary) {
+      animation: sheet-in 0.24s ease-out;
+    }
+    @keyframes sheet-in {
+      from {
+        transform: translateY(25%);
+        opacity: 0;
+      }
+      to {
+        transform: none;
+        opacity: 1;
+      }
+    }
+  }
+}

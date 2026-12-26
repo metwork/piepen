@@ -1,4 +1,4 @@
-/* Navigation, account lists and page sections. The files load in the order of index.html. */
+/* The menu, the start page and what several pages share. The files load in the order of index.html. */
 /* The number of new bookings stands at the corner of the tab, on phones at its icon. A tap goes
    through it, because it disappears as soon as the list is used. */
 nav button {
@@ -11,7 +11,6 @@ nav .newCount {
   box-shadow: 0 0 0 2px var(--chrome);
   pointer-events: none;
 }
-/* Navigation and grouped account lists */
 .head > div:first-child {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -31,6 +30,9 @@ nav .newCount {
 }
 .head .actions {
   width: auto;
+}
+.head .actions:empty {
+  display: none;
 }
 aside {
   gap: 4px;
@@ -169,46 +171,6 @@ aside {
   margin: 26px 0 12px;
   cursor: auto;
 }
-.groupTitle {
-  padding: 10px 4px;
-  color: var(--dim);
-}
-.groupTitle:not(:first-of-type) {
-  margin-top: 16px;
-}
-.contract {
-  height: auto;
-  min-height: 74px;
-  padding: 12px 0;
-}
-.contract .increase {
-  color: var(--rise);
-}
-.bar {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  justify-content: space-between;
-  padding: 12px;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-.bar i {
-  position: absolute;
-  inset: 0;
-  background: currentColor;
-  opacity: 0.13;
-  z-index: -1;
-  border-radius: 8px;
-}
-.negative {
-  color: var(--negative);
-}
-.net {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-  font-weight: 600;
-}
 @media (max-width: 920px) {
   header {
     position: sticky;
@@ -294,76 +256,32 @@ aside {
   .row > b {
     min-width: 0;
   }
-}
-#accountOrder {
-  min-width: 0;
-  max-height: 52dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 6px 6px;
-}
-#accountOrder h3 {
-  margin: 12px 0 6px;
-  font-size: 14px;
-  color: var(--accent);
-}
-.orderRow {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) 44px;
-  align-items: center;
-  gap: 10px;
-  height: 62px;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
-}
-.orderRow span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.orderRow select {
-  width: 100%;
-  height: 44px;
-  padding: 0 6px;
-  appearance: auto;
-  font-size: 16px;
-  text-align: center;
-  color: var(--accent);
-  background: var(--soft);
-  border-color: transparent;
-}
-.orderRow select:disabled {
-  cursor: default;
-}
-.grip {
-  display: grid;
-  place-items: center;
-  touch-action: none;
-  cursor: grab;
-  height: 52px;
-  color: var(--dim);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-.sorting .orderRow:not(.lifted) {
-  transition: transform 0.15s ease;
-}
-.orderRow.lifted {
-  position: relative;
-  z-index: 1;
-  box-shadow: 0 3px 12px #0d353430;
-  border-radius: 12px;
-  outline: 2px solid var(--accent);
-}
-.lifted .grip {
-  cursor: grabbing;
-  color: var(--accent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .sorting .orderRow:not(.lifted) {
-    transition: none;
+  /* Comfortable touch targets */
+  .link,
+  .expenseFilter .link,
+  .pick select,
+  .head .actions button,
+  .segments :is(button, label),
+  .calendarNav button {
+    min-height: 44px;
+  }
+  .flex > .link {
+    margin-block: -10px;
+  }
+  .gear {
+    min-width: 44px;
+    height: 44px;
+  }
+  aside {
+    gap: 0;
+  }
+  header a {
+    min-height: 44px;
+  }
+  .demo::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
   }
 }
 @media (max-width: 380px) {
@@ -372,90 +290,16 @@ aside {
     padding: 0 2px;
   }
 }
-dialog .gear {
-  color: var(--icon);
-  flex: none;
-}
-dialog .gear:hover {
-  background: var(--soft);
-}
-dialog [role='alert']:empty {
-  display: none;
-}
-.contract .endDate {
-  color: var(--accent);
-  font-weight: 600;
-}
-dialog details p {
-  font-size: 13px;
-  margin-top: 8px;
-}
-dialog details summary {
-  color: var(--accent);
-  cursor: pointer;
-}
-.shopLogo svg,
-.shopItem .shopLogo svg {
-  width: 68%;
-  height: 68%;
-  margin: 0;
-  stroke: none;
-}
-.logo.initials {
-  font-size: 15px;
-  background: var(--soft);
-  color: var(--icon);
-}
-.ownPicture > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-}
-.ownPicture .logo {
-  width: 54px;
-  height: 54px;
-  border-radius: 17px;
-  /* A white picture on a white window. */
-  outline: 1px solid var(--line);
-  outline-offset: -1px;
-}
-.ownPicture > p {
-  margin-top: 8px;
-}
-.ownPicture > p:empty {
-  display: none;
-}
-.shopList {
-  max-height: 46dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.shopItem {
-  display: flex;
-  width: 100%;
-  height: auto;
-  min-height: 58px;
-  gap: 12px;
-  justify-content: flex-start;
-  padding: 9px 5px;
-  text-align: left;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-}
-.shopItem > span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.shopItem small {
-  display: block;
-  color: var(--dim);
-  margin-top: 4px;
-}
-.shopItem > svg {
-  color: var(--dim);
-  width: 15px;
+/* Keeps the menu in place regardless of the icons beside it. */
+@media (min-width: 921px) {
+  header .wrap {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  header a {
+    justify-self: start;
+  }
+  aside {
+    justify-self: end;
+  }
 }

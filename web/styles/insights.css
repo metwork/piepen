@@ -297,10 +297,6 @@
   font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
-.yearFacts em {
-  display: block;
-  margin-top: 3px;
-}
 /* Parts that stay folded until they are needed. */
 .fold {
   margin-top: 18px;
@@ -404,9 +400,6 @@
 }
 .splitBar i {
   min-width: 3px;
-}
-.bar.saved i {
-  background: var(--cat-savings);
 }
 /* Columns */
 .columns {
