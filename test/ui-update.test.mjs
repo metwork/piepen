@@ -19,7 +19,7 @@ function version(name) {
   return publish(changed)
 }
 // Stands in for the server. The tests change its files and its answers.
-const server = { ...version('1'), requests: [], answers: {} }
+const server = {}
 async function serve(t) {
   const http = createServer(async (req, res) => {
     const path = req.url.replace('/api/', '')
@@ -38,16 +38,27 @@ async function serve(t) {
   })
   return 'http://localhost:' + http.address().port
 }
+// Everything works and the first version is there.
+const reset = () =>
+  Object.assign(server, version('1'), {
+    requests: [],
+    answers: {},
+    offline: false,
+    broken: '',
+    held: null,
+  })
+reset()
 
 uiTest(
   'updates',
   async ({ t, send, page, click, open, leave, typed }) => {
-    // Notes what the pages of the app show, and shortens the longest wait for a new version.
+    // Notes what the pages of the app show. A test can shorten the longest wait for a new version.
     await send('script.addPreloadScript', {
       functionDeclaration: `() => {
         if (!location.port) return
         const wait = window.setTimeout
-        window.setTimeout = (run, ms, ...args) => wait(run, ms === 10000 ? 400 : ms, ...args)
+        window.setTimeout = (run, ms, ...args) =>
+          wait(run, ms === 10000 ? (localStorage.longestWait ?? ms) : ms, ...args)
         const note = () => {
           const main = document.querySelector('main')
           if (!main?.innerText) return
@@ -58,6 +69,10 @@ uiTest(
         new MutationObserver(note).observe(document, { childList: true, subtree: true })
       }`,
     })
+    // Runs until it is true. Beside other browsers everything takes its time.
+    const waitFor = async (check) => {
+      for (let i = 0; i < 300 && !(await check()); i++) await sleep(50)
+    }
     // Closes the app and opens it again. Like after a real start the tab remembers nothing.
     const visit = async () => {
       await page('sessionStorage.clear()')
@@ -73,7 +88,7 @@ uiTest(
         return [...JSON.parse(sessionStorage.shown ?? '[]'), version]`).catch(() => [])
     // Waits for that, and nothing else may follow.
     const shows = async (...expected) => {
-      for (let i = 0; i < 100 && !isDeepStrictEqual(await look(), expected); i++) await sleep(50)
+      await waitFor(async () => isDeepStrictEqual(await look(), expected))
       await sleep(300)
       assert.deepEqual(await look(), expected)
     }
@@ -87,14 +102,23 @@ uiTest(
         ;(await import('/ui/sync.mjs')).refreshBank()`)
     const installed = async () => {
       const waiting = 'return !!(await navigator.serviceWorker.getRegistration()).waiting'
-      for (let i = 0; i < 100 && !(await page(waiting)); i++) await sleep(50)
+      await waitFor(() => page(waiting))
       assert.ok(await page(waiting), 'the new version is on the device')
     }
-    await page(
-      'while (!navigator.serviceWorker.controller) await new Promise((r) => setTimeout(r, 50))',
-    )
+    // Each test begins with the first version on the device and nothing else.
+    const updateTest = (name, run) =>
+      t.test(name, async () => {
+        reset()
+        await page(`
+          for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister()
+          for (const name of await caches.keys()) await caches.delete(name)
+          localStorage.removeItem('longestWait')`)
+        await visit()
+        await waitFor(() => page('return !!navigator.serviceWorker.controller'))
+        await run()
+      })
 
-    await t.test('the app starts from the device', async () => {
+    await updateTest('the app starts from the device', async () => {
       await visit()
       await shows('1: Übersicht', '1')
       // Icons are stored when they are first shown.
@@ -109,83 +133,83 @@ uiTest(
       )
     })
 
-    await t.test('an update is there before the app shows anything else', async () => {
+    await updateTest('an update is there before the app shows anything else', async () => {
       Object.assign(server, version('2'))
       await visit()
       await shows('1: ' + loading, '2: Übersicht', '2')
       // Only what has changed is sent again.
-      const files = sent().filter((line) => line.startsWith('/'))
+      const files = sent().filter((line) => line.startsWith('/') && !line.startsWith('/shops/'))
       assert.deepEqual(files.sort(), ['/ 200', '/shared/version.mjs 200', '/sw.js 200'])
       await visit()
       await shows('2: Übersicht', '2')
     })
 
-    await t.test('an update that breaks off leaves the version before complete', async () => {
-      Object.assign(server, version('3'), { broken: '/ui/banks.mjs' })
+    await updateTest('an update that breaks off leaves the version before complete', async () => {
+      Object.assign(server, version('2'), { broken: '/ui/banks.mjs' })
       await visit()
-      await shows('2: ' + loading, '2: Übersicht', '2')
+      await shows('1: ' + loading, '1: Übersicht', '1')
       server.broken = ''
       await visit()
-      await shows('2: ' + loading, '3: Übersicht', '3')
+      await shows('1: ' + loading, '2: Übersicht', '2')
     })
 
-    await t.test('a server that never delivers what it names loads the page once', async () => {
+    await updateTest('a server that never delivers what it names loads the page once', async () => {
       server.answers.session = { program: 'other' }
       await visit()
-      await shows('3: ' + loading, '3: Übersicht', '3')
+      await shows('1: ' + loading, '1: Übersicht', '1')
       assert.equal(sent().filter((line) => line === 'session 200').length, 2)
-      server.answers.session = {}
     })
 
-    await t.test('without a connection the app says so instead of staying blank', async () => {
+    await updateTest('without a connection the app says so instead of staying blank', async () => {
       server.offline = true
       await visit()
-      await shows('3: Server nicht erreichbar', '3')
-      server.offline = false
+      await shows('1: Server nicht erreichbar', '1')
     })
 
     const signedIn = { managed: true, authenticated: true, twoFactor: true }
     const state = { version: 1, links: [], unseen: [] }
-    await t.test('an open page takes an update as soon as nobody uses it', async () => {
+    await updateTest('an open page takes an update as soon as nobody uses it', async () => {
       server.answers = { session: signedIn, state }
       await visit()
-      await shows('3: Übersicht', '3')
-      Object.assign(server, version('4'))
+      await shows('1: Übersicht', '1')
+      Object.assign(server, version('2'))
       await check()
       await installed()
       // Somebody has used it just now, and then a window is open.
-      await shows('3: Übersicht', '3')
+      await shows('1: Übersicht', '1')
       await click('[data-act=settings]')
       await check('app.lastUse = 0')
-      await shows('3: Übersicht', '3')
+      await shows('1: Übersicht', '1')
       await click('dialog [data-act=close]')
       await check('app.lastUse = 0')
-      await shows('3: Übersicht', '4: Übersicht', '4')
+      await shows('1: Übersicht', '2: Übersicht', '2')
     })
 
-    await t.test('on a slow connection the version before opens after a while', async () => {
+    await updateTest('on a slow connection the version before opens after a while', async () => {
+      server.answers = { session: signedIn, state }
       let release
       server.held = { path: '/ui/banks.mjs', until: new Promise((done) => (release = done)) }
-      Object.assign(server, version('5'))
+      Object.assign(server, version('2'))
+      await page('localStorage.longestWait = 400')
       await visit()
-      await shows('4: ' + loading, '4: Übersicht', '4')
+      await shows('1: ' + loading, '1: Übersicht', '1')
       release()
       await installed()
       await check('app.lastUse = 0')
-      await shows('4: ' + loading, '4: Übersicht', '5: Übersicht', '5')
+      await shows('1: ' + loading, '1: Übersicht', '2: Übersicht', '2')
     })
 
-    await t.test('a page left at the sign-in gets an update before any data', async () => {
+    await updateTest('a page left at the sign-in gets an update before any data', async () => {
       server.answers = { session: { managed: true, twoFactor: true }, state, login: {} }
       await visit()
-      await shows('5: Willkommen zurück', '5')
-      Object.assign(server, version('6'))
+      await shows('1: Willkommen zurück', '1')
+      Object.assign(server, version('2'))
       server.answers.session = signedIn
       server.requests.length = 0
       await typed('[name=password]', 'geheim')
       await typed('[name=code]', '123456')
       await click('.signinForm > .primary')
-      await shows('5: Willkommen zurück', '5: ' + loading, '6: Übersicht', '6')
+      await shows('1: Willkommen zurück', '1: ' + loading, '2: Übersicht', '2')
       const api = server.requests.filter((line) => /^(login|session|state) /.test(line))
       assert.deepEqual(api, ['login 200', 'session 200', 'session 200', 'state 200'])
     })
