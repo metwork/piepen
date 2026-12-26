@@ -1,0 +1,720 @@
+// Every page, the evaluations and the forecast.
+import assert from 'node:assert/strict'
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { month } from '../shared/dates.mjs'
+import { finanzguruFile } from './excel-file.mjs'
+import {
+  mainDialog,
+  message,
+  saving,
+  uiTest,
+  withBanks,
+  withBookings,
+  withContracts,
+} from './ui-app.mjs'
+
+uiTest(
+  'pages and evaluations',
+  async ({
+    t,
+    page,
+    click,
+    open,
+    resize,
+    errors,
+    text,
+    until,
+    visible,
+    bankTest,
+    bookingTest,
+    inImport,
+    chooseFile,
+    pageNames,
+  }) => {
+    const everyPage = await pageNames()
+    assert.equal(everyPage.length, 16)
+
+    await t.test('addresses from older versions lead to the English ones', async () => {
+      for (const [former, id] of [
+        ['%C3%BCbersicht', 'overview'],
+        ['buchungen', 'transactions'],
+        ['vertraege', 'contracts'],
+        ['pr%C3%BCfen', 'review'],
+        ['statistik', 'statistics'],
+      ]) {
+        await open(former)
+        const state = await page(
+          'const { app } = await import("/ui/state.mjs"); return { page: app.page, hash: location.hash }',
+        )
+        assert.deepEqual(state, { page: id, hash: '#' + id })
+      }
+    })
+
+    await t.test('every page renders', async () => {
+      for (const name of everyPage) {
+        await open(encodeURI(name))
+        const state = await page(
+          'const { app } = await import("/ui/state.mjs");' +
+            'return { page: app.page.toLowerCase(), text: document.querySelector("main").innerText.length,' +
+            ' selected: document.querySelector("nav [aria-current=page]")?.innerText.trim() }',
+        )
+        assert.equal(state.page, name)
+        assert.ok(state.text > 20, name + ' is empty')
+        assert.ok(state.selected, name + ' has no selected tab')
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    await t.test('the demo file shows its icons without a server and other files', async () => {
+      // Each merchant that has an icon and whether the icon was loaded.
+      const icons = (parent) =>
+        page(`
+      const images = [...document.querySelectorAll('${parent} .imageLogo img')]
+      await Promise.allSettled(images.map((image) => image.decode()))
+      return images.map((image) => [
+        image.parentElement.nextElementSibling.innerText.split('\\n')[0],
+        image.naturalWidth > 0,
+      ])`)
+      await open('transactions')
+      const served = await icons('main')
+      assert.ok(served.length > 20)
+      const folder = mkdtempSync(join(tmpdir(), 'piepen-demo-'))
+      try {
+        const copy = join(folder, 'Piepen.html')
+        copyFileSync('Piepen.html', copy)
+        await open('transactions', pathToFileURL(copy).href)
+        assert.equal(await page('return location.protocol'), 'file:')
+        assert.deepEqual(await icons('main'), served)
+        // The list of all merchants names many more. They have a drawn logo or their initials.
+        await click('[data-act=settings]')
+        await click('[data-act=manageShops]')
+        const listed = await icons('.shopList')
+        assert.ok(listed.length >= new Set(served.map(([name]) => name)).size)
+        assert.ok([...served, ...listed].every(([, loaded]) => loaded))
+        assert.ok(
+          await page('return document.querySelectorAll(".shopList .initials").length > 100'),
+        )
+        assert.deepEqual(errors, [])
+      } finally {
+        await open('overview')
+        rmSync(folder, { recursive: true, force: true })
+      }
+    })
+
+    await t.test('evaluations lead back to where they were opened', async () => {
+      await open('overview')
+      const result = await page(`
+      const { app } = await import('/ui/state.mjs')
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+      const q = (s) => document.querySelector(s)
+      const press = async (s) => { q(s).click(); await sleep(150); return app.page }
+      const back = '.head [data-act^="goto-"]'
+      const path = []
+      for (const tab of ['overview', 'contracts', 'analysis']) {
+        await press('nav [data-act="goto-' + tab + '"]')
+        const page = await press('main [data-act="goto-' + (tab === 'contracts' ? 'fixed' : 'statistics') + '"]')
+        const marked = q('nav .selected').dataset.act
+        path.push([page, marked, await press(back)])
+      }
+      // The period stays the same on the way into an evaluation and back.
+      await press('[data-act="older"]')
+      const month = q('.calendarNav b').textContent
+      await press('[data-act="goto-spending"]')
+      const inside = q('.calendarNav b').textContent === month
+      await press(back)
+      const kept = q('.calendarNav b').textContent === month
+      await press('nav [data-act="goto-analysis"]')
+      const reset = app.monthOffset
+      return { path, inside, kept, reset }`)
+      assert.deepEqual(result, {
+        path: [
+          ['statistics', 'goto-overview', 'overview'],
+          ['fixed', 'goto-contracts', 'contracts'],
+          ['statistics', 'goto-analysis', 'analysis'],
+        ],
+        inside: true,
+        kept: true,
+        reset: 0,
+      })
+    })
+
+    await bookingTest(
+      'the history of the monthly balance holds periods that are over',
+      async () => {
+        await open('statistics')
+        const shown = () =>
+          page(`
+        const text = (el) => el.innerText.replace(/\\s+/g, ' ')
+        return {
+          period: text(document.querySelector('.calendarNav b')),
+          rest: text(document.querySelector('.net')),
+          history: [...document.querySelectorAll('.monthTrail button')].map(text),
+          about: [...document.querySelectorAll('main h2 + p')].map(text),
+        }`)
+        const show = (change) =>
+          page(`
+        const { app } = await import('/ui/state.mjs')
+        const { prepare } = await import('/shared/engine.mjs')
+        ${change}
+        prepare(app.data);
+        (await import('/ui/render.mjs')).render()`)
+        try {
+          for (const [until, name] of [
+            ['month', 'Kalendermonat'],
+            ['salary', 'Gehaltszeitraum'],
+          ]) {
+            await show("app.monthOffset = 0; app.data.availableUntil = '" + until + "'")
+            const now = await shown()
+            assert.match(now.rest, /^Frei verfügbar /)
+            assert.deepEqual(now.about, ['Was je ' + name + ' übrig war'])
+            assert.equal(now.history.length, 6)
+            const month = now.period.slice(0, 3)
+            assert.deepEqual(
+              now.history.filter((line) => line.startsWith(month)),
+              [],
+              month + ' is not over',
+            )
+
+            // The newest one leads to the period before. Its history is the same.
+            await click('.monthTrail button:last-child')
+            const last = await shown()
+            assert.match(last.rest, /^Übrig /)
+            assert.deepEqual(last.history, now.history)
+            const matches = ({ period, rest, history }) =>
+              history.at(-1).startsWith(period.slice(0, 3)) &&
+              history.at(-1).endsWith(rest.replace('Übrig', ''))
+            assert.ok(matches(last), JSON.stringify(last))
+
+            // An older one is the last of its own history.
+            await click('.monthTrail button:nth-child(5)')
+            const older = await shown()
+            assert.ok(matches(older), JSON.stringify(older))
+            assert.equal(older.history.at(-1), now.history[4])
+          }
+
+          // At the beginning there is nothing to look back on.
+          await show(`
+        app.monthOffset = 0
+        app.data.availableUntil = 'month'
+        app.data.rows = app.data.rows.filter((r) => r.date.slice(0, 7) === app.today.slice(0, 7))`)
+          assert.deepEqual(
+            await page("return [...document.querySelectorAll('main h2')].map((x) => x.innerText)"),
+            ['Im Detail'],
+          )
+        } finally {
+          await show('app.monthOffset = 0')
+        }
+        assert.deepEqual(errors, [])
+      },
+    )
+
+    await t.test('evaluations open their bookings and keep budgets', async () => {
+      await open('analysis')
+      const result = await page(`
+      const { app } = await import('/ui/state.mjs')
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+      const q = (s) => document.querySelector(s)
+      const go = async (id) => { location.hash = id; await sleep(150) }
+      // The overview leads to every evaluation and agrees with the pages behind it.
+      const { evaluations } = await import('/ui/render.mjs')
+      const linked = new Set(
+        [...document.querySelectorAll('.hub [data-act^="goto-"]')].map((b) => b.dataset.act.slice(5)),
+      )
+      const unlinked = Object.keys(evaluations).filter((id) => id !== 'analysis' && !linked.has(id))
+      const left = q('.sumLines .rest b').textContent
+      const empty = []
+      for (const id of linked) {
+        await go(id)
+        if (!q('.insights section') || /NaN|undefined|Infinity/.test(q('main').textContent)) empty.push(id)
+      }
+      await go('statistics')
+      const same = left === q('.net strong').textContent
+      await go('year')
+      q('[data-act^="entries-"]').click()
+      await sleep(150)
+      const listed = { page: app.page, rows: document.querySelectorAll('#results .row').length > 0 }
+      q('.expenseFilter [data-act="goto-year"]').click()
+      await sleep(150)
+      const back = app.page
+      await go('spending')
+      q('[data-act="older"]').click()
+      q('[data-act="compareCategory-0"]').click()
+      const bars = document.querySelectorAll('dialog .columns button')
+      bars[0].click()
+      const detail = q('dialog .columnDetail').textContent === bars[0].ariaLabel
+      q('dialog [data-act^="entries-"]').click()
+      await sleep(150)
+      q('.expenseFilter [data-act="goto-spending"]').click()
+      await sleep(150)
+      const offset = app.monthOffset
+      q('[data-act="newer"]').click()
+      await go('budgets')
+      q('[data-act="budget-Mobilität"]').click()
+      q('dialog [name=limit]').value = '1,50'
+      q('dialog form').requestSubmit()
+      await sleep(300)
+      const over = q('[data-act="budget-Mobilität"]').textContent.includes('zu viel')
+      q('[data-act="budget-Mobilität"]').click()
+      q('[data-act="removeBudget"]').click()
+      await sleep(300)
+      const removed = !q('[data-act="budget-Mobilität"]')
+      // Every account counts for the emergency fund until some are selected.
+      await go('reserve')
+      const chosen = async (...names) => {
+        q('[data-act="reserve"]').click()
+        for (const name of names) q('dialog [name="account-' + name + '"]').click()
+        q('dialog form').requestSubmit()
+        await sleep(300)
+        return app.data.reserve.accounts || 'all'
+      }
+      const reserve = [await chosen('card'), await chosen('card')]
+      // A folded part stays open when the page is drawn again.
+      q('[data-fold="reserve"] summary').click()
+      await sleep(50)
+      q('[data-act="eye"]').click()
+      const open = q('[data-fold="reserve"]').open
+      const visible = []
+      for (const id of Object.keys(evaluations)) {
+        await go(id)
+        // The threshold for new merchants is no amount of the user.
+        const text = q('main').textContent.replace('ab 20 €', '')
+        if (/\\d €/.test(text) || q('.columns')) visible.push(id)
+      }
+      q('[data-act="eye"]').click()
+      return { unlinked, empty, same, listed, back, detail, offset, over, removed, reserve, open, visible }`)
+      assert.deepEqual(result, {
+        unlinked: [],
+        empty: [],
+        same: true,
+        listed: { page: 'transactions', rows: true },
+        back: 'year',
+        detail: true,
+        offset: -1,
+        over: true,
+        removed: true,
+        reserve: [['main', 'savings'], 'all'],
+        open: true,
+        visible: [],
+      })
+    })
+
+    const next = '.signinForm > .primary'
+    await bookingTest('the calendar sorts payments by month and can leave one out', async () => {
+      // At the end of a month a weekend could move the payment into the next one.
+      const due = `
+      const soon = day(app.today, 5)
+      const first = +soon.slice(8) > 24 ? month(soon, 1, 4) : soon`
+      await page(
+        withBookings +
+          due +
+          `
+        Object.assign(app.data, { rows: [], plans: {}, cycles: {}, excludedPayments: [] })
+        for (const name of ['Testdienst', 'Testarchiv', 'Musikschule Muster'])
+          for (const n of [-3, -2, -1])
+            booking({ name, amount: -750, date: month(first, n) })
+        for (const a of app.data.accounts) a.pending = []
+        app.data.accounts.find((a) => a.id === 'main').pending = [
+          ['Testladen', -1250],
+          ['Bäckerei Muster', -350],
+        ].map(([name, amount]) => ({
+          pending: true, account: 'main', name, amount, date: app.today, note: '',
+        }))
+        prepare(app.data)
+        location.hash = 'calendar'
+        render()`,
+      )
+      const months = await page(
+        withBookings +
+          due +
+          `
+        return [0, 1, 2].map((n) => date(month(first, n), { month: 'long', year: 'numeric' }))`,
+      )
+      const calendar = () =>
+        page(`
+        return [...document.querySelectorAll('main section')].map((section) => [
+          section.querySelector('h2').innerText,
+          ...[...section.querySelectorAll('.paymentItem small')].map((el) => el.innerText),
+        ])`)
+      const shown = await calendar()
+      assert.deepEqual(
+        shown.map(([title]) => title),
+        months,
+      )
+      const weekday = /^(Mo|Di|Mi|Do|Fr|Sa|So)\., \d+\. \S+$/
+      // Only what the contracts bring stands here. Reservations belong to the bookings.
+      for (const [, ...dates] of shown) {
+        assert.equal(dates.length, 3)
+        for (const text of dates) assert.match(text, weekday)
+      }
+
+      const payment = 'main .paymentItem [data-act^="payment-"]'
+      await click(payment)
+      assert.equal(await text('dialog h2'), 'Erwartete Zahlung')
+      assert.match(
+        await text('dialog .txBox'),
+        /^Konto\s+Girokonto\s+Vertrag\s+Monatlich\s+Zuletzt am \d+\. \S+\s+Diesen Termin einplanen\s+Zählt in „Verfügbar“ und Prognose mit$/,
+      )
+      assert.equal(await visible(saving), false)
+      await click('dialog [name=planned]')
+      assert.match(await text('dialog .txToggle small'), /^Zählt nicht mit\./)
+      await click(saving)
+      await until(message, /^Termin ausgelassen/)
+      const [[, left, ...others]] = await calendar()
+      assert.match(left, /^Ausgeschlossen · (Mo|Di|Mi|Do|Fr|Sa|So)\., /)
+      assert.ok(others.every((text) => weekday.test(text)))
+
+      // The overview names the reservations in one line and the next five debits below it.
+      await open('overview')
+      const lines = () =>
+        page(
+          "return [...document.querySelectorAll('main .paymentItem')].map((el) => el.innerText.replace(/\\s+/g, ' '))",
+        )
+      const [reservations, ...next] = await lines()
+      assert.equal(reservations, '2 vorgemerkte Umsätze Noch nicht endgültig gebucht -16,00 €')
+      assert.equal(next.length, 5)
+      assert.ok(next.every((line) => !/Ausgeschlossen|Vorgemerkt/.test(line)))
+      await click('main .paymentItem [data-act="goto-transactions"]')
+      assert.match(await text('#results .dayHead'), /^Vorgemerkt$/i)
+
+      await open('calendar')
+      await click(payment)
+      await click('dialog [name=planned]')
+      await click(saving)
+      await until(message, /^Termin eingeplant/)
+      assert.deepEqual(await calendar(), shown)
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('budgets name their days and the forecast its mode', async () => {
+      const show = (change) => page(withBookings + change + ';prepare(app.data);render()')
+      await open('budgets')
+      await show("app.data.availableUntil = 'month'; app.data.budgets = {}")
+      assert.equal(await visible('.budgetPeriod'), false)
+      await show("app.data.budgets = { 'Essen & Trinken': 45000 }")
+      assert.match(await text('.budgetPeriod'), /^1\. \S+ – \d+\. \S+\s+noch (1 Tag|\d+ Tage)$/)
+      // Without a salary the period reaches only until today.
+      await show(
+        "app.data.availableUntil = 'salary'; app.data.rows = app.data.rows.filter((r) => r.amount < 0)",
+      )
+      assert.match(await text('.budgetPeriod'), /^1\. \S+ – \d+\. \S+$/)
+
+      await open('forecast')
+      for (const [mode, hint] of [
+        ['fixed', /^Nur Verträge und bekannte Termine, ohne tägliche Ausgaben$/],
+        ['safe', /^Mit \d+\s% höheren täglichen Ausgaben$/],
+        ['real', /^Mit täglichen Ausgaben wie in den letzten \d+ Tagen$/],
+      ]) {
+        await click('[data-act=mode-' + mode + ']')
+        assert.match(await text('.modeHint'), hint)
+      }
+      assert.deepEqual(errors, [])
+    })
+
+    await t.test('evaluations use the whole width of the page', async () => {
+      const columns = async (name) => {
+        await open(name)
+        return page(`
+        const box = document.querySelector('.head').getBoundingClientRect()
+        const sections = [...document.querySelectorAll('.insights > section')]
+        const places = sections.map((el) => {
+          const { left, right } = el.getBoundingClientRect()
+          return left - box.left > 1 ? 'right' : box.right - right > 1 ? 'left' : 'wide'
+        })
+        return places.join(' ')`)
+      }
+      try {
+        await resize(1200, 850)
+        assert.equal(await columns('statistics'), 'left right wide')
+        assert.equal(await columns('year'), 'left right left right')
+        assert.equal(await columns('reserve'), 'left right')
+        assert.equal(await columns('spending'), 'wide')
+        assert.equal(await columns('forecast'), 'wide wide')
+        await resize(390, 720)
+        assert.equal(await columns('statistics'), 'wide wide wide')
+      } finally {
+        await resize()
+      }
+    })
+
+    await bankTest('without a bank every page says how to begin', async () => {
+      await open('overview')
+      await page(
+        withBanks +
+          `
+        app.data = { accounts: [], rows: [], tags: {}, cycles: {}, plans: {}, balance: 0 }
+        connect()`,
+      )
+      for (const name of everyPage.filter((id) => id !== 'accounts')) {
+        await open(name)
+        assert.match(
+          await text('main > :last-child'),
+          /^Verbinde deine erste Bank\s+Danach findest du hier .+\.\s+Bank verbinden$/,
+          name,
+        )
+        assert.equal(
+          await page("return document.querySelectorAll('main .primary').length"),
+          1,
+          name,
+        )
+      }
+      await click('main .primary')
+      assert.equal(await text('dialog h2'), 'Bank verbinden')
+
+      // The first fetch takes a moment. Until then there is a bank without accounts.
+      await page(
+        withBanks +
+          `
+        document.querySelector('dialog').close()
+        app.data = { accounts: [], rows: [], tags: {}, cycles: {}, plans: {}, balance: 0 }
+        bank('Nordbank')
+        app.data.accounts = []
+        location.hash = 'overview'
+        render()`,
+      )
+      assert.doesNotMatch(await text('main'), /erste Bank/)
+      assert.deepEqual(errors, [])
+    })
+
+    // The browser draws an open list with the colors of its options. If one of them has no background,
+    // some browsers put it on white, whatever the theme.
+    await bookingTest('the open list of a choice is readable in both themes', async () => {
+      const lists = () =>
+        page(`
+        const { dataset } = document.documentElement
+        const { theme } = dataset
+        const brightness = (color) => {
+          const [r, g, b] = color.match(/[\\d.]+/g).map((part) => (part / 255) ** 2.2)
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+        }
+        const contrast = ({ color, backgroundColor }) => {
+          if (backgroundColor.startsWith('rgba')) return 0
+          const [low, high] = [color, backgroundColor].map(brightness).sort((a, b) => a - b)
+          return high / low
+        }
+        const values = ['light', 'dark'].flatMap((mode) => {
+          dataset.theme = mode
+          return [...document.querySelectorAll('dialog option')].map((el) => contrast(getComputedStyle(el)))
+        })
+        dataset.theme = theme
+        return [values.length, Math.min(...values)]`)
+      const settings = "const { settings } = await import('/ui/settings.mjs'); settings()"
+      for (const window of ['openRent()', settings]) {
+        await page(withContracts + window)
+        const [count, contrast] = await lists()
+        assert.ok(count >= 10, window + ' has ' + count + ' options')
+        assert.ok(contrast >= 4.5, window + ' has a contrast of ' + contrast)
+      }
+    })
+
+    // Firefox cuts the letters below the line when the text fills a choice exactly.
+    await bookingTest('the letters of a choice have room below the line', async () => {
+      const tight = () =>
+        page(`
+        const probe = document.createElement('span')
+        probe.textContent = 'gjpq'
+        document.body.append(probe)
+        const list = [...document.querySelectorAll('select')].filter((el) => el.checkVisibility())
+        const result = list.map((el) => {
+          const style = getComputedStyle(el)
+          const sizes = [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth]
+          const room = el.offsetHeight - sizes.reduce((sum, size) => sum + parseFloat(size), 0)
+          const { fontSize, fontFamily, fontWeight } = style
+          Object.assign(probe.style, { fontSize, fontFamily, fontWeight, lineHeight: 'normal' })
+          probe.style.display = 'inline-block'
+          return [el.id || el.name, Math.round((room - probe.getBoundingClientRect().height) * 10) / 10]
+        })
+        probe.remove()
+        return [result.length, result.filter(([, spare]) => spare < 1)]`)
+      const settings = "const { settings } = await import('/ui/settings.mjs'); settings()"
+      for (const [name, window] of [
+        ['transactions'],
+        ['contracts'],
+        ['forecast'],
+        ['contracts', 'openRent()'],
+        ['overview', settings],
+      ]) {
+        await open(name)
+        if (window) await page(withContracts + window)
+        const [count, list] = await tight()
+        assert.ok(count > 0, name + ' has no choice')
+        assert.deepEqual(list, [], name)
+      }
+    })
+
+    await t.test('markup in bank and user text is shown as text everywhere', async () => {
+      await open('overview')
+      // Bank names, purposes, notes, account and category names are all foreign text.
+      await page(`
+      const evil = '"><img src=x onerror="window.injected=(window.injected||0)+1"><svg onload="window.injected=1">'
+      const { app } = await import('/ui/state.mjs')
+      const { render } = await import('/ui/render.mjs')
+      const { merchant } = await import('/shared/engine.mjs')
+      const note = 'remittanceinformation:Zweck ' + evil
+      const foreign = { account: 'evil', name: evil, note, iban: evil, amount: -999 }
+      app.data.accounts.push({
+        id: 'evil',
+        name: evil,
+        kind: 'Girokonto',
+        balance: 100,
+        pending: [{ ...foreign, mcc: evil, date: app.today, pending: true }],
+      })
+      app.data.labels[evil] = { symbol: evil.slice(0, 8), parent: '' }
+      app.data.tags[merchant(foreign)] = evil
+      for (const n of [0, 1, 2, 3])
+        app.data.rows.push({
+          ...foreign,
+          // A long purpose is cut in two.
+          note: (note + ' ').repeat(n ? 1 : 3),
+          date: new Date(Date.parse(app.today) - n * 30 * 864e5).toISOString().slice(0, 10),
+          memo: '</textarea>' + evil,
+          cat: evil,
+        })
+      app.data.rows.push({ account: 'main', date: app.today, name: 'Bankbuchung', amount: 999 })
+      app.bankReady = true
+      app.links = [{
+        id: 'evil', name: evil, until: '2099-12-31', consent: 'ending', failedCount: 1,
+        accounts: [
+          { id: 'evil', name: evil, failed: true, failure: { stage: 'balance', message: evil } },
+          {
+            id: 'away', name: evil, diagnostics: [{ at: Date.now(), status: 500, message: evil }],
+            about: { type: evil, label: evil, product: evil + '2', holder: evil, number: evil },
+          },
+        ],
+      }]
+      app.data.excludedBankIds = ['away']
+      render()
+      app.data.plans[app.active.find((c) => c.name === evil).id] = { title: 'Eigener "><img src=x onerror="window.injected=2">' }
+      render()`)
+      const clean = () =>
+        page(
+          'return !window.injected && !document.querySelector(\'img[src="x"], svg[onload], [onerror]\')',
+        )
+      for (const name of everyPage) {
+        await open(encodeURI(name))
+        assert.equal(await clean(), true, name)
+      }
+      await page(
+        "(await import('/ui/state.mjs')).app.progress = { total: 1, done: 0, added: 0, active: ['evil'] }",
+      )
+      for (const name of ['overview', 'accounts']) {
+        await open(name)
+        assert.match(await text('.syncLabel'), /<img.* wird abgerufen …$/)
+        assert.equal(await clean(), true, 'progress on ' + name)
+      }
+      await page("(await import('/ui/state.mjs')).app.progress = null")
+      await click('.bankRow > [data-act=renew-evil]')
+      assert.match(await text('dialog'), /Lesezugriff für "><img/)
+      assert.equal(await clean(), true, 'consent dialog')
+      await page('document.querySelector("dialog").close()')
+      await click('.inactiveBanks > summary')
+      await click('[data-act=excluded-away]')
+      // The bank, its description, the product, the number, the holder and the last failure.
+      assert.equal((await text('dialog .txFacts')).split('"><i').length - 1, 6)
+      assert.equal(await clean(), true, 'excluded account')
+      await page('document.querySelector("dialog").close()')
+      await open('transactions')
+      assert.match(await page('return document.querySelector(".pair").textContent'), /<img/)
+      // Both sides, the number and the purpose. The first one adds the symbol and the name of
+      // its category, the second one repeats the purpose.
+      for (const [kind, count] of [
+        ['hold', 6],
+        ['edit', 5],
+      ]) {
+        await page('document.querySelector("dialog").close()')
+        const booking = await page(
+          'return [...document.querySelectorAll("#results [data-act^=' +
+            kind +
+            '-]")].find((b) => b.innerText.includes("<img"))?.dataset.act',
+        )
+        await click('#results [data-act="' + booking + '"]')
+        const facts = await text('dialog .txFacts')
+        assert.equal(facts.split('"><i').length - 1, count, facts)
+        assert.equal(await clean(), true, kind + ' dialog')
+      }
+      assert.match(await text('.txContractBox > summary'), /Eigener "><img/)
+      await click('[data-act=wholePurpose]')
+      assert.match(await text('dialog .txFacts'), /<img[^]*<img[^]*<img[^]*weniger$/)
+      assert.equal(await clean(), true, 'whole purpose')
+      assert.match(await page('return document.querySelector(".txOthers").textContent'), /<img/)
+      await click('.txCategory .catPick button')
+      assert.equal(await clean(), true, 'category picker')
+      await page('for (const d of document.querySelectorAll("dialog")) d.close()')
+      await page('document.querySelector(".pairArrow + .pairSide").click()')
+      assert.match(await page('return document.querySelector(".txPair").textContent'), /<img/)
+      assert.equal(await clean(), true, 'other side of a transfer')
+      await page('document.querySelector("dialog").close()')
+      await open('contracts')
+      const contract = await page(
+        'return [...document.querySelectorAll("main [data-act^=plan-]")]' +
+          '.find((b) => b.innerText.includes("<img"))?.dataset.act',
+      )
+      assert.ok(contract, 'the injected contract is listed')
+      await click('main [data-act="' + contract + '"]')
+      assert.equal(
+        await page('return document.querySelector(' + JSON.stringify(mainDialog) + ').open'),
+        true,
+      )
+      assert.equal(await clean(), true, 'contract dialog')
+      assert.match(await text('dialog'), /Empfänger\n"><img/)
+      await page(`
+      const { app } = await import('/ui/state.mjs')
+      const { planForm } = await import('/ui/contract-dialog.mjs')
+      const q = (selector) => document.querySelector(selector)
+      q('dialog [data-act=rename]').click()
+      planForm(app.active.find((c) => c.name === 'Netflix'))
+      q('.contractBookings').open = true
+      q('[data-act=addBooking]').click()
+      q('#contractSearch').value = 'img'
+      q('#contractSearch').dispatchEvent(new Event('input'))`)
+      assert.match(await text('.contractAdd'), /"><img.* · Vertrag Eigener "><img/)
+      assert.equal(await clean(), true, 'bookings of another contract')
+      await page(`
+      const { app } = await import('/ui/state.mjs')
+      const { newContract } = await import('/ui/contract-dialog.mjs')
+      const name = 'Laden ' + app.data.accounts.at(-1).name
+      app.data.rows.push({ account: 'evil', date: app.today, name, note: '', amount: -500 })
+      newContract()
+      const { partner } = document.querySelector('dialog form').elements
+      partner.value = 'laden'
+      partner.dispatchEvent(new Event('input', { bubbles: true }))`)
+      assert.match(await text('.knownPartners'), /^Laden "><img[^]* · "><img/)
+      assert.equal(await clean(), true, 'offered partners')
+      await click('[data-partner]')
+      assert.match(await text('.nameHead strong'), /^Laden "><img/)
+      assert.equal(await clean(), true, 'new contract')
+      const evil = '"><img src=x onerror="window.injected=1">'
+      const today = await page(`
+      const { app } = await import('/ui/state.mjs')
+      app.demo = false
+      document.querySelector('dialog').close()
+      return app.today`)
+      await inImport()
+      await chooseFile(
+        finanzguruFile(
+          [1, 2, 3].map((n) => ({
+            account: evil,
+            title: evil,
+            date: month(today, -n),
+            amount: -1500,
+            name: evil,
+            note: evil,
+            main: evil,
+            sub: evil,
+            contract: evil,
+            tags: evil,
+          })),
+        ),
+      )
+      await until('dialog .importHead', /^3 Buchungen kommen dazu/)
+      assert.match(await text('dialog .txToggle'), /^"><img/)
+      assert.equal(await clean(), true, 'accounts of a file')
+      await click(saving)
+      await until('dialog [data-act=goto-contracts]', /^1 Vertrag neu erkannt\n"><img/)
+      assert.equal(await clean(), true, 'contracts of a file')
+      assert.deepEqual(errors, [])
+    })
+  },
+)

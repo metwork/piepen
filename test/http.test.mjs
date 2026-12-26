@@ -12,6 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { totpCode } from '../server/credentials.mjs'
 import { openStore } from '../server/store.mjs'
+import { freePort } from './free-port.mjs'
 
 // Two-factor codes work once each. This hands out the next one the server still accepts.
 function codes(secret) {
@@ -34,7 +35,7 @@ function bankAccess(dir) {
   return { EB_APP_ID: 'test', EB_KEY_FILE: file }
 }
 // The requests of the server end at a function that is given as text, because it runs inside the
-// server.
+// server. ORIGIN stands for the address of the app.
 const replaceFetch = (answer) =>
   script(
     'const answer = ' +
@@ -45,9 +46,10 @@ const replaceFetch = (answer) =>
   )
 // Starts the server and waits until it prints the setup link. The data folder is empty unless it
 // is filled before. Without inEnv nothing but the requests to Enable Banking is replaced.
-async function start(t, port, { fill, answer, inEnv = !!answer } = {}) {
+async function start(t, { fill, answer, inEnv = !!answer } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fm-http-'))
   const key = randomBytes(32).toString('hex')
+  const port = await freePort()
   const origin = 'http://localhost:' + port
   if (fill) {
     const db = openStore(dir, key)
@@ -56,7 +58,11 @@ async function start(t, port, { fill, answer, inEnv = !!answer } = {}) {
   }
   // Windows cannot send SIGTERM to a process, so a message raises the signal inside the server.
   const relay = script('process.on("message",(signal)=>process.emit(signal))')
-  const args = [...relay, ...(answer ? replaceFetch(answer) : []), 'server.mjs']
+  const args = [
+    ...relay,
+    ...(answer ? replaceFetch(answer.replace('ORIGIN', origin)) : []),
+    'server.mjs',
+  ]
   const log = [] // What the server has written to its error log
   let server
   // Resolves with the output of the server once that contains what is waited for.
@@ -120,7 +126,7 @@ async function signIn({ output, post }) {
 }
 
 test('Two separate HTTP sessions with versioning and sign-out', { timeout: 30000 }, async (t) => {
-  const { dir, key, origin, output, post } = await start(t, '55179')
+  const { dir, key, origin, output, post } = await start(t)
   const link = /(\S+#setup=(\S+))/.exec(output)
   assert.ok(link[1].startsWith(origin + '/#setup='), 'the server prints a setup link')
   await t.test('Bank and merchant icons ship as static files', async () => {
@@ -366,7 +372,7 @@ test('An excluded account tells what it is and keeps its name', { timeout: 15000
   }))
   const links = [{ id: 'l', name: 'Kartenbank', until: '2099-01-01', accounts }]
   const finance = { accounts: [], rows: [], tags: {}, cycles: {} }
-  const server = await start(t, '55181', {
+  const server = await start(t, {
     answer,
     fill(db) {
       db.put('bank', { accounts: [], links })
@@ -427,7 +433,7 @@ test('A chosen interval moves the next fetch of a bank', { timeout: 15000 }, asy
   const attempt = Date.now()
   const accounts = [{ id: 'one', uid: 'one', name: 'Konto' }]
   const links = [{ id: 'l', name: 'Nordbank', until: '2099-01-01', attempt, accounts }]
-  const server = await start(t, '55182', {
+  const server = await start(t, {
     answer: '() => ({ status: 500 })',
     fill: (db) => db.put('bank', { accounts: [], links }),
   })
@@ -461,11 +467,10 @@ const enableBanking = `(path, { Authorization }) => {
 }`
 
 test('The access to Enable Banking is set up in the app', { timeout: 30000 }, async (t) => {
-  const answer = enableBanking.replace('ORIGIN', 'http://localhost:55183')
   // This bank was connected while the access was still in .env.
   const link = { id: 'l', name: 'Nordbank', until: '2099-01-01', attempt: Date.now(), accounts: [] }
   const fill = (db) => db.put('bank', { accounts: [], links: [link] })
-  const server = await start(t, '55183', { answer, fill, inEnv: false })
+  const server = await start(t, { answer: enableBanking, fill, inEnv: false })
   const { post } = server
   const key = newKey()
   let cookie = ''
@@ -564,7 +569,7 @@ test('The access to Enable Banking is set up in the app', { timeout: 30000 }, as
 })
 
 test('The bank access can wait, and a reset does not ask for it', { timeout: 15000 }, async (t) => {
-  const server = await start(t, '55184')
+  const server = await start(t)
   const cookie = await signIn(server)
   const step = async ({ post }) => (await (await post('session', {}, cookie)).json()).bankStep
   assert.equal(await step(server), true)
@@ -577,13 +582,13 @@ test('The bank access can wait, and a reset does not ask for it', { timeout: 150
     db.put('password', 'set before')
     db.put('password', null)
   }
-  const { post } = await start(t, '55185', { fill })
+  const { post } = await start(t, { fill })
   const { setup, bankStep } = await (await post('session')).json()
   assert.deepEqual({ setup, bankStep }, { setup: true, bankStep: false })
 })
 
 test('Years of bookings travel packed in both directions', { timeout: 15000 }, async (t) => {
-  const server = await start(t, '55186')
+  const server = await start(t)
   const { origin } = server
   const cookie = await signIn(server)
   // Unlike fetch this neither asks for packed answers nor unpacks them.
@@ -630,7 +635,7 @@ test('Years of bookings travel packed in both directions', { timeout: 15000 }, a
 })
 
 test('A stop answers running requests and closes the database', { timeout: 15000 }, async (t) => {
-  const { dir, origin, server } = await start(t, '55180')
+  const { dir, origin, server } = await start(t)
   const ended = once(server, 'exit')
   const running = request(origin + '/api/session', {
     method: 'POST',
