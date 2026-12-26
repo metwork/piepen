@@ -123,7 +123,7 @@ test('Every text can be translated and is there in every language', () => {
   assert.deepEqual(loose, [], 'shown without t()')
   // What a notification says, the names of categories, ordinal numbers and answers of the server.
   assert.deepEqual([...elsewhere].sort(), [
-    'server/access.mjs',
+    'server/push.mjs',
     'shared/category-names.mjs',
     'shared/language.mjs',
     'web/ui/api.mjs',

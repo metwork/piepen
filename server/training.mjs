@@ -1,5 +1,8 @@
+// Learns the categories from the corrections of the user. That takes a moment, so it happens in a
+// thread of its own while the server goes on answering.
 import { Worker } from 'node:worker_threads'
 import { installClassifier, needsDailyTraining } from '../shared/classifier.mjs'
+import { berlinDay } from '../shared/dates.mjs'
 import { prepare, captureForecast } from '../shared/engine.mjs'
 import { logError } from './log.mjs'
 
@@ -28,10 +31,7 @@ export function createTrainer(db, fit = backgroundFit) {
       // Predictions refer to row positions in this specific snapshot.
       if (db.version() !== version) continue
       installClassifier(state, result)
-      captureForecast(
-        prepare(state),
-        new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()),
-      )
+      captureForecast(prepare(state), berlinDay())
       db.publishTraining(state)
       return
     }

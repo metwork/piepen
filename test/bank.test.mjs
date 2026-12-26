@@ -1,10 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes, generateKeyPairSync, verify } from 'node:crypto'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createCipheriv, randomBytes, generateKeyPairSync, verify } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { client, banking, vault, historyStart, download } from '../server/bank.mjs'
+import { banking } from '../server/bank.mjs'
+import { historyStart } from '../server/bank-bookings.mjs'
+import { client } from '../server/enable-banking.mjs'
+import { readOldBankFile } from '../server/old-bank-file.mjs'
 import {
   prepare,
   applyBank,
@@ -16,6 +19,7 @@ import {
   day,
   unnamed,
 } from '../shared/engine.mjs'
+import { download } from './download.mjs'
 
 const today = '2026-03-01'
 const make = (rows = []) => prepare({ balance: 100000, rows, tags: {}, cycles: {} })
@@ -152,19 +156,18 @@ test('Signed requests with a test key', async () => {
   })
   await api('/aspsps')
 })
-test('Encrypted server state and a wrong key', async () => {
+test('The encrypted bank file of old versions needs the right key', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'fm-test-'))
   try {
-    const path = join(dir, 'test.enc'),
-      secret = randomBytes(32).toString('hex')
-    const store = await vault(path, secret)
-    store.data.links.push({ session: 'secret-test-session' })
-    await store.save()
-    assert.equal((await readFile(path)).includes('secret-test-session'), false)
-    assert.deepEqual((await vault(path, secret)).data, store.data)
-    await assert.rejects(vault(path, randomBytes(32).toString('hex')))
+    const path = join(dir, 'test.enc')
+    const [key, iv] = [randomBytes(32), randomBytes(12)]
+    const data = { accounts: [], links: [{ session: 'test-session' }] }
+    const cipher = createCipheriv('aes-256-gcm', key, iv)
+    const bytes = Buffer.concat([cipher.update(JSON.stringify(data)), cipher.final()])
+    await writeFile(path, Buffer.concat([iv, cipher.getAuthTag(), bytes]))
+    assert.deepEqual(await readOldBankFile(path, key.toString('hex')), data)
+    await assert.rejects(readOldBankFile(path, randomBytes(32).toString('hex')))
   } finally {
-    await rm(join(dir, 'test.enc'), { force: true })
     await rm(dir, { recursive: true })
   }
 })
@@ -1086,6 +1089,23 @@ test('A never imported account can be excluded from all sync paths and restored'
   errors.clear()
   await service.sync(true)
   assert.ok(service.snapshot().accounts.some((a) => a.id === 'b'))
+})
+
+test('An account excluded while its balance is fetched is not asked for bookings', async () => {
+  const accounts = [{ id: 'a', uid: 'a', iban: '' }]
+  const data = { links: [{ accounts, until: '2099-01-01' }], accounts: [] }
+  let excluded = false
+  const asked = []
+  async function api(path) {
+    asked.push(path)
+    excluded = true
+    const balance_amount = { currency: 'EUR', amount: '10.00' }
+    return { balances: [{ balance_type: 'CLBD', balance_amount }] }
+  }
+  const service = banking(api, { data, save: async () => {}, isExcluded: () => excluded })
+  await service.sync(true)
+  assert.deepEqual(asked, ['/accounts/a/balances'])
+  assert.deepEqual(service.snapshot().accounts, [])
 })
 
 test('A provider maintenance window overrides the regular clock and manual retries', async (t) => {

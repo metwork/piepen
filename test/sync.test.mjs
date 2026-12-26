@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openStore, changes } from '../server/store.mjs'
-import { pushService } from '../server/access.mjs'
+import { pushService } from '../server/push.mjs'
 import { bookingKey, prepare, setContract, contracts, available, iso } from '../shared/engine.mjs'
 
 const secret = randomBytes(32).toString('hex')
@@ -355,6 +355,45 @@ test('An account removed before the update stays excluded despite the bank cache
     ['main'],
   )
   assert.deepEqual(db.read('finance').excludedBankIds, ['removed'])
+})
+
+test('A sync goes on from what the bank delivered before, without what the user added', (t) => {
+  const { db } = fixture(t)
+  const booking = {
+    bankId: 'x',
+    date: '2026-03-01',
+    amount: -1200,
+    name: 'Testladen',
+    note: 'Einkauf',
+    peer: 'hash of the other number',
+    iban: 'DE00123456780000004711',
+    own: 'hash of the own number',
+    mcc: '5411',
+    purchaseDate: '2026-02-27',
+    reservedOn: '2026-02-28',
+  }
+  const account = {
+    balance: 8800,
+    balanceAt: '2026-03-02',
+    balanceType: 'CLBD',
+    transactionsAt: '2026-03-02T08:00:00.000Z',
+    updated: '2026-03-02T08:00:01.000Z',
+    pending: [],
+    pendingReport: { PDNG: 0 },
+    syncThrough: '2026-03-02',
+    history: { requested: '2025-03-02' },
+    shortDays: 90,
+  }
+  const value = state()
+  value.accounts.push({ id: 'one', bank: true, name: 'Nordbank', named: true, ...account })
+  value.rows.push(
+    { account: 'one', cat: 'Haushalt', memo: 'Notiz', ...booking },
+    { account: 'one', date: '2026-03-01', amount: -100, name: 'Entered by hand' },
+  )
+  assert.ok(db.commit(value, 0))
+  const { previousAccount } = db.bankStore()
+  assert.deepEqual(previousAccount('one'), { ...account, rows: [booking] })
+  assert.deepEqual(previousAccount('main'), { rows: [] })
 })
 
 test('An excluded first import survives SQLite reopen and can be reactivated', async (t) => {

@@ -1,3 +1,4 @@
+// Restores a backup into an empty data folder. It takes the FM_KEY with which it was made.
 import { existsSync } from 'node:fs'
 import { languageOf } from '../server/access.mjs'
 import { openStore } from '../server/store.mjs'

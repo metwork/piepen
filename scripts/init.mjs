@@ -1,3 +1,5 @@
+// Writes the .env for Docker with a new key. The access to Enable Banking is set up in the app.
+// Usage: node scripts/init.mjs [https://address]
 import { randomBytes } from 'node:crypto'
 import { writeFileSync, mkdirSync } from 'node:fs'
 const origin = process.argv[2] || 'http://localhost:5173'

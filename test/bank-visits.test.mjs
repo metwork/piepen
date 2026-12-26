@@ -2,7 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
-import { banking, client } from '../server/bank.mjs'
+import { banking } from '../server/bank.mjs'
+import { client } from '../server/enable-banking.mjs'
 import { visitor } from '../server/visitor.mjs'
 
 const hour = 3600000

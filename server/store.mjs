@@ -1,4 +1,4 @@
-import { updateTraining } from '../shared/classifier.mjs'
+// Keeps the data of this installation as encrypted records in one SQLite file and makes the backups.
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createCipheriv, createDecipheriv, hkdfSync } from 'node:crypto'
 import {
@@ -12,6 +12,8 @@ import {
   statSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { updateTraining } from '../shared/classifier.mjs'
+import { berlinDay } from '../shared/dates.mjs'
 import {
   captureForecast,
   prepare,
@@ -25,7 +27,6 @@ import {
   unusual,
   withGroupCache,
   day,
-  iso,
 } from '../shared/engine.mjs'
 
 // What is worth a push among the new bookings. The rules are those of the news on the start page, so
@@ -51,8 +52,8 @@ export function changes(previous, next, today) {
     ...(among(highExpenses(unusual(base))) ? ['expense'] : []),
   ]
 }
-// What a bank delivers for a booking. Everything else about it was added in the app.
-const bankFields = [
+// What a bank delivers for a booking and for an account. Everything else was added in the app.
+const bookingFields = [
   'bankId',
   'date',
   'amount',
@@ -65,6 +66,19 @@ const bankFields = [
   'purchaseDate',
   'reservedOn',
 ]
+const accountFields = [
+  'balance',
+  'balanceAt',
+  'balanceType',
+  'transactionsAt',
+  'updated',
+  'pending',
+  'pendingReport',
+  'syncThrough',
+  'history',
+  'shortDays',
+]
+const pick = (object, fields) => Object.fromEntries(fields.map((field) => [field, object[field]]))
 
 export function openStore(dir, secret, notify = () => {}, scheduleTraining = () => {}) {
   if (!/^[a-f0-9]{64}$/i.test(secret)) throw Error('FM_KEY must contain 64 hexadecimal characters.')
@@ -110,8 +124,6 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     db.close()
     throw e
   }
-  const berlinDay = () =>
-    new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
   function capture(today = berlinDay()) {
     const state = read('finance')
     if (!state?.accounts.length || state.archive?.at(-1)?.date === today) return
@@ -166,8 +178,9 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     const retrain = updateTraining(state, previous, imported || refresh)
     // Both look at the contracts of the same bookings.
     const alerts = withGroupCache(() => {
-      captureForecast(state, berlinDay())
-      return changes(previous, state, iso(new Date()))
+      const today = berlinDay()
+      captureForecast(state, today)
+      return changes(previous, state, today)
     })
     put('finance', state)
     excluded = ignored
@@ -199,37 +212,14 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     }
     excluded = new Set(finance?.excludedBankIds || [])
     closed = closedIn(finance)
+    // The last sync of an account, as it stands in the saved data.
     function previousAccount(id) {
       const state = read('finance')
       const saved = state?.accounts?.find((a) => a.id === id && a.bank)
-      const rows = (state?.rows || [])
-        .filter((r) => r.account === id && r.bankId)
-        .map((r) => Object.fromEntries(bankFields.map((field) => [field, r[field]])))
-      if (!saved) return { rows }
-      const {
-        balance,
-        balanceAt,
-        balanceType,
-        transactionsAt,
-        updated,
-        pending,
-        pendingReport,
-        syncThrough,
-        history,
-        shortDays,
-      } = saved
+      const rows = (state?.rows || []).filter((r) => r.account === id && r.bankId)
       return {
-        rows,
-        balance,
-        balanceAt,
-        balanceType,
-        transactionsAt,
-        updated,
-        pending,
-        pendingReport,
-        syncThrough,
-        history,
-        shortDays,
+        ...(saved && pick(saved, accountFields)),
+        rows: rows.map((r) => pick(r, bookingFields)),
       }
     }
     return {

@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { download } from '../server/bank.mjs'
 import {
   prepare,
   contracts,
@@ -12,6 +11,7 @@ import {
   scheduledPayments,
   projected,
 } from '../shared/engine.mjs'
+import { download } from './download.mjs'
 const today = '2026-04-15'
 const state = (rows = [], extra = {}) =>
   prepare({

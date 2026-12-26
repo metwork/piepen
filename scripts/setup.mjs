@@ -1,3 +1,4 @@
+// Asks for the access to Enable Banking and the address, and writes them into .env with a new key.
 import { createPrivateKey, randomBytes } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'

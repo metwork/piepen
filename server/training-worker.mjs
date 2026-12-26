@@ -1,3 +1,4 @@
+// The thread that training.mjs starts.
 import { parentPort, workerData } from 'node:worker_threads'
 import { trainClassifier } from '../shared/classifier.mjs'
 

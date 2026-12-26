@@ -193,13 +193,11 @@ await Promise.all(
       const names = group.map((e) => e.name).join(', ')
       try {
         const icon = await collect(group[0])
-        {
-          for (const entry of group) {
-            writeFileSync(new URL(entry.slug + '.png', folder), icon.png)
-            results[entry.slug] = icon.full ? 'full' : 'padded'
-          }
-          console.log('✓ ' + names)
+        for (const entry of group) {
+          writeFileSync(new URL(entry.slug + '.png', folder), icon.png)
+          results[entry.slug] = icon.full ? 'full' : 'padded'
         }
+        console.log('✓ ' + names)
       } catch (e) {
         const reason = e.gap
           ? e.message

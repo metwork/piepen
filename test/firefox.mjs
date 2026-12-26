@@ -25,6 +25,9 @@ function within(promise, label, ms = 20000) {
 }
 
 export function stop(child) {
+  // A program that Firefox leaves behind keeps the output open, and the test would wait for it.
+  child.stdout.destroy()
+  child.stderr.destroy()
   if (child.exitCode !== null) return
   if (process.platform === 'win32')
     try {

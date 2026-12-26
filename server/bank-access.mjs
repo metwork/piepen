@@ -1,7 +1,7 @@
 // The access to Enable Banking: an application that is registered there and its private key. Either
 // .env names them, or they are set up in the app and stored encrypted.
 import { createPrivateKey } from 'node:crypto'
-import { client } from './bank.mjs'
+import { client } from './enable-banking.mjs'
 import { RequestError } from './errors.mjs'
 import { logError } from './log.mjs'
 

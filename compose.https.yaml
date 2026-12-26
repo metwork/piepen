@@ -6,7 +6,7 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      FM_ORIGIN: "${FM_ORIGIN:?HTTPS-Adresse fehlt}"
+      FM_ORIGIN: "${FM_ORIGIN:?The HTTPS address is missing}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - certificates:/data

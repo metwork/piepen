@@ -102,6 +102,11 @@ export function transient({ status, code }) {
     ? ['TIMEOUT', 'NETWORK', 'ASPSP_TIMEOUT', 'ASPSP_ERROR'].includes(code)
     : [408, 502, 503, 504].includes(status)
 }
+// A limit was reached or the service is closed for a while. Asking on would not help.
+export const limited = (e) =>
+  e.message === 'Enable Banking HTTP 429' ||
+  (e.message === 'Enable Banking HTTP 503' && e.retryAfter) ||
+  e.providerCode === 'ASPSP_RATE_LIMIT_EXCEEDED'
 // The bank ended the access, so only a new consent helps.
 export function sessionOver(failure) {
   return [

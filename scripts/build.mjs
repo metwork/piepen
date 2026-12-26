@@ -1,3 +1,4 @@
+// Renews the version of the program and builds Piepen.html, the demo in a single file.
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
