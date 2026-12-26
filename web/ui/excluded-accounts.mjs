@@ -17,6 +17,7 @@ import {
   notice,
   offerRenaming,
   ownNumber,
+  saveButton,
 } from './dom.mjs'
 import { foldState } from './figures.mjs'
 import { render } from './screens.mjs'
@@ -153,7 +154,7 @@ export function excludedDialog(id) {
     },
   )
   const form = dialog.querySelector('form')
-  form.querySelector(':scope > .primary').hidden = true
+  saveButton(form).hidden = true
   offerRenaming(form)
   form.querySelector('[data-act=reactivate]').onclick = () => {
     keepName(id, form.elements.title.value)

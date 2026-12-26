@@ -4,7 +4,7 @@ import { recognitionReason } from '../../shared/contracts.mjs'
 import { category, paymentKey } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
-import { btn, date, esc, fmt } from './dom.mjs'
+import { amountTag, btn, date, esc, fmt } from './dom.mjs'
 import { shopLine } from './shops.mjs'
 import { app } from './state.mjs'
 
@@ -68,11 +68,8 @@ export function contractLine(c) {
           (c.foreign ? ' · ' + t('Foreign currency') : '') +
           '</small>'
         : '') +
-      '</span><b class="' +
-      (c.amount > 0 ? 'green' : '') +
-      '">' +
-      fmt(c.amount) +
-      '</b>',
+      '</span>' +
+      amountTag(c.amount, fmt(c.amount)),
     'row contract',
   )
 }

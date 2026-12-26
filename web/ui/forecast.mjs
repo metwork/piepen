@@ -200,7 +200,7 @@ function savedAccuracy() {
           ' · ' +
           fmt(a.estimate) +
           '</span><b>' +
-          (app.hidden ? fmt(0) : signed(a.error)) +
+          signed(a.error) +
           '</b></div>',
       )
       .join('')

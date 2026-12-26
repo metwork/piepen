@@ -4,9 +4,9 @@ import { plural, t } from '../../shared/language.mjs'
 import { byKind, kindKey } from './account-order.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { dataState, missingBalance } from './bank-status.mjs'
-import { rows, signedAmount } from './bookings.mjs'
+import { rows } from './bookings.mjs'
 import { contractPayments } from './contracts.mjs'
-import { btn, esc, fmt, icon, panel } from './dom.mjs'
+import { btn, esc, fmt, icon, panel, signed } from './dom.mjs'
 import { foldState } from './figures.mjs'
 import { base } from './insights.mjs'
 import { newsPanel } from './news.mjs'
@@ -32,7 +32,7 @@ function reservations() {
         '</small></span><b class="' +
         (total > 0 ? 'green' : '') +
         '">' +
-        signedAmount({ amount: total }) +
+        signed(total) +
         '</b>' +
         icon('right'),
       'row paymentLink',

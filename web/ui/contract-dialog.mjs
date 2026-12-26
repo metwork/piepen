@@ -15,11 +15,11 @@ import {
 import { listed, ordinal, t } from '../../shared/language.mjs'
 import { accountChoices } from './account-order.mjs'
 import { edit } from './booking-dialog.mjs'
-import { signedAmount } from './bookings.mjs'
 import { automaticText, categoryField, setAutomatic } from './category-picker.mjs'
 import { bookingBox, bookingEditor, partnerOf, planOf } from './contract-bookings.mjs'
 import { dueState, endState, periods } from './contract-lines.mjs'
 import {
+  amountTag,
   backLink,
   boxAction,
   btn,
@@ -35,6 +35,8 @@ import {
   offerSaving,
   pick,
   quick,
+  saveButton,
+  signed,
 } from './dom.mjs'
 import { offerPartners, partnerOffers } from './known-partners.mjs'
 import { bookingBadge, letters, shopTitle } from './shops.mjs'
@@ -167,7 +169,7 @@ function contractHeader(c, title, automatic) {
     badge: bookingBadge(c, name),
     name,
     note: dueText(c),
-    end: '<b class="' + (c.amount > 0 ? 'green' : '') + '">' + signedAmount(c) + '</b>',
+    end: amountTag(c.amount),
     label: t('Name of the contract'),
     value: title,
     automatic,
@@ -436,7 +438,7 @@ export function planForm(c, draft = {}) {
         : missing.length
           ? t('Still missing: {fields}|one', { fields })
           : reason
-    const amount = now.plan.amount ? signedAmount(now) : ''
+    const amount = now.plan.amount ? signed(now.amount) : ''
     changeHeader(form, now, title.value.trim() || nameBy(now), note, amount)
     setAutomatic('planCat', now.name && category(now, app.data))
   }
@@ -459,7 +461,7 @@ export function planForm(c, draft = {}) {
     if (!next) return bookings.show()
     bookings.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]))
     const { title: own, source: partner } = s.plans[id]
-    changeHeader(form, next, own || shopTitle(next), dueText(next, reserved), signedAmount(next))
+    changeHeader(form, next, own || shopTitle(next), dueText(next, reserved), signed(next.amount))
     setAutomatic('planCat', category(next.rows[0] || partner, s))
     if (dom?.value === '0') dom.options[0].text = automaticDay(next.dom)
   }
@@ -547,7 +549,7 @@ export function planForm(c, draft = {}) {
 
   showEnd(!!value.end)
   if (value.title !== saved.title) showName()
-  form.querySelector(':scope > .primary').hidden = !fresh
+  saveButton(form).hidden = !fresh
   const { removed, added } = bookings.draft()
   if (fresh || Object.keys(changes()).length || removed.length || added.length) update()
 }

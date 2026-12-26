@@ -1,7 +1,7 @@
 import { categoryName } from '../../shared/category-names.mjs'
 import { coverage, day, sum } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { $, date, esc, fmt, scaleMoney, signed } from './dom.mjs'
+import { $, amountTag, date, esc, fmt, scaleMoney } from './dom.mjs'
 import { shopTitle } from './shops.mjs'
 import { app } from './state.mjs'
 
@@ -185,11 +185,9 @@ export function dayItems(p) {
                   : r.salary
                     ? t('salary')
                     : t('regular')) +
-          '</small></span><b class="' +
-          (r.amount > 0 ? 'green' : '') +
-          '">' +
-          (app.hidden ? fmt(0) : signed(r.amount)) +
-          '</b></div>',
+          '</small></span>' +
+          amountTag(r.amount) +
+          '</div>',
       )
       .join('') || '<p>' + t('No payments expected.') + '</p>'
   )

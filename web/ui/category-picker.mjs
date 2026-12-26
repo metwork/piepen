@@ -2,11 +2,10 @@
 import { categoryName } from '../../shared/category-names.mjs'
 import { labelNames, parentOf, special } from '../../shared/engine.mjs'
 import { byName, t } from '../../shared/language.mjs'
-import { labelText, paint } from './category-look.mjs'
+import { dot, labelText } from './category-look.mjs'
 import { closeOnBackdrop, esc, icon } from './dom.mjs'
 import { app } from './state.mjs'
 
-const dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>'
 const byShownName = (a, b) => byName(categoryName(a), categoryName(b))
 
 // A plain field only names the category in effect, also the automatic one.

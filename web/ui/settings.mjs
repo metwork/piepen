@@ -17,6 +17,7 @@ import {
   btn,
   date,
   dialog,
+  download,
   esc,
   field,
   icon,
@@ -568,6 +569,7 @@ export async function changePush(action) {
   notice(message)
 }
 
+const bytes = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
 async function pushAction(action) {
   if (!pushSupported())
     throw Error(
@@ -578,9 +580,7 @@ async function pushAction(action) {
   const reg = await navigator.serviceWorker.ready
   let sub = await reg.pushManager.getSubscription()
   if (action === 'push') {
-    const key = Uint8Array.from(atob(app.pushKey.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
-      c.charCodeAt(0),
-    )
+    const key = bytes(app.pushKey.replaceAll('-', '+').replaceAll('_', '/'))
     sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
     await api('subscribe', sub.toJSON())
     return t('Notifications turned on')
@@ -597,12 +597,6 @@ async function pushAction(action) {
 
 export async function backup() {
   const { name, content } = await api('backup')
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(
-    new Blob([Uint8Array.from(atob(content), (c) => c.charCodeAt(0))]),
-  )
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  download(name, bytes(content))
   notice(t('Backup downloaded · Keep the FM_KEY in a separate place'))
 }

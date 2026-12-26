@@ -4,7 +4,6 @@ import { accountGroups } from './account-order.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { clock } from './bank-status.mjs'
 import { bankSection } from './banks.mjs'
-import { signedAmount } from './bookings.mjs'
 import {
   $,
   boxAction,
@@ -19,6 +18,8 @@ import {
   offerSaving,
   ownNumber,
   pick,
+  saveButton,
+  signed,
 } from './dom.mjs'
 import { account, app } from './state.mjs'
 import { loadBank, save } from './sync.mjs'
@@ -51,7 +52,7 @@ function reservations(a) {
     t('Pending'),
     plural(held.length, '{n} transaction|pending', '{n} transactions|pending') +
       ' · ' +
-      signedAmount({ amount: total }),
+      signed(total),
     reservedNote(a, total),
   )
 }
@@ -130,7 +131,7 @@ export function accountForm(a) {
       return !!f.closed === !!a.closed ? save(t('Account saved')) : saveClosed(a, !!f.closed)
     },
   )
-  form.querySelector(':scope > .primary').hidden = true
+  saveButton(form).hidden = true
   form.onchange = ({ target }) => offerSaving(target)
   offerRenaming(form)
 }

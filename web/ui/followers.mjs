@@ -4,15 +4,9 @@ import { needsReview } from '../../shared/classifier.mjs'
 import { category, learn, special, unnamed } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { payee } from '../../shared/payment-services.mjs'
-import {
-  automaticInfo,
-  bookingCategory,
-  longDate,
-  shortPurpose,
-  signedAmount,
-} from './bookings.mjs'
+import { automaticInfo, bookingCategory, longDate, shortPurpose } from './bookings.mjs'
 import { labelText } from './category-look.mjs'
-import { $, btn, esc } from './dom.mjs'
+import { $, amountTag, btn, esc } from './dom.mjs'
 import { shopTitle } from './shops.mjs'
 import { app } from './state.mjs'
 
@@ -86,11 +80,9 @@ function followerRow(r, x, choice, left) {
   return (
     '<label class="check follower"><span>' +
     longDate(x.date) +
-    '</span><b class="' +
-    (x.amount > 0 ? 'green' : '') +
-    '">' +
-    signedAmount(x) +
-    '</b><input type="checkbox" value="' +
+    '</span>' +
+    amountTag(x.amount) +
+    '<input type="checkbox" value="' +
     app.data.rows.indexOf(x) +
     '"' +
     (left ? '' : ' checked') +

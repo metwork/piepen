@@ -4,7 +4,7 @@ import { t } from '../../shared/language.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
 import { itemHeader, pendingAction } from './bookings.mjs'
 import { periods } from './contract-lines.mjs'
-import { btn, date, esc, fmt, icon, modal, offerSaving, signed, toggle } from './dom.mjs'
+import { amountTag, btn, date, esc, icon, modal, offerSaving, saveButton, toggle } from './dom.mjs'
 import { shopLine } from './shops.mjs'
 import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
@@ -32,11 +32,8 @@ export function paymentRows(items, { weekday = false } = {}) {
             '">' +
             (state ? state + ' · ' : '') +
             (due === app.today ? t('Today') : date(due, format)) +
-            '</small></span><b class="' +
-            (r.amount > 0 ? 'green' : '') +
-            '">' +
-            (app.hidden ? fmt(0) : signed(r.amount)) +
-            '</b>' +
+            '</small></span>' +
+            amountTag(r.amount) +
             icon('right'),
           'row paymentLink',
         ) +
@@ -94,7 +91,7 @@ export function paymentDialog(arg) {
       return save(planned ? t('Payment included') : t('Payment left out'))
     },
   )
-  form.querySelector(':scope > .primary').hidden = true
+  saveButton(form).hidden = true
   form.elements.planned.onchange = ({ target }) => {
     form.querySelector('.txToggle small').textContent = effect(target.checked)
     offerSaving(target)

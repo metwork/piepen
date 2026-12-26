@@ -3,12 +3,11 @@ import { categoryName } from '../../shared/category-names.mjs'
 import { changeLabel, families, labelNames, parentOf, rules } from '../../shared/engine.mjs'
 import { byName, t } from '../../shared/language.mjs'
 import { removeShop } from '../../shared/merchants.mjs'
-import { customColor, familyColor, labelText, paint } from './category-look.mjs'
+import { customColor, dot, familyColor, labelText, paint } from './category-look.mjs'
 import { $, backLink, backToSettings, btn, dialog, esc, field, icon, modal, pick } from './dom.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
 
-const dot = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>'
 // A main category with its subcategories. Those only show a color if they have one of their own.
 function family(main, children) {
   const entry = (name, content) =>

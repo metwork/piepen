@@ -34,13 +34,19 @@ export const nearDate = (d) =>
   })
 const currency = { style: 'currency', currency: 'EUR' }
 export const money = (n) => (n / 100).toLocaleString(locale, currency)
+// What stands for an amount while all of them are hidden.
+export const hiddenAmount = () => t('€••••')
+export const fmt = (n) => (app.hidden ? hiddenAmount() : money(n))
+export const signed = (n) => (app.hidden ? hiddenAmount() : (n > 0 ? '+' : '') + money(n))
+// At the end of a line, in green if money comes in.
+export const amountTag = (n, text = signed(n)) =>
+  '<b class="' + (n > 0 ? 'green' : '') + '">' + text + '</b>'
 // On the scale of a chart, where cents only stand if there are any.
 export const scaleMoney = (n) =>
   (n / 100).toLocaleString(locale, { ...currency, minimumFractionDigits: 0 })
 // As somebody would type it.
 export const plainMoney = (n) =>
   (n / 100).toLocaleString(locale, { minimumFractionDigits: 2, useGrouping: false })
-export const signed = (n) => (n > 0 ? '+' : '') + money(n)
 export const esc = (v) =>
   String(v)
     .replaceAll('&', '&amp;')
@@ -49,6 +55,7 @@ export const esc = (v) =>
     .replaceAll('"', '&quot;')
 const paths = {
   shield: 'M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-5',
+  accounts: 'M2 5h20v14H2zM2 10h20M6 15h4',
   bank: 'M3 9l9-5 9 5M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 2',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
@@ -119,9 +126,9 @@ export const pick = (id, items, val) =>
   '</select>' +
   icon('down') +
   '</span>'
-let timer
-paths.accounts = 'M2 5h20v14H2zM2 10h20M6 15h4'
 
+// Tells what has happened, at the edge of the screen or in the open window.
+let timer
 export function notice(text) {
   const el = $('dialog[open] .settingsFeedback') || $('[role=status]')
   el.textContent = text
@@ -130,8 +137,6 @@ export function notice(text) {
   timer = setTimeout(() => (el.hidden = true), 3200)
 }
 
-export const hiddenAmount = () => t('€••••')
-export const fmt = (n) => (app.hidden ? hiddenAmount() : money(n))
 export const panel = (title, tab, content) =>
   '<section><div class="flex"><h2>' +
   title +
@@ -170,6 +175,8 @@ export function onSubmit(form, submit) {
   }
   return form
 }
+// The button at the end of a form that saves it.
+export const saveButton = (form) => form.querySelector(':scope > .primary')
 // Fills the window, opens it if necessary and returns its form.
 export function modal(title, html, submit, label = t('Save')) {
   dialog.innerHTML =
@@ -213,6 +220,15 @@ export async function copyText(button) {
   setTimeout(() => (button.innerHTML = icon('copy')), 3000)
   notice(t('Copied'))
 }
+// Hands a file to the browser, which still reads it for a while after the click.
+export function download(name, content, type) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([content], { type }))
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}
+// An IBAN in groups of four.
 export const grouped = (iban) => esc(iban.replace(/.{4}(?=.)/g, '$& '))
 // The number of an own account. Some forms do not take the gaps, so it is copied without them.
 export const ownNumber = (iban) =>
@@ -262,7 +278,7 @@ export function offerRenaming(form) {
 // Saving is offered with the first change. The button takes the lower edge of the window, so the
 // line in use moves above it.
 export function offerSaving(used) {
-  const button = dialog.querySelector('form > .primary')
+  const button = saveButton(dialog.querySelector('form'))
   if (!button.hidden) return
   button.hidden = false
   used?.closest('.txRow, .txToggle, .contractPayment')?.scrollIntoView({ block: 'nearest' })
@@ -289,6 +305,7 @@ export const options = (list) => Object.fromEntries(list.map((a) => [a.id, a.nam
 // The link at the top of a window that leads back to the one it was opened from.
 export const backLink = (act, title) => btn(act, icon('back') + title, 'link settingsBack')
 export const backToSettings = () => backLink('settings', t('Settings'))
+// A line with its switch at the right edge. "described" names the element that explains it.
 export const toggle = (name, on, text, described) =>
   '<label class="check txToggle">' +
   text +

@@ -1,7 +1,7 @@
 // What the partner of a booking paid or got over twelve months.
 import { month, payeeName, sum } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { btn, date, esc, fmt, scaleMoney } from './dom.mjs'
+import { btn, date, dialog, esc, fmt, scaleMoney } from './dom.mjs'
 import { app } from './state.mjs'
 import { ofPartner } from './transactions.mjs'
 
@@ -109,4 +109,22 @@ export function merchantHistory(r) {
   return first < 0 || app.hidden
     ? { others }
     : { chart: monthChart(data, { income, first, selected, others }) }
+}
+// A tap or a key on a bar shows what it is made of.
+export function wireChart() {
+  const bars = dialog.querySelector('.txBars')
+  if (!bars) return
+  const choose = (bar) => {
+    if (!bar?.dataset.detail) return
+    for (const other of bars.children)
+      if (other.dataset.detail) other.setAttribute('aria-pressed', other === bar)
+    bars.classList.add('chosen')
+    dialog.querySelector('.txMonth').textContent = bar.dataset.detail
+  }
+  bars.onclick = (e) => choose(e.target.closest('[data-detail]'))
+  bars.onkeydown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    choose(e.target.closest('[data-detail]'))
+  }
 }

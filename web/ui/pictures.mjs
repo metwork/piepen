@@ -1,13 +1,13 @@
 // Pictures of the user: a field to choose one, and the icon that is made of it.
 import { t } from '../../shared/language.mjs'
-import { btn } from './dom.mjs'
+import { btn, saveButton } from './dom.mjs'
 
 export const pictureField =
   '<div class="ownPicture"><div></div><input type="file" accept="image/*" hidden><p role="alert"></p></div>'
 // A chosen picture shows at once and is saved along with the rest of the form. The badge is drawn
 // for a picture, or for none.
 export function wirePicture(form, image, badge) {
-  const saving = form.querySelector(':scope > .primary')
+  const saving = saveButton(form)
   const [view, input, alert] = form.querySelector('.ownPicture').children
   const show = () => {
     view.innerHTML =

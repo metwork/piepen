@@ -43,3 +43,6 @@ export function labelText(name) {
   const symbol = app.data.labels[name]?.symbol
   return (symbol ? symbol + ' ' : '') + categoryName(name)
 }
+
+export const swatch = (color) => '<i class="catdot" style="background:' + color + '"></i>'
+export const dot = (name) => swatch(paint(name))

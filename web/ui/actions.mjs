@@ -15,7 +15,7 @@ import {
   rejectListed,
   rejectMissing,
 } from './contract-review.mjs'
-import { $, backLink, copyText, dialog, modal, notice, plainMoney } from './dom.mjs'
+import { $, backLink, copyText, dialog, download, modal, notice, plainMoney } from './dom.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
 import { chooseFile, importPage, undoDialog } from './import-dialog.mjs'
@@ -189,11 +189,7 @@ function exportTransactions() {
         .join(separator),
     ),
   ].join('\r\n')
-  const link = document.createElement('a')
-  link.download = 'Piepen.csv'
-  link.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv' }))
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  download('Piepen.csv', '\uFEFF' + csv, 'text/csv')
 }
 
 // Buttons carry either a plain action name or "name-argument" in data-act.

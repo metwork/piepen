@@ -17,7 +17,7 @@ import {
 import { plural, t } from '../../shared/language.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { rows } from './bookings.mjs'
-import { labelText } from './category-look.mjs'
+import { dot, labelText } from './category-look.mjs'
 import { categoryField } from './category-picker.mjs'
 import {
   $,
@@ -34,7 +34,6 @@ import {
 } from './dom.mjs'
 import {
   columns,
-  dot,
   euros,
   fold,
   gauge,

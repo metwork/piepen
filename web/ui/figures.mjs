@@ -1,7 +1,7 @@
 // Building blocks of the evaluation pages: whole amounts, bars, columns and folded parts.
 import { day } from '../../shared/engine.mjs'
 import { locale, t } from '../../shared/language.mjs'
-import { paint } from './category-look.mjs'
+import { paint, swatch } from './category-look.mjs'
 import { date, esc, hiddenAmount, icon } from './dom.mjs'
 import { app } from './state.mjs'
 
@@ -23,8 +23,6 @@ export const periodTitle = (start, opts = { month: 'long', year: 'numeric' }) =>
   date(day(start, 14), opts)
 export const shortPeriod = (start) => periodTitle(start, { month: 'short' }).slice(0, 3)
 
-const swatch = (color) => '<i class="catdot" style="background:' + color + '"></i>'
-export const dot = (name) => swatch(paint(name))
 // The color for everything that is summed up rather than named.
 export const restColor = 'var(--off)'
 export const restDot = swatch(restColor)

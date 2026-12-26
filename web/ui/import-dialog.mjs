@@ -14,7 +14,18 @@ import { daysOf } from '../../shared/same-bookings.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { enumerate, isExcluded } from './bank-status.mjs'
 import { longDate } from './bookings.mjs'
-import { backLink, boxAction, btn, date, dialog, esc, icon, modal, nearDate } from './dom.mjs'
+import {
+  backLink,
+  boxAction,
+  btn,
+  date,
+  dialog,
+  esc,
+  icon,
+  modal,
+  nearDate,
+  saveButton,
+} from './dom.mjs'
 import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
 import { openReviews } from './settings.mjs'
 import { shopTitle } from './shops.mjs'
@@ -214,7 +225,7 @@ function preview(plan) {
         plan,
         from(),
       )
-    form.querySelector(':scope > .primary').disabled = !total
+    saveButton(form).disabled = !total
   }
   form.onchange = update
   update()

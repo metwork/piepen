@@ -1,15 +1,13 @@
 // Draws the page that the address names, with the navigation around it.
 import { paymentContracts, prepare, withGroupCache } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { accountChoices, byKind } from './account-order.mjs'
 import { accountsPage } from './accounts.mjs'
 import { analysisPage, statementPage } from './analysis.mjs'
 import { missingBalance } from './bank-status.mjs'
 import { syncAction } from './banks.mjs'
-import { categoryField } from './category-picker.mjs'
 import { bindChart } from './chart.mjs'
 import { contractPanel } from './contracts.mjs'
-import { $, btn, date, esc, icon, pick, quick } from './dom.mjs'
+import { $, btn, date, icon, quick } from './dom.mjs'
 import { forecastPage } from './forecast.mjs'
 import { overview } from './home.mjs'
 import {
@@ -23,8 +21,7 @@ import {
 } from './insights.mjs'
 import { currentPage, pages } from './pages.mjs'
 import { app, localDay, setContracts } from './state.mjs'
-import { clearFilters, filtered } from './transactions.mjs'
-import { transferPanel } from './transfers.mjs'
+import { clearFilters, transactionsPage } from './transactions.mjs'
 import { countCircle, leaveList, newCounts } from './unseen.mjs'
 
 const tabs = ['overview', 'transactions', 'contracts', 'analysis']
@@ -78,6 +75,35 @@ function firstSteps() {
     '</section>'
   )
 }
+function drawNavigation(selected) {
+  const fresh = newCounts()
+  $('nav').innerHTML = tabs
+    .map((tab) =>
+      btn(
+        'goto-' + tab,
+        icon(tab) + pages()[tab] + (tab === 'transactions' ? countCircle('@all', fresh) : ''),
+        selected === tab ? 'selected' : '',
+      ),
+    )
+    .join('')
+  $('nav .selected')?.setAttribute('aria-current', 'page')
+  $('aside').innerHTML =
+    (app.demo ? btn('settings', t('Demo'), 'demo') : '') +
+    quick(
+      'eye',
+      app.hidden ? t('Show amounts') : t('Hide amounts'),
+      app.hidden ? 'eyeOff' : 'eye',
+    ) +
+    quick('settings', t('Settings'), 'settings')
+}
+function pageBody() {
+  if (app.page === 'overview') return overview()
+  if (app.page === 'transactions') return transactionsPage()
+  if (['contracts', 'calendar', 'review'].includes(app.page)) return contractPanel()
+  if (app.page === 'accounts') return accountsPage()
+  const body = evaluations[app.page]()
+  return app.page === 'analysis' ? body : '<div class="insights">' + body + '</div>'
+}
 export function render(motion = '') {
   withGroupCache(() => renderPage(motion))
 }
@@ -98,67 +124,9 @@ function renderPage(motion) {
   $('main').dataset.motion = motion
   $('nav').classList.toggle('arriving', motion === 'page')
   const parent = parentPage()
-  const selected = parent || app.page
-  const fresh = newCounts()
-  $('nav').innerHTML = tabs
-    .map((tab) =>
-      btn(
-        'goto-' + tab,
-        icon(tab) + pages()[tab] + (tab === 'transactions' ? countCircle('@all', fresh) : ''),
-        selected === tab ? 'selected' : '',
-      ),
-    )
-    .join('')
-  $('nav .selected')?.setAttribute('aria-current', 'page')
-  $('aside').innerHTML =
-    (app.demo ? btn('settings', t('Demo'), 'demo') : '') +
-    quick(
-      'eye',
-      app.hidden ? t('Show amounts') : t('Hide amounts'),
-      app.hidden ? 'eyeOff' : 'eye',
-    ) +
-    quick('settings', t('Settings'), 'settings')
+  drawNavigation(parent || app.page)
   const empty = withoutBank()
-  let body = ''
-  if (empty) {
-    body = firstSteps()
-  } else if (app.page === 'overview') {
-    body = overview()
-  } else if (app.page === 'transactions') {
-    const active = [app.accountFilter, app.filter].filter(Boolean).length
-    const open = app.filtersOpen ?? active > 0
-    body =
-      (app.expenseSelection ? '' : transferPanel()) +
-      '<section><div class="flex search ledgerTools">' +
-      '<input type="search" id="query" aria-label="' +
-      t('Search transactions by name, reference, amount or date') +
-      '" placeholder="' +
-      t('Name, amount, date…') +
-      '" value="' +
-      esc(app.query) +
-      '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' +
-      open +
-      '">' +
-      icon('sort') +
-      t('Filter') +
-      (active ? ' (' + active + ')' : '') +
-      '</button><div id="filters" class="filters' +
-      (open ? ' open' : '') +
-      '">' +
-      pick(
-        'accountFilter',
-        { '': t('All accounts'), ...byKind(), ...accountChoices(app.data.accounts) },
-        app.accountFilter,
-      ) +
-      categoryField('filter', app.filter, t('All categories'), { transfer: true, filter: true }) +
-      '</div></div><div id="results">' +
-      filtered() +
-      '</div></section>'
-  } else if (['contracts', 'calendar', 'review'].includes(app.page)) {
-    body = contractPanel()
-  } else if (app.page === 'accounts') body = accountsPage()
-  else if (!parent) body = analysisPage()
-  else body = '<div class="insights">' + evaluations[app.page]() + '</div>'
+  const body = empty ? firstSteps() : pageBody()
   $('main').innerHTML =
     '<div class="head flex"><div>' +
     (parent

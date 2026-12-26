@@ -2,8 +2,8 @@
 import { categoryInfo, pendingRows } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
-import { labelText, paint } from './category-look.mjs'
-import { btn, date, esc, fmt, icon, signed } from './dom.mjs'
+import { dot, labelText } from './category-look.mjs'
+import { amountTag, btn, date, esc, icon } from './dom.mjs'
 import { bookingBadge, shopLine, shopTitle } from './shops.mjs'
 import { account, app, contractIdOf } from './state.mjs'
 import { newDot } from './unseen.mjs'
@@ -17,7 +17,6 @@ export const automaticInfo = (r, contractId) =>
   categoryInfo({ ...r, cat: '', transfer: false }, app.data, contractId)
 
 export const longDate = (d) => date(d, { day: 'numeric', month: 'short', year: 'numeric' })
-export const signedAmount = (r) => (app.hidden ? fmt(0) : signed(r.amount))
 // The purpose without the long reference number some banks put in front, such as
 // "1234567890123/PP.1234.PP/.". Dates, invoice and customer numbers stay.
 export function shortPurpose(note) {
@@ -56,9 +55,8 @@ export function rows(list, showDate = true) {
           r.pending ? pendingAction(r) : 'edit-' + app.data.rows.indexOf(r),
           shopLine(r, r.pending ? '' : newDot(r)) +
             (app.active.some((c) => c.rows.includes(r)) ? icon('repeat') : '') +
-            '<small><i class="catdot" style="background:' +
-            paint(cat) +
-            '"></i>' +
+            '<small>' +
+            dot(cat) +
             esc(labelText(cat)) +
             (r.pending ? ' · ' + t('Pending') : '') +
             (app.page === 'transactions' ? ' · ' + esc(account(r.account).name) : '') +
@@ -68,11 +66,7 @@ export function rows(list, showDate = true) {
                 (r.date === app.today ? t('Today') : date(r.pending ? budgetDate(r) : r.date)) +
                 '</time>'
               : '') +
-            '<b class="' +
-            (r.amount > 0 ? 'green' : '') +
-            '">' +
-            signedAmount(r) +
-            '</b>',
+            amountTag(r.amount),
           'row',
         )
       })
@@ -89,10 +83,7 @@ export function itemHeader(r, note, title = shopTitle(r)) {
     '</strong><small>' +
     note +
     '</small></div>' +
-    '<b class="' +
-    (r.amount > 0 ? 'green' : '') +
-    '">' +
-    signedAmount(r) +
-    '</b></div>'
+    amountTag(r.amount) +
+    '</div>'
   )
 }

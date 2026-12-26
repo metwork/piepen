@@ -15,11 +15,10 @@ import {
 } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
 import { rows } from './bookings.mjs'
-import { labelText, paint } from './category-look.mjs'
+import { dot, labelText, paint } from './category-look.mjs'
 import { sparkline } from './chart.mjs'
 import { btn, date, esc, fmt, icon } from './dom.mjs'
 import {
-  dot,
   euros,
   gauge,
   incomplete,

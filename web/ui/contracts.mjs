@@ -101,15 +101,13 @@ const contractFilters = () => ({
   increase: t('Price increases'),
   cancelled: t('Canceled'),
 })
-const matchesFilter = (c) =>
-  app.contractFilter === 'all' ||
-  (app.contractFilter === 'cancelled'
-    ? c.end
-    : app.contractFilter === 'confirmed'
-      ? c.manual
-      : app.contractFilter === 'increase'
-        ? c.next && c.increase
-        : !c.manual)
+const filterChecks = {
+  all: () => true,
+  confirmed: (c) => c.manual,
+  auto: (c) => !c.manual,
+  increase: (c) => c.next && c.increase,
+  cancelled: (c) => c.end,
+}
 const lines = (list) => '<section class="compact">' + list.map(contractLine).join('') + '</section>'
 // Income, saving and expenses, each grouped by interval or in one list in the chosen order.
 function contractList(items) {
@@ -162,7 +160,7 @@ export function contractPanel() {
     ...app.suggestions.filter((c) => !c.possibleOwner),
     ...app.active.filter((c) => !c.manual),
   ]
-  const shown = app.active.filter(matchesFilter)
+  const shown = app.active.filter(filterChecks[app.contractFilter])
   const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end))
   return (
     '<section class="compact">' +

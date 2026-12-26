@@ -20,7 +20,7 @@ import {
 import { locale, t } from '../../shared/language.mjs'
 import { payee } from '../../shared/payment-services.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
-import { merchantHistory } from './booking-chart.mjs'
+import { merchantHistory, wireChart } from './booking-chart.mjs'
 import {
   automaticInfo,
   bookingCategory,
@@ -28,9 +28,8 @@ import {
   itemHeader,
   longDate,
   shortPurpose,
-  signedAmount,
 } from './bookings.mjs'
-import { labelText, paint } from './category-look.mjs'
+import { dot, labelText } from './category-look.mjs'
 import { categoryField, setAutomatic } from './category-picker.mjs'
 import { dueState, periods } from './contract-lines.mjs'
 import {
@@ -47,6 +46,8 @@ import {
   modal,
   offerSaving,
   pick,
+  saveButton,
+  signed,
   toggle,
 } from './dom.mjs'
 import {
@@ -153,7 +154,7 @@ function bankData(r) {
     '</dl>'
   )
 }
-const fold = (symbol, title, content) =>
+const foldedBox = (symbol, title, content) =>
   '<details class="txMore"><summary>' +
   icon(symbol) +
   title +
@@ -216,7 +217,7 @@ function pairRow(p) {
         '</b><small>' +
         date(p.date) +
         ' · ' +
-        signedAmount(p) +
+        signed(p.amount) +
         '</small></span>' +
         icon('right'),
       'txRow',
@@ -274,7 +275,7 @@ function contractRow(r, c, k) {
 }
 // Rarely used switches and what else the bank delivered.
 const moreOptions = (r) =>
-  fold(
+  foldedBox(
     'settings',
     t('More options'),
     '<div class="txBox">' + toggle('transfer', r.transfer, t('Transfer')) + '</div>' + bankData(r),
@@ -407,7 +408,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm }, left) {
   const transfer = $('input[name=transfer]')
   const both = $('input[name=pairTransfer]')
   const { assignment, cycle } = form.elements
-  form.querySelector(':scope > .primary').hidden = true
+  saveButton(form).hidden = true
   // A click into the note counts as a change, so the window does not jump while somebody types.
   // Which others follow is no change by itself.
   const used = ({ target }) => {
@@ -480,22 +481,7 @@ function wireBookingDialog(r, p, k, { proposal, confirm }, left) {
     update()
   }
   update()
-  const bars = dialog.querySelector('.txBars')
-  const choose = (bar) => {
-    if (!bar?.dataset.detail) return
-    for (const other of bars.children)
-      if (other.dataset.detail) other.setAttribute('aria-pressed', other === bar)
-    bars.classList.add('chosen')
-    dialog.querySelector('.txMonth').textContent = bar.dataset.detail
-  }
-  if (bars) {
-    bars.onclick = (e) => choose(e.target.closest('[data-detail]'))
-    bars.onkeydown = (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return
-      e.preventDefault()
-      choose(e.target.closest('[data-detail]'))
-    }
-  }
+  wireChart()
   const addMemo = $('[data-act=addMemo]')
   if (addMemo)
     addMemo.onclick = () => {
@@ -556,7 +542,7 @@ export function edit(i, back, memo) {
   )
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open()
   wireBookingDialog(r, p, k, proposal, left)
-  if (memo !== saved) dialog.querySelector('form > .primary').hidden = false
+  if (memo !== saved) saveButton(dialog.querySelector('form')).hidden = false
   if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back)
   markSeen(r)
 }
@@ -586,10 +572,7 @@ export function pendingDialog(index) {
     t('Pending'),
     bookingHeader(r) +
       '<dl class="txBox txFacts">' +
-      fact(
-        t('Category'),
-        '<i class="catdot" style="background:' + paint(cat) + '"></i>' + esc(labelText(cat)),
-      ) +
+      fact(t('Category'), dot(cat) + esc(labelText(cat))) +
       bankFacts(r) +
       '</dl><p class="pendingNote">' +
       icon('clock') +
@@ -598,6 +581,6 @@ export function pendingDialog(index) {
         'The bank has reported this transaction provisionally. Amount and date can still change. You can edit it as soon as it is booked.',
       ) +
       '</span></p>' +
-      (more && fold('list', t('Bank data'), more)),
+      (more && foldedBox('list', t('Bank data'), more)),
   )
 }
