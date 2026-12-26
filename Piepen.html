@@ -11108,15 +11108,15 @@ function refreshCircles() {
 }
 
 // web/ui/categories.mjs
-var imageBadge = (src, look) => '<span class="logo imageLogo ' + look + '" aria-hidden="true"><img src="' + esc(src) + '" alt=""></span>';
+var imageBadge = (src, look, lazy) => '<span class="logo imageLogo ' + look + '" aria-hidden="true"><img ' + (lazy ? 'loading="lazy" ' : "") + 'src="' + esc(src) + '" alt=""></span>';
 var shopImage = (shop) => shop && app.data.shopImages?.[shop.id] || "";
-function shopBadge(name, shop, service, image = shopImage(shop)) {
-  if (image) return imageBadge(image, "full");
+function shopBadge(name, shop, { service, image = shopImage(shop), lazy } = {}) {
+  if (image) return imageBadge(image, "full", lazy);
   const brand = shop?.brand;
   const slug = [brand && shopSlug(brand), service || providerSlug(name)].find(
     (s) => s && Object.hasOwn(shopFiles, s)
   );
-  if (slug) return imageBadge(shopIcon(slug), shopFiles[slug]);
+  if (slug) return imageBadge(shopIcon(slug), shopFiles[slug], lazy);
   const logo2 = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand];
   if (logo2) {
     const [hex, path] = logo2;
@@ -11142,7 +11142,7 @@ function shopTitle(r) {
 }
 function bookingBadge(r, name = shopTitle(r)) {
   const shop = !r.transfer && r.amount < 0 && findShop(r, app.data);
-  return shopBadge(name, shop, !shop && serviceOf(r.name));
+  return shopBadge(name, shop, { service: !shop && serviceOf(r.name) });
 }
 var shopLine = (r, mark = "") => withCircle(bookingBadge(r), mark) + "<span>" + esc(shopTitle(r));
 function manageShops({ term = "", own = false, top = 0 } = {}) {
@@ -11178,7 +11178,7 @@ function manageShops({ term = "", own = false, top = 0 } = {}) {
     box3.innerHTML = items.map(
       (item, i) => btn(
         "shopItem-" + i,
-        shopBadge(item.name, item) + "<span>" + esc(item.name) + "<small>" + esc(categoryName(assigned(item))) + (item.edited ? " · " + t("Your own rule") : "") + "</small></span>" + icon("right"),
+        shopBadge(item.name, item, { lazy: true }) + "<span>" + esc(item.name) + "<small>" + esc(categoryName(assigned(item))) + (item.edited ? " · " + t("Your own rule") : "") + "</small></span>" + icon("right"),
         "shopItem"
       )
     ).join("") || "<p>" + t("No matching merchant.") + "</p>";
@@ -11229,7 +11229,7 @@ function shopForm(item, back) {
   );
   $("[data-act=back]").onclick = back;
   const { shopName } = form.elements;
-  const picture = wirePicture(form, own, (image) => shopBadge(shopName.value, item, "", image));
+  const picture = wirePicture(form, own, (image) => shopBadge(shopName.value, item, { image }));
   shopName.oninput = picture.show;
   if (reset)
     $("[data-act=resetShop]").onclick = () => {
@@ -14066,8 +14066,8 @@ function passwordProblem(password) {
 }
 
 // shared/version.mjs
-var version = "2026.12.26-4";
-var fingerprint = "3a89a99ee9bc";
+var version = "2026.12.26-5";
+var fingerprint = "a072f5abae1f";
 
 // web/ui/update.mjs
 var longestWait = 1e4;

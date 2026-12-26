@@ -30,22 +30,25 @@ import { app } from './state.mjs'
 import { save } from './sync.mjs'
 import { withCircle } from './unseen.mjs'
 
-const imageBadge = (src, look) =>
+const imageBadge = (src, look, lazy) =>
   '<span class="logo imageLogo ' +
   look +
-  '" aria-hidden="true"><img src="' +
+  '" aria-hidden="true"><img ' +
+  (lazy ? 'loading="lazy" ' : '') +
+  'src="' +
   esc(src) +
   '" alt=""></span>'
 const shopImage = (shop) => (shop && app.data.shopImages?.[shop.id]) || ''
-export function shopBadge(name, shop, service, image = shopImage(shop)) {
-  if (image) return imageBadge(image, 'full')
+// A lazy icon is only loaded near the visible part of its list.
+export function shopBadge(name, shop, { service, image = shopImage(shop), lazy } = {}) {
+  if (image) return imageBadge(image, 'full', lazy)
   // Without a picture of the user, icons from web/shops/ come first: the merchant's own, else that
   // of the payment service. Simple Icons logos and then initials fill the rest.
   const brand = shop?.brand
   const slug = [brand && shopSlug(brand), service || providerSlug(name)].find(
     (s) => s && Object.hasOwn(shopFiles, s),
   )
-  if (slug) return imageBadge(shopIcon(slug), shopFiles[slug])
+  if (slug) return imageBadge(shopIcon(slug), shopFiles[slug], lazy)
   const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand]
   if (logo) {
     const [hex, path] = logo
@@ -88,7 +91,7 @@ export function shopTitle(r) {
 // A shop that Piepen does not know gets the icon of the payment service in front of it.
 export function bookingBadge(r, name = shopTitle(r)) {
   const shop = !r.transfer && r.amount < 0 && findShop(r, app.data)
-  return shopBadge(name, shop, !shop && serviceOf(r.name))
+  return shopBadge(name, shop, { service: !shop && serviceOf(r.name) })
 }
 
 export const shopLine = (r, mark = '') =>
@@ -145,7 +148,7 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
         .map((item, i) =>
           btn(
             'shopItem-' + i,
-            shopBadge(item.name, item) +
+            shopBadge(item.name, item, { lazy: true }) +
               '<span>' +
               esc(item.name) +
               '<small>' +
@@ -217,7 +220,7 @@ function shopForm(item, back) {
   )
   $('[data-act=back]').onclick = back
   const { shopName } = form.elements
-  const picture = wirePicture(form, own, (image) => shopBadge(shopName.value, item, '', image))
+  const picture = wirePicture(form, own, (image) => shopBadge(shopName.value, item, { image }))
   // Without a picture the letters of the name stand there.
   shopName.oninput = picture.show
   if (reset)

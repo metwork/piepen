@@ -6,6 +6,7 @@ import { mainDialog, message, saves, saving, uiTest, withBanks, withPayPal } fro
 uiTest(
   'merchants and the list of categories',
   async ({
+    t,
     page,
     click,
     keys,
@@ -278,6 +279,31 @@ uiTest(
       assert.deepEqual(errors, [])
     })
 
+    await t.test('the list of merchants loads only the icons in view', async () => {
+      await open('overview')
+      // Shows how many icons there are and which ones have arrived.
+      const icons = (place) =>
+        page(`
+        const list = document.querySelector('.shopList')
+        list.scrollTop = ${place}
+        const all = [...list.querySelectorAll('img')]
+        const inView = all.filter((img) => {
+          const { top, bottom } = img.getBoundingClientRect()
+          const box = list.getBoundingClientRect()
+          return bottom > box.top && top < box.bottom
+        })
+        const loaded = (img) => img.naturalWidth > 0
+        for (let i = 0; i < 100 && !inView.every(loaded); i++)
+          await new Promise((done) => setTimeout(done, 50))
+        const { length } = all.filter(loaded)
+        return { complete: inView.length > 3 && inView.every(loaded), few: length < all.length / 4 }`)
+      await click('[data-act=settings]')
+      await walk('manageShops')
+      assert.deepEqual(await icons('0'), { complete: true, few: true })
+      assert.deepEqual(await icons('list.scrollHeight'), { complete: true, few: true })
+      await click('dialog [data-act=close]')
+      assert.deepEqual(errors, [])
+    })
     await bankTest('merchants are found again where the list was left', async () => {
       await open('transactions')
       await page(withBanks + "bank('Nordbank'); connect()" + saves)
