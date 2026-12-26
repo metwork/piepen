@@ -25,14 +25,16 @@ export const validDate = (d) =>
   /^\d{4}-\d\d-\d\d$/.test(d) &&
   Number.isFinite(Date.parse(d)) &&
   iso(new Date(d)) === d
+// The same day n months later, or the last one of a shorter month. Grouping the bookings asks for
+// this tens of thousands of times, so it does without date objects.
 export function month(date, n, dom = Number(date.slice(-2))) {
-  const moved = new Date(date)
-  moved.setUTCDate(1)
-  moved.setUTCMonth(moved.getUTCMonth() + n)
-  const last = new Date(moved)
-  last.setUTCMonth(last.getUTCMonth() + 1, 0)
-  moved.setUTCDate(Math.min(dom, last.getUTCDate()))
-  return iso(moved)
+  const months = 12 * Number(date.slice(0, 4)) + Number(date.slice(5, 7)) - 1 + n
+  const year = Math.floor(months / 12),
+    index = months - 12 * year
+  const leap = !(year % 4) && (year % 100 || !(year % 400))
+  const last = index === 1 ? (leap ? 29 : 28) : [3, 5, 8, 10].includes(index) ? 30 : 31
+  const two = (value) => String(value).padStart(2, '0')
+  return year + '-' + two(index + 1) + '-' + two(Math.min(dom, last))
 }
 export const sum = (rows) => rows.reduce((n, r) => n + r.amount, 0)
 // TARGET closing days, including Good Friday and Easter Monday.

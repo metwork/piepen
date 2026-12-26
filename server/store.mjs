@@ -23,6 +23,7 @@ import {
   priceIncreases,
   rowKey,
   unusual,
+  withGroupCache,
   day,
   iso,
 } from '../shared/engine.mjs'
@@ -73,7 +74,8 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
   const db = new DatabaseSync(existsSync(legacy) ? legacy : join(dir, 'piepen.sqlite'))
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
  CREATE TABLE IF NOT EXISTS records(name TEXT PRIMARY KEY, version INTEGER NOT NULL, payload BLOB NOT NULL)`)
-  const select = db.prepare('SELECT * FROM records WHERE name=?')
+  const select = db.prepare('SELECT payload FROM records WHERE name=?')
+  const selectVersion = db.prepare('SELECT version FROM records WHERE name=?')
   const upsert = db.prepare(
     'INSERT INTO records VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET version=excluded.version,payload=excluded.payload',
   )
@@ -97,7 +99,7 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     return r ? unseal(name, r.payload) : fallback
   }
   function version(name = 'finance') {
-    return select.get(name)?.version || 0
+    return selectVersion.get(name)?.version || 0
   }
   function put(name, value) {
     upsert.run(name, version(name) + 1, seal(name, value))
@@ -162,8 +164,11 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     state.archive = previous?.archive || []
     if (refresh) for (const r of state.rows) delete r.ml
     const retrain = updateTraining(state, previous, imported || refresh)
-    const alerts = changes(previous, state, iso(new Date()))
-    captureForecast(state, berlinDay())
+    // Both look at the contracts of the same bookings.
+    const alerts = withGroupCache(() => {
+      captureForecast(state, berlinDay())
+      return changes(previous, state, iso(new Date()))
+    })
     put('finance', state)
     excluded = ignored
     closed = closedIn(state)

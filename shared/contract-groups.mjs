@@ -131,7 +131,7 @@ function withoutFalseStart(rows) {
   const other = (r) => share(r) < 0.5 || share(r) > 2
   return first > 0 && rows.slice(0, first).every(other) ? rows.slice(first) : rows
 }
-// One screen groups the same state several times. withGroupCache keeps the grouping for
+// One screen or one save groups the same state several times. withGroupCache keeps the grouping for
 // that pass only, so an edit afterwards can never see an outdated result.
 let groupCache = null
 export function withGroupCache(run) {

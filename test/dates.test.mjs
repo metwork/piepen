@@ -1,8 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { contracts, prepare } from '../shared/engine.mjs'
-import { bankDay, day } from '../shared/dates.mjs'
+import { bankDay, day, iso, month } from '../shared/dates.mjs'
 
+test('Months move like in the calendar and end with their last day', () => {
+  const calendar = (date, n, dom) => {
+    const [year, m] = date.split('-').map(Number)
+    const last = new Date(Date.UTC(year, m + n, 0)).getUTCDate()
+    return iso(new Date(Date.UTC(year, m - 1 + n, Math.min(dom, last))))
+  }
+  // The years around 2100 have no leap day, those around 2000 have one.
+  for (const [from, to] of [
+    ['1999-12-01', '2001-03-31'],
+    ['2023-12-01', '2028-03-31'],
+    ['2099-12-01', '2100-03-31'],
+  ])
+    for (let date = from; date <= to; date = day(date, 1))
+      for (const n of [-25, -12, -11, -2, -1, 0, 1, 2, 3, 6, 12, 25]) {
+        assert.equal(month(date, n), calendar(date, n, +date.slice(-2)), date + ' ' + n)
+        assert.equal(month(date, n, 31), calendar(date, n, 31), date + ' ' + n)
+      }
+  assert.equal(month('2026-10-31', 4), '2027-02-28')
+  assert.equal(month('2027-02-28', 1, 31), '2027-03-31')
+})
 test('Good Friday and Easter Monday are no bank days', () => {
   const easter = [
     '2008-03-23',

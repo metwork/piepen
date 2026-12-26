@@ -6384,7 +6384,7 @@ var defaultShops = {};
 function shopIndex(s) {
   const custom = s.shops || defaultShops;
   if (shopIndexes.has(custom)) return shopIndexes.get(custom);
-  const names2 = /* @__PURE__ */ new Map(), list = [], hits = /* @__PURE__ */ new WeakMap();
+  const names2 = /* @__PURE__ */ new Map(), list = [], hits = /* @__PURE__ */ new WeakMap(), byName2 = /* @__PURE__ */ new Map();
   const add = (shop) => {
     list.push(shop);
     for (const name of [shop.name, ...shop.aliases]) {
@@ -6417,7 +6417,8 @@ function shopIndex(s) {
   function lookup(r) {
     const old = hits.get(r);
     if (old && old.name === r.name && old.note === r.note) return old.shop;
-    const shop = scan(r.name) || scan(r.note);
+    if (!byName2.has(r.name)) byName2.set(r.name, scan(r.name));
+    const shop = byName2.get(r.name) || scan(r.note);
     hits.set(r, { name: r.name, note: r.note, shop });
     return shop;
   }
@@ -6544,13 +6545,12 @@ var iso = (d) => d.toISOString().slice(0, 10);
 var day = (date2, n) => iso(new Date(Date.parse(date2) + dayMs * n));
 var validDate = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && iso(new Date(d)) === d;
 function month(date2, n, dom = Number(date2.slice(-2))) {
-  const moved = new Date(date2);
-  moved.setUTCDate(1);
-  moved.setUTCMonth(moved.getUTCMonth() + n);
-  const last = new Date(moved);
-  last.setUTCMonth(last.getUTCMonth() + 1, 0);
-  moved.setUTCDate(Math.min(dom, last.getUTCDate()));
-  return iso(moved);
+  const months = 12 * Number(date2.slice(0, 4)) + Number(date2.slice(5, 7)) - 1 + n;
+  const year2 = Math.floor(months / 12), index2 = months - 12 * year2;
+  const leap = !(year2 % 4) && (year2 % 100 || !(year2 % 400));
+  const last = index2 === 1 ? leap ? 29 : 28 : [3, 5, 8, 10].includes(index2) ? 30 : 31;
+  const two2 = (value) => String(value).padStart(2, "0");
+  return year2 + "-" + two2(index2 + 1) + "-" + two2(Math.min(dom, last));
 }
 var sum = (rows2) => rows2.reduce((n, r) => n + r.amount, 0);
 function bankDay(d, direction) {
@@ -14066,8 +14066,8 @@ function passwordProblem(password) {
 }
 
 // shared/version.mjs
-var version = "2026.12.26-3";
-var fingerprint = "b548da70966a";
+var version = "2026.12.26-4";
+var fingerprint = "3a89a99ee9bc";
 
 // web/ui/update.mjs
 var longestWait = 1e4;

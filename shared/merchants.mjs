@@ -107,7 +107,8 @@ export function shopIndex(s) {
   if (shopIndexes.has(custom)) return shopIndexes.get(custom)
   const names = new Map(),
     list = [],
-    hits = new WeakMap()
+    hits = new WeakMap(),
+    byName = new Map() // The same partners come again and again.
   const add = (shop) => {
     list.push(shop)
     for (const name of [shop.name, ...shop.aliases]) {
@@ -140,7 +141,8 @@ export function shopIndex(s) {
   function lookup(r) {
     const old = hits.get(r)
     if (old && old.name === r.name && old.note === r.note) return old.shop
-    const shop = scan(r.name) || scan(r.note)
+    if (!byName.has(r.name)) byName.set(r.name, scan(r.name))
+    const shop = byName.get(r.name) || scan(r.note)
     hits.set(r, { name: r.name, note: r.note, shop })
     return shop
   }
