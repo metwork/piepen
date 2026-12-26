@@ -126,8 +126,8 @@ test('Every text can be translated and is there in every language', () => {
     'server/access.mjs',
     'shared/category-names.mjs',
     'shared/language.mjs',
+    'web/ui/api.mjs',
     'web/ui/bank-status.mjs',
-    'web/ui/sync.mjs',
   ])
   const others = Object.keys(languages).filter((id) => id !== 'en')
   assert.deepEqual(

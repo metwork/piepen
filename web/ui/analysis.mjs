@@ -14,7 +14,8 @@ import {
   yearReview,
 } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
-import { labelText, paint } from './categories.mjs'
+import { rows } from './bookings.mjs'
+import { labelText, paint } from './category-look.mjs'
 import { sparkline } from './chart.mjs'
 import { btn, date, esc, fmt, icon } from './dom.mjs'
 import {
@@ -31,9 +32,9 @@ import {
 } from './figures.mjs'
 import { missingSalarySection } from './home.mjs'
 import { base, difference, verdict } from './insights.mjs'
-import { pages } from './render.mjs'
+import { pages } from './pages.mjs'
+import { paymentRows } from './payments.mjs'
 import { app } from './state.mjs'
-import { paymentRows, rows } from './transactions.mjs'
 
 // The name of what is left. Only the current period can still be planned with.
 const restTitle = (p) => (p.now ? t('Available') : t('Left over'))

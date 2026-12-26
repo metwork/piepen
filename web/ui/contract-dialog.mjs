@@ -7,24 +7,22 @@ import {
   dropContract,
   openAccounts,
   paymentContracts,
-  paymentKey,
   reservedPayments,
   setContract,
   unnamed,
   withGroupCache,
 } from '../../shared/engine.mjs'
 import { listed, ordinal, t } from '../../shared/language.mjs'
-import { budgetDate } from '../../shared/purchases.mjs'
 import { accountChoices } from './account-order.mjs'
-import { bookingBadge, shopTitle } from './categories.mjs'
+import { edit } from './booking-dialog.mjs'
+import { signedAmount } from './bookings.mjs'
 import { automaticText, categoryField, setAutomatic } from './category-picker.mjs'
 import { bookingBox, bookingEditor, partnerOf, planOf } from './contract-bookings.mjs'
-import { periods } from './contracts.mjs'
+import { dueState, endState, periods } from './contract-lines.mjs'
 import {
   backLink,
   boxAction,
   btn,
-  date,
   dialog,
   esc,
   icon,
@@ -39,24 +37,9 @@ import {
   quick,
 } from './dom.mjs'
 import { offerPartners, partnerOffers } from './known-partners.mjs'
+import { bookingBadge, letters, shopTitle } from './shops.mjs'
 import { account, app, bookingsOf } from './state.mjs'
 import { save } from './sync.mjs'
-import { edit, letters, signedAmount } from './transactions.mjs'
-
-// The next date with what is special about it. If nothing is, "named" says that it is the next one.
-// A payment that the bank has reserved is on its way, so it is not overdue.
-export function dueState(c, { named, format = date, reserved = app.reserved } = {}) {
-  const hold = reserved.get(paymentKey(c))
-  if (hold) return t('Pending') + ' · ' + format(budgetDate(hold))
-  const due = { day: format(c.next) }
-  if (app.data.excludedPayments?.includes(paymentKey(c))) return t('Excluded on {day}', due)
-  if (c.next < app.today) return t('Overdue since {day}', due)
-  return named ? t('Next payment {day}', due) : due.day
-}
-export function endState(c, format) {
-  const last = { day: format(c.end) }
-  return c.end < app.today ? t('Ended on {day}', last) : t('Canceled, ends on {day}', last)
-}
 
 function dueText(c, reserved) {
   if (c.next) return dueState(c, { named: true, format: nearDate, reserved })

@@ -3,9 +3,9 @@
 import { bookingKey } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
 import { kindKey } from './account-order.mjs'
+import { api } from './api.mjs'
 import { esc } from './dom.mjs'
 import { account, app } from './state.mjs'
-import { api } from './sync.mjs'
 
 const seen = new Set() // Seen on this device. An answer still on its way does not bring them back.
 const listed = new Set() // Seen in the open list, where their dots stay until it is left.

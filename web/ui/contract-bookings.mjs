@@ -4,10 +4,10 @@ import { cycleKey, partnerKey, rowKey } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { serviceOf } from '../../shared/payment-services.mjs'
 import { matchesSearch } from '../../shared/search.mjs'
-import { bookedName, shopTitle } from './categories.mjs'
+import { longDate } from './bookings.mjs'
 import { btn, date, esc, fmt, icon, nearDate } from './dom.mjs'
+import { bookedName, shopTitle } from './shops.mjs'
 import { account, app } from './state.mjs'
-import { longDate } from './transactions.mjs'
 
 // A new contract has no id yet, so it brings its plan along.
 export const planOf = (c) => c.plan || app.data.plans[c.id] || {}

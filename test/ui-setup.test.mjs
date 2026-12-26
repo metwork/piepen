@@ -751,7 +751,7 @@ uiTest(
       await inImport()
       const imported = (n) =>
         page(`
-        const { longDate } = await import('/ui/transactions.mjs')
+        const { longDate } = await import('/ui/bookings.mjs')
         return '${n} Buchungen\\nAm ' + longDate('${today}') + '\\nRückgängig machen'`)
       assert.deepEqual(await importLines(), [await imported(count(total))])
       await chooseFile(bytes)

@@ -6,6 +6,10 @@ import {
 } from '../../shared/classifier.mjs'
 import { categoryInfo, openAccounts, syncIntervals } from '../../shared/engine.mjs'
 import { language, languages, locale, plural, t } from '../../shared/language.mjs'
+import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
+import { version } from '../../shared/version.mjs'
+import { api } from './api.mjs'
+import { clock } from './bank-status.mjs'
 import {
   $,
   backLink,
@@ -19,15 +23,12 @@ import {
   modal,
   notice,
 } from './dom.mjs'
-import { clock } from './bank-status.mjs'
 import { setTheme, useLanguage } from './preferences.mjs'
-import { render } from './render.mjs'
+import { render, showLogin } from './screens.mjs'
 import { actionLine, choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
+import { appGuide, codeField } from './sign-in.mjs'
 import { app, contractIdOf } from './state.mjs'
-import { appGuide, codeField, showLogin } from './sign-in.mjs'
-import { api, inTurn, save } from './sync.mjs'
-import { passwordHint, passwordProblem } from '../../shared/password-rule.mjs'
-import { version } from '../../shared/version.mjs'
+import { inTurn, save } from './sync.mjs'
 
 export const openReviews = () =>
   app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length

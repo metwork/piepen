@@ -1,12 +1,14 @@
 import { t } from '../shared/language.mjs'
 import { runAction } from './ui/actions.mjs'
+import { api } from './ui/api.mjs'
 import { $, closeOnBackdrop, dialog, notice } from './ui/dom.mjs'
 import { rememberFold } from './ui/figures.mjs'
 import { rememberedLanguage, useLanguage } from './ui/preferences.mjs'
 import { render } from './ui/render.mjs'
+import { useScreens } from './ui/screens.mjs'
+import { enter, showLogin } from './ui/sign-in.mjs'
 import { app } from './ui/state.mjs'
-import { enter } from './ui/sign-in.mjs'
-import { api, opened, refreshBank } from './ui/sync.mjs'
+import { opened, refreshBank } from './ui/sync.mjs'
 import { filtered } from './ui/transactions.mjs'
 import { leaveList, useList } from './ui/unseen.mjs'
 import { renewFirst } from './ui/update.mjs'
@@ -140,4 +142,5 @@ async function startup() {
   }
 }
 
+useScreens({ render, showLogin })
 startup()

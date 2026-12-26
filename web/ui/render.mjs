@@ -1,5 +1,7 @@
+// Draws the page that the address names, with the navigation around it.
 import { paymentContracts, prepare, withGroupCache } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
+import { accountChoices, byKind } from './account-order.mjs'
 import { accountsPage } from './accounts.mjs'
 import { analysisPage, statementPage } from './analysis.mjs'
 import { missingBalance } from './bank-status.mjs'
@@ -19,52 +21,12 @@ import {
   unusualPage,
   yearPage,
 } from './insights.mjs'
+import { currentPage, pages } from './pages.mjs'
 import { app, localDay, setContracts } from './state.mjs'
-import { accountChoices, byKind, clearFilters, filtered } from './transactions.mjs'
+import { clearFilters, filtered } from './transactions.mjs'
 import { transferPanel } from './transfers.mjs'
 import { countCircle, leaveList, newCounts } from './unseen.mjs'
 
-// Page identifiers appear in the address. The values are the titles shown in the app.
-export const pages = () => ({
-  overview: t('Overview'),
-  transactions: t('Transactions'),
-  contracts: t('Contracts'),
-  accounts: t('Accounts'),
-  calendar: t('Calendar'),
-  review: t('Review'),
-  analysis: t('Insights'),
-  statistics: t('Monthly statement'),
-  spending: t('Spending'),
-  budgets: t('Budgets'),
-  forecast: t('Forecast'),
-  reserve: t('Emergency fund'),
-  savings: t('Savings rate'),
-  fixed: t('Fixed costs'),
-  unusual: t('Unusual activity'),
-  year: t('Year in review'),
-})
-// Addresses from older versions used the German titles.
-const formerPages = {
-  übersicht: 'overview',
-  uebersicht: 'overview',
-  buchungen: 'transactions',
-  verträge: 'contracts',
-  vertraege: 'contracts',
-  konten: 'accounts',
-  kalender: 'calendar',
-  prüfen: 'review',
-  pruefen: 'review',
-  analysen: 'analysis',
-  monatsbilanz: 'statistics',
-  statistik: 'statistics',
-  ausgaben: 'spending',
-  prognose: 'forecast',
-  notgroschen: 'reserve',
-  sparquote: 'savings',
-  fixkosten: 'fixed',
-  auffälligkeiten: 'unusual',
-  jahresrückblick: 'year',
-}
 const tabs = ['overview', 'transactions', 'contracts', 'analysis']
 // Each evaluation answers one question on its own page. The overview leads to all of them.
 export const evaluations = {
@@ -89,13 +51,6 @@ function parentPage() {
     return ''
   }
   return ['', 'transactions'].includes(app.origin) ? parents[app.page] || 'analysis' : app.origin
-}
-function currentPage() {
-  const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase()
-  if (Object.hasOwn(pages(), hash)) return hash
-  const id = formerPages[hash]
-  if (id) history.replaceState(null, '', '#' + id)
-  return id || 'overview'
 }
 // Before the first bank there is nothing to show, so every page says how to begin and what it
 // will be good for.

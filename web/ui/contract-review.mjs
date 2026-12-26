@@ -3,15 +3,15 @@
 import { category, paymentKey } from '../../shared/engine.mjs'
 import { decidePair, distinctBillingDays } from '../../shared/forecast.mjs'
 import { ordinal, t } from '../../shared/language.mjs'
-import { bookingBadge, shopTitle } from './categories.mjs'
+import { itemHeader } from './bookings.mjs'
 import { automaticText, categoryField } from './category-picker.mjs'
 import { choice, planForm, rejectContract, typed } from './contract-dialog.mjs'
-import { contractAt, contractLine, periods, placeOf } from './contracts.mjs'
+import { contractAt, contractLine, periods, placeOf } from './contract-lines.mjs'
 import { answer, backLink, btn, date, esc, fmt, icon, modal, nearDate } from './dom.mjs'
 import { group, pageLine } from './setting-lines.mjs'
+import { bookingBadge, shopTitle } from './shops.mjs'
 import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
-import { itemHeader } from './transactions.mjs'
 
 const accountOf = (c) => esc(account(c.account).name)
 const rhythm = (c) =>

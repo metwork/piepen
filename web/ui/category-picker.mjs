@@ -1,8 +1,8 @@
+// The field for a category and the window it opens to choose one.
 import { categoryName } from '../../shared/category-names.mjs'
-import { special } from '../../shared/engine.mjs'
-import { labelNames, parentOf } from '../../shared/engine.mjs'
+import { labelNames, parentOf, special } from '../../shared/engine.mjs'
 import { byName, t } from '../../shared/language.mjs'
-import { labelText, paint } from './categories.mjs'
+import { labelText, paint } from './category-look.mjs'
 import { closeOnBackdrop, esc, icon } from './dom.mjs'
 import { app } from './state.mjs'
 

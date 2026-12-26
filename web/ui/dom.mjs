@@ -289,3 +289,12 @@ export const options = (list) => Object.fromEntries(list.map((a) => [a.id, a.nam
 // The link at the top of a window that leads back to the one it was opened from.
 export const backLink = (act, title) => btn(act, icon('back') + title, 'link settingsBack')
 export const backToSettings = () => backLink('settings', t('Settings'))
+export const toggle = (name, on, text, described) =>
+  '<label class="check txToggle">' +
+  text +
+  '<input type="checkbox" name="' +
+  name +
+  '" ' +
+  (on ? 'checked' : '') +
+  (described ? ' aria-describedby="' + described + '"' : '') +
+  '></label>'

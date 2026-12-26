@@ -1,6 +1,7 @@
 // Accounts that are excluded from syncing: their list below the bank connections and the window
 // with what is known about one of them.
 import { t } from '../../shared/language.mjs'
+import { api } from './api.mjs'
 import { bankBadge } from './bank-icons.mjs'
 import { accountName, clock, failureText, isExcluded } from './bank-status.mjs'
 import {
@@ -18,9 +19,9 @@ import {
   ownNumber,
 } from './dom.mjs'
 import { foldState } from './figures.mjs'
-import { render } from './render.mjs'
+import { render } from './screens.mjs'
 import { app } from './state.mjs'
-import { api, loadBank, save } from './sync.mjs'
+import { loadBank, save } from './sync.mjs'
 
 // The kinds of accounts a bank can report (ISO 20022).
 const types = () => ({

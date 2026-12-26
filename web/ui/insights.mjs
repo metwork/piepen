@@ -16,8 +16,9 @@ import {
 } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
 import { accountBadge } from './bank-icons.mjs'
+import { rows } from './bookings.mjs'
+import { labelText } from './category-look.mjs'
 import { categoryField } from './category-picker.mjs'
-import { labelText, shopTitle } from './categories.mjs'
 import {
   $,
   btn,
@@ -44,9 +45,10 @@ import {
   stepper,
   usualBar,
 } from './figures.mjs'
+import { shopTitle } from './shops.mjs'
 import { app } from './state.mjs'
 import { save } from './sync.mjs'
-import { openSelection, rows } from './transactions.mjs'
+import { openSelection } from './transactions.mjs'
 
 // Every render replaces app.active, so the shared data is read once per screen.
 const bases = new WeakMap()

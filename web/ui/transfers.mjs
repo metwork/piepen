@@ -2,9 +2,9 @@
 import { setTransfer } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
 import { accountBadge } from './bank-icons.mjs'
-import { shopTitle } from './categories.mjs'
 import { answer, btn, date, esc, fmt, icon } from './dom.mjs'
 import { fold } from './figures.mjs'
+import { shopTitle } from './shops.mjs'
 import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
 

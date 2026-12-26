@@ -1,9 +1,5 @@
 // The page with all contracts, the lines above them and the calendar of their payments.
-import { categoryName } from '../../shared/category-names.mjs'
-import { recognitionReason } from '../../shared/contracts.mjs'
-import { distinctBillingDays, duplicateContracts, missingDebits } from '../../shared/forecast.mjs'
 import {
-  category,
   day,
   irregular,
   monthlyCosts,
@@ -11,67 +7,14 @@ import {
   special,
   sum,
 } from '../../shared/engine.mjs'
+import { distinctBillingDays, duplicateContracts, missingDebits } from '../../shared/forecast.mjs'
 import { byName, plural, t } from '../../shared/language.mjs'
-import { shopLine, shopTitle } from './categories.mjs'
-import { dueState, endState } from './contract-dialog.mjs'
+import { contractLine, periods } from './contract-lines.mjs'
 import { reviewPage } from './contract-review.mjs'
 import { btn, date, esc, fmt, icon, pick } from './dom.mjs'
+import { paymentRows } from './payments.mjs'
+import { shopTitle } from './shops.mjs'
 import { app } from './state.mjs'
-import { paymentRows } from './transactions.mjs'
-
-export const periods = () => ({
-  1: t('Monthly'),
-  2: t('Every two months'),
-  3: t('Quarterly'),
-  6: t('Half-yearly'),
-  12: t('Yearly'),
-})
-// Buttons name a contract by its place among the planned ones and the suggestions after them.
-const shownContracts = () => [...app.active, ...app.suggestions]
-export const contractAt = (index) => shownContracts()[index]
-export const placeOf = (c) => shownContracts().indexOf(c)
-
-// While a contract is reviewed its line says why it may be one. In the other lists only those that
-// nobody has confirmed are marked.
-export function contractLine(c) {
-  const reviewed = app.page === 'review'
-  const about = [
-    esc(categoryName(category(c, app.data))),
-    // Confirming it confirms the rhythm as well, which the date alone does not tell.
-    reviewed && (!c.next || c.interval !== 1) && periods()[c.interval],
-    c.next && dueState(c),
-    c.variable && t('variable'),
-  ].filter(Boolean)
-  return btn(
-    'plan-' + placeOf(c),
-    shopLine(c) +
-      '<small>' +
-      about.join(' · ') +
-      '</small>' +
-      (reviewed
-        ? '<small class="reason">' + esc(recognitionReason(c)) + '</small>'
-        : c.manual
-          ? ''
-          : '<small class="unconfirmed">' + t('Not confirmed') + '</small>') +
-      (c.end
-        ? '<small class="endDate">' +
-          endState(c, (d) => date(d, { dateStyle: 'medium' })) +
-          '</small>'
-        : '') +
-      (c.next && c.increase
-        ? '<small class="increase">↗ ' +
-          t('Up by {amount}', { amount: fmt(c.increase) }) +
-          (c.foreign ? ' · ' + t('Foreign currency') : '') +
-          '</small>'
-        : '') +
-      '</span><b class="' +
-      (c.amount > 0 ? 'green' : '') +
-      '">' +
-      fmt(c.amount) +
-      '</b>',
-    'row contract',
-  )
-}
 
 // What the contracts bring in the next 90 days. Reservations of the bank belong to the bookings.
 export const contractPayments = () =>

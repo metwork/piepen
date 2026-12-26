@@ -1,5 +1,20 @@
 // Recurring payments: detection, manual contracts and their due dates.
+import { category, frequentShops, isEveryday, parentOf, variableSpending } from './categories.mjs'
 import { special } from './category-names.mjs'
+import {
+  closePrice,
+  contractGroups,
+  intervals,
+  isCrowded,
+  isTopUp,
+  mixedShops,
+  offset,
+  ownId,
+  partnerKey,
+  partnerName,
+  subscription,
+  trackRows,
+} from './contract-groups.mjs'
 import {
   bankDay,
   day,
@@ -10,25 +25,10 @@ import {
   monthsBetween,
   validDate,
 } from './dates.mjs'
-import { cycleKey, merchant } from './rows.mjs'
-import { category, frequentShops, isEveryday, parentOf, variableSpending } from './categories.mjs'
+import { ordinal, t } from './language.mjs'
 import { openAccounts, ownerEvidence } from './ledger.mjs'
 import { serviceOf } from './payment-services.mjs'
-import {
-  intervals,
-  partnerName,
-  partnerKey,
-  trackRows,
-  contractGroups,
-  isCrowded,
-  isTopUp,
-  mixedShops,
-  ownId,
-  subscription,
-  offset,
-  closePrice,
-} from './contract-groups.mjs'
-import { ordinal, t } from './language.mjs'
+import { cycleKey } from './rows.mjs'
 
 export function setContract(s, oldId, { name, account, amount, start, interval, cat, title, end }) {
   name = name.trim()

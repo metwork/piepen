@@ -1,10 +1,10 @@
 // Which payments belong together as one contract.
-import { special } from './category-names.mjs'
-import { findShop } from './merchants.mjs'
-import { day, dayMs, distance, month, monthsBetween, validDate } from './dates.mjs'
-import { paidTo, serviceOf } from './payment-services.mjs'
-import { cycleKey, key, merchant } from './rows.mjs'
 import { category, frequentShops, isEveryday } from './categories.mjs'
+import { special } from './category-names.mjs'
+import { day, dayMs, distance, month, monthsBetween, validDate } from './dates.mjs'
+import { findShop } from './merchants.mjs'
+import { paidTo, serviceOf } from './payment-services.mjs'
+import { cycleKey, merchant } from './rows.mjs'
 
 // Months between two payments of a contract.
 export const intervals = [1, 2, 3, 6, 12]

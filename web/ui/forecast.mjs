@@ -3,7 +3,6 @@ import {
   accuracy,
   containsPending,
   coverage,
-  day,
   forecast,
   openAccounts,
   paymentStart,
@@ -11,12 +10,13 @@ import {
   review,
 } from '../../shared/engine.mjs'
 import { locale, plural, t } from '../../shared/language.mjs'
+import { rows } from './bookings.mjs'
 import { chart, dayItems } from './chart.mjs'
 import { date, fmt, options, pick, signed } from './dom.mjs'
 import { fold, stepper } from './figures.mjs'
 import { listButton, resetLists } from './insights.mjs'
+import { paymentRows } from './payments.mjs'
 import { app } from './state.mjs'
-import { paymentRows, rows } from './transactions.mjs'
 
 const horizons = () => Object.fromEntries([30, 60, 90].map((n) => [n, t('{n} days', { n })]))
 

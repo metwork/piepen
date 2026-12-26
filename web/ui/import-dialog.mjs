@@ -13,13 +13,13 @@ import { listed, plural, t } from '../../shared/language.mjs'
 import { daysOf } from '../../shared/same-bookings.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { enumerate, isExcluded } from './bank-status.mjs'
-import { shopTitle } from './categories.mjs'
+import { longDate } from './bookings.mjs'
 import { backLink, boxAction, btn, date, dialog, esc, icon, modal, nearDate } from './dom.mjs'
 import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
 import { openReviews } from './settings.mjs'
+import { shopTitle } from './shops.mjs'
 import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
-import { longDate } from './transactions.mjs'
 
 const title = () => t('Import transactions')
 const bookings = (n) => plural(n, '{n} transaction', '{n} transactions')

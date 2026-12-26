@@ -1,8 +1,8 @@
 // Offers partners of earlier bookings while the partner of a new contract is typed.
 import { cycleKey, partnerKey, partnerName, payeeName, unnamed } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { shopTitle } from './categories.mjs'
 import { esc, fmt, money, nearDate } from './dom.mjs'
+import { shopTitle } from './shops.mjs'
 import { account, app } from './state.mjs'
 
 export const partnerOffers = () =>

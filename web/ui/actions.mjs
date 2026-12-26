@@ -1,11 +1,13 @@
 import { prepare, removeAccount } from '../../shared/engine.mjs'
 import { decimalSign, t } from '../../shared/language.mjs'
 import { accountForm, closeAccount, sortAccounts } from './accounts.mjs'
-import { bankAccess } from './bank-access.mjs'
-import { bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
+import { api } from './api.mjs'
+import { bankAccess, bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
+import { edit, pendingDialog } from './booking-dialog.mjs'
+import { manage } from './categories.mjs'
 import { pickCategory } from './category-picker.mjs'
-import { bookedName, manage, manageShops } from './categories.mjs'
 import { newContract, planForm } from './contract-dialog.mjs'
+import { contractAt } from './contract-lines.mjs'
 import {
   compareDialog,
   confirmListed,
@@ -13,15 +15,17 @@ import {
   rejectListed,
   rejectMissing,
 } from './contract-review.mjs'
-import { contractAt } from './contracts.mjs'
 import { $, backLink, copyText, dialog, modal, notice, plainMoney } from './dom.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
 import { chooseFile, importPage, undoDialog } from './import-dialog.mjs'
 import { budgetForm, categoryDialog, openList, reserveForm, showYear } from './insights.mjs'
+import { manageShops } from './merchants.mjs'
 import { closeNews, showAllNews } from './news.mjs'
+import { paymentDialog } from './payments.mjs'
 import { toggleAmounts } from './preferences.mjs'
-import { evaluations, render } from './render.mjs'
+import { evaluations } from './render.mjs'
+import { render, showLogin } from './screens.mjs'
 import {
   backup,
   changePush,
@@ -32,10 +36,11 @@ import {
   ownerSettings,
   settings,
 } from './settings.mjs'
-import { showLogin, skipBankAccess } from './sign-in.mjs'
+import { bookedName } from './shops.mjs'
+import { skipBankAccess } from './sign-in.mjs'
 import { account, app, example, storage } from './state.mjs'
-import { api, loadBank, save, signedIn } from './sync.mjs'
-import { clearFilters, edit, pendingDialog, paymentDialog } from './transactions.mjs'
+import { loadBank, save, signedIn } from './sync.mjs'
+import { clearFilters } from './transactions.mjs'
 import { confirmPair, rejectPair } from './transfers.mjs'
 
 function changeMonth(step) {

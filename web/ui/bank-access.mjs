@@ -1,10 +1,9 @@
 // The access to Enable Banking: an application is registered there and Piepen gets its key. The
 // setup of a new installation and a window of the app lead through the same steps.
 import { t } from '../../shared/language.mjs'
-import { bankSettings, connect } from './banks.mjs'
-import { $, backLink, btn, copyButton, dialog, esc, icon, modal, notice } from './dom.mjs'
+import { api } from './api.mjs'
+import { $, btn, copyButton, dialog, esc, icon } from './dom.mjs'
 import { app } from './state.mjs'
-import { api, loadBank } from './sync.mjs'
 
 const controlPanel = () =>
   '<a class="openPanel" href="https://enablebanking.com/cp/applications" target="_blank" rel="noopener">' +
@@ -179,17 +178,4 @@ export async function setUpAccess(show, done) {
     showState(box(keyFinding('saved', t('Key file is stored'), '')), check, t('Check again'))
     form.querySelector('[role=alert]').textContent = e.message
   }
-}
-
-export function bankAccess() {
-  const back = dialog.open ? backLink('bankSettings', t('Bank sync')) : ''
-  return setUpAccess(
-    (title, body, submit, label) => modal(title, back + body, submit, label),
-    async () => {
-      await loadBank()
-      if (app.links.length) bankSettings()
-      else connect()
-      notice(t('Enable Banking is set up'))
-    },
-  )
 }

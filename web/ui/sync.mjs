@@ -1,3 +1,5 @@
+// Keeps the data here and on the server the same: saving, the regular check for changes and a sync of
+// the banks while it runs.
 import {
   correctionLimit,
   installClassifier,
@@ -7,12 +9,12 @@ import {
 } from '../../shared/classifier.mjs'
 import { captureForecast, prepare } from '../../shared/engine.mjs'
 import { language, t } from '../../shared/language.mjs'
-import { mergeStates, MergeConflict } from '../../shared/merge.mjs'
+import { MergeConflict, mergeStates } from '../../shared/merge.mjs'
+import { api } from './api.mjs'
 import { showProgress, syncResult } from './bank-status.mjs'
 import { $, dialog, notice } from './dom.mjs'
 import { useLanguage } from './preferences.mjs'
-import { render } from './render.mjs'
-import { showLogin } from './sign-in.mjs'
+import { render, showLogin } from './screens.mjs'
 import { app, example, localDay, storage } from './state.mjs'
 import { updateUnseen } from './unseen.mjs'
 import { renew } from './update.mjs'
@@ -115,31 +117,6 @@ export async function save(msg, next) {
 // neither get lost nor overtake each other.
 let before = Promise.resolve()
 export const inTurn = (work) => (before = before.then(work, work))
-
-// The browser reports a lost connection in its own words, so they are replaced.
-function unreachable() {
-  throw Error(t('Server not reachable.'))
-}
-// Years of bookings are a few megabytes, and phones send slowly.
-const pack = (text) =>
-  new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob()
-export async function api(path, body = {}) {
-  const text = JSON.stringify(body)
-  const packed = text.length > 100000 && 'CompressionStream' in window
-  const res = await fetch('/api/' + path, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(packed && { 'Content-Encoding': 'gzip' }),
-    },
-    body: packed ? await pack(text) : text,
-  }).catch(unreachable)
-  if (!res.headers.get('content-type')?.includes('application/json')) unreachable()
-  const data = await res.json().catch(unreachable)
-  if (res.status === 401) showLogin()
-  if (data.error) throw Object.assign(Error(t(data.error, data.values)), { status: res.status })
-  return data
-}
 
 // An open form and a search refer to the rows on screen. The next check after they are
 // done applies the new state.

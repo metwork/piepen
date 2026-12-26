@@ -196,10 +196,11 @@ uiTest(
       const strangers = (id) =>
         page(`
         const { app } = await import('/ui/state.mjs')
-        const { pages, render } = await import('/ui/render.mjs')
+        const { pages } = await import('/ui/pages.mjs')
+        const { render } = await import('/ui/render.mjs')
         const { useLanguage } = await import('/ui/preferences.mjs')
         const { settings } = await import('/ui/settings.mjs')
-        const { edit } = await import('/ui/transactions.mjs')
+        const { edit } = await import('/ui/booking-dialog.mjs')
         const { newContract, planForm } = await import('/ui/contract-dialog.mjs')
         const { pickCategory } = await import('/ui/category-picker.mjs')
         const { default: german } = await import('/shared/languages/de.mjs')

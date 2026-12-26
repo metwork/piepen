@@ -1,8 +1,8 @@
 import { categoryName } from '../../shared/category-names.mjs'
 import { coverage, day, sum } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { shopTitle } from './categories.mjs'
 import { $, date, esc, fmt, scaleMoney, signed } from './dom.mjs'
+import { shopTitle } from './shops.mjs'
 import { app } from './state.mjs'
 
 // The balance per day: the past worked back from the bookings, today and the forecast.

@@ -4,16 +4,17 @@ import { needsReview } from '../../shared/classifier.mjs'
 import { category, learn, special, unnamed } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { payee } from '../../shared/payment-services.mjs'
-import { labelText, shopTitle } from './categories.mjs'
-import { $, btn, esc } from './dom.mjs'
-import { app } from './state.mjs'
 import {
   automaticInfo,
   bookingCategory,
   longDate,
   shortPurpose,
   signedAmount,
-} from './transactions.mjs'
+} from './bookings.mjs'
+import { labelText } from './category-look.mjs'
+import { $, btn, esc } from './dom.mjs'
+import { shopTitle } from './shops.mjs'
+import { app } from './state.mjs'
 
 // What the switch says.
 export function followers(r, reach, confirming) {

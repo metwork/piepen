@@ -1,7 +1,8 @@
 // The bank connections: syncing, their list on the accounts page and their dialogs.
 import { day as daysFrom, historyRanges, syncIntervals } from '../../shared/engine.mjs'
 import { byName, listed, locale, plural, t } from '../../shared/language.mjs'
-import { bankAccess } from './bank-access.mjs'
+import { api } from './api.mjs'
+import { setUpAccess } from './bank-access.mjs'
 import { bankBadge } from './bank-icons.mjs'
 import {
   accountName,
@@ -13,12 +14,23 @@ import {
   showProgress,
   syncLabel,
 } from './bank-status.mjs'
-import { backToSettings, btn, date, esc, icon, modal, notice, pick } from './dom.mjs'
+import {
+  backLink,
+  backToSettings,
+  btn,
+  date,
+  dialog,
+  esc,
+  icon,
+  modal,
+  notice,
+  pick,
+} from './dom.mjs'
 import { excludedAccounts } from './excluded-accounts.mjs'
 import { fold, foldState } from './figures.mjs'
 import { choiceLine, factLine, group, pageLine, switchLine } from './setting-lines.mjs'
 import { account, app } from './state.mjs'
-import { api, follow, inTurn, loadBank, report } from './sync.mjs'
+import { follow, inTurn, loadBank, report } from './sync.mjs'
 
 export function syncAction() {
   if (!app.managed) return ''
@@ -540,5 +552,18 @@ export function renewDialog(id) {
       location.assign(url)
     },
     t('Continue to Enable Banking'),
+  )
+}
+
+export function bankAccess() {
+  const back = dialog.open ? backLink('bankSettings', t('Bank sync')) : ''
+  return setUpAccess(
+    (title, body, submit, label) => modal(title, back + body, submit, label),
+    async () => {
+      await loadBank()
+      if (app.links.length) bankSettings()
+      else connect()
+      notice(t('Enable Banking is set up'))
+    },
   )
 }

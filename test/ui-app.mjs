@@ -40,7 +40,7 @@ export async function startServer(t, ready, env, args = () => []) {
 export const withBookings = `
   const { app } = await import('/ui/state.mjs')
   const { render } = await import('/ui/render.mjs')
-  const { edit, pendingDialog } = await import('/ui/transactions.mjs')
+  const { edit, pendingDialog } = await import('/ui/booking-dialog.mjs')
   const { prepare, month, day, setContract, unnamed } = await import('/shared/engine.mjs')
   const { date } = await import('/ui/dom.mjs')
   const q = (selector) => document.querySelector(selector)
@@ -98,7 +98,7 @@ export const withPayPal =
   `
   const { category } = await import('/shared/engine.mjs')
   const { changeShop, removeShop } = await import('/shared/merchants.mjs')
-  const { shopTitle } = await import('/ui/categories.mjs')
+  const { shopTitle } = await import('/ui/shops.mjs')
   const addPurchases = () => {
     noBookings()
     const before = (n) => ({ date: day(app.today, -n), amount: -1000 - 100 * n })
@@ -426,7 +426,7 @@ const actions = ({ page, click, keys, text }) => {
       return [...document.querySelectorAll('dialog .prefRow')].map((row) =>
         [row.querySelector('span').innerText.replace('\\n', ' / '), set(row)].filter(Boolean).join(' → '),
       )`)
-  const pageNames = () => page('return Object.keys((await import("/ui/render.mjs")).pages())')
+  const pageNames = () => page('return Object.keys((await import("/ui/pages.mjs")).pages())')
   return { inImport, chooseFile, chooseCategory, chooseAutomatic, walk, settingLines, pageNames }
 }
 

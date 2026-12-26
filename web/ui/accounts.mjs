@@ -4,6 +4,7 @@ import { accountGroups } from './account-order.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { clock } from './bank-status.mjs'
 import { bankSection } from './banks.mjs'
+import { signedAmount } from './bookings.mjs'
 import {
   $,
   boxAction,
@@ -21,7 +22,6 @@ import {
 } from './dom.mjs'
 import { account, app } from './state.mjs'
 import { loadBank, save } from './sync.mjs'
-import { signedAmount } from './transactions.mjs'
 
 function partLabel(a) {
   return a.partial === 'balance' ? t('Balance still missing') : t('Transactions still missing')

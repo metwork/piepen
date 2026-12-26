@@ -1,15 +1,17 @@
 // The start page: available income, news, accounts, latest bookings and upcoming payments.
 import { freeShare, openAccounts, pendingRows, sum } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
+import { byKind, kindKey } from './account-order.mjs'
 import { accountBadge } from './bank-icons.mjs'
 import { dataState, missingBalance } from './bank-status.mjs'
+import { rows, signedAmount } from './bookings.mjs'
 import { contractPayments } from './contracts.mjs'
 import { btn, esc, fmt, icon, panel } from './dom.mjs'
 import { foldState } from './figures.mjs'
 import { base } from './insights.mjs'
 import { newsPanel } from './news.mjs'
+import { paymentRows } from './payments.mjs'
 import { app } from './state.mjs'
-import { byKind, kindKey, paymentRows, rows, signedAmount } from './transactions.mjs'
 import { countCircle, newCounts, withCircle } from './unseen.mjs'
 
 // Reservations of the bank take one line, so the next debits stay in sight.

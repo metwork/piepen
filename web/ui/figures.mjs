@@ -1,7 +1,7 @@
 // Building blocks of the evaluation pages: whole amounts, bars, columns and folded parts.
 import { day } from '../../shared/engine.mjs'
 import { locale, t } from '../../shared/language.mjs'
-import { paint } from './categories.mjs'
+import { paint } from './category-look.mjs'
 import { date, esc, hiddenAmount, icon } from './dom.mjs'
 import { app } from './state.mjs'
 
