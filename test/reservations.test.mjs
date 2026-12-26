@@ -50,10 +50,12 @@ const enter = (s, amount, start, name = 'Studio Muster', cat = '') =>
 const expected = (s, day = today) =>
   available(s, day).expected.map((r) => [r.date, r.amount, !r.pending || !!r.matchedContract])
 // What income, contracts, savings and other spending come to.
-const totals = (s, day) =>
-  periodStatement(insightBase(s, day, paymentContracts(s, day)))
-    .groups.slice(0, 4)
-    .map((g) => [...g.booked, ...g.pending, ...g.expected].reduce((n, r) => n + r.amount, 0))
+function totals(s, day) {
+  const { groups } = periodStatement(insightBase(s, day, paymentContracts(s, day)))
+  return [groups.income, groups.contracts, groups.savings, groups.other].map((g) =>
+    [...g.booked, ...g.pending, ...g.expected].reduce((n, r) => n + r.amount, 0),
+  )
+}
 // The reservation counts like the booking.
 const likeBooked = (rows, hold, day, extra) => {
   const [held, booked] = [state(rows, [hold], extra), state([...rows, hold], [], extra)]
@@ -71,7 +73,7 @@ test('A reservation settles its contract with another amount as well', () => {
     // The forecast only has the reservation until the next month.
     assert.equal(forecast(s, today, 10, 'fixed').points.at(-1).balance, 100000 + amount)
     const { groups } = periodStatement(insightBase(s, today, paymentContracts(s, today)))
-    assert.deepEqual([groups[1].pending.length, groups[1].expected.length], [1, 0])
+    assert.deepEqual([groups.contracts.pending.length, groups.contracts.expected.length], [1, 0])
   }
   for (const amount of [-10000, -10800, -40000])
     assert.equal(likeBooked(rows, row(due, amount), today), amount)

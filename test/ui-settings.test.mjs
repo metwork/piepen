@@ -369,7 +369,8 @@ uiTest(
       } finally {
         await page(
           `
-        const { app, example, storage } = await import('/ui/state.mjs')
+        const { app, storage } = await import('/ui/state.mjs')
+        const { example } = await import('/ui/example.mjs')
         localStorage.removeItem(storage)
         sessionStorage.removeItem('newcomer')
         Object.assign(app, { demo: true, saved: null, query: '' })` +

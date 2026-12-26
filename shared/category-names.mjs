@@ -1,3 +1,4 @@
+// The names of the built-in categories: how they are stored and how they are shown.
 import { t } from './language.mjs'
 
 // Categories that the calculations treat specially. The names are stored in user data,

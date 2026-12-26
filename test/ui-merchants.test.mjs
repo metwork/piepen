@@ -1,7 +1,7 @@
 // Merchants, the shops behind payment services and the list of categories.
 import assert from 'node:assert/strict'
 import { sleep } from './firefox.mjs'
-import { mainDialog, message, saves, saving, uiTest, withBanks, withPayPal } from './ui-app.mjs'
+import { mainDialog, saves, saving, uiTest, withBanks, withPayPal } from './ui-app.mjs'
 
 uiTest(
   'merchants and the list of categories',

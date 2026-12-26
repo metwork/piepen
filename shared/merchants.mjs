@@ -1,5 +1,7 @@
+// The directory of merchants, and the ones the user added or changed.
 import { special } from './category-names.mjs'
 import { t } from './language.mjs'
+
 // The first spelling is the display name. Other spellings are bank statement aliases.
 const directory = {
   Lebensmittel:

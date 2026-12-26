@@ -109,7 +109,7 @@ for (const file of files) {
     if (serverFiles.includes(file) && sentence && !logged) add(words, null)
     if (file.startsWith('shared/') && sentence) loose.push(file + ':' + node.loc.start.line)
     // The example has bookings from Germany in every language.
-    if (!interfaceFiles.includes(file) || file.endsWith('/state.mjs')) return
+    if (!interfaceFiles.includes(file) || file.endsWith('/example.mjs')) return
     // What is left of the HTML without its tags.
     const shown = words.replace(/<[^>]*>?|^[^<]*"[^<]*>|&\w+;/g, ' ').trim()
     if (/(^|[\s·(„“])\p{Lu}\p{Ll}/u.test(shown) && !untranslated.includes(shown))

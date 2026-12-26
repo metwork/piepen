@@ -1,6 +1,8 @@
+// What the buttons of the app do. Each names its action in the attribute data-act.
 import { prepare, removeAccount } from '../../shared/engine.mjs'
 import { decimalSign, t } from '../../shared/language.mjs'
-import { accountForm, closeAccount, sortAccounts } from './accounts.mjs'
+import { manageAccess } from './access-settings.mjs'
+import { accountForm, closeAccount } from './accounts.mjs'
 import { api } from './api.mjs'
 import { bankAccess, bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { edit, pendingDialog } from './booking-dialog.mjs'
@@ -16,29 +18,26 @@ import {
   rejectMissing,
 } from './contract-review.mjs'
 import { $, backLink, copyText, dialog, download, modal, notice, plainMoney } from './dom.mjs'
+import { openList } from './evaluations.mjs'
+import { example } from './example.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
 import { chooseFile, importPage, undoDialog } from './import-dialog.mjs'
-import { budgetForm, categoryDialog, openList, reserveForm, showYear } from './insights.mjs'
+import { showYear } from './insights.mjs'
 import { manageShops } from './merchants.mjs'
 import { closeNews, showAllNews } from './news.mjs'
+import { changePush, notificationSettings } from './notifications.mjs'
 import { paymentDialog } from './payments.mjs'
 import { toggleAmounts } from './preferences.mjs'
 import { evaluations } from './render.mjs'
+import { reserveForm } from './savings.mjs'
 import { render, showLogin } from './screens.mjs'
-import {
-  backup,
-  changePush,
-  dataSettings,
-  manageAccess,
-  modelSettings,
-  notificationSettings,
-  ownerSettings,
-  settings,
-} from './settings.mjs'
+import { backup, dataSettings, modelSettings, ownerSettings, settings } from './settings.mjs'
 import { bookedName } from './shops.mjs'
 import { skipBankAccess } from './sign-in.mjs'
-import { account, app, example, storage } from './state.mjs'
+import { sortAccounts } from './sort-accounts.mjs'
+import { budgetForm, categoryDialog } from './spending.mjs'
+import { account, app, storage } from './state.mjs'
 import { loadBank, save, signedIn } from './sync.mjs'
 import { clearFilters } from './transactions.mjs'
 import { confirmPair, rejectPair } from './transfers.mjs'

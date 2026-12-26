@@ -1,3 +1,4 @@
+// Starts the app and passes on what somebody taps, chooses or types.
 import { t } from '../shared/language.mjs'
 import { runAction } from './ui/actions.mjs'
 import { api } from './ui/api.mjs'

@@ -292,7 +292,8 @@ export const withNews =
 `
 // A signed-in app with invented banks. Its requests end at window.server instead of the network.
 export const withBanks = `
-  const { app, example } = await import('/ui/state.mjs')
+  const { app } = await import('/ui/state.mjs')
+  const { example } = await import('/ui/example.mjs')
   const { render } = await import('/ui/render.mjs')
   const hour = 3600000
   const iso = (hours) => new Date(Date.now() + hours * hour).toISOString()
@@ -349,7 +350,8 @@ export const saves = `
     return { version: ++window.server.version }
   }`
 export const withoutBanks = `
-  const { app, example, unfolded } = await import('/ui/state.mjs')
+  const { app, unfolded } = await import('/ui/state.mjs')
+  const { example } = await import('/ui/example.mjs')
   const { render } = await import('/ui/render.mjs')
   const { clearFilters } = await import('/ui/transactions.mjs')
   if (window.network) window.fetch = window.network

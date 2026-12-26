@@ -2,7 +2,7 @@
 import { categoryName, special } from './category-names.mjs'
 import { t } from './language.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
-import { paidTo, serviceOf } from './payment-services.mjs'
+import { paidTo, serviceOf, viaService } from './payment-services.mjs'
 import { key, merchant } from './rows.mjs'
 
 export const rules = {
@@ -295,7 +295,7 @@ export function learnedCategory(r, s) {
   // Do not apply a generic processor rule to unrelated payees.
   if (
     shop &&
-    /^(paypal|klarna|stripe|sumup|kartenzahlung|visa|mastercard)\b/i.test(to.name) &&
+    (viaService(to.name) || /^(kartenzahlung|visa|mastercard)\b/i.test(to.name)) &&
     !findShop({ name: to.name }, s)
   )
     return ''
@@ -305,7 +305,7 @@ export function learnedCategory(r, s) {
 // Nothing fits these bookings, and the user agreed with the general category. Payments in the other
 // direction are another matter, and whatever Piepen recognizes still comes first.
 const generalRule = (r, s) => merchant(paidTo(r, s)) + '|' + Math.sign(r.amount)
-export const modelThreshold = 0.85
+const modelThreshold = 0.85
 // The category chosen for a contract applies to its bookings. Finding contracts needs the
 // categories itself, so the id of the contract is only passed along where it is known.
 export function categoryInfo(r, s, contractId) {

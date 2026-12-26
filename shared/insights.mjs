@@ -23,7 +23,7 @@ const latest = (rows) => rows.reduce((a, r) => (!a || r.date > a.date ? r : a), 
 
 // Finds the current period (offset 0) and the ones before it (negative offsets). They
 // follow the setting for the available income: from salary to salary or by calendar month.
-export function periodFinder(s, today) {
+function periodFinder(s, today) {
   const starts = salaryStarts(s, today)
   const now = available(s, today)
   return {
@@ -130,18 +130,18 @@ export function periodStatement(base, offset = 0) {
     now?.excluded || [],
     base.contractOf,
   )
-  const [income, contracts, saved, other] = groups.map(
-    (g) => sum(g.booked) + sum(g.pending) + sum(g.expected),
-  )
+  const { ignored, ...counted } = groups
+  const total = ({ booked, pending, expected }) => sum(booked) + sum(pending) + sum(expected)
+  const [income, contracts, savings, other] = Object.values(counted).map(total)
   return {
     ...period,
     now,
     groups,
     income,
     spent: 0 - contracts - other,
-    saved: 0 - saved,
-    left: income + contracts + saved + other,
-    expected: groups.slice(0, 4).some((g) => g.expected.length),
+    saved: 0 - savings,
+    left: income + contracts + savings + other,
+    expected: Object.values(counted).some((g) => g.expected.length),
   }
 }
 
@@ -293,7 +293,7 @@ export const monthlyCosts = (active) =>
 
 // Recurring income only. A bonus, a refund or a private sale does not raise it.
 const regularIncome = [special.salary, 'Rente & Pension', 'Kindergeld', 'Staatliche Leistungen']
-export function monthlyIncome(base) {
+function monthlyIncome(base) {
   const { list } = base.complete(0, 6)
   const typical = (accept) =>
     Math.round(

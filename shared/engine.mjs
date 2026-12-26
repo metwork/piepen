@@ -1,6 +1,5 @@
 // Public interface of the shared calculations. Each topic lives in its own module.
 export {
-  periodFinder,
   insightBase,
   periodStatement,
   categoryComparison,
@@ -8,7 +7,6 @@ export {
   budgetStatus,
   savingsHistory,
   monthlyCosts,
-  monthlyIncome,
   fixedCosts,
   unusual,
   yearReview,
@@ -21,7 +19,6 @@ export { historyRanges, syncIntervals, iso, day, month, sum, cents } from './dat
 export {
   rules,
   learnedCategory,
-  modelThreshold,
   categoryInfo,
   category,
   learn,
@@ -31,7 +28,7 @@ export {
   labelNames,
   changeLabel,
 } from './categories.mjs'
-export { key, dayGroups, merchant, cycleKey, unnamed } from './rows.mjs'
+export { dayGroups, merchant, cycleKey, unnamed } from './rows.mjs'
 export {
   prepare,
   openAccounts,
@@ -80,8 +77,6 @@ export {
   available,
   review,
   coverage,
-  monthlyGroups,
-  expectedIncome,
   statementGroups,
   freeShare,
 } from './forecast.mjs'

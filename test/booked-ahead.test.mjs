@@ -69,7 +69,7 @@ test('A booking for a later day of the month counts at once', () => {
     assert.deepEqual([income, spent, free, booked.length], [200000, 8000, 192000, 3], day)
     const { groups, left } = statement(s, day)
     assert.equal(left, 192000, day)
-    assert.deepEqual([groups[3].booked, groups[4].booked], [[first, second], [own]], day)
+    assert.deepEqual([groups.other.booked, groups.ignored.booked], [[first, second], [own]], day)
     const b = base(s, day)
     assert.equal(categoryComparison(b).total.amount, 8000, day)
     assert.equal(budgetStatus(b)[0].spent, 8000, day)
@@ -101,7 +101,7 @@ test('A contract payment for a later day is not expected again', () => {
     const s = state([...paid, payment])
     assert.deepEqual(expected(s), [])
     assert.equal(available(s, today).spent, -amount)
-    assert.deepEqual(statement(s, today).groups[1].booked, [payment])
+    assert.deepEqual(statement(s, today).groups.contracts.booked, [payment])
     const { rows, next, increase } = contract(s, id)
     assert.deepEqual([rows[0], next, increase], [payment, '2026-10-07', -4500 - amount])
     // The balance of the bank contains it, so the forecast only has the payment after it.
@@ -148,7 +148,7 @@ test('A salary for a later day ends the period the day before', () => {
   assert.deepEqual(until(rows), ['2026-08-03', later, 3, 200000])
   assert.deepEqual(until(rows, later), [later, '2026-10-07', 30, 200000])
   const { end, groups, left } = statement(state(rows, { availableUntil: 'salary' }), today)
-  assert.deepEqual([end, left, groups[0].booked], ['2026-09-06', 200000, [paid[1]]])
+  assert.deepEqual([end, left, groups.income.booked], ['2026-09-06', 200000, [paid[1]]])
   // After a first salary with another amount there is no series yet.
   const started = [salary('2026-08-03', 90000), salary(later)]
   for (const day of ['2026-09-01', today]) assert.equal(until(started, day)[1], later, day)

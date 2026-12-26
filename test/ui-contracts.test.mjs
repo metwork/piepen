@@ -1,7 +1,6 @@
 // The window of a contract, also for a new one.
 import assert from 'node:assert/strict'
 import {
-  category,
   mainDialog,
   saving,
   spaced,

@@ -1,4 +1,6 @@
+// The two groups in which accounts are shown and offered.
 import { t } from '../../shared/language.mjs'
+
 export const byKind = () => ({ '@daily': t('Everyday accounts'), '@saving': t('Savings accounts') })
 export const kindKey = (a) => (a.kind === 'Sparkonto' ? '@saving' : '@daily')
 

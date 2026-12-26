@@ -1,3 +1,5 @@
+// The course of the balance: the chart with the payments of each day and its small picture for the
+// start page.
 import { categoryName } from '../../shared/category-names.mjs'
 import { coverage, day, sum } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'

@@ -1,4 +1,5 @@
 // Draws the page that the address names, with the navigation around it.
+import { localDay } from '../../shared/dates.mjs'
 import { paymentContracts, prepare, withGroupCache } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { accountsPage } from './accounts.mjs'
@@ -10,17 +11,11 @@ import { contractPanel } from './contracts.mjs'
 import { $, btn, date, icon, quick } from './dom.mjs'
 import { forecastPage } from './forecast.mjs'
 import { overview } from './home.mjs'
-import {
-  budgetsPage,
-  fixedPage,
-  reservePage,
-  savingsPage,
-  spendingPage,
-  unusualPage,
-  yearPage,
-} from './insights.mjs'
+import { fixedPage, unusualPage, yearPage } from './insights.mjs'
 import { currentPage, pages } from './pages.mjs'
-import { app, localDay, setContracts } from './state.mjs'
+import { reservePage, savingsPage } from './savings.mjs'
+import { budgetsPage, spendingPage } from './spending.mjs'
+import { app, setContracts } from './state.mjs'
 import { clearFilters, transactionsPage } from './transactions.mjs'
 import { countCircle, leaveList, newCounts } from './unseen.mjs'
 

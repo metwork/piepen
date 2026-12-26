@@ -20,6 +20,11 @@ export const syncIntervals = () => ({
 export const dayMs = 86400000
 export const iso = (d) => d.toISOString().slice(0, 10)
 export const day = (date, n) => iso(new Date(Date.parse(date) + dayMs * n))
+// Today on this device.
+export function localDay() {
+  const now = new Date()
+  return iso(new Date(+now - now.getTimezoneOffset() * 60000))
+}
 // Today where the banks are, wherever the server stands.
 export const berlinDay = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())

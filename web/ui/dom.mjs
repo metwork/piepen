@@ -1,3 +1,4 @@
+// The small pieces every screen is made of: amounts, dates, icons, fields, windows and messages.
 import { distance } from '../../shared/dates.mjs'
 import { locale, t } from '../../shared/language.mjs'
 import { app } from './state.mjs'

@@ -1,4 +1,3 @@
-import { bookedUntil, budgetDate, cardDates } from './purchases.mjs'
 // Balance forecasts, available income and statistics derived from contracts.
 import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
@@ -13,6 +12,8 @@ import {
 import { accountIds, archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
 import { t } from './language.mjs'
 import { openAccounts, prepare } from './ledger.mjs'
+import { viaService } from './payment-services.mjs'
+import { bookedUntil, budgetDate, cardDates } from './purchases.mjs'
 import { unnamed } from './rows.mjs'
 
 function dailyProfile(s, today, recent, fixed, days, active) {
@@ -290,7 +291,7 @@ export function duplicateContracts(s, active) {
     const name = partnerName(c.rows[0] || s.plans?.[c.id]?.source || c, s)
       .trim()
       .toLowerCase()
-    if (!name || /^(paypal|klarna|stripe|sumup)\b/.test(name)) continue
+    if (!name || viaService(name)) continue
     const key = JSON.stringify([name, c.amount])
     const others = buckets.get(key) || []
     for (const other of others) {
@@ -518,55 +519,41 @@ export function coverage(balance, points) {
   const low = points.reduce((min, p) => (p.balance < min.balance ? p : min), { balance })
   return { low, first: balance < 0 ? { balance } : points.find((p) => p.balance < 0) }
 }
-export function monthlyGroups(rows, active, start, end) {
-  const fixed = new Set(active.flatMap((c) => c.rows))
-  const groups = [[], [], [], []]
-  for (const r of rows) {
-    if (r.date < start || r.date > end) continue
-    groups[r.transfer ? 3 : r.amount > 0 ? 0 : fixed.has(r) ? 1 : 2].push(r)
-  }
-  return groups
-}
-// Recurring income that is still due between today and the given day.
-export function expectedIncome(active, today, end) {
-  return active.filter((c) => c.amount > 0 && c.next && c.next >= today && c.next <= end)
-}
+// The payments of a period by what they are for. "ignored" holds those that do not count.
 export function statementGroups(s, active, posted, expected, excluded, contractOf = new Map()) {
   const fixed = new Map(
     active.flatMap((c) => c.rows.filter((r) => !c.end || r.date <= c.end).map((r) => [r, c])),
   )
-  const groups = [
-    t('Income'),
-    t('Contracts'),
-    t('Savings & investments'),
-    t('Other spending'),
-    t('Not counted'),
-  ].map((name) => ({ name, booked: [], pending: [], expected: [] }))
+  const group = (name) => ({ name, booked: [], pending: [], expected: [] })
+  const groups = {
+    income: group(t('Income')),
+    contracts: group(t('Contracts')),
+    savings: group(t('Savings & investments')),
+    other: group(t('Other spending')),
+    ignored: group(t('Not counted')),
+  }
   const isSaving = (cat) => (parentOf(s, cat) || cat) === special.savings
-  for (const r of posted) {
+  function bookedIn(r) {
+    if (r.transfer) return groups.ignored
+    if (r.amount > 0) return groups.income
     const c = fixed.get(r)
-    const index = r.transfer
-      ? 4
-      : r.amount > 0
-        ? 0
-        : isSaving(category(r, s, contractOf.get(r))) || (c && isSaving(c.cat))
-          ? 2
-          : c
-            ? 1
-            : 3
-    groups[index].booked.push(r)
+    if (isSaving(category(r, s, contractOf.get(r))) || (c && isSaving(c.cat))) return groups.savings
+    return c ? groups.contracts : groups.other
   }
-  for (const r of expected) {
-    const index = r.amount > 0 ? 0 : isSaving(r.cat) ? 2 : r.pending && !r.matchedContract ? 3 : 1
-    groups[index][r.pending ? 'pending' : 'expected'].push(r)
+  function expectedIn(r) {
+    if (r.amount > 0) return groups.income
+    if (isSaving(r.cat)) return groups.savings
+    return r.pending && !r.matchedContract ? groups.other : groups.contracts
   }
-  groups[4].expected.push(...excluded)
+  for (const r of posted) bookedIn(r).booked.push(r)
+  for (const r of expected) expectedIn(r)[r.pending ? 'pending' : 'expected'].push(r)
+  groups.ignored.expected.push(...excluded)
   return groups
 }
 // How much of the money for everyday spending is still left, from 0 to 1. That money is
 // the income minus contracts and savings; other spending in the period uses it up.
 export function freeShare(s, active, v, contractOf) {
-  const other = statementGroups(s, active, v.booked, v.expected, v.excluded, contractOf)[3]
+  const { other } = statementGroups(s, active, v.booked, v.expected, v.excluded, contractOf)
   const room = v.free - sum(other.booked) - sum(other.pending) - sum(other.expected)
   return room > 0 ? Math.min(1, Math.max(0, v.free / room)) : 0
 }

@@ -384,23 +384,6 @@ test('Display name and contract category leave the original transactions unchang
   assert.equal(state.rows[0].amount, 200000)
 })
 
-import { expectedIncome, monthlyGroups } from '../shared/engine.mjs'
-test('Monthly details separate contract spending, income and transfers', () => {
-  const rows = [100, -40, -20, -10, 10].map((amount, i) => ({
-    date: '2026-03-01',
-    amount,
-    transfer: i >= 3,
-  }))
-  const groups = monthlyGroups(
-    [...rows, { date: '2026-02-28', amount: -80 }],
-    [{ rows: [rows[1]] }],
-    '2026-03-01',
-    '2026-03-31',
-  )
-  assert.deepEqual(groups.map(sum), [100, -40, -20, 0])
-  assert.equal(groups[3].length, 2)
-})
-
 test('A month change without carry-over, an internal transfer and a future payment', () => {
   const state = planState()
   state.availableUntil = 'month'
@@ -681,29 +664,6 @@ test('Transactions by day with complete daily totals', () => {
   assert.equal(part.groups.at(-1).total, 700)
   assert.equal(part.remaining, 1)
   assert.deepEqual(dayGroups([]), { groups: [], remaining: 0 })
-})
-
-test('Expected income lists only outstanding income until the end of the month', () => {
-  const state = planState()
-  const row = (name, amount, date) => ({ name, amount, date, account: 'one' })
-  for (const m of ['01', '02', '03'])
-    state.rows.push(
-      row('Gehalt Muster', 300000, `2026-${m}-28`),
-      row('Kindergeld', 25000, `2026-${m}-05`),
-      row('Miete', -80000, `2026-${m}-28`),
-    )
-  state.rows.push(row('Kindergeld', 25000, '2026-04-05'))
-  const names = (today, end) =>
-    expectedIncome(
-      contracts(state, today, { includeEnded: true, includeToday: true }),
-      today,
-      end,
-    ).map((c) => [c.name, c.next])
-  assert.deepEqual(names('2026-04-20', '2026-04-30'), [['Gehalt Muster', '2026-04-28']])
-  assert.deepEqual(names('2026-04-28', '2026-04-30'), [['Gehalt Muster', '2026-04-28']])
-  assert.deepEqual(names('2026-04-20', '2026-03-31'), [])
-  state.rows.push(row('Gehalt Muster', 300000, '2026-04-27'))
-  assert.deepEqual(names('2026-04-28', '2026-04-30'), [])
 })
 
 test('Late debits and credits stay in all views and settle exactly once', () => {

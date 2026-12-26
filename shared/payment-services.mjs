@@ -7,6 +7,8 @@ const serviceName =
   /^\s*(?:sg )?(paypal|klarna|stripe|sumup|adyen|mollie|unzer|payone|ratepay|vr[ -]payment)(?:[^\p{L}\d]+(?:\p{L}|\d+|europe|bank|payments?|technology|limited|ltd|pte|inc|gmbh|com|ab|ag|bv|nv|se|publ|et|cie|sarl|sca|deutschland|germany|boulevard|royal|luxembourg)(?![\p{L}\d]))*[^\p{L}\d]*$/iu
 // The service if the name says nothing else, such as "paypal" for "PayPal Europe S.a.r.l.".
 export const serviceOf = (name) => serviceName.exec(name)?.[1].toLowerCase().replace(' ', '-') || ''
+// Whether a name begins with a service, whatever follows. Its payments need not belong together.
+export const viaService = (name) => /^(paypal|klarna|stripe|sumup)\b/i.test(name)
 
 // PayPal names the shop twice, "PP.1234.PP/. Testladen, Ihr Einkauf bei Testladen". The end can be
 // cut off, so the first one counts. The purpose of a card payment starts with the shop, followed by

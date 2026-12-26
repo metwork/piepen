@@ -3,7 +3,7 @@ import { category, frequentShops, isEveryday } from './categories.mjs'
 import { special } from './category-names.mjs'
 import { day, dayMs, distance, month, monthsBetween, validDate } from './dates.mjs'
 import { findShop } from './merchants.mjs'
-import { paidTo, serviceOf } from './payment-services.mjs'
+import { paidTo, serviceOf, viaService } from './payment-services.mjs'
 import { cycleKey, merchant } from './rows.mjs'
 
 // Months between two payments of a contract.
@@ -16,12 +16,12 @@ export function partnerName(r, s) {
   if (/kontoführungspreis|kontofuehrungspreis/i.test(r.name + ' ' + (r.note || '')))
     return 'Kontoführung'
   if (/^(stok )?staatsoberkasse\b/.test(name)) return name.replace(/^stok /, '')
-  const processor = /^(paypal|klarna|stripe|sumup)\b/.test(name)
-  if (processor && /\bapple (services|com\/bill)\b/i.test(r.note || '')) return 'Apple Services'
+  const service = viaService(name)
+  if (service && /\bapple (services|com\/bill)\b/i.test(r.note || '')) return 'Apple Services'
   const shop = findShop(r, s)
   if (
     shop &&
-    (processor ||
+    (service ||
       [
         'Streaming',
         'KI-Abos',
@@ -461,8 +461,7 @@ function partnerSeries(s, today, saved, canonical, manual, rest) {
     if (!payments.length) return []
     if (payments.length !== rest.length) rest = payments
   }
-  const generic =
-    /^(paypal|klarna|stripe|sumup)\b/.test(merchant(rest[0])) && canonical === cycleKey(rest[0])
+  const generic = viaService(merchant(rest[0])) && canonical === cycleKey(rest[0])
   const known = starts.length > 0
   const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known)
   if (generic && !pinned.length && !manual.length && !known) return []
@@ -578,10 +577,7 @@ function joinAccountChanges(groups, s) {
     const cat = category(rows[0], s)
     if (
       !name ||
-      (!known &&
-        (isEveryday(s, cat) ||
-          frequentShops.includes(cat) ||
-          /^(paypal|klarna|stripe|sumup)\b/i.test(name)))
+      (!known && (isEveryday(s, cat) || frequentShops.includes(cat) || viaService(name)))
     )
       continue
     const key = JSON.stringify([known, name, known ? null : purpose(rows[0])])

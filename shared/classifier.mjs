@@ -1,3 +1,4 @@
+// Learns from the corrections of the user which category a booking gets when no rule knows it.
 import { special } from './category-names.mjs'
 import { bankNotice } from './contracts.mjs'
 import { findShop } from './merchants.mjs'

@@ -1,3 +1,4 @@
+// The day of a purchase, which for a card is earlier than the day the bank books it.
 import { distance, validDate } from './dates.mjs'
 
 const card =

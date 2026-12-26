@@ -9,7 +9,7 @@ import { totpCode } from '../server/credentials.mjs'
 import { day, distance, month } from '../shared/dates.mjs'
 import { excelFile, finanzguruFile } from './excel-file.mjs'
 import { stop } from './firefox.mjs'
-import { message, saving, spaced, startServer, uiTest, withBanks } from './ui-app.mjs'
+import { saving, spaced, startServer, uiTest, withBanks } from './ui-app.mjs'
 
 // A new installation with a data folder of its own. Enable Banking knows one application, which is
 // complete when it is asked for the third time.

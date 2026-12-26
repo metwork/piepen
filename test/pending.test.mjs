@@ -96,8 +96,8 @@ test('A pending charge replaces just one expected payment; no extra debit on ava
   assert.equal(v.free, -1610)
   assert.equal(v.expected.length, 2)
   const groups = statementGroups(s, contracts(s, today), [], v.expected, [])
-  assert.equal(groups[1].pending.length, 1)
-  assert.equal(groups[3].pending.length, 1)
+  assert.equal(groups.contracts.pending.length, 1)
+  assert.equal(groups.other.pending.length, 1)
   assert.equal(scheduledPayments(s, today, '2026-05-31').length, 3)
   assert.equal(forecast(projected(s, 'two'), today, 1, 'fixed').points[0].balance, 0)
   s.accounts[0].balanceType = 'ITAV'

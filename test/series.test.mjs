@@ -114,8 +114,8 @@ test('Transfers, savings, spending and statement reconcile', () => {
   const v = available(s, today)
   const groups = statementGroups(s, [], s.rows, v.expected, v.excluded)
   assert.equal(category(s.rows[2], s), 'Sparen')
-  assert.equal(groups[2].booked.length, 1)
-  assert.equal(groups[4].booked.length, 2)
+  assert.equal(groups.savings.booked.length, 1)
+  assert.equal(groups.ignored.booked.length, 2)
   assert.equal(v.free, -4800)
 })
 test('Automatic monthly bank debit moves off Christmas weekend; manual date wins', () => {
@@ -175,7 +175,8 @@ test('Hosting history remains one two-month subscription after a bank switch, ne
   assert.match(c.recognition, /Account changed/)
   assert.equal(available(s, today).free, -1200)
   assert.equal(available(s, today).fixed, 0)
-  assert.equal(statementGroups(s, list, available(s, today).booked, [], [])[1].booked.length, 1)
+  const { contracts: fixed } = statementGroups(s, list, available(s, today).booked, [], [])
+  assert.equal(fixed.booked.length, 1)
 })
 test('Known subscriptions tolerate moderate changes and a shifted billing day', () => {
   const s = state()

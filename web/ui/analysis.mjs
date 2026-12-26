@@ -18,6 +18,7 @@ import { rows } from './bookings.mjs'
 import { dot, labelText, paint } from './category-look.mjs'
 import { sparkline } from './chart.mjs'
 import { btn, date, esc, fmt, icon } from './dom.mjs'
+import { base, difference, verdict } from './evaluations.mjs'
 import {
   euros,
   gauge,
@@ -30,7 +31,6 @@ import {
   splitBar,
 } from './figures.mjs'
 import { missingSalarySection } from './home.mjs'
-import { base, difference, verdict } from './insights.mjs'
 import { pages } from './pages.mjs'
 import { paymentRows } from './payments.mjs'
 import { app } from './state.mjs'
@@ -242,9 +242,10 @@ export function statementPage() {
         (planned ? paymentRows(items) : rows(items)) +
         '</details>'
       : ''
-  const detail = p.groups
-    .map(({ name, booked, pending, expected }, i) => {
-      const ignored = i === 4
+  const detail = Object.values(p.groups)
+    .map((group) => {
+      const { name, booked, pending, expected } = group
+      const ignored = group === p.groups.ignored
       const all = [...booked, ...pending, ...expected]
       const title = '<span>' + name + '</span><b>' + (ignored ? all.length : fmt(sum(all))) + '</b>'
       if (!all.length) return '<div class="periodEmpty">' + title + '</div>'

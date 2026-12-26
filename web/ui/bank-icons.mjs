@@ -1,3 +1,4 @@
+// The icon of a bank, for a connection or an account.
 import { bankSlug } from '../bank-list.mjs'
 import { bankFiles } from '../bank-files.mjs'
 import { icon } from './dom.mjs'

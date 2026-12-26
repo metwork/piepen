@@ -7,15 +7,17 @@ import {
   trainClassifier,
   updateTraining,
 } from '../../shared/classifier.mjs'
+import { localDay } from '../../shared/dates.mjs'
 import { captureForecast, prepare } from '../../shared/engine.mjs'
 import { language, t } from '../../shared/language.mjs'
 import { MergeConflict, mergeStates } from '../../shared/merge.mjs'
 import { api } from './api.mjs'
 import { showProgress, syncResult } from './bank-status.mjs'
 import { $, dialog, notice } from './dom.mjs'
+import { example } from './example.mjs'
 import { useLanguage } from './preferences.mjs'
 import { render, showLogin } from './screens.mjs'
-import { app, example, localDay, storage } from './state.mjs'
+import { app, storage } from './state.mjs'
 import { updateUnseen } from './unseen.mjs'
 import { renew } from './update.mjs'
 
