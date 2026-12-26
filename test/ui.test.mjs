@@ -271,6 +271,8 @@ async function browser(t) {
     await settle()
   }
   const load = async (method, params) => {
+    // A picture that is broken off while it loads counts as an error of the page.
+    await page('await Promise.allSettled([...document.images].map((img) => img.decode()))')
     await send('browsingContext.' + method, { context, wait: 'complete', ...params })
     await page(
       'for (let i = 0; i < 100 && !document.querySelector("main")?.children.length; i++)' +
