@@ -19,7 +19,7 @@ import {
   labelNames,
   cycleKey,
 } from '../shared/engine.mjs'
-import { brandLogos } from '../web/logos.mjs'
+import { embeddedLogos } from '../scripts/logos.mjs'
 
 const state = () => prepare({ balance: 0, rows: [], tags: {}, cycles: {} })
 const debit = (name, note = '') => ({
@@ -39,7 +39,7 @@ test('Every local shop resolves to its own record and an existing category', () 
     assert.ok(labels.includes(shop.cat), shop.cat)
   }
   for (const name of ["McDonald's", 'Anthropic', 'OpenAI', 'Spotify', 'REWE', 'Netflix']) {
-    assert.ok(brandLogos[name][1].startsWith('M'))
+    assert.ok(embeddedLogos[name][1].startsWith('M'))
   }
 })
 test('Processors, different spellings and specific services use broad categories', () => {

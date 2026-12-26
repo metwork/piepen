@@ -1,38 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { serviceWorker } from '../server/worker.mjs'
+import { publish } from '../server/files.mjs'
 
-test('The service worker lists app files and renames its cache when one changes', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'piepen-worker-'))
-  t.after(() => rmSync(dir, { recursive: true }))
-  mkdirSync(join(dir, 'shops'))
-  const file = (name, text) => {
-    writeFileSync(join(dir, name), text)
-    return pathToFileURL(join(dir, name))
-  }
-  const assets = new Map([
-    ['/sw.js', file('sw.js', readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8'))],
-    ['/app.mjs', file('app.mjs', 'one')],
-    ['/shops/rewe.png', file('shops/rewe.png', 'png')],
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url))
+
+test('The worker lists the app files, and each change of a file gives the app another name', () => {
+  const contents = new Map([
+    ['/', Buffer.from('page')],
+    ['/sw.js', read('web/sw.js')],
+    ['/app.mjs', Buffer.from('one')],
+    ['/shared/version.mjs', read('shared/version.mjs')],
+    ['/shops/rewe.png', Buffer.from('icon')],
   ])
-  const settings = (source) =>
-    JSON.parse(/^const \{ cache, files, onDemand \} = (.*)$/m.exec(source)[1])
-  const first = settings(serviceWorker(assets))
-  assert.deepEqual(first.files, ['./app.mjs'])
-  assert.deepEqual(first.onDemand, ['/banks/', '/shops/'])
-  assert.match(first.cache, /^piepen-[0-9a-f]{12}$/)
-  assert.equal(settings(serviceWorker(assets)).cache, first.cache)
-  file('app.mjs', 'two')
-  assert.notEqual(settings(serviceWorker(assets)).cache, first.cache)
-  file('shops/rewe.png', 'new logo')
-  const icons = settings(serviceWorker(assets)).cache
-  file('app.mjs', 'one')
-  assert.notEqual(icons, first.cache)
+  const { files, program } = publish(contents)
+  const line = (path, pattern) => pattern.exec(files.get(path).body.toString())[1]
+  const worker = JSON.parse(line('/sw.js', /^const \{ cache, files, onDemand \} = (.*)$/m))
+  assert.deepEqual(worker, {
+    cache: 'piepen-' + program,
+    files: ['./', './app.mjs', './shared/version.mjs'],
+    onDemand: ['/banks/', '/shops/'],
+  })
+  assert.match(program, /^[0-9a-f]{12}$/)
+  assert.equal(line('/shared/version.mjs', /^export const fingerprint = '(.*)'$/m), program)
+  assert.equal(publish(contents).program, program)
+  const names = new Set([program])
+  for (const path of contents.keys()) {
+    const changed = Buffer.concat([contents.get(path), Buffer.from('\n')])
+    names.add(publish(new Map(contents).set(path, changed)).program)
+  }
+  assert.equal(names.size, contents.size + 1)
+  // Devices store the headers with the files, so all of them are sent again after a change.
+  const strict = publish(contents, new Map([['Referrer-Policy', 'same-origin']]))
+  assert.notEqual(strict.program, program)
+  for (const [path, { tag }] of files) assert.notEqual(strict.files.get(path).tag, tag, path)
 })
 
 test('A push shows its text and opens the start page, where the news stand', () => {
@@ -42,7 +44,7 @@ test('A push shows its text and opens the start page, where the news stand', () 
     addEventListener: (type, run) => (handlers[type] = run),
     registration: { showNotification: (title, { body, data }) => shown.push([body, data.url]) },
   }
-  runInNewContext(readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8'), { self })
+  runInNewContext(read('web/sw.js').toString(), { self })
   for (const alerts of [['consentEnding'], ['price', 'expense']])
     handlers.push({ data: { json: () => ({ alerts, body: alerts.join() }) }, waitUntil() {} })
   assert.deepEqual(shown, [

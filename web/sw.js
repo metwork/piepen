@@ -1,8 +1,13 @@
-// server/worker.mjs replaces the next line with the cache name and the list of app files.
+// server/files.mjs fills the next line in with the cache name and the list of app files.
 const { cache, files, onDemand } = { cache: 'piepen-dev', files: [], onDemand: [] }
 self.addEventListener('install', (e) =>
   e.waitUntil(caches.open(cache).then((c) => c.addAll(files))),
 )
+// Open pages need the files of their own version. So a new one only takes over when they are closed
+// or when one of them asks for it and then loads itself again.
+self.addEventListener('message', (e) => {
+  if (e.data === 'takeOver') self.skipWaiting()
+})
 self.addEventListener('activate', (e) =>
   e.waitUntil(
     Promise.all([
@@ -21,21 +26,28 @@ self.addEventListener('activate', (e) =>
     ]),
   ),
 )
-const local = (path) => new URL('.' + path, self.registration.scope).href
+const address = (path) => new URL(path, self.registration.scope).href
+const app = new Set(files.map(address))
+const stored = (request) =>
+  caches
+    .open(cache)
+    .then((c) => c.match(request, { ignoreVary: true }))
+    .catch(() => {})
 self.addEventListener('fetch', (e) => {
-  const url = e.request.url
-  // App files come from the network when possible, so an update shows at once.
-  if (files.some((f) => new URL(f, self.registration.scope).href === url))
-    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)))
-  // Icons only change with a new cache name, so a stored copy is used first.
-  else if (e.request.method === 'GET' && onDemand.some((p) => url.startsWith(local(p))))
+  const url = e.request.url.split('#')[0]
+  // The app starts from the device. web/ui/update.mjs notices when the server has another version.
+  if (app.has(url)) e.respondWith(stored(e.request).then((res) => res || fetch(e.request)))
+  // Icons are stored when they are first shown.
+  else if (
+    e.request.method === 'GET' &&
+    onDemand.some((path) => url.startsWith(address('.' + path)))
+  )
     e.respondWith(
-      caches.open(cache).then(async (c) => {
-        const stored = await c.match(e.request)
-        if (stored) return stored
-        const res = await fetch(e.request)
-        if (res.ok) await c.put(e.request, res.clone())
-        return res
+      stored(e.request).then(async (res) => {
+        if (res) return res
+        const fresh = await fetch(e.request)
+        if (fresh.ok) await caches.open(cache).then((c) => c.put(e.request, fresh.clone()))
+        return fresh
       }),
     )
 })

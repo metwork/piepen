@@ -10,6 +10,7 @@ import { app, example, unfolded } from './state.mjs'
 import { api, signedIn } from './sync.mjs'
 import { clearFilters } from './transactions.mjs'
 import { leaveList } from './unseen.mjs'
+import { renewFirst } from './update.mjs'
 
 // Clears the app behind these screens.
 function lockApp() {
@@ -98,6 +99,8 @@ export const appGuide = ({ secret, uri, qr }) =>
 
 // Shows what this browser gets to see, depending on what the server says about it.
 export async function enter(session, setupToken) {
+  // This page can have been open since before an update.
+  if (await renewFirst(session.program)) return
   app.twoFactor = !!session.twoFactor
   if (session.authenticated) await (session.bankStep ? bankStep() : signedIn())
   else if (session.twoFactorMissing) await requireTwoFactor()

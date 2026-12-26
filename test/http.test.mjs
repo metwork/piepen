@@ -11,6 +11,7 @@ import { buffer, json } from 'node:stream/consumers'
 import { setTimeout as delay } from 'node:timers/promises'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { totpCode } from '../server/credentials.mjs'
+import { security } from '../server/files.mjs'
 import { openStore } from '../server/store.mjs'
 import { freePort } from './free-port.mjs'
 
@@ -181,6 +182,37 @@ test('Two separate HTTP sessions with versioning and sign-out', { timeout: 30000
       '/%2e%2e/.env',
     ])
       assert.equal((await fetch(origin + path)).status, 404, path)
+  })
+  await t.test('Files travel packed and only again after a change', async () => {
+    const ask = async (path, headers) => {
+      const res = await fetch(origin + path, { headers })
+      const encoding = res.headers.get('content-encoding')
+      return { res, encoding, tag: res.headers.get('etag'), text: await res.text() }
+    }
+    const plain = await ask('/ui/home.mjs', { 'Accept-Encoding': 'identity' })
+    const packed = await ask('/ui/home.mjs', { 'Accept-Encoding': 'br, gzip' })
+    assert.deepEqual([plain.encoding, packed.encoding], [null, 'gzip'])
+    assert.equal(packed.text, plain.text)
+    assert.equal(plain.res.headers.get('cache-control'), 'no-cache')
+    for (const [name, value] of security)
+      for (const path of ['/', '/api/session'])
+        assert.equal((await fetch(origin + path)).headers.get(name), value, name)
+    // A proxy that packs on its own may add something to the tag.
+    for (const tag of [packed.tag, packed.tag.replace(/"$/, '-zstd"')]) {
+      const { res, text } = await ask('/ui/home.mjs', { 'If-None-Match': tag })
+      assert.deepEqual([res.status, text, res.headers.get('etag')], [304, '', packed.tag])
+    }
+    const other = await ask('/ui/banks.mjs', { 'If-None-Match': packed.tag })
+    assert.equal(other.res.status, 200)
+    const icon = await ask('/piepen-48.png', { 'Accept-Encoding': 'gzip' })
+    assert.equal(icon.encoding, null, 'pictures are packed already')
+  })
+  await t.test('Page, worker and answers name the same program', async () => {
+    const text = async (path) => (await fetch(origin + path)).text()
+    const { program } = await (await post('session')).json()
+    assert.match(program, /^[0-9a-f]{12}$/)
+    assert.ok((await text('/shared/version.mjs')).includes("fingerprint = '" + program + "'"))
+    assert.ok((await text('/sw.js')).includes('"piepen-' + program + '"'))
   })
   assert.equal((await post('state')).status, 401)
   assert.equal((await (await post('session')).json()).setup, true)

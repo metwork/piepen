@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
 import { shopIndex, shopSlug } from '../shared/merchants.mjs'
 import { providers, providerSlug } from '../web/payment-providers.mjs'
+import { embeddedLogos } from '../scripts/logos.mjs'
+import { brandLogos } from '../web/logos.mjs'
 import { shopFiles } from '../web/shop-files.mjs'
 import { shopSites } from '../scripts/shop-sites.mjs'
 
@@ -39,6 +41,17 @@ test('Common payees are found without false matches', () => {
     ['GLS Gemeinschaftsbank', undefined],
   ])
     assert.equal(index.lookup({ name, note: '' })?.name, shop, name)
+})
+test('The app only loads the drawn logos of merchants without an icon', () => {
+  const hasIcon = (name) => Object.hasOwn(shopFiles, shopSlug(name))
+  assert.deepEqual(Object.keys(brandLogos).filter(hasIcon), [])
+  assert.deepEqual(
+    Object.keys(embeddedLogos).filter((name) => !hasIcon(name)),
+    [],
+  )
+  const names = new Set(directory.map((s) => s.brand))
+  for (const name of Object.keys({ ...brandLogos, ...embeddedLogos }))
+    assert.ok(names.has(name), name)
 })
 test('Every shipped merchant icon is listed and exists', () => {
   const slugs = new Set([...Object.keys(shopSites).map(shopSlug), ...providers.map((p) => p.slug)])

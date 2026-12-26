@@ -4,41 +4,18 @@ import { languages } from './shared/language.mjs'
 import { openStore } from './server/store.mjs'
 import { access, ensureSetup, languageOf, pushService } from './server/access.mjs'
 import { RequestError } from './server/errors.mjs'
+import { acceptsGzip, publish, readFiles, security, sendFile } from './server/files.mjs'
 import { banking, client, validBackfill, vault } from './server/bank.mjs'
 import { checkAccess } from './server/bank-access.mjs'
 import { logError } from './server/log.mjs'
 import { visitor } from './server/visitor.mjs'
-import { serviceWorker } from './server/worker.mjs'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { pipeline } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createGunzip, createGzip } from 'node:zlib'
-// Only files found here at startup can be requested. Everything in web/ and shared/ is public.
-const assets = new Map([['/', new URL('./web/index.html', import.meta.url)]])
-for (const [prefix, folder] of [
-  ['/', 'web/'],
-  ['/ui/', 'web/ui/'],
-  ['/styles/', 'web/styles/'],
-  ['/banks/', 'web/banks/'],
-  ['/shops/', 'web/shops/'],
-  ['/shared/', 'shared/'],
-  ['/shared/languages/', 'shared/languages/'],
-])
-  for (const entry of readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }))
-    if (entry.isFile())
-      assets.set(prefix + entry.name, new URL(folder + entry.name, import.meta.url))
-const worker = serviceWorker(assets)
-const types = {
-  html: 'text/html',
-  mjs: 'text/javascript',
-  js: 'text/javascript',
-  css: 'text/css',
-  svg: 'image/svg+xml',
-  png: 'image/png',
-  webmanifest: 'application/manifest+json',
-}
+const { files, program } = publish(readFiles())
 if (existsSync('.env')) process.loadEnvFile('.env')
 const { EB_APP_ID, EB_KEY_FILE, FM_KEY, FM_PORT = '5173' } = process.env
 const origin = process.env.FM_ORIGIN || 'http://127.0.0.1:' + FM_PORT
@@ -205,6 +182,7 @@ const handlers = {
     const { links = [], progress = null } = bank?.snapshot() || {}
     const version = db.version()
     return {
+      program,
       version,
       language: languageOf(db),
       historyRange: historyRange(),
@@ -327,13 +305,8 @@ const server = http
   .createServer(async (req, res) => {
     unanswered.add(res)
     res.once('close', () => unanswered.delete(res))
-    res.setHeader('Referrer-Policy', 'no-referrer')
-    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeaders(security)
     res.setHeader('Cache-Control', 'no-store')
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-    )
     if (req.headers.host !== base.host || !req.url.startsWith('/')) return res.writeHead(403).end()
     const [path, query] = req.url.split('?')
     if (path === '/callback') {
@@ -360,8 +333,7 @@ const server = http
         res.statusCode = status
         res.setHeader('Content-Type', 'application/json')
         // The whole state is large and shrinks to a fifth.
-        if (text.length < 10000 || !/\bgzip\b/.test(req.headers['accept-encoding']))
-          return res.end(text)
+        if (text.length < 10000 || !acceptsGzip(req)) return res.end(text)
         res.setHeader('Content-Encoding', 'gzip')
         const packed = createGzip()
         packed.pipe(res)
@@ -371,7 +343,7 @@ const server = http
         return json({ error: 'Invalid request.' }, 403)
       if (!db)
         return path === '/api/session'
-          ? json({ managed: false })
+          ? json({ managed: false, program })
           : json({ error: 'The server is not set up yet.' }, 503)
       const action = path.slice(5)
       // auth.route checks sessions for its own actions.
@@ -399,7 +371,11 @@ const server = http
         }
         if (accessRoute) {
           const answer = await auth.route(action, args, req, res)
-          if (action === 'session') answer.bankStep = !bank && db.read('bankStep', false)
+          if (action === 'session')
+            Object.assign(answer, {
+              program,
+              bankStep: !bank && db.read('bankStep', false),
+            })
           return json(answer)
         }
         const result = await handler(args, req, res)
@@ -420,20 +396,8 @@ const server = http
       }
     }
 
-    const file = assets.get(path)
-    if (!file) return res.writeHead(404).end()
-    try {
-      const data = path === '/sw.js' ? worker : await readFile(file)
-      res
-        .writeHead(200, {
-          'Content-Type': types[path.split('.').pop()] || types.html,
-          'Cache-Control': 'no-cache',
-        })
-        .end(data)
-    } catch (e) {
-      logError('Static file unreadable', e)
-      res.writeHead(404).end()
-    }
+    if (!files.has(path)) return res.writeHead(404).end()
+    sendFile(files.get(path), req, res)
   })
   .listen(+FM_PORT, process.env.FM_BIND || '127.0.0.1', () => {
     console.log(origin)

@@ -9,6 +9,7 @@ import { enter } from './ui/sign-in.mjs'
 import { api, opened, refreshBank } from './ui/sync.mjs'
 import { filtered } from './ui/transactions.mjs'
 import { leaveList, useList } from './ui/unseen.mjs'
+import { renewFirst } from './ui/update.mjs'
 
 document.onclick = (e) => {
   const button = e.target.closest('[data-act]')
@@ -71,7 +72,14 @@ window.onhashchange = () => {
 }
 // These come after the handlers above, so they also cover what a tap has just brought up.
 for (const type of ['pointerdown', 'keydown', 'wheel', 'click', 'change', 'input'])
-  window.addEventListener(type, useList, { passive: true })
+  window.addEventListener(
+    type,
+    () => {
+      app.lastUse = Date.now()
+      useList()
+    },
+    { passive: true },
+  )
 
 window.addEventListener('pageshow', (e) => {
   if (e.persisted && app.managed) location.reload()
@@ -107,6 +115,7 @@ async function startup() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
   try {
     const session = await api('session')
+    if (await renewFirst(session.program)) return
     app.managed = session.managed
     if (!app.managed) {
       render()

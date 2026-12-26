@@ -15,6 +15,7 @@ import { render } from './render.mjs'
 import { showLogin } from './sign-in.mjs'
 import { app, example, localDay, storage } from './state.mjs'
 import { updateUnseen } from './unseen.mjs'
+import { renew } from './update.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -143,6 +144,8 @@ export async function api(path, body = {}) {
 // An open form and a search refer to the rows on screen. The next check after they are
 // done applies the new state.
 const editing = () => dialog.open || !!document.activeElement?.matches('main input, main select')
+// A new version does not interrupt anybody who uses the page.
+const unused = () => !editing() && !app.saving && !app.progress && Date.now() - app.lastUse > 60000
 
 // Runs an action if one is given, and then applies what has changed on the server.
 export async function loadBank(path = 'state', args = {}, quiet = false) {
@@ -177,6 +180,7 @@ export async function loadBank(path = 'state', args = {}, quiet = false) {
     app.bankReady = result.bank
     app.accessInEnv = !!result.accessInEnv
     app.pushKey = result.publicKey
+    app.program = result.program
     if (changed) {
       if (result.state) {
         app.base = JSON.stringify(result.state)
@@ -298,6 +302,7 @@ export const refreshBank = () => {
     loadBank('state', {}, true).then(
       () => {
         offline = false
+        renew(app.program, unused)
       },
       (e) => {
         if (!offline) notice(e.message)

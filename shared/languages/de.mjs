@@ -654,6 +654,7 @@ export default {
   'Load older transactions': 'Ältere Buchungen nachladen',
   Loan: 'Kredit',
   'Loan account': 'Kreditkonto',
+  'Loading the new version …': 'Neue Version wird geladen …',
   'Local data copied': 'Übernommen',
   'Local model · Score {percent}': 'Lokales Modell · Modellwert {percent}',
   'Lost a device?': 'Gerät verloren?',

@@ -29,7 +29,7 @@ git pull --ff-only
 docker compose up -d --build
 ```
 
-The version at the end of **Settings** tells whether the update has arrived. It is the day of the last change to the program, for example `2026.12.25`.
+The version at the end of **Settings** tells whether the update has arrived. It is the day of the last change to the program, for example `2026.12.25`. Devices fetch a new version the next time Piepen is opened. A page that stays open loads itself again once nobody has used it for a minute.
 
 When the server stops, it first finishes running requests and bank fetches, for at most eight seconds. Banks that are still due follow after the next start.
 
@@ -45,7 +45,7 @@ Use an HTTPS origin reachable from your phone. On an iPhone, `localhost` points 
 4. In Safari, use **Share → Add to Home Screen**. Launch the installed app and sign in with your password and two-factor code. Leave "Stay signed in on this device for 30 days" ticked so the phone stays signed in.
 5. In settings, open notifications, turn them on and send a test notification. See [WebKit's guide to Web Push for Home Screen apps on iOS 16.4 and later](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
-The service worker caches static assets only. Sign-in and access to server data require a connection.
+The app stays on the device and opens from there. That copy holds no financial data, so signing in and seeing your data require a connection.
 
 ## Sign-in and lost access
 

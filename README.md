@@ -112,7 +112,7 @@ npm run build
 | `scripts/`              | Setup, restore and build commands                                                                  |
 | `test/`                 | Automated tests                                                                                    |
 
-All files in `web/` and `shared/` are publicly served. The server fills in the service worker's file list and cache name itself, so a changed file reaches installed apps without a manual version bump. Stylesheets load in the order `web/index.html` links them, so a later file overrides an earlier one. Write code comments, commit messages and documentation in English.
+All files in `web/` and `shared/` are publicly served. The server reads them once at startup, so restart it after a change. The app starts from its copy on the device and compares its fingerprint with that of the server's files. If they differ, it fetches the new files before it shows anything, so a changed file reaches installed apps without a manual version bump. Stylesheets load in the order `web/index.html` links them, so a later file overrides an earlier one. Write code comments, commit messages and documentation in English.
 
 ### Languages
 

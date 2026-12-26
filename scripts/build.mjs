@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { findShop, shopSlug } from '../shared/merchants.mjs'
+import { brandLogos } from '../web/logos.mjs'
 import { shopFiles } from '../web/shop-files.mjs'
+import { embeddedLogos } from './logos.mjs'
 
 const text = (f) => readFileSync(f, 'utf8').replaceAll('\r\n', '\n')
 const read = (f) => text('web/' + f)
@@ -44,7 +46,8 @@ async function exampleIcons() {
   const brands = app.data.rows.map((r) => findShop(r, app.data)?.brand).filter(Boolean)
   return [...new Set(brands.map(shopSlug))].filter((slug) => Object.hasOwn(shopFiles, slug)).sort()
 }
-// Replaces web/shop-icons.mjs. All other merchants get a drawn logo or their initials.
+// Replaces web/shop-icons.mjs. All other merchants get a drawn logo or their initials, so there are
+// more of these than in web/logos.mjs.
 const embeddedIcons = {
   name: 'embedded-icons',
   setup({ onLoad }) {
@@ -60,6 +63,9 @@ const embeddedIcons = {
           '\nexport const shopIcon = (slug) => images[slug]',
       }
     })
+    onLoad({ filter: /[\\/]web[\\/]logos\.mjs$/ }, () => ({
+      contents: 'export const brandLogos = ' + JSON.stringify({ ...embeddedLogos, ...brandLogos }),
+    }))
   },
 }
 const { outputFiles } = await build({

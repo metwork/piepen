@@ -166,6 +166,9 @@ export const app = {
   accessInEnv: false,
   saving: false,
   locked: false,
+  // The version of the program on the server, and when somebody last used this page.
+  program: '',
+  lastUse: Date.now(),
 }
 Object.setPrototypeOf(app.data.tags, null)
 // Reservations are copied on every read, so they are compared by content.
