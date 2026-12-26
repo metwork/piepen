@@ -19,6 +19,7 @@ import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
 import { chooseFile, importPage, undoDialog } from './import-dialog.mjs'
 import { budgetForm, categoryDialog, openList, reserveForm, showYear } from './insights.mjs'
+import { closeNews, showAllNews } from './news.mjs'
 import { toggleAmounts } from './preferences.mjs'
 import { evaluations, render } from './render.mjs'
 import {
@@ -226,6 +227,12 @@ const actions = {
     $('[data-act=newOnly]')?.focus({ preventScroll: true })
   },
   showBanks,
+  allNews: showAllNews,
+  // The news about a period that is over. The page is drawn once the address has changed.
+  lastPeriod() {
+    openPage('statistics')
+    app.monthOffset = -1
+  },
   manageShops: () => manageShops(),
   dataPrefs: () => dataSettings(),
   notifications: () => notificationSettings(),
@@ -291,6 +298,12 @@ const actionsWithArgument = {
   confirmPair: (index) => confirmPair(+index),
   rejectPair: (index) => rejectPair(+index),
   goto: openPage,
+  // The forecast of one account with what is certain, for the news that its money runs out.
+  outlook(id) {
+    openPage('forecast')
+    Object.assign(app, { scope: id, mode: 'fixed' })
+  },
+  closeNews: (index) => closeNews(+index),
   renew: renewDialog,
   disconnect: disconnectDialog,
   account: (id) => accountForm(account(id)),

@@ -131,6 +131,9 @@ export const app = {
   suggestions: [],
   // Contracts whose last debit did not arrive.
   missing: [],
+  // What the start page tells, and whether all of it is on screen.
+  news: [],
+  allNews: false,
   contractOrder: 'interval',
   contractFilter: 'all',
   monthOffset: 0,

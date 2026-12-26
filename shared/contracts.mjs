@@ -558,7 +558,10 @@ const samePayday = 10
 // A salary that only a file knows starts the current period as long as the next one can still come.
 const recentPayday = 62
 // Salary series and every deposit that counts as salary, booked or only reserved.
-function salaryDeposits(s, today) {
+function salaryDeposits(all, today) {
+  // Debits say nothing about it and are most of the bookings.
+  const incoming = all.rows.filter((r) => r.amount > 0)
+  const s = { ...all, ownerMatch: all.ownerMatch, rows: incoming }
   const active = contracts(s, today)
   const contractOf = bookingContracts(s, today, active)
   const salaries = active.filter((c) => c.amount > 0 && category(c, s) === special.salary)
@@ -584,7 +587,7 @@ function salaryDeposits(s, today) {
   const reserved = openAccounts(s)
     .flatMap((a) => a.pending || [])
     .filter((r) => isSalary(r) || (employer(r) && !extra(r)))
-  return { salaries, salaryRows, byId, deposits: s.rows.filter(isSalary), reserved }
+  return { salaries, salaryRows, byId, deposits: incoming.filter(isSalary), reserved }
 }
 export function incomePeriod(s, today) {
   if (s.availableUntil === 'month') return { start: month(today, 0, 1), date: month(today, 1, 1) }

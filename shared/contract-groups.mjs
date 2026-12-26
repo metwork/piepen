@@ -235,12 +235,13 @@ function claim(own, interval, toSchedule) {
 // schedule only gets one payment for each of its dates and earlier ones out of the rhythm of a
 // contract, and only what fits it better. Returns whether a payment stays where it is.
 function keeper(rows, manual, s, today, divide) {
-  // Joined contracts are one, with the settings of the chosen one.
+  // Joined contracts are one, with the settings of the chosen one. One whose payments are not among
+  // these has nothing to keep.
   const chosen = (id) => s.mergedContracts?.[id] || id
   const confirmed = (list) =>
     divide(list)
       .map(([id, own]) => [chosen(id), own])
-      .filter(([id]) => s.cycles[id] && !s.plans[id]?.source)
+      .filter(([id, own]) => own.length && s.cycles[id] && !s.plans[id]?.source)
   const known = manual.length ? confirmed(rows) : []
   if (!known.length) return () => false
   // A payment that is booked for a later day needs its date as well.

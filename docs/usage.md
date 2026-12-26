@@ -1,11 +1,11 @@
 # Using Piepen
 
-| Tab          | What you can do                                                                                                                                                                                |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview     | Check available income and how current the bank data is, see which accounts have new transactions, open the monthly statement, view transactions per account or group and see the next debits. |
-| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.                                                                        |
-| Contracts    | See recurring income and expenses by frequency, confirm what Piepen has found and check the next 90 days in the calendar.                                                                      |
-| Insights     | See what came in, what you spent and what is left, month by month. Each topic opens on a page of its own.                                                                                      |
+| Tab          | What you can do                                                                                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview     | Check available income and how current the bank data is, read what is new, see which accounts have new transactions, open the monthly statement, view transactions per account or group and see the next debits. |
+| Transactions | Browse transactions by day with daily totals, search and filter them, correct categories and review possible transfers.                                                                                          |
+| Contracts    | See recurring income and expenses by frequency, confirm what Piepen has found and check the next 90 days in the calendar.                                                                                        |
+| Insights     | See what came in, what you spent and what is left, month by month. Each topic opens on a page of its own.                                                                                                        |
 
 The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the [language](#language), the income period, transactions left to review, categories, merchants, automatic categorization, the names of the account holders, bank notices without an amount, accounts, the bank sync, sign-in and devices, and notifications. Whatever you choose directly in the list is saved at once. Open data and backup to download a backup, [bring in older transactions from Finanzguru](#older-transactions-from-finanzguru) or export transactions to CSV with an account column.
 
@@ -26,6 +26,26 @@ Open **Accounts** and select an account to see its balance and when the bank rep
 Turn on **Mark account as closed** once an account no longer exists at its bank. Piepen then stops fetching it and leaves its last balance out of the total, the forecast and the emergency fund. Its transactions stay, also in the insights. Closed accounts stand at the end of the list under **Closed**. If a bank reports that it does not know an account any more, the same mark is offered next to that message under **Bank connections**. Contracts go on as soon as the next payment comes from another account. One that you entered by hand keeps the closed account until you choose another one. Turn the switch off to bring the account back.
 
 **Sort** changes the order within each group. Expand a bank under **Bank connections** to review consent and connection details.
+
+## News
+
+**News** on the overview says what happened and what needs you. Up to three lines show at first, and the link below them opens the others. Select a line to get to the contract, the transaction or the page it is about. If there is nothing new, the area is not there.
+
+Yellow lines come first and stay until the matter is settled:
+
+- **A bank needs you.** Its consent ends within two weeks or has ended, or it has sent no new data for a while.
+- **The money on an account does not last** for the contracts of the next two weeks. The line names the day the account falls below zero and how much is missing. It takes a balance that is at most two days old. Piepen leaves out accounts that are below zero most of the time, such as a card that is settled once a month, and shortages that other deposits covered around this time in two of the last three months.
+
+The other lines go away on their own after a while. The **×** removes one at once, on all devices:
+
+- **Possibly charged twice:** the same amount to the same payee within three days.
+- **Payment missing?** A debit is at least seven days late, although the bank has sent data since.
+- **New contract recognized:** Piepen found it in the last 30 days. **Confirm** and **Not a contract** answer right there.
+- **A contract has become more expensive:** the latest debit is at least €1 above the highest of the three before it. If the amount changes all the time, for example with your usage, it has to double.
+- **Unusually high expense:** at least €100 and far more than you usually pay this merchant or in this category. With nothing to compare it with, the limit is €300.
+- **A rare debit is due soon:** at least €50 that a contract charges every three months or less often, two weeks ahead.
+- **A budget is used up:** the line names the days until the next one begins.
+- **A period is over:** what was left of it, from the third day of the new one on.
 
 ## New transactions
 
@@ -178,7 +198,7 @@ Two similar purchases in everyday spending categories generally need a subscript
 **Contracts → Review** collects everything Piepen is not sure about. Below each detected contract stands the reason for it, and you answer right there with **Confirm** or **Not a contract**. In the list of contracts, **Not confirmed** marks those that still wait for an answer. The page also asks about three special cases:
 
 - **Possible duplicates** and **Parallel subscriptions** show two series with the same provider and amount, on different accounts or on two days of the month. Decide whether they are one contract or two. One contract keeps the bookings of both and plans only one of the debits. Two contracts get names of their own.
-- **Payment missing?** names a debit that is at least seven days late. The contract may be over, the payment may come later, or its amount, day or interval may have changed.
+- **Payment missing?** names a debit that is at least seven days late, once the bank has sent data since. The contract may be over, the payment may come later, or its amount, day or interval may have changed.
 
 To begin a contract with a single transaction, open it, select **Contract** and choose how often it is paid under **Interval**. If the counterparty already has contracts, or a payment service collected the money, the new one takes this payment and those that continue it at the same shop. The others keep their bookings, names and settings. **Not a contract** in the same place then only covers this payment and those like it. Without other contracts it covers all payments to the counterparty, and so does the interval if they keep their distance.
 
@@ -218,4 +238,4 @@ SQLite stores financial data, bank connections, sign-in data and push subscripti
 
 Changes are saved immediately after confirmation. Active devices check for updates every 15 seconds and when returning to the app. Open forms and a search you are typing stay intact during background refreshes. If a bank sync or another device saved in the meantime, Piepen merges your change into the newer data and saves again. New and removed transactions, other fields and other categories all combine. Only when both sides changed the same value differently, for example the category of one transaction, is your save rejected. Piepen then reloads the saved version and asks you to repeat the change.
 
-Push notifications cover higher contract debits, bank consents that end within two weeks or have ended, and unusually large individual expenses from the past seven days. With at least three earlier payments to the same counterparty in 90 days, the threshold is three times the median with a €50 minimum. Otherwise it is €300. Behind a payment service the shop counts as the counterparty. Transfers and recurring charges are excluded from the outlier check. Neither the initial import nor one from a file sends alerts. Messages omit merchant names and amounts. Subscriptions persist after sign-out. Disable push and sign out before handing a device to someone else.
+Push notifications cover higher contract debits and unusually high expenses from the past seven days, and bank consents that end within two weeks or have ended. The rules are those of the [news](#news), and a tap opens the overview, where the line says what it is about. Neither the initial import nor one from a file sends alerts. Messages omit merchant names and amounts. Subscriptions persist after sign-out. Disable push and sign out before handing a device to someone else.

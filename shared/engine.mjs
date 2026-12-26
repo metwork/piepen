@@ -15,6 +15,7 @@ export {
   emergencyFund,
   reserveMonths,
 } from './insights.mjs'
+export { hideNews, highExpenses, news, priceIncreases } from './news.mjs'
 export { special } from './category-names.mjs'
 export { historyRanges, syncIntervals, iso, day, month, sum, cents } from './dates.mjs'
 export {

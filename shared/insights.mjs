@@ -312,6 +312,10 @@ export function monthlyIncome(base) {
   )
 }
 
+// A price that changes with most payments follows the usage or an exchange rate.
+export const steadyPrice = (rows) =>
+  new Set(rows.map((r) => r.amount)).size <= Math.max(2, rows.length / 2)
+
 // Fixed costs per month and year, their course over twelve months and contracts that
 // became more expensive.
 export function fixedCosts(base) {
@@ -349,10 +353,8 @@ export function fixedCosts(base) {
       const rows = c.rows
         .filter((r) => r.date >= month(today, -13))
         .sort((a, b) => a.date.localeCompare(b.date))
+      if (!rows.length || !steadyPrice(rows)) return null
       const [first, last] = [rows[0], rows.at(-1)]
-      const prices = new Set(rows.map((r) => r.amount)).size
-      // A price that changes with most payments follows the usage or an exchange rate.
-      if (prices < 2 || prices > Math.max(2, rows.length / 2)) return null
       const change = first.amount - last.amount
       if (change < Math.max(50, c.foreign ? -first.amount * 0.1 : 0)) return null
       return {
@@ -378,8 +380,8 @@ export function fixedCosts(base) {
   }
 }
 
-// Bookings of the last 30 days worth a look: unusually high amounts, possible double
-// debits and merchants seen for the first time.
+// Bookings of the last 30 days worth a look: unusually high amounts, large ones with nothing to
+// compare them with, possible double debits and merchants seen for the first time.
 export function unusual(base, days = 30) {
   const { s, today, entries, history } = base
   const from = day(today, -days)
@@ -393,7 +395,8 @@ export function unusual(base, days = 30) {
     push(byPartner, e.partner, e)
     if (!e.contract) push(byCategory, e.cat, e)
   }
-  const high = []
+  const high = [],
+    large = []
   for (const e of recent) {
     if (e.contract || e.main === special.savings) continue
     const others = (map, k, least) => {
@@ -407,6 +410,7 @@ export function unusual(base, days = 30) {
     const factor = partner ? 2.5 : 4
     if (typical && -e.amount >= typical * factor && -e.amount - typical >= 3000)
       high.push({ r: e.r, typical, partner: !!partner })
+    if (!typical && e.amount <= -30000) large.push(e.r)
   }
   const doubled = []
   const seen = new Set()
@@ -438,7 +442,8 @@ export function unusual(base, days = 30) {
         .filter((f) => f.total >= 2000 && !serviceOf(f.name))
         .sort((a, b) => b.total - a.total)
     : []
-  return { high: high.sort((a, b) => a.r.amount - b.r.amount), doubled, fresh, known, from }
+  high.sort((a, b) => a.r.amount - b.r.amount)
+  return { high, large, doubled, fresh, known, from }
 }
 
 // One calendar year. The running year is compared with the same days of the year before.

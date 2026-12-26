@@ -136,6 +136,7 @@ function renderPage(motion) {
   setContracts(paymentContracts(app.data, app.today))
   if (previous !== app.page) {
     motion = 'page'
+    app.allNews = false
     leaveList()
   }
   if (app.page !== 'transactions' && app.expenseSelection) clearFilters()

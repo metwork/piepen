@@ -340,6 +340,12 @@ export function missingDebits(s, today) {
   const start = day(today, -45)
   const series = paymentContracts(s, today, start).filter((c) => c.amount < 0 && !c.end)
   const events = scheduledPayments(s, today, today, series, undefined, true)
+  // While the bank sends nothing, nobody knows whether the debit came.
+  const heard = new Map((s.accounts || []).map((a) => [a.id, a.transactionsAt]))
+  const until = ({ account }) => {
+    const stamp = heard.get(account)
+    return stamp === undefined ? today : (stamp || '').slice(0, 10)
+  }
   const missing = new Map()
   for (const e of events) {
     if (
@@ -347,6 +353,7 @@ export function missingDebits(s, today) {
       e.excluded ||
       e.date < start ||
       day(e.date, 7) > today ||
+      day(e.date, 7) > until(e) ||
       e.rows.some((r) => r.date >= e.date)
     )
       continue

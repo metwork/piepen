@@ -1,11 +1,13 @@
-// The start page: available income, accounts, latest bookings and upcoming payments.
-import { available, freeShare, openAccounts, pendingRows, sum } from '../../shared/engine.mjs'
+// The start page: available income, news, accounts, latest bookings and upcoming payments.
+import { freeShare, openAccounts, pendingRows, sum } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
 import { accountBadge } from './bank-icons.mjs'
-import { bankAlert, dataState, missingBalance } from './bank-status.mjs'
+import { dataState, missingBalance } from './bank-status.mjs'
 import { contractPayments } from './contracts.mjs'
 import { btn, esc, fmt, icon, panel } from './dom.mjs'
 import { foldState } from './figures.mjs'
+import { base } from './insights.mjs'
+import { newsPanel } from './news.mjs'
 import { app } from './state.mjs'
 import { byKind, kindKey, paymentRows, rows, signedAmount } from './transactions.mjs'
 import { countCircle, newCounts, withCircle } from './unseen.mjs'
@@ -87,9 +89,9 @@ export function overview() {
     .join('')
   return (
     dataState() +
-    bankAlert() +
     missingBalance() +
     summary() +
+    newsPanel() +
     '<div class="homeGrid"><div>' +
     groups +
     (kinds.size > 1
@@ -137,7 +139,7 @@ export const missingSalarySection = () =>
   btn('settings', t('Change period'), 'link') +
   '</section>'
 function summary() {
-  const v = available(app.data, app.today)
+  const v = base().now
   const title =
     app.data.availableUntil === 'month'
       ? t('Available until the end of the month')

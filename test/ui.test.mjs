@@ -506,6 +506,37 @@ const withFollowers =
       })
       .join()
 `
+// Something of every kind for the news on the start page, and nothing else.
+const withNews =
+  withBookings +
+  withPurchases +
+  `
+  const add = (name, days, amount, extra) =>
+    booking({ name, date: day(app.today, days), amount, account: 'card', ...extra })
+  const every = (step, count, name, days, amount, extra) => {
+    for (let i = 0; i < count; i++)
+      add(name, 0, amount, { date: month(day(app.today, days), -i * step), ...extra })
+  }
+  const addNews = () => {
+    noBookings()
+    app.data.budgets = { Mobilität: 10000 }
+    app.data.accounts.find((a) => a.id === 'main').balance = 60000
+    every(1, 6, 'Gehalt · Studio Muster', -4, 50000, { account: 'main' })
+    every(1, 5, 'Vermieter Muster', -26, -90000, { account: 'main' })
+    add('Testladen', -1, -4990)
+    add('Testladen', -2, -4990)
+    every(1, 4, 'Stadtwerke Muster', -41, -8900)
+    every(1, 2, 'Cloudspeicher Plus', -8, -499)
+    add('Netflix', -6, -1699)
+    every(1, 4, 'Netflix', -37, -1399)
+    for (const [i, days] of [15, 40, 47, 71, 80, 101].entries())
+      add('Tankstelle Muster', -days, -5800 - 100 * i)
+    add('Tankstelle Muster', -1, -16200)
+    every(12, 2, 'Testversicherung', -356, -48000)
+    prepare(app.data)
+    render()
+  }
+`
 // A signed-in app with invented banks. Its requests end at window.server instead of the network.
 const withBanks = `
   const { app, example } = await import('/ui/state.mjs')
@@ -558,6 +589,12 @@ const withBanks = `
     render()
   }
 `
+// Lets that server keep what the page saves.
+const saves = `
+  window.server.answers.save = ({ state }) => {
+    window.server.state = state
+    return { version: ++window.server.version }
+  }`
 const withoutBanks = `
   const { app, example, unfolded } = await import('/ui/state.mjs')
   const { render } = await import('/ui/render.mjs')
@@ -3948,7 +3985,8 @@ test(
       assert.equal(await text('.dataState'), null, 'the demo has no banks')
       const state = async (banks) => {
         await page(withBanks + banks + ';connect()')
-        return [await text('.dataState'), (await text('.bankAlert'))?.replace(/\s+/g, ' ') ?? null]
+        const urgent = await text('.newsLine.urgent')
+        return [await text('.dataState'), urgent?.replace(/\s+/g, ' ') ?? null]
       }
       const [current, none] = await state("bank('Nordbank'); bank('Musterbank')")
       assert.match(current, /^Alle Konten aktuell · Stand heute, \d\d:\d\d$/)
@@ -4008,7 +4046,7 @@ test(
       const top = () =>
         page("return document.querySelector('.bankList').getBoundingClientRect().top")
       try {
-        for (const link of ['.dataState', '.bankAlert button']) {
+        for (const link of ['.dataState', '.newsLine.urgent button']) {
           await open('overview')
           await page('window.scrollTo(0, 0)')
           await click(link)
@@ -4027,6 +4065,165 @@ test(
       } finally {
         await resize()
       }
+    })
+
+    // The texts of each line of the news and of the buttons beside or below them.
+    const newsLines = async () =>
+      spaced(
+        await page(`
+          const texts = 'b, small, button:not(.row, .gear)'
+          return [...document.querySelectorAll('.newsLine')].map((line) =>
+            [...line.querySelectorAll(texts)].map((el) => el.innerText.trim()).join(' | '))`),
+      )
+    // Opens the start page with all lines and presses the one that begins like this.
+    const followNews = async (title) => {
+      await open('overview')
+      await page("document.querySelector('[data-act=allNews]')?.click()")
+      const place = (await newsLines()).findIndex((line) => line.startsWith(title))
+      await click('.newsLine:nth-child(' + (place + 1) + ') button')
+    }
+    await bankTest('the news say what happened and lead there', async () => {
+      await open('overview')
+      await page(
+        withBanks + "bank('Kartenbank', { consent: 'ending', until: iso(5 * 24 + 1) }); connect()",
+      )
+      const [short, missing, due, before] = await page(
+        withNews +
+          `
+          addNews()
+          const of = (kind) => app.news.find((x) => x.kind === kind)
+          const { periodTitle } = await import('/ui/figures.mjs')
+          return [
+            ...[of('short'), of('missing').contract, of('due').payment].map((x) => date(x.date)),
+            periodTitle(of('period').start, { month: 'long' }),
+          ]`,
+      )
+      const [days] = /\d+ Tage/.exec(await text('.summaryCard'))
+      const lines = [
+        'Kartenbank | Freigabe endet in 5 Tagen | Erneuern',
+        'Girokonto: Das Geld reicht nicht | Bis ' + short + ' fehlen etwa 300 €',
+        'Vielleicht doppelt abgebucht | Testladen, zweimal 49,90 €',
+        'Abbuchung ausgeblieben? | Stadtwerke Muster, erwartet am ' + missing,
+        'Neuer Vertrag erkannt | Cloudspeicher Plus, 4,99 € im Monat | Kein Vertrag | Bestätigen',
+        'Ungewöhnlich hohe Ausgabe | Tankstelle Muster, 162 € statt etwa 61 €',
+        'Budget Mobilität aufgebraucht | 162 € von 100 €, noch ' + days,
+        before + ' ist abgeschlossen | Am Ende fehlten 480 €',
+        'Testversicherung bucht bald ab | 480 € am ' + due + ', einmal im Jahr',
+        'Netflix ist teurer geworden | 16,99 € statt 13,99 € im Monat',
+      ]
+      assert.deepEqual(await newsLines(), lines.slice(0, 3))
+      assert.equal(await text('[data-act=allNews]'), '7 weitere anzeigen')
+      await click('[data-act=allNews]')
+      assert.deepEqual(await newsLines(), lines)
+      assert.equal(await text('[data-act=allNews]'), null)
+
+      const mode = "document.querySelector('[data-act^=mode-][aria-pressed=true]').innerText"
+      const scope = "document.querySelector('[name=scope]').selectedOptions[0].text"
+      for (const [title, hash, about, pattern] of [
+        ['Girokonto', '#forecast', `${scope} + ', ' + ${mode}`, /^Girokonto, Fixkosten$/],
+        [
+          'Girokonto',
+          '#forecast',
+          "document.querySelector('main').innerText",
+          RegExp('Unter null ab ' + short),
+        ],
+        ['Budget', '#budgets', "document.querySelector('main').innerText", /\n162 € von 100 €\n/],
+        [
+          before,
+          '#statistics',
+          "document.querySelector('main .calendarNav b').innerText",
+          RegExp('^' + before + ' \\d{4}$'),
+        ],
+      ]) {
+        await followNews(title)
+        const [reached, found] = await page('return [location.hash, ' + about + ']')
+        assert.equal(reached, hash)
+        assert.match(found.replaceAll('\u00a0', ' '), pattern)
+      }
+      for (const [title, pattern] of [
+        ['Kartenbank', /^Freigabe erneuern/],
+        ['Abbuchung', /^Abbuchung ausgeblieben\?\s[^]*Stadtwerke Muster/],
+        ['Neuer Vertrag', /Cloudspeicher Plus/],
+        ['Ungewöhnlich', /Tankstelle Muster/],
+        ['Testversicherung', /Testversicherung/],
+        ['Netflix', /Netflix/],
+      ]) {
+        await followNews(title)
+        assert.match(await text('dialog'), pattern)
+        assert.equal(await page('return location.hash'), '#overview')
+        await page("document.querySelector('dialog').close()")
+      }
+      await followNews('Vielleicht')
+      assert.deepEqual(
+        spaced(await text('.expenseFilter')).split('\n')[0],
+        'Vielleicht doppelt abgebucht · Testladen · 99,80 €',
+      )
+      assert.equal(await page("return document.querySelectorAll('#results .row').length"), 2)
+      await click('.expenseFilter [data-act=goto-overview]')
+      assert.equal((await newsLines()).length, 3)
+    })
+    await bankTest('news are closed on all devices and settled by their answers', async () => {
+      await open('overview')
+      await page(withBanks + "bank('Nordbank'); connect();" + saves)
+      await page(withNews + 'addNews()')
+      const titles = async () => (await newsLines()).map((line) => line.split(' | ')[0])
+      const urgent = 'Girokonto: Das Geld reicht nicht'
+      assert.deepEqual(await titles(), [
+        urgent,
+        'Vielleicht doppelt abgebucht',
+        'Abbuchung ausgeblieben?',
+      ])
+      assert.equal(await visible('.newsLine.urgent .gear'), false, 'it stays until it is settled')
+
+      const close = '.newsLine:nth-child(2) .gear'
+      const label = () => page('return document.activeElement.ariaLabel')
+      assert.equal(
+        await page("return document.querySelector('" + close + "').ariaLabel"),
+        'Ausblenden: Vielleicht doppelt abgebucht',
+      )
+      await click(close)
+      assert.equal(await text('[role=status]'), 'Hinweis ausgeblendet · Synchronisiert')
+      assert.deepEqual(await titles(), [urgent, 'Abbuchung ausgeblieben?', 'Neuer Vertrag erkannt'])
+      assert.equal(await label(), 'Ausblenden: Abbuchung ausgeblieben?', 'the next one is at hand')
+      const [stored] = await page('return Object.keys(window.server.state.hiddenNews)')
+      assert.match(stored, /^double:/)
+
+      // The contract is settled right here, without its window.
+      const cycles = () => page('return Object.values(window.server.state.cycles)')
+      await click('.newsLine [data-act^=confirmListed]')
+      assert.deepEqual([await cycles(), await visible('dialog[open]')], [[1], false])
+      const [, , next] = await titles()
+      assert.equal(next, 'Ungewöhnlich hohe Ausgabe')
+      await page(withNews + 'addNews()')
+      await click('.newsLine [data-act^=rejectListed]')
+      assert.deepEqual(await cycles(), [0])
+
+      // Without amounts on screen the news name none either.
+      await page(withNews + 'app.hidden = true; render()')
+      await click('[data-act=allNews]')
+      const lines = await newsLines()
+      assert.equal(lines.length, 7)
+      assert.deepEqual(
+        lines.filter((line) => /\d €/.test(line)),
+        [],
+      )
+      assert.equal(lines.at(-1), 'Netflix ist teurer geworden | •••• € statt •••• € im Monat')
+
+      // Once nothing is left, there is no empty box.
+      const left = await page(
+        withNews +
+          `
+          app.hidden = false
+          while (q('.newsLine .gear')) {
+            q('.newsLine .gear').click()
+            await new Promise((done) => setTimeout(done, 550))
+          }
+          const last = q('.news section').children.length
+          app.data.accounts.find((a) => a.id === 'main').balance = 900000
+          render()
+          return [last, q('.news')]`,
+      )
+      assert.deepEqual(left, [1, null])
     })
 
     await bankTest('a missing balance is part of the page and leaves messages alone', async () => {
@@ -4423,12 +4620,6 @@ test(
       })
     })
 
-    // A server that keeps what the page saves.
-    const saves = `
-      window.server.answers.save = ({ state }) => {
-        window.server.state = state
-        return { version: ++window.server.version }
-      }`
     const accountNames = () => page("return (await import('/ui/state.mjs')).app.data.accountNames")
 
     await bankTest('an excluded account shows what is known and takes another name', async () => {
@@ -4870,7 +5061,14 @@ test(
           newContract()
           look('new contract')
           dialog.close()
+          location.hash = 'overview'
+          window.addNews()
+          names.push(...app.data.rows.map((x) => x.name))
+          document.querySelector('[data-act=allNews]').click()
+          look('news')
+          app.data = structuredClone(window.saved)
           return [titles.size, [...found]]`)
+      await page(withNews + 'window.addNews = addNews')
       try {
         assert.deepEqual(await strangers('en'), [everyPage.length, []])
         assert.deepEqual(await strangers('de'), [everyPage.length, []])
@@ -6084,7 +6282,7 @@ test(
       assert.deepEqual(errors, [])
     })
 
-    await t.test(
+    await bankTest(
       'bank details separate diagnostics and allow excluding only missing accounts',
       async () => {
         await open('accounts')
@@ -6125,9 +6323,11 @@ test(
       },
     )
 
-    await t.test('partial accounts show separate dates and no invented zero balance', async () => {
-      await open('accounts')
-      const result = await page(`
+    await bankTest(
+      'partial accounts show separate dates and no invented zero balance',
+      async () => {
+        await open('accounts')
+        const result = await page(`
         const { app }=await import('/ui/state.mjs')
         const { render }=await import('/ui/render.mjs')
         const a=app.data.accounts[0]
@@ -6135,14 +6335,15 @@ test(
         app.links=[{name:'Testbank',id:'partial',until:'2099-12-31',failedCount:1,accounts:[a]}]
         render()
         return document.querySelector('.accountEntry').innerText`)
-      assert.match(result, /Teilweise synchronisiert/)
-      assert.doesNotMatch(result, /0,00/)
-      await click('.bankSchedule > summary')
-      assert.match(
-        await page("return document.querySelector('.bankAccountStatus').innerText"),
-        /Saldo · noch nicht abgerufen.*Buchungen · 01.03./s,
-      )
-    })
+        assert.match(result, /Teilweise synchronisiert/)
+        assert.doesNotMatch(result, /0,00/)
+        await click('.bankSchedule > summary')
+        assert.match(
+          await page("return document.querySelector('.bankAccountStatus').innerText"),
+          /Saldo · noch nicht abgerufen.*Buchungen · 01.03./s,
+        )
+      },
+    )
 
     await bookingTest('messages of the bank show with their setting', async () => {
       await page(

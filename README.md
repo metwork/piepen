@@ -10,7 +10,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" width="880" alt="The overview with the amount left until the next salary, the balance of each account and the latest transactions">
+  <img src="docs/images/overview-light.png" width="880" alt="The overview with the amount left until the next salary, the news, the balance of each account and the latest transactions">
 </picture>
 
 </div>
@@ -22,6 +22,7 @@ Piepen is a personal finance app for one person on all of their devices. It fetc
 - **Knows what is left.** See how much you can still spend until the end of the month or the next salary. Contracts that are still due are already taken off.
 - **Fetches transactions on its own.** Piepen reads your bank accounts through [Enable Banking](https://enablebanking.com/), every eight hours or at the interval you choose, and when you open the app. Older ones can come from a Finanzguru export.
 - **Finds contracts.** It recognizes recurring payments, shows when the next one is due and points out price increases.
+- **Says what is new.** The overview points out what deserves a look, such as a possible double charge, a debit that did not arrive or an account that is about to run out of money.
 - **Looks ahead.** The forecast shows your balance for the next 30, 60 or 90 days and its lowest point.
 - **Explains your spending.** Compare categories with your usual amounts, set budgets, and check your emergency fund, savings rate, fixed costs and the year in review.
 - **Sorts by itself.** A merchant directory and a model that learns from your corrections assign the categories, without any external AI service.

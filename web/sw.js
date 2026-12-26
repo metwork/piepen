@@ -40,17 +40,13 @@ self.addEventListener('fetch', (e) => {
     )
 })
 self.addEventListener('push', (e) => {
-  const { alerts, body } = e.data.json()
-  const page = alerts.includes('price')
-    ? 'contracts'
-    : alerts.some((a) => a.startsWith('consent'))
-      ? 'accounts'
-      : 'transactions'
+  const { body } = e.data.json()
+  // The news on the start page say what it is about.
   e.waitUntil(
     self.registration.showNotification('Piepen', {
       body,
       icon: '/piepen-192.png',
-      data: { url: '/#' + page },
+      data: { url: '/#overview' },
     }),
   )
 })

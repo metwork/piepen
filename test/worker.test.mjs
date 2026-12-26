@@ -35,7 +35,7 @@ test('The service worker lists app files and renames its cache when one changes'
   assert.notEqual(icons, first.cache)
 })
 
-test('A push shows its text and opens the matching page', () => {
+test('A push shows its text and opens the start page, where the news stand', () => {
   const handlers = {},
     shown = []
   const self = {
@@ -43,17 +43,10 @@ test('A push shows its text and opens the matching page', () => {
     registration: { showNotification: (title, { body, data }) => shown.push([body, data.url]) },
   }
   runInNewContext(readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8'), { self })
-  for (const alerts of [
-    ['consentEnding'],
-    ['consentEnding', 'consentEnded'],
-    ['expense'],
-    ['price', 'expense'],
-  ])
+  for (const alerts of [['consentEnding'], ['price', 'expense']])
     handlers.push({ data: { json: () => ({ alerts, body: alerts.join() }) }, waitUntil() {} })
   assert.deepEqual(shown, [
-    ['consentEnding', '/#accounts'],
-    ['consentEnding,consentEnded', '/#accounts'],
-    ['expense', '/#transactions'],
-    ['price,expense', '/#contracts'],
+    ['consentEnding', '/#overview'],
+    ['price,expense', '/#overview'],
   ])
 })

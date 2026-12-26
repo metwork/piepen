@@ -1,5 +1,4 @@
 import { updateTraining } from '../shared/classifier.mjs'
-import { serviceOf } from '../shared/payment-services.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createCipheriv, createDecipheriv, hkdfSync } from 'node:crypto'
 import {
@@ -16,46 +15,40 @@ import { join } from 'node:path'
 import {
   captureForecast,
   prepare,
-  contracts,
   applyBank,
   bookingKey,
-  payeeName,
+  highExpenses,
+  insightBase,
+  paymentContracts,
+  priceIncreases,
   rowKey,
+  unusual,
   day,
   iso,
 } from '../shared/engine.mjs'
 
+// What is worth a push among the new bookings. The rules are those of the news on the start page, so
+// whoever taps the push finds the line it speaks of.
 export function changes(previous, next, today) {
   if (!previous) return []
   const existing = new Set(previous.rows.map(rowKey))
-  const fresh = next.rows.filter(
-    (r) =>
-      !existing.has(rowKey(r)) &&
-      !r.imported &&
-      !r.transfer &&
-      r.amount < 0 &&
-      r.date >= day(today, -7),
+  const fresh = new Set(
+    next.rows.filter(
+      (r) =>
+        !existing.has(rowKey(r)) &&
+        !r.imported &&
+        !r.transfer &&
+        r.amount < 0 &&
+        r.date >= day(today, -7),
+    ),
   )
-  const current = contracts(next, today)
-  const fixed = new Set(current.flatMap((c) => c.rows))
-  const prices = current.filter((c) => c.increase && fresh.includes(c.rows[0]))
-  const expenses = previous.rows.filter(
-    (r) => !r.transfer && r.amount < 0 && r.date >= day(today, -90),
-  )
-  // Behind a payment service the shop counts. If it is not named, there is nothing to compare with.
-  const byPayee = Map.groupBy(fresh.length ? expenses : [], (r) => payeeName(r, next))
-  const unusual = fresh.filter((r) => {
-    if (fixed.has(r)) return false
-    const payee = payeeName(r, next)
-    const amounts = ((!serviceOf(payee) && byPayee.get(payee)) || [])
-      .map((x) => -x.amount)
-      .sort((a, b) => a - b)
-    return (
-      -r.amount >=
-      (amounts.length >= 3 ? Math.max(5000, 3 * amounts[Math.floor(amounts.length / 2)]) : 30000)
-    )
-  })
-  return [...(prices.length ? ['price'] : []), ...(unusual.length ? ['expense'] : [])]
+  if (!fresh.size) return []
+  const base = insightBase(next, today, paymentContracts(next, today))
+  const among = (list) => list.some(({ r }) => fresh.has(r))
+  return [
+    ...(among(priceIncreases(base)) ? ['price'] : []),
+    ...(among(highExpenses(unusual(base))) ? ['expense'] : []),
+  ]
 }
 // What a bank delivers for a booking. Everything else about it was added in the app.
 const bankFields = [

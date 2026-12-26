@@ -1,0 +1,115 @@
+/* The news on the start page. The files load in the order of index.html. */
+.news {
+  --edge: 26px;
+  margin-bottom: 24px;
+}
+.news .subhead {
+  margin-top: 0;
+  cursor: auto;
+}
+.news section {
+  padding: 0;
+}
+.newsLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin-inline: var(--edge);
+}
+.newsLine + .newsLine,
+.news .link {
+  border-top: 1px solid var(--border);
+}
+.newsLine .row {
+  display: flex;
+  align-items: center;
+  height: auto;
+  min-height: 68px;
+  padding-block: 11px;
+  line-height: 1.35;
+  white-space: normal;
+}
+.newsLine .row > :last-child {
+  overflow-wrap: anywhere;
+}
+.newsLine b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.newsLine small {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+.newsLine .gear {
+  width: 44px;
+  margin-right: -13px;
+  color: var(--dim);
+}
+.newsLine .gear svg {
+  width: 17px;
+  height: 17px;
+}
+.newsAnswers {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -2px 0 14px calc(36px + var(--row-gap));
+}
+.newsAnswers button {
+  height: 40px;
+  padding: 0 14px;
+}
+.news .link {
+  width: calc(100% - 2 * var(--edge));
+  height: 46px;
+  margin-inline: var(--edge);
+  border-radius: 0;
+}
+/* What needs somebody fills its line up to the edge of the box. */
+.newsLine.urgent {
+  margin-inline: 0;
+  padding-inline: var(--edge);
+  background: var(--badge);
+}
+:root[data-theme='dark'] .newsLine.urgent {
+  background: color-mix(in srgb, var(--rise) 15%, var(--card));
+}
+.newsLine.urgent:first-child {
+  border-radius: 18px 18px 0 0;
+}
+.newsLine.urgent:last-child {
+  border-radius: 0 0 18px 18px;
+}
+.newsLine.urgent:only-child {
+  border-radius: 18px;
+}
+.newsLine.urgent + * {
+  border-top-color: transparent;
+}
+.newsLine.urgent + .urgent {
+  border-top-color: #a84e0e2e;
+}
+.urgent .badge {
+  background: var(--card);
+  color: var(--rise);
+}
+.newsLine.urgent small {
+  color: inherit;
+}
+.newsLine.urgent > :not(.row) {
+  height: 38px;
+  margin-left: 12px;
+}
+@media (max-width: 1100px) {
+  .news {
+    --edge: 20px;
+  }
+}
+@media (max-width: 920px) {
+  .news {
+    --edge: 14px;
+  }
+}

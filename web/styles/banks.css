@@ -68,10 +68,6 @@
   margin-top: 2px;
   font-size: 14px;
 }
-.bankAlert button {
-  flex: none;
-  height: 38px;
-}
 /* The list on the accounts page. The start page leads right to it, clear of the header. */
 .bankList {
   scroll-margin-top: calc(92px + env(safe-area-inset-top));

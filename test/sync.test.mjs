@@ -101,13 +101,14 @@ test('An unusual expense is compared with the same shop, however it was paid', (
   ])
   const alerts = (...rows) => changes(old, { ...old, rows: [...old.rows, ...rows] }, '2026-03-02')
   const at = '2026-03-02'
-  // Twice as much as usual and 50 euros more.
-  assert.deepEqual(alerts(pay('Testladen', -6500, at)), ['expense'])
-  assert.deepEqual(alerts(direct('Testladen', -6500, at)), ['expense'])
+  // Far more than usual there, and at least 100 euros.
+  assert.deepEqual(alerts(pay('Testladen', -10500, at)), ['expense'])
+  assert.deepEqual(alerts(direct('Testladen', -10500, at)), ['expense'])
+  assert.deepEqual(alerts(pay('Testladen', -9500, at)), [])
   assert.deepEqual(alerts(pay('Musikhaus Muster', -16000, at)), [])
   // A new shop has nothing to compare with, and neither has a purchase that names none.
   for (const shop of ['Buchladen Muster', '']) {
-    assert.deepEqual(alerts(pay(shop, -6500, at)), [], shop)
+    assert.deepEqual(alerts(pay(shop, -10500, at)), [], shop)
     assert.deepEqual(alerts(pay(shop, -31000, at)), ['expense'], shop)
   }
 })

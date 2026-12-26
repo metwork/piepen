@@ -4610,10 +4610,6 @@ label .catPick > button {
   margin-top: 2px;
   font-size: 14px;
 }
-.bankAlert button {
-  flex: none;
-  height: 38px;
-}
 /* The list on the accounts page. The start page leads right to it, clear of the header. */
 .bankList {
   scroll-margin-top: calc(92px + env(safe-area-inset-top));
@@ -4841,7 +4837,124 @@ label .catPick > button {
     animation: piepen-sync 1.2s linear infinite;
   }
 }
+
+/* The news on the start page. The files load in the order of index.html. */
+.news {
+  --edge: 26px;
+  margin-bottom: 24px;
+}
+.news .subhead {
+  margin-top: 0;
+  cursor: auto;
+}
+.news section {
+  padding: 0;
+}
+.newsLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin-inline: var(--edge);
+}
+.newsLine + .newsLine,
+.news .link {
+  border-top: 1px solid var(--border);
+}
+.newsLine .row {
+  display: flex;
+  align-items: center;
+  height: auto;
+  min-height: 68px;
+  padding-block: 11px;
+  line-height: 1.35;
+  white-space: normal;
+}
+.newsLine .row > :last-child {
+  overflow-wrap: anywhere;
+}
+.newsLine b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.newsLine small {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+.newsLine .gear {
+  width: 44px;
+  margin-right: -13px;
+  color: var(--dim);
+}
+.newsLine .gear svg {
+  width: 17px;
+  height: 17px;
+}
+.newsAnswers {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -2px 0 14px calc(36px + var(--row-gap));
+}
+.newsAnswers button {
+  height: 40px;
+  padding: 0 14px;
+}
+.news .link {
+  width: calc(100% - 2 * var(--edge));
+  height: 46px;
+  margin-inline: var(--edge);
+  border-radius: 0;
+}
+/* What needs somebody fills its line up to the edge of the box. */
+.newsLine.urgent {
+  margin-inline: 0;
+  padding-inline: var(--edge);
+  background: var(--badge);
+}
+:root[data-theme='dark'] .newsLine.urgent {
+  background: color-mix(in srgb, var(--rise) 15%, var(--card));
+}
+.newsLine.urgent:first-child {
+  border-radius: 18px 18px 0 0;
+}
+.newsLine.urgent:last-child {
+  border-radius: 0 0 18px 18px;
+}
+.newsLine.urgent:only-child {
+  border-radius: 18px;
+}
+.newsLine.urgent + * {
+  border-top-color: transparent;
+}
+.newsLine.urgent + .urgent {
+  border-top-color: #a84e0e2e;
+}
+.urgent .badge {
+  background: var(--card);
+  color: var(--rise);
+}
+.newsLine.urgent small {
+  color: inherit;
+}
+.newsLine.urgent > :not(.row) {
+  height: 38px;
+  margin-left: 12px;
+}
+@media (max-width: 1100px) {
+  .news {
+    --edge: 20px;
+  }
+}
+@media (max-width: 920px) {
+  .news {
+    --edge: 14px;
+  }
+}
 </style>
+
 
 
 
@@ -4889,11 +5002,16 @@ var init_de = __esm({
       "“Usually” is the median of the {n} periods before. A single big purchase does not shift it. In the current period only what is usually spent by the same day counts. Contracts are compared with their last price.": "„Sonst“ ist der mittlere Wert aus {n} Zeiträumen davor. Ein einzelner großer Einkauf verschiebt ihn nicht. Im laufenden Zeitraum zählt nur, was sonst bis zum selben Tag ausgegeben war. Verträge werden mit ihrem letzten Preis verglichen.",
       "(closed)": "(geschlossen)",
       "(page {n})": "(Seite {n})",
+      "{account}: not enough money": "{account}: Das Geld reicht nicht",
       "{amount} left": "Noch {amount}",
+      "{amount} left over": "{amount} sind übrig geblieben",
       "{amount} less": "{amount} weniger",
       "{amount} more": "{amount} mehr",
       "{amount} of {total}": "{amount} von {total}",
+      "{amount} of {total}, {n} day to go": "{amount} von {total}, noch {n} Tag",
+      "{amount} of {total}, {n} days to go": "{amount} von {total}, noch {n} Tage",
       "{amount} of it still expected": "davon {amount} noch erwartet",
+      "{amount} on {day}, once {rhythm}": "{amount} am {day}, einmal {rhythm}",
       "{amount} over": "{amount} zu viel",
       "{amount} per month": "{amount} pro Monat",
       "{amount} still missing.": "Es fehlen noch {amount}.",
@@ -4909,6 +5027,7 @@ var init_de = __esm({
       "{failed} of {all} accounts: {reason}": "{failed} von {all} Konten: {reason}",
       "{from} to {to}": "{from} bis {to}",
       "{hits} of {due} expected regular payments were booked with the same partner within four days.": "{hits} von {due} erwarteten regelmäßigen Zahlungen wurden beim gleichen Partner innerhalb von vier Tagen gebucht.",
+      "{month} is over": "{month} ist abgeschlossen",
       "{month}: no transactions": "{month}: keine Buchung",
       "{n} × {income} of usual monthly income make {total}, rounded up to {target}. One-off income such as a bonus does not count.": "{n} × {income} übliches Monatseinkommen sind {total}, aufgerundet auf {target}. Einmalige Einnahmen wie ein Bonus zählen nicht mit.",
       "{n} account": "{n} Konto",
@@ -4980,8 +5099,15 @@ var init_de = __esm({
       "{n}rd": "{n}.",
       "{n}st": "{n}.",
       "{n}th": "{n}.",
+      "{name} budget used up": "Budget {name} aufgebraucht",
+      "{name} has become more expensive": "{name} ist teurer geworden",
+      "{name} is due soon": "{name} bucht bald ab",
+      "{name}, {amount} instead of about {usual}": "{name}, {amount} statt etwa {usual}",
+      "{name}, {amount} twice": "{name}, zweimal {amount}",
+      "{name}, expected on {day}": "{name}, erwartet am {day}",
       "{percent} of your usual income": "{percent} deines üblichen Einkommens",
       "{percent} of your usual income, {amount} of it for savings plans": "{percent} deines üblichen Einkommens, davon {amount} für Sparpläne",
+      "{price} instead of {before} {rhythm}": "{price} statt {before} {rhythm}",
       "{range} back": "{range} zurück",
       "{reason}, continues automatically from {time}": "{reason}, automatisch weiter ab {time}",
       "{reason}, continues from {time}": "{reason}, weiter ab {time}",
@@ -5007,7 +5133,11 @@ var init_de = __esm({
       "A contract has become more expensive.": "Ein Vertrag wurde teurer.",
       "A contract needs at least one transaction. To reject it, choose “Not a contract”.": "Ein Vertrag braucht mindestens eine Buchung. Mit „Kein Vertrag“ lehnst du ihn ab.",
       "A contract needs at least one transaction. To stop planning it, choose “Remove contract”.": "Ein Vertrag braucht mindestens eine Buchung. Mit „Vertrag entfernen“ nimmst du ihn aus der Planung.",
+      "a month": "im Monat",
+      "a quarter": "im Quartal",
       "A sentence of several words with a number and a punctuation mark is easy to remember and hard to guess.": "Ein Satz aus mehreren Wörtern mit einer Zahl und einem Satzzeichen ist leicht zu merken und schwer zu erraten.",
+      "a year": "im Jahr",
+      "About {amount} short by {day}": "Bis {day} fehlen etwa {amount}",
       "About as much as usual": "Etwa so viel wie sonst",
       "About as much as usual so far": "Bis heute etwa so viel wie sonst",
       Accept: "Übernehmen",
@@ -5328,6 +5458,8 @@ var init_de = __esm({
       "Every 6 hours": "Alle 6 Stunden",
       "Every 8 hours": "Alle 8 Stunden",
       "Every answer helps with learning": "Jede Antwort hilft beim Lernen",
+      "every six months": "im Halbjahr",
+      "every two months": "alle zwei Monate",
       "Every two months": "Alle zwei Monate",
       "Everyday accounts": "Tägliche Konten",
       exceeded: "überschritten",
@@ -5379,6 +5511,7 @@ var init_de = __esm({
       Health: "Gesundheit",
       "Hide amounts": "Beträge ausblenden",
       "Hide this notice": "Diesen Hinweis ausblenden",
+      "Hide: {title}": "Ausblenden: {title}",
       History: "Verlauf",
       Holder: "Inhaber",
       "Hosting & servers": "Hosting & Server",
@@ -5513,11 +5646,13 @@ var init_de = __esm({
       "New accounts": "Neue Konten",
       "New category": "Neue Kategorie",
       "New contract": "Neuer Vertrag",
+      "New contract recognized": "Neuer Vertrag erkannt",
       "New merchant": "Neuer Händler",
       "New merchants": "Neue Händler",
       "New password": "Neues Passwort",
       "New transaction": "Neue Buchung",
       "New two-factor app active": "Neue Zwei-Faktor-App aktiv",
+      News: "Neuigkeiten",
       Next: "Weiter",
       "Next 90 days": "Nächste 90 Tage",
       "Next payment {day}": "Nächste Zahlung {day}",
@@ -5706,7 +5841,7 @@ var init_de = __esm({
       "Possible duplicates": "Mögliche Doppelverträge",
       "Possible payment between your own accounts.": "Mögliche Zahlung zwischen eigenen Konten.",
       "Possible transfers": "Mögliche Umbuchungen",
-      "Possibly charged twice": "Möglicherweise doppelt",
+      "Possibly charged twice": "Vielleicht doppelt abgebucht",
       "Previous assignment": "Bisherige Zuordnung",
       "Previous period": "Vorheriger Zeitraum",
       "Previous week": "Vorherige Woche",
@@ -5807,6 +5942,7 @@ var init_de = __esm({
       "Several devices": "Mehrere Geräte",
       Shopping: "Shopping",
       shortly: "in Kürze",
+      "Show {n} more": "{n} weitere anzeigen",
       "Show all": "Alle anzeigen",
       "Show all transactions ({n})": "Alle Buchungen anzeigen ({n})",
       "Show all without a category ({n})": "Alle ohne Kategorie anzeigen ({n})",
@@ -6019,6 +6155,7 @@ var init_de = __esm({
       "Unusual activity": "Auffälligkeiten",
       "Unusual expense detected.": "Ungewöhnliche Ausgabe erkannt.",
       "Unusually high": "Ungewöhnlich hoch",
+      "Unusually high expense": "Ungewöhnlich hohe Ausgabe",
       "Up by {amount}": "Um {amount} erhöht",
       "Up to 12 syncs per account. The numbers follow the order above.": "Bis zu 12 Abrufe pro Konto. Die Nummern entsprechen der Reihenfolge oben.",
       "Upcoming payments": "Anstehende Zahlungen",
@@ -6062,6 +6199,7 @@ var init_de = __esm({
       "You have {amount} more.": "Du hast {amount} mehr.",
       "You usually add {amount} per month. At that rate you will reach the goal in about {n} month.": "Üblicherweise kommen {amount} im Monat dazu. So ist das Ziel in etwa {n} Monat erreicht.",
       "You usually add {amount} per month. At that rate you will reach the goal in about {n} months.": "Üblicherweise kommen {amount} im Monat dazu. So ist das Ziel in etwa {n} Monaten erreicht.",
+      "You were {amount} short": "Am Ende fehlten {amount}",
       "You will be taken to Enable Banking, where you confirm the read access for {bank} again. Choose the same accounts as before.": "Du wirst zu Enable Banking weitergeleitet und bestätigst dort den Lesezugriff für {bank} erneut. Wähle dieselben Konten aus wie bisher.",
       "You will be taken to Enable Banking. Choose the accounts there and confirm the read access. Enter your credentials only at your bank.": "Du wirst zu Enable Banking weitergeleitet. Wähle dort die Konten aus und bestätige den Lesezugriff. Zugangsdaten nur bei deiner Bank eingeben.",
       "You will find it in the server log, with Docker via {logs}. If it has expired, {reset} creates a new one.": "Du findest ihn im Serverprotokoll, bei Docker mit {logs}. Ist er abgelaufen, erzeugst du mit {reset} einen neuen.",
@@ -7052,7 +7190,7 @@ function claim(own, interval, toSchedule) {
 }
 function keeper(rows2, manual, s, today, divide) {
   const chosen = (id) => s.mergedContracts?.[id] || id;
-  const confirmed = (list) => divide(list).map(([id, own]) => [chosen(id), own]).filter(([id]) => s.cycles[id] && !s.plans[id]?.source);
+  const confirmed = (list) => divide(list).map(([id, own]) => [chosen(id), own]).filter(([id, own]) => own.length && s.cycles[id] && !s.plans[id]?.source);
   const known = manual.length ? confirmed(rows2) : [];
   if (!known.length) return () => false;
   const latest2 = rows2.reduce((last, r) => r.date > last ? r.date : last, today);
@@ -8011,8 +8149,8 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
     recognition: known ? t("Known subscription provider") : ""
   };
 }
-function nextPayment(s, id, rows2, plan, rhythm2, { today, cutoff, retainFrom, manual }) {
-  const { interval, moved } = rhythm2;
+function nextPayment(s, id, rows2, plan, rhythm3, { today, cutoff, retainFrom, manual }) {
+  const { interval, moved } = rhythm3;
   const last = rows2[0] || plan.source;
   const dates = rows2.slice(0, 2).map((r) => +r.date.slice(-2));
   const scheduled = plan.source && validDate(plan.start);
@@ -8037,10 +8175,10 @@ function nextPayment(s, id, rows2, plan, rhythm2, { today, cutoff, retainFrom, m
   }
   return { dom, shift, nominal, direction, next };
 }
-function describeContract(s, id, rows2, plan, rhythm2, timing, history2) {
+function describeContract(s, id, rows2, plan, rhythm3, timing, history2) {
   const last = rows2[0] || plan.source;
   const prev = rows2[1];
-  const { interval, variable, moved, skipped, recognition } = rhythm2;
+  const { interval, variable, moved, skipped, recognition } = rhythm3;
   const cat = plan.cat || category(last, s);
   const salary = last.amount > 0 && cat === special.salary;
   const planned = Number.isSafeInteger(plan.amount) && plan.amount > 0 ? Math.sign(last.amount) * plan.amount : salary && rows2.length ? salaryEstimate(rows2) : last.amount;
@@ -8098,10 +8236,10 @@ function contracts(s, today, {
       if (rejectedRows) for (const row of rows2) rejectedRows.add(row);
       continue;
     }
-    const rhythm2 = intervals.includes(manual) ? { interval: manual, variable: false, moved: false, skipped: false, recognition: "" } : detectRhythm(rows2, s, plan, id, context);
-    if (!rhythm2) continue;
+    const rhythm3 = intervals.includes(manual) ? { interval: manual, variable: false, moved: false, skipped: false, recognition: "" } : detectRhythm(rows2, s, plan, id, context);
+    if (!rhythm3) continue;
     if (!last || !(plan.source && validDate(plan.start)) && !rows2.length) continue;
-    const timing = nextPayment(s, id, rows2, plan, rhythm2, { ...context, manual });
+    const timing = nextPayment(s, id, rows2, plan, rhythm3, { ...context, manual });
     if (!timing) continue;
     timing.end = validDate(plan.end) ? plan.end : null;
     if (timing.end && (timing.next > timing.end || retainFrom && timing.end < today)) {
@@ -8113,13 +8251,13 @@ function contracts(s, today, {
         ...last,
         id,
         rows: rows2,
-        interval: rhythm2.interval,
+        interval: rhythm3.interval,
         dom: timing.dom,
         possibleOwner: true
       });
       continue;
     }
-    list.push(describeContract(s, id, rows2, plan, rhythm2, timing, history2.get(id)));
+    list.push(describeContract(s, id, rows2, plan, rhythm3, timing, history2.get(id)));
   }
   return list.sort((a, b) => (a.next || "9999").localeCompare(b.next || "9999"));
 }
@@ -8230,7 +8368,9 @@ function paymentStart(s, today) {
 }
 var samePayday = 10;
 var recentPayday = 62;
-function salaryDeposits(s, today) {
+function salaryDeposits(all, today) {
+  const incoming = all.rows.filter((r) => r.amount > 0);
+  const s = { ...all, ownerMatch: all.ownerMatch, rows: incoming };
   const active = contracts(s, today);
   const contractOf = bookingContracts(s, today, active);
   const salaries = active.filter((c) => c.amount > 0 && category(c, s) === special.salary);
@@ -8250,7 +8390,7 @@ function salaryDeposits(s, today) {
   };
   const employer = (r) => employers.some(({ name }) => partnerName(r, s) === name);
   const reserved = openAccounts(s).flatMap((a) => a.pending || []).filter((r) => isSalary(r) || employer(r) && !extra(r));
-  return { salaries, salaryRows, byId, deposits: s.rows.filter(isSalary), reserved };
+  return { salaries, salaryRows, byId, deposits: incoming.filter(isSalary), reserved };
 }
 function incomePeriod(s, today) {
   if (s.availableUntil === "month") return { start: month(today, 0, 1), date: month(today, 1, 1) };
@@ -8260,8 +8400,8 @@ function incomePeriod(s, today) {
   const [hold] = reserved.map((r) => r.date).filter((d) => distance(d, last.date) > samePayday).sort();
   const until = (date3) => ({ start: last.date, date: hold < date3 ? hold : date3 });
   const planned = salaries[0]?.next;
-  const [ahead] = deposits.map((r) => r.date).filter((d) => d > today).sort();
-  if (ahead) return until(planned < ahead ? planned : ahead);
+  const [ahead2] = deposits.map((r) => r.date).filter((d) => d > today).sort();
+  if (ahead2) return until(planned < ahead2 ? planned : ahead2);
   const series = byId.get(salaryRows.get(last) ?? cycleKey(last));
   let date2 = planned || month(last.date, 1);
   if (series) {
@@ -8602,9 +8742,14 @@ function missingDebits(s, today) {
   const start = day(today, -45);
   const series = paymentContracts(s, today, start).filter((c) => c.amount < 0 && !c.end);
   const events = scheduledPayments(s, today, today, series, void 0, true);
+  const heard = new Map((s.accounts || []).map((a) => [a.id, a.transactionsAt]));
+  const until = ({ account: account2 }) => {
+    const stamp = heard.get(account2);
+    return stamp === void 0 ? today : (stamp || "").slice(0, 10);
+  };
   const missing = /* @__PURE__ */ new Map();
   for (const e of events) {
-    if (!e.rows || e.excluded || e.date < start || day(e.date, 7) > today || e.rows.some((r) => r.date >= e.date))
+    if (!e.rows || e.excluded || e.date < start || day(e.date, 7) > today || day(e.date, 7) > until(e) || e.rows.some((r) => r.date >= e.date))
       continue;
     if (s.dismissedDebits?.includes(paymentKey(e))) continue;
     missing.set(e.id, e);
@@ -9011,6 +9156,7 @@ function monthlyIncome(base2) {
   const planned = base2.active.filter((c) => c.next && c.amount > 0);
   return Math.round(planned.reduce((v, c) => v + c.amount / c.interval, 0)) || typical((e) => e.main !== special.savings);
 }
+var steadyPrice = (rows2) => new Set(rows2.map((r) => r.amount)).size <= Math.max(2, rows2.length / 2);
 function fixedCosts(base2) {
   const { s, today, active, history: history2 } = base2;
   const running = active.filter((c) => c.next && c.amount < 0);
@@ -9036,9 +9182,8 @@ function fixedCosts(base2) {
   }).filter((m) => distance(history2.even, m.start) <= startTolerance || m.end >= today);
   const raised = running.filter((c) => !isSaving(c)).map((c) => {
     const rows2 = c.rows.filter((r) => r.date >= month(today, -13)).sort((a, b) => a.date.localeCompare(b.date));
+    if (!rows2.length || !steadyPrice(rows2)) return null;
     const [first, last] = [rows2[0], rows2.at(-1)];
-    const prices = new Set(rows2.map((r) => r.amount)).size;
-    if (prices < 2 || prices > Math.max(2, rows2.length / 2)) return null;
     const change = first.amount - last.amount;
     if (change < Math.max(50, c.foreign ? -first.amount * 0.1 : 0)) return null;
     return {
@@ -9073,7 +9218,7 @@ function unusual(base2, days = 30) {
     push(byPartner, e.partner, e);
     if (!e.contract) push(byCategory, e.cat, e);
   }
-  const high = [];
+  const high = [], large = [];
   for (const e of recent) {
     if (e.contract || e.main === special.savings) continue;
     const others = (map, k, least) => {
@@ -9085,6 +9230,7 @@ function unusual(base2, days = 30) {
     const factor = partner ? 2.5 : 4;
     if (typical && -e.amount >= typical * factor && -e.amount - typical >= 3e3)
       high.push({ r: e.r, typical, partner: !!partner });
+    if (!typical && e.amount <= -3e4) large.push(e.r);
   }
   const doubled = [];
   const seen2 = /* @__PURE__ */ new Set();
@@ -9101,7 +9247,8 @@ function unusual(base2, days = 30) {
   }
   const known = distance(today, history2.even) >= 90;
   const fresh = known ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).filter((f) => f.total >= 2e3 && !serviceOf(f.name)).sort((a, b) => b.total - a.total) : [];
-  return { high: high.sort((a, b) => a.r.amount - b.r.amount), doubled, fresh, known, from };
+  high.sort((a, b) => a.r.amount - b.r.amount);
+  return { high, large, doubled, fresh, known, from };
 }
 function yearReview(base2, year2) {
   const { today, history: history2 } = base2;
@@ -9181,6 +9328,120 @@ function emergencyFund(base2) {
     share: target ? Math.min(1, saved2 / target) : 0,
     monthsLeft: missing && monthly > 0 ? Math.ceil(missing / monthly) : null
   };
+}
+
+// shared/news.mjs
+var ranks = { short: 0, double: 1, missing: 1, contract: 1 };
+var rank = ({ kind }) => ranks[kind] ?? 2;
+var stays = 30;
+var expenseStays = 14;
+var ahead = 14;
+function priceIncreases({ active, today, main }) {
+  return active.flatMap((contract) => {
+    const { next, amount, cat, foreign, rows: rows2 } = contract;
+    const [r, ...before2] = rows2.slice(0, 4);
+    if (!next || amount >= 0 || !before2.length || main(cat) === special.savings) return [];
+    const old = Math.max(...before2.map((x) => -x.amount));
+    const increase = -r.amount - old;
+    if (increase < Math.max(100, foreign ? old * 0.1 : 0)) return [];
+    const year2 = rows2.filter((x) => x.date > month(today, -13));
+    return increase >= old || steadyPrice(year2) ? [{ contract, r, old }] : [];
+  });
+}
+var highExpenses = ({ high, large }) => [
+  ...high.filter(({ r }) => r.amount <= -1e4).map(({ r, typical, partner }) => ({ r, usual: partner ? typical : 0 })),
+  ...large.map((r) => ({ r, usual: 0 }))
+];
+function newContracts({ s, today, active }) {
+  const from = day(today, -stays);
+  const open = active.filter((c) => !c.manual && c.rows[0].date > from);
+  if (!open.length) return [];
+  const partners = new Set(open.map((c) => partnerName(c.rows[0], s)));
+  const rows2 = s.rows.filter((r) => r.date <= from && partners.has(partnerName(r, s)));
+  const past = { retainFrom: month(from, -24) };
+  const before2 = contracts({ ...s, ownerMatch: s.ownerMatch, rows: rows2 }, from, past);
+  const known = new Set(before2.flatMap((c) => c.rows));
+  return open.filter((c) => !c.rows.some((r) => known.has(r)));
+}
+function mostlyNegative(balance, rows2, today) {
+  const from = day(today, -90);
+  let left2 = balance, until = today, days = 0;
+  const recent = rows2.filter((r) => r.date > from && r.date <= today);
+  for (const r of recent.sort((a, b) => b.date.localeCompare(a.date))) {
+    if (left2 < 0) days += distance(until, r.date);
+    until = r.date;
+    left2 -= r.amount;
+  }
+  if (left2 < 0) days += distance(until, from);
+  return days > 45;
+}
+function usualIncome({ today, contractOf }, rows2) {
+  const end = day(today, ahead);
+  const months = [1, 2, 3].map(
+    (n) => sum(
+      rows2.filter(
+        (r) => r.amount > 0 && !contractOf.has(r) && r.date > month(today, -n) && r.date <= month(end, -n)
+      )
+    )
+  );
+  return months.sort((a, b) => a - b)[1];
+}
+function shortAccounts(base2, planned) {
+  const { s, today } = base2;
+  const current = ({ balanceAt }) => balanceAt === void 0 || (balanceAt || "").slice(0, 10) >= day(today, -2);
+  return openAccounts(s).flatMap((account2) => {
+    const { id, balance } = account2;
+    const due = planned.filter((e) => e.account === id && !(e.pending && containsPending(account2)));
+    if (!due.length || balance < 0 || !current(account2)) return [];
+    const left2 = /* @__PURE__ */ new Map();
+    let rest = balance;
+    for (const e of due) left2.set(e.date < today ? today : e.date, rest += e.amount);
+    const missing = 0 - Math.min(...left2.values());
+    if (missing < 100) return [];
+    const rows2 = s.rows.filter((r) => r.account === id);
+    if (mostlyNegative(balance, rows2, today) || usualIncome(base2, rows2) >= missing) return [];
+    const [date2] = [...left2].find(([, value]) => value < 0);
+    return [{ account: account2, missing, date: date2 }];
+  });
+}
+function usedBudgets(base2) {
+  const { start } = base2.at(0);
+  const last = (entries) => entries.reduce((d, e) => e.date > d ? e.date : d, start);
+  return budgetStatus(base2).filter((b) => b.limit > 0 && b.spent >= b.limit).map((b) => ({ ...b, start, since: last(b.entries) }));
+}
+function closedPeriod(base2) {
+  const { start } = base2.at(0);
+  const age = distance(base2.today, start);
+  if (age < 2 || age > 9 || !base2.known(-1)) return [];
+  const { start: before2, income, left: left2 } = periodStatement(base2, -1);
+  return income ? [{ start: before2, left: left2, since: day(start, 2) }] : [];
+}
+function news(base2) {
+  const { s, today, active } = base2;
+  const look = unusual(base2);
+  const twice = new Set(look.doubled.flat());
+  const fresh = newContracts(base2);
+  const planned = scheduledPayments(s, today, day(today, ahead), active).filter((e) => !e.excluded);
+  const rare = (e) => e.interval >= 3 && e.amount <= -5e3 && e.date >= today;
+  const within2 = (days) => (x) => x.r.date > day(today, -days);
+  const item = (kind, id, since, details) => ({ kind, key: kind + ":" + id, since, ...details });
+  return [
+    ...shortAccounts(base2, planned).map((x) => item("short", x.account.id, today, x)),
+    ...look.doubled.map((pair) => item("double", rowKey(pair[0]), pair[0].date, { pair })),
+    ...missingDebits(s, today).map(
+      (contract) => item("missing", paymentKey(contract), day(contract.date, 7), { contract })
+    ),
+    ...fresh.map((contract) => item("contract", contract.id, contract.rows[0].date, { contract })),
+    ...priceIncreases(base2).filter(within2(stays)).map((x) => item("price", rowKey(x.r), x.r.date, x)),
+    ...highExpenses(look).filter(within2(expenseStays)).filter((x) => !twice.has(x.r)).map((x) => item("expense", rowKey(x.r), x.r.date, x)),
+    ...planned.filter(rare).map((payment) => item("due", paymentKey(payment), day(payment.date, -ahead), { payment })),
+    ...usedBudgets(base2).map((x) => item("budget", JSON.stringify([x.name, x.start]), x.since, x)),
+    ...closedPeriod(base2).map((x) => item("period", x.start, x.since, x))
+  ].filter((x) => !rank(x) || !s.hiddenNews?.[x.key]).sort((a, b) => rank(a) - rank(b) || b.since.localeCompare(a.since));
+}
+function hideNews(s, key2, today) {
+  const kept = Object.entries(s.hiddenNews || {}).filter(([, date2]) => date2 > day(today, -90));
+  s.hiddenNews = Object.fromEntries([...kept, [key2, today]]);
 }
 
 // web/ui/account-order.mjs
@@ -9700,6 +9961,9 @@ var app = {
   suggestions: [],
   // Contracts whose last debit did not arrive.
   missing: [],
+  // What the start page tells, and whether all of it is on screen.
+  news: [],
+  allNews: false,
   contractOrder: "interval",
   contractFilter: "all",
   monthOffset: 0,
@@ -9834,7 +10098,7 @@ function notice(text) {
 }
 var hiddenAmount = () => t("€••••");
 var fmt = (n) => app.hidden ? hiddenAmount() : money(n);
-var panel = (title2, tab, content) => '<section><div class="flex"><h2>' + title2 + "</h2>" + btn("goto-" + tab, t("Show all") + " " + icon("right"), "link") + "</div>" + content + "</section>";
+var panel = (title2, tab, content2) => '<section><div class="flex"><h2>' + title2 + "</h2>" + btn("goto-" + tab, t("Show all") + " " + icon("right"), "link") + "</div>" + content2 + "</section>";
 var quick = (act, title2, symbol) => '<button type="button" class="gear" data-act="' + act + '" aria-label="' + title2 + '" title="' + title2 + '">' + icon(symbol) + "</button>";
 function onSubmit(form, submit) {
   const alert = form.querySelector(":scope > [role=alert]");
@@ -10035,18 +10299,18 @@ function lastUpdate(banks2) {
   return Number.isFinite(time) ? clock(time) : "";
 }
 function dataState() {
-  const line3 = (symbol, content, state2 = "") => btn(
+  const line4 = (symbol, content2, state2 = "") => btn(
     "showBanks",
-    icon(symbol) + "<span>" + content + "</span>" + icon("right"),
+    icon(symbol) + "<span>" + content2 + "</span>" + icon("right"),
     "dataState " + state2
   );
-  if (app.progress) return line3("sync", progressLabel("span") + progressBar(), "running");
+  if (app.progress) return line4("sync", progressLabel("span") + progressBar(), "running");
   const banks2 = activeStates();
   if (!banks2.length) return "";
   const time = lastUpdate(banks2);
   const state = time ? currentAccounts(banks2) + " · " + t("As of {time}", { time }) : t("No bank data yet");
-  if (banks2.every(isCurrent)) return line3("check", state);
-  return line3("alert", state + missingBanks(banks2), "behind");
+  if (banks2.every(isCurrent)) return line4("check", state);
+  return line4("alert", state + missingBanks(banks2), "behind");
 }
 function missingBanks(banks2) {
   const missing = banks2.filter((s) => !isCurrent(s) && !needsAttention(s));
@@ -10059,11 +10323,16 @@ function missingBanks(banks2) {
 }
 var soon = (ms) => ms > Date.now() ? around(ms) : t("shortly");
 var needsAttention = ({ kind, stamp, renew }) => renew || ["paused", "failed"].includes(kind) && !(Date.now() - stamp < oldAfter());
-function bankAlert() {
+function bankIssue() {
   const issues = activeStates().filter(needsAttention);
-  if (!issues.length) return "";
+  if (!issues.length) return null;
   const single = issues.length === 1 ? issues[0] : null;
-  return '<div class="bankAlert">' + icon(issues.every((s) => s.kind === "ending") ? "clock" : "alert") + "<div><b>" + (single ? esc(single.link.name) : commonIssue(issues)) + "</b><span>" + (single ? issueText(single) : esc(enumerate(issues.map((s) => s.link.name)))) + "</span></div>" + (single?.renew ? btn("renew-" + single.link.id, t("Renew")) : btn("showBanks", t("View"))) + "</div>";
+  return {
+    symbol: issues.every((s) => s.kind === "ending") ? "clock" : "alert",
+    title: single ? esc(single.link.name) : commonIssue(issues),
+    about: single ? issueText(single) : esc(enumerate(issues.map((s) => s.link.name))),
+    button: single?.renew ? btn("renew-" + single.link.id, t("Renew")) : btn("showBanks", t("View"))
+  };
 }
 function missingBalance() {
   const names2 = openAccounts(app.data).filter((a) => a.balanceAt === null).map((a) => a.name);
@@ -10094,7 +10363,7 @@ var progressShare = ({ total, done }) => (total ? Math.round(100 * done / total)
 var progressBar = () => '<span class="gauge syncBar"><i style="width:' + progressShare(app.progress) + '"></i></span>';
 function progressRows() {
   const { done, added, active } = app.progress;
-  const row = (symbol, content, state = "") => '<li class="' + state + '">' + icon(symbol) + content + "</li>";
+  const row = (symbol, content2, state = "") => '<li class="' + state + '">' + icon(symbol) + content2 + "</li>";
   const bold = (text) => "<b>" + text + "</b>";
   const names2 = bankNames(active);
   return (done ? row(
@@ -10103,7 +10372,7 @@ function progressRows() {
   ) : "") + (names2.length > 2 ? row("sync", t("Fetching {banks}…", { banks: bold(esc(enumerate(names2))) }), "running") : names2.map((name) => row("sync", t("Fetching {bank}…", { bank: bold(esc(name)) }), "running")).join(""));
 }
 function bankOverview() {
-  const box3 = (content) => '<div class="bankOverview">' + content + "</div>";
+  const box3 = (content2) => '<div class="bankOverview">' + content2 + "</div>";
   if (app.progress)
     return box3(
       progressLabel("strong") + progressBar() + '<ul class="syncRows">' + progressRows() + "</ul>"
@@ -10129,11 +10398,11 @@ function showProgress() {
     $(".syncLabel").textContent = progressText();
     if ($(".syncRows")) $(".syncRows").innerHTML = progressRows();
   } else
-    for (const [selector, content] of [
+    for (const [selector, content2] of [
       [".dataState", dataState],
       [".bankOverview", bankOverview]
     ])
-      if ($(selector)) $(selector).outerHTML = content();
+      if ($(selector)) $(selector).outerHTML = content2();
   for (const button of document.querySelectorAll("[data-act=sync], [data-act=retryFailed]"))
     button.disabled = !!app.progress;
   if ($("[data-act=sync]")) $("[data-act=sync]").innerHTML = icon("sync") + syncLabel();
@@ -11662,7 +11931,7 @@ function labelText(name) {
 }
 var dot2 = (name) => '<i class="catdot" style="background:' + paint(name) + '"></i>';
 function family(main, children) {
-  const entry3 = (name, content) => '<button type="button" data-cat="' + esc(name) + '">' + content + "</button>";
+  const entry3 = (name, content2) => '<button type="button" data-cat="' + esc(name) + '">' + content2 + "</button>";
   const own = (name) => paint(name) !== paint(main);
   return '<div class="catFamily">' + entry3(main, dot2(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("next")) + (children.length ? "<div>" + children.map((name) => entry3(name, (own(name) ? dot2(name) : "") + esc(labelText(name)))).join("") + "</div>" : "") + "</div>";
 }
@@ -11775,11 +12044,11 @@ function sparkline(dataSet, past, points) {
   const [min, max] = [Math.min(...values), Math.max(...values)];
   const x = (i) => 100 * i / (data.length - 1);
   const y = (i) => max === min ? 50 : 92 - 84 * (values[i] - min) / (max - min);
-  const line3 = (from, to, color, dash = "") => '<path d="M' + Array.from(
+  const line4 = (from, to, color, dash = "") => '<path d="M' + Array.from(
     { length: to - from + 1 },
     (_, i) => [x(from + i), y(from + i)].map((v) => v.toFixed(1)).join(" ")
   ).join(" L") + '" stroke="var(' + color + ')" vector-effect="non-scaling-stroke"' + dash + "/>";
-  return '<span class="sparkline" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-width="2">' + line3(past, data.length - 1, "--forecast", ' stroke-dasharray="5 4"') + line3(0, past, "--history") + '</svg><i style="left:' + x(past) + "%;top:" + y(past) + '%"></i></span>';
+  return '<span class="sparkline" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-width="2">' + line4(past, data.length - 1, "--forecast", ' stroke-dasharray="5 4"') + line4(0, past, "--history") + '</svg><i style="left:' + x(past) + "%;top:" + y(past) + '%"></i></span>';
 }
 function chart(n, dataSet, points) {
   const past = Math.round(n / 2);
@@ -11809,7 +12078,7 @@ function chart(n, dataSet, points) {
     { length: 5 },
     (_, i) => '<small style="top:' + (14 + 44 * i) / 2.05 + '%">' + (app.hidden ? "•••" : scaleMoney(top - i * step)) + '</small><i style="top:' + (14 + 44 * i) / 2.05 + '%"></i>'
   ).join("");
-  const line3 = (d, attr = "") => '<path d="' + d + '" stroke="var(' + (attr ? "--forecast" : "--history") + ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
+  const line4 = (d, attr = "") => '<path d="' + d + '" stroke="var(' + (attr ? "--forecast" : "--history") + ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
   const times = Array.from({ length: 6 }, (_, i) => Math.round(i * end / 5)).filter(
     (i) => !past || Math.abs(i - past) > end * 0.09
   );
@@ -11829,7 +12098,7 @@ function chart(n, dataSet, points) {
     ) : "") + (lowest === p || !lowest.date && i === past ? dot4("bottom", t("Lowest balance")) : "");
   }).join("");
   window.graph = data;
-  return '<div class="graph" tabindex="0" role="slider" aria-label="' + t("Balance per day") + '" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line3(path(0, past)) + line3(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
+  return '<div class="graph" tabindex="0" role="slider" aria-label="' + t("Balance per day") + '" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line4(path(0, past)) + line4(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
 }
 function dayItems(p) {
   return [...p.events, ...p.estimates].map(
@@ -11885,7 +12154,7 @@ var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="
 var usualBar = (name, share, usual) => '<span class="usualBar"><i style="width:' + width(share) + "%;background:" + paint(name) + '"></i>' + (usual && !app.hidden ? '<b style="left:' + width(usual) + '%"></b>' : "") + "</span>";
 var splitBar = (parts) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
 var foldState = (id) => ' data-fold="' + esc(id) + '"' + (app.folds.has(id) ? " open" : "");
-var fold = (id, title2, content, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title2 + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content + "</details>";
+var fold = (id, title2, content2, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title2 + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content2 + "</details>";
 function rememberFold({ target }) {
   if (!target.dataset?.fold) return;
   if (target.open) app.folds.add(target.dataset.fold);
@@ -12031,24 +12300,24 @@ function followerRow(r, x, choice2, left2) {
 }
 function followerList(r, left2) {
   const others = $("[name=remember]");
-  const line3 = $(".txReach");
+  const line4 = $(".txReach");
   const list = $(".followerList");
   let rows2 = [];
   let later, choice2;
   let limit = 8;
   const count = () => {
     const n = rows2.filter((x) => !left2.has(x)).length;
-    line3.firstChild.textContent = !others.checked || !(n || later) ? t("Only this transaction") : !n ? t("All future ones") : later ? t("{n} more and all future ones", { n }) : t("{n} more", { n });
+    line4.firstChild.textContent = !others.checked || !(n || later) ? t("Only this transaction") : !n ? t("All future ones") : later ? t("{n} more and all future ones", { n }) : t("{n} more", { n });
   };
   const draw = () => {
-    list.hidden = line3.disabled || line3.ariaExpanded !== "true";
+    list.hidden = line4.disabled || line4.ariaExpanded !== "true";
     const shown = rows2.length > limit + 2 ? rows2.slice(0, limit) : rows2;
     const older = rows2.length - shown.length;
     list.innerHTML = list.hidden ? "" : shown.map((x) => followerRow(r, x, choice2, left2.has(x))).join("") + (older ? btn("olderFollowers", t("{n} older", { n: older }), "link") : "");
   };
-  line3.ariaExpanded = false;
-  line3.onclick = () => {
-    line3.ariaExpanded = line3.ariaExpanded !== "true";
+  line4.ariaExpanded = false;
+  line4.onclick = () => {
+    line4.ariaExpanded = line4.ariaExpanded !== "true";
     draw();
   };
   list.onchange = ({ target }) => {
@@ -12065,7 +12334,7 @@ function followerList(r, left2) {
   return (reached, next) => {
     rows2 = reached;
     ({ later, choice: choice2 } = next);
-    line3.disabled = !others.checked || !rows2.length;
+    line4.disabled = !others.checked || !rows2.length;
     count();
     draw();
   };
@@ -12263,7 +12532,7 @@ function bankData(r) {
   if (!note && !r.mcc) return "";
   return '<dl class="txBox txRaw">' + (note ? "<dt>" + t("Original reference") + "</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>" + t("Merchant code (MCC)") + "</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl>";
 }
-var fold2 = (symbol, title2, content) => '<details class="txMore"><summary>' + icon(symbol) + title2 + icon("down") + "</summary>" + content + "</details>";
+var fold2 = (symbol, title2, content2) => '<details class="txMore"><summary>' + icon(symbol) + title2 + icon("down") + "</summary>" + content2 + "</details>";
 function categoryProposal(r) {
   const info = bookingInfo(r);
   const proposal = info.suggestion || info.cat;
@@ -12301,13 +12570,13 @@ function contractSummary(r, c) {
   if (!c)
     return (contractIdOf(r) ? "<i>" + t("Currently not active") + "</i>" : "<i>" + t("None|contract") + "</i>") + (isTopUp(r) && r.contractId !== "none" ? "<small>" + t("Top-up") + "</small>" : "");
   const named = !letters(shopTitle(r)).includes(letters(shopTitle(c)));
-  const rhythm2 = periods()[c.interval];
+  const rhythm3 = periods()[c.interval];
   const details = [
-    named && rhythm2,
+    named && rhythm3,
     c.next && dueState(c, { named: true }),
     c.next && Math.abs(c.amount) !== Math.abs(r.amount) && fmt(Math.abs(c.amount))
   ].filter(Boolean);
-  return "<b>" + esc(named || !rhythm2 ? shopTitle(c) : rhythm2) + "</b>" + (details.length ? "<small>" + details.join(" · ") + "</small>" : "");
+  return "<b>" + esc(named || !rhythm3 ? shopTitle(c) : rhythm3) + "</b>" + (details.length ? "<small>" + details.join(" · ") + "</small>" : "");
 }
 function contractRow(r, c, k) {
   return '<details class="txContractBox"><summary class="txRow"><span>' + t("Contract") + "</span><span>" + contractSummary(r, c) + "</span>" + icon("down") + '</summary><div class="txContractFields"><label class="txRow"><span>' + t("Assignment") + "</span>" + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + "</div></details>";
@@ -13506,63 +13775,6 @@ function contractPanel() {
   ) + pick("contractFilter", contractFilters(), app.contractFilter) + "</div>" + (contractList(shown.filter((c) => c.next)) + (archived.length ? '<h2 class="subhead">' + t("No further payments") + "</h2>" + lines(archived) : "") || "<section>" + t("No matching contracts.") + "</section>");
 }
 
-// web/ui/home.mjs
-function reservations() {
-  const held = pendingRows(app.data, app.today);
-  if (!held.length) return "";
-  const total = sum(held);
-  return '<div class="paymentItem">' + btn(
-    "goto-transactions",
-    '<span class="badge round">' + icon("clock") + "</span><span>" + plural(held.length, "{n} pending transaction", "{n} pending transactions") + "<small>" + t("Not booked yet") + '</small></span><b class="' + (total > 0 ? "green" : "") + '">' + signedAmount({ amount: total }) + "</b>" + icon("right"),
-    "row paymentLink"
-  ) + "</div>";
-}
-function overview() {
-  const fresh = newCounts();
-  const accounts = openAccounts(app.data);
-  const kinds2 = new Set(accounts.map(kindKey));
-  const groups = Object.entries(byKind()).map(([id, title2]) => {
-    const list = accounts.filter((a) => kindKey(a) === id);
-    if (!list.length) return "";
-    const line3 = (key2, name, balance, symbol, item) => btn(
-      "ledger-" + key2,
-      withCircle(
-        item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>",
-        countCircle(key2, fresh)
-      ) + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">' + t("Partly synchronized") + "</small>" : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
-      "row"
-    );
-    return '<details class="accounts"' + foldState(id) + "><summary>" + title2 + countCircle(id, fresh) + icon("down") + "</summary><section>" + (list.length > 1 ? line3(
-      id,
-      id === "@saving" ? t("All savings accounts") : t("All everyday accounts"),
-      list.reduce((v, a) => v + a.balance, 0),
-      "list"
-    ) : "") + list.map((a) => line3(a.id, a.name, a.balance, "accounts", a)).join("") + "</section></details>";
-  }).join("");
-  return dataState() + bankAlert() + missingBalance() + summary() + '<div class="homeGrid"><div>' + groups + (kinds2.size > 1 ? '<section class="totals">' + btn(
-    "goto-transactions",
-    t("Total") + "<b>" + fmt(app.data.balance) + "</b>" + icon("right"),
-    "row"
-  ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-accounts", t("Manage accounts"), "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + t("Add account"), "link") : "") + "</div></div><div>" + panel(t("Latest transactions"), "transactions", rows(app.data.rows.slice(0, 5))) + panel(
-    t("Upcoming payments"),
-    "calendar",
-    reservations() + (paymentRows(
-      contractPayments().filter((c) => !c.excluded && c.amount < 0).slice(0, 5)
-    ) || "<p>" + t("No upcoming payments in the next 90 days.") + "</p>")
-  ) + "</div></div>";
-}
-var missingSalary = () => t(
-  "No salary payment found. Choose the calendar month in the settings or assign the category Salary to a transaction."
-);
-var missingSalarySection = () => "<section><h2>" + t("Available until payday") + "</h2><p>" + missingSalary() + "</p>" + btn("settings", t("Change period"), "link") + "</section>";
-function summary() {
-  const v = available(app.data, app.today);
-  const title2 = app.data.availableUntil === "month" ? t("Available until the end of the month") : t("Available until payday");
-  const remaining = !v ? t("Choose a period") : !v.days ? t("Salary outstanding") : plural(v.days, "{n} day", "{n} days");
-  const content = '<span class="flex"><b>' + title2 + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v, app.contractOf)) + '%"></i></span>' : "<small>" + missingSalary() + "</small>");
-  return btn("goto-statistics", content, "summaryCard");
-}
-
 // web/ui/insights.mjs
 var bases = /* @__PURE__ */ new WeakMap();
 function base() {
@@ -13573,9 +13785,9 @@ var lists = [];
 function resetLists() {
   lists = [];
 }
-function listButton(title2, note, find, content, style) {
+function listButton(title2, note, find, content2, style) {
   lists.push({ title: title2, note, find, back: app.page });
-  return btn("entries-" + (lists.length - 1), content, style);
+  return btn("entries-" + (lists.length - 1), content2, style);
 }
 function openList(index2) {
   if (!lists[index2]) return;
@@ -13605,16 +13817,16 @@ function spendingPage() {
   const known = periods2 > 1;
   const spent = groups.filter((g) => g.amount);
   const most = Math.max(1, ...spent.map((g) => Math.max(g.amount, known ? g.pace : 0)));
-  const line3 = (g) => btn(
+  const line4 = (g) => btn(
     "compareCategory-" + groups.indexOf(g),
     '<span class="flex"><span>' + dot3(g.name) + esc(labelText(g.name)) + "</span><b>" + fmt(g.amount) + "</b></span>" + usualBar(g.name, g.amount / most, known && g.pace / most) + (known ? "<small>" + (g.pace ? usually(g.pace) : t("Usually nothing")) + (notable(g) ? " · " + difference(g) : "") + "</small>" : ""),
     "figureRow"
   );
   const others = groups.filter((g) => !g.amount);
-  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">' + t("Includes {amount} for contracts still to be charged", { amount: euros(total.due) }) + "</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>' + (app.monthOffset ? t("usually") : t("usually by the same day")) + "</p>" : "") + (spent.map(line3).join("") || "<p>" + t("No spending in this period.") + "</p>") + (known && others.length ? fold(
+  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">' + t("Includes {amount} for contracts still to be charged", { amount: euros(total.due) }) + "</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>' + (app.monthOffset ? t("usually") : t("usually by the same day")) + "</p>" : "") + (spent.map(line4).join("") || "<p>" + t("No spending in this period.") + "</p>") + (known && others.length ? fold(
     "unused",
     t("Nothing spent this time"),
-    others.map(line3).join(""),
+    others.map(line4).join(""),
     others.map((g) => esc(categoryName(g.name))).join(", ")
   ) : "") + fold(
     "comparison",
@@ -13671,7 +13883,7 @@ function budgetPeriod() {
   return '<div class="flex budgetPeriod"><b>' + date(start) + " – " + date(end) + "</b><span>" + (remaining || "") + "</span></div>";
 }
 function budgetsPage() {
-  const line3 = (b) => {
+  const line4 = (b) => {
     const left2 = b.limit - b.spent;
     const state = left2 < 0 ? "over" : b.until ? "tight" : "";
     return btn(
@@ -13681,7 +13893,7 @@ function budgetsPage() {
     );
   };
   const list = budgetStatus(base());
-  return "<section>" + (list.length ? budgetPeriod() : "") + (list.map(line3).join("") || "<p>" + t(
+  return "<section>" + (list.length ? budgetPeriod() : "") + (list.map(line4).join("") || "<p>" + t(
     "A budget is an upper limit for a category. Piepen shows how much of it is left and whether it lasts until the end of the period."
   ) + "</p>") + btn("newBudget", icon("plus") + t("Set budget"), list.length ? "link" : "primary") + (list.length ? fold(
     "budgets",
@@ -13748,7 +13960,7 @@ function reservePage() {
     "You usually add {amount} per month. At that rate you will reach the goal in about {n} months.",
     { amount: euros(monthly) }
   ) : "") : t("Goal reached.") + (saved2 > target ? " " + t("You have {amount} more.", { amount: euros(saved2 - target) }) : "");
-  const line3 = (a) => '<div class="row">' + (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + "</span><b>" + fmt(a.balance || 0) + "</b></div>";
+  const line4 = (a) => '<div class="row">' + (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + "</span><b>" + fmt(a.balance || 0) + "</b></div>";
   return '<section><div class="bigValue"><strong>' + euros(saved2) + "</strong><span>" + t("of {amount}", { amount: euros(target) }) + "</span></div>" + gauge(fund.share, missing ? "" : "full") + "<p>" + text + "</p>" + fold(
     "reserve",
     t("How is the goal calculated?"),
@@ -13761,7 +13973,7 @@ function reservePage() {
         target: euros(target)
       }
     ) + "</p>"
-  ) + '</section><section><div class="flex"><h2>' + (fund.selected ? t("Chosen accounts") : t("All accounts count")) + "</h2>" + btn("reserve", t("Change"), "link") + "</div>" + fund.accounts.map(line3).join("") + (fund.selected ? "" : '<p class="hint">' + t(
+  ) + '</section><section><div class="flex"><h2>' + (fund.selected ? t("Chosen accounts") : t("All accounts count")) + "</h2>" + btn("reserve", t("Change"), "link") + "</div>" + fund.accounts.map(line4).join("") + (fund.selected ? "" : '<p class="hint">' + t(
     "This includes the money for the current month. If your emergency fund is in an account of its own, choose only that one."
   ) + "</p>") + "</section>";
 }
@@ -13872,7 +14084,7 @@ function yearPage() {
   };
   const fact2 = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
   const find = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
-  const line3 = (part) => (g) => listButton(
+  const line4 = (part) => (g) => listButton(
     part === "categories" ? categoryName(g.name) : shopTitle(g.entries[0].r),
     String(year2),
     find(part, g.name),
@@ -13880,7 +14092,7 @@ function yearPage() {
     "row compareRow"
   );
   const nothing = "<p>" + t("No spending in this year.") + "</p>";
-  const categories = y.categories.map(line3("categories"));
+  const categories = y.categories.map(line4("categories"));
   const months = y.months.filter((m) => !y.from || m.end >= y.from);
   return "<section>" + stepper(
     year2,
@@ -13900,10 +14112,183 @@ function yearPage() {
     "yearCategories",
     plural(categories.length - 5, "{n} more category", "{n} more categories"),
     categories.slice(5).join("")
-  ) : "") + "</section>" + (y.largest.length ? "<section><h2>" + t("Biggest expenses") + "</h2><p>" + t("Without contracts") + "</p>" + rows(y.largest) + "</section><section><h2>" + t("Where you spent the most") + "</h2><p>" + t("Without contracts") + "</p>" + y.merchants.map(line3("merchants")).join("") + "</section>" : "");
+  ) : "") + "</section>" + (y.largest.length ? "<section><h2>" + t("Biggest expenses") + "</h2><p>" + t("Without contracts") + "</p>" + rows(y.largest) + "</section><section><h2>" + t("Where you spent the most") + "</h2><p>" + t("Without contracts") + "</p>" + y.merchants.map(line4("merchants")).join("") + "</section>" : "");
 }
 function showYear(year2) {
   app.year = +year2;
+}
+
+// web/ui/news.mjs
+var atFirst = 3;
+var rhythm2 = (interval) => ({
+  1: t("a month"),
+  2: t("every two months"),
+  3: t("a quarter"),
+  6: t("every six months"),
+  12: t("a year")
+})[interval];
+var kinds = {
+  short: ({ account: account2, missing, date: day2 }) => ({
+    symbol: "alert",
+    title: t("{account}: not enough money", { account: esc(account2.name) }),
+    about: t("About {amount} short by {day}", { amount: euros(missing), day: date(day2) }),
+    act: "outlook-" + account2.id
+  }),
+  double: ({ key: key2, pair }, name) => ({
+    title: t("Possibly charged twice"),
+    about: t("{name}, {amount} twice", { name, amount: fmt(-pair[0].amount) }),
+    find: () => unusual(base()).doubled.find(([r]) => key2 === "double:" + rowKey(r)) || []
+  }),
+  missing: ({ contract }, name) => ({
+    title: t("Payment missing?"),
+    about: t("{name}, expected on {day}", { name, day: date(contract.date) }),
+    act: "missed-" + app.missing.indexOf(contract)
+  }),
+  contract: ({ contract }, name) => ({
+    title: t("New contract recognized"),
+    about: name + ", " + fmt(Math.abs(contract.amount)) + " " + rhythm2(contract.interval),
+    act: "plan-" + placeOf(contract)
+  }),
+  price: ({ contract, r, old }, name) => ({
+    title: t("{name} has become more expensive", { name }),
+    about: t("{price} instead of {before} {rhythm}", {
+      price: fmt(-r.amount),
+      before: fmt(old),
+      rhythm: rhythm2(contract.interval)
+    }),
+    act: "plan-" + placeOf(contract)
+  }),
+  expense({ r, usual }, name) {
+    const amounts = { name, amount: euros(-r.amount), usual: euros(usual) };
+    return {
+      title: t("Unusually high expense"),
+      about: usual ? t("{name}, {amount} instead of about {usual}", amounts) : name + ", " + amounts.amount,
+      act: "edit-" + app.data.rows.indexOf(r)
+    };
+  },
+  due: ({ payment }, name) => ({
+    title: t("{name} is due soon", { name }),
+    about: t("{amount} on {day}, once {rhythm}", {
+      amount: euros(-payment.amount),
+      day: date(payment.date),
+      rhythm: rhythm2(payment.interval)
+    }),
+    act: "plan-" + placeOf(app.active.find((c) => c.id === payment.id))
+  }),
+  budget({ name, spent, limit }) {
+    const { now, at } = base();
+    const left2 = now ? now.days : distance(at(0).end, app.today) + 1;
+    const amounts = { amount: euros(spent), total: euros(limit) };
+    return {
+      symbol: "analysis",
+      title: t("{name} budget used up", { name: esc(categoryName(name)) }),
+      about: left2 > 0 ? plural(
+        left2,
+        "{amount} of {total}, {n} day to go",
+        "{amount} of {total}, {n} days to go",
+        amounts
+      ) : t("{amount} of {total}", amounts),
+      act: "goto-budgets"
+    };
+  },
+  period: ({ start, left: left2 }) => ({
+    symbol: "calendar",
+    title: t("{month} is over", { month: periodTitle(start, { month: "long" }) }),
+    about: left2 < 0 ? t("You were {amount} short", { amount: euros(-left2) }) : t("{amount} left over", { amount: euros(left2) }),
+    act: "lastPeriod"
+  })
+};
+var symbolBadge = (symbol) => '<span class="badge round">' + icon(symbol) + "</span>";
+var content = (picture, { title: title2, about }) => picture + "<span><b>" + title2 + "</b><small>" + about + "</small></span>";
+function line2(item, index2) {
+  const { contract, payment, pair, r } = item;
+  const about = contract || payment || r || pair?.[0];
+  const shop = about && shopTitle(about);
+  const told = kinds[item.kind](item, shop && esc(shop));
+  const { symbol, title: title2, act, find } = told;
+  const text = content(symbol ? symbolBadge(symbol) : bookingBadge(about, shop), told);
+  const urgent = item.kind === "short";
+  return '<div class="newsLine' + (urgent ? " urgent" : "") + '">' + (find ? listButton(title2, shop, find, text, "row") : btn(act, text, "row")) + (urgent ? "" : quick("closeNews-" + index2, t("Hide: {title}", { title: title2 }), "close")) + // Whoever knows the contract need not open it.
+  (item.kind === "contract" ? '<div class="newsAnswers">' + btn("rejectListed-" + placeOf(contract), t("Not a contract")) + btn("confirmListed-" + placeOf(contract), icon("check") + t("Confirm")) + "</div>" : "") + "</div>";
+}
+var bankLine = (issue) => '<div class="newsLine urgent"><div class="row">' + content(symbolBadge(issue.symbol), issue) + "</div>" + issue.button + "</div>";
+function newsPanel() {
+  resetLists();
+  app.news = news(base());
+  app.missing = app.news.filter((x) => x.kind === "missing").map((x) => x.contract);
+  const issue = bankIssue();
+  const lines2 = [...issue ? [bankLine(issue)] : [], ...app.news.map(line2)];
+  if (!lines2.length) return "";
+  const shown = app.allNews ? lines2 : lines2.slice(0, atFirst);
+  const others = lines2.length - shown.length;
+  return '<div class="news"><h2 class="subhead">' + t("News") + "</h2><section>" + shown.join("") + (others ? btn("allNews", t("Show {n} more", { n: others }), "link") : "") + "</section></div>";
+}
+function showAllNews() {
+  app.allNews = true;
+  render();
+  const next = document.querySelectorAll(".newsLine")[atFirst];
+  next?.querySelector("button").focus({ preventScroll: true });
+}
+var closeNews = (index2) => answer("closeNews-" + index2, () => {
+  hideNews(app.data, app.news[index2].key, app.today);
+  return save(t("Notice hidden"));
+});
+
+// web/ui/home.mjs
+function reservations() {
+  const held = pendingRows(app.data, app.today);
+  if (!held.length) return "";
+  const total = sum(held);
+  return '<div class="paymentItem">' + btn(
+    "goto-transactions",
+    '<span class="badge round">' + icon("clock") + "</span><span>" + plural(held.length, "{n} pending transaction", "{n} pending transactions") + "<small>" + t("Not booked yet") + '</small></span><b class="' + (total > 0 ? "green" : "") + '">' + signedAmount({ amount: total }) + "</b>" + icon("right"),
+    "row paymentLink"
+  ) + "</div>";
+}
+function overview() {
+  const fresh = newCounts();
+  const accounts = openAccounts(app.data);
+  const kinds3 = new Set(accounts.map(kindKey));
+  const groups = Object.entries(byKind()).map(([id, title2]) => {
+    const list = accounts.filter((a) => kindKey(a) === id);
+    if (!list.length) return "";
+    const line4 = (key2, name, balance, symbol, item) => btn(
+      "ledger-" + key2,
+      withCircle(
+        item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>",
+        countCircle(key2, fresh)
+      ) + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">' + t("Partly synchronized") + "</small>" : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
+      "row"
+    );
+    return '<details class="accounts"' + foldState(id) + "><summary>" + title2 + countCircle(id, fresh) + icon("down") + "</summary><section>" + (list.length > 1 ? line4(
+      id,
+      id === "@saving" ? t("All savings accounts") : t("All everyday accounts"),
+      list.reduce((v, a) => v + a.balance, 0),
+      "list"
+    ) : "") + list.map((a) => line4(a.id, a.name, a.balance, "accounts", a)).join("") + "</section></details>";
+  }).join("");
+  return dataState() + missingBalance() + summary() + newsPanel() + '<div class="homeGrid"><div>' + groups + (kinds3.size > 1 ? '<section class="totals">' + btn(
+    "goto-transactions",
+    t("Total") + "<b>" + fmt(app.data.balance) + "</b>" + icon("right"),
+    "row"
+  ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-accounts", t("Manage accounts"), "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + t("Add account"), "link") : "") + "</div></div><div>" + panel(t("Latest transactions"), "transactions", rows(app.data.rows.slice(0, 5))) + panel(
+    t("Upcoming payments"),
+    "calendar",
+    reservations() + (paymentRows(
+      contractPayments().filter((c) => !c.excluded && c.amount < 0).slice(0, 5)
+    ) || "<p>" + t("No upcoming payments in the next 90 days.") + "</p>")
+  ) + "</div></div>";
+}
+var missingSalary = () => t(
+  "No salary payment found. Choose the calendar month in the settings or assign the category Salary to a transaction."
+);
+var missingSalarySection = () => "<section><h2>" + t("Available until payday") + "</h2><p>" + missingSalary() + "</p>" + btn("settings", t("Change period"), "link") + "</section>";
+function summary() {
+  const v = base().now;
+  const title2 = app.data.availableUntil === "month" ? t("Available until the end of the month") : t("Available until payday");
+  const remaining = !v ? t("Choose a period") : !v.days ? t("Salary outstanding") : plural(v.days, "{n} day", "{n} days");
+  const content2 = '<span class="flex"><b>' + title2 + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v, app.contractOf)) + '%"></i></span>' : "<small>" + missingSalary() + "</small>");
+  return btn("goto-statistics", content2, "summaryCard");
 }
 
 // web/ui/analysis.mjs
@@ -13911,10 +14296,10 @@ var restTitle = (p) => p.now ? t("Available") : t("Left over");
 function periodCard() {
   const b = base();
   const p = periodStatement(b, app.monthOffset);
-  const line3 = (label, amount, style = "") => '<span class="' + style + '">' + label + "<b>" + fmt(amount) + "</b></span>";
+  const line4 = (label, amount, style = "") => '<span class="' + style + '">' + label + "<b>" + fmt(amount) + "</b></span>";
   return '<section class="periodCard">' + periodStepper(b) + btn(
     "goto-statistics",
-    line3(t("Income"), p.income) + line3(t("Spending"), 0 - p.spent) + (p.saved ? line3(t("Saved|money"), 0 - p.saved) : "") + line3(restTitle(p), p.left, "rest" + (p.left < 0 && !app.hidden ? " negative" : "")),
+    line4(t("Income"), p.income) + line4(t("Spending"), 0 - p.spent) + (p.saved ? line4(t("Saved|money"), 0 - p.saved) : "") + line4(restTitle(p), p.left, "rest" + (p.left < 0 && !app.hidden ? " negative" : "")),
     "sumLines"
   ) + '<div class="flex"><p class="hint">' + (!b.known(app.monthOffset) ? incomplete(b) : p.expected ? t("Including all payments expected until {day}", { day: date(p.end) }) : "") + "</p>" + btn("goto-statistics", t("In detail") + " " + icon("right"), "link") + "</div></section>";
 }
@@ -14266,6 +14651,7 @@ function renderPage(motion) {
   setContracts(paymentContracts(app.data, app.today));
   if (previous !== app.page) {
     motion = "page";
+    app.allNews = false;
     leaveList();
   }
   if (app.page !== "transactions" && app.expenseSelection) clearFilters();
@@ -15280,8 +15666,8 @@ function renewDialog(id) {
 function partLabel(a) {
   return a.partial === "balance" ? t("Balance still missing") : t("Transactions still missing");
 }
-var kinds = () => ({ Girokonto: t("Current account"), Sparkonto: t("Savings account") });
-var line2 = (label, value, hint) => '<div class="txRow"><span>' + label + "</span><span><b>" + value + "</b>" + (hint ? "<small>" + hint + "</small>" : "") + "</span></div>";
+var kinds2 = () => ({ Girokonto: t("Current account"), Sparkonto: t("Savings account") });
+var line3 = (label, value, hint) => '<div class="txRow"><span>' + label + "</span><span><b>" + value + "</b>" + (hint ? "<small>" + hint + "</small>" : "") + "</span></div>";
 function reservedNote(a, total) {
   if (containsPending(a))
     return total > 0 ? t("Already part of the balance") : t("Already deducted from the balance");
@@ -15290,9 +15676,9 @@ function reservedNote(a, total) {
 }
 function reservations2(a) {
   const held = a.pending || [];
-  if (!held.length) return line2(t("Pending"), t("No transactions|pending"));
+  if (!held.length) return line3(t("Pending"), t("No transactions|pending"));
   const total = sum(held);
-  return line2(
+  return line3(
     t("Pending"),
     plural(held.length, "{n} transaction|pending", "{n} transactions|pending") + " · " + signedAmount({ amount: total }),
     reservedNote(a, total)
@@ -15326,8 +15712,8 @@ function accountForm(a) {
       label: t("Name of the account"),
       value: a.name,
       automatic
-    }) + '<div class="txBox txPlain"><label class="txRow"><span>' + t("Account type") + "</span>" + pick("kind", kinds(), a.kind) + "</label>" + (iban && '<div class="txRow"><span>IBAN</span>' + ownNumber(iban) + "</div>") + (a.bank ? reservations2(a) : "") + // A fetch that was cut short renews only one of the two.
-    (bookings2 !== balance || a.shortDays ? line2(
+    }) + '<div class="txBox txPlain"><label class="txRow"><span>' + t("Account type") + "</span>" + pick("kind", kinds2(), a.kind) + "</label>" + (iban && '<div class="txRow"><span>IBAN</span>' + ownNumber(iban) + "</div>") + (a.bank ? reservations2(a) : "") + // A fetch that was cut short renews only one of the two.
+    (bookings2 !== balance || a.shortDays ? line3(
       t("Transactions"),
       bookings2,
       a.shortDays && t(
@@ -15352,7 +15738,7 @@ function accountForm(a) {
 }
 function sortAccounts() {
   const groups = accountGroups(openAccounts(app.data));
-  const content = groups.map(({ title: title2, list }) => {
+  const content2 = groups.map(({ title: title2, list }) => {
     const positions = list.map((_, i) => "<option>" + (i + 1) + "</option>").join("");
     return "<h3>" + title2 + '</h3><div class="orderGroup">' + list.map(
       (a) => '<div class="orderRow"><select aria-label="' + t("Position of {name}", { name: esc(a.name) }) + '" ' + (list.length === 1 ? "disabled" : "") + ">" + positions + "</select><span>" + esc(a.name) + "</span>" + (list.length === 1 ? "" : '<div class="grip" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>') + "</div>"
@@ -15360,7 +15746,7 @@ function sortAccounts() {
   }).join("");
   modal(
     t("Sort accounts"),
-    "<p>" + t("Drag the handle or choose the position on the left.") + '</p><div id="accountOrder">' + content + "</div>",
+    "<p>" + t("Drag the handle or choose the position on the left.") + '</p><div id="accountOrder">' + content2 + "</div>",
     () => {
       const closed = app.data.accounts.filter((a) => a.closed);
       app.data.accounts = [...groups.flatMap((g) => g.list), ...closed];
@@ -15532,13 +15918,13 @@ async function readSheet(buffer) {
     ...(await read("xl/sharedStrings.xml")).matchAll(/<si\b[^>]*?(?:\/>|>(.*?)<\/si>)/gs)
   ].map(([, text]) => pieces((text || "").replace(/<rPh\b.*?<\/rPh>/gs, "")));
   const rows2 = [];
-  for (const [, line3] of sheet.matchAll(/<row\b[^>]*>(.*?)<\/row>/gs)) {
+  for (const [, line4] of sheet.matchAll(/<row\b[^>]*>(.*?)<\/row>/gs)) {
     const cells = [];
-    for (const [, tag, content] of line3.matchAll(/<c\b([^>]*?)(?:\/>|>(.*?)<\/c>)/gs)) {
-      if (!content) continue;
+    for (const [, tag, content2] of line4.matchAll(/<c\b([^>]*?)(?:\/>|>(.*?)<\/c>)/gs)) {
+      if (!content2) continue;
       const type = /\bt="(\w+)"/.exec(tag)?.[1];
-      const value = /<v\b[^>]*>(.*?)<\/v>/s.exec(content)?.[1] ?? "";
-      cells[column(/\br="([A-Z]+)/.exec(tag)?.[1] ?? "")] = type === "s" ? shared[+value] : type === "inlineStr" ? pieces(content) : plain(value);
+      const value = /<v\b[^>]*>(.*?)<\/v>/s.exec(content2)?.[1] ?? "";
+      cells[column(/\br="([A-Z]+)/.exec(tag)?.[1] ?? "")] = type === "s" ? shared[+value] : type === "inlineStr" ? pieces(content2) : plain(value);
     }
     rows2.push(cells);
   }
@@ -15620,8 +16006,8 @@ async function readExport(buffer) {
         name: columns2[missing[0]]
       })
     );
-  const list = lines2.map((line3) => {
-    const r = Object.fromEntries(place.map(([field2, at]) => [field2, (line3[at] ?? "").trim()]));
+  const list = lines2.map((line4) => {
+    const r = Object.fromEntries(place.map(([field2, at]) => [field2, (line4[at] ?? "").trim()]));
     return { ...r, date: sheetDay(r.date, epoch) };
   }).filter((r) => validDate(r.date) && r.account && r.amount);
   if (list.length && list[0].date < list.at(-1).date) list.reverse();
@@ -15813,7 +16199,7 @@ function undoImport(s, id, today) {
 }
 
 // shared/version.mjs
-var version = "2026.12.25-9";
+var version = "2026.12.26";
 
 // web/ui/settings.mjs
 var openReviews = () => app.data.rows.filter((r) => needsReview(r, app.data, contractIdOf(r))).length;
@@ -15893,13 +16279,13 @@ function modelSettings() {
 }
 var left = 0;
 var answers = { access: "", notifications: "", backup: "" };
-async function showAnswer(name, ask, line3 = "[data-act=" + name + "]") {
+async function showAnswer(name, ask, line4 = "[data-act=" + name + "]") {
   try {
     answers[name] = await ask();
   } catch {
     return;
   }
-  const value = dialog.querySelector(".prefs " + line3 + " .prefValue");
+  const value = dialog.querySelector(".prefs " + line4 + " .prefValue");
   if (value) value.textContent = answers[name];
 }
 function choose({ id, value, checked }) {
@@ -16227,10 +16613,10 @@ async function pushAction(action) {
   return t("Test sent");
 }
 async function backup() {
-  const { name, content } = await api("backup");
+  const { name, content: content2 } = await api("backup");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob([Uint8Array.from(atob(content), (c) => c.charCodeAt(0))])
+    new Blob([Uint8Array.from(atob(content2), (c) => c.charCodeAt(0))])
   );
   link.download = name;
   link.click();
@@ -16317,7 +16703,7 @@ function preview(plan) {
     );
   const since = ({ rows: rows2 }, from2) => rows2.filter((r) => r.date >= from2);
   const lines2 = accounts.map((a, i) => ({ ...a, name: "take" + i }));
-  const line3 = (a) => switchLine(
+  const line4 = (a) => switchLine(
     a.name,
     {
       badge: a.exists && accountBadge(a.id) || badge("accounts"),
@@ -16333,9 +16719,9 @@ function preview(plan) {
       { title: t("Import from"), hint: " " },
       Object.fromEntries(starts.map((from2) => [from2, monthOf(from2)])),
       start
-    ) + "</div></div>" : "") + group(t("Add to your accounts"), ...lines2.filter((a) => a.exists).map(line3)) + group(
+    ) + "</div></div>" : "") + group(t("Add to your accounts"), ...lines2.filter((a) => a.exists).map(line4)) + group(
       t("Create missing accounts as closed ones"),
-      ...lines2.filter((a) => !a.exists).map(line3)
+      ...lines2.filter((a) => !a.exists).map(line4)
     ) + "</div>" + others,
     async () => {
       const found = new Set(app.active.flatMap((c) => [c.id, ...c.rows.map(rowKey)]));
@@ -16597,6 +16983,12 @@ var actions = {
     $("[data-act=newOnly]")?.focus({ preventScroll: true });
   },
   showBanks,
+  allNews: showAllNews,
+  // The news about a period that is over. The page is drawn once the address has changed.
+  lastPeriod() {
+    openPage("statistics");
+    app.monthOffset = -1;
+  },
   manageShops: () => manageShops(),
   dataPrefs: () => dataSettings(),
   notifications: () => notificationSettings(),
@@ -16662,6 +17054,12 @@ var actionsWithArgument = {
   confirmPair: (index2) => confirmPair(+index2),
   rejectPair: (index2) => rejectPair(+index2),
   goto: openPage,
+  // The forecast of one account with what is certain, for the news that its money runs out.
+  outlook(id) {
+    openPage("forecast");
+    Object.assign(app, { scope: id, mode: "fixed" });
+  },
+  closeNews: (index2) => closeNews(+index2),
   renew: renewDialog,
   disconnect: disconnectDialog,
   account: (id) => accountForm(account(id)),

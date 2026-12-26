@@ -165,7 +165,7 @@ export function dataState() {
   return line('alert', state + missingBanks(banks), 'behind')
 }
 // Names the banks that are not current and when the server tries again. It leaves out what the
-// alert below the line explains already.
+// news explain already.
 function missingBanks(banks) {
   const missing = banks.filter((s) => !isCurrent(s) && !needsAttention(s))
   if (!missing.length) return ''
@@ -183,21 +183,19 @@ const soon = (ms) => (ms > Date.now() ? around(ms) : t('shortly'))
 // A bank needs a person for its consent. Any other failure counts once the data is old.
 const needsAttention = ({ kind, stamp, renew }) =>
   renew || (['paused', 'failed'].includes(kind) && !(Date.now() - stamp < oldAfter()))
-export function bankAlert() {
+// All of them take one line among the news.
+export function bankIssue() {
   const issues = activeStates().filter(needsAttention)
-  if (!issues.length) return ''
+  if (!issues.length) return null
   const single = issues.length === 1 ? issues[0] : null
-  return (
-    '<div class="bankAlert">' +
-    icon(issues.every((s) => s.kind === 'ending') ? 'clock' : 'alert') +
-    '<div><b>' +
-    (single ? esc(single.link.name) : commonIssue(issues)) +
-    '</b><span>' +
-    (single ? issueText(single) : esc(enumerate(issues.map((s) => s.link.name)))) +
-    '</span></div>' +
-    (single?.renew ? btn('renew-' + single.link.id, t('Renew')) : btn('showBanks', t('View'))) +
-    '</div>'
-  )
+  return {
+    symbol: issues.every((s) => s.kind === 'ending') ? 'clock' : 'alert',
+    title: single ? esc(single.link.name) : commonIssue(issues),
+    about: single ? issueText(single) : esc(enumerate(issues.map((s) => s.link.name))),
+    button: single?.renew
+      ? btn('renew-' + single.link.id, t('Renew'))
+      : btn('showBanks', t('View')),
+  }
 }
 // Sums and forecasts leave out an account without a balance.
 export function missingBalance() {
