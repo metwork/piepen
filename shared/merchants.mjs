@@ -1,10 +1,9 @@
 // The merchants of the directory, and the ones the user added or changed.
 import { special } from './category-names.mjs'
-import { paymentCountry, statedCountry } from './countries.mjs'
+import { paymentCountry, shopCountry } from './countries.mjs'
 import { directory, everywhere } from './directory.mjs'
 import { t } from './language.mjs'
 import { latin } from './letters.mjs'
-import { isCardPayment } from './purchases.mjs'
 
 // The identifiers of merchants consist of this as well.
 export function normalizeShop(text) {
@@ -71,9 +70,6 @@ const before =
   /^(?:\d+|visa|mastercard|maestro|debit|girocard|kartenzahlung|card|payment|pos|cb|carte|achat|paiement|pagamento|compra|tarjeta|bea|betaalpas|sumup|paypal|stripe|sq)$/
 const after =
   /^(?:\d+|[a-z]|ab|ag|and|aps|as|asa|bv|co|doo|ead|eood|gmbh|kft|kg|lda|ltd|nv|ood|ou|oy|oyj|plc|sa|sarl|sas|se|sia|sl|slu|spa|srl|sro|uab|zoo|zrt)$/
-// A transfer or a direct debit names the account of the other side, a purchase at a shop hardly
-// ever does.
-const atShop = (r) => !(r.iban || r.peer) || isCardPayment(r) || !!statedCountry(r)
 const shopIndexes = new WeakMap()
 const defaultShops = {}
 export function shopIndex(s) {
@@ -143,9 +139,10 @@ export function shopIndex(s) {
       known = { name: r.name, note: r.note, found: candidates(r) }
       hits.set(r, known)
     }
+    // A payee other than a shop has to have the exact name.
     return known.found.find(
       ({ places, complete }) =>
-        !places || ((complete || atShop(r)) && places.includes(paymentCountry(r, s))),
+        !places || places.includes(complete ? paymentCountry(r, s) : shopCountry(r, s)),
     )?.shop
   }
   const index = { list, names, lookup }

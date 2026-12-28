@@ -1,10 +1,11 @@
 // Built-in categories, their hierarchy and the automatic categorization.
 import { categoryName, special } from './category-names.mjs'
+import { shopCountry } from './countries.mjs'
 import { t } from './language.mjs'
-import { latin } from './letters.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
 import { paidTo, serviceOf, viaService } from './payment-services.mjs'
 import { key, merchant } from './rows.mjs'
+import { shopTypes } from './shop-types.mjs'
 
 export const rules = {
   // AI services, software, cloud storage and other online subscriptions.
@@ -28,7 +29,8 @@ export const rules = {
   'Bücher & Zeitungen':
     /thalia|hugendubel|buchhandlung|bücherei|zeitung|zeit online|spiegel ?(?:\+|plus)|spiegel online|der spiegel|handelsblatt|readly|tolino|kindle unlimited/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag/i,
-  Tierarzt: /tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
+  Tierarzt:
+    /tier(?:a|ä|ae)rzt|tierklinik|tierpraxis|v[eé]t[eé]rin|weteryn|ktiniatr|(?:dyre|djur|el[aä]in|vet)klinik/i,
   'Futter & Tierbedarf': /fressnapf|zooplus|futterhaus|zooroyal|bitiba|tierbedarf|zoohandlung/i,
   Kinderbetreuung:
     /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|kinderbetreuung/i,
@@ -56,7 +58,7 @@ export const rules = {
   'Bus & Bahn':
     /(?<!auto)bahn(?!hof)|\b(bvg|mvv|mvg|hvv|vbb|vgn|kvb|rmv|vrr|vvs|flixbus|flixtrain)\b|deutschlandticket|nahverkehr|verkehrsbetriebe|verkehrsverbund/i,
   'Taxi & Sharing':
-    /\b(uber|free ?now|bolt|taxi|share ?now|miles mobility|nextbike|lime|voi|carsharing|cambio|stadtmobil)\b|mietwagen|autovermietung|(?:leih|miet)(?:fahr)?r(?:a|ä|ae)d|\b(?:(?:fahr|motor|lasten)?rad|e?bike)[ -]?(?:ver(?:leih|miet)|sharing)|call[ -]?a[ -]?bike/i,
+    /(?<![a-zà-ž])(uber|free ?now|bolt|taxi|share ?now|miles mobility|nextbike|lime|voi|carsharing|cambio|stadtmobil)\b|mietwagen|autovermietung|(?:leih|miet)(?:fahr)?r(?:a|ä|ae)d|\b(?:(?:fahr|motor|lasten)?rad|e?bike)[ -]?(?:ver(?:leih|miet)|sharing|rental|hire)|call[ -]?a[ -]?bike/i,
   Auto: /parkhaus|parkplatz|parkgeb(?:ü|ue)hr|parkschein|easypark|parkster|paybyphone|autowerkstatt|kfz-werkstatt|\bt(?:ü|ue)v\b|dekra|\badac\b|waschstra(?:ß|ss)e|autow(?:ä|ae)sche/i,
   Mobilität: /mobilität/i,
   Sport:
@@ -77,7 +79,7 @@ export const rules = {
   Mobilfunk:
     /mobilfunk|handy[ -]?(?:vertrag|rechnung|kosten|tarif)|vodafone|telekom|\bo2\b|telefonica|1&1/i,
   // The dues of a health insurer. The letters BKK also stand for Bangkok.
-  Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|huk|axa /i,
+  Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|huk|\baxa\b/i,
   // After the insurances, because some of them are for a bicycle. A club for cyclists takes dues.
   Fahrrad:
     /fahrr?(?:a|ä|ae)d(?![ -]?club)|zweirad|(?:renn|lasten|dienst|job)[ -]?rad\b|\be?bike(?!r|[ -]?park)|mountainbike|bicycle|pedelec|swapfiets/i,
@@ -101,92 +103,6 @@ export const rules = {
   Umbuchung: /$^/,
   Einnahmen: /$^/,
   Sonstiges: /$^/,
-}
-// Fold bank-specific spellings only for classification. Keep merchant and contract IDs stable.
-const foldWord = (word) => latin(word.toLowerCase()).replace(/([aou])e/g, '$1')
-const businessTypes = {
-  'Bücher & Zeitungen': 'Bücherei Buchhandlung Buchhandel Zeitschriften',
-  Lebensmittel:
-    'Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt',
-  Restaurants:
-    'Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant',
-  Friseur: 'Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Coiffeur',
-  Drogerie: 'Drogerie Drogeriemarkt Kosmetikstudio Nagelstudio',
-  'Tanken & Laden': 'Tankstelle Tankautomat Ladestation',
-  Auto: 'Autowerkstatt Parkhaus Parkplatz Parkgarage Waschstraße',
-  'Taxi & Sharing': 'Mietwagen Carsharing Taxi',
-  Fahrrad: 'Fahrradladen Radsport',
-  Apotheke: 'Apotheke',
-  'Arzt & Behandlung': 'Zahnarzt Arztpraxis Physiotherapie Krankenhaus',
-  Gesundheit: 'Sanitätshaus Optiker',
-  Haushalt: 'Reinigung Waschsalon Wäscherei',
-  'Strom & Gas': 'Stadtwerke',
-  Bekleidung: 'Schuhgeschäft Modehaus Bekleidung',
-  Shopping: 'Kaufhaus Sportgeschäft',
-  'Futter & Tierbedarf': 'Tierbedarf Zoohandlung',
-  Tierarzt: 'Tierarzt Tierklinik',
-  Sport: 'Fitnessstudio Schwimmbad Hallenbad Kletterhalle',
-  Freizeit: 'Bowlingcenter',
-  Kino: 'Filmtheater Filmpalast Lichtspiele Lichtspielhaus',
-  Urlaub: 'Jugendherberge Ferienwohnung Campingplatz Reisebüro',
-  'Baumarkt & Einrichtung': 'Baumarkt Möbelhaus Gartencenter',
-}
-const typeIndex = new Map(),
-  similarTypes = new Map()
-for (const [cat, types] of Object.entries(businessTypes)) {
-  for (const term of types.split(' ')) {
-    const word = foldWord(term),
-      entry = { word, term, cat }
-    typeIndex.set(word, entry)
-    if (word.length < 7) continue
-    for (const size of [word.length - 1, word.length, word.length + 1]) {
-      if (!similarTypes.has(size)) similarTypes.set(size, [])
-      similarTypes.get(size).push(entry)
-    }
-  }
-}
-// Candidates already differ in length by at most one. Accept one typo or adjacent swap.
-function oneTypo(a, b) {
-  if (a.length > b.length) return oneTypo(b, a)
-  let i = 0
-  while (i < a.length && a[i] === b[i]) i++
-  if (a.length < b.length) return a.slice(i) === b.slice(i + 1)
-  return (
-    a.slice(i + 1) === b.slice(i + 1) ||
-    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
-  )
-}
-function businessMatch(text) {
-  const parts = text.match(/\p{L}+/gu) || []
-  let guess = null,
-    ambiguous = false
-  for (let i = 0; i < parts.length; i++) {
-    const word = foldWord(parts[i])
-    if (word.length < 3 || word.length > 40) continue
-    const next = parts[i + 1] || ''
-    if (/^(str|strasse|straße|weg|platz)$/i.test(next)) continue
-    const compound = next.length >= 3 && next.length <= 20 && typeIndex.get(word + foldWord(next))
-    // Common German compounds can have a local or regional prefix.
-    const base = word.replace(
-      /^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,
-      '',
-    )
-    const exact = compound || typeIndex.get(word) || typeIndex.get(base)
-    if (exact)
-      return {
-        cat: exact.cat,
-        match: compound ? parts[i] + ' ' + next : parts[i],
-        term: exact.term,
-        exact: true,
-      }
-    if (word.length < 7) continue
-    for (const entry of similarTypes.get(word.length) || []) {
-      if (!oneTypo(word, entry.word)) continue
-      if (guess && guess.cat !== entry.cat) ambiguous = true
-      guess ??= { cat: entry.cat, match: parts[i], term: entry.term }
-    }
-  }
-  return ambiguous ? null : guess
 }
 // How a payment names what a club charges its members.
 const dues =
@@ -252,28 +168,33 @@ function goByWording(found, r) {
   if (r.amount > 0 || !hintsFor(found.cat).length) return found
   return { ...(wordingOf(found.cat, r) || found), byWording: true }
 }
+// All that the text can mean, up to the first category that is certain. The words before it only
+// count in some countries.
 function classifyText(r) {
   const text = textOf(r)
   if (r.amount > 0) {
     for (const cat of incomeRules) {
       const hit = rules[cat].exec(text)
-      if (hit) return { cat, match: hit[0] }
+      if (hit) return [{ cat, match: hit[0] }]
     }
   }
   for (const [cat, pattern] of categoryRules) {
     if (r.amount > 0 && spendingOnly.has(cat)) continue
     const hit = pattern.exec(text)
-    if (hit) return goByWording({ cat, match: hit[0] }, r)
+    if (hit) return [goByWording({ cat, match: hit[0] }, r)]
   }
+  const found = []
   if (r.amount < 0) {
-    const hit =
-      businessMatch(r.name.normalize('NFC')) || businessMatch((r.note || '').normalize('NFC'))
-    if (hit) return hit
+    found.push(...shopTypes(r.name.normalize('NFC')))
+    if (!found.some(certain))
+      found.push(...shopTypes((r.note || '').normalize('NFC')).filter(certain))
+    if (found.some(certain)) return found
   }
   const station = /bahnhof/i.exec(text)
-  if (station) return { cat: 'Bus & Bahn', match: station[0] }
-  return { cat: r.amount > 0 ? special.income : special.other }
+  if (station) return [...found, { cat: 'Bus & Bahn', match: station[0] }]
+  return [...found, { cat: r.amount > 0 ? special.income : special.other }]
 }
+const certain = ({ places }) => !places
 // Rules belong to whoever got the money. The bookings of a payment service that names no shop
 // share one. What was chosen for money received has a rule of its own, because payments to the same
 // person are another matter. Without one, a refund follows the purchases.
@@ -317,14 +238,12 @@ export function categoryInfo(r, s, contractId) {
   const code = r.amount < 0 && mccCategory(r.mcc)
   if (code) return goByWording({ cat: code, match: 'MCC ' + r.mcc, mcc: true }, r)
   // Only cache text matches. User corrections are evaluated on every call.
-  const cached = automaticMatches.get(r)
-  let result
-  if (cached && cached.name === r.name && cached.note === r.note && cached.amount === r.amount)
-    result = cached.result
-  else {
-    result = classifyText(r)
-    automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result })
+  let known = automaticMatches.get(r)
+  if (!known || known.name !== r.name || known.note !== r.note || known.amount !== r.amount) {
+    known = { name: r.name, note: r.note, amount: r.amount, found: classifyText(r) }
+    automaticMatches.set(r, known)
   }
+  const result = known.found.find((x) => certain(x) || x.places.includes(shopCountry(r, s)))
   if (r.noRule) return result
   if (!result.match && s.tags[generalRule(r, s)])
     return { ...result, learned: true, confirmed: true }

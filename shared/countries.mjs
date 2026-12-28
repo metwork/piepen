@@ -1,4 +1,5 @@
-// The country of a payment. Some names only mean a merchant there.
+// The country of a payment. Some names and words only mean a merchant there.
+import { isCardPayment } from './purchases.mjs'
 
 // Each line starts with the code of the country, others that statements use for it follow.
 const table = (text) =>
@@ -38,7 +39,7 @@ function find(text, patterns) {
 }
 const stated = new WeakMap()
 // The country that the text of a booking names, or ''.
-export function statedCountry(r) {
+function statedCountry(r) {
   const old = stated.get(r)
   if (old && old.name === r.name && old.note === r.note) return old.country
   const { name, note } = r
@@ -61,3 +62,7 @@ export const paymentCountry = (r, s) =>
   r.iban?.slice(0, 2) ||
   accountCountry(s.accounts?.find((a) => a.id === r.account)) ||
   homeCountry(s)
+// The country of a purchase at a shop, or ''. Transfers and direct debits name the account of the
+// other side, purchases hardly ever do.
+export const shopCountry = (r, s) =>
+  !(r.iban || r.peer) || isCardPayment(r) || statedCountry(r) ? paymentCountry(r, s) : ''

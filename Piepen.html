@@ -6262,124 +6262,6 @@ var english = {
 };
 var categoryName = (name) => Object.hasOwn(english, name) ? t(english[name]) : name;
 
-// shared/letters.mjs
-var letters = new Map(
-  [
-    "ß ss æ ae œ oe ø o ł l đ d ð d þ th ı i ħ h",
-    "α a β v γ g δ d ε e ζ z η i θ th ι i κ k λ l μ m ν n ξ x ο o π p ρ r σ s ς s τ t υ y φ f χ ch ψ ps ω o",
-    "а a б b в v г g д d е e ж zh з z и i к k л l м m н n о o п p р r с s т t у u ф f х h ц ts ч ch ш sh щ sht ъ a ь y ю yu я ya"
-  ].flatMap(
-    (line4) => [...line4.matchAll(/(\S) (\S+)/g)].map(([, letter, latin2]) => [letter, latin2])
-  )
-);
-function latin(text) {
-  if (/^[\0-\x7f]*$/.test(text)) return text;
-  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ου/g, "ou").replace(/[^\0-\x7f]/g, (letter) => letters.get(letter) ?? letter);
-}
-
-// shared/countries.mjs
-var table = (text) => new Map(
-  text.split(",").map((line4) => line4.split(" ")).flatMap((codes) => codes.map((code) => [code, codes[0]]))
-);
-var countries = table(
-  "AT AUT,BE BEL,BG BGR,CH CHE,CY CYP,CZ CZE,DE DEU,DK DNK,EE EST,ES ESP,FI FIN,FR FRA,GB GBR UK,GR GRC,HR HRV,HU HUN,IE IRL,IS ISL,IT ITA,LI LIE,LT LTU,LU LUX,LV LVA,MT MLT,NL NLD,NO NOR,PL POL,PT PRT,RO ROU,SE SWE,SI SVN,SK SVK,TR TUR,US USA"
-);
-var currencies = table(
-  "BG BGN,CH CHF,CZ CZK,DK DKK,GB GBP,HR HRK,HU HUF,IS ISK,NO NOK,PL PLN,RO RON,SE SEK,TR TRY,US USD"
-);
-var inText = [
-  // "Testladen/Musterweg 1/Musterstadt/DE 15.03.2026 um 12:30:45"
-  [countries, /\/ ?([A-Z]{2,3})(?![^\s/])/g],
-  // "Musterstadt  DK  KAUFUMSATZ 15.03."
-  [countries, /(?<![^\s/])([A-Z]{2,3})\s+KAUFUMSATZ/g],
-  // "149,00 DKK" and "DKK 149,00"
-  [currencies, /\d ?([A-Z]{3})(?!\p{L})/gu],
-  [currencies, /(?<!\p{L})([A-Z]{3}) ?\d/gu]
-];
-var atEnd = [[countries, /\s(?!SE$)([A-Z]{2,3})$/g]];
-function find(text, patterns) {
-  for (const [codes, pattern] of patterns) {
-    const found = [...text.matchAll(pattern)].map(([, code]) => codes.get(code));
-    const country = found.findLast(Boolean);
-    if (country) return country;
-  }
-  return "";
-}
-var stated = /* @__PURE__ */ new WeakMap();
-function statedCountry(r) {
-  const old = stated.get(r);
-  if (old && old.name === r.name && old.note === r.note) return old.country;
-  const { name, note } = r;
-  const country = find(note || "", inText) || find(name, [...inText, ...atEnd]);
-  stated.set(r, { name, note, country });
-  return country;
-}
-var accountCountry = (a) => a?.country || a?.iban?.slice(0, 2);
-function homeCountry({ home, accounts = [] }) {
-  if (home != null) return home;
-  const all = Map.groupBy(accounts.map(accountCountry).filter(Boolean), (country) => country);
-  return [...all].sort(([, a], [, b]) => b.length - a.length)[0]?.[0] || "";
-}
-var paymentCountry = (r, s) => statedCountry(r) || r.country || r.iban?.slice(0, 2) || accountCountry(s.accounts?.find((a) => a.id === r.account)) || homeCountry(s);
-
-// shared/directory.mjs
-var everywhere = "everywhere";
-var directory = {
-  // Merchants in many countries, and the German ones.
-  [everywhere]: {
-    Lebensmittel: "REWE|Rewe Markt;EDEKA|E Center;Lidl;ALDI Süd;ALDI Nord;ALDI;Kaufland;Netto Marken-Discount|Netto MD;Penny;Norma;tegut;Globus Markthalle;denn's Biomarkt|denns;Alnatura;Bio Company;basic Bio;Marktkauf;famila;Hit Markt;Combi Markt;Konsum Leipzig;Konsum Dresden;nahkauf;Mein Real;Scheck-in;Picnic;Knuspr;Flink SE;flaschenpost;Getränke Hoffmann;FRISTO;Trinkgut;Durstexpress;Kamps;BackWerk;Junge Die Bäckerei;Ditsch;Le Crobag;Der Beck;BackFactory;Wiener Feinbäcker;Bäckerei Müller;Bäckerei Schmitt;Hofpfisterei;Bäckerei Ihle;Wünsche Backwaren;Bäckerei Schäfer;Bäckerei Sehne;Bäckerei K&U;Bäcker Görtz;Bäcker Peter;Steinecke;Zeit für Brot;BrotHaus;VollCorner;Ebl Naturkost;V-Markt;Orterer;HIT Handelsgruppe;HelloFresh;Marley Spoon;KoRo",
-    Restaurants: "McDonald's|Mc Donalds|McDonald|McDonalds Deutschland;Burger King|Burgerking;KFC|Kentucky Fried Chicken;Subway;Starbucks;Costa Coffee;Coffee Fellows;Dunkin' Donuts|Dunkin;Espresso House;Vapiano;L'Osteria|L Osteria;Hans im Glück;Peter Pane;Five Guys;Nordsee GmbH;Dean & David;Domino's Pizza|Dominos;Pizza Hut;Call a Pizza;burgerme;Sausalitos;Enchilada;Extrablatt;Block House;Maredo;The Ash;ALEX Gaststätten;Hard Rock Cafe;Wienerwald;Kochlöffel;WonderWaffel;Chidoba;Jim Block;Royal Donuts;Yorma's;Pommes Freunde;Frittenwerk;Lieferando|Takeaway.com;Wolt;Uber Eats|UberEats|Uber Trip Eats;Deliveroo;Foodora;Bolt Food;Just Eat;Mundfein;Lieferservice.de;Smashburger;Taco Bell;Chipotle;Pret A Manger;Sushi Circle;Cotidiano;Bavaria Alm;Café del Sol;Schnitzelhaus;Asia Gourmet;Aposto;Pizza Max",
-    Streaming: "Spotify;Netflix;Disney+|Disney Plus|Disneyplus;Amazon Prime Video|Prime Video|PrimeVideo|AMZN Prime Video|AMZN Digital Prime Video;Amazon Music;Apple Music;Apple TV+|Apple TV Plus;YouTube Premium|YouTube Music|YouTubePremium;TIDAL;Deezer;DAZN;Crunchyroll;WOW TV|Wowtv;Sky Deutschland|Sky Ticket;Paramount+|Paramount Plus;RTL+|RTL Plus;Joyn;Audible;SoundCloud;Qobuz;Napster;waipu.tv;Zattoo;MagentaTV;Maxdome;MUBI;HBO Max;Discovery+;Rakuten TV;BritBox;Vimeo;Skoobe;Podimo;BookBeat;Storytel",
-    "KI-Abos": "Anthropic|Claude.ai|Claude Pro|Claude Max;OpenAI|Open AI|ChatGPT|Chat GPT;Ollama;Perplexity|Perplexity.ai;Mistral AI;Cursor|Cursor.com|Anysphere;Midjourney;ElevenLabs;DeepSeek;Hugging Face;Google Gemini|Gemini Advanced;GitHub Copilot;Microsoft Copilot;xAI|Grok AI;Runway AI;Stable Diffusion;Suno AI;Krea AI;Lovable.dev;Replit;Jasper AI;DeepL;Stability AI",
-    Software: "GitHub;GitLab;JetBrains;Adobe;Microsoft 365|Office 365|MSFT 365;Notion.so|Notion Labs;Canva;Figma;Bitwarden;1Password;Grammarly;Atlassian;Slack;Zoom.us;TeamViewer;Affinity Designer;Autodesk;Todoist;Obsidian.md;Proton Pass;Malwarebytes;NordPass;ESET;Kaspersky;NortonLifeLock;Microsoft Store;Apple App Store;Google Play;Setapp;Parallels;WinRAR;Ableton;Procreate;Wondershare",
-    "Hosting & Server": "Hetzner|Hetzner Online;Google Cloud;DigitalOcean;Cloudflare;OVH|OVHcloud;netcup;Contabo;Linode;Vultr;Scaleway;Amazon Web Services|AWS EMEA;IONOS;STRATO;Hostinger;Vercel;Render.com;Host Europe;ALL-INKL;Uberspace;Dogado;Webgo;Microsoft Azure;Oracle Cloud;Heroku;Netlify;Supabase;Backblaze;Fastly;Bunny.net;Railway.app;Docker Inc;NameSilo;Namecheap;GoDaddy;United Domains;Porkbun;domainfactory;InterNetX;Gandi.net;INWX;Domain Offensive;Dynadot;Sedo",
-    "Digitale Dienste": "Apple Services|Apple.com/bill;Dropbox;Google One;iCloud|Apple iCloud;Microsoft OneDrive;NordVPN;Proton VPN;Surfshark;Mullvad;ExpressVPN;CyberGhost;Patreon;AllDebrid;Real-Debrid;Newshosting;Brave.com;WeTransfer;MEGA.nz;Infuse;Plex Pass",
-    "Bus & Bahn": "Deutsche Bahn|DB Vertrieb|DB Fernverkehr|DB Regio|DB Reisezentrum|DB Navigator;BVG|Berliner Verkehrsbetriebe;MVV;MVG|Münchner Verkehrsgesellschaft;VBB;VGN;VAG Nürnberg;HVV;Hamburger Hochbahn;KVB;VVS;VRR;RMV;FlixBus;FlixTrain;ÖBB;SBB;Eurostar;SNCF;Rheinbahn;Ruhrbahn;Leipziger Verkehrsbetriebe|LVB;Dresdner Verkehrsbetriebe|DVB AG;ÜSTRA;KVV|Karlsruher Verkehrsverbund;VRS|Verkehrsverbund Rhein-Sieg",
-    "Taxi & Sharing": "Uber|Uber Trip;Bolt.eu;Free Now|Freenow;nextbike;Lime Bike;Tier Mobility;Voi Technology;Sixt;Europcar;Hertz;Miles Mobility;Share Now;Cambio Carsharing",
-    "Tanken & Laden": "Aral;Shell;Esso;TotalEnergies;JET Tankstelle;AVIA;Agip;OMV;Orlen;Westfalen Tankstelle;HEM Tankstelle;Star Tankstelle;EnBW mobility+;IONITY;Tesla Supercharger",
-    Auto: "EasyPark;Parkster;APCOA;Contipark;ATU Auto;Carglass;TÜV Süd;TÜV Nord;DEKRA;ADAC;ACE Auto Club Europa|Auto Club Europa;AvD Automobilclub|Automobilclub von Deutschland",
-    Shopping: "Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Otto.de|Otto Versand;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;Galaxus;eBay;Etsy;AliExpress;Temu;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action?AT BE CH CZ DE ES FR HR IT LU NL PL PT RO SI SK|Action Deutschland;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Bergfreunde;Globetrotter;Thomann;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex",
-    Bekleidung: "Zalando;About You;ASOS;H&M;C&A;Zara;Mango;Uniqlo;Primark;New Yorker;Peek & Cloppenburg;TK Maxx;Deichmann;Snipes;SHEIN;Vinted;Kik Textilien;Takko;Ernsting's family;Bonprix;Levi's;Engelbert Strauss",
-    Elektronik: "MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Samsung Electronics",
-    "Bücher & Zeitungen": "Hugendubel;Thalia",
-    Drogerie: "dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky;Rituals",
-    Friseur: "Klier;Super Cut;HairExpress;Haarwerk",
-    Kinder: "JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind",
-    // Those that offer both count as mobile unless the purpose names the connection at home.
-    Mobilfunk: "Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk",
-    "Internet & Telefon": "Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL",
-    "Baumarkt & Einrichtung": "IKEA;Zara Home;OBI;Hornbach;Bauhaus;toom Baumarkt;Hagebau;Globus Baumarkt;Poco Einrichtung;XXXLutz;JYSK;Mömax;Roller Möbel;Möbel Kraft;Höffner;Porta Möbel;Westwing;Home24;Hellweg;Bauzentrum;Dehner;Pflanzen Kölle",
-    "Strom & Gas": "Vattenfall;E.ON;EnBW;Octopus Energy;Tibber;Eprimo;LichtBlick;Naturstrom;Bürgerwerke;Yello Strom;Green Planet Energy|Greenpeace Energy;Mainova;RheinEnergie;EWE Energie;Stadtwerke München;enviaM|envia Mitteldeutsche Energie;SachsenEnergie|DREWAG;N-ERGIE;MVV Energie;E wie Einfach;Polarstern Energie;ExtraEnergie;Ostrom;Rabot Energy;badenova",
-    Gaming: "Steam|Steamgames|Steampowered;PlayStation|PlayStation Network;Nintendo;Xbox;Epic Games;GOG.com;Humble Bundle;Battle.net;Twitch;Riot Games;Ubisoft;Electronic Arts;Rockstar Games;Blizzard Entertainment;Roblox;GameStop;Minecraft;Driffle",
-    Kino: "CinemaxX;CineStar;UCI Kino;Kinopolis",
-    Freizeit: "Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Komoot",
-    Sport: "McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;RSG Group;Kieser Training;INJOY;Holmes Place;Mrs.Sporty|MrsSporty;Bodystreet;Hansefit;ClassPass;Strava;Freeletics;Peloton",
-    Urlaub: "Booking.com;Airbnb;Expedia;Hotels.com;HRS.de;Trivago;TUI Deutschland;Lufthansa;Eurowings;Ryanair;easyJet;Condor Flugdienst;Turkish Airlines;Air France;British Airways;KLM;Emirates;Wizz Air;Motel One;Premier Inn;Marriott;Hilton;Accor;ibis Hotel;AIDA Cruises;Mein Schiff",
-    Gesundheit: "Apollo Optik",
-    Apotheke: "Shop Apotheke|Shop-Apotheke;DocMorris;Medpex;Aponeo;Sanicare;Redcare Pharmacy;mycare|mycare.de;apo.com",
-    "Arzt & Behandlung": "Doctolib",
-    "Futter & Tierbedarf": "Fressnapf;Zooplus;Das Futterhaus;ZooRoyal;Futterfreund;Bitiba",
-    Bildung: "Udemy;Coursera;Skillshare;Duolingo;Babbel;LinkedIn Learning;Blinkist;MasterClass;DataCamp;Codecademy;Busuu",
-    Veranstaltungen: "Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse",
-    Versicherungen: "Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;energie-BKK;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Helvetia;Volkswohl Bund",
-    Sparen: "Scalable Capital;Robinhood|Robinhood Europe;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward;Bausparkasse Schwäbisch Hall|Schwäbisch Hall;LBS Landesbausparkasse|Landesbausparkasse;Wüstenrot Bausparkasse;Vanguard",
-    Spenden: "Pro Asyl;Ärzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia",
-    // The names of some unions contain words of other categories, such as "Bahn".
-    Mitgliedschaft: "ver.di|Vereinte Dienstleistungsgewerkschaft;IG Metall;IG BCE;IG BAU|IG Bauen-Agrar-Umwelt;Eisenbahn- und Verkehrsgewerkschaft;Gewerkschaft NGG|Gewerkschaft Nahrung-Genuss-Gaststätten;Marburger Bund;Sozialverband VdK;Sozialverband Deutschland|SoVD;CDU;CSU;SPD;FDP;AfD;Bündnis 90|Die Grünen;Die Linke Landesverband|Die Linke Kreisverband|Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht",
-    Rundfunkbeitrag: "Rundfunkbeitrag|ARD ZDF Deutschlandradio Beitragsservice|Rundfunk ARD ZDF DRadio",
-    Sonstiges: "Deutsche Post|Deutsche Post AG;DHL|DHL Paket;Hermes Germany|myHermes|Hermes Logistik;DPD Deutschland|DPD;GLS Paket|General Logistics Systems;UPS Deutschland|United Parcel Service;CHECK24"
-  },
-  CH: {
-    Shopping: "Globus?"
-  },
-  IT: {
-    "Bus & Bahn": "ATM?|ATM Milano|Azienda Trasporti Milanesi"
-  },
-  NL: {
-    "Baumarkt & Einrichtung": "Praxis?"
-  }
-};
-
 // shared/dates.mjs
 var historyRanges = () => ({
   "90d": t("90 days"),
@@ -6475,6 +6357,125 @@ function cardDates(r, today, transactionDate, cardDetails) {
   return {};
 }
 
+// shared/countries.mjs
+var table = (text) => new Map(
+  text.split(",").map((line4) => line4.split(" ")).flatMap((codes) => codes.map((code) => [code, codes[0]]))
+);
+var countries = table(
+  "AT AUT,BE BEL,BG BGR,CH CHE,CY CYP,CZ CZE,DE DEU,DK DNK,EE EST,ES ESP,FI FIN,FR FRA,GB GBR UK,GR GRC,HR HRV,HU HUN,IE IRL,IS ISL,IT ITA,LI LIE,LT LTU,LU LUX,LV LVA,MT MLT,NL NLD,NO NOR,PL POL,PT PRT,RO ROU,SE SWE,SI SVN,SK SVK,TR TUR,US USA"
+);
+var currencies = table(
+  "BG BGN,CH CHF,CZ CZK,DK DKK,GB GBP,HR HRK,HU HUF,IS ISK,NO NOK,PL PLN,RO RON,SE SEK,TR TRY,US USD"
+);
+var inText = [
+  // "Testladen/Musterweg 1/Musterstadt/DE 15.03.2026 um 12:30:45"
+  [countries, /\/ ?([A-Z]{2,3})(?![^\s/])/g],
+  // "Musterstadt  DK  KAUFUMSATZ 15.03."
+  [countries, /(?<![^\s/])([A-Z]{2,3})\s+KAUFUMSATZ/g],
+  // "149,00 DKK" and "DKK 149,00"
+  [currencies, /\d ?([A-Z]{3})(?!\p{L})/gu],
+  [currencies, /(?<!\p{L})([A-Z]{3}) ?\d/gu]
+];
+var atEnd = [[countries, /\s(?!SE$)([A-Z]{2,3})$/g]];
+function find(text, patterns) {
+  for (const [codes, pattern] of patterns) {
+    const found = [...text.matchAll(pattern)].map(([, code]) => codes.get(code));
+    const country = found.findLast(Boolean);
+    if (country) return country;
+  }
+  return "";
+}
+var stated = /* @__PURE__ */ new WeakMap();
+function statedCountry(r) {
+  const old = stated.get(r);
+  if (old && old.name === r.name && old.note === r.note) return old.country;
+  const { name, note } = r;
+  const country = find(note || "", inText) || find(name, [...inText, ...atEnd]);
+  stated.set(r, { name, note, country });
+  return country;
+}
+var accountCountry = (a) => a?.country || a?.iban?.slice(0, 2);
+function homeCountry({ home, accounts = [] }) {
+  if (home != null) return home;
+  const all = Map.groupBy(accounts.map(accountCountry).filter(Boolean), (country) => country);
+  return [...all].sort(([, a], [, b]) => b.length - a.length)[0]?.[0] || "";
+}
+var paymentCountry = (r, s) => statedCountry(r) || r.country || r.iban?.slice(0, 2) || accountCountry(s.accounts?.find((a) => a.id === r.account)) || homeCountry(s);
+var shopCountry = (r, s) => !(r.iban || r.peer) || isCardPayment(r) || statedCountry(r) ? paymentCountry(r, s) : "";
+
+// shared/directory.mjs
+var everywhere = "everywhere";
+var directory = {
+  // Merchants in many countries, and the German ones.
+  [everywhere]: {
+    Lebensmittel: "REWE|Rewe Markt;EDEKA|E Center;Lidl;ALDI Süd;ALDI Nord;ALDI;Kaufland;Netto Marken-Discount|Netto MD;Penny;Norma;tegut;Globus Markthalle;denn's Biomarkt|denns;Alnatura;Bio Company;basic Bio;Marktkauf;famila;Hit Markt;Combi Markt;Konsum Leipzig;Konsum Dresden;nahkauf;Mein Real;Scheck-in;Picnic;Knuspr;Flink SE;flaschenpost;Getränke Hoffmann;FRISTO;Trinkgut;Durstexpress;Kamps;BackWerk;Junge Die Bäckerei;Ditsch;Le Crobag;Der Beck;BackFactory;Wiener Feinbäcker;Bäckerei Müller;Bäckerei Schmitt;Hofpfisterei;Bäckerei Ihle;Wünsche Backwaren;Bäckerei Schäfer;Bäckerei Sehne;Bäckerei K&U;Bäcker Görtz;Bäcker Peter;Steinecke;Zeit für Brot;BrotHaus;VollCorner;Ebl Naturkost;V-Markt;Orterer;HIT Handelsgruppe;HelloFresh;Marley Spoon;KoRo",
+    Restaurants: "McDonald's|Mc Donalds|McDonald|McDonalds Deutschland;Burger King|Burgerking;KFC|Kentucky Fried Chicken;Subway;Starbucks;Costa Coffee;Coffee Fellows;Dunkin' Donuts|Dunkin;Espresso House;Vapiano;L'Osteria|L Osteria;Hans im Glück;Peter Pane;Five Guys;Nordsee GmbH;Dean & David;Domino's Pizza|Dominos;Pizza Hut;Call a Pizza;burgerme;Sausalitos;Enchilada;Extrablatt;Block House;Maredo;The Ash;ALEX Gaststätten;Hard Rock Cafe;Wienerwald;Kochlöffel;WonderWaffel;Chidoba;Jim Block;Royal Donuts;Yorma's;Pommes Freunde;Frittenwerk;Lieferando|Takeaway.com;Wolt;Uber Eats|UberEats|Uber Trip Eats;Deliveroo;Foodora;Bolt Food;Just Eat;Mundfein;Lieferservice.de;Smashburger;Taco Bell;Chipotle;Pret A Manger;Sushi Circle;Cotidiano;Bavaria Alm;Café del Sol;Schnitzelhaus;Asia Gourmet;Aposto;Pizza Max",
+    Streaming: "Spotify;Netflix;Disney+|Disney Plus|Disneyplus;Amazon Prime Video|Prime Video|PrimeVideo|AMZN Prime Video|AMZN Digital Prime Video;Amazon Music;Apple Music;Apple TV+|Apple TV Plus;YouTube Premium|YouTube Music|YouTubePremium;TIDAL;Deezer;DAZN;Crunchyroll;WOW TV|Wowtv;Sky Deutschland|Sky Ticket;Paramount+|Paramount Plus;RTL+|RTL Plus;Joyn;Audible;SoundCloud;Qobuz;Napster;waipu.tv;Zattoo;MagentaTV;Maxdome;MUBI;HBO Max;Discovery+;Rakuten TV;BritBox;Vimeo;Skoobe;Podimo;BookBeat;Storytel",
+    "KI-Abos": "Anthropic|Claude.ai|Claude Pro|Claude Max;OpenAI|Open AI|ChatGPT|Chat GPT;Ollama;Perplexity|Perplexity.ai;Mistral AI;Cursor|Cursor.com|Anysphere;Midjourney;ElevenLabs;DeepSeek;Hugging Face;Google Gemini|Gemini Advanced;GitHub Copilot;Microsoft Copilot;xAI|Grok AI;Runway AI;Stable Diffusion;Suno AI;Krea AI;Lovable.dev;Replit;Jasper AI;DeepL;Stability AI",
+    Software: "GitHub;GitLab;JetBrains;Adobe;Microsoft 365|Office 365|MSFT 365;Notion.so|Notion Labs;Canva;Figma;Bitwarden;1Password;Grammarly;Atlassian;Slack;Zoom.us;TeamViewer;Affinity Designer;Autodesk;Todoist;Obsidian.md;Proton Pass;Malwarebytes;NordPass;ESET;Kaspersky;NortonLifeLock;Microsoft Store;Apple App Store;Google Play;Setapp;Parallels;WinRAR;Ableton;Procreate;Wondershare",
+    "Hosting & Server": "Hetzner|Hetzner Online;Google Cloud;DigitalOcean;Cloudflare;OVH|OVHcloud;netcup;Contabo;Linode;Vultr;Scaleway;Amazon Web Services|AWS EMEA;IONOS;STRATO;Hostinger;Vercel;Render.com;Host Europe;ALL-INKL;Uberspace;Dogado;Webgo;Microsoft Azure;Oracle Cloud;Heroku;Netlify;Supabase;Backblaze;Fastly;Bunny.net;Railway.app;Docker Inc;NameSilo;Namecheap;GoDaddy;United Domains;Porkbun;domainfactory;InterNetX;Gandi.net;INWX;Domain Offensive;Dynadot;Sedo",
+    "Digitale Dienste": "Apple Services|Apple.com/bill;Dropbox;Google One;iCloud|Apple iCloud;Microsoft OneDrive;NordVPN;Proton VPN;Surfshark;Mullvad;ExpressVPN;CyberGhost;Patreon;AllDebrid;Real-Debrid;Newshosting;Brave.com;WeTransfer;MEGA.nz;Infuse;Plex Pass",
+    "Bus & Bahn": "Deutsche Bahn|DB Vertrieb|DB Fernverkehr|DB Regio|DB Reisezentrum|DB Navigator;BVG|Berliner Verkehrsbetriebe;MVV;MVG|Münchner Verkehrsgesellschaft;VBB;VGN;VAG Nürnberg;HVV;Hamburger Hochbahn;KVB;VVS;VRR;RMV;FlixBus;FlixTrain;ÖBB;SBB;Eurostar;SNCF;Rheinbahn;Ruhrbahn;Leipziger Verkehrsbetriebe|LVB;Dresdner Verkehrsbetriebe|DVB AG;ÜSTRA;KVV|Karlsruher Verkehrsverbund;VRS|Verkehrsverbund Rhein-Sieg",
+    "Taxi & Sharing": "Uber|Uber Trip;Bolt.eu;Free Now|Freenow;nextbike;Lime Bike;Tier Mobility;Voi Technology;Sixt;Europcar;Hertz;Miles Mobility;Share Now;Cambio Carsharing",
+    "Tanken & Laden": "Aral;Shell;Esso;TotalEnergies;JET Tankstelle;AVIA;Agip;OMV;Orlen;Westfalen Tankstelle;HEM Tankstelle;Star Tankstelle;EnBW mobility+;IONITY;Tesla Supercharger",
+    Auto: "EasyPark;Parkster;APCOA;Contipark;ATU Auto;Carglass;TÜV Süd;TÜV Nord;DEKRA;ADAC;ACE Auto Club Europa|Auto Club Europa;AvD Automobilclub|Automobilclub von Deutschland",
+    Shopping: "Amazon|AMZN|AMZ Marketplace|Amazon.de|AMZN Mktp DE;Otto.de|Otto Versand;Nike;Adidas;Puma;Decathlon;Intersport;SportScheck;Galaxus;eBay;Etsy;AliExpress;Temu;Kleinanzeigen.de;Tchibo;Woolworth;TEDi;Action?AT BE CH CZ DE ES FR HR IT LU NL PL PT RO SI SK|Action Deutschland;Breuninger;Galeria Kaufhof;Karstadt;Müller Handels;Bergfreunde;Globetrotter;Thomann;Pandora Jewelry;Douglas;Sephora;Flaconi;Fielmann;Mister Spex",
+    Bekleidung: "Zalando;About You;ASOS;H&M;C&A;Zara;Mango;Uniqlo;Primark;New Yorker;Peek & Cloppenburg;TK Maxx;Deichmann;Snipes;SHEIN;Vinted;Kik Textilien;Takko;Ernsting's family;Bonprix;Levi's;Engelbert Strauss",
+    Elektronik: "MediaMarkt|Media Markt;Saturn;Apple Store;Cyberport;Notebooksbilliger;Alternate;Mindfactory;Conrad Electronic;Coolblue;Samsung Electronics",
+    "Bücher & Zeitungen": "Hugendubel;Thalia",
+    Drogerie: "dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Budni|Budnikowsky;Rituals",
+    Friseur: "Klier;Super Cut;HairExpress;Haarwerk",
+    Kinder: "JAKO-O;myToys;BabyOne;Smyths Toys;tausendkind",
+    // Those that offer both count as mobile unless the purpose names the connection at home.
+    Mobilfunk: "Deutsche Telekom|Telekom Deutschland|Telekom;Vodafone;O2|Telefónica|Telefonica Germany;1&1;congstar;freenet;ALDI TALK;Lidl Connect;sim.de;Blau.de;winsim;Drillisch;SIMon mobile;Otelo;Klarmobil;Lebara;Lycamobile;fraenk",
+    "Internet & Telefon": "Gigaset;Deutsche Glasfaser;NetCologne;M-net;PYUR;EWE TEL",
+    "Baumarkt & Einrichtung": "IKEA;Zara Home;OBI;Hornbach;Bauhaus;toom Baumarkt;Hagebau;Globus Baumarkt;Poco Einrichtung;XXXLutz;JYSK;Mömax;Roller Möbel;Möbel Kraft;Höffner;Porta Möbel;Westwing;Home24;Hellweg;Bauzentrum;Dehner;Pflanzen Kölle",
+    "Strom & Gas": "Vattenfall;E.ON;EnBW;Octopus Energy;Tibber;Eprimo;LichtBlick;Naturstrom;Bürgerwerke;Yello Strom;Green Planet Energy|Greenpeace Energy;Mainova;RheinEnergie;EWE Energie;Stadtwerke München;enviaM|envia Mitteldeutsche Energie;SachsenEnergie|DREWAG;N-ERGIE;MVV Energie;E wie Einfach;Polarstern Energie;ExtraEnergie;Ostrom;Rabot Energy;badenova",
+    Gaming: "Steam|Steamgames|Steampowered;PlayStation|PlayStation Network;Nintendo;Xbox;Epic Games;GOG.com;Humble Bundle;Battle.net;Twitch;Riot Games;Ubisoft;Electronic Arts;Rockstar Games;Blizzard Entertainment;Roblox;GameStop;Minecraft;Driffle",
+    Kino: "CinemaxX;CineStar;UCI Kino;Kinopolis",
+    Freizeit: "Europa-Park;Phantasialand;Movie Park;Legoland;Therme Erding;Komoot",
+    Sport: "McFIT;FitX;clever fit;Fitness First;John Reed;Urban Sports Club;Wellpass;Fitseveneleven;RSG Group;Kieser Training;INJOY;Holmes Place;Mrs.Sporty|MrsSporty;Bodystreet;Hansefit;ClassPass;Strava;Freeletics;Peloton",
+    Urlaub: "Booking.com;Airbnb;Expedia;Hotels.com;HRS.de;Trivago;TUI Deutschland;Lufthansa;Eurowings;Ryanair;easyJet;Condor Flugdienst;Turkish Airlines;Air France;British Airways;KLM;Emirates;Wizz Air;Motel One;Premier Inn;Marriott;Hilton;Accor;ibis Hotel;AIDA Cruises;Mein Schiff",
+    Gesundheit: "Apollo Optik",
+    Apotheke: "Shop Apotheke|Shop-Apotheke;DocMorris;Medpex;Aponeo;Sanicare;Redcare Pharmacy;mycare|mycare.de;apo.com",
+    "Arzt & Behandlung": "Doctolib",
+    "Futter & Tierbedarf": "Fressnapf;Zooplus;Das Futterhaus;ZooRoyal;Futterfreund;Bitiba",
+    Bildung: "Udemy;Coursera;Skillshare;Duolingo;Babbel;LinkedIn Learning;Blinkist;MasterClass;DataCamp;Codecademy;Busuu",
+    Veranstaltungen: "Eventim;Ticketmaster;Reservix;Ticket.io;DICE.fm;Konzertkasse",
+    Versicherungen: "Allianz;HUK Coburg|HUK24;AXA;Zurich Versicherung;ERGO Versicherung;Generali;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;energie-BKK;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Helvetia;Volkswohl Bund",
+    Sparen: "Scalable Capital;Robinhood|Robinhood Europe;Trade Republic;flatex|flatexDEGIRO;Smartbroker;justTRADE;finanzen.net zero;Interactive Brokers;eToro;WeltSparen|Raisin Bank;Growney;Quirion;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward;Bausparkasse Schwäbisch Hall|Schwäbisch Hall;LBS Landesbausparkasse|Landesbausparkasse;Wüstenrot Bausparkasse;Vanguard",
+    Spenden: "Pro Asyl;Ärzte ohne Grenzen|Medecins sans Frontieres;UNICEF;WWF;Greenpeace;Amnesty International;NABU;SOS-Kinderdorf;Brot für die Welt;Welthungerhilfe;Aktion Deutschland Hilft;Plan International;Save the Children;Misereor;betterplace;GoFundMe;Campact;Sea-Watch;Wikimedia",
+    // The names of some unions contain words of other categories, such as "Bahn".
+    Mitgliedschaft: "ver.di|Vereinte Dienstleistungsgewerkschaft;IG Metall;IG BCE;IG BAU|IG Bauen-Agrar-Umwelt;Eisenbahn- und Verkehrsgewerkschaft;Gewerkschaft NGG|Gewerkschaft Nahrung-Genuss-Gaststätten;Marburger Bund;Sozialverband VdK;Sozialverband Deutschland|SoVD;CDU;CSU;SPD;FDP;AfD;Bündnis 90|Die Grünen;Die Linke Landesverband|Die Linke Kreisverband|Partei Die Linke;Volt Deutschland;Bündnis Sahra Wagenknecht",
+    Rundfunkbeitrag: "Rundfunkbeitrag|ARD ZDF Deutschlandradio Beitragsservice|Rundfunk ARD ZDF DRadio",
+    Sonstiges: "Deutsche Post|Deutsche Post AG;DHL|DHL Paket;Hermes Germany|myHermes|Hermes Logistik;DPD Deutschland|DPD;GLS Paket|General Logistics Systems;UPS Deutschland|United Parcel Service;CHECK24"
+  },
+  CH: {
+    Shopping: "Globus?"
+  },
+  IT: {
+    "Bus & Bahn": "ATM?|ATM Milano|Azienda Trasporti Milanesi"
+  },
+  NL: {
+    "Baumarkt & Einrichtung": "Praxis?"
+  }
+};
+
+// shared/letters.mjs
+var letters = new Map(
+  [
+    "ß ss æ ae œ oe ø o ł l đ d ð d þ th ı i ħ h",
+    "α a β v γ g δ d ε e ζ z η i θ th ι i κ k λ l μ m ν n ξ x ο o π p ρ r σ s ς s τ t υ y φ f χ ch ψ ps ω o",
+    "а a б b в v г g д d е e ж zh з z и i к k л l м m н n о o п p р r с s т t у u ф f х h ц ts ч ch ш sh щ sht ъ a ь y ю yu я ya"
+  ].flatMap(
+    (line4) => [...line4.matchAll(/(\S) (\S+)/g)].map(([, letter, latin2]) => [letter, latin2])
+  )
+);
+function latin(text) {
+  if (/^[\0-\x7f]*$/.test(text)) return text;
+  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ου/g, "ou").replace(/[^\0-\x7f]/g, (letter) => letters.get(letter) ?? letter);
+}
+
 // shared/merchants.mjs
 function normalizeShop(text) {
   const spelled = String(text ?? "").toLowerCase().replace(/ä/g, "ae").replace(/ü/g, "ue").replace(/ö/g, "oe");
@@ -6519,7 +6520,6 @@ var catalogue = Object.entries(directory).flatMap(
 );
 var before = /^(?:\d+|visa|mastercard|maestro|debit|girocard|kartenzahlung|card|payment|pos|cb|carte|achat|paiement|pagamento|compra|tarjeta|bea|betaalpas|sumup|paypal|stripe|sq)$/;
 var after = /^(?:\d+|[a-z]|ab|ag|and|aps|as|asa|bv|co|doo|ead|eood|gmbh|kft|kg|lda|ltd|nv|ood|ou|oy|oyj|plc|sa|sarl|sas|se|sia|sl|slu|spa|srl|sro|uab|zoo|zrt)$/;
-var atShop = (r) => !(r.iban || r.peer) || isCardPayment(r) || !!statedCountry(r);
 var shopIndexes = /* @__PURE__ */ new WeakMap();
 var defaultShops = {};
 function shopIndex(s) {
@@ -6583,7 +6583,7 @@ function shopIndex(s) {
       hits.set(r, known);
     }
     return known.found.find(
-      ({ places, complete }) => !places || (complete || atShop(r)) && places.includes(paymentCountry(r, s2))
+      ({ places, complete }) => !places || places.includes(complete ? paymentCountry(r, s2) : shopCountry(r, s2))
     )?.shop;
   }
   const index2 = { list, names: names2, lookup };
@@ -6716,6 +6716,642 @@ var withoutNumber = (name) => name.replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, "")
 var merchant = (r) => withoutNumber(key(r));
 var cycleKey = (r) => (r.account && r.account !== "main" ? r.account + ":" : "") + merchant(r) + "|" + Math.sign(r.amount);
 
+// shared/shop-words.mjs
+var spokenIn = {
+  de: "DE AT CH LI LU",
+  en: "GB IE MT US",
+  fr: "FR BE LU CH",
+  it: "IT CH",
+  es: "ES",
+  pt: "PT",
+  nl: "NL BE",
+  da: "DK",
+  no: "NO",
+  sv: "SE FI",
+  fi: "FI",
+  et: "EE",
+  lv: "LV",
+  lt: "LT",
+  pl: "PL",
+  cs: "CZ",
+  sk: "SK",
+  hu: "HU",
+  sl: "SI",
+  hr: "HR",
+  ro: "RO",
+  bg: "BG",
+  el: "GR CY"
+};
+var shopWords = {
+  de: {
+    "Bücher & Zeitungen": "Bücherei, Buchhandlung, Buchhandel, Zeitschriften",
+    Lebensmittel: "Bäckerei, Bäcker, Backstube, Backshop, Konditorei, Getränke, Getränkemarkt, Getränkemärkte, Getränkehandel, Getränkeshop, Getränkecenter, Supermarkt, Biomarkt, Lebensmittel, Feinkost, Metzgerei, Fleischerei, Fleischhauerei, Hofladen, Obstmarkt",
+    Restaurants: "Restaurant, Gaststätte, Gasthaus, Gasthof, Wirtshaus, Kaffeehaus, Imbiss, Döner, Pizzeria, Trattoria, Cafeteria, Eisdiele, Eiscafé, Biergarten, Brauhaus, Schnellrestaurant",
+    Friseur: "Friseur, Friseure, Frisör, Friseursalon, Friseurstudio, Haarstudio, Barbershop, Coiffeur",
+    Drogerie: "Drogerie, Drogeriemarkt, Kosmetikstudio, Nagelstudio",
+    "Tanken & Laden": "Tankstelle, Tankautomat, Ladestation",
+    Auto: "Autowerkstatt, Parkhaus, Parkplatz, Parkgarage, Waschstraße, Maut",
+    "Taxi & Sharing": "Mietwagen, Carsharing, Taxi",
+    Fahrrad: "Fahrradladen, Radsport",
+    Apotheke: "Apotheke",
+    "Arzt & Behandlung": "Zahnarzt, Arztpraxis, Physiotherapie, Krankenhaus, Spital?",
+    Gesundheit: "Sanitätshaus, Optiker",
+    Haushalt: "Reinigung, Waschsalon, Wäscherei",
+    "Strom & Gas": "Stadtwerke",
+    Bekleidung: "Schuhgeschäft, Modehaus, Bekleidung",
+    Shopping: "Kaufhaus, Sportgeschäft",
+    "Futter & Tierbedarf": "Tierbedarf, Zoohandlung",
+    Tierarzt: "Tierarzt, Tierklinik",
+    Sport: "Fitnessstudio, Schwimmbad, Hallenbad, Kletterhalle",
+    Freizeit: "Bowlingcenter",
+    Kino: "Filmtheater, Filmpalast, Lichtspiele, Lichtspielhaus",
+    Urlaub: "Jugendherberge, Ferienwohnung, Campingplatz, Reisebüro",
+    "Baumarkt & Einrichtung": "Baumarkt, Möbelhaus, Gartencenter"
+  },
+  en: {
+    "Bücher & Zeitungen": "Bookshop, Bookstore, Booksellers, Newsagent, Newsagents",
+    Lebensmittel: "Bakery, Butchers, Butcher?, Grocery, Groceries, Greengrocer, Greengrocers, Fishmonger, Fishmongers, Supermarket, Minimarket, Convenience Store, Delicatessen, Farm Shop, Confectionery, Off Licence",
+    Restaurants: "Pub, Bar?, Tavern, Tearoom, Tea Room, Ice Cream, Fish and Chips, Takeaway?, Steakhouse, Snack Bar",
+    Friseur: "Hairdresser, Hairdressers, Barbers",
+    Drogerie: "Drugstore, Cosmetics, Perfumery, Nail Bar, Beauty Salon",
+    "Tanken & Laden": "Petrol Station, Gas Station, Filling Station, Service Station, Charging Station",
+    Auto: "Parking, Car Park, Car Wash, Car Repair, Auto Repair, Garage?, Tyres, Toll Road, Toll Plaza",
+    "Taxi & Sharing": "Taxis, Car Rental, Car Hire, Rent a Car, Bike Rental, Bike Hire",
+    Fahrrad: "Bike Shop, Cycles",
+    Apotheke: "Pharmacy, Chemist?, Chemists?",
+    "Arzt & Behandlung": "Dentist, Dental Practice, Dental Clinic, Dental Care, Medical Centre, Medical Center, Clinic, Hospital, Physiotherapy, Surgery?",
+    Gesundheit: "Optician, Opticians",
+    Haushalt: "Laundry, Launderette, Laundrette, Laundromat, Dry Cleaners, Dry Cleaning",
+    Bekleidung: "Shoes, Footwear, Clothing, Menswear, Womenswear",
+    Shopping: "Department Store, Duty Free, Souvenir, Souvenirs, Sporting Goods",
+    "Futter & Tierbedarf": "Pet Shop, Pet Store, Pet Food, Pet Supplies",
+    Tierarzt: "Veterinary, Vets?, Vet?, Animal Hospital",
+    Sport: "Gym, Leisure Centre, Swimming Pool, Climbing Gym",
+    Freizeit: "Bowling",
+    Kino: "Cinema, Cinemas, Movie Theater, Movie Theatre",
+    Urlaub: "Hotel, Hostel, Guest House, Guesthouse, Bed and Breakfast, Campsite, Campground, Holiday Park, Travel Agency",
+    "Baumarkt & Einrichtung": "Hardware Store, Builders Merchants, Furniture, Garden Centre, Garden Center"
+  },
+  fr: {
+    "Bücher & Zeitungen": "Librairie, Maison de la Presse",
+    Lebensmittel: "Boulangerie, Pâtisserie, Boucherie, Charcuterie, Épicerie, Supermarché, Hypermarché, Fromagerie, Poissonnerie, Primeur, Primeurs, Alimentation, Confiserie, Chocolaterie, Chocolatier, Caviste, Traiteur, Fruits et Légumes",
+    Restaurants: "Brasserie, Crêperie, Glacier?, Salon de Thé, Friterie, Auberge, Taverne, Bar?, Buvette, Rôtisserie",
+    Friseur: "Coiffure, Coiffeuse, Barbier",
+    Drogerie: "Parfumerie, Droguerie, Institut de Beauté, Onglerie",
+    "Tanken & Laden": "Station Service, Station Essence, Carburant, Carburants",
+    Auto: "Parking, Stationnement, Péage, Garage?, Lavage Auto, Carrosserie, Contrôle Technique, Pneus",
+    "Taxi & Sharing": "Taxis, Location Voiture, Location de Voitures, Location Vélo, Location de Vélos",
+    Fahrrad: "Vélo, Vélos, Cycles",
+    Apotheke: "Pharmacie",
+    "Arzt & Behandlung": "Dentiste, Cabinet Dentaire, Cabinet Médical, Médecin, Centre Médical, Clinique, Hôpital, Centre Hospitalier, Kinésithérapeute",
+    Gesundheit: "Opticien, Opticiens, Optique",
+    Haushalt: "Laverie, Pressing?, Blanchisserie",
+    Bekleidung: "Chaussures, Vêtements, Prêt à Porter",
+    Shopping: "Grand Magasin, Articles de Sport",
+    "Futter & Tierbedarf": "Animalerie",
+    Tierarzt: "Vétérinaire",
+    Sport: "Salle de Sport, Piscine",
+    Kino: "Cinéma, Cinémas, Ciné",
+    Urlaub: "Hôtel, Camping?, Gîte, Gîtes, Chambre d'Hôtes, Chambres d'Hôtes, Auberge de Jeunesse, Agence de Voyages, Office de Tourisme",
+    "Baumarkt & Einrichtung": "Quincaillerie, Bricolage, Jardinerie, Meubles"
+  },
+  it: {
+    "Bücher & Zeitungen": "Libreria, Edicola",
+    Lebensmittel: "Panificio, Panetteria, Forno?, Pasticceria, Macelleria, Salumeria, Gastronomia?, Alimentari, Supermercato, Supermercati, Ipermercato, Ortofrutta, Frutta e Verdura, Pescheria, Caseificio, Enoteca",
+    Restaurants: "Ristorante, Osteria, Gelateria, Caffè, Caffetteria, Bar?, Paninoteca, Birreria, Rosticceria, Taverna, Tavola Calda, Piadineria",
+    Friseur: "Parrucchiere, Parrucchieri, Parrucchiera, Barbiere, Acconciature",
+    Drogerie: "Profumeria, Centro Estetico, Estetista",
+    "Tanken & Laden": "Stazione di Servizio, Area di Servizio, Carburanti, Benzina",
+    Auto: "Parcheggio, Parcheggi, Autorimessa, Autolavaggio, Autofficina, Officina?, Carrozzeria, Gommista, Pedaggio, Autostrada?, Autostrade?, Autoricambi",
+    "Taxi & Sharing": "Autonoleggio, Noleggio Auto, Noleggio Bici",
+    Fahrrad: "Biciclette, Cicli?",
+    Apotheke: "Farmacia, Parafarmacia",
+    "Arzt & Behandlung": "Dentista, Studio Dentistico, Studio Odontoiatrico, Studio Medico, Poliambulatorio, Ambulatorio, Ospedale, Clinica, Fisioterapia",
+    Gesundheit: "Ottica, Ottico",
+    Haushalt: "Lavanderia, Tintoria",
+    Bekleidung: "Calzature, Scarpe, Abbigliamento",
+    Shopping: "Grandi Magazzini, Articoli Sportivi",
+    "Futter & Tierbedarf": "Articoli per Animali",
+    Tierarzt: "Veterinario, Veterinaria",
+    Sport: "Palestra, Piscina",
+    Kino: "Cinema",
+    Urlaub: "Albergo, Agriturismo, Ostello, Campeggio, Camping?, Villaggio Turistico, Casa Vacanze, Agenzia Viaggi",
+    "Baumarkt & Einrichtung": "Ferramenta, Arredamento, Arredamenti, Casalinghi, Fai da Te"
+  },
+  // With a few Catalan words.
+  es: {
+    "Bücher & Zeitungen": "Librería, Llibreria",
+    Lebensmittel: "Panadería, Pastelería, Confitería, Carnicería, Charcutería, Frutería, Pescadería, Supermercado, Supermercados, Hipermercado, Alimentación, Ultramarinos, Autoservicio, Horno?, Forn?, Fleca, Carnisseria, Peixateria, Pastisseria, Queviures, Supermercat, Supermercats",
+    Restaurants: "Restaurante, Cafetería, Cervecería, Heladería, Taberna, Mesón, Marisquería, Asador, Bar?, Chiringuito, Churrería, Hamburguesería, Tapas, Tapería, Arrocería",
+    Friseur: "Peluquería, Peluqueros, Barbería, Perruqueria",
+    Drogerie: "Droguería, Perfumería, Centro de Estética",
+    "Tanken & Laden": "Gasolinera, Estación de Servicio, Estación Servicio, Carburantes, Benzinera",
+    Auto: "Aparcamiento, Aparcamientos, Aparcament, Peaje, Peajes, Autopista, Autopistas, Taller?, Talleres?, Autolavado, Neumáticos",
+    "Taxi & Sharing": "Alquiler de Coches, Alquiler de Bicicletas, Taxis",
+    Fahrrad: "Bicicletas, Ciclos?",
+    Apotheke: "Farmacia, Parafarmacia",
+    "Arzt & Behandlung": "Dentista, Clínica Dental, Clínica, Centro Médico, Ambulatorio, Fisioterapia, Odontología",
+    Gesundheit: "Óptica",
+    Haushalt: "Lavandería, Tintorería",
+    Bekleidung: "Zapatería, Zapatos, Calzados, Ropa?",
+    Shopping: "Grandes Almacenes, Deportes",
+    "Futter & Tierbedarf": "Mascotas",
+    Tierarzt: "Veterinaria, Veterinario",
+    Sport: "Gimnasio, Piscina, Polideportivo",
+    Freizeit: "Bolera",
+    Kino: "Cine, Cines, Multicines",
+    Urlaub: "Hostal, Albergue, Camping?, Casa Rural, Viajes, Agencia de Viajes",
+    "Baumarkt & Einrichtung": "Ferretería, Muebles, Bricolaje, Jardinería"
+  },
+  pt: {
+    "Bücher & Zeitungen": "Livraria",
+    Lebensmittel: "Padaria, Pastelaria, Confeitaria, Talho, Supermercado, Hipermercado, Minimercado, Mercearia, Peixaria, Frutaria, Charcutaria, Garrafeira",
+    Restaurants: "Restaurante, Cafetaria, Gelataria, Cervejaria, Marisqueira, Churrasqueira, Tasca?, Hamburgueria, Bar?",
+    Friseur: "Cabeleireiro, Cabeleireiros, Barbearia",
+    Drogerie: "Drogaria, Perfumaria, Instituto de Beleza",
+    "Tanken & Laden": "Posto de Combustível, Posto de Abastecimento, Combustíveis, Gasolineira, Área de Serviço",
+    Auto: "Estacionamento, Portagem, Portagens, Oficina?, Lavagem Auto, Pneus",
+    "Taxi & Sharing": "Táxis, Aluguer de Automóveis, Aluguer de Bicicletas",
+    Fahrrad: "Bicicletas",
+    Apotheke: "Farmácia",
+    "Arzt & Behandlung": "Dentista, Clínica Dentária, Clínica, Centro de Saúde, Centro Médico, Fisioterapia",
+    Gesundheit: "Óptica, Oculista",
+    Haushalt: "Lavandaria",
+    Bekleidung: "Sapataria, Calçado, Vestuário, Pronto a Vestir",
+    Tierarzt: "Veterinária, Veterinário",
+    Sport: "Ginásio, Piscina",
+    Kino: "Cinema, Cinemas",
+    Urlaub: "Pousada, Parque de Campismo, Alojamento Local, Viagens, Agência de Viagens, Camping?",
+    "Baumarkt & Einrichtung": "Ferragens, Móveis, Mobiliário"
+  },
+  nl: {
+    "Bücher & Zeitungen": "Boekhandel, Boekwinkel",
+    Lebensmittel: "Bakkerij, Bakker?, Slagerij, Slager?, Beenhouwerij, Supermarkt, Groenteboer, Groentewinkel, Viswinkel, Vishandel, Kaaswinkel, Kaashandel, Slijterij, Avondwinkel, Buurtsuper",
+    Restaurants: "Eetcafé, Eethuis, IJssalon, Frituur, Snackbar, Broodjeszaak, Lunchroom, Koffie, Koffiehuis, Pannenkoekenhuis, Bar?",
+    Friseur: "Kapsalon, Kapper?, Kappers?",
+    Drogerie: "Drogist, Drogisterij, Schoonheidssalon",
+    "Tanken & Laden": "Tankstation, Benzinestation, Laadpaal, Laadstation",
+    Auto: "Parkeergarage, Parkeren, Autobedrijf, Garagebedrijf, Autowasstraat, Garage?",
+    "Taxi & Sharing": "Autoverhuur, Fietsverhuur",
+    Fahrrad: "Fietsen, Fietsenwinkel, Fietsenmaker, Tweewielers, Rijwielen",
+    Apotheke: "Apotheek",
+    "Arzt & Behandlung": "Tandarts, Tandartspraktijk, Huisarts, Huisartsenpraktijk, Ziekenhuis, Kliniek, Fysiotherapie",
+    Gesundheit: "Optiek",
+    Haushalt: "Wasserette, Wasserij, Stomerij",
+    Bekleidung: "Schoenen?, Schoenwinkel, Kleding, Herenmode, Damesmode",
+    Shopping: "Warenhuis",
+    "Futter & Tierbedarf": "Dierenwinkel, Dierenspeciaalzaak",
+    Tierarzt: "Dierenarts, Dierenartsenpraktijk, Dierenkliniek",
+    Sport: "Sportschool, Zwembad, Klimhal",
+    Kino: "Bioscoop",
+    Urlaub: "Camping?, Vakantiepark, Bungalowpark, Reisbureau, Jeugdherberg",
+    "Baumarkt & Einrichtung": "Bouwmarkt, IJzerhandel, IJzerwaren, Meubelen, Meubels, Tuincentrum"
+  },
+  da: {
+    "Bücher & Zeitungen": "Boghandel, Boghandler",
+    Lebensmittel: "Bageri, Bager?, Konditori, Slagter?, Slagteren, Supermarked, Købmand, Fiskehandler, Vinhandel",
+    Restaurants: "Ishus, Værtshus, Grillbar, Pølsevogn, Smørrebrød, Kaffebar, Kro?, Bar?",
+    Friseur: "Frisør, Frisørsalon",
+    Drogerie: "Parfumeri",
+    "Tanken & Laden": "Tankstation, Benzinstation, Ladestation",
+    Auto: "Parkering, Parkeringshus, Autoværksted, Bilvask",
+    "Taxi & Sharing": "Taxa?, Biludlejning, Cykeludlejning",
+    Fahrrad: "Cykler, Cykelhandler, Cykelsmed",
+    Apotheke: "Apotek",
+    "Arzt & Behandlung": "Tandlæge, Tandlægen, Læge?, Lægehus, Sygehus, Fysioterapi",
+    Gesundheit: "Optik",
+    Haushalt: "Renseri, Vaskeri, Møntvask",
+    Bekleidung: "Sko?, Skobutik, Tøj?, Tøjbutik",
+    Shopping: "Stormagasin",
+    "Futter & Tierbedarf": "Dyrehandel, Dyrehandler",
+    Tierarzt: "Dyrlæge, Dyreklinik, Dyrehospital",
+    Sport: "Svømmehal",
+    Kino: "Biograf?, Biografen?",
+    Urlaub: "Vandrerhjem, Campingplads, Rejsebureau, Feriecenter",
+    "Baumarkt & Einrichtung": "Isenkram, Isenkræmmer, Byggemarked, Trælast, Møbler, Møbelhus, Planteskole, Havecenter"
+  },
+  no: {
+    "Bücher & Zeitungen": "Bokhandel",
+    Lebensmittel: "Bakeri, Konditori, Slakter, Dagligvare, Matbutikk, Fiskebutikk",
+    Restaurants: "Kafé, Kafe, Gatekjøkken, Spisested, Kaffebar, Vertshus, Kro?, Bar?",
+    Friseur: "Frisør, Frisørsalong",
+    Drogerie: "Parfymeri, Hudpleie",
+    "Tanken & Laden": "Bensinstasjon, Ladestasjon",
+    Auto: "Parkering, Parkeringshus, Bilverksted, Bilvask, Bompenger, Bomstasjon",
+    "Taxi & Sharing": "Drosje, Bilutleie, Sykkelutleie",
+    Fahrrad: "Sykkel, Sykler, Sykkelbutikk",
+    Apotheke: "Apotek",
+    "Arzt & Behandlung": "Tannlege, Tannlegen, Legesenter, Legekontor, Legevakt, Sykehus, Fysioterapi",
+    Gesundheit: "Optikk",
+    Haushalt: "Renseri, Vaskeri",
+    Bekleidung: "Sko?, Skobutikk, Klær?, Klesbutikk",
+    Shopping: "Sportsbutikk",
+    "Futter & Tierbedarf": "Dyrebutikk",
+    Tierarzt: "Dyrlege, Dyreklinikk, Dyresykehus",
+    Sport: "Treningssenter, Svømmehall",
+    Kino: "Kino",
+    Urlaub: "Vandrerhjem, Campingplass, Reisebyrå",
+    "Baumarkt & Einrichtung": "Jernvare, Byggevarer, Byggevarehus, Møbler, Hagesenter"
+  },
+  sv: {
+    "Bücher & Zeitungen": "Bokhandel, Bokaffär",
+    Lebensmittel: "Bageri, Konditori, Slakteri, Matbutik, Livsmedel, Charkuteri, Fiskaffär, Stormarknad, Gårdsbutik",
+    Restaurants: "Restaurang, Kafé, Glassbar, Glasskiosk, Gatukök, Värdshus, Korvkiosk, Kaffebar, Krog?, Bar?",
+    Friseur: "Frisör, Frisörsalong, Hårsalong, Barberare",
+    Drogerie: "Parfymeri, Skönhetssalong, Hudvård",
+    "Tanken & Laden": "Bensinstation, Laddstation",
+    Auto: "Parkering, Parkeringshus, Bilverkstad, Biltvätt",
+    "Taxi & Sharing": "Biluthyrning, Hyrbil, Hyrbilar, Cykeluthyrning",
+    Fahrrad: "Cyklar, Cykelaffär, Cykelhandel, Cykelverkstad",
+    Apotheke: "Apotek, Apoteket",
+    "Arzt & Behandlung": "Tandläkare, Tandvård, Folktandvården, Vårdcentral, Vårdcentralen, Läkarmottagning, Sjukhus, Fysioterapi",
+    Gesundheit: "Optik, Glasögon",
+    Haushalt: "Kemtvätt, Tvätteri, Tvättomat",
+    Bekleidung: "Skor?, Skobutik, Skoaffär, Kläder",
+    Shopping: "Varuhus, Sportaffär",
+    "Futter & Tierbedarf": "Djuraffär, Djurbutik",
+    Tierarzt: "Veterinär, Djurklinik, Djursjukhus",
+    Sport: "Simhall, Badhus",
+    Kino: "Biograf?",
+    Urlaub: "Hotell, Vandrarhem, Campingplats, Resebyrå, Stugby",
+    "Baumarkt & Einrichtung": "Järnhandel, Järnaffär, Bygghandel, Byggvaror, Möbler, Plantskola, Trädgårdscenter"
+  },
+  fi: {
+    "Bücher & Zeitungen": "Kirjakauppa",
+    Lebensmittel: "Leipomo, Konditoria, Lihakauppa, Ruokakauppa, Kalakauppa, Lähikauppa, Elintarvike, Kauppahalli",
+    Restaurants: "Ravintola, Kahvila, Jäätelö, Jäätelöbaari, Pikaruoka, Grilli, Baari",
+    Friseur: "Parturi, Kampaamo, Parturi Kampaamo",
+    Drogerie: "Kauneushoitola, Kosmetiikka",
+    "Tanken & Laden": "Huoltoasema, Bensiiniasema, Latausasema",
+    Auto: "Pysäköinti, Parkkihalli, Autokorjaamo, Autohuolto, Autopesu",
+    "Taxi & Sharing": "Taksi, Autovuokraamo, Autovuokraus",
+    Fahrrad: "Pyöräliike, Pyöräkauppa, Pyörähuolto, Polkupyörä",
+    Apotheke: "Apteekki",
+    "Arzt & Behandlung": "Hammaslääkäri, Hammashoito, Lääkäriasema, Lääkärikeskus, Terveyskeskus, Sairaala, Fysioterapia",
+    Gesundheit: "Optikko",
+    Haushalt: "Pesula",
+    Bekleidung: "Kengät, Kenkäkauppa, Vaatteet, Vaatekauppa",
+    Shopping: "Tavaratalo, Urheilukauppa",
+    "Futter & Tierbedarf": "Eläinkauppa",
+    Tierarzt: "Eläinlääkäri, Eläinlääkäriasema, Eläinklinikka, Eläinsairaala",
+    Sport: "Kuntosali, Kuntokeskus, Uimahalli",
+    Kino: "Elokuvateatteri",
+    Urlaub: "Hotelli, Hostelli, Leirintäalue, Matkatoimisto",
+    "Baumarkt & Einrichtung": "Rautakauppa, Huonekalut, Huonekaluliike, Puutarhakeskus"
+  },
+  et: {
+    "Bücher & Zeitungen": "Raamatupood, Raamatukauplus",
+    Lebensmittel: "Pagariäri, Lihapood, Toidupood, Toidukauplus, Kalapood",
+    Restaurants: "Restoran, Kohvik, Söökla, Pubi, Baar?",
+    Friseur: "Juuksur, Juuksurisalong",
+    Drogerie: "Kosmeetika, Ilusalong",
+    "Tanken & Laden": "Tankla, Bensiinijaam",
+    Auto: "Parkla, Parkimine, Autoremont, Autoteenindus, Autopesula",
+    "Taxi & Sharing": "Takso, Autorent",
+    Fahrrad: "Jalgrattad, Rattapood",
+    Apotheke: "Apteek",
+    "Arzt & Behandlung": "Hambaarst, Hambaravi, Perearst, Perearstikeskus, Haigla, Kliinik",
+    Gesundheit: "Optika, Prillipood",
+    Haushalt: "Pesumaja",
+    Bekleidung: "Kingad, Kingapood, Jalatsid, Rõivad",
+    Shopping: "Kaubamaja",
+    "Futter & Tierbedarf": "Loomapood",
+    Tierarzt: "Loomaarst, Loomakliinik",
+    Sport: "Jõusaal, Spordiklubi, Ujula",
+    Kino: "Kino",
+    Urlaub: "Hotell, Külalistemaja, Reisibüroo",
+    "Baumarkt & Einrichtung": "Ehituspood, Mööbel, Aianduskeskus"
+  },
+  lv: {
+    "Bücher & Zeitungen": "Grāmatnīca, Grāmatu Veikals",
+    Lebensmittel: "Maiznīca, Konditoreja, Gaļas Veikals, Pārtika, Pārtikas Veikals",
+    Restaurants: "Restorāns, Kafejnīca, Ēdnīca, Picērija, Krogs?",
+    Friseur: "Frizētava, Frizieris",
+    Drogerie: "Kosmētika, Skaistumkopšanas Salons",
+    "Tanken & Laden": "Degviela, Degvielas Uzpildes Stacija",
+    Auto: "Autostāvvieta, Stāvvieta, Autoserviss, Automazgātava",
+    "Taxi & Sharing": "Taksometrs, Autonoma?",
+    Fahrrad: "Velosipēdi, Veloveikals, Veloserviss",
+    Apotheke: "Aptieka",
+    "Arzt & Behandlung": "Zobārsts, Zobārstniecība, Poliklīnika, Klīnika, Slimnīca, Fizioterapija, Ārsta Prakse",
+    Gesundheit: "Optika",
+    Haushalt: "Veļas Mazgātava, Ķīmiskā Tīrītava",
+    Bekleidung: "Apavi, Apavu Veikals, Apģērbi, Apģērbs",
+    "Futter & Tierbedarf": "Zooveikals",
+    Tierarzt: "Veterinārārsts, Veterinārā Klīnika, Vetklīnika",
+    Sport: "Sporta Zāle, Sporta Klubs, Peldbaseins",
+    Kino: "Kinoteātris",
+    Urlaub: "Viesnīca, Viesu Nams, Kempings",
+    "Baumarkt & Einrichtung": "Mēbeles, Būvmateriāli"
+  },
+  lt: {
+    "Bücher & Zeitungen": "Knygynas",
+    Lebensmittel: "Kepykla, Kepyklėlė, Konditerija, Mėsinė, Maisto Prekės",
+    Restaurants: "Restoranas, Kavinė, Ledainė, Picerija, Valgykla, Užeiga, Baras?",
+    Friseur: "Kirpykla",
+    Drogerie: "Kosmetika, Grožio Salonas",
+    "Tanken & Laden": "Degalinė",
+    Auto: "Stovėjimo Aikštelė, Parkavimas, Autoservisas, Autoplovykla, Plovykla",
+    "Taxi & Sharing": "Taksi, Automobilių Nuoma",
+    Fahrrad: "Dviračiai, Dviračių Parduotuvė",
+    Apotheke: "Vaistinė",
+    "Arzt & Behandlung": "Odontologija, Odontologas, Odontologijos Klinika, Poliklinika, Ligoninė, Kineziterapija",
+    Gesundheit: "Optika",
+    Haushalt: "Skalbykla, Valykla",
+    Bekleidung: "Avalynė, Drabužiai",
+    "Futter & Tierbedarf": "Zooprekės",
+    Tierarzt: "Veterinarija, Veterinaras, Veterinarijos Klinika",
+    Sport: "Sporto Klubas, Sporto Centras, Baseinas",
+    Kino: "Kino Teatras",
+    Urlaub: "Viešbutis, Svečių Namai, Kempingas, Kelionių Agentūra",
+    "Baumarkt & Einrichtung": "Baldai, Statybinės Medžiagos, Ūkio Prekės"
+  },
+  pl: {
+    "Bücher & Zeitungen": "Księgarnia, Prasa?, Salon Prasowy",
+    Lebensmittel: "Piekarnia, Cukiernia, Sklep Spożywczy, Spożywczy, Artykuły Spożywcze, Delikatesy, Sklep Mięsny, Mięsny, Masarnia, Wędliny, Warzywniak, Sklep Monopolowy, Monopolowy, Alkohole",
+    Restaurants: "Restauracja, Kawiarnia, Lodziarnia, Lody, Bar?, Karczma, Gospoda, Pierogarnia, Naleśnikarnia, Pijalnia, Jadłodajnia",
+    Friseur: "Fryzjer, Fryzjerski, Salon Fryzjerski, Fryzjerstwo",
+    Drogerie: "Drogeria, Perfumeria, Kosmetyki, Salon Kosmetyczny",
+    "Tanken & Laden": "Stacja Paliw, Stacja Benzynowa, Paliwa",
+    Auto: "Parking, Parkometr, Strefa Płatnego Parkowania, Myjnia, Warsztat Samochodowy, Wulkanizacja, Autostrada?",
+    "Taxi & Sharing": "Taksówka, Taksówki, Wypożyczalnia Samochodów",
+    Fahrrad: "Rowery, Sklep Rowerowy, Serwis Rowerowy",
+    Apotheke: "Apteka",
+    "Arzt & Behandlung": "Stomatolog, Stomatologia, Dentysta, Gabinet Stomatologiczny, Gabinet Lekarski, Przychodnia, Szpital, Fizjoterapia, Centrum Medyczne",
+    Gesundheit: "Optyk, Salon Optyczny",
+    Haushalt: "Pralnia",
+    Bekleidung: "Obuwie, Buty, Odzież",
+    Shopping: "Dom Towarowy, Sklep Sportowy",
+    "Futter & Tierbedarf": "Sklep Zoologiczny, Zoologiczny, Artykuły Zoologiczne",
+    Tierarzt: "Weterynarz, Weterynaria, Weterynaryjna, Gabinet Weterynaryjny, Przychodnia Weterynaryjna, Lecznica Weterynaryjna",
+    Sport: "Siłownia, Pływalnia, Basen?",
+    Freizeit: "Kręgielnia",
+    Kino: "Kino",
+    Urlaub: "Pensjonat, Noclegi, Pokoje Gościnne, Kemping, Biuro Podróży",
+    "Baumarkt & Einrichtung": "Market Budowlany, Materiały Budowlane, Artykuły Metalowe, Meble, Sklep Meblowy, Centrum Ogrodnicze"
+  },
+  cs: {
+    "Bücher & Zeitungen": "Knihkupectví, Knihy",
+    Lebensmittel: "Pekařství, Pekárna, Cukrárna, Řeznictví, Uzenářství, Masna, Potraviny, Lahůdky, Ovoce, Zelenina, Večerka, Vinotéka",
+    Restaurants: "Restaurace, Kavárna, Zmrzlina, Zmrzlinárna, Hospoda, Hostinec, Pivnice, Vinárna, Jídelna, Občerstvení, Bufet, Bar?",
+    Friseur: "Kadeřnictví, Kadeřník, Holičství",
+    Drogerie: "Parfumerie, Kosmetika, Kosmetický Salon",
+    "Tanken & Laden": "Čerpací Stanice, Benzinka, Benzínová Pumpa",
+    Auto: "Parkoviště, Parkování, Parkovací Dům, Autoservis, Automyčka, Pneuservis",
+    "Taxi & Sharing": "Autopůjčovna, Půjčovna Aut, Půjčovna Kol",
+    Fahrrad: "Jízdní Kola, Cykloservis",
+    Apotheke: "Lékárna",
+    "Arzt & Behandlung": "Zubař?, Zubní Ordinace, Zubní Lékař, Ordinace, Nemocnice, Fyzioterapie, Stomatologie",
+    Gesundheit: "Optika, Oční Optika",
+    Haushalt: "Prádelna, Čistírna",
+    Bekleidung: "Obuv, Oděvy",
+    Shopping: "Obchodní Dům, Sportovní Potřeby",
+    "Futter & Tierbedarf": "Chovatelské Potřeby",
+    Tierarzt: "Veterina, Veterinář, Veterinární Ordinace, Veterinární Klinika",
+    Sport: "Posilovna, Bazén",
+    Kino: "Kino",
+    Urlaub: "Penzion, Ubytování, Ubytovna, Autokemp, Cestovní Kancelář",
+    "Baumarkt & Einrichtung": "Železářství, Stavebniny, Nábytek, Domácí Potřeby, Zahradnictví, Zahradní Centrum"
+  },
+  sk: {
+    "Bücher & Zeitungen": "Kníhkupectvo, Knihy",
+    Lebensmittel: "Pekáreň, Pekárstvo, Cukráreň, Mäsiarstvo, Potraviny, Lahôdky, Ovocie, Zelenina, Vinotéka",
+    Restaurants: "Reštaurácia, Kaviareň, Zmrzlina, Zmrzlináreň, Hostinec, Krčma, Vináreň, Piváreň, Jedáleň, Bufet, Bar?",
+    Friseur: "Kaderníctvo, Kaderník, Holičstvo",
+    Drogerie: "Drogéria, Parfuméria, Kozmetika, Kozmetický Salón",
+    "Tanken & Laden": "Čerpacia Stanica, Benzínová Pumpa",
+    Auto: "Parkovisko, Parkovanie, Parkovací Dom, Autoservis, Autoumyváreň, Pneuservis",
+    "Taxi & Sharing": "Autopožičovňa, Požičovňa Áut",
+    Fahrrad: "Bicykle, Cykloservis",
+    Apotheke: "Lekáreň",
+    "Arzt & Behandlung": "Zubár?, Zubná Ambulancia, Ambulancia, Nemocnica, Fyzioterapia, Stomatológia",
+    Gesundheit: "Optika, Očná Optika",
+    Haushalt: "Práčovňa, Čistiareň",
+    Bekleidung: "Obuv, Odevy",
+    Shopping: "Obchodný Dom, Športové Potreby",
+    "Futter & Tierbedarf": "Chovateľské Potreby",
+    Tierarzt: "Veterina, Veterinár, Veterinárna Ambulancia, Veterinárna Klinika",
+    Sport: "Posilňovňa, Plaváreň, Bazén",
+    Kino: "Kino",
+    Urlaub: "Penzión, Ubytovanie, Ubytovňa, Autokemping, Cestovná Kancelária",
+    "Baumarkt & Einrichtung": "Železiarstvo, Stavebniny, Nábytok, Domáce Potreby, Záhradníctvo, Záhradné Centrum"
+  },
+  hu: {
+    "Bücher & Zeitungen": "Könyvesbolt, Könyváruház",
+    Lebensmittel: "Pékség, Cukrászda, Hentes?, Húsbolt, Élelmiszer, Élelmiszerbolt, Zöldséges, Vegyesbolt, Csemege, ABC?",
+    Restaurants: "Étterem, Kávézó, Kávéház, Fagyizó, Fagylaltozó, Vendéglő, Söröző, Borozó, Csárda, Büfé, Étkezde, Kocsma, Pizzéria, Bár?",
+    Friseur: "Fodrászat, Fodrász, Fodrászszalon, Borbély?",
+    Drogerie: "Drogéria, Illatszer, Illatszertár, Parfüméria, Kozmetika, Szépségszalon",
+    "Tanken & Laden": "Benzinkút, Töltőállomás, Üzemanyag",
+    Auto: "Parkoló, Parkolóház, Parkolás, Autószerviz, Autómosó, Gumiszerviz, Autópálya",
+    "Taxi & Sharing": "Autókölcsönző, Autóbérlés",
+    Fahrrad: "Kerékpár, Kerékpárbolt, Kerékpárszerviz, Bicikli",
+    Apotheke: "Gyógyszertár, Patika",
+    "Arzt & Behandlung": "Fogászat, Fogorvos, Orvosi Rendelő, Magánrendelő, Kórház, Egészségközpont, Gyógytorna",
+    Gesundheit: "Optika, Látszerész",
+    Haushalt: "Mosoda, Patyolat",
+    Bekleidung: "Cipőbolt, Cipő, Ruházat, Ruhabolt",
+    Shopping: "Áruház, Sportbolt",
+    "Futter & Tierbedarf": "Állateledel, Állatkereskedés",
+    Tierarzt: "Állatorvos, Állatorvosi Rendelő, Állatkórház",
+    Sport: "Edzőterem, Konditerem, Uszoda",
+    Kino: "Mozi?, Filmszínház",
+    Urlaub: "Szálloda, Panzió, Vendégház, Kemping, Utazási Iroda",
+    "Baumarkt & Einrichtung": "Vasbolt, Barkácsbolt, Barkácsáruház, Bútor, Bútorbolt, Bútoráruház, Építőanyag, Kertészet, Lakberendezés"
+  },
+  sl: {
+    "Bücher & Zeitungen": "Knjigarna",
+    Lebensmittel: "Pekarna, Slaščičarna, Mesarija, Mesnica, Živila?, Delikatesa, Ribarnica",
+    Restaurants: "Restavracija, Gostilna, Gostišče, Kavarna, Sladoled, Okrepčevalnica, Picerija, Bar?",
+    Friseur: "Frizer, Frizerstvo, Frizerski Salon, Brivnica",
+    Drogerie: "Drogerija, Parfumerija, Kozmetika, Kozmetični Salon",
+    "Tanken & Laden": "Bencinski Servis, Bencinska Črpalka, Polnilna Postaja",
+    Auto: "Parkirišče, Parkirna Hiša, Parkirnina, Avtoservis, Avtopralnica, Cestnina",
+    "Taxi & Sharing": "Najem Vozil, Izposoja Koles",
+    Fahrrad: "Kolesa",
+    Apotheke: "Lekarna",
+    "Arzt & Behandlung": "Zobozdravnik, Zobozdravstvo, Zobna Ambulanta, Ambulanta, Zdravstveni Dom, Bolnišnica, Bolnica, Fizioterapija",
+    Gesundheit: "Optika",
+    Haushalt: "Pralnica, Čistilnica, Kemična Čistilnica",
+    Bekleidung: "Obutev, Čevlji, Oblačila",
+    Shopping: "Veleblagovnica",
+    Tierarzt: "Veterina, Veterinar, Veterinarska Ambulanta, Veterinarska Klinika",
+    Sport: "Fitnes, Bazen, Telovadnica",
+    Kino: "Kino",
+    Urlaub: "Penzion, Apartmaji, Avtokamp, Turistična Agencija",
+    "Baumarkt & Einrichtung": "Železnina, Pohištvo, Gradbeni Material, Vrtni Center"
+  },
+  hr: {
+    "Bücher & Zeitungen": "Knjižara",
+    Lebensmittel: "Pekara?, Pekarnica, Slastičarnica, Slastičarna, Mesnica, Ribarnica, Voćarna, Delikatese, Vinoteka",
+    Restaurants: "Restoran, Konoba, Kavana?, Caffe Bar, Sladoled, Gostionica, Pivnica?, Bar?",
+    Friseur: "Frizer, Frizerski Salon, Frizerski, Brijačnica",
+    Drogerie: "Drogerija, Parfumerija, Kozmetika, Kozmetički Salon",
+    "Tanken & Laden": "Benzinska Postaja, Benzinska Crpka, Benzinska",
+    Auto: "Parkiralište, Javna Garaža, Autopraonica, Autoservis, Vulkanizer, Cestarina, Autocesta",
+    "Taxi & Sharing": "Najam Vozila, Najam Bicikala",
+    Fahrrad: "Bicikli",
+    Apotheke: "Ljekarna",
+    "Arzt & Behandlung": "Stomatolog, Stomatološka Ordinacija, Zubar?, Ordinacija, Bolnica, Dom Zdravlja, Fizioterapija",
+    Gesundheit: "Optika",
+    Haushalt: "Praonica, Praonica Rublja, Čistionica, Kemijska Čistionica",
+    Bekleidung: "Obuća, Cipele, Odjeća",
+    Shopping: "Robna Kuća",
+    Tierarzt: "Veterinar, Veterinarska Ambulanta, Veterinarska Stanica",
+    Sport: "Teretana, Bazen",
+    Freizeit: "Kuglana",
+    Kino: "Kino",
+    Urlaub: "Apartmani, Pansion, Autokamp, Turistička Agencija",
+    "Baumarkt & Einrichtung": "Željezarija, Građevinski Materijal, Namještaj, Vrtni Centar"
+  },
+  ro: {
+    "Bücher & Zeitungen": "Librărie, Librăria",
+    Lebensmittel: "Brutărie, Brutăria, Patiserie, Cofetărie, Cofetăria, Măcelărie, Carmangerie, Alimentara, Magazin Alimentar, Băcănie, Legume Fructe, Covrigărie, Simigerie",
+    Restaurants: "Cafenea, Gelaterie, Berărie, Berăria, Cantină?, Bufet, Șaormerie, Shaormerie, Bar?",
+    Friseur: "Frizerie, Coafor, Coafură, Salon Coafură",
+    Drogerie: "Drogherie, Parfumerie, Cosmetică, Cosmetice, Salon de Înfrumusețare",
+    "Tanken & Laden": "Benzinărie, Carburanți, Combustibil, Stație Carburanți",
+    Auto: "Parcare, Service Auto, Spălătorie Auto, Vulcanizare, Piese Auto, Rovinietă",
+    "Taxi & Sharing": "Închirieri Auto",
+    Fahrrad: "Biciclete",
+    Apotheke: "Farmacie, Farmacia",
+    "Arzt & Behandlung": "Stomatologie, Cabinet Stomatologic, Cabinet Medical, Clinică, Policlinică, Spital?, Centru Medical, Kinetoterapie",
+    Gesundheit: "Optică, Optică Medicală",
+    Haushalt: "Spălătorie, Curățătorie, Curățătorie Chimică",
+    Bekleidung: "Încălțăminte, Îmbrăcăminte, Haine?",
+    "Futter & Tierbedarf": "Magazin Animale",
+    Tierarzt: "Veterinar, Cabinet Veterinar, Clinică Veterinară",
+    Sport: "Sală de Sport, Sală Fitness, Piscină",
+    Kino: "Cinema, Cinematograf",
+    Urlaub: "Pensiune, Pensiunea, Cazare, Agenție de Turism, Camping?",
+    "Baumarkt & Einrichtung": "Feronerie, Mobilă?, Mobilier, Materiale de Construcții, Bricolaj"
+  },
+  bg: {
+    "Bücher & Zeitungen": "Книжарница",
+    Lebensmittel: "Пекарна, Хлебарница, Сладкарница, Месарница, Супермаркет, Хранителни Стоки, Хранителен Магазин, Деликатеси",
+    Restaurants: "Ресторант, Механа, Кафене, Кафе, Сладолед, Пицария, Закусвалня, Бирария, Бар?",
+    Friseur: "Фризьор, Фризьорски Салон, Бръснарница",
+    Drogerie: "Дрогерия, Козметика, Парфюмерия",
+    "Tanken & Laden": "Бензиностанция",
+    Auto: "Паркинг, Автосервиз, Автомивка, Винетка",
+    "Taxi & Sharing": "Такси, Коли под Наем",
+    Fahrrad: "Велосипеди",
+    Apotheke: "Аптека",
+    "Arzt & Behandlung": "Зъболекар, Дентална Клиника, Медицински Център, Болница, Поликлиника, Физиотерапия",
+    Gesundheit: "Оптика",
+    Haushalt: "Химическо Чистене, Пералня",
+    Bekleidung: "Обувки, Дрехи, Облекло",
+    "Futter & Tierbedarf": "Зоомагазин",
+    Tierarzt: "Ветеринар, Ветеринарна Клиника, Ветеринарен Лекар",
+    Sport: "Фитнес, Басейн",
+    Kino: "Кино",
+    Urlaub: "Хотел, Хостел, Къща за Гости, Къмпинг, Туристическа Агенция",
+    "Baumarkt & Einrichtung": "Железария, Строителни Материали, Мебели"
+  },
+  el: {
+    "Bücher & Zeitungen": "Βιβλιοπωλείο, Vivliopolio",
+    Lebensmittel: "Φούρνος, Αρτοποιείο, Αρτοποιία, Artopoiio, Ζαχαροπλαστείο, Zaharoplastio, Κρεοπωλείο, Kreopolio, Σούπερ Μάρκετ, Super Market, Μίνι Μάρκετ, Παντοπωλείο, Pantopolio, Οπωροπωλείο, Μανάβικο, Ιχθυοπωλείο",
+    Restaurants: "Εστιατόριο, Ταβέρνα, Καφετέρια, Καφενείο, Kafenio, Καφέ, Παγωτό, Μεζεδοπωλείο, Mezedopolio, Ουζερί, Ψητοπωλείο, Psitopolio, Ψησταριά, Σουβλάκι, Σουβλατζίδικο, Πιτσαρία",
+    Friseur: "Κομμωτήριο, Κουρείο",
+    Drogerie: "Καλλυντικά",
+    "Tanken & Laden": "Πρατήριο Καυσίμων, Πρατήριο, Βενζινάδικο, Καύσιμα",
+    Auto: "Πάρκινγκ, Συνεργείο, Διόδια",
+    "Taxi & Sharing": "Ταξί, Ενοικιάσεις Αυτοκινήτων",
+    Fahrrad: "Ποδήλατα",
+    Apotheke: "Φαρμακείο, Farmakio",
+    "Arzt & Behandlung": "Οδοντίατρος, Οδοντιατρείο, Ιατρείο, Ιατρικό Κέντρο, Νοσοκομείο, Κλινική, Φυσικοθεραπεία",
+    Gesundheit: "Οπτικά",
+    Haushalt: "Καθαριστήριο, Πλυντήριο",
+    Bekleidung: "Υποδήματα, Παπούτσια, Ενδύματα, Ρούχα",
+    Shopping: "Πολυκατάστημα",
+    Tierarzt: "Κτηνίατρος, Κτηνιατρείο, Κτηνιατρική Κλινική, Κτηνιατρικό Κέντρο",
+    Sport: "Γυμναστήριο, Κολυμβητήριο",
+    Kino: "Σινεμά, Κινηματογράφος",
+    Urlaub: "Ξενοδοχείο, Xenodohio, Ξενώνας, Κάμπινγκ, Ταξιδιωτικό Γραφείο",
+    "Baumarkt & Einrichtung": "Σιδηρικά, Έπιπλα, Οικοδομικά Υλικά"
+  }
+};
+
+// shared/shop-types.mjs
+var fold = (word) => latin(word.toLowerCase()).replace(/([aou])e/g, "$1");
+var wordsOf = (text) => text.match(/\p{L}+/gu) || [];
+var joining = /* @__PURE__ */ new Set(["nl", "da", "no", "sv", "fi", "et", "hu", "el"]);
+var typeIndex = /* @__PURE__ */ new Map();
+var endings2 = /* @__PURE__ */ new Map();
+var similarTypes = /* @__PURE__ */ new Map();
+var longest = 1;
+for (const [language2, categories] of Object.entries(shopWords)) {
+  const places = spokenIn[language2].split(" ");
+  for (const [cat, list] of Object.entries(categories)) {
+    for (const item of list.split(", ")) {
+      const local = item.endsWith("?");
+      const term = item.replace("?", "");
+      const parts = wordsOf(term);
+      const word = parts.map(fold).join("");
+      longest = Math.max(longest, parts.length);
+      const known = typeIndex.get(word) || { local: [] };
+      typeIndex.set(word, known);
+      if (local) {
+        known.local.push({ cat, term, places });
+        continue;
+      }
+      const entry3 = known.everywhere ??= { cat, term, word };
+      if (joining.has(language2) && word.length >= 6) endings2.set(word, entry3);
+      if (language2 !== "de" || word.length < 7) continue;
+      for (const size2 of [word.length - 1, word.length, word.length + 1]) {
+        if (!similarTypes.has(size2)) similarTypes.set(size2, []);
+        similarTypes.get(size2).push(entry3);
+      }
+    }
+  }
+}
+function byEnding(word) {
+  for (let i = 1; i <= word.length - 6; i++) {
+    const entry3 = endings2.get(word.slice(i));
+    if (entry3) return entry3;
+  }
+}
+function oneTypo(a, b) {
+  if (a.length > b.length) return oneTypo(b, a);
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1) || a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+}
+function shopTypes(text) {
+  const parts = wordsOf(text);
+  const folded = parts.map(fold);
+  const found = [];
+  let guess = null, ambiguous = false;
+  for (let i = 0; i < parts.length; i++) {
+    const word = folded[i];
+    if (word.length < 3 || word.length > 40) continue;
+    if (/^(str|strasse|straße|weg|platz)$/i.test(parts[i + 1])) continue;
+    for (let j = Math.min(parts.length, i + longest); j > i; j--) {
+      const known = typeIndex.get(folded.slice(i, j).join(""));
+      if (!known) continue;
+      const match = parts.slice(i, j).join(" ");
+      found.push(...known.local.map((entry3) => ({ ...entry3, match, exact: true })));
+      if (!known.everywhere) continue;
+      const { cat, term } = known.everywhere;
+      return [...found, { cat, match, term, exact: true }];
+    }
+    const base2 = word.replace(
+      /^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,
+      ""
+    );
+    const exact = typeIndex.get(base2)?.everywhere || byEnding(word);
+    if (exact) return [...found, { cat: exact.cat, match: parts[i], term: exact.term, exact: true }];
+    if (word.length < 7) continue;
+    for (const entry3 of similarTypes.get(word.length) || []) {
+      if (!oneTypo(word, entry3.word)) continue;
+      if (guess && guess.cat !== entry3.cat) ambiguous = true;
+      guess ??= { cat: entry3.cat, match: parts[i], term: entry3.term };
+    }
+  }
+  return guess && !ambiguous ? [...found, guess] : found;
+}
+
 // shared/categories.mjs
 var rules = {
   // AI services, software, cloud storage and other online subscriptions.
@@ -6732,7 +7368,7 @@ var rules = {
   Geschenke: /geschenk|geburtstag/i,
   "Bücher & Zeitungen": /thalia|hugendubel|buchhandlung|bücherei|zeitung|zeit online|spiegel ?(?:\+|plus)|spiegel online|der spiegel|handelsblatt|readly|tolino|kindle unlimited/i,
   Bildung: /udemy|coursera|skillshare|hochschule|semesterbeitrag/i,
-  Tierarzt: /tier(?:a|ä|ae)rzt|tierklinik|tierpraxis/i,
+  Tierarzt: /tier(?:a|ä|ae)rzt|tierklinik|tierpraxis|v[eé]t[eé]rin|weteryn|ktiniatr|(?:dyre|djur|el[aä]in|vet)klinik/i,
   "Futter & Tierbedarf": /fressnapf|zooplus|futterhaus|zooroyal|bitiba|tierbedarf|zoohandlung/i,
   Kinderbetreuung: /\bkita\b|kindergarten(?![ -]?(?:str|weg))|kindertages|kinderkrippe|tagesmutter|kinderbetreuung/i,
   "Schule & Förderung": /schulgeld|schulranzen|schulbedarf|nachhilfe|musikschule|klassenfahrt|schülerhilfe|studienkreis/i,
@@ -6749,7 +7385,7 @@ var rules = {
   Restaurants: /lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
   "Tanken & Laden": /tankstelle|tank ?(?:&|und) ?rast|\b(aral|shell|esso|jet|avia|agip|orlen|totalenergies)\b|ionity|lades(?:ä|ae)ule|ladestrom|ladevorgang|plugsurfing|chargepoint/i,
   "Bus & Bahn": /(?<!auto)bahn(?!hof)|\b(bvg|mvv|mvg|hvv|vbb|vgn|kvb|rmv|vrr|vvs|flixbus|flixtrain)\b|deutschlandticket|nahverkehr|verkehrsbetriebe|verkehrsverbund/i,
-  "Taxi & Sharing": /\b(uber|free ?now|bolt|taxi|share ?now|miles mobility|nextbike|lime|voi|carsharing|cambio|stadtmobil)\b|mietwagen|autovermietung|(?:leih|miet)(?:fahr)?r(?:a|ä|ae)d|\b(?:(?:fahr|motor|lasten)?rad|e?bike)[ -]?(?:ver(?:leih|miet)|sharing)|call[ -]?a[ -]?bike/i,
+  "Taxi & Sharing": /(?<![a-zà-ž])(uber|free ?now|bolt|taxi|share ?now|miles mobility|nextbike|lime|voi|carsharing|cambio|stadtmobil)\b|mietwagen|autovermietung|(?:leih|miet)(?:fahr)?r(?:a|ä|ae)d|\b(?:(?:fahr|motor|lasten)?rad|e?bike)[ -]?(?:ver(?:leih|miet)|sharing|rental|hire)|call[ -]?a[ -]?bike/i,
   Auto: /parkhaus|parkplatz|parkgeb(?:ü|ue)hr|parkschein|easypark|parkster|paybyphone|autowerkstatt|kfz-werkstatt|\bt(?:ü|ue)v\b|dekra|\badac\b|waschstra(?:ß|ss)e|autow(?:ä|ae)sche/i,
   Mobilität: /mobilität/i,
   Sport: /fitness|fitx|mcfit|\bgym\b|gymondo|clever fit|urban sports|wellpass|crossfit|\byoga|pilates|kletterhalle|boulder|schwimmbad|hallenbad/i,
@@ -6765,7 +7401,7 @@ var rules = {
   "Internet & Telefon": /festnetz|\bv?dsl\b(?! ?bank)|glasfaser|telekommunikation|(?:internet|kabel|telefon)[ -]?(?:anschlu(?:ss|ß)|vertrag|rechnung|kosten|geb(?:ü|ue)hr)|\binternet\b(?=\P{L}*(?:(?:jan|feb|mär|maer|apr|mai|jun|jul|aug|sep|okt|nov|dez)\p{L}*\P{L}*)?$)/iu,
   Mobilfunk: /mobilfunk|handy[ -]?(?:vertrag|rechnung|kosten|tarif)|vodafone|telekom|\bo2\b|telefonica|1&1/i,
   // The dues of a health insurer. The letters BKK also stand for Bangkok.
-  Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|huk|axa /i,
+  Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|huk|\baxa\b/i,
   // After the insurances, because some of them are for a bicycle. A club for cyclists takes dues.
   Fahrrad: /fahrr?(?:a|ä|ae)d(?![ -]?club)|zweirad|(?:renn|lasten|dienst|job)[ -]?rad\b|\be?bike(?!r|[ -]?park)|mountainbike|bicycle|pedelec|swapfiets/i,
   Apotheke: /apotheke|docmorris|medpex|aponeo|redcare/i,
@@ -6785,82 +7421,6 @@ var rules = {
   Einnahmen: /$^/,
   Sonstiges: /$^/
 };
-var foldWord = (word) => latin(word.toLowerCase()).replace(/([aou])e/g, "$1");
-var businessTypes = {
-  "Bücher & Zeitungen": "Bücherei Buchhandlung Buchhandel Zeitschriften",
-  Lebensmittel: "Bäckerei Bäcker Backstube Backshop Konditorei Getränke Getränkemarkt Getränkemärkte Getränkehandel Getränkeshop Getränkecenter Supermarkt Biomarkt Lebensmittel Feinkost Metzgerei Fleischerei Hofladen Obstmarkt",
-  Restaurants: "Restaurant Gaststätte Gasthaus Imbiss Döner Pizzeria Trattoria Cafeteria Eisdiele Eiscafé Biergarten Brauhaus Schnellrestaurant",
-  Friseur: "Friseur Friseure Frisör Friseursalon Friseurstudio Haarstudio Barbershop Coiffeur",
-  Drogerie: "Drogerie Drogeriemarkt Kosmetikstudio Nagelstudio",
-  "Tanken & Laden": "Tankstelle Tankautomat Ladestation",
-  Auto: "Autowerkstatt Parkhaus Parkplatz Parkgarage Waschstraße",
-  "Taxi & Sharing": "Mietwagen Carsharing Taxi",
-  Fahrrad: "Fahrradladen Radsport",
-  Apotheke: "Apotheke",
-  "Arzt & Behandlung": "Zahnarzt Arztpraxis Physiotherapie Krankenhaus",
-  Gesundheit: "Sanitätshaus Optiker",
-  Haushalt: "Reinigung Waschsalon Wäscherei",
-  "Strom & Gas": "Stadtwerke",
-  Bekleidung: "Schuhgeschäft Modehaus Bekleidung",
-  Shopping: "Kaufhaus Sportgeschäft",
-  "Futter & Tierbedarf": "Tierbedarf Zoohandlung",
-  Tierarzt: "Tierarzt Tierklinik",
-  Sport: "Fitnessstudio Schwimmbad Hallenbad Kletterhalle",
-  Freizeit: "Bowlingcenter",
-  Kino: "Filmtheater Filmpalast Lichtspiele Lichtspielhaus",
-  Urlaub: "Jugendherberge Ferienwohnung Campingplatz Reisebüro",
-  "Baumarkt & Einrichtung": "Baumarkt Möbelhaus Gartencenter"
-};
-var typeIndex = /* @__PURE__ */ new Map();
-var similarTypes = /* @__PURE__ */ new Map();
-for (const [cat, types2] of Object.entries(businessTypes)) {
-  for (const term of types2.split(" ")) {
-    const word = foldWord(term), entry3 = { word, term, cat };
-    typeIndex.set(word, entry3);
-    if (word.length < 7) continue;
-    for (const size2 of [word.length - 1, word.length, word.length + 1]) {
-      if (!similarTypes.has(size2)) similarTypes.set(size2, []);
-      similarTypes.get(size2).push(entry3);
-    }
-  }
-}
-function oneTypo(a, b) {
-  if (a.length > b.length) return oneTypo(b, a);
-  let i = 0;
-  while (i < a.length && a[i] === b[i]) i++;
-  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
-  return a.slice(i + 1) === b.slice(i + 1) || a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
-}
-function businessMatch(text) {
-  const parts = text.match(/\p{L}+/gu) || [];
-  let guess = null, ambiguous = false;
-  for (let i = 0; i < parts.length; i++) {
-    const word = foldWord(parts[i]);
-    if (word.length < 3 || word.length > 40) continue;
-    const next = parts[i + 1] || "";
-    if (/^(str|strasse|straße|weg|platz)$/i.test(next)) continue;
-    const compound = next.length >= 3 && next.length <= 20 && typeIndex.get(word + foldWord(next));
-    const base2 = word.replace(
-      /^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,
-      ""
-    );
-    const exact = compound || typeIndex.get(word) || typeIndex.get(base2);
-    if (exact)
-      return {
-        cat: exact.cat,
-        match: compound ? parts[i] + " " + next : parts[i],
-        term: exact.term,
-        exact: true
-      };
-    if (word.length < 7) continue;
-    for (const entry3 of similarTypes.get(word.length) || []) {
-      if (!oneTypo(word, entry3.word)) continue;
-      if (guess && guess.cat !== entry3.cat) ambiguous = true;
-      guess ??= { cat: entry3.cat, match: parts[i], term: entry3.term };
-    }
-  }
-  return ambiguous ? null : guess;
-}
 var dues = /mitgl(?:ied(?:s|er)?|\.)?[ .-]*(?:beitr[a-zä]*|geb(?:ü|ue)hr)|f(?:ö|oe|o)rdermitglied[a-z]*|mitgliedschaft|membership|(?:vereins|[ck]lub)[ -]?beitr[a-zä]*/i;
 var further = {
   // Energy words are broad, so they must not precede the more specific rules above "Haushalt".
@@ -6917,22 +7477,26 @@ function classifyText(r) {
   if (r.amount > 0) {
     for (const cat of incomeRules) {
       const hit = rules[cat].exec(text);
-      if (hit) return { cat, match: hit[0] };
+      if (hit) return [{ cat, match: hit[0] }];
     }
   }
   for (const [cat, pattern] of categoryRules) {
     if (r.amount > 0 && spendingOnly.has(cat)) continue;
     const hit = pattern.exec(text);
-    if (hit) return goByWording({ cat, match: hit[0] }, r);
+    if (hit) return [goByWording({ cat, match: hit[0] }, r)];
   }
+  const found = [];
   if (r.amount < 0) {
-    const hit = businessMatch(r.name.normalize("NFC")) || businessMatch((r.note || "").normalize("NFC"));
-    if (hit) return hit;
+    found.push(...shopTypes(r.name.normalize("NFC")));
+    if (!found.some(certain))
+      found.push(...shopTypes((r.note || "").normalize("NFC")).filter(certain));
+    if (found.some(certain)) return found;
   }
   const station = /bahnhof/i.exec(text);
-  if (station) return { cat: "Bus & Bahn", match: station[0] };
-  return { cat: r.amount > 0 ? special.income : special.other };
+  if (station) return [...found, { cat: "Bus & Bahn", match: station[0] }];
+  return [...found, { cat: r.amount > 0 ? special.income : special.other }];
 }
+var certain = ({ places }) => !places;
 var received = "|+";
 function learnedCategory(r, s) {
   if (r.noRule) return "";
@@ -6963,14 +7527,12 @@ function categoryInfo(r, s, contractId2) {
   if (found) return goByWording(found, r);
   const code = r.amount < 0 && mccCategory(r.mcc);
   if (code) return goByWording({ cat: code, match: "MCC " + r.mcc, mcc: true }, r);
-  const cached = automaticMatches.get(r);
-  let result2;
-  if (cached && cached.name === r.name && cached.note === r.note && cached.amount === r.amount)
-    result2 = cached.result;
-  else {
-    result2 = classifyText(r);
-    automaticMatches.set(r, { name: r.name, note: r.note, amount: r.amount, result: result2 });
+  let known = automaticMatches.get(r);
+  if (!known || known.name !== r.name || known.note !== r.note || known.amount !== r.amount) {
+    known = { name: r.name, note: r.note, amount: r.amount, found: classifyText(r) };
+    automaticMatches.set(r, known);
   }
+  const result2 = known.found.find((x) => certain(x) || x.places.includes(shopCountry(r, s)));
   if (r.noRule) return result2;
   if (!result2.match && s.tags[generalRule(r, s)])
     return { ...result2, learned: true, confirmed: true };
@@ -7397,8 +7959,8 @@ function withoutExtras(s, today, id, rows2, assigned = []) {
       const step = steadyInterval(own, s.cycles[id]);
       return near(r, 5) || later.some((x) => offset(r, x, step) <= 5);
     };
-    const certain = () => paysSubscription(r, due, s) && sorted.slice(0, i).every((x) => own.includes(x) || assigned.includes(x));
-    if (!due || (today > day(due, 5) || certain()) && replaces()) own.unshift(r);
+    const certain2 = () => paysSubscription(r, due, s) && sorted.slice(0, i).every((x) => own.includes(x) || assigned.includes(x));
+    if (!due || (today > day(due, 5) || certain2()) && replaces()) own.unshift(r);
   }
   return rows2.filter((r) => own.includes(r));
 }
@@ -10701,7 +11263,7 @@ var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="
 var usualBar = (name, share, usual) => '<span class="usualBar"><i style="width:' + width(share) + "%;background:" + paint(name) + '"></i>' + (usual && !app.hidden ? '<b style="left:' + width(usual) + '%"></b>' : "") + "</span>";
 var splitBar = (parts) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
 var foldState = (id) => ' data-fold="' + esc(id) + '"' + (app.folds.has(id) ? " open" : "");
-var fold = (id, title2, content2, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title2 + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content2 + "</details>";
+var fold2 = (id, title2, content2, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title2 + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content2 + "</details>";
 function rememberFold({ target }) {
   if (!target.dataset?.fold) return;
   if (target.open) app.folds.add(target.dataset.fold);
@@ -11137,8 +11699,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.28";
-var fingerprint = "c11c098edc8b";
+var version = "2026.12.28-2";
+var fingerprint = "8de3e79810df";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -11606,7 +12168,7 @@ function bankSection() {
   const open = ["bad", "warn"].flatMap((tone) => states.filter((s) => s.tone === tone));
   const others = states.filter((s) => !s.tone);
   const rows2 = others.map(bankRow).join("");
-  return '<section class="bankList"><div class="flex"><h2>' + t("Bank connections") + "</h2>" + (app.bankReady ? btn("connect", icon("plus") + t("Connect bank"), "link") : "") + "</div>" + (app.bankReady ? bankOverview() : missingAccess()) + retryAction() + open.map(bankRow).join("") + (others.length < 3 ? rows2 : fold(
+  return '<section class="bankList"><div class="flex"><h2>' + t("Bank connections") + "</h2>" + (app.bankReady ? btn("connect", icon("plus") + t("Connect bank"), "link") : "") + "</div>" + (app.bankReady ? bankOverview() : missingAccess()) + retryAction() + open.map(bankRow).join("") + (others.length < 3 ? rows2 : fold2(
     "banks",
     open.length ? t("{n} more banks", { n: others.length }) : t("Connected banks ({n})", { n: others.length }),
     rows2,
@@ -12158,7 +12720,7 @@ function suggestion({ r, p }, i) {
 function transferPanel() {
   const { possible } = app.data;
   if (!possible.length) return "";
-  return '<section class="folds">' + fold(
+  return '<section class="folds">' + fold2(
     "transfers",
     t("Possible transfers"),
     "<p>" + t(
@@ -14133,7 +14695,7 @@ function sheetDay(value, epoch) {
 }
 
 // shared/finanzguru.mjs
-var fold2 = normalizeShop;
+var fold3 = normalizeShop;
 var compact = (number) => number.replaceAll(" ", "").toUpperCase();
 var columns2 = {
   date: "Buchungstag",
@@ -14176,11 +14738,11 @@ var names = new Map(
   [
     ...Object.entries(families).flatMap(([main, list]) => [main, ...list].map((x) => [x, x])),
     ...Object.entries(renamed).flatMap(([cat, list]) => list.map((x) => [x, cat]))
-  ].map(([name, cat]) => [fold2(name), cat])
+  ].map(([name, cat]) => [fold3(name), cat])
 );
 function categoryOf(r) {
   if (r.transfer === "ja") return special.transfer;
-  const cat = names.get(fold2(r.sub)) || names.get(fold2(r.main)) || "";
+  const cat = names.get(fold3(r.sub)) || names.get(fold3(r.main)) || "";
   return cat === special.other ? "" : cat;
 }
 var amountOf = (text) => Number.isFinite(+text) ? Math.round(+text * 100) : cents(text);
@@ -14189,10 +14751,10 @@ async function readExport(buffer) {
     throw Error(t("This is not an Excel file."));
   });
   const [head2 = [], ...lines2] = rows2;
-  const titles = Array.from(head2, (title2) => fold2(title2));
+  const titles = Array.from(head2, (title2) => fold3(title2));
   const place = Object.entries(columns2).map(([field2, title2]) => [
     field2,
-    titles.indexOf(fold2(title2))
+    titles.indexOf(fold3(title2))
   ]);
   const missing = place.find(([field2, at]) => at < 0 && required.includes(field2));
   if (missing)
@@ -14953,7 +15515,7 @@ function unusualPage() {
     }
   ) + "</p></section>" : "") + (u.doubled.length ? "<section><h2>" + t("Possibly charged twice") + "</h2><p>" + t("Same amount to the same recipient within three days") + "</p>" + u.doubled.map((pair) => '<div class="pairList">' + rows(pair) + "</div>").join("") + "</section>" : "") + (u.high.length ? "<section><h2>" + t("Unusually high") + "</h2>" + u.high.map(
     (h) => '<div class="highEntry">' + rows([h.r]) + '<p class="hint">' + (h.partner ? t("Usually about {amount} at this merchant", { amount: euros(h.typical) }) : t("Usually about {amount} in this category", { amount: euros(h.typical) })) + "</p></div>"
-  ).join("") + "</section>" : "") + (u.fresh.length ? '<section class="folds">' + fold(
+  ).join("") + "</section>" : "") + (u.fresh.length ? '<section class="folds">' + fold2(
     "fresh",
     t("New merchants"),
     u.fresh.map(fresh).join(""),
@@ -15001,7 +15563,7 @@ function yearPage() {
     })),
     euros,
     months.indexOf(y.priciest)
-  ) : "") + "</section><section><h2>" + t("Categories") + "</h2>" + (categories.slice(0, 5).join("") || nothing) + (categories.length > 5 ? fold(
+  ) : "") + "</section><section><h2>" + t("Categories") + "</h2>" + (categories.slice(0, 5).join("") || nothing) + (categories.length > 5 ? fold2(
     "yearCategories",
     plural(categories.length - 5, "{n} more category", "{n} more categories"),
     categories.slice(5).join("")
@@ -15123,8 +15685,8 @@ async function iconFrom(file) {
   await image.decode();
   const { naturalWidth, naturalHeight } = image;
   if (!naturalWidth || !naturalHeight) throw Error("Picture without a size");
-  const longest = Math.max(naturalWidth, naturalHeight);
-  const scale = Math.min(2048, Math.max(4 * size, longest)) / longest;
+  const longest2 = Math.max(naturalWidth, naturalHeight);
+  const scale = Math.min(2048, Math.max(4 * size, longest2)) / longest2;
   let source = resized(image, naturalWidth * scale, naturalHeight * scale);
   const small2 = 128 / Math.max(source.width, source.height);
   const sample = surface(source.width * small2, source.height * small2);
@@ -15891,19 +16453,19 @@ function forecastPage() {
     ["prevWeek", t("Previous week"), !start],
     ["nextWeek", t("Next week"), start + 7 >= app.horizon]
   );
-  return '<section><div class="pickPair">' + pick("scope", { "": t("All accounts"), ...options(openAccounts(app.data)) }, app.scope) + pick("horizon", horizons(), app.horizon) + '</div><div class="segments">' + scenarios + '</div><p class="hint modeHint">' + about[app.mode] + '</p><div class="muted">' + t("Expected on {day}", { day: date(points.at(-1).date) }) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>' + t("Expense") + "</span><span>" + t("Income|one payment") + "</span><span>" + t("Lowest balance") + "</span>" + (salary ? "<span>" + t("Salary on {day}", { day: date(salary.events.find((e) => e.salary).date) }) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>" + t("Lowest balance {amount}", { amount: fmt(low.balance) }) + " · " + (low.date ? date(low.date) : t("today")) + "</p></div>" + fold("forecast", t("How is this calculated?"), explanation) + '</section><section class="folds">' + fold(
+  return '<section><div class="pickPair">' + pick("scope", { "": t("All accounts"), ...options(openAccounts(app.data)) }, app.scope) + pick("horizon", horizons(), app.horizon) + '</div><div class="segments">' + scenarios + '</div><p class="hint modeHint">' + about[app.mode] + '</p><div class="muted">' + t("Expected on {day}", { day: date(points.at(-1).date) }) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>' + t("Expense") + "</span><span>" + t("Income|one payment") + "</span><span>" + t("Lowest balance") + "</span>" + (salary ? "<span>" + t("Salary on {day}", { day: date(salary.events.find((e) => e.salary).date) }) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>" + t("Lowest balance {amount}", { amount: fmt(low.balance) }) + " · " + (low.date ? date(low.date) : t("today")) + "</p></div>" + fold2("forecast", t("How is this calculated?"), explanation) + '</section><section class="folds">' + fold2(
     "days",
     t("Day by day"),
     controls + calendar,
     t("Expected balance at the end of each day")
-  ) + fold(
+  ) + fold2(
     "payments",
     t("Expected payments"),
     paymentRows(events) || "<p>" + t("No payments due.") + "</p>",
     plural(events.length, "{n} payment until {day}", "{n} payments until {day}", {
       day: date(points.at(-1).date)
     })
-  ) + (app.scope ? "" : fold(
+  ) + (app.scope ? "" : fold2(
     "accuracy",
     t("How accurate is the forecast?"),
     accuracyPanel(),
@@ -15969,7 +16531,7 @@ function reservePage() {
     { amount: euros(monthly) }
   ) : "") : t("Goal reached.") + (saved2 > target ? " " + t("You have {amount} more.", { amount: euros(saved2 - target) }) : "");
   const line4 = (a) => '<div class="row">' + (accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>") + "<span>" + esc(a.name) + "</span><b>" + fmt(a.balance || 0) + "</b></div>";
-  return '<section><div class="bigValue"><strong>' + euros(saved2) + "</strong><span>" + t("of {amount}", { amount: euros(target) }) + "</span></div>" + gauge(fund.share, missing ? "" : "full") + "<p>" + text + "</p>" + fold(
+  return '<section><div class="bigValue"><strong>' + euros(saved2) + "</strong><span>" + t("of {amount}", { amount: euros(target) }) + "</span></div>" + gauge(fund.share, missing ? "" : "full") + "<p>" + text + "</p>" + fold2(
     "reserve",
     t("How is the goal calculated?"),
     "<p>" + t(
@@ -16012,7 +16574,7 @@ function savingsPage() {
       detail: periodTitle(p.start) + ": " + percent(p.rate) + " · " + t("{amount} of {total}", { amount: fmt(p.kept), total: fmt(p.income) })
     })),
     (v) => percent(v / 100)
-  ) + fold(
+  ) + fold2(
     "savings",
     t("How is this calculated?"),
     "<p>" + t(
@@ -16040,12 +16602,12 @@ function spendingPage() {
     "figureRow"
   );
   const others = groups.filter((g) => !g.amount);
-  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">' + t("Includes {amount} for contracts still to be charged", { amount: euros(total.due) }) + "</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>' + (app.monthOffset ? t("usually") : t("usually by the same day")) + "</p>" : "") + (spent.map(line4).join("") || "<p>" + t("No spending in this period.") + "</p>") + (known && others.length ? fold(
+  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">' + t("Includes {amount} for contracts still to be charged", { amount: euros(total.due) }) + "</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>' + (app.monthOffset ? t("usually") : t("usually by the same day")) + "</p>" : "") + (spent.map(line4).join("") || "<p>" + t("No spending in this period.") + "</p>") + (known && others.length ? fold2(
     "unused",
     t("Nothing spent this time"),
     others.map(line4).join(""),
     others.map((g) => esc(categoryName(g.name))).join(", ")
-  ) : "") + fold(
+  ) : "") + fold2(
     "comparison",
     t("How is this compared?"),
     (known ? "<p>" + t(
@@ -16112,7 +16674,7 @@ function budgetsPage() {
   const list = budgetStatus(base());
   return "<section>" + (list.length ? budgetPeriod() : "") + (list.map(line4).join("") || "<p>" + t(
     "A budget is an upper limit for a category. Piepen shows how much of it is left and whether it lasts until the end of the period."
-  ) + "</p>") + btn("newBudget", icon("plus") + t("Set budget"), list.length ? "link" : "primary") + (list.length ? fold(
+  ) + "</p>") + btn("newBudget", icon("plus") + t("Set budget"), list.length ? "link" : "primary") + (list.length ? fold2(
     "budgets",
     t("How is this calculated?"),
     "<p>" + t(
