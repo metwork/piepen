@@ -1,5 +1,6 @@
 // Turns the icon of a website into the picture that Piepen stores.
 import sharp from 'sharp'
+import { filledTile, white } from './icon-fill.mjs'
 
 // The app shows up to 54 px, which are 162 on many phones. Smaller icons keep their own size.
 const largest = 192
@@ -37,8 +38,6 @@ async function open(bytes) {
   const density = Math.min(9600, Math.max(72, (72 * 512) / Math.max(width, height)))
   return { image: sharp(bytes, { density }), drawn: true }
 }
-// The tiles of the app are white.
-const white = (data, p) => Math.min(data[p], data[p + 1], data[p + 2]) > 245
 // The part of a picture that can be seen on a white tile.
 function visible({ data, info: { width, height } }) {
   const box = { left: width, top: height, right: -1, bottom: -1, share: 0 }
@@ -131,15 +130,20 @@ export async function iconImage(bytes) {
   const look = fills(whole) ? 'full' : 'padded'
   const wide = right - left + 1,
     high = bottom - top + 1
-  // A logo with a wide margin around it becomes easier to recognize without that margin.
-  const margin = Math.max(wide, high) < side * (look === 'full' ? padded : 1)
-  const best = margin
+  // A logo becomes easier to recognize without the margin around it. Tiles may have a thin one too.
+  const margin = Math.max(wide, high) < side * (look === 'full' ? 0.99 : 1)
+  let best = margin
     ? await square(
         picture.extract({ left, top, width: wide, height: high }),
         Math.min(Math.max(wide, high), largest),
       )
     : whole
-  const shown = margin ? 'padded' : look
+  let shown = look === 'full' && fills(best) ? 'full' : 'padded'
+  const tile = shown === 'padded' && filledTile(best)
+  if (tile) {
+    best = { ...best, data: tile }
+    shown = 'full'
+  }
   const size = best.info.width
   let result = sharp(best.data, { raw: best.info })
   // The lists have round tiles. They would cut off a logo that reaches into the corners.
