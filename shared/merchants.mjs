@@ -1,9 +1,10 @@
 // The merchants of the directory, and the ones the user added or changed.
 import { special } from './category-names.mjs'
-import { paymentCountry, shopCountry } from './countries.mjs'
+import { countryCodes, paymentCountry, shopCountry } from './countries.mjs'
 import { directory, everywhere } from './directory.mjs'
 import { t } from './language.mjs'
 import { latin } from './letters.mjs'
+import { isLead, shopText } from './payment-services.mjs'
 
 // The identifiers of merchants consist of this as well.
 export function normalizeShop(text) {
@@ -20,15 +21,16 @@ export function normalizeShop(text) {
     .trim()
 }
 // Statements often leave out the marks of a letter or write two letters instead. So "Hemköp" is also
-// found as "Hemkop" and "Føtex" as "Foetex".
+// found as "Hemkop", "Føtex" as "Foetex" and "Nando's" as "NANDO S".
 const spellings = ({ name, aliases }) => {
   const forms = (text) =>
-    /^[\0-\x7f]*$/.test(text)
+    /^[\0-&(-\x7f]*$/.test(text)
       ? text
       : [
           text,
           text.normalize('NFD').replace(/\p{M}/gu, ''),
           text.replace(/ø/gi, 'oe').replace(/å/gi, 'aa'),
+          text.replace(/['’]/g, ' '),
         ]
   return [...new Set([name, ...aliases].flatMap(forms).map(normalizeShop))].filter(Boolean)
 }
@@ -38,7 +40,20 @@ const sharedCategories = {
   Software: 'Digitale Dienste',
 }
 // Rules and pictures of the user name a merchant by its identifier, so that stays with a new name.
-const formerNames = { Action: 'Action Deutschland' }
+const formerNames = {
+  Action: 'Action Deutschland',
+  Bolt: 'Bolt.eu',
+  DPD: 'DPD Deutschland',
+  GLS: 'GLS Paket',
+  Lime: 'Lime Bike',
+  TUI: 'TUI Deutschland',
+  UPS: 'UPS Deutschland',
+}
+// The countries after the "?" of a name. A "!" stands for all others.
+const placesOf = (codes) =>
+  codes.startsWith('!')
+    ? countryCodes.filter((code) => !codes.slice(1).split(' ').includes(code))
+    : codes.split(' ')
 // An entry of the directory. "places" holds the countries of the spellings that do not count in all.
 function merchantOf(entry, kind, listed) {
   const places = new Map()
@@ -46,7 +61,7 @@ function merchantOf(entry, kind, listed) {
     const [name, countries] = part.split('?')
     if (countries != null)
       for (const spelling of spellings({ name, aliases: [] }))
-        places.set(spelling, (countries || listed).split(' '))
+        places.set(spelling, placesOf(countries || listed))
     return name
   })
   const id = normalizeShop(formerNames[name] || name)
@@ -56,6 +71,7 @@ function merchantOf(entry, kind, listed) {
     ...shop,
     // Another country can have a merchant with the same name.
     id: local ? id + ' ' + listed.toLowerCase() : id,
+    country: local ? listed : '',
     spellings: spellings(shop),
   }
 }
@@ -64,10 +80,7 @@ const catalogue = Object.entries(directory).flatMap(([country, kinds]) =>
     list.split(';').map((entry) => merchantOf(entry, kind, country)),
   ),
 )
-// What can stand before the merchant in the name of a booking, and what can follow a name that is
-// complete: numbers and the form of the company.
-const before =
-  /^(?:\d+|visa|mastercard|maestro|debit|girocard|kartenzahlung|card|payment|pos|cb|carte|achat|paiement|pagamento|compra|tarjeta|bea|betaalpas|sumup|paypal|stripe|sq)$/
+// What can follow a name that is complete: numbers and the form of the company.
 const after =
   /^(?:\d+|[a-z]|ab|ag|and|aps|as|asa|bv|co|doo|ead|eood|gmbh|kft|kg|lda|ltd|nv|ood|ou|oy|oyj|plc|sa|sarl|sas|se|sia|sl|slu|spa|srl|sro|uab|zoo|zrt)$/
 const shopIndexes = new WeakMap()
@@ -95,9 +108,9 @@ export function shopIndex(s) {
     }
   }
   for (const item of catalogue) {
-    const { id, name: brand, places } = item
+    const { id, name: brand, places, country } = item
     const override = Object.hasOwn(custom, id) && custom[id]
-    add(override ? { ...override, id, brand, places, edited: true } : item)
+    add(override ? { ...override, id, brand, places, country, edited: true } : item)
   }
   for (const [id, item] of Object.entries(custom))
     if (id.startsWith('@')) add({ ...item, id, edited: true, brand: '' })
@@ -110,7 +123,7 @@ export function shopIndex(s) {
   // have to stand at the start.
   function scan(text) {
     const parts = normalizeShop(text).split(' ')
-    const start = parts.findIndex((part) => !before.test(part))
+    const start = parts.findIndex((part) => !isLead(part))
     const found = []
     for (let i = 0; i < parts.length; i++) {
       const depth = depths.get(parts[i])
@@ -126,12 +139,13 @@ export function shopIndex(s) {
     }
     return found
   }
-  // What stands in the purpose only counts if it can be nothing else.
-  function candidates({ name, note }) {
+  // What stands elsewhere in the purpose only counts if it can be nothing else.
+  function candidates(r) {
+    const name = shopText(r)
     if (!byName.has(name)) byName.set(name, scan(name))
     const found = byName.get(name)
     const last = found.at(-1)
-    return last && !last.places ? found : [...found, ...scan(note).filter((x) => !x.places)]
+    return last && !last.places ? found : [...found, ...scan(r.note).filter((x) => !x.places)]
   }
   function lookup(r, s) {
     let known = hits.get(r)

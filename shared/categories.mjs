@@ -3,22 +3,23 @@ import { categoryName, special } from './category-names.mjs'
 import { shopCountry } from './countries.mjs'
 import { t } from './language.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
-import { paidTo, serviceOf, viaService } from './payment-services.mjs'
+import { paidTo } from './payees.mjs'
+import { shopText, viaService } from './payment-services.mjs'
 import { key, merchant } from './rows.mjs'
 import { shopTypes } from './shop-types.mjs'
 
 export const rules = {
   // AI services, software, cloud storage and other online subscriptions.
   'Digitale Dienste':
-    /anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai|github|jetbrains|adobe|microsoft 365|notion\.so|canva|figma|dropbox|bitwarden|1password|grammarly|cursor\.com|\bicloud\b|google one|\bfinanzguru\b|alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
+    /anthropic|claude\.ai|openai|chatgpt|ollama|perplexity|mistral ai|github|jetbrains|adobe|microsoft 365|notion\.so|\bcanva\b|figma|dropbox|bitwarden|1password|grammarly|cursor\.com|\bicloud\b|google one|\bfinanzguru\b|alldebrid|real-debrid|newshosting|usenet|nzb[ .-]|brave\.com|nordvpn|proton(vpn| ag)|mullvad|surfshark|patreon/i,
   'Hosting & Server':
-    /hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|strato|hostinger|vercel|render\.com|namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
+    /hetzner|google cloud|digitalocean|cloudflare|ovh|netcup|contabo|linode|vultr|scaleway|amazon web services|ionos|\bstrato\b|hostinger|\bvercel\b|render\.com|namesilo|namecheap|godaddy|united domains|porkbun|domainfactory|internetx|gandi\.net/i,
   Streaming:
-    /spotify|netflix|disney\+|prime video|audible|tidal|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
+    /spotify|netflix|disney\+|prime video|audible|\btidal\b|deezer|youtube premium|apple music|paramount\+|crunchyroll|wowtv|dazn|sky deutschland|rtl\+|joyn/i,
   Gaming:
-    /driffle|steamgames|steampowered|steam purchase|nintendo|xbox|playstation|epic games|gog\.com|humble bundle|battle\.net|twitch/i,
+    /driffle|steamgames|steampowered|steam purchase|nintendo|\bxbox|playstation|epic games|gog\.com|humble bundle|battle\.net|twitch/i,
   'Baumarkt & Einrichtung':
-    /hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|jysk|mömax/i,
+    /hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|\bjysk\b|mömax/i,
   Veranstaltungen: /eventim|ticketmaster|reservix|ticket\.io/i,
   Bankgebühren:
     /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
@@ -52,13 +53,13 @@ export const rules = {
   Lebensmittel:
     /\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
   Restaurants:
-    /lieferando|wolt|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
+    /lieferando|\bwolt\b|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
   'Tanken & Laden':
     /tankstelle|tank ?(?:&|und) ?rast|\b(aral|shell|esso|jet|avia|agip|orlen|totalenergies)\b|ionity|lades(?:ä|ae)ule|ladestrom|ladevorgang|plugsurfing|chargepoint/i,
   'Bus & Bahn':
     /(?<!auto)bahn(?!hof)|\b(bvg|mvv|mvg|hvv|vbb|vgn|kvb|rmv|vrr|vvs|flixbus|flixtrain)\b|deutschlandticket|nahverkehr|verkehrsbetriebe|verkehrsverbund/i,
   'Taxi & Sharing':
-    /(?<![a-zà-ž])(uber|free ?now|bolt|taxi|share ?now|miles mobility|nextbike|lime|voi|carsharing|cambio|stadtmobil)\b|mietwagen|autovermietung|(?:leih|miet)(?:fahr)?r(?:a|ä|ae)d|\b(?:(?:fahr|motor|lasten)?rad|e?bike)[ -]?(?:ver(?:leih|miet)|sharing|rental|hire)|call[ -]?a[ -]?bike/i,
+    /(?<![a-zà-ž])(uber|free ?now|taxi|share ?now|miles mobility|nextbike|carsharing|stadtmobil)\b|^cambio\b|mietwagen|autovermietung|(?:leih|miet)(?:fahr)?r(?:a|ä|ae)d|\b(?:(?:fahr|motor|lasten)?rad|e?bike)[ -]?(?:ver(?:leih|miet)|sharing|rental|hire)|call[ -]?a[ -]?bike/i,
   Auto: /parkhaus|parkplatz|parkgeb(?:ü|ue)hr|parkschein|easypark|parkster|paybyphone|autowerkstatt|kfz-werkstatt|\bt(?:ü|ue)v\b|dekra|\badac\b|waschstra(?:ß|ss)e|autow(?:ä|ae)sche/i,
   Mobilität: /mobilität/i,
   Sport:
@@ -69,7 +70,8 @@ export const rules = {
     /urlaub(?!s(?:geld|abgelt|verg|entg|.{0,8}weihnacht))|hotel|airbnb|booking\.com|ferienwohnung/i,
   Bekleidung:
     /zalando|about you|h&m|\bc&a\b|primark|deichmann|snipes|peek ?& ?cloppenburg|tk ?maxx|new yorker|uniqlo|bekleidung|modehaus/i,
-  Elektronik: /media\s?markt|saturn|apple store|cyberport|notebooksbilliger|gravis|euronics/i,
+  Elektronik:
+    /media\s?markt|\bsaturn\b|apple store|cyberport|notebooksbilliger|\bgravis\b|euronics/i,
   Shopping: /amazon|amzn|ikea|otto\.de/i,
   Haushalt: /$^/,
   // On its own the word "Internet" only counts at the end or before a month. Elsewhere it is often
@@ -79,7 +81,7 @@ export const rules = {
   Mobilfunk:
     /mobilfunk|handy[ -]?(?:vertrag|rechnung|kosten|tarif)|vodafone|telekom|\bo2\b|telefonica|1&1/i,
   // The dues of a health insurer. The letters BKK also stand for Bangkok.
-  Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|huk|\baxa\b/i,
+  Versicherungen: /versicherung|(?:krankenkasse|\b[bi]kk\d*\b)(?=.*beitr)|allianz|\bhuk|\baxa\b/i,
   // After the insurances, because some of them are for a bicycle. A club for cyclists takes dues.
   Fahrrad:
     /fahrr?(?:a|ä|ae)d(?![ -]?club)|zweirad|(?:renn|lasten|dienst|job)[ -]?rad\b|\be?bike(?!r|[ -]?park)|mountainbike|bicycle|pedelec|swapfiets/i,
@@ -185,7 +187,7 @@ function classifyText(r) {
   }
   const found = []
   if (r.amount < 0) {
-    found.push(...shopTypes(r.name.normalize('NFC')))
+    found.push(...shopTypes(shopText(r).normalize('NFC')))
     if (!found.some(certain))
       found.push(...shopTypes((r.note || '').normalize('NFC')).filter(certain))
     if (found.some(certain)) return found
@@ -204,7 +206,7 @@ export function learnedCategory(r, s) {
   const shop = findShop(r, s)
   if (shop && r.amount < 0) {
     const rule = s.tags['shop:' + shop.id]
-    if (rule || shop.edited || serviceOf(r.name)) return rule || ''
+    if (rule || shop.edited) return rule || ''
   }
   const to = paidTo(r, s)
   // Do not apply a generic processor rule to unrelated payees.

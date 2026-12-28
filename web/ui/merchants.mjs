@@ -1,6 +1,6 @@
 // The window with all merchants and the form of a single one.
 import { categoryName } from '../../shared/category-names.mjs'
-import { byName, t } from '../../shared/language.mjs'
+import { byName, countryName, t } from '../../shared/language.mjs'
 import {
   changeShop,
   findShop,
@@ -28,6 +28,10 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
     if (shop) counts.set(shop.id, (counts.get(shop.id) || 0) + 1)
   }
   const assigned = (item) => app.data.tags['shop:' + item.id] || item.cat
+  // Only the country tells merchants of the same name apart.
+  const names = Map.groupBy(list, (item) => item.name)
+  const place = ({ name, country }) =>
+    country && names.get(name).length > 1 ? ' · ' + countryName(country) : ''
   modal(
     t('Manage merchants'),
     backToSettings() +
@@ -71,7 +75,7 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
               '<span>' +
               esc(item.name) +
               '<small>' +
-              esc(categoryName(assigned(item))) +
+              esc(categoryName(assigned(item)) + place(item)) +
               (item.edited ? ' · ' + t('Your own rule') : '') +
               '</small></span>' +
               icon('right'),

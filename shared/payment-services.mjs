@@ -1,5 +1,4 @@
 // Payment services collect for many shops, so their own name does not tell who got the money.
-import { findShop } from './merchants.mjs'
 
 // The name of a service, with the words of its company name and the address that some banks add. Any
 // other word names the shop, as in "SumUp *Testladen".
@@ -19,16 +18,34 @@ const shopNames = [
   /^([^/]+)\/.*\/[a-z]{2,3} ?\d\d[.-]\d\d[.-]\d{4}(?: um |T)\d/i,
 ]
 // Some purposes leave out the shop.
-function namedShop(note) {
+export function namedShop(note) {
   const text = (note || '').replace(/\s+/g, ' ').replace(/^.*remittanceinformation: ?/i, '')
   const names = shopNames.map((pattern) => pattern.exec(text)?.[1].trim() || '')
   return names.find((name) => /[\p{L}\d]/u.test(name)) || ''
 }
-// Who got the money in the end, or '' if only the payment service is known.
-export const payee = (r, s) =>
-  serviceOf(r.name) ? namedShop(r.note) || findShop(r, s)?.name || '' : r.name
-// The booking as if the shop had been paid directly. Without a shop it goes by the service.
-export function paidTo(r, s) {
-  const service = serviceOf(r.name)
-  return service ? { ...r, name: payee(r, s) || service } : r
+
+// What banks put before the name of a shop: how somebody paid, and short names of services as in
+// "SQ *Testladen". Without marks, which statements leave out.
+const leads = [
+  'visa mastercard maestro debit credit card payment purchase contactless pos to at',
+  'girocard kartenzahlung debitkartenzahlung debitkartenumsatz kartenumsatz kaufumsatz',
+  'carte cb achat paiement par facture pagamento acquisto carta su con',
+  'compra compras pago tarjeta tarj en cartao bea betaalpas betaalautomaat betaling',
+  'kortkop kortkob kortkjop varekjop varekob dankort nota korttiosto',
+  'platnosc karta zakup platba kartou nakup vasarlas kartya plata cumparare kupovina agora',
+  'paypal klarna stripe sumup zettle izettle iz sq sp tst nya nyx mollie adyen payu gopay www',
+]
+  .join(' ')
+  .replaceAll(' ', '|')
+// Numbers, also those of a card such as "1234XXXXXXXX5678", say as little.
+const lead = new RegExp(`^(?:\\d*x*\\d*|${leads})$`)
+export const isLead = (word) => lead.test(word)
+const onlyLeads = new RegExp(
+  `^(?=.*\\p{L})(?:(?:\\d+|${leads})(?![\\p{L}\\d])[^\\p{L}\\d]*)+$`,
+  'iu',
+)
+// The text that starts with the shop. With a name such as "Kartenzahlung" that is the purpose.
+export function shopText(r) {
+  if (serviceOf(r.name)) return namedShop(r.note)
+  return onlyLeads.test(r.name) ? r.note || '' : r.name
 }

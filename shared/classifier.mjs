@@ -3,7 +3,8 @@ import { special } from './category-names.mjs'
 import { bankNotice } from './contracts.mjs'
 import { latin } from './letters.mjs'
 import { findShop } from './merchants.mjs'
-import { paidTo, payee, serviceOf } from './payment-services.mjs'
+import { paidTo, payee } from './payees.mjs'
+import { serviceOf } from './payment-services.mjs'
 import { merchant, categoryInfo, learnedCategory } from './engine.mjs'
 
 export const correctionLimit = 5

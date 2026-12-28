@@ -3,7 +3,8 @@ import { category, frequentShops, isEveryday } from './categories.mjs'
 import { special } from './category-names.mjs'
 import { day, dayMs, distance, month, monthsBetween, validDate } from './dates.mjs'
 import { findShop } from './merchants.mjs'
-import { paidTo, serviceOf, viaService } from './payment-services.mjs'
+import { paidTo } from './payees.mjs'
+import { serviceOf, viaService } from './payment-services.mjs'
 import { cycleKey, merchant } from './rows.mjs'
 
 // Months between two payments of a contract.

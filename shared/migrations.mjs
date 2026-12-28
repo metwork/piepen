@@ -2,7 +2,8 @@
 import { special } from './category-names.mjs'
 import { sum } from './dates.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
-import { paidTo, payee, serviceOf } from './payment-services.mjs'
+import { paidTo, payee } from './payees.mjs'
+import { serviceOf } from './payment-services.mjs'
 import { cycleKey, key, merchant } from './rows.mjs'
 import {
   category,

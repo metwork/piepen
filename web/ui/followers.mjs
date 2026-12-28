@@ -3,7 +3,7 @@
 import { needsReview } from '../../shared/classifier.mjs'
 import { category, learn, special, unnamed } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { payee } from '../../shared/payment-services.mjs'
+import { payee } from '../../shared/payees.mjs'
 import { automaticInfo, bookingCategory, longDate, shortPurpose } from './bookings.mjs'
 import { labelText } from './category-look.mjs'
 import { $, amountTag, btn, esc } from './dom.mjs'

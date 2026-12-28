@@ -45,3 +45,5 @@ export const ordinal = (n) =>
 // "A, B and C"
 export const listed = (parts) => new Intl.ListFormat(locale).format(parts)
 export const byName = (a, b) => a.localeCompare(b, locale)
+// "Switzerland" for the code CH.
+export const countryName = (code) => new Intl.DisplayNames(locale, { type: 'region' }).of(code)

@@ -1,6 +1,6 @@
 // The bank connections: syncing, their list on the accounts page and their dialogs.
 import { day as daysFrom, historyRanges, syncIntervals } from '../../shared/engine.mjs'
-import { byName, listed, locale, plural, t } from '../../shared/language.mjs'
+import { byName, countryName, listed, locale, plural, t } from '../../shared/language.mjs'
 import { api } from './api.mjs'
 import { setUpAccess } from './bank-access.mjs'
 import { bankBadge } from './bank-icons.mjs'
@@ -493,15 +493,13 @@ export function bankSettings() {
 }
 
 // The countries Enable Banking covers.
-const countries = () => {
-  const names = new Intl.DisplayNames(locale, { type: 'region' })
-  return Object.fromEntries(
+const countries = () =>
+  Object.fromEntries(
     'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'
       .split(' ')
-      .map((code) => [code, names.of(code)])
+      .map((code) => [code, countryName(code)])
       .sort(([, a], [, b]) => byName(a, b)),
   )
-}
 
 export function connect() {
   if (!app.bankReady) return bankAccess()

@@ -14,7 +14,8 @@ import {
   unusual,
   yearReview,
 } from '../shared/engine.mjs'
-import { payee, serviceOf } from '../shared/payment-services.mjs'
+import { payee } from '../shared/payees.mjs'
+import { serviceOf } from '../shared/payment-services.mjs'
 
 const paypal = 'PayPal Europe S.a.r.l. et Cie S.C.A'
 const purpose = (shop) => `1234567890123/PP.1234.PP/. ${shop}, Ihr Einkauf bei ${shop}`

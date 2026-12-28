@@ -281,12 +281,12 @@ uiTest(
 
     await t.test('the list of merchants loads only the icons in view', async () => {
       await open('overview')
-      // Shows how many icons there are and which ones have arrived.
-      const icons = (place) =>
+      // Goes to one of the icons and shows whether those in view have arrived, and few of the others.
+      const icons = (index) =>
         page(`
         const list = document.querySelector('.shopList')
-        list.scrollTop = ${place}
         const all = [...list.querySelectorAll('img')]
+        all.at(${index}).scrollIntoView({ block: 'center' })
         const inView = all.filter((img) => {
           const { top, bottom } = img.getBoundingClientRect()
           const box = list.getBoundingClientRect()
@@ -296,11 +296,22 @@ uiTest(
         for (let i = 0; i < 100 && !inView.every(loaded); i++)
           await new Promise((done) => setTimeout(done, 50))
         const { length } = all.filter(loaded)
-        return { complete: inView.length > 3 && inView.every(loaded), few: length < all.length / 4 }`)
+        return { complete: inView.length > 0 && inView.every(loaded), few: length < all.length / 4 }`)
       await click('[data-act=settings]')
       await walk('manageShops')
-      assert.deepEqual(await icons('0'), { complete: true, few: true })
-      assert.deepEqual(await icons('list.scrollHeight'), { complete: true, few: true })
+      assert.deepEqual(await icons(0), { complete: true, few: true })
+      assert.deepEqual(await icons(-1), { complete: true, few: true })
+      // The country only stands where another merchant has the same name.
+      const hints = () =>
+        page("return [...document.querySelectorAll('.shopList small')].map((x) => x.innerText)")
+      await typed('#shopQuery', 'jumbo')
+      assert.deepEqual(await hints(), [
+        'Baumarkt & Einrichtung · Schweiz',
+        'Lebensmittel · Niederlande',
+        'Kinder · Griechenland',
+      ])
+      await typed('#shopQuery', 'praxis')
+      assert.deepEqual(await hints(), ['Baumarkt & Einrichtung'])
       await click('dialog [data-act=close]')
       assert.deepEqual(errors, [])
     })

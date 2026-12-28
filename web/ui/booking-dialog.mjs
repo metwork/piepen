@@ -18,7 +18,7 @@ import {
   withGroupCache,
 } from '../../shared/engine.mjs'
 import { locale, t } from '../../shared/language.mjs'
-import { payee } from '../../shared/payment-services.mjs'
+import { payee } from '../../shared/payees.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
 import { merchantHistory, wireChart } from './booking-chart.mjs'
 import {
