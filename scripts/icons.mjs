@@ -1,12 +1,12 @@
-// Collects icons from the websites of banks or merchants and stores them as 96 px PNG files
-// in web/banks/ or web/shops/. Run it by hand and review the result before committing:
-// websites change.
-// Usage: node scripts/icons.mjs banks|shops [slug ...]
+// Collects icons from the websites of banks or merchants and stores them as PNG files in web/banks/ or
+// web/shops/. Run it by hand and review the result before committing: websites change.
+// Usage: node scripts/icons.mjs banks|shops [--all | slug ...]
+// Without more it only looks for the icons that are missing.
 import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
-import sharp from 'sharp'
 import { banks } from '../web/bank-list.mjs'
 import { providers } from '../web/payment-providers.mjs'
 import { shopSlug } from '../shared/merchants.mjs'
+import { iconImage } from './icon-image.mjs'
 import { shopSites } from './shop-sites.mjs'
 
 const targets = {
@@ -29,12 +29,14 @@ const targets = {
 const [group_, ...only] = process.argv.slice(2)
 const target = targets[group_]
 if (!target) {
-  console.log('Usage: node scripts/icons.mjs banks|shops [slug ...]')
+  console.log('Usage: node scripts/icons.mjs banks|shops [--all | slug ...]')
   process.exit(1)
 }
-const size = 96
-// Classic app icons have 57 px. Smaller images look blurred at the size the app shows.
-const minimum = 57
+const record = new URL('../web/' + target.module + '.mjs', import.meta.url)
+const files = { ...(await import(record.href))[target.name] }
+const wanted = target.list.filter(({ slug }) =>
+  only.length ? only.includes(slug) || only.includes('--all') : !Object.hasOwn(files, slug),
+)
 const folder = new URL('../web/' + target.folder + '/', import.meta.url)
 const headers = {
   'User-Agent':
@@ -49,26 +51,6 @@ const attribute = (tag, name) =>
     ?.slice(1)
     .find((x) => x != null)
     ?.replaceAll('&amp;', '&')
-
-function kind(b) {
-  if (b[0] === 0x89 && b[1] === 0x50) return 'png'
-  if (b[0] === 0 && b[1] === 0 && b[2] === 1) return 'ico'
-  if (b[0] === 0xff && b[1] === 0xd8) return 'jpg'
-  if (b.subarray(0, 4).toString() === 'RIFF') return 'webp'
-  if (/<svg[\s>]/i.test(b.subarray(0, 4000).toString())) return 'svg'
-  return null
-}
-// The largest PNG image inside an ICO file. Older bitmap entries are too small to matter.
-function fromIco(b) {
-  let best = null
-  for (let i = 0; i < b.readUInt16LE(4); i++) {
-    const length = b.readUInt32LE(6 + i * 16 + 8),
-      offset = b.readUInt32LE(6 + i * 16 + 12)
-    const entry = b.subarray(offset, offset + length)
-    if (kind(entry) === 'png' && (!best || entry.length > best.length)) best = entry
-  }
-  return best
-}
 
 // All icons a start page declares, plus the usual fixed addresses.
 async function candidates(site) {
@@ -94,43 +76,10 @@ async function candidates(site) {
   return list
 }
 
-async function render(bytes) {
-  const type = kind(bytes)
-  const source = type === 'ico' ? fromIco(bytes) : bytes
-  if (!type || !source) return null
-  const image = sharp(source, { density: 300 })
-  const meta = await image.metadata()
-  if (type !== 'svg' && Math.min(meta.width, meta.height) < minimum)
-    return { small: Math.min(meta.width, meta.height) }
-  const png = await image
-    .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png({ compressionLevel: 9, palette: true })
-    .toBuffer()
-  // Square icons, also with rounded corners, fill the tile. Others get a white tile with
-  // padding. Points near the corners tell a rounded square from a circle.
-  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-  const opaque = ([x, y]) => data[(y * info.width + x) * info.channels + 3] > 200
-  const near = 12,
-    far = size - 1 - near,
-    edge = 2,
-    middle = size / 2
-  const full = [
-    [middle, edge],
-    [middle, size - 1 - edge],
-    [edge, middle],
-    [size - 1 - edge, middle],
-    [near, near],
-    [far, near],
-    [near, far],
-    [far, far],
-  ].every(opaque)
-  return { png, full, type, width: meta.width }
-}
-
 async function collect(entry) {
   const seen = new Set()
   const found = []
-  let small = 0
+  let gap
   const listed = (entry.icons || []).map((url) => ({ url, touch: true }))
   // A site that refuses automated requests can still serve its listed icons.
   let failure
@@ -141,7 +90,7 @@ async function collect(entry) {
   // Google's favicon cache keeps icons of sites that refuse scripts or load their icons by
   // script. It returns the size it has, so small icons are still left out.
   const cache =
-    'https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=128&url=' +
+    'https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=256&url=' +
     encodeURIComponent('https://' + entry.site)
   for (const c of [...listed, ...declared, { url: cache, last: true }]) {
     if (c.last && found.length) break
@@ -152,41 +101,30 @@ async function collect(entry) {
       if (!res.ok) continue
       const bytes = Buffer.from(await res.arrayBuffer())
       if (bytes.length > 2000000) continue
-      const icon = await render(bytes)
-      if (icon?.small) {
-        small = Math.max(small, icon.small)
-        continue
-      }
+      const icon = await iconImage(bytes)
       // App icons are made for small squares, then vector graphics, then the largest image.
-      if (icon)
-        found.push({
-          ...icon,
-          rank: (c.touch ? 2e4 : 0) + (icon.type === 'svg' ? 1e4 : icon.width),
-        })
+      const app = c.touch && icon.size > 100
+      if (icon.png) found.push({ ...icon, rank: (app ? 2e4 : icon.drawn ? 1e4 : 0) + icon.size })
+      else gap ??= icon.reason
     } catch {}
   }
   const best = found.sort((a, b) => b.rank - a.rank)[0]
   if (best) return best
   if (failure) throw failure
-  // Explains a gap: a refusing site, only small images, or none at all.
-  const reason = Error(
+  // Explains a gap: a refusing site, a picture of no use, or none at all.
+  throw Error(
     declared.status >= 400
       ? 'website refuses the request (HTTP ' + declared.status + ')'
-      : small
-        ? 'only small icons up to ' + small + ' px'
-        : 'no icons found',
+      : gap || 'no icons found',
   )
-  reason.gap = true
-  throw reason
 }
 
 mkdirSync(folder, { recursive: true })
 // Several merchants can share a website. Each website is fetched once.
 const bySite = new Map()
-for (const entry of target.list.filter((e) => !only.length || only.includes(e.slug)))
-  bySite.set(entry.site, [...(bySite.get(entry.site) || []), entry])
+for (const entry of wanted) bySite.set(entry.site, [...(bySite.get(entry.site) || []), entry])
 const queue = [...bySite.values()]
-const results = {}
+let added = 0
 await Promise.all(
   Array.from({ length: 8 }, async () => {
     for (let group; (group = queue.shift());) {
@@ -195,34 +133,27 @@ await Promise.all(
         const icon = await collect(group[0])
         for (const entry of group) {
           writeFileSync(new URL(entry.slug + '.png', folder), icon.png)
-          results[entry.slug] = icon.full ? 'full' : 'padded'
+          files[entry.slug] = icon.look
+          added++
         }
         console.log('✓ ' + names)
       } catch (e) {
-        const reason = e.gap
-          ? e.message
-          : 'website not reachable (' + (e.cause?.code || e.name) + ')'
+        const reason =
+          e.cause || e.name === 'TimeoutError'
+            ? 'website not reachable (' + (e.cause?.code || e.name) + ')'
+            : e.message
         console.log('– ' + names + ': ' + reason)
       }
     }
   }),
 )
-// A partial run keeps the other entries as they are.
-const path = new URL('../web/' + target.module + '.mjs', import.meta.url)
-let files = results
-if (only.length) {
-  const old = await import(path.href + '?' + Date.now()).catch(() => ({}))
-  files = { ...old[target.name] }
-  for (const slug of only) delete files[slug]
-  Object.assign(files, results)
-}
 for (const name of readdirSync(folder))
   if (!Object.hasOwn(files, name.replace(/\.png$/, ''))) unlinkSync(new URL(name, folder))
 const sorted = Object.fromEntries(
   target.list.filter((e) => files[e.slug]).map((e) => [e.slug, files[e.slug]]),
 )
 writeFileSync(
-  path,
+  record,
   '// Generated by scripts/icons.mjs. "full" icons fill their tile.\nexport const ' +
     target.name +
     ' = ' +
@@ -230,5 +161,12 @@ writeFileSync(
     '\n',
 )
 console.log(
-  Object.keys(sorted).length + ' of ' + target.list.length + ' ' + target.noun + ' have an icon.',
+  added +
+    ' new icons. ' +
+    Object.keys(sorted).length +
+    ' of ' +
+    target.list.length +
+    ' ' +
+    target.noun +
+    ' have an icon.',
 )
