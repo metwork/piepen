@@ -7,12 +7,13 @@ import { serviceOf } from './payment-services.mjs'
 import { cycleKey, key, merchant } from './rows.mjs'
 import {
   category,
+  comesBack,
+  depositCategory,
   families,
   labelNames,
   learn,
   learnedCategory,
   parentOf,
-  rules,
   wordingOf,
 } from './categories.mjs'
 import { partnerKey } from './contract-groups.mjs'
@@ -292,11 +293,9 @@ function splitBudgets(s) {
     delete s.budgets[old]
   }
 }
-// Rent received used to be filed under the rent one pays.
-function moveRentReceived(s, rowsOf) {
-  const [paid, received] = ['Miete', 'Mieteinnahmen']
-  const refund = (r) => rules[special.refunds].test(r.name + ' ' + (r.note || ''))
-  for (const r of s.rows) if (r.cat === paid && r.amount > 0 && !refund(r)) r.cat = received
+// Rent received used to be filed under the rent one pays, and cash paid in under withdrawals.
+function moveReceived(s, rowsOf, paid, received) {
+  for (const r of s.rows) if (r.cat === paid && r.amount > 0 && !comesBack(r)) r.cat = received
   for (const [k, cat] of Object.entries(s.tags)) {
     if (cat !== paid) continue
     const [name, side] = k.split(/(?=\|\+$)/)
@@ -317,7 +316,7 @@ export function splitCategories(s) {
   splitTags(s, rowsOf)
   splitPlans(s, rowsOf)
   splitBudgets(s)
-  moveRentReceived(s, rowsOf)
+  moveReceived(s, rowsOf, 'Miete', 'Mieteinnahmen')
   s.shopSchema = 9
 }
 // Two built-ins got the names that Finanzguru uses. Its category for bicycles was the only one below
@@ -336,4 +335,22 @@ export function alignCategories(s) {
   for (const meta of Object.values(s.labels))
     if (meta.parent) meta.parent = parentOf(s, meta.parent) || meta.parent
   s.shopSchema = 10
+}
+// Cash that is paid in got a category of its own. There was nothing better before, so what the user
+// had filed under general income moves along.
+export function separateDeposits(s) {
+  if (s.shopSchema >= 11) return
+  const { cash, deposit, income } = special
+  const rowsOf = rowIndex(s)
+  for (const r of s.rows) {
+    if (r.cat) r.cat = depositCategory(r.cat, r)
+    if (r.fileCat) r.fileCat = depositCategory(r.fileCat, r)
+  }
+  moveReceived(s, rowsOf, cash, deposit)
+  for (const [k, cat] of Object.entries(s.tags)) {
+    if (cat !== income || !k.endsWith('|+')) continue
+    const rows = rowsOf(k.slice(0, -2)).filter((r) => r.amount > 0)
+    if (rows.length && rows.every((r) => depositCategory(cat, r) === deposit)) s.tags[k] = deposit
+  }
+  s.shopSchema = 11
 }

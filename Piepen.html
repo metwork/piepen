@@ -5232,6 +5232,7 @@ var init_de = __esm({
       "Card account": "Kartenkonto",
       "Card number": "Kartennummer",
       Cash: "Bargeld",
+      "Cash deposit": "Bargeldeinzahlung",
       Categories: "Kategorien",
       "Categorized automatically": "Selbst eingeordnet",
       Category: "Kategorie",
@@ -6192,6 +6193,7 @@ var special = Object.freeze({
   salary: "Gehalt",
   refunds: "Erstattungen",
   income: "Einnahmen",
+  deposit: "Bargeldeinzahlung",
   savings: "Sparen",
   cash: "Bargeld",
   other: "Sonstiges"
@@ -6206,6 +6208,7 @@ var english = {
   Kapitalerträge: "Investment income",
   "Staatliche Leistungen": "Government benefits",
   Mieteinnahmen: "Rental income",
+  Bargeldeinzahlung: "Cash deposit",
   "Essen & Trinken": "Food & drink",
   Lebensmittel: "Groceries",
   Restaurants: "Restaurants",
@@ -7841,6 +7844,8 @@ var rules = {
   Kapitalerträge: /zinsgutschrift|habenzinsen|\bzinsen\b|dividende|aussch(?:ü|ue)ttung|ertragsgutschrift|kapitalertr(?:ä|ae)g/i,
   Gehalt: /gehalt|lohn|salary/i,
   Mieteinnahmen: /\b[a-zäöü]*mieten?\b|miet(?:zahlung|einnahme|anteil)[a-z]*/i,
+  // "Einzahlung" alone can be any money that comes in, and so can "Bargeld" from a friend.
+  Bargeldeinzahlung: /(?:bar(?:geld)?|\bsb|m(?:ü|ue)nz(?:geld)?|selbst(?:bedienungs)?)[ -]?einzahlung|einzahlung (?:von |in )?bar(?:geld)?\b|einzahlung.{0,25}?(?:automat(?:en)?\b|\bgaa?\b|schalter|\bkasse\b|filiale)|\beigenerlag/i,
   Umbuchung: /$^/,
   Einnahmen: /$^/,
   Sonstiges: /$^/
@@ -7860,7 +7865,8 @@ var incomeRules = [
   "Kapitalerträge",
   special.salary,
   special.refunds,
-  "Mieteinnahmen"
+  "Mieteinnahmen",
+  special.deposit
 ];
 var categoryRules = Object.entries(rules).filter(([cat]) => !incomeRules.includes(cat)).flatMap((rule) => further[rule[0]] ? [further[rule[0]], rule] : [rule]);
 var spendingOnly = /* @__PURE__ */ new Set([special.savings, special.cash, "Mitgliedschaft"]);
@@ -7991,6 +7997,14 @@ function leaveOut(r, s, contractId2) {
   const { cat, contract, learned, model } = categoryInfo(r, s, contractId2);
   Object.assign(r, contract || learned || model ? { cat, noTraining: true } : { noRule: true });
 }
+var comesBack = (r) => /storno|retoure|refund|erstattung|r(?:ü|ue)ck/i.test(textOf(r));
+function depositCategory(cat, r) {
+  if (!(r.amount > 0) || comesBack(r)) return cat;
+  const { name, note, amount } = r;
+  const vague = [special.income, "Finanzen"].includes(cat);
+  const recognized = () => category({ name, note, amount }, { tags: {} }) === special.deposit;
+  return cat === special.cash || vague && recognized() ? special.deposit : cat;
+}
 var families = {
   Drogerie: [],
   Einnahmen: [
@@ -8000,7 +8014,8 @@ var families = {
     "Rente & Pension",
     "Kapitalerträge",
     "Staatliche Leistungen",
-    "Mieteinnahmen"
+    "Mieteinnahmen",
+    "Bargeldeinzahlung"
   ],
   "Essen & Trinken": ["Lebensmittel", "Restaurants"],
   Finanzen: ["Umbuchung", "Bankgebühren", "Bargeld", "Steuern & Abgaben", "Kredit", "Spenden"],
@@ -8810,10 +8825,8 @@ function splitBudgets(s) {
     delete s.budgets[old];
   }
 }
-function moveRentReceived(s, rowsOf) {
-  const [paid, received2] = ["Miete", "Mieteinnahmen"];
-  const refund = (r) => rules[special.refunds].test(r.name + " " + (r.note || ""));
-  for (const r of s.rows) if (r.cat === paid && r.amount > 0 && !refund(r)) r.cat = received2;
+function moveReceived(s, rowsOf, paid, received2) {
+  for (const r of s.rows) if (r.cat === paid && r.amount > 0 && !comesBack(r)) r.cat = received2;
   for (const [k, cat] of Object.entries(s.tags)) {
     if (cat !== paid) continue;
     const [name, side2] = k.split(/(?=\|\+$)/);
@@ -8834,7 +8847,7 @@ function splitCategories(s) {
   splitTags(s, rowsOf);
   splitPlans(s, rowsOf);
   splitBudgets(s);
-  moveRentReceived(s, rowsOf);
+  moveReceived(s, rowsOf, "Miete", "Mieteinnahmen");
   s.shopSchema = 9;
 }
 var alignedLabels = { Reisen: "Urlaub", "Futter & Bedarf": "Futter & Tierbedarf" };
@@ -8848,6 +8861,22 @@ function alignCategories(s) {
   for (const meta of Object.values(s.labels))
     if (meta.parent) meta.parent = parentOf(s, meta.parent) || meta.parent;
   s.shopSchema = 10;
+}
+function separateDeposits(s) {
+  if (s.shopSchema >= 11) return;
+  const { cash, deposit, income } = special;
+  const rowsOf = rowIndex(s);
+  for (const r of s.rows) {
+    if (r.cat) r.cat = depositCategory(r.cat, r);
+    if (r.fileCat) r.fileCat = depositCategory(r.fileCat, r);
+  }
+  moveReceived(s, rowsOf, cash, deposit);
+  for (const [k, cat] of Object.entries(s.tags)) {
+    if (cat !== income || !k.endsWith("|+")) continue;
+    const rows2 = rowsOf(k.slice(0, -2)).filter((r) => r.amount > 0);
+    if (rows2.length && rows2.every((r) => depositCategory(cat, r) === deposit)) s.tags[k] = deposit;
+  }
+  s.shopSchema = 11;
 }
 
 // shared/same-bookings.mjs
@@ -8965,6 +8994,7 @@ function prepare(s) {
   separateIncomeRules(s);
   splitCategories(s);
   alignCategories(s);
+  separateDeposits(s);
   const pos = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     r.account ??= "main";
@@ -12123,8 +12153,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.28-5";
-var fingerprint = "88d617f010ab";
+var version = "2026.12.28-6";
+var fingerprint = "baae247e9da3";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -15190,20 +15220,22 @@ async function readExport(buffer) {
   }).filter((r) => validDate(r.date) && r.account && r.amount);
   if (list.length && list[0].date < list.at(-1).date) list.reverse();
   const ids = new Set(list.map((r) => r.id).filter(Boolean));
-  return list.filter((r) => !ids.has(r.original)).sort((a, b) => b.date.localeCompare(a.date)).map((r) => ({
-    date: r.date,
-    account: compact(r.account),
-    title: r.title,
-    amount: amountOf(r.amount),
-    balance: r.balance && amountOf(r.balance),
-    foreign: !["", "EUR"].includes(r.currency),
-    name: r.name || r.note || unnamed,
-    iban: compact(r.iban),
-    note: r.note,
-    cat: categoryOf(r),
-    contract: r.contract,
-    memo: r.tags
-  }));
+  return list.filter((r) => !ids.has(r.original)).sort((a, b) => b.date.localeCompare(a.date)).map((r) => {
+    const row = {
+      date: r.date,
+      account: compact(r.account),
+      title: r.title,
+      amount: amountOf(r.amount),
+      balance: r.balance && amountOf(r.balance),
+      foreign: !["", "EUR"].includes(r.currency),
+      name: r.name || r.note || unnamed,
+      iban: compact(r.iban),
+      note: r.note,
+      contract: r.contract,
+      memo: r.tags
+    };
+    return { ...row, cat: depositCategory(categoryOf(r), row) };
+  });
 }
 
 // shared/import.mjs

@@ -187,7 +187,7 @@ uiTest(
           `
         bank('Nordbank')
         // Up to date, so nothing is migrated.
-        app.data.shopSchema = 10
+        app.data.shopSchema = 11
         app.data.labels = {
           Verein: { parent: 'Freizeit', color: '#e3a51e', symbol: '🎭' },
           // Such as after changes on two devices.

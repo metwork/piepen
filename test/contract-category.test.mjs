@@ -35,7 +35,7 @@ function state(list, extra = {}) {
   }))
   rows.sort((a, b) => b.date.localeCompare(a.date))
   const accounts = [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: 100000 }]
-  return prepare({ shopSchema: 10, accounts, rows, tags: {}, cycles: {}, plans: {}, ...extra })
+  return prepare({ shopSchema: 11, accounts, rows, tags: {}, cycles: {}, plans: {}, ...extra })
 }
 const monthly = (from, count, amount = 50000, more) =>
   Array.from({ length: count }, (_, i) => [month(from, -i), amount, more])

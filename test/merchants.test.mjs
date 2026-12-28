@@ -196,7 +196,7 @@ test('Savings, donations, taxes, cash and energy have their own categories', () 
   assert.equal(category({ ...debit('XYZ'), mcc: '6011' }, s), 'Bargeld')
   // Interest is income, never savings; a cash deposit is no withdrawal.
   assert.equal(category({ name: 'Tagesgeld Zinsen', amount: 500 }, s), 'Kapitalerträge')
-  assert.equal(category({ name: 'Bargeldeinzahlung', amount: 500 }, s), 'Einnahmen')
+  assert.equal(category({ name: 'Bargeldeinzahlung', amount: 500 }, s), 'Bargeldeinzahlung')
 })
 test('Income, housing, mobility and health use their subcategories', () => {
   const s = state()

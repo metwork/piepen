@@ -1,5 +1,5 @@
 // Reads the export of Finanzguru, an Excel file with one line for each booking.
-import { families } from './categories.mjs'
+import { depositCategory, families } from './categories.mjs'
 import { special } from './category-names.mjs'
 import { cents, validDate } from './dates.mjs'
 import { t } from './language.mjs'
@@ -95,18 +95,20 @@ export async function readExport(buffer) {
   return list
     .filter((r) => !ids.has(r.original))
     .sort((a, b) => b.date.localeCompare(a.date))
-    .map((r) => ({
-      date: r.date,
-      account: compact(r.account),
-      title: r.title,
-      amount: amountOf(r.amount),
-      balance: r.balance && amountOf(r.balance),
-      foreign: !['', 'EUR'].includes(r.currency),
-      name: r.name || r.note || unnamed,
-      iban: compact(r.iban),
-      note: r.note,
-      cat: categoryOf(r),
-      contract: r.contract,
-      memo: r.tags,
-    }))
+    .map((r) => {
+      const row = {
+        date: r.date,
+        account: compact(r.account),
+        title: r.title,
+        amount: amountOf(r.amount),
+        balance: r.balance && amountOf(r.balance),
+        foreign: !['', 'EUR'].includes(r.currency),
+        name: r.name || r.note || unnamed,
+        iban: compact(r.iban),
+        note: r.note,
+        contract: r.contract,
+        memo: r.tags,
+      }
+      return { ...row, cat: depositCategory(categoryOf(r), row) }
+    })
 }

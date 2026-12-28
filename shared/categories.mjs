@@ -102,6 +102,9 @@ export const rules = {
     /zinsgutschrift|habenzinsen|\bzinsen\b|dividende|aussch(?:ü|ue)ttung|ertragsgutschrift|kapitalertr(?:ä|ae)g/i,
   Gehalt: /gehalt|lohn|salary/i,
   Mieteinnahmen: /\b[a-zäöü]*mieten?\b|miet(?:zahlung|einnahme|anteil)[a-z]*/i,
+  // "Einzahlung" alone can be any money that comes in, and so can "Bargeld" from a friend.
+  Bargeldeinzahlung:
+    /(?:bar(?:geld)?|\bsb|m(?:ü|ue)nz(?:geld)?|selbst(?:bedienungs)?)[ -]?einzahlung|einzahlung (?:von |in )?bar(?:geld)?\b|einzahlung.{0,25}?(?:automat(?:en)?\b|\bgaa?\b|schalter|\bkasse\b|filiale)|\beigenerlag/i,
   Umbuchung: /$^/,
   Einnahmen: /$^/,
   Sonstiges: /$^/,
@@ -126,6 +129,7 @@ const incomeRules = [
   special.salary,
   special.refunds,
   'Mieteinnahmen',
+  special.deposit,
 ]
 const categoryRules = Object.entries(rules)
   .filter(([cat]) => !incomeRules.includes(cat))
@@ -288,6 +292,17 @@ export function leaveOut(r, s, contractId) {
   const { cat, contract, learned, model } = categoryInfo(r, s, contractId)
   Object.assign(r, contract || learned || model ? { cat, noTraining: true } : { noRule: true })
 }
+// Money that comes back stays with what was paid.
+export const comesBack = (r) => /storno|retoure|refund|erstattung|r(?:ü|ue)ck/i.test(textOf(r))
+// Where cash that was paid in has no category of its own, as in an import or an earlier version, it
+// is called cash or something general.
+export function depositCategory(cat, r) {
+  if (!(r.amount > 0) || comesBack(r)) return cat
+  const { name, note, amount } = r
+  const vague = [special.income, 'Finanzen'].includes(cat)
+  const recognized = () => category({ name, note, amount }, { tags: {} }) === special.deposit
+  return cat === special.cash || (vague && recognized()) ? special.deposit : cat
+}
 // Main categories can be assigned directly, with or without subcategories.
 export const families = {
   Drogerie: [],
@@ -299,6 +314,7 @@ export const families = {
     'Kapitalerträge',
     'Staatliche Leistungen',
     'Mieteinnahmen',
+    'Bargeldeinzahlung',
   ],
   'Essen & Trinken': ['Lebensmittel', 'Restaurants'],
   Finanzen: ['Umbuchung', 'Bankgebühren', 'Bargeld', 'Steuern & Abgaben', 'Kredit', 'Spenden'],

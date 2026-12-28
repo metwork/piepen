@@ -27,7 +27,7 @@ const state = (rows, extra = {}) =>
     cycles: {},
     plans: {},
     availableUntil: 'month',
-    shopSchema: 10,
+    shopSchema: 11,
     rows: rows.map(booking),
     ...extra,
   })

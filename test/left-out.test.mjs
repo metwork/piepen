@@ -31,7 +31,7 @@ const pay = (date, amount, more) => ({
 })
 const state = (rows, more) =>
   prepare({
-    shopSchema: 10,
+    shopSchema: 11,
     accounts: [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: 100000 }],
     rows: rows.toSorted((a, b) => b.date.localeCompare(a.date)),
     tags: {},

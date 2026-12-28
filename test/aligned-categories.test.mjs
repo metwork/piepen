@@ -207,7 +207,7 @@ test('An earlier import gets the category for bicycles', () => {
 
 test('The former names are only looked for once', () => {
   const s = older({ rows: [booking('Alex Beispiel')] })
-  assert.equal(s.shopSchema, 10)
+  assert.equal(s.shopSchema, 11)
   // Later they are the user's own.
   s.labels[travel] = { parent: '' }
   s.rows[0].cat = travel

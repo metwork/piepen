@@ -328,6 +328,7 @@ export default {
   'Card account': 'Kartenkonto',
   'Card number': 'Kartennummer',
   Cash: 'Bargeld',
+  'Cash deposit': 'Bargeldeinzahlung',
   Categories: 'Kategorien',
   'Categorized automatically': 'Selbst eingeordnet',
   Category: 'Kategorie',
