@@ -310,6 +310,7 @@ uiTest(
         'Lebensmittel · Niederlande',
         'Kinder · Griechenland',
       ])
+      assert.match(await text('#shopCount'), /^3 von \d\.\d{3} Händlern$/)
       await typed('#shopQuery', 'praxis')
       assert.deepEqual(await hints(), ['Baumarkt & Einrichtung'])
       await click('dialog [data-act=close]')

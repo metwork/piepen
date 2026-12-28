@@ -6178,7 +6178,8 @@ async function setLanguage(id) {
 }
 var t = (text, values) => translate(texts, text, values);
 var decimalSign = () => 1.5.toLocaleString(locale)[1];
-var plural = (n, one, many, values) => t(n === 1 ? one : many, { n: n.toLocaleString(locale), ...values });
+var number = (n) => n.toLocaleString(locale);
+var plural = (n, one, many, values) => t(n === 1 ? one : many, { n: number(n), ...values });
 var endings = new Intl.PluralRules("en", { type: "ordinal" });
 var ordinal = (n) => t({ one: "{n}st", two: "{n}nd", few: "{n}rd", other: "{n}th" }[endings.select(n)], { n });
 var listed = (parts) => new Intl.ListFormat(locale).format(parts);
@@ -12122,8 +12123,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.28-4";
-var fingerprint = "97aaf31e0672";
+var version = "2026.12.28-5";
+var fingerprint = "88d617f010ab";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -12432,9 +12433,9 @@ function lastFetch([event]) {
 }
 function facts(link, a) {
   const { about, diagnostics } = a;
-  const { type, label, product, iban, number, holder } = about || {};
+  const { type, label, product, iban, number: number2, holder } = about || {};
   const end = (digits) => t("Ends in {digits}", { digits: esc(digits) });
-  const numberFact = iban ? fact("IBAN", a.iban ? ownNumber(a.iban) : end(iban)) : number ? fact(type === "CARD" ? t("Card number") : t("Account number"), end(number)) : fact("IBAN", t("Not given by the bank"));
+  const numberFact = iban ? fact("IBAN", a.iban ? ownNumber(a.iban) : end(iban)) : number2 ? fact(type === "CARD" ? t("Card number") : t("Account number"), end(number2)) : fact("IBAN", t("Not given by the bank"));
   return fact(t("Bank"), esc(link.name)) + (types()[type] ? fact(t("Account type"), types()[type]) : "") + (label ? fact(t("Description"), esc(label)) : "") + (product && product !== label ? fact(t("Product"), esc(product)) : "") + (about ? numberFact : "") + (holder ? fact(t("Holder"), esc(holder)) : "") + fact(t("Consent"), consentText(link)) + (diagnostics?.length ? fact(t("Last sync"), lastFetch(diagnostics)) : "");
 }
 async function askBank(form, link, a) {
@@ -13902,8 +13903,8 @@ function contractChoices(r, c) {
 var bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : r.date));
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r);
-  const number = iban && "<small>" + grouped(iban) + "</small>";
-  const other = esc(id ? account(id).name : name) + number || "<i>" + t("Not stated by the bank") + "</i>";
+  const number2 = iban && "<small>" + grouped(iban) + "</small>";
+  const other = esc(id ? account(id).name : name) + number2 || "<i>" + t("Not stated by the bank") + "</i>";
   const own = esc(account(r.account).name);
   const [from, to] = r.amount < 0 ? [own, other] : [other, own];
   return fact(t("From"), from) + fact(t("To"), to);
@@ -15077,7 +15078,7 @@ function archive(buffer) {
 var entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 var plain = (xml) => xml.replace(
   /&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi,
-  (all, hex, number, name) => hex || number ? String.fromCodePoint(hex ? parseInt(hex, 16) : +number) : entities[name] ?? all
+  (all, hex, number2, name) => hex || number2 ? String.fromCodePoint(hex ? parseInt(hex, 16) : +number2) : entities[name] ?? all
 ).replace(/_x([\da-f]{4})_/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 var attribute = (tag, name) => new RegExp("\\b" + name + '="([^"]*)"').exec(tag)?.[1] ?? "";
 var pieces = (xml) => [...xml.matchAll(/<t\b[^>]*?(?:\/>|>(.*?)<\/t>)/gs)].map(([, text]) => plain(text || "")).join("");
@@ -15116,7 +15117,7 @@ function sheetDay(value, epoch) {
 
 // shared/finanzguru.mjs
 var fold3 = normalizeShop;
-var compact = (number) => number.replaceAll(" ", "").toUpperCase();
+var compact = (number2) => number2.replaceAll(" ", "").toUpperCase();
 var columns2 = {
   date: "Buchungstag",
   account: "Referenzkonto",
@@ -15288,10 +15289,10 @@ async function planImport(s, file, today) {
   const rows2 = file.filter((r) => r.date <= today && !r.foreign);
   const known = await hashes([...rows2.map((r) => r.account), ...rows2.map((r) => r.iban)]);
   const accounts = await Promise.all(
-    [...Map.groupBy(rows2, (r) => r.account)].map(async ([number, list]) => {
-      const own2 = known.get(number);
-      const newId = "import-" + (own2 || await sha256(number)).slice(0, 16);
-      return { number, own: own2, newId, rows: list };
+    [...Map.groupBy(rows2, (r) => r.account)].map(async ([number2, list]) => {
+      const own2 = known.get(number2);
+      const newId = "import-" + (own2 || await sha256(number2)).slice(0, 16);
+      return { number: number2, own: own2, newId, rows: list };
     })
   );
   findAccounts(s, accounts);
@@ -16155,8 +16156,8 @@ function manageShops({ term = "", own = false, top = 0 } = {}) {
       ).includes(q)
     );
     $("#shopCount").textContent = t("{n} of {all} merchants", {
-      n: items.length,
-      all: list.length
+      n: number(items.length),
+      all: number(list.length)
     });
     box3.innerHTML = items.map(
       (item, i) => btn(

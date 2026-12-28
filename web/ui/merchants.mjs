@@ -1,6 +1,6 @@
 // The window with all merchants and the form of a single one.
 import { categoryName } from '../../shared/category-names.mjs'
-import { byName, countryName, t } from '../../shared/language.mjs'
+import { byName, countryName, number, t } from '../../shared/language.mjs'
 import {
   changeShop,
   findShop,
@@ -63,8 +63,8 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
         ).includes(q),
     )
     $('#shopCount').textContent = t('{n} of {all} merchants', {
-      n: items.length,
-      all: list.length,
+      n: number(items.length),
+      all: number(list.length),
     })
     box.innerHTML =
       items

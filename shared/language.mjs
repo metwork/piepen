@@ -35,9 +35,10 @@ export const t = (text, values) => translate(texts, text, values)
 // "." or ",", as in "1.50" and "1,50".
 export const decimalSign = () => (1.5).toLocaleString(locale)[1]
 
+// "1,234" or "1.234", for a count.
+export const number = (n) => n.toLocaleString(locale)
 // "1 account" or "3 accounts". Both texts hold "{n}".
-export const plural = (n, one, many, values) =>
-  t(n === 1 ? one : many, { n: n.toLocaleString(locale), ...values })
+export const plural = (n, one, many, values) => t(n === 1 ? one : many, { n: number(n), ...values })
 // "1st" or "1.", for a day of the month. Which ending follows is a matter of the English text.
 const endings = new Intl.PluralRules('en', { type: 'ordinal' })
 export const ordinal = (n) =>
