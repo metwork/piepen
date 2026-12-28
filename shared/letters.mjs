@@ -18,3 +18,6 @@ export function latin(text) {
     .replace(/ου/g, 'ou')
     .replace(/[^\0-\x7f]/g, (letter) => letters.get(letter) ?? letter)
 }
+// The word as banks spell it, so "Bäckerei" is the same as "Baeckerei". Only for the category, because
+// the identifiers of merchants and contracts must stay the same.
+export const fold = (word) => latin(word.toLowerCase()).replace(/([aou])e/g, '$1')

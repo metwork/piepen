@@ -1,10 +1,11 @@
 // Built-in categories, their hierarchy and the automatic categorization.
 import { categoryName, special } from './category-names.mjs'
-import { shopCountry } from './countries.mjs'
+import { purposeCountries, shopCountry } from './countries.mjs'
 import { t } from './language.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
 import { paidTo } from './payees.mjs'
 import { shopText, viaService } from './payment-services.mjs'
+import { wordsInName, wordsInPurpose } from './purposes.mjs'
 import { key, merchant } from './rows.mjs'
 import { shopTypes } from './shop-types.mjs'
 
@@ -21,8 +22,9 @@ export const rules = {
   'Baumarkt & Einrichtung':
     /hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|\bjysk\b|mömax/i,
   Veranstaltungen: /eventim|ticketmaster|reservix|ticket\.io/i,
+  // A fee for a withdrawal is no cash. What a withdrawal cost can also stand in its own text.
   Bankgebühren:
-    /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
+    /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins|(?:entgelt|geb(?:ü|ue)hr)(?![a-z]*frei)\D{0,20}?(?:geldautomat|bargeld)|\batm\b\D{0,40}?\bfees?\b(?!(?:\W|eur)*\d+[.,]\d\d)/i,
   Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
   Spenden: /spende/i,
@@ -42,7 +44,8 @@ export const rules = {
   Kredit:
     /ratenkredit|kreditrate|darlehensrate|\bdarlehen\b|tilgungsrate|santander consumer|creditplus|consors finanz|bank11|auxmoney|smava|easycredit|teambank/i,
   Miete: /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung/i,
-  Wohnen: /immobil|hausverwaltung|wohnungs|nebenkosten|hausgeld/i,
+  Wohnen:
+    /(?<!(?:pr[eê]t|cr[eé]dito?|mutuo|pr[eé]compte) )immobil|hausverwaltung|wohnungs|nebenkosten|hausgeld/i,
   Rundfunkbeitrag: /rundfunk ard|rundfunkbeitrag|beitragsservice/i,
   'Steuern & Abgaben':
     /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
@@ -95,9 +98,9 @@ export const rules = {
   // Income only. Checked before every other rule for incoming money.
   Kindergeld: /kindergeld|familienkasse/i,
   'Staatliche Leistungen':
-    /agentur f(?:ü|ue|u)r arbeit|arbeitsagentur|jobcenter|arbeitslosengeld|b(?:ü|ue|u)rgergeld|elterngeld|wohngeld|baf(?:ö|oe|o)g|krankengeld|mutterschaftsgeld/i,
+    /agentur f(?:ü|ue|u)r arbeit|arbeitsagentur|jobcenter|arbeitslosengeld|b(?:ü|ue|u)rgergeld|elterngeld|wohngeld|baf(?:ö|oe|o)g|krankengeld|mutterschaftsgeld|kinderbetreuungsgeld/i,
   'Rente & Pension':
-    /rentenversicherung|rentenservice|renten?zahlung|\brente\b|altersrente|betriebsrente|pensionskasse|versorgungswerk/i,
+    /rentenversicherung|pensionsversicherung|ruhegehalt|rentenservice|renten?zahlung|altersrente|betriebsrente|pensionskasse|versorgungswerk/i,
   Kapitalerträge:
     /zinsgutschrift|habenzinsen|\bzinsen\b|dividende|aussch(?:ü|ue)ttung|ertragsgutschrift|kapitalertr(?:ä|ae)g/i,
   Gehalt: /gehalt|lohn|salary/i,
@@ -137,6 +140,16 @@ const categoryRules = Object.entries(rules)
 // Interest, dividends and cash deposits are income, not savings or withdrawals. A club that pays
 // someone does not charge a membership.
 const spendingOnly = new Set([special.savings, special.cash, 'Mitgliedschaft'])
+// Everything that a text is checked for, in this order. "kind" is the name of the words in all
+// languages that count here, see purposes.mjs.
+const stepsOf = (cats) =>
+  cats.map(([cat, pattern]) => ({ cat, pattern, kind: cat === 'Mieteinnahmen' ? 'Miete' : cat }))
+const incomeSteps = [
+  ...stepsOf(incomeRules.map((cat) => [cat, rules[cat]])),
+  { cat: 'Staatliche Leistungen', kind: 'offices' },
+  ...stepsOf(categoryRules.filter(([cat]) => !spendingOnly.has(cat))),
+]
+const spendingSteps = [...stepsOf(categoryRules), { cat: 'Steuern & Abgaben', kind: 'offices' }]
 const automaticMatches = new WeakMap()
 const textOf = (r) => (r.name + ' ' + (r.note || '')).normalize('NFC')
 // Clubs, parties and charities take dues as well as donations. Phone companies charge for mobile
@@ -152,7 +165,7 @@ const wordings = [
   [
     [
       'Internet & Telefon',
-      /festnetz|\bv?dsl\b|glasfaser|breitband|kabel|[a-z]*cable|[a-z]*zuhause|homespot|vodafone west/i,
+      /festnetz|\b[av]?dsl\b|glasfaser|\bfib(?:re|ra|er)\b|breitband|kabel|[a-z]*cable|[a-z]*zuhause|homespot|vodafone west/i,
     ],
     ['Mobilfunk', /[a-z]*mobil[a-z]*|handy[a-z]*|prepaid|\bsim\b/i],
     // Bills for a mobile plan can name an address on the internet.
@@ -160,13 +173,21 @@ const wordings = [
   ],
 ]
 const hintsFor = (cat) => wordings.find((hints) => hints.some(([name]) => name === cat)) || []
+// Words with "places" only count in these countries.
+const certain = ({ places }) => !places
 // What the wording says about a booking of this category or of one that is easily mixed up with it.
 export function wordingOf(cat, r) {
+  const hints = hintsFor(cat)
+  if (!hints.length) return
   const text = textOf(r)
-  for (const [name, pattern] of hintsFor(cat)) {
+  for (const [name, pattern] of hints) {
     const hit = pattern.exec(text)
     if (hit) return { cat: name, match: hit[0] }
   }
+  // Other languages have their own words for it.
+  const said = wordsInPurpose(r).filter(certain)
+  const word = said.find((x) => hints.some(([name]) => name === x.kind))
+  return word && { cat: word.kind, match: word.match }
 }
 // The payee only counts without a hint. So another payment to it can belong to another category,
 // which byWording says.
@@ -174,33 +195,44 @@ function goByWording(found, r) {
   if (r.amount > 0 || !hintsFor(found.cat).length) return found
   return { ...(wordingOf(found.cat, r) || found), byWording: true }
 }
-// All that the text can mean, up to the first category that is certain. The words before it only
-// count in some countries.
-function classifyText(r) {
+const countsHere = ({ places, purpose }, r, s) =>
+  purpose
+    ? purposeCountries(r, s).some((country) => places.includes(country))
+    : places.includes(shopCountry(r, s))
+// All that the text can mean, beginning with what says most.
+function* meanings(r) {
   const text = textOf(r)
-  if (r.amount > 0) {
-    for (const cat of incomeRules) {
-      const hit = rules[cat].exec(text)
-      if (hit) return [{ cat, match: hit[0] }]
-    }
+  const steps = r.amount > 0 ? incomeSteps : spendingSteps
+  const ofKind = (words, { cat, kind }) =>
+    words
+      .filter((x) => x.kind === kind)
+      .map(({ match, term, places }) => {
+        const found = { cat, match, term, exact: true }
+        return places ? { ...found, places, purpose: true } : goByWording(found, r)
+      })
+  const said = wordsInPurpose(r)
+  for (const step of steps) {
+    const hit = step.pattern?.exec(text)
+    if (hit) yield goByWording({ cat: step.cat, match: hit[0] }, r)
+    yield* ofKind(said, step)
   }
-  for (const [cat, pattern] of categoryRules) {
-    if (r.amount > 0 && spendingOnly.has(cat)) continue
-    const hit = pattern.exec(text)
-    if (hit) return [goByWording({ cat, match: hit[0] }, r)]
-  }
-  const found = []
-  if (r.amount < 0) {
-    found.push(...shopTypes(shopText(r).normalize('NFC')))
-    if (!found.some(certain))
-      found.push(...shopTypes((r.note || '').normalize('NFC')).filter(certain))
-    if (found.some(certain)) return found
-  }
+  if (r.amount < 0) yield* shopTypes(shopText(r).normalize('NFC'))
+  const named = wordsInName(r)
+  for (const step of steps) yield* ofKind(named, step)
+  if (r.amount < 0) yield* shopTypes((r.note || '').normalize('NFC')).filter(certain)
   const station = /bahnhof/i.exec(text)
-  if (station) return [...found, { cat: 'Bus & Bahn', match: station[0] }]
-  return [...found, { cat: r.amount > 0 ? special.income : special.other }]
+  if (station) yield { cat: 'Bus & Bahn', match: station[0] }
+  yield { cat: r.amount > 0 ? special.income : special.other }
 }
-const certain = ({ places }) => !places
+// Up to the first meaning that is certain.
+function classifyText(r) {
+  const found = []
+  for (const x of meanings(r)) {
+    found.push(x)
+    if (certain(x)) break
+  }
+  return found
+}
 // Rules belong to whoever got the money. The bookings of a payment service that names no shop
 // share one. What was chosen for money received has a rule of its own, because payments to the same
 // person are another matter. Without one, a refund follows the purchases.
@@ -249,7 +281,7 @@ export function categoryInfo(r, s, contractId) {
     known = { name: r.name, note: r.note, amount: r.amount, found: classifyText(r) }
     automaticMatches.set(r, known)
   }
-  const result = known.found.find((x) => certain(x) || x.places.includes(shopCountry(r, s)))
+  const result = known.found.find((x) => certain(x) || countsHere(x, r, s))
   if (r.noRule) return result
   if (!result.match && s.tags[generalRule(r, s)])
     return { ...result, learned: true, confirmed: true }

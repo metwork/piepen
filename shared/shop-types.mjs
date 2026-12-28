@@ -1,10 +1,7 @@
 // Finds out what kind of shop a name belongs to by words such as "Bäckerei" or "Boulangerie".
-import { latin } from './letters.mjs'
+import { fold } from './letters.mjs'
 import { shopWords, spokenIn } from './shop-words.mjs'
 
-// Folds the spellings of banks, such as "Baeckerei". Only for the category, because the identifiers
-// of merchants and contracts must stay the same.
-const fold = (word) => latin(word.toLowerCase()).replace(/([aou])e/g, '$1')
 const wordsOf = (text) => text.match(/\p{L}+/gu) || []
 // Some languages join words, as in "Stadsbakkerij". They count by their ending.
 const joining = new Set(['nl', 'da', 'no', 'sv', 'fi', 'et', 'hu', 'el'])

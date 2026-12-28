@@ -56,16 +56,17 @@ export function homeCountry({ home, accounts = [] }) {
   const all = Map.groupBy(accounts.map(accountCountry).filter(Boolean), (country) => country)
   return [...all].sort(([, a], [, b]) => b.length - a.length)[0]?.[0] || ''
 }
+const ownCountry = (r, s) =>
+  accountCountry(s.accounts?.find((a) => a.id === r.account)) || homeCountry(s)
 // What the booking says itself counts first, then what the bank tells about the other side, unless
 // that is a payment service. Without any of it, somebody paid at home.
 export const paymentCountry = (r, s) =>
-  statedCountry(r) ||
-  (!serviceOf(r.name) && (r.country || r.iban?.slice(0, 2))) ||
-  accountCountry(s.accounts?.find((a) => a.id === r.account)) ||
-  homeCountry(s)
+  statedCountry(r) || (!serviceOf(r.name) && (r.country || r.iban?.slice(0, 2))) || ownCountry(r, s)
 // The country of a purchase at a shop, or ''. Transfers and direct debits name the account of the
 // other side, purchases hardly ever do.
 export const shopCountry = (r, s) =>
   !(r.iban || r.peer) || isCardPayment(r) || serviceOf(r.name) || statedCountry(r)
     ? paymentCountry(r, s)
     : ''
+// A purpose is written in the language of either side.
+export const purposeCountries = (r, s) => [ownCountry(r, s), paymentCountry(r, s)]

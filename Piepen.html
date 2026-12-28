@@ -6291,7 +6291,7 @@ var leads = [
   "paypal klarna stripe sumup zettle izettle iz sq sp tst nya nyx mollie adyen payu gopay www"
 ].join(" ").replaceAll(" ", "|");
 var lead = new RegExp(`^(?:\\d*x*\\d*|${leads})$`);
-var isLead = (word) => lead.test(word);
+var isLead = (word2) => lead.test(word2);
 var onlyLeads = new RegExp(
   `^(?=.*\\p{L})(?:(?:\\d+|${leads})(?![\\p{L}\\d])[^\\p{L}\\d]*)+$`,
   "iu"
@@ -6440,8 +6440,10 @@ function homeCountry({ home, accounts = [] }) {
   const all = Map.groupBy(accounts.map(accountCountry).filter(Boolean), (country) => country);
   return [...all].sort(([, a], [, b]) => b.length - a.length)[0]?.[0] || "";
 }
-var paymentCountry = (r, s) => statedCountry(r) || !serviceOf(r.name) && (r.country || r.iban?.slice(0, 2)) || accountCountry(s.accounts?.find((a) => a.id === r.account)) || homeCountry(s);
+var ownCountry = (r, s) => accountCountry(s.accounts?.find((a) => a.id === r.account)) || homeCountry(s);
+var paymentCountry = (r, s) => statedCountry(r) || !serviceOf(r.name) && (r.country || r.iban?.slice(0, 2)) || ownCountry(r, s);
 var shopCountry = (r, s) => !(r.iban || r.peer) || isCardPayment(r) || serviceOf(r.name) || statedCountry(r) ? paymentCountry(r, s) : "";
+var purposeCountries = (r, s) => [ownCountry(r, s), paymentCountry(r, s)];
 
 // shared/directory.mjs
 var everywhere = "everywhere";
@@ -6904,6 +6906,7 @@ function latin(text) {
   if (/^[\0-\x7f]*$/.test(text)) return text;
   return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ου/g, "ou").replace(/[^\0-\x7f]/g, (letter) => letters.get(letter) ?? letter);
 }
+var fold = (word2) => latin(word2.toLowerCase()).replace(/([aou])e/g, "$1");
 
 // shared/merchants.mjs
 function normalizeShop(text) {
@@ -6965,7 +6968,7 @@ function shopIndex(s) {
   const custom = s.shops || defaultShops;
   if (shopIndexes.has(custom)) return shopIndexes.get(custom);
   const names2 = /* @__PURE__ */ new Map(), list = [], hits = /* @__PURE__ */ new WeakMap(), byName2 = /* @__PURE__ */ new Map();
-  const add = (shop) => {
+  const add2 = (shop) => {
     list.push(shop);
     for (const spelling of shop.spellings || spellings(shop)) {
       const { shop: known, local = [] } = names2.get(spelling) || {};
@@ -6982,10 +6985,10 @@ function shopIndex(s) {
   for (const item of catalogue) {
     const { id, name: brand, places, country } = item;
     const override = Object.hasOwn(custom, id) && custom[id];
-    add(override ? { ...override, id, brand, places, country, edited: true } : item);
+    add2(override ? { ...override, id, brand, places, country, edited: true } : item);
   }
   for (const [id, item] of Object.entries(custom))
-    if (id.startsWith("@")) add({ ...item, id, edited: true, brand: "" });
+    if (id.startsWith("@")) add2({ ...item, id, edited: true, brand: "" });
   const depths = /* @__PURE__ */ new Map();
   for (const name of names2.keys()) {
     const parts = name.split(" ");
@@ -7117,31 +7120,469 @@ function paidTo(r, s) {
   return service ? { ...r, name: payee(r, s) || service } : r;
 }
 
-// shared/rows.mjs
-var unnamed = "Bankbuchung";
-var key = (r) => r.name.trim().toLowerCase().replace(/\s+/g, " ");
-function dayGroups(rows2, limit = Infinity) {
-  const groups = [];
-  let shown = 0;
-  for (const r of rows2) {
-    let group2 = groups.at(-1);
-    if (group2?.date !== r.date) {
-      if (shown >= limit) break;
-      group2 = { date: r.date, rows: [] };
-      groups.push(group2);
-    }
-    group2.rows.push(r);
-    shown++;
+// shared/purpose-words.mjs
+var purposeWords = {
+  de: {
+    // A pay slip, or what a bank charges.
+    Gehalt: "Bezüge, Dienstbezüge, Besoldung, Gehälter, Löhne, Ausbildungsvergütung, Entgeltabrechnung",
+    "Rente & Pension": "Rente?, Alterspension, Witwenrente, Waisenrente, Erwerbsminderungsrente, Invalidenrente, Ruhegeld, Ruhegehalt, Versorgungsbezüge, Pensionsversicherungsanstalt, Pensionsversicherung, AHV",
+    Kindergeld: "Familienbeihilfe, Familienzulage, Familienzulagen, Kinderzulage, Kinderzulagen",
+    "Staatliche Leistungen": "Arbeitsmarktservice, Notstandshilfe, Kinderbetreuungsgeld, Wochengeld, Mindestsicherung, Pflegegeld, Sozialhilfe, Grundsicherung, Arbeitslosenkasse, Ergänzungsleistungen, Prämienverbilligung, Klimabonus",
+    Kapitalerträge: "Habenzins, Guthabenzinsen, Zinsertrag, Zinserträge",
+    Bankgebühren: "Entgeltabrechnung, Entgeltabschluss, Sollzinsen, Überziehungszinsen, Kontospesen, Kontogebühr, Kontogebühren, Kartengebühr, Jahresgebühr Karte, Depotgebühr, Depotgebühren",
+    Bargeld: "Barbehebung, Barbezug, Bancomat?, Bankomatbehebung",
+    Miete: "Mietzins, Untermiete, Garagenmiete, Stellplatzmiete",
+    Wohnen: "Betriebskosten, Wasserwerk, Wasserwerke, Wasserbetriebe, Wasserversorgung, Abwasser, Müllabfuhr",
+    Rundfunkbeitrag: "Serafe, ORF Beitrag, ORF Beitrags Service, GIS Gebühren, Rundfunkgebühren",
+    "Steuern & Abgaben": "Steueramt, Steuerverwaltung, Gemeindeabgaben, Gemeindesteuern, Kirchenbeitrag, Kirchgeld, Kirchensteuer, Steuernachzahlung, Grunderwerbsteuer, Zollamt",
+    "Strom & Gas": "Fernwärme, Netzkosten?",
+    Versicherungen: "Gesundheitskasse, Krankenkassenprämie, Krankenkassenprämien"
+  },
+  // English is written in every country, so these count in all of them.
+  en: {
+    Gehalt: "Wages, Payroll, Paycheck, Paycheque, Salaries",
+    "Rente & Pension": "Pension?, State Pension, Pensions, Retirement Pension, Old Age Pension",
+    Kindergeld: "Child Benefit",
+    "Staatliche Leistungen": "Social Welfare, Social Protection, Universal Credit, Jobseekers Allowance, Jobseeker Allowance, Jobseekers Benefit, Jobseeker Benefit, Unemployment Benefit, Illness Benefit, Maternity Benefit, Paternity Benefit, Carers Allowance, Disability Allowance, Housing Benefit",
+    Kapitalerträge: "Interest?, Interest Paid, Interest Earned, Credit Interest, Interest Payment, Deposit Interest, Dividend, Dividends",
+    Erstattungen: "Reversal, Chargeback, Reimbursement, Rebate",
+    Bargeldeinzahlung: "Cash Deposit, Cash Lodgement, Cash Lodgment, Cash Paid, ATM Deposit, ATM Lodgement, Deposit ATM, Deposit Cash",
+    Bankgebühren: "Account Fee, Account Fees, Maintenance Fee, Maintaining Account, Overdraft Fee, Overdraft Interest, Debit Interest, Card Fee, Foreign Transaction Fee, Non Sterling Transaction Fee, FX Fee, ATM Fee, Withdrawal Fee, Transaction Fee, Transaction Fees, Plan Fee, Service Charge?, Bank Charge, Bank Charges, Bank Fee, Bank Fees, Account Charges",
+    Bargeld: "Cash Withdrawal, Withdrawal Cash, Cash Machine, Cashpoint, Cash Advance",
+    Baufinanzierung: "Mortgage, Mortgages, Home Loan",
+    Kredit: "Loan?, Loan Repayment, Loan Payment, Car Loan, Personal Loan, Student Loan, Car Finance",
+    Miete: "Rent?, Monthly Rent, House Rent, Apartment Rent, Flat Rent, Room Rent, Rent Payment",
+    Wohnen: "Water Bill, Water Supply, Waterworks, Property Management, Refuse Collection",
+    Rundfunkbeitrag: "TV Licence, TV Licensing, Television Licence",
+    "Steuern & Abgaben": "HMRC, HM Revenue, Revenue Commissioners, Collector General, Income Tax, Property Tax, Council Tax, Motor Tax, Road Tax, Vehicle Tax, Stamp Duty, Tax Office, Customs Duty",
+    "Strom & Gas": "Electricity?, Electricity Bill, Gas Bill, Energy Bill, Heating Oil",
+    "Internet & Telefon": "Broadband, Landline",
+    Mobilfunk: "Phone Bill, Mobile Bill, Mobile Topup, Mobile Top Up",
+    Versicherungen: "Insurance, Insurances"
+  },
+  fr: {
+    Gehalt: "Salaire, Salaires, Paie?, Paye?, Rémunération, Rémunérations, Appointements, Traitement?",
+    "Rente & Pension": "Retraite, Retraites, Pension Retraite, Pension Invalidité, Service Fédéral des Pensions, CNAV, CARSAT, Agirc Arrco, Agirc, Arrco",
+    Kindergeld: "Allocations Familiales, Allocation Familiale, Famiris, Famiwal, Parentia, Kidslife",
+    "Staatliche Leistungen": "Allocation Logement, Aide au Logement, Aide Personnalisée au Logement, Prime d'Activité, Pôle Emploi, France Travail, Allocation Chômage, Allocations Chômage, Allocation de Chômage, Allocations de Chômage, Caisse de Chômage, Chômage, Indemnités Journalières, Rentrée Scolaire, CAPAC?BE, ONEM?BE",
+    Kapitalerträge: "Intérêt?, Intérêts, Dividende, Dividendes, Coupons?",
+    Erstattungen: "Remboursement, Remboursements, Rembt, Remb?, CPAM, Assurance Maladie",
+    Bargeldeinzahlung: "Versement d'Espèces, Dépôt d'Espèces, Remise d'Espèces, Versement Automate, Versement Cash, Dépôt Cash, Versement GAB, Versement DAB, Dépôt GAB",
+    Bankgebühren: "Tenue de Compte, Frais Bancaires, Frais de Compte, Frais de Virement, Frais de Retrait, Frais sur Paiement, Frais de Paiement, Cotisation Carte, Cotisation Mensuelle Carte, Cotisation Compte, Cotisation Annuelle Carte, Commission d'Intervention, Commissions d'Intervention, Agios?, Intérêts Débiteurs, Frais de Gestion?",
+    Bargeld: "Retrait?, Retrait d'Espèces, Retrait DAB, Retrait GAB, Retrait Distributeur, Retrait Cash, Retrait Guichet, Retrait CB, Distributeur de Billets",
+    Baufinanzierung: "Prêt Immobilier, Prêt Immo, Prêt Hypothécaire, Prêt Habitat, Crédit Immobilier, Crédit Immo, Crédit Hypothécaire, Crédit Habitat, Crédit Habitation, Crédit Logement",
+    Kredit: "Prêt?, Échéance Prêt, Échéance Crédit, Échéance de Prêt, Remboursement Prêt, Remboursement Crédit, Prêt Personnel, Prêt Auto, Prêt Étudiant, Crédit Auto, Crédit Consommation, Crédit Conso, Crédit Renouvelable",
+    Miete: "Loyer?, Loyers",
+    Wohnen: "Copropriété, Syndic, Charges Locatives, Charges de Copropriété, Eaux Usées, Service des Eaux, Régie des Eaux, Syndicat des Eaux, Compagnie des Eaux, Facture d'Eau, Distribution d'Eau",
+    Rundfunkbeitrag: "Redevance TV, Redevance Télé, Redevance Audiovisuelle, Redevance Radio Télévision",
+    "Steuern & Abgaben": "Impôt, Impôts, Direction Générale des Finances Publiques, Finances Publiques, DGFIP, Trésor Public, Taxe Foncière, Taxes Foncières, Taxe d'Habitation, Taxe de Circulation, Prélèvement à la Source, Précompte Immobilier, Précompte Professionnel, SPF Finances, Contributions Directes, Administration Fiscale, Amende?, Amendes, Urssaf",
+    "Strom & Gas": "Électricité?, Facture Électricité, Gaz, Gaz Naturel, Fioul, Mazout, Chauffage Urbain, Énergie Verte",
+    "Internet & Telefon": "Box Internet, Abonnement Internet, Fibre Optique, Ligne Fixe",
+    Mobilfunk: "Forfait Mobile, Abonnement Mobile, Téléphonie Mobile, Forfait Téléphone",
+    Versicherungen: "Assurance, Assurances, Assurance Maladie, Mutuelle, Mutualité, Prévoyance"
+  },
+  it: {
+    Gehalt: "Stipendio, Stipendi, Salario, Emolumento, Emolumenti, Retribuzione, Retribuzioni, Cedolino, Tredicesima, Quattordicesima, Busta Paga",
+    "Rente & Pension": "Pensione, Pensioni",
+    Kindergeld: "Assegno Unico, Assegni Familiari, Assegno Familiare, Assegno Universale",
+    "Staatliche Leistungen": "NASpI, Disoccupazione, Indennità di Disoccupazione, Reddito di Cittadinanza, Assegno di Inclusione, Cassa Integrazione, Indennità di Maternità, Indennità di Malattia",
+    Kapitalerträge: "Interessi, Interessi Attivi, Interessi Creditori, Dividendo, Dividendi, Cedola, Cedole",
+    Erstattungen: "Rimborso, Rimborsi",
+    Bargeldeinzahlung: "Versamento Contanti, Versamento Contante, Versamento ATM, Versamento Cash, Versamento Bancomat, Versamento Self",
+    Bankgebühren: "Canone Conto, Canone Mensile Conto, Canone Carta, Canone Mensile Carta, Canone Annuo Carta, Spese Conto, Spese Tenuta Conto, Tenuta Conto, Imposta di Bollo, Commissioni Bancarie, Commissione Prelievo, Commissione Bonifico, Commissioni Prelievo, Commissioni Bonifico, Interessi Passivi, Interessi Debitori",
+    Bargeld: "Prelievo, Prelevamento, Prelevamenti, Prelievo Bancomat, Sportello Automatico",
+    Baufinanzierung: "Mutuo?, Rata Mutuo, Mutuo Casa, Mutuo Ipotecario",
+    Kredit: "Prestito, Prestiti, Rata Prestito, Finanziamento, Finanziamenti, Rata Finanziamento, Cessione del Quinto",
+    Miete: "Affitto, Affitti, Canone di Locazione, Canone di Affitto, Locazione, Pigione",
+    Wohnen: "Condominio, Spese Condominiali, Rata Condominiale, Rate Condominiali, Quote Condominiali, Quota Condominiale, Oneri Condominiali, Acquedotto, Servizio Idrico, Bolletta Acqua, Tassa Rifiuti",
+    Rundfunkbeitrag: "Canone RAI, Canone TV, Abbonamento RAI",
+    "Steuern & Abgaben": "Agenzia delle Entrate, Agenzia Riscossione, Imposta, Imposte, Delega F24, F24?IT, IMU?IT, TARI?IT, Bollo Auto, Tassa Automobilistica, Tributi, Tributo?, PagoPA, Multa?, Multe?, Contravvenzione, Sanzione Amministrativa",
+    "Strom & Gas": "Energia, Energia Elettrica, Bolletta?, Bolletta Luce, Bolletta Gas, Luce e Gas, Fornitura Gas, Teleriscaldamento, Utenze?",
+    "Internet & Telefon": "Linea Fissa, Bolletta Telefono, Bolletta Internet, Fibra Ottica",
+    Mobilfunk: "Ricarica Telefonica, Ricarica Cellulare, Ricarica Telefono, Ricarica Mobile",
+    Versicherungen: "Assicurazione, Assicurazioni, Polizza, Polizze, RC Auto"
+  },
+  // With a few Catalan words.
+  es: {
+    Gehalt: "Nómina, Nóminas, Salario, Salarios, Sueldo, Sueldos, Haberes, Paga Extra",
+    "Rente & Pension": "Pensiones, Jubilación, Clases Pasivas, Pensión de Viudedad, Pensión de Jubilación",
+    Kindergeld: "Prestación por Hijo, Prestación Familiar, Ayuda por Hijo",
+    "Staatliche Leistungen": "Prestación por Desempleo, Desempleo, Subsidio, SEPE?ES, Ingreso Mínimo Vital, Prestación por Nacimiento, Incapacidad Temporal, Renta Mínima",
+    Kapitalerträge: "Intereses, Dividendo, Dividendos, Abono de Intereses",
+    Erstattungen: "Reembolso, Reembolsos, Devolución, Devoluciones, Retrocesión",
+    Bargeldeinzahlung: "Ingreso en Efectivo, Ingreso Cajero, Ingreso en Cajero Automático, Entrega en Efectivo, Depósito en Efectivo, Imposición en Efectivo, Ingreso ATM",
+    Bankgebühren: "Comisión de Mantenimiento, Comisión Mantenimiento Cuenta, Mantenimiento de Cuenta, Comisión de Administración, Comisión Tarjeta, Comisión Cajero, Comisión por Transferencia, Comisión Transferencia, Comisión por Retirada, Comisión por Descubierto, Comisiones Bancarias, Cuota Tarjeta, Cuota Anual Tarjeta, Intereses Deudores, Intereses de Descubierto",
+    Bargeld: "Retirada de Efectivo, Retirada Cajero, Retirada en Cajero, Reintegro Cajero, Reintegro Efectivo, Disposición de Efectivo, Disposición en Cajero, Extracción de Efectivo, Cajero Automático, Cajero?, Reintegro?",
+    Baufinanzierung: "Hipoteca, Hipotecas, Préstamo Hipotecario, Cuota Hipoteca",
+    Kredit: "Préstamo, Préstamos, Cuota Préstamo, Recibo Préstamo, Crédito Personal, Crédito al Consumo, Financiación Coche",
+    Miete: "Alquiler?, Alquiler Piso, Alquiler Vivienda, Alquiler Casa, Alquiler Habitación, Alquiler Garaje, Alquiler Local, Arrendamiento, Arrendamientos, Lloguer",
+    Wohnen: "Comunidad de Propietarios, Gastos de Comunidad, Cuota Comunidad, Recibo Comunidad, Comunidad de Vecinos, Comunitat de Propietaris, Cdad Prop, Administración de Fincas, Recibo Agua, Suministro de Agua, Aguas Municipales, Tasa de Basuras, Tasa Basura",
+    "Steuern & Abgaben": "Agencia Tributaria, AEAT?ES, Hacienda?, Hacienda Pública, Hacienda Foral, Impuesto, Impuestos, Tributos, IRPF, IBI?ES, Gestión Tributaria, Multa?, Multa de Tráfico, Declaración de la Renta, Cuota de Autónomos, Autónomos?",
+    "Strom & Gas": "Electricidad?, Gas Natural, Suministro Eléctrico, Recibo Luz, Factura Luz, Recibo de la Luz, Factura de la Luz, Recibo Gas, Factura Gas, Luz y Gas",
+    "Internet & Telefon": "Fibra Óptica, Telefonía Fija, Teléfono Fijo",
+    Mobilfunk: "Recarga Móvil, Recarga de Móvil, Telefonía Móvil, Línea Móvil",
+    Versicherungen: "Seguro?, Seguros, Aseguradora, Póliza, Seguro de Hogar, Seguro del Hogar, Seguro Coche, Seguro de Coche, Seguro Auto, Seguro de Vida, Seguro de Salud, Seguro Moto, Seguro Médico, Seguro de Decesos"
+  },
+  pt: {
+    Gehalt: "Salário, Salários, Ordenado, Ordenados, Vencimento?, Vencimentos?, Remuneração, Remunerações, Subsídio de Férias, Subsídio de Natal, Subsídio de Alimentação",
+    "Rente & Pension": "Pensão?, Pensões, Pensão de Velhice, Pensão de Reforma, Reforma?, Aposentação, Caixa Geral de Aposentações",
+    Kindergeld: "Abono de Família",
+    "Staatliche Leistungen": "Subsídio de Desemprego, Subsídio de Doença, Subsídio Parental, Subsídio?, Rendimento Social de Inserção",
+    Kapitalerträge: "Juros, Juros Credores",
+    Erstattungen: "Devolução, Devoluções, Estorno, Estornos",
+    Bargeldeinzahlung: "Depósito em Numerário, Depósito de Numerário, Entrega de Numerário, Depósito em Dinheiro, Depósito ATM, Depósito Caixa Automático",
+    Bankgebühren: "Manutenção de Conta, Comissão de Manutenção, Comissão Manutenção Conta, Comissão de Gestão, Comissões Bancárias, Comissão Transferência, Comissão de Transferência, Anuidade Cartão, Anuidade do Cartão, Imposto do Selo, Imposto de Selo, Juros Devedores, Despesas de Manutenção",
+    Bargeld: "Levantamento, Levantamentos, Levantamento Multibanco, Levantamento de Numerário",
+    Baufinanzierung: "Crédito à Habitação, Crédito Habitação, Empréstimo Habitação, Prestação da Casa",
+    Kredit: "Empréstimo, Empréstimos, Crédito Pessoal, Crédito Automóvel, Crédito ao Consumo, Prestação Crédito, Prestação do Crédito",
+    Miete: "Renda?, Rendas?, Renda de Casa, Renda da Casa, Renda Mensal, Renda do Apartamento, Renda do Quarto, Arrendamento, Arrendamentos, Aluguel",
+    Wohnen: "Condomínio, Condomínios, Quota de Condomínio, Serviços Municipalizados, SMAS?PT, Fatura da Água, Fatura Água, Conta da Água",
+    "Steuern & Abgaben": "Autoridade Tributária, Imposto, Impostos, Pagamento ao Estado, Pagamentos ao Estado, Portal das Finanças, Finanças?, IRS?PT, IMI?PT, IUC?PT, Coima, Coimas, Multa?",
+    "Strom & Gas": "Eletricidade?, Gás Natural, Fatura da Luz, Fatura Luz, Conta da Luz, Fatura Gás, Fatura do Gás",
+    Mobilfunk: "Telemóvel, Telemóveis, Carregamento Telemóvel, Carregamento de Telemóvel",
+    Versicherungen: "Seguradora, Seguradoras, Apólice, Seguro Automóvel, Seguro da Casa, Seguro Multirriscos, Seguro de Saúde"
+  },
+  nl: {
+    Gehalt: "-Salaris?, Salarissen, Loon?, Maandloon, Weekloon, Nettoloon, Loonbetaling, Salarisbetaling, Bezoldiging, Wedde?, Vakantiegeld, Vakantietoeslag, Eindejaarspremie",
+    "Rente & Pension": "-Pensioen?, Pensioenen, Pensioenfonds, Pensioendienst, Pensioenuitkering, AOW, Lijfrente",
+    Kindergeld: "Kinderbijslag, Kindgebonden Budget, Groeipakket, Kinderbijslagfonds",
+    "Staatliche Leistungen": "-Uitkering, Zorgtoeslag, Huurtoeslag, Kinderopvangtoeslag, Toeslagen?, Studiefinanciering, Leefloon, Werkloosheid?, Ziekengeld",
+    Kapitalerträge: "Rente?, Spaarrente, Creditrente, Dividenduitkering, Dividenden, Couponrente",
+    Erstattungen: "Terugbetaling, Terugbetalingen, Restitutie, Teruggave, Teruggaaf, Terugstorting, Terugboeking, Retour?",
+    Bargeldeinzahlung: "Geldstorting, Contante Storting, Storting Contant, Storting Contanten, Kasstorting, Cash Storting, Storting Cash, Storting Geldautomaat, Stortautomaat, Stortingsautomaat, Sealbag",
+    Bankgebühren: "Bankkosten, Kosten Betaalrekening, Kosten Rekening, Kosten Betaalpakket, Kosten Betaalpas, Kosten Geldopname, Kosten Oranjepakket, Kosten Basispakket, Rekeningkosten, Beheerskosten?, Debetrente, Kaartbijdrage",
+    Bargeld: "Geldopname, Geldopneming, Geldopvraging, Geldautomaat, Geldmaat, Geldafhaling, Kasopname, Cashafhaling, Cash Opname, Opname Cash",
+    Baufinanzierung: "-Hypotheek, Hypotheken, Hypotheekrente, Hypotheekbetaling, Hypothecaire Lening, Hypothecair Krediet, Woonkrediet, Woonlening",
+    Kredit: "Lening, Leningen, Aflossing, Kredietaflossing, Persoonlijke Lening, Autolening, Studielening, Studieschuld, Doorlopend Krediet, Afbetaling?",
+    Miete: "Huur?, Maandhuur, Huishuur, Huurbetaling, Huurpenningen, Kamerhuur, Woninghuur, Kale Huur, Huur Woning, Huur Appartement, Huur Kamer, Huur Huis",
+    Wohnen: "Vereniging van Eigenaars, Vereniging van Eigenaren, VvE?NL, Woningstichting, Woonstichting, Woningcorporatie, Woningbouwvereniging, Sociale Huisvesting, Servicekosten, Syndicus, Waterbedrijf, Waterleiding, Waterleidingbedrijf, Watermaatschappij, Drinkwater?, Drinkwaterbedrijf",
+    "Steuern & Abgaben": "Belastingdienst, -Belasting, Belastingen, Gemeentebelastingen, Waterschap, Waterschapsbelastingen, Hoogheemraadschap, Rioolheffing, Afvalstoffenheffing, Gemeentelijke Heffingen, CJIB, Verkeersboete, Onroerende Voorheffing, Bedrijfsvoorheffing, FOD Financiën, Naheffingsaanslag, Voorlopige Aanslag",
+    "Strom & Gas": "Elektriciteit?, Stroom?, Aardgas, Stadsverwarming, Stookolie",
+    "Internet & Telefon": "Glasvezel, Internetabonnement, Vaste Telefonie",
+    Mobilfunk: "Beltegoed, Telefoonabonnement, Mobiel Abonnement, Mobiele Telefonie",
+    Versicherungen: "-Verzekering, -Verzekeringen, -Verzekeraar, Zorgpremie, Mutualiteit, Ziekenfonds, Zorgkas, Schuldsaldo"
+  },
+  da: {
+    Gehalt: "Løn?, Lønoverførsel, Lønudbetaling, Månedsløn, Feriepenge, Feriegodtgørelse",
+    "Rente & Pension": "Folkepension, Førtidspension, Efterløn, Pensionsudbetaling, Alderspension",
+    Kindergeld: "Børnepenge, Børneydelse, Børne- og Ungeydelse, Børnetilskud",
+    "Staatliche Leistungen": "Dagpenge, Sygedagpenge, Barselsdagpenge, Kontanthjælp, Boligstøtte",
+    Kapitalerträge: "Rente?, Renter?, Rentetilskrivning, Udbytte, Aktieudbytte",
+    Erstattungen: "Refusion, Tilbagebetaling, Tilbageførsel, Refundering",
+    Bargeldeinzahlung: "Kontantindbetaling, Kontant Indbetaling, Kontantindsættelse",
+    Bankgebühren: "Kontogebyr, Kortgebyr, Overtræksrente, Overtræksgebyr, Valutagebyr",
+    Bargeld: "Kontanthævning, Kontant Hævning, Hæveautomat, Pengeautomat",
+    Baufinanzierung: "Realkredit, Realkreditlån",
+    Kredit: "Lån?, Billån, Forbrugslån, Studielån, Låneydelse",
+    Miete: "Husleje, Boligleje, Huslejebetaling, Værelsesleje",
+    Wohnen: "Ejerforening, Grundejerforening, Andelsboligforening, Vandværk, Vandforsyning",
+    "Steuern & Abgaben": "Skat?DK, Skattestyrelsen, Gældsstyrelsen, Motorstyrelsen, Restskat, Ejendomsskat, Grundskyld, Vægtafgift",
+    "Strom & Gas": "Elregning, Elforsyning, Fjernvarme, Naturgas",
+    "Internet & Telefon": "Bredbånd, Fibernet",
+    Mobilfunk: "Mobilabonnement, Mobilregning, Taletid",
+    Versicherungen: "-Forsikring, -Forsikringer, Sygesikring"
+  },
+  no: {
+    Gehalt: "Lønn?, Lønnsutbetaling, Lønnsoverføring, Månedslønn, Feriepenger",
+    "Rente & Pension": "-Pensjon, Uføretrygd",
+    Kindergeld: "Barnetrygd, Kontantstøtte",
+    "Staatliche Leistungen": "Dagpenger, Sykepenger, Foreldrepenger, Arbeidsavklaringspenger, Bostøtte, Omsorgspenger",
+    Kapitalerträge: "Rente?, Renter?, Renteinntekt, Renteinntekter, Utbytte, Aksjeutbytte",
+    Erstattungen: "Refusjon, Tilbakebetaling, Tilbakeføring",
+    Bargeldeinzahlung: "Kontantinnskudd, Innskudd Kontant, Innskuddsautomat",
+    Bankgebühren: "Overtrekksrente, Valutapåslag, Årspris Kort",
+    Bargeld: "Minibank, Minibankuttak, Kontantuttak",
+    Baufinanzierung: "Boliglån, Huslån",
+    Kredit: "Forbrukslån, Lånekassen, Avdrag?",
+    Miete: "Husleie, Husleiebetaling, Månedsleie, Hybelleie",
+    Wohnen: "Felleskostnader, Felleskostnad, Fellesutgifter, Borettslag, Vannverk",
+    Rundfunkbeitrag: "Kringkastingsavgift, NRK Lisens",
+    "Steuern & Abgaben": "Skatteetaten, Restskatt, Forskuddsskatt, Eiendomsskatt, Kommunale Avgifter, Trafikkforsikringsavgift",
+    "Strom & Gas": "Strøm, Strømregning, Nettleie, Kraftlag, Fjernvarme",
+    Mobilfunk: "Mobilabonnement"
+  },
+  sv: {
+    Gehalt: "Lön?, Löner, Löneutbetalning, Lönebetalning, Månadslön, Semesterersättning",
+    "Rente & Pension": "Ålderspension, Tjänstepension, Folkpension, Garantipension, Arbetspension, Pensionsutbetalning, Pensionsmyndigheten",
+    Kindergeld: "Barnbidrag, Flerbarnstillägg",
+    "Staatliche Leistungen": "Föräldrapenning, Sjukpenning, Bostadsbidrag, Studiemedel, Studiebidrag, Studiestöd, Arbetslöshetsersättning, Aktivitetsstöd, Försörjningsstöd",
+    Kapitalerträge: "Ränta?, Räntor?, Ränteintäkt, Ränteutbetalning, Sparränta, Aktieutdelning, Utdelning",
+    Erstattungen: "Återbetalning, Återbäring, Återföring",
+    Bargeldeinzahlung: "Kontantinsättning, Insättning Kontant, Kontant Insättning, Insättningsautomat",
+    Bankgebühren: "Kontoavgift, Kortavgift, Bankavgift, Bankavgifter, Årsavgift Kort, Årsavgift Bankkort, Övertrasseringsavgift, Övertrasseringsränta, Valutaväxlingspåslag",
+    Bargeld: "Kontantuttag, Uttagsautomat, Bankomat, Bankomatuttag, Automatuttag",
+    Baufinanzierung: "Bolån?, Bostadslån, Huslån",
+    Kredit: "Lån?, Billån, Privatlån, Studielån, Amortering, Lånebetalning",
+    Miete: "Hyra?, Månadshyra, Hyresavi, Hyresbetalning, Hyresinbetalning, Bostadshyra",
+    Wohnen: "Bostadsrättsförening, Samfällighetsförening, Bolagsvederlag, Vattenverk",
+    Rundfunkbeitrag: "Radiotjänst",
+    "Steuern & Abgaben": "Skatteverket, Skatteförvaltningen, Skattekonto, -Skatt?, Förskottsskatt, Kvarskatt, Fordonsskatt, Fastighetsskatt, Fastighetsavgift, Trängselskatt",
+    "Strom & Gas": "Elräkning, Elnät, Elnätsavgift, Elhandel, Elöverföring, Fjärrvärme",
+    "Internet & Telefon": "Bredband",
+    Mobilfunk: "Mobilabonnemang, Mobilräkning, Kontantkort",
+    Versicherungen: "-Försäkring, -Försäkringar, Försäkringsbolag"
+  },
+  fi: {
+    Gehalt: "-Palkka, Palkat, Palkanmaksu, Palkkaennakko, Lomaraha, Lomakorvaus",
+    "Rente & Pension": "-Eläke, Eläkkeet, Eläkevakuutus, Eläkevakuutusyhtiö",
+    Kindergeld: "Lapsilisä, Lapsilisät",
+    "Staatliche Leistungen": "Asumistuki, Opintotuki, Opintoraha, Toimeentulotuki, Kotihoidontuki, Työmarkkinatuki, Työttömyysturva, Työttömyyskassa, Työttömyyspäiväraha, Ansiopäiväraha, Peruspäiväraha, Sairauspäiväraha, Vanhempainraha, Äitiysraha",
+    Kapitalerträge: "Korko?, Korot?, Talletuskorko, Korkotuotto, Hyvityskorko, Osinko, Osingot, Osinkotuotto",
+    Erstattungen: "Hyvitys, Palautus, Palautukset, Maksunpalautus, Veronpalautus, Takaisinmaksu",
+    Bargeldeinzahlung: "Käteispano, Käteistalletus, Käteisen Talletus, Talletusautomaatti",
+    Bankgebühren: "Palvelumaksu, Palvelumaksut, Tilinhoitomaksu, Nostopalkkio, Valuutanvaihtopalkkio, Kortin Kuukausimaksu",
+    Bargeld: "Käteisnosto, Käteisen Nosto, Automaattinosto, Nostoautomaatti, Käteisautomaatti, Ottoautomaatti, Nosto?",
+    Baufinanzierung: "Asuntolaina, Asuntolainan, Asuntovelka",
+    Kredit: "-Laina?, Lainan Lyhennys, Lainanlyhennys, Lainanhoito, Lyhennys, Opintolaina, Kulutusluotto, Osamaksu",
+    Miete: "Vuokra, Vuokrat, Vuokranmaksu, Vuokralasku, Kuukausivuokra, Asuntovuokra, Huonevuokra",
+    Wohnen: "-Vastike, Taloyhtiö, Asunto Oy, As Oy, Kiinteistö Oy, Vesimaksu, Vesilasku, Vesilaitos, Vesihuolto, Jätehuolto, Isännöinti",
+    Rundfunkbeitrag: "Yle Vero",
+    "Steuern & Abgaben": "Verohallinto, Vero?, Verot?, Kiinteistövero, Ajoneuvovero, Jäännösvero, Ennakkovero, Tulovero, Veronmaksu, Pysäköintivirhemaksu",
+    "Strom & Gas": "Sähkö?, Sähkölasku, Sähkönsiirto, Sähkönmyynti, Sähköyhtiö, Sähköverkko, Kaukolämpö, Maakaasu, Energialasku",
+    "Internet & Telefon": "Laajakaista, Valokuitu, Nettiliittymä, Internetliittymä",
+    Mobilfunk: "Puhelinlasku, Puhelinliittymä, Matkapuhelin, Mobiililiittymä",
+    Versicherungen: "-Vakuutus, Vakuutukset, Vakuutusyhtiö, Vakuutusmaksu"
+  },
+  et: {
+    Gehalt: "Palk?, Töötasu, Töötasud, Palgamakse, Palgaülekanne, Puhkusetasu, Kuupalk",
+    "Rente & Pension": "Vanaduspension, Toitjakaotuspension, Pensionimakse, Pensionifond",
+    Kindergeld: "Lapsetoetus, Lapsetoetused, Lastetoetus, Peretoetus, Peretoetused",
+    "Staatliche Leistungen": "Vanemahüvitis, Töötutoetus, Töötuskindlustushüvitis, Haigushüvitis, Töövõimetoetus, Toimetulekutoetus, Sünnitoetus, Õppetoetus, Toetus?",
+    Kapitalerträge: "Intress, Intressid, Intressitulu, Dividendid, Dividendimakse",
+    Erstattungen: "Tagasimakse, Tagastus, Tagastamine, Tagasikanne, Raha Tagasi",
+    Bargeldeinzahlung: "Sularaha Sissemakse, Sissemakse Sularahas, Sularaha Sissemaks, Sissemaks Sularahas, Sularahasissemakse, Sissemakseautomaat",
+    Bankgebühren: "Teenustasu, Teenustasud, Kontohooldustasu, Kaarditasu, Hooldustasu, Kaardi Kuutasu",
+    Bargeld: "Sularaha Väljamakse, Sularaha Väljavõtmine, Sularaha Väljavõtt, Sularahaautomaat, Pangaautomaat, Sularaha?",
+    Baufinanzierung: "Kodulaen, Kodulaenu, Eluasemelaen, Hüpoteeklaen",
+    Kredit: "Laen?, Laenu?, Laenumakse, Väikelaen, Tarbimislaen, Autolaen, Õppelaen, Järelmaks, Liisingumakse",
+    Miete: "Üür?, Üürimakse, Üüriarve, Üüriraha, Korteriüür, Korteri Üür",
+    Wohnen: "Korteriühistu, KÜ?EE, Kommunaalid, Kommunaalmaksed, Kommunaalkulud, Kommunaalteenused, Korterimaks, Veevärk, Prügivedu",
+    "Steuern & Abgaben": "Maksu- ja Tolliamet, Maksuamet, Tulumaks, Maamaks, Sotsiaalmaks, Mootorsõidukimaks, Parkimistrahv",
+    "Strom & Gas": "Elekter?, Elektrienergia, Elektriarve, Elektrivõrk, Võrguteenus, Gaasiarve, Maagaas, Kaugküte",
+    "Internet & Telefon": "Lairiba, Koduinternet, Internetiühendus",
+    Mobilfunk: "Mobiiltelefon, Mobiiliarve, Telefoniarve",
+    Versicherungen: "-Kindlustus, Kindlustusmakse, Kindlustusmaksed"
+  },
+  lv: {
+    Gehalt: "Alga?, Algas?, Darba Alga, Darba Algas, Darba Samaksa, Atalgojums",
+    "Rente & Pension": "Pensija, Pensijas",
+    Kindergeld: "Ģimenes Valsts Pabalsts, Ģimenes Pabalsts, Bērna Kopšanas Pabalsts, Bērna Piedzimšanas Pabalsts",
+    "Staatliche Leistungen": "Pabalsts, Pabalsti, Bezdarbnieka Pabalsts, Slimības Pabalsts, Maternitātes Pabalsts, Vecāku Pabalsts",
+    Kapitalerträge: "Procenti?, Uzkrātie Procenti, Procentu Ienākumi, Procentu Izmaksa, Dividendes",
+    Erstattungen: "Atmaksa, Naudas Atmaksa, Naudas Atgriešana",
+    Bargeldeinzahlung: "Skaidras Naudas Iemaksa, Naudas Iemaksa, Iemaksa Bankomātā",
+    Bankgebühren: "Apkalpošanas Maksa, Konta Apkalpošana, Kartes Apkalpošana, Komisijas Maksa, Kartes Maksa",
+    Bargeld: "Skaidras Naudas Izmaksa, Skaidras Naudas Izņemšana, Naudas Izņemšana, Izmaksa Bankomātā, Bankomāts",
+    Baufinanzierung: "Hipotekārais Kredīts, Hipotekārā Kredīta, Mājokļa Kredīts, Hipotēka",
+    Kredit: "Kredīta Maksājums, Kredīta Atmaksa, Aizdevums, Aizdevuma Atmaksa, Patēriņa Kredīts, Līzings, Līzinga Maksājums",
+    Miete: "Īre?, Dzīvokļa Īre, Dzīvokļa Īres, Īres Maksa, Īres Maksājums, Telpu Īre, Telpu Noma, Nomas Maksa",
+    Wohnen: "Apsaimniekošana, Apsaimniekošanas Maksa, Komunālie Maksājumi, Komunālie Pakalpojumi, Namu Pārvalde, Dzīvokļu Īpašnieku, Ūdensvads, Ūdenssaimniecība, Atkritumu Izvešana",
+    "Steuern & Abgaben": "Valsts Ieņēmumu Dienests, Valsts Kase, Nodoklis, Nodokļi, Nodokļu Maksājums, Nekustamā Īpašuma Nodoklis, Ienākuma Nodoklis",
+    "Strom & Gas": "Elektrība?, Elektroenerģija, Elektroenerģijas, Enerģija, Siltumenerģija, Siltumapgāde, Dabasgāze",
+    "Internet & Telefon": "Interneta Pieslēgums",
+    Mobilfunk: "Mobilais Telefons, Mobilie Sakari, Priekšapmaksas Karte",
+    Versicherungen: "Apdrošināšana, Apdrošināšanas, OCTA?LV, KASKO"
+  },
+  lt: {
+    Gehalt: "Atlyginimas, Atlyginimo, Alga?, Darbo Užmokestis, Darbo Užmokesčio, Darbo Užmokestį",
+    "Rente & Pension": "Pensijos, Senatvės Pensija",
+    Kindergeld: "Vaiko Pinigai, Išmoka Vaikui, Vaiko Išmoka, Išmokos Vaikui",
+    "Staatliche Leistungen": "Nedarbo Išmoka, Nedarbo Draudimo Išmoka, Motinystės Išmoka, Tėvystės Išmoka, Vaiko Priežiūros Išmoka, Ligos Išmoka, Pašalpa, Išmoka?, Užimtumo Tarnyba",
+    Kapitalerträge: "Palūkanos, Palūkanų, Dividendai, Dividendų",
+    Erstattungen: "Grąžinimas, Pinigų Grąžinimas, Grąžinta",
+    Bargeldeinzahlung: "Grynųjų Įnešimas, Grynųjų Pinigų Įnešimas, Pinigų Įnešimas, Įnešimas Grynaisiais, Grynųjų Įmokėjimas",
+    Bankgebühren: "Aptarnavimo Mokestis, Komisinis Mokestis, Komisiniai, Sąskaitos Administravimas, Sąskaitos Tvarkymas, Kortelės Mokestis",
+    Bargeld: "Grynųjų Išėmimas, Grynųjų Pinigų Išėmimas, Pinigų Išėmimas, Išėmimas Bankomate, Bankomatas",
+    Baufinanzierung: "Būsto Paskola, Būsto Paskolos, Būsto Kreditas",
+    Kredit: "Paskola, Paskolos, Paskolos Grąžinimas, Vartojimo Kreditas, Lizingo Įmoka, Kredito Įmoka, Lizingas",
+    Miete: "Nuoma?, Buto Nuoma, Buto Nuomos, Būsto Nuoma, Kambario Nuoma, Nuomos Mokestis",
+    Wohnen: "Komunaliniai Mokesčiai, Komunalinės Paslaugos, Komunaliniai, Daugiabučio Administravimas, Namo Administravimas, Namų Bendrija, Vandentiekis, Atliekų Tvarkymas",
+    "Steuern & Abgaben": "Valstybinė Mokesčių Inspekcija, Mokesčių Inspekcija, VMI?LT, Pajamų Mokestis, Gyventojų Pajamų Mokestis, Turto Mokestis, Žemės Mokestis",
+    "Strom & Gas": "Elektra?, Elektros Energija, Elektros Energijos, Gamtinės Dujos, Šilumos Energija, Šilumos Tinklai",
+    "Internet & Telefon": "Šviesolaidis, Interneto Paslaugos",
+    Mobilfunk: "Mobilusis Ryšys, Mobiliojo Ryšio",
+    Versicherungen: "Draudimas, Draudimo, Draudimo Įmoka"
+  },
+  pl: {
+    Gehalt: "Wynagrodzenie, Wynagrodzenia, Pensja?, Pobory?",
+    "Rente & Pension": "Emerytura, Emerytury, Renta?",
+    Kindergeld: "Świadczenie Wychowawcze, Zasiłek Rodzinny",
+    "Staatliche Leistungen": "Zasiłek, Zasiłek Chorobowy, Zasiłek Macierzyński, Zasiłek dla Bezrobotnych",
+    Kapitalerträge: "Odsetki, Kapitalizacja Odsetek, Dywidenda, Dywidendy",
+    Erstattungen: "Zwrot, Zwroty, Zwrot Środków, Zwrot Podatku",
+    Bargeldeinzahlung: "Wpłata Gotówki, Wpłata Gotówkowa, Wpłatomat, Wpłata we Wpłatomacie, Wpłata w Kasie",
+    Bankgebühren: "Opłata za Kartę, Opłata za Prowadzenie, Prowadzenie Rachunku, Prowadzenie Konta",
+    Bargeld: "Wypłata Gotówki, Wypłata Gotówkowa, Wypłata z Bankomatu, Wypłata w Bankomacie",
+    Baufinanzierung: "Kredyt Hipoteczny, Kredytu Hipotecznego, Kredyt Mieszkaniowy",
+    Kredit: "Rata Kredytu, Rata Pożyczki, Pożyczka, Pożyczki, Spłata Kredytu, Spłata Pożyczki",
+    Miete: "Czynsz, Najem Mieszkania, Wynajem Mieszkania, Odstępne",
+    Wohnen: "Spółdzielnia Mieszkaniowa, Wspólnota Mieszkaniowa, Opłata za Mieszkanie, Wodociągi, Wywóz Śmieci, Opłata za Śmieci",
+    Rundfunkbeitrag: "Abonament RTV",
+    "Steuern & Abgaben": "Urząd Skarbowy, Podatek, Podatki, Podatek Dochodowy, Opłata Skarbowa",
+    "Strom & Gas": "Prąd?, Energia Elektryczna, Rachunek za Prąd",
+    Mobilfunk: "Doładowanie Telefonu, Telefon Komórkowy",
+    Versicherungen: "Ubezpieczenie, Ubezpieczenia, Polisa, Składka Ubezpieczeniowa, Towarzystwo Ubezpieczeń"
+  },
+  cs: {
+    Gehalt: "Mzda, Mzdy, Výplata?, Plat?",
+    "Rente & Pension": "Důchod, Důchody, Starobní Důchod, Invalidní Důchod",
+    Kindergeld: "Přídavek na Dítě, Přídavky na Děti",
+    "Staatliche Leistungen": "Podpora v Nezaměstnanosti, Úřad Práce, Rodičovský Příspěvek, Příspěvek na Bydlení, Nemocenské Dávky",
+    Kapitalerträge: "Úrok?, Úroky, Připsané Úroky, Dividenda, Dividendy",
+    Erstattungen: "Vrácení, Vratka, Vrácení Peněz, Dobropis, Refundace",
+    Bargeldeinzahlung: "Vklad Hotovosti, Hotovostní Vklad, Vklad v Hotovosti, Vklad v Bankomatu, Vkladomat, Vklad na Pokladně",
+    Bankgebühren: "Vedení Účtu, Poplatek za Vedení, Poplatek za Výběr, Poplatek za Kartu",
+    Bargeld: "Výběr Hotovosti, Výběr v Hotovosti, Výběr z Bankomatu, Hotovostní Výběr",
+    Baufinanzierung: "Hypotéka, Hypotéky, Hypoteční Úvěr, Splátka Hypotéky",
+    Kredit: "Půjčka, Půjčky, Úvěr, Splátka Úvěru, Splátka Půjčky, Spotřebitelský Úvěr",
+    Miete: "Nájem?, Nájemné, Pronájem?, Pronájem Bytu, Podnájem",
+    Wohnen: "Společenství Vlastníků, SVJ?CZ, Fond Oprav, Správa Domu, Bytové Družstvo, Vodné a Stočné, Vodárna, Vodárny, Odvoz Odpadu, Komunální Odpad",
+    Rundfunkbeitrag: "Televizní Poplatek, Rozhlasový Poplatek, Koncesionářský Poplatek",
+    "Steuern & Abgaben": "Finanční Úřad, Celní Úřad, Daň?, Daň z Příjmů, Daň z Nemovitosti, Silniční Daň, Pokuta",
+    "Strom & Gas": "Elektřina?, Elektrická Energie, Plyn?, Zemní Plyn, Teplárna, Teplárny",
+    Mobilfunk: "Dobití Kreditu, Mobilní Telefon",
+    Versicherungen: "Pojištění, Pojišťovna, Pojistné, Pojistka, Povinné Ručení"
+  },
+  sk: {
+    Gehalt: "Mzda, Mzdy, Výplata?, Plat?, Výplata Mzdy",
+    "Rente & Pension": "Dôchodok, Dôchodky, Starobný Dôchodok, Invalidný Dôchodok, Penzia",
+    Kindergeld: "Prídavok na Dieťa, Prídavky na Deti, Rodinné Prídavky",
+    "Staatliche Leistungen": "Dávka v Nezamestnanosti, Rodičovský Príspevok, Materská Dávka, Nemocenské Dávky, Úrad Práce, Materské?, Nemocenské?, Dávka?",
+    Kapitalerträge: "Úrok?, Úroky, Pripísané Úroky, Dividenda",
+    Erstattungen: "Vrátenie, Vrátenie Peňazí, Vrátenie Platby, Refundácia, Dobropis",
+    Bargeldeinzahlung: "Vklad Hotovosti, Hotovostný Vklad, Vklad v Hotovosti, Vklad v Bankomate, Vklad cez Bankomat, Vkladomat",
+    Bankgebühren: "Vedenie Účtu, Balík Služieb, Poplatok za Vedenie, Poplatok za Výber, Poplatok za Kartu",
+    Bargeld: "Výber Hotovosti, Výber v Hotovosti, Výber z Bankomatu, Hotovostný Výber",
+    Baufinanzierung: "Hypotéka, Hypotéky, Hypotekárny Úver, Splátka Hypotéky, Úver na Bývanie",
+    Kredit: "Pôžička, Pôžičky, Úver, Splátka Úveru, Splátka Pôžičky, Spotrebný Úver, Splátka Lízingu",
+    Miete: "Nájom, Nájomné, Prenájom?, Prenájom Bytu, Podnájom",
+    Wohnen: "Spoločenstvo Vlastníkov, Správa Bytov, Správa Domu, Fond Opráv, Bytové Družstvo, Bytový Podnik, Vodné a Stočné, Vodárne, Vodárenská Spoločnosť, Odvoz Odpadu, Komunálny Odpad",
+    "Steuern & Abgaben": "Daňový Úrad, Finančná Správa, Colný Úrad, Daň?, Daň z Príjmov, Daň z Nehnuteľností, Miestny Poplatok, Pokuta",
+    "Strom & Gas": "Elektrina?, Elektrická Energia, Plyn?, Zemný Plyn, Tepláreň, Tepelné Hospodárstvo",
+    "Internet & Telefon": "Optický Internet, Pevná Linka",
+    Mobilfunk: "Dobitie Kreditu, Mobilný Telefón",
+    Versicherungen: "Poistenie, Poisťovňa, Poistné, Poistka, Povinné Zmluvné Poistenie, PZP?SK"
+  },
+  hu: {
+    Gehalt: "Munkabér, Bérutalás, Fizetés?, Bér?, Illetmény",
+    "Rente & Pension": "Nyugdíj",
+    Kindergeld: "Családi Pótlék",
+    "Staatliche Leistungen": "Álláskeresési Járadék, Táppénz, Csecsemőgondozási Díj",
+    Kapitalerträge: "Kamat?, Kamatjóváírás, Kamatfizetés, Osztalék",
+    Erstattungen: "Visszatérítés, Pénzvisszatérítés, Visszautalás, Visszafizetés",
+    Bargeldeinzahlung: "Készpénzbefizetés, Készpénz Befizetés, Pénztári Befizetés",
+    Bankgebühren: "Számlavezetési Díj, Számlavezetés, Kártyadíj, Tranzakciós Díj, Tranzakciós Illeték, Átutalási Díj",
+    Bargeld: "Készpénzfelvétel, Készpénz Felvétel, Pénzfelvétel",
+    Baufinanzierung: "Lakáshitel, Jelzáloghitel, Jelzálog",
+    Kredit: "Hiteltörlesztés, Törlesztőrészlet, Törlesztés, Kölcsön, Személyi Kölcsön",
+    Miete: "Lakbér, Bérleti Díj, Albérlet, Albérleti Díj",
+    Wohnen: "Közös Költség, Társasház, Vízmű, Vízművek, Vízdíj, Szemétdíj",
+    "Steuern & Abgaben": "Adóhivatal, Gépjárműadó, Ingatlanadó, Iparűzési Adó, Személyi Jövedelemadó",
+    "Strom & Gas": "Villanyszámla, Áramdíj, Áramszámla, Földgáz, Gázszámla, Távhő",
+    Mobilfunk: "Mobilfeltöltés, Telefonszámla, Egyenlegfeltöltés",
+    Versicherungen: "-Biztosítás, Biztosító, Biztosítási Díj"
+  },
+  sl: {
+    Gehalt: "Plača?, Plače?, Izplačilo Plače, Nakazilo Plače, Osebni Dohodek, Regres?, Regres za Letni Dopust",
+    "Rente & Pension": "Pokojnina, Pokojnine, Pokojninsko in Invalidsko",
+    Kindergeld: "Otroški Dodatek",
+    "Staatliche Leistungen": "Denarna Socialna Pomoč, Socialna Pomoč, Denarno Nadomestilo, Porodniško Nadomestilo, Starševsko Nadomestilo, Varstveni Dodatek, Državna Štipendija, Štipendija, Zavod za Zaposlovanje, Center za Socialno Delo",
+    Kapitalerträge: "Obresti, Pripis Obresti, Dividende",
+    Erstattungen: "Vračilo, Vračila, Vračilo Denarja, Vračilo Dohodnine, Povračilo, Povračilo Stroškov",
+    Bargeldeinzahlung: "Polog Gotovine, Gotovinski Polog, Polog na Bankomatu, Polog Bankomat",
+    Bankgebühren: "Vodenje Računa, Vodenje Osebnega Računa, Stroški Vodenja, Nadomestilo za Vodenje, Članarina Kartice",
+    Bargeld: "Dvig Gotovine, Gotovinski Dvig, Dvig na Bankomatu, Dvig Bankomat, Dvig?",
+    Baufinanzierung: "Stanovanjski Kredit, Hipotekarni Kredit",
+    Kredit: "Posojilo, Obrok Kredita, Obrok Posojila, Odplačilo Kredita, Potrošniški Kredit, Obrok Lizinga",
+    Miete: "Najemnina, Najemnine, Najem?, Najem Stanovanja",
+    Wohnen: "Upravnik, Rezervni Sklad, Obratovalni Stroški, Stanovanjski Sklad, Vodovod, Vodovod Kanalizacija, Komunala, Komunalno Podjetje, Komunalne Storitve, Odvoz Smeti",
+    Rundfunkbeitrag: "RTV Prispevek",
+    "Steuern & Abgaben": "Finančna Uprava, FURS?SI, Dohodnina, Davek?, Davki?, Stavbnega Zemljišča, Globa?, Prispevki za Socialno Varnost",
+    "Strom & Gas": "Elektrika?, Električna Energija, Plin?, Zemeljski Plin, Toplarna, Daljinsko Ogrevanje",
+    Mobilfunk: "Mobilna Telefonija",
+    Versicherungen: "Zavarovanje, Zavarovalnica, Zavarovalna Premija"
+  },
+  hr: {
+    Gehalt: "Plaća?, Plaće?, Isplata Plaće, Redovno Primanje, Redovno Mjesečno Primanje, Božićnica, Osobni Dohodak",
+    "Rente & Pension": "Mirovina, Mirovine, Starosna Mirovina, Mirovinsko Osiguranje",
+    Kindergeld: "Doplatak za Djecu, Dječji Doplatak",
+    "Staatliche Leistungen": "Naknada za Nezaposlene, Novčana Naknada, Rodiljna Naknada, Roditeljska Naknada, Socijalna Pomoć, Zavod za Zapošljavanje, Bolovanje, Stipendija",
+    Kapitalerträge: "Kamata?, Kamate?, Pripis Kamate, Pasivna Kamata, Dividenda",
+    Erstattungen: "Povrat, Povrat Sredstava, Povrat Novca, Povrat Poreza, Refundacija",
+    Bargeldeinzahlung: "Uplata Gotovine, Gotovinska Uplata, Uplata na Bankomatu, Uplata Bankomat, Polaganje Gotovine",
+    Bankgebühren: "Vođenje Računa, Naknada za Vođenje, Naknada za Podizanje, Naknada za Karticu, Članarina Kartice, Naknada za Paket",
+    Bargeld: "Isplata Gotovine, Gotovinska Isplata, Isplata na Bankomatu, Isplata Bankomat, Podizanje Gotovine, Podizanje Novca",
+    Baufinanzierung: "Stambeni Kredit",
+    Kredit: "Rata Kredita, Otplata Kredita, Anuitet, Zajam, Nenamjenski Kredit, Gotovinski Kredit, Rata Leasinga",
+    Miete: "Najamnina, Stanarina, Najam?, Najam Stana",
+    Wohnen: "Pričuva, Zajednička Pričuva, Upravitelj Zgrade, Suvlasnici, Stambeno Upravljanje, Vodoopskrba, Odvodnja, Komunalne Usluge, Komunalno, Odvoz Otpada",
+    Rundfunkbeitrag: "HRT Pristojba, HRT?HR, Hrvatska Radiotelevizija, RTV Pristojba",
+    "Steuern & Abgaben": "Porezna Uprava, Carinska Uprava, Porez, Porezi, Prirez, Državni Proračun, Komunalna Naknada, Naknada za Uređenje Voda, Prekršajna Kazna, Ministarstvo Financija",
+    "Strom & Gas": "Struja?, Račun za Struju, Plinara, Opskrba Plinom, Toplinarstvo",
+    Versicherungen: "Osiguranje, Osiguranja, Polica Osiguranja, Autoodgovornost"
+  },
+  ro: {
+    Gehalt: "Salariu, Salarii, Drepturi Salariale, Plată Salariu, Avans Salariu",
+    "Rente & Pension": "Pensie?, Pensii, Pensia?, Casa de Pensii",
+    Kindergeld: "Alocație de Stat, Alocația de Stat, Alocație Copii, Alocație Copil",
+    "Staatliche Leistungen": "Indemnizație de Șomaj, Ajutor de Șomaj, Șomaj, Indemnizație Creștere Copil, Ajutor Social, Concediu Medical",
+    Kapitalerträge: "Dobândă, Dobânda, Dobânzi, Dividende",
+    Erstattungen: "Rambursare, Restituire, Returnare, Stornare",
+    Bargeldeinzahlung: "Depunere Numerar, Depunere de Numerar, Depunere Cash, Depunere ATM",
+    Bankgebühren: "Administrare Cont, Comision de Administrare, Comision Retragere, Comision Tranzacție, Comision Transfer",
+    Bargeld: "Retragere Numerar, Retragere de Numerar, Retragere Cash, Retragere ATM",
+    Baufinanzierung: "Credit Ipotecar, Credit Imobiliar",
+    Kredit: "Rată Credit, Rate Credit, Rambursare Credit, Împrumut, Credit de Consum, Credit Nevoi Personale",
+    Miete: "Chirie, Chirii, Chiria",
+    Wohnen: "Asociația de Proprietari, Asociație de Proprietari, Întreținere?, Întreținere Bloc, Apă Canal, Salubritate",
+    "Steuern & Abgaben": "ANAF, Impozit, Impozite, Impozite și Taxe, Taxe și Impozite, Taxe Locale, Trezoreria, Amendă",
+    "Strom & Gas": "Energie Electrică, Curent Electric, Gaze Naturale, Gaz Metan, Termoficare",
+    Mobilfunk: "Reîncărcare Cartelă, Telefonie Mobilă, Abonament Telefon",
+    Versicherungen: "Asigurare, Asigurări, Asigurarea, Poliță de Asigurare"
+  },
+  bg: {
+    Gehalt: "Заплата?, Заплати?, Работна Заплата, Трудово Възнаграждение, Възнаграждение",
+    "Rente & Pension": "Пенсия, Пенсии",
+    Kindergeld: "Детски Надбавки, Помощ за Дете, Семейни Помощи",
+    "Staatliche Leistungen": "Обезщетение за Безработица, Обезщетение, Социална Помощ, Социални Помощи, Майчинство",
+    Kapitalerträge: "Лихва, Лихви, Дивидент, Дивиденти",
+    Erstattungen: "Възстановяване, Възстановена Сума, Връщане, Върната Сума",
+    Bargeldeinzahlung: "Вноска в Брой, Внасяне в Брой, Вноска на Каса, Внасяне на Каса, Касова Вноска, Вноска на АТМ, Вноска АТМ",
+    Bankgebühren: "Такса Обслужване, Такса за Обслужване, Обслужване на Сметка, Месечна Такса Сметка, Такса Поддръжка, Такса Теглене, Такса Превод, Такса за Превод, Такса Карта",
+    Bargeld: "Теглене, Теглене в Брой, Теглене на Каса, Теглене на АТМ, Теглене АТМ",
+    Baufinanzierung: "Ипотечен Кредит, Ипотека, Жилищен Кредит",
+    Kredit: "Потребителски Кредит, Погасяване на Кредит, Погасяване Кредит, Вноска по Кредит, Вноска Кредит, Погасителна Вноска, Заем?, Лизингова Вноска",
+    Miete: "Наем?, Наеми?",
+    Wohnen: "Етажна Собственост, Домоуправител, Такса Вход, Поддръжка Вход, Водоснабдяване, ВиК?BG",
+    "Steuern & Abgaben": "Национална Агенция за Приходите, НАП?BG, Данък, Данъци, Местни Данъци, Такса Смет, Осигуровки, Глоба?",
+    "Strom & Gas": "Електроенергия, Електричество?, Топлофикация, Природен Газ",
+    Mobilfunk: "Мобилен Телефон, Мобилни Услуги, Телефонна Сметка",
+    Versicherungen: "Застраховка, Застраховки, Застраховане, Застрахователна, Гражданска Отговорност"
+  },
+  el: {
+    Gehalt: "Μισθός, Μισθού, Μισθοδοσία, Μισθοδοσίας, Αποδοχές",
+    "Rente & Pension": "Σύνταξη, Σύνταξης, Συντάξεις, Κύρια Σύνταξη, Επικουρική Σύνταξη",
+    Kindergeld: "Επίδομα Παιδιού, Επίδομα Παιδιών, Επίδομα Τέκνων, Επίδομα Γέννησης",
+    "Staatliche Leistungen": "Επίδομα, Επιδόματα, Επίδομα Ανεργίας, Επίδομα Στέγασης, Επίδομα Θέρμανσης, Εγγυημένο Εισόδημα",
+    Kapitalerträge: "Τόκοι, Τόκος, Τόκων, Πιστωτικοί Τόκοι, Μέρισμα, Μερίσματα",
+    Erstattungen: "Επιστροφή, Επιστροφή Χρημάτων, Επιστροφή Φόρου",
+    Bargeldeinzahlung: "Κατάθεση Μετρητών, Κατάθεση ΑΤΜ, Κατάθεση σε ΑΤΜ, Κατάθεση Μετρητοίς",
+    Bankgebühren: "Έξοδα Τήρησης, Τήρηση Λογαριασμού, Έξοδα Κίνησης, Έξοδα Συναλλαγής, Προμήθεια Συναλλαγής, Έξοδα Μεταφοράς, Έξοδα Εμβάσματος, Προμήθεια Ανάληψης, Χρεωστικοί Τόκοι",
+    Bargeld: "Ανάληψη, Ανάληψη Μετρητών, Ανάληψη ΑΤΜ, Ανάληψη από ΑΤΜ, Αναλήψεις",
+    Baufinanzierung: "Στεγαστικό Δάνειο, Στεγαστικού Δανείου",
+    Kredit: "Δάνειο, Δανείου, Δόση Δανείου, Καταναλωτικό Δάνειο, Πληρωμή Δανείου",
+    Miete: "Ενοίκιο, Ενοίκια, Ενοικίου, Μίσθωμα, Μισθώματα",
+    Wohnen: "Κοινόχρηστα, Koinoxrista, Κοινοχρήστων, Διαχείριση Πολυκατοικίας, Ύδρευση, Ύδρευσης, Λογαριασμός Νερού, ΔΕΥΑ?GR",
+    "Steuern & Abgaben": "ΑΑΔΕ?GR, ΕΝΦΙΑ, Φόρος?, Φόρου?, Φόροι?, Φόρος Εισοδήματος, Εφορία, ΔΟΥ?GR, Τέλη Κυκλοφορίας, Δημοτικά Τέλη, Τμήμα Φορολογίας, Πρόστιμο, Ασφαλιστικές Εισφορές",
+    "Strom & Gas": "Ρεύμα?, Ηλεκτρικό Ρεύμα, Λογαριασμός Ρεύματος, Ηλεκτρική Ενέργεια, Φυσικό Αέριο, Πετρέλαιο Θέρμανσης",
+    "Internet & Telefon": "Σταθερή Τηλεφωνία",
+    Mobilfunk: "Κινητή Τηλεφωνία, Καρτοκινητό, Λογαριασμός Κινητού",
+    Versicherungen: "Ασφάλεια?, Ασφάλεια Αυτοκινήτου, Ασφαλιστική, Ασφαλιστήριο, Ασφάλιστρα"
   }
-  for (const group2 of groups) {
-    const counted = group2.rows.filter((r) => !r.transfer);
-    group2.total = counted.length ? sum(counted) : null;
-  }
-  return { groups, remaining: rows2.length - shown };
-}
-var withoutNumber = (name) => name.replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, "").trim() || name;
-var merchant = (r) => withoutNumber(key(r));
-var cycleKey = (r) => (r.account && r.account !== "main" ? r.account + ":" : "") + merchant(r) + "|" + Math.sign(r.amount);
+};
+var offices = "Österreichische Gesundheitskasse, ÖGK?AT, SVS?AT, BVAEB, Caisse d'Allocations Familiales, CAF?FR, INPS, INSS, Seguridad Social, TGSS, Segurança Social, SVB?NL, UWV, RVA?BE, Ausgleichskasse, Försäkringskassan, Folkpensionsanstalten, Kela?FI, Kansaneläkelaitos, Sotsiaalkindlustusamet, Töötukassa, VSAA, Sociālās Apdrošināšanas Aģentūra, Sodra?LT, Socialinio Draudimo Fondo, ZUS?PL, Zakład Ubezpieczeń Społecznych, ČSSZ, Správa Sociálního Zabezpečení, Sociálna Poisťovňa, Udbetaling Danmark, NAV?NO, Magyar Államkincstár, НОИ?BG, Национален Осигурителен Институт, ΕΦΚΑ?GR, ΟΠΕΚΑ?GR, ΔΥΠΑ";
+var fees = "Entgelt, Entgelte, Gebühr, Gebühren, Spesen, Fee, Fees, Charge, Charges, Frais, Cotisation, Commission, Commissions, Commissione, Commissioni, Canone, Spese, Comisión, Comisiones, Comissão, Comissões, Kosten, Provisie, Gebyr, Avgift, Teenustasu, Komisija, Mokestis, Opłata, Prowizja, Poplatek, Poplatky, Poplatok, Díj, Jutalék, Provizija, Nadomestilo, Stroški, Naknada, Comision, Comisioane, Такса, Комисиона, Προμήθεια, Έξοδα";
+var otherMeanings = "Rent a Car, Rent Car, Car Rent, Rent a Bike, Alquiler de Coches, Alquiler de Coche, Alquiler de Vehículos, Alquiler Vehículo, Alquiler de Bicicletas, Alquiler de Motos, Alquiler Furgoneta, Pension Alimentaire, Pensión Alimenticia, Pensión de Alimentos, Pensão de Alimentos, Pensie Alimentară, Pensie de Întreținere, Centro Prelievi, Prelievo Sangue, Pago Seguro, Pagos Seguros, Compra Segura, Huur Auto, Vuokra Auto, Bankomat Zahlung, Bankomat Kasse, Bankomat Kassa, Bankomat Karte, Interest Free, Interest Rate";
 
 // shared/shop-words.mjs
 var spokenIn = {
@@ -7699,12 +8140,124 @@ var shopWords = {
   }
 };
 
+// shared/purposes.mjs
+var links = new Set(
+  "a af al am apo au aux av az d da de dei del della delle den der des di do du e el em en et for gia het i il im in ja kai l la las le les los na o och of og on ot pa par para per po por pour s se si sta sti sto sur the til till to ton tou tis u un und uz v van vom von w y z za ze zu zum zur".split(" ")
+);
+var word = /^(?:\d*(\p{L}{5,})\d*|(\p{L}+)|(\p{L}\d\d))$/u;
+var foldedWords = /* @__PURE__ */ new Map();
+function foldedWord(part) {
+  let folded = foldedWords.get(part);
+  if (folded === void 0) {
+    const [, ...found] = word.exec(part) || [];
+    folded = fold(found.find(Boolean) || "");
+    if (links.has(folded)) folded = "";
+    foldedWords.set(part, folded);
+  }
+  return folded;
+}
+function wordsOf(text) {
+  const words3 = [];
+  for (const { 0: part, index: index2 } of text.matchAll(/[\p{L}\d]+/gu)) {
+    const folded = foldedWord(part);
+    if (folded) words3.push({ folded, start: index2, end: index2 + part.length });
+  }
+  return words3;
+}
+var phrases = /* @__PURE__ */ new Map();
+var endings2 = [];
+function add(kind, item, countries3) {
+  const [, atEnd2, term, mark, codes] = /^(-?)([^?]+)(\??)(.*)$/.exec(item);
+  const meaning = { kind, term, common: !!mark && !codes };
+  if (codes) meaning.places = codes.split(" ");
+  else if (mark && countries3) meaning.places = countries3;
+  const words3 = wordsOf(term).map((x) => x.folded);
+  const [first] = words3;
+  if (!phrases.has(first)) phrases.set(first, []);
+  const list = phrases.get(first);
+  const known = list.find((x) => x.words.join(" ") === words3.join(" "));
+  if (known) known.meanings.push(meaning);
+  else list.push({ words: words3, meanings: [meaning] });
+  if (atEnd2) endings2.push({ ending: first, meanings: [meaning] });
+}
+for (const [language2, kinds3] of Object.entries(purposeWords)) {
+  const countries3 = language2 === "en" ? void 0 : spokenIn[language2].split(" ");
+  for (const [kind, list] of Object.entries(kinds3))
+    for (const item of list.split(", ")) add(kind, item, countries3);
+}
+for (const item of offices.split(", ")) add("offices", item);
+for (const item of otherMeanings.split(", ")) add("", item);
+for (const kinds3 of Object.values(shopWords))
+  for (const item of Object.values(kinds3).join(", ").split(", "))
+    if (item.includes(" ")) add("", item);
+for (const list of phrases.values()) list.sort((a, b) => b.words.length - a.words.length);
+var byEnding = (folded) => endings2.find(({ ending }) => folded.length > ending.length + 1 && folded.endsWith(ending));
+function find2(text) {
+  const words3 = wordsOf(text);
+  const found = [];
+  for (let i = 0; i < words3.length; ) {
+    const { folded, start } = words3[i];
+    const known = phrases.get(folded)?.find((x) => x.words.every((other, n) => other === words3[i + n]?.folded));
+    const last = i + (known?.words.length || 1) - 1;
+    const match = text.slice(start, words3[last].end);
+    const meanings2 = (known || byEnding(folded))?.meanings || [];
+    found.push(...meanings2.filter((x) => x.kind).map((x) => ({ ...x, match })));
+    i = meanings2.some((x) => !x.kind || x.kind === "offices") ? last + 1 : i + 1;
+  }
+  return found;
+}
+var feeWords = new Set(fees.split(", ").map(fold));
+function ownFee(r, text) {
+  const words3 = wordsOf(text);
+  const atEnd2 = !isCardPayment(r) && !/\W\d+[.,]\d\d\W*$/.test(text);
+  const fee = [words3[0], atEnd2 && words3.at(-1)].find((x) => feeWords.has(x?.folded));
+  return fee ? [{ kind: "Bankgebühren", match: text.slice(fee.start, fee.end) }] : [];
+}
+var unnamed = (r) => r.name === r.note;
+var byBank = ({ kind }) => kind === "Bargeld" || kind === "Bankgebühren";
+var inName = (text) => find2(text).filter((x) => !x.common);
+function wordsInPurpose(r) {
+  const note = (r.note || "").normalize("NFC");
+  const found = find2(note);
+  if (!found.length && unnamed(r)) return ownFee(r, note);
+  return isCardPayment(r) ? found.filter((x) => !x.common && byBank(x)) : found;
+}
+function wordsInName(r) {
+  const shop = isCardPayment(r) ? inName((r.note || "").normalize("NFC")) : [];
+  return [...unnamed(r) ? [] : inName(r.name.normalize("NFC")), ...shop.filter((x) => !byBank(x))];
+}
+
+// shared/rows.mjs
+var unnamed2 = "Bankbuchung";
+var key = (r) => r.name.trim().toLowerCase().replace(/\s+/g, " ");
+function dayGroups(rows2, limit = Infinity) {
+  const groups = [];
+  let shown = 0;
+  for (const r of rows2) {
+    let group2 = groups.at(-1);
+    if (group2?.date !== r.date) {
+      if (shown >= limit) break;
+      group2 = { date: r.date, rows: [] };
+      groups.push(group2);
+    }
+    group2.rows.push(r);
+    shown++;
+  }
+  for (const group2 of groups) {
+    const counted = group2.rows.filter((r) => !r.transfer);
+    group2.total = counted.length ? sum(counted) : null;
+  }
+  return { groups, remaining: rows2.length - shown };
+}
+var withoutNumber = (name) => name.replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, "").trim() || name;
+var merchant = (r) => withoutNumber(key(r));
+var cycleKey = (r) => (r.account && r.account !== "main" ? r.account + ":" : "") + merchant(r) + "|" + Math.sign(r.amount);
+
 // shared/shop-types.mjs
-var fold = (word) => latin(word.toLowerCase()).replace(/([aou])e/g, "$1");
-var wordsOf = (text) => text.match(/\p{L}+/gu) || [];
+var wordsOf2 = (text) => text.match(/\p{L}+/gu) || [];
 var joining = /* @__PURE__ */ new Set(["nl", "da", "no", "sv", "fi", "et", "hu", "el"]);
 var typeIndex = /* @__PURE__ */ new Map();
-var endings2 = /* @__PURE__ */ new Map();
+var endings3 = /* @__PURE__ */ new Map();
 var similarTypes = /* @__PURE__ */ new Map();
 var longest = 1;
 for (const [language2, categories] of Object.entries(shopWords)) {
@@ -7713,28 +8266,28 @@ for (const [language2, categories] of Object.entries(shopWords)) {
     for (const item of list.split(", ")) {
       const local = item.endsWith("?");
       const term = item.replace("?", "");
-      const parts = wordsOf(term);
-      const word = parts.map(fold).join("");
+      const parts = wordsOf2(term);
+      const word2 = parts.map(fold).join("");
       longest = Math.max(longest, parts.length);
-      const known = typeIndex.get(word) || { local: [] };
-      typeIndex.set(word, known);
+      const known = typeIndex.get(word2) || { local: [] };
+      typeIndex.set(word2, known);
       if (local) {
         known.local.push({ cat, term, places });
         continue;
       }
-      const entry3 = known.everywhere ??= { cat, term, word };
-      if (joining.has(language2) && word.length >= 6) endings2.set(word, entry3);
-      if (language2 !== "de" || word.length < 7) continue;
-      for (const size2 of [word.length - 1, word.length, word.length + 1]) {
+      const entry3 = known.everywhere ??= { cat, term, word: word2 };
+      if (joining.has(language2) && word2.length >= 6) endings3.set(word2, entry3);
+      if (language2 !== "de" || word2.length < 7) continue;
+      for (const size2 of [word2.length - 1, word2.length, word2.length + 1]) {
         if (!similarTypes.has(size2)) similarTypes.set(size2, []);
         similarTypes.get(size2).push(entry3);
       }
     }
   }
 }
-function byEnding(word) {
-  for (let i = 1; i <= word.length - 6; i++) {
-    const entry3 = endings2.get(word.slice(i));
+function byEnding2(word2) {
+  for (let i = 1; i <= word2.length - 6; i++) {
+    const entry3 = endings3.get(word2.slice(i));
     if (entry3) return entry3;
   }
 }
@@ -7746,13 +8299,13 @@ function oneTypo(a, b) {
   return a.slice(i + 1) === b.slice(i + 1) || a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
 }
 function shopTypes(text) {
-  const parts = wordsOf(text);
+  const parts = wordsOf2(text);
   const folded = parts.map(fold);
   const found = [];
   let guess = null, ambiguous = false;
   for (let i = 0; i < parts.length; i++) {
-    const word = folded[i];
-    if (word.length < 3 || word.length > 40) continue;
+    const word2 = folded[i];
+    if (word2.length < 3 || word2.length > 40) continue;
     if (/^(str|strasse|straße|weg|platz)$/i.test(parts[i + 1])) continue;
     for (let j = Math.min(parts.length, i + longest); j > i; j--) {
       const known = typeIndex.get(folded.slice(i, j).join(""));
@@ -7763,15 +8316,15 @@ function shopTypes(text) {
       const { cat, term } = known.everywhere;
       return [...found, { cat, match, term, exact: true }];
     }
-    const base2 = word.replace(
+    const base2 = word2.replace(
       /^(?:stadt|dorf|land|hof|bio|familien|meister|gross|klein|fein|markt|schloss|privat)(?=.{7})/,
       ""
     );
-    const exact = typeIndex.get(base2)?.everywhere || byEnding(word);
+    const exact = typeIndex.get(base2)?.everywhere || byEnding2(word2);
     if (exact) return [...found, { cat: exact.cat, match: parts[i], term: exact.term, exact: true }];
-    if (word.length < 7) continue;
-    for (const entry3 of similarTypes.get(word.length) || []) {
-      if (!oneTypo(word, entry3.word)) continue;
+    if (word2.length < 7) continue;
+    for (const entry3 of similarTypes.get(word2.length) || []) {
+      if (!oneTypo(word2, entry3.word)) continue;
       if (guess && guess.cat !== entry3.cat) ambiguous = true;
       guess ??= { cat: entry3.cat, match: parts[i], term: entry3.term };
     }
@@ -7788,7 +8341,8 @@ var rules = {
   Gaming: /driffle|steamgames|steampowered|steam purchase|nintendo|\bxbox|playstation|epic games|gog\.com|humble bundle|battle\.net|twitch/i,
   "Baumarkt & Einrichtung": /hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|\bjysk\b|mömax/i,
   Veranstaltungen: /eventim|ticketmaster|reservix|ticket\.io/i,
-  Bankgebühren: /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins/i,
+  // A fee for a withdrawal is no cash. What a withdrawal cost can also stand in its own text.
+  Bankgebühren: /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins|(?:entgelt|geb(?:ü|ue)hr)(?![a-z]*frei)\D{0,20}?(?:geldautomat|bargeld)|\batm\b\D{0,40}?\bfees?\b(?!(?:\W|eur)*\d+[.,]\d\d)/i,
   Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
   Spenden: /spende/i,
@@ -7802,7 +8356,7 @@ var rules = {
   Baufinanzierung: /baufinanzierung|immobilienfinanzierung|immobiliendarlehen|immobilienkredit|hypothek|bauspardarlehen|annuitätendarlehen/i,
   Kredit: /ratenkredit|kreditrate|darlehensrate|\bdarlehen\b|tilgungsrate|santander consumer|creditplus|consors finanz|bank11|auxmoney|smava|easycredit|teambank/i,
   Miete: /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung/i,
-  Wohnen: /immobil|hausverwaltung|wohnungs|nebenkosten|hausgeld/i,
+  Wohnen: /(?<!(?:pr[eê]t|cr[eé]dito?|mutuo|pr[eé]compte) )immobil|hausverwaltung|wohnungs|nebenkosten|hausgeld/i,
   Rundfunkbeitrag: /rundfunk ard|rundfunkbeitrag|beitragsservice/i,
   "Steuern & Abgaben": /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
   Sparen: /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
@@ -7839,8 +8393,8 @@ var rules = {
   Mitgliedschaft: /\b(?:(?:halb)?jahres)?beitr[a-zä]*(?<=\be\.? ?v\b.*)|gewerkschaft|verein\b(?<!(?:bank|bau|spar|wohn)[ -]?verein)/i,
   // Income only. Checked before every other rule for incoming money.
   Kindergeld: /kindergeld|familienkasse/i,
-  "Staatliche Leistungen": /agentur f(?:ü|ue|u)r arbeit|arbeitsagentur|jobcenter|arbeitslosengeld|b(?:ü|ue|u)rgergeld|elterngeld|wohngeld|baf(?:ö|oe|o)g|krankengeld|mutterschaftsgeld/i,
-  "Rente & Pension": /rentenversicherung|rentenservice|renten?zahlung|\brente\b|altersrente|betriebsrente|pensionskasse|versorgungswerk/i,
+  "Staatliche Leistungen": /agentur f(?:ü|ue|u)r arbeit|arbeitsagentur|jobcenter|arbeitslosengeld|b(?:ü|ue|u)rgergeld|elterngeld|wohngeld|baf(?:ö|oe|o)g|krankengeld|mutterschaftsgeld|kinderbetreuungsgeld/i,
+  "Rente & Pension": /rentenversicherung|pensionsversicherung|ruhegehalt|rentenservice|renten?zahlung|altersrente|betriebsrente|pensionskasse|versorgungswerk/i,
   Kapitalerträge: /zinsgutschrift|habenzinsen|\bzinsen\b|dividende|aussch(?:ü|ue)ttung|ertragsgutschrift|kapitalertr(?:ä|ae)g/i,
   Gehalt: /gehalt|lohn|salary/i,
   Mieteinnahmen: /\b[a-zäöü]*mieten?\b|miet(?:zahlung|einnahme|anteil)[a-z]*/i,
@@ -7870,6 +8424,13 @@ var incomeRules = [
 ];
 var categoryRules = Object.entries(rules).filter(([cat]) => !incomeRules.includes(cat)).flatMap((rule) => further[rule[0]] ? [further[rule[0]], rule] : [rule]);
 var spendingOnly = /* @__PURE__ */ new Set([special.savings, special.cash, "Mitgliedschaft"]);
+var stepsOf = (cats) => cats.map(([cat, pattern]) => ({ cat, pattern, kind: cat === "Mieteinnahmen" ? "Miete" : cat }));
+var incomeSteps = [
+  ...stepsOf(incomeRules.map((cat) => [cat, rules[cat]])),
+  { cat: "Staatliche Leistungen", kind: "offices" },
+  ...stepsOf(categoryRules.filter(([cat]) => !spendingOnly.has(cat)))
+];
+var spendingSteps = [...stepsOf(categoryRules), { cat: "Steuern & Abgaben", kind: "offices" }];
 var automaticMatches = /* @__PURE__ */ new WeakMap();
 var textOf = (r) => (r.name + " " + (r.note || "")).normalize("NFC");
 var wordings = [
@@ -7883,7 +8444,7 @@ var wordings = [
   [
     [
       "Internet & Telefon",
-      /festnetz|\bv?dsl\b|glasfaser|breitband|kabel|[a-z]*cable|[a-z]*zuhause|homespot|vodafone west/i
+      /festnetz|\b[av]?dsl\b|glasfaser|\bfib(?:re|ra|er)\b|breitband|kabel|[a-z]*cable|[a-z]*zuhause|homespot|vodafone west/i
     ],
     ["Mobilfunk", /[a-z]*mobil[a-z]*|handy[a-z]*|prepaid|\bsim\b/i],
     // Bills for a mobile plan can name an address on the internet.
@@ -7891,42 +8452,53 @@ var wordings = [
   ]
 ];
 var hintsFor = (cat) => wordings.find((hints) => hints.some(([name]) => name === cat)) || [];
+var certain = ({ places }) => !places;
 function wordingOf(cat, r) {
+  const hints = hintsFor(cat);
+  if (!hints.length) return;
   const text = textOf(r);
-  for (const [name, pattern] of hintsFor(cat)) {
+  for (const [name, pattern] of hints) {
     const hit = pattern.exec(text);
     if (hit) return { cat: name, match: hit[0] };
   }
+  const said = wordsInPurpose(r).filter(certain);
+  const word2 = said.find((x) => hints.some(([name]) => name === x.kind));
+  return word2 && { cat: word2.kind, match: word2.match };
 }
 function goByWording(found, r) {
   if (r.amount > 0 || !hintsFor(found.cat).length) return found;
   return { ...wordingOf(found.cat, r) || found, byWording: true };
 }
-function classifyText(r) {
+var countsHere = ({ places, purpose: purpose2 }, r, s) => purpose2 ? purposeCountries(r, s).some((country) => places.includes(country)) : places.includes(shopCountry(r, s));
+function* meanings(r) {
   const text = textOf(r);
-  if (r.amount > 0) {
-    for (const cat of incomeRules) {
-      const hit = rules[cat].exec(text);
-      if (hit) return [{ cat, match: hit[0] }];
-    }
+  const steps = r.amount > 0 ? incomeSteps : spendingSteps;
+  const ofKind = (words3, { cat, kind }) => words3.filter((x) => x.kind === kind).map(({ match, term, places }) => {
+    const found = { cat, match, term, exact: true };
+    return places ? { ...found, places, purpose: true } : goByWording(found, r);
+  });
+  const said = wordsInPurpose(r);
+  for (const step of steps) {
+    const hit = step.pattern?.exec(text);
+    if (hit) yield goByWording({ cat: step.cat, match: hit[0] }, r);
+    yield* ofKind(said, step);
   }
-  for (const [cat, pattern] of categoryRules) {
-    if (r.amount > 0 && spendingOnly.has(cat)) continue;
-    const hit = pattern.exec(text);
-    if (hit) return [goByWording({ cat, match: hit[0] }, r)];
-  }
-  const found = [];
-  if (r.amount < 0) {
-    found.push(...shopTypes(shopText(r).normalize("NFC")));
-    if (!found.some(certain))
-      found.push(...shopTypes((r.note || "").normalize("NFC")).filter(certain));
-    if (found.some(certain)) return found;
-  }
+  if (r.amount < 0) yield* shopTypes(shopText(r).normalize("NFC"));
+  const named = wordsInName(r);
+  for (const step of steps) yield* ofKind(named, step);
+  if (r.amount < 0) yield* shopTypes((r.note || "").normalize("NFC")).filter(certain);
   const station = /bahnhof/i.exec(text);
-  if (station) return [...found, { cat: "Bus & Bahn", match: station[0] }];
-  return [...found, { cat: r.amount > 0 ? special.income : special.other }];
+  if (station) yield { cat: "Bus & Bahn", match: station[0] };
+  yield { cat: r.amount > 0 ? special.income : special.other };
 }
-var certain = ({ places }) => !places;
+function classifyText(r) {
+  const found = [];
+  for (const x of meanings(r)) {
+    found.push(x);
+    if (certain(x)) break;
+  }
+  return found;
+}
 var received = "|+";
 function learnedCategory(r, s) {
   if (r.noRule) return "";
@@ -7962,7 +8534,7 @@ function categoryInfo(r, s, contractId2) {
     known = { name: r.name, note: r.note, amount: r.amount, found: classifyText(r) };
     automaticMatches.set(r, known);
   }
-  const result2 = known.found.find((x) => certain(x) || x.places.includes(shopCountry(r, s)));
+  const result2 = known.found.find((x) => certain(x) || countsHere(x, r, s));
   if (r.noRule) return result2;
   if (!result2.match && s.tags[generalRule(r, s)])
     return { ...result2, learned: true, confirmed: true };
@@ -8245,7 +8817,7 @@ function isTopUp(r) {
     text
   ) || /\b(?:reload|recharge|add funds|load)\b.{0,30}\b(?:wallet|prepaid|balance)\b/.test(text);
 }
-function partnerBuckets(s, today, add) {
+function partnerBuckets(s, today, add2) {
   const buckets = /* @__PURE__ */ new Map();
   const bucket = (r) => {
     const id = partnerKey(r, s);
@@ -8255,13 +8827,13 @@ function partnerBuckets(s, today, add) {
   for (const [id, p] of Object.entries(s.plans || {})) {
     if (p.source && s.accounts?.some((a) => a.id === p.source.account)) {
       bucket(p.source).manual.push([id, p]);
-      add(id);
+      add2(id);
     }
   }
   for (const r of s.rows) {
     if (!r.amount || r.transfer) continue;
     if (r.contractId) {
-      if (r.contractId !== "none") add(r.contractId, r);
+      if (r.contractId !== "none") add2(r.contractId, r);
       continue;
     }
     bucket(r).rows.push(r);
@@ -8323,7 +8895,7 @@ function keeper(rows2, manual, s, today, divide) {
   return (r) => named(r) || contracts2.some((keeps) => keeps(r));
 }
 var fitsSchedule = (change, days) => change < 0.16 || days <= 4 && change <= 0.5;
-function assignManual(rows2, manual, keeps, add) {
+function assignManual(rows2, manual, keeps, add2) {
   const rest = [];
   for (const r of rows2) {
     let match, best = Infinity;
@@ -8336,7 +8908,7 @@ function assignManual(rows2, manual, keeps, add) {
         best = cost;
       }
     }
-    if (match && !keeps(r)) add(match, r);
+    if (match && !keeps(r)) add2(match, r);
     else rest.push(r);
   }
   return rest;
@@ -8509,12 +9081,12 @@ function ownSeries(s, today, start, list, found, assigned) {
 }
 function groupRows(s, today) {
   const groups = /* @__PURE__ */ new Map();
-  const add = (id, r) => {
+  const add2 = (id, r) => {
     if (!groups.has(id)) groups.set(id, []);
     if (r) groups.get(id).push(r);
   };
   const saved2 = savedStarts(s);
-  for (const [canonical, { rows: rows2, manual }] of partnerBuckets(s, today, add)) {
+  for (const [canonical, { rows: rows2, manual }] of partnerBuckets(s, today, add2)) {
     const without = ([id, own]) => [id, withoutExtras(s, today, id, own, groups.get(id))];
     const divide = (list) => {
       let found = partnerSeries(s, today, saved2, canonical, manual, list).map(without);
@@ -8527,8 +9099,8 @@ function groupRows(s, today) {
       return found;
     };
     const keeps = keeper(rows2, manual, s, today, divide);
-    for (const [id, list] of divide(assignManual(rows2, manual, keeps, add)))
-      for (const r of list) add(id, r);
+    for (const [id, list] of divide(assignManual(rows2, manual, keeps, add2)))
+      for (const r of list) add2(id, r);
   }
   return joinAccountChanges(groups, s);
 }
@@ -8944,7 +9516,7 @@ function plausiblePair(s, owner) {
   const numbered = new Set(owner.ids.values());
   const elsewhere = (t2, other) => owner.linked(t2) ? owner.ids.get(t2.peer) !== other.account : t2.peer && numbered.has(other.account) && !owner.matches(t2);
   const purchase = (t2) => !owner.matches(t2) && (isCardPayment(t2) || ![void 0, special.savings].includes(findShop(t2, s)?.cat));
-  return ({ r, p }) => !elsewhere(r, p) && !elsewhere(p, r) && (sameName(r, p) || [r, p].some((t2) => owner.matches(t2) || t2.name === unnamed) && !purchase(r) && !purchase(p));
+  return ({ r, p }) => !elsewhere(r, p) && !elsewhere(p, r) && (sameName(r, p) || [r, p].some((t2) => owner.matches(t2) || t2.name === unnamed2) && !purchase(r) && !purchase(p));
 }
 function counterpart(s, r) {
   if (s.mirrors.has(r)) return s.mirrors.get(r);
@@ -8971,7 +9543,7 @@ function otherSide(s, r) {
   return {
     account: linked && linked !== r.account ? linked : s.mirrors.get(r)?.account || "",
     // Without a name from the bank the purpose stands in its place.
-    name: r.name === unnamed || r.name === r.note ? "" : r.name,
+    name: r.name === unnamed2 || r.name === r.note ? "" : r.name,
     iban: r.iban || numberOf(s, r.peer)
   };
 }
@@ -9359,14 +9931,14 @@ function steady(rows2, today) {
 }
 function bookingContracts(s, today, active) {
   const result2 = /* @__PURE__ */ new Map();
-  const add = (id, rows2, end) => {
+  const add2 = (id, rows2, end) => {
     for (const r of rows2) if (!end || r.date <= end) result2.set(r, id);
   };
   for (const [id, rows2] of contractGroups(s, today)) {
     const { cat, end } = s.plans?.[id] || {};
-    if (cat) add(id, steady(rows2, today), end);
+    if (cat) add2(id, steady(rows2, today), end);
   }
-  for (const c of active) add(c.id, c.rows, c.end);
+  for (const c of active) add2(c.id, c.rows, c.end);
   return result2;
 }
 function dropContract(s, id, rows2, today) {
@@ -9717,7 +10289,7 @@ function settles(s, r, e, change, late) {
   const name = partnerName(r, s);
   const moved = s.accounts?.some((a) => a.closed && a.id === e.account);
   if (e.account !== r.account && !moved || r.amount * e.amount <= 0) return false;
-  if (!name || r.name === unnamed || name !== partnerName(source, s)) return false;
+  if (!name || r.name === unnamed2 || name !== partnerName(source, s)) return false;
   if (planned) return late >= -4 && fitsSchedule(change, late);
   if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false;
   const due = stillDue(s, e.id, e.rows, r);
@@ -10143,20 +10715,20 @@ function categoryComparison(base2, offset2 = 0) {
   const group2 = (map, name) => map.get(name) || map.set(name, create(name)).get(name);
   const all = create("");
   const groups = /* @__PURE__ */ new Map();
-  const add = (e, change) => {
+  const add2 = (e, change) => {
     const g = group2(groups, e.main);
     change(all);
     change(g);
     if (e.cat !== e.main) change(group2(g.children, e.cat));
   };
   for (const e of base2.during(offset2).filter(isExpense))
-    add(e, (g) => {
+    add2(e, (g) => {
       g.amount -= e.amount;
       g.entries.push(e);
       if (e.contract) g.contracts += expectedPrice(e);
     });
   for (const e of offset2 ? [] : base2.due.filter(isExpense))
-    add(e, (g) => {
+    add2(e, (g) => {
       g.amount -= e.amount;
       g.due -= e.amount;
       g.contracts += expectedPrice(e);
@@ -10164,7 +10736,7 @@ function categoryComparison(base2, offset2 = 0) {
   for (const [i, p] of before2.entries())
     for (const e of base2.entries)
       if (!e.contract && isExpense(e) && within(e.date, p))
-        add(e, (g) => {
+        add2(e, (g) => {
           g.whole[i] -= e.amount;
           if (distance(e.date, p.start) < elapsed) g.reached[i] -= e.amount;
         });
@@ -10602,7 +11174,7 @@ var empty = () => ({ rows: [], tags: /* @__PURE__ */ Object.create(null), cycles
 function example() {
   const s = empty(), today = localDay();
   s.balance = 482635;
-  const add = (name, amt, d) => s.rows.push({ name, amount: amt, date: d });
+  const add2 = (name, amt, d) => s.rows.push({ name, amount: amt, date: d });
   for (const [name, amt, offset2] of [
     ["Spotify Premium", -1299, 2],
     ["Vodafone", -3999, 4],
@@ -10613,7 +11185,7 @@ function example() {
     ["Wohnungsmiete", -108e3, 17],
     ["FitX", -2490, 19]
   ]) {
-    for (let i = 1; i <= 5; i++) add(name, amt, month(day(today, offset2), -i));
+    for (let i = 1; i <= 5; i++) add2(name, amt, month(day(today, offset2), -i));
   }
   for (const [n, a, i] of [
     ["REWE", -5462, 0],
@@ -10638,10 +11210,10 @@ function example() {
     ["Shell", -6520, 24],
     ["Hotel Berlin", -42e3, 29]
   ]) {
-    add(n, a, day(today, -i));
+    add2(n, a, day(today, -i));
     if (["REWE", "Lidl", "EDEKA", "Restaurant Roma", "Shell", "Zalando", "dm Drogerie"].includes(n))
       for (let m = 1; m <= 4; m++)
-        add(
+        add2(
           n,
           Math.round(a * (0.7 + (i * 7 + m * 13) % 10 / 20)),
           day(today, -i - 30 * m - i * m % 9)
@@ -11814,10 +12386,10 @@ function trainingStats(s) {
 function features(r, s, recurring) {
   const terms = /* @__PURE__ */ new Set();
   const text = serviceOf(r.name) ? payee(r, s) : r.name + " " + (r.note || "");
-  for (const word of words(text)) {
-    terms.add("w:" + word);
+  for (const word2 of words(text)) {
+    terms.add("w:" + word2);
     for (let n = 3; n <= 5; n++)
-      for (let i = 0; i + n <= word.length; i++) terms.add(word.slice(i, i + n));
+      for (let i = 0; i + n <= word2.length; i++) terms.add(word2.slice(i, i + n));
   }
   terms.add("#amount" + Math.floor(Math.log2(1 + Math.abs(r.amount) / 100)));
   terms.add(r.amount > 0 ? "#in" : "#out");
@@ -12153,8 +12725,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.28-6";
-var fingerprint = "baae247e9da3";
+var version = "2026.12.28-7";
+var fingerprint = "f0aa5be627a6";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -12878,8 +13450,8 @@ function amountMatches(r, amount) {
 }
 var year = (y) => y.length === 2 ? "20" + y : y;
 var two = (n) => n.padStart(2, "0");
-function parseDate(word) {
-  const term = word.replaceAll("/", ".");
+function parseDate(word2) {
+  const term = word2.replaceAll("/", ".");
   let m = term.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
   if (m) return (d) => d.startsWith(m[0]);
   m = term.match(/^(\d{1,2})\.(\d{4})$/);
@@ -13011,7 +13583,7 @@ function shopBadge(name, shop, { service, image = shopImage(shop), lazy } = {}) 
   const letters3 = name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
   return '<span class="logo initials" aria-hidden="true">' + esc(letters3 || "?") + "</span>";
 }
-var bookedName = (r) => r.name === unnamed ? t("Bank transaction") : r.name;
+var bookedName = (r) => r.name === unnamed2 ? t("Bank transaction") : r.name;
 function shopTitle(r) {
   if (r.transfer || app.data.plans?.[r.id]?.title) return bookedName(r);
   if (r.amount < 0) {
@@ -13038,7 +13610,7 @@ var automaticInfo = (r, contractId2) => categoryInfo({ ...r, cat: "", transfer: 
 var longDate = (d) => date(d, { day: "numeric", month: "short", year: "numeric" });
 function shortPurpose(note) {
   const words3 = (note || "").replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim().split(/\s+/);
-  const first = words3.findIndex((word) => !/\d{12}/.test(word));
+  const first = words3.findIndex((word2) => !/\d{12}/.test(word2));
   const text = words3.slice(Math.max(first, 0)).join(" ");
   return /[^\s\p{P}]/u.test(text.replace(/\bihr einkauf bei\b|\bpp\.\d+\.pp\b/gi, "")) ? text : "";
 }
@@ -13272,8 +13844,8 @@ var lists = [];
 function resetLists() {
   lists = [];
 }
-function listButton(title2, note, find2, content2, style) {
-  lists.push({ title: title2, note, find: find2, back: app.page });
+function listButton(title2, note, find3, content2, style) {
+  lists.push({ title: title2, note, find: find3, back: app.page });
   return btn("entries-" + (lists.length - 1), content2, style);
 }
 function openList(index2) {
@@ -13790,7 +14362,7 @@ function followers(r, reach, confirming) {
     const joined = name.replace(" ", "-");
     return confirming ? t("Also confirm other {name} transactions without a merchant", { name, joined }) : t("Also for other {name} transactions without a merchant", { name, joined });
   }
-  if (r.name === unnamed)
+  if (r.name === unnamed2)
     return confirming ? t("Also confirm others without a name") : t("Also for other transactions without a name");
   return confirming ? t("Also confirm others from {name}", { name }) : t("Also for other transactions from {name}", { name });
 }
@@ -14391,7 +14963,7 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
   let { all } = draft;
   const [bookings2, candidates] = box3.querySelectorAll(".contractList");
   const search = box3.querySelector("#contractSearch");
-  const add = box3.querySelector("[data-act=addBooking]");
+  const add2 = box3.querySelector("[data-act=addBooking]");
   const older = box3.querySelector("[data-act=olderBookings]");
   const draw = () => {
     const now = { ...current(), rows: [...rows2, ...c.rows] };
@@ -14427,10 +14999,10 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
     all = true;
     draw();
   };
-  add.onclick = () => {
+  add2.onclick = () => {
     const { hidden } = search.parentElement;
     search.parentElement.hidden = !hidden;
-    add.ariaExpanded = hidden;
+    add2.ariaExpanded = hidden;
     if (!hidden) return;
     draw();
     if (matchMedia("(pointer: fine)").matches) search.focus();
@@ -14483,7 +15055,7 @@ function knownPartners(text) {
   const found = /* @__PURE__ */ new Map();
   for (const r of app.data.rows) {
     if (!r.amount || r.transfer || app.contractOf.has(r)) continue;
-    if (r.name === unnamed || !account(r.account)) continue;
+    if (r.name === unnamed2 || !account(r.account)) continue;
     const names2 = [shopTitle(r), r.name].map((name) => name.toLowerCase());
     if (!names2.some((name) => name.includes(term))) continue;
     const key2 = cycleKey({ ...r, name: payeeName(r, app.data) });
@@ -14653,7 +15225,7 @@ var endLine = (end) => '<div class="txRow"><span>' + t("End of contract") + "</s
 function detectedParties(c) {
   const name = partnerOf(c);
   const [shown, given] = [shopTitle(c), name].map(letters2);
-  const known = name === unnamed || shown.includes(given) || given.includes(shown);
+  const known = name === unnamed2 || shown.includes(given) || given.includes(shown);
   return line2(t("Account"), "<b>" + esc(account(c.account).name) + "</b>") + (known ? "" : line2(partnerLabel(c.amount > 0), "<b>" + esc(name) + "</b>"));
 }
 var accountLine2 = (value) => choice(
@@ -14729,7 +15301,7 @@ function planForm(c, draft = {}) {
     c.manual ? t("Save") : t("Save and confirm")
   );
   const form = dialog.querySelector("form");
-  const find2 = (act) => form.querySelector("[data-act=" + act + "]");
+  const find3 = (act) => form.querySelector("[data-act=" + act + "]");
   const { title: title2, planned, dom, end, direction } = form.elements;
   const choices = () => Object.fromEntries(new FormData(form));
   const changes = () => Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved2[name]));
@@ -14843,10 +15415,10 @@ function planForm(c, draft = {}) {
     update(e.target);
   };
   const showEnd = (shown) => {
-    find2("addEnd").hidden = shown;
+    find3("addEnd").hidden = shown;
     end.parentElement.hidden = !shown;
   };
-  find2("addEnd").onclick = () => {
+  find3("addEnd").onclick = () => {
     showEnd(true);
     end.focus();
     try {
@@ -14855,11 +15427,11 @@ function planForm(c, draft = {}) {
     }
     offerSaving(end);
   };
-  find2("clearEnd").onclick = () => {
+  find3("clearEnd").onclick = () => {
     end.value = "";
     showEnd(false);
-    find2("addEnd").focus({ preventScroll: true });
-    update(find2("addEnd"));
+    find3("addEnd").focus({ preventScroll: true });
+    update(find3("addEnd"));
   };
   const showName = offerRenaming(form);
   if (fresh)
@@ -14867,10 +15439,10 @@ function planForm(c, draft = {}) {
       bookings2.startFrom(r);
       update();
     });
-  else if (c.manual) find2("removePlan").onclick = () => removeContract(c, form);
+  else if (c.manual) find3("removePlan").onclick = () => removeContract(c, form);
   else {
-    find2("rejectPlan").onclick = () => rejectContract(c);
-    find2("confirmPlan").onclick = () => form.requestSubmit();
+    find3("rejectPlan").onclick = () => rejectContract(c);
+    find3("confirmPlan").onclick = () => form.requestSubmit();
   }
   function openBooking(index2) {
     const before2 = app.active;
@@ -14986,14 +15558,14 @@ function missedDialog(index2) {
       )
     )
   );
-  const find2 = (act) => form.querySelector("[data-act=" + act + "]");
-  find2("finishPlan").onclick = () => endDialog(c, () => missedDialog(index2));
-  find2("dismissDue").onclick = () => {
+  const find3 = (act) => form.querySelector("[data-act=" + act + "]");
+  find3("finishPlan").onclick = () => endDialog(c, () => missedDialog(index2));
+  find3("dismissDue").onclick = () => {
     app.data.dismissedDebits ??= [];
     app.data.dismissedDebits.push(paymentKey(c));
     save(t("Notice hidden"));
   };
-  find2("checkPlan").onclick = () => planForm(c);
+  find3("checkPlan").onclick = () => planForm(c);
 }
 function endDialog(c, back) {
   const last = c.rows[0]?.date;
@@ -15116,9 +15688,9 @@ var column = (name) => [...name].reduce((n, letter) => n * 26 + letter.charCodeA
 async function readSheet(buffer) {
   const read = archive(buffer);
   const book = await read("xl/workbook.xml");
-  const links = await read("xl/_rels/workbook.xml.rels");
+  const links2 = await read("xl/_rels/workbook.xml.rels");
   const id = attribute(/<sheet\b[^>]*>/.exec(book)?.[0], "\\w+:id");
-  const link = links.match(/<Relationship\b[^>]*>/g)?.find((tag) => attribute(tag, "Id") === id);
+  const link = links2.match(/<Relationship\b[^>]*>/g)?.find((tag) => attribute(tag, "Id") === id);
   if (!link) throw Error("No sheet");
   const target = attribute(link, "Target");
   const sheet = await read(target.startsWith("/") ? target.slice(1) : "xl/" + target);
@@ -15228,7 +15800,7 @@ async function readExport(buffer) {
       amount: amountOf(r.amount),
       balance: r.balance && amountOf(r.balance),
       foreign: !["", "EUR"].includes(r.currency),
-      name: r.name || r.note || unnamed,
+      name: r.name || r.note || unnamed2,
       iban: compact(r.iban),
       note: r.note,
       contract: r.contract,
@@ -15265,7 +15837,7 @@ function findAccounts(s, list) {
 function partnerNames(s, pairs) {
   const both = [...pairs].map(([r, x]) => ({ r, x, payee: payeeName(x, s) })).sort((a, b) => b.r.date.localeCompare(a.r.date));
   const services = both.filter(({ x }) => serviceOf(x.name));
-  const known = both.filter(({ x, payee: payee2 }) => !serviceOf(payee2) && x.name !== unnamed);
+  const known = both.filter(({ x, payee: payee2 }) => !serviceOf(payee2) && x.name !== unnamed2);
   const clues = [
     (r) => r.contract && "contract " + r.contract,
     (r) => "name " + key(r),
@@ -15991,11 +16563,11 @@ function yearPage() {
     return difference({ delta: value - previous, usual: previous });
   };
   const fact2 = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
-  const find2 = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
+  const find3 = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
   const line4 = (part) => (g) => listButton(
     part === "categories" ? categoryName(g.name) : shopTitle(g.entries[0].r),
     String(year2),
-    find2(part, g.name),
+    find3(part, g.name),
     (part === "categories" ? dot(g.name) : "") + "<span>" + esc(part === "categories" ? labelText(g.name) : shopTitle(g.entries[0].r)) + "<small>" + plural(g.entries.length, "{n} transaction", "{n} transactions") + "</small></span><b>" + fmt(g.total) + (part === "categories" ? change(g.total, g.previous) : "") + "</b>",
     "row compareRow"
   );
@@ -16354,10 +16926,10 @@ function line3(item, index2) {
   const about = contract || payment || r || pair?.[0];
   const shop = about && shopTitle(about);
   const told = kinds2[item.kind](item, shop && esc(shop));
-  const { symbol, title: title2, act, find: find2 } = told;
+  const { symbol, title: title2, act, find: find3 } = told;
   const text = content(symbol ? symbolBadge(symbol) : bookingBadge(about, shop), told);
   const urgent = item.kind === "short";
-  return '<div class="newsLine' + (urgent ? " urgent" : "") + '">' + (find2 ? listButton(title2, shop, find2, text, "row") : btn(act, text, "row")) + (urgent ? "" : quick("closeNews-" + index2, t("Hide: {title}", { title: title2 }), "close")) + // Whoever knows the contract need not open it.
+  return '<div class="newsLine' + (urgent ? " urgent" : "") + '">' + (find3 ? listButton(title2, shop, find3, text, "row") : btn(act, text, "row")) + (urgent ? "" : quick("closeNews-" + index2, t("Hide: {title}", { title: title2 }), "close")) + // Whoever knows the contract need not open it.
   (item.kind === "contract" ? '<div class="newsAnswers">' + btn("rejectListed-" + placeOf(contract), t("Not a contract")) + btn("confirmListed-" + placeOf(contract), icon("check") + t("Confirm")) + "</div>" : "") + "</div>";
 }
 var bankLine = (issue) => '<div class="newsLine urgent"><div class="row">' + content(symbolBadge(issue.symbol), issue) + "</div>" + issue.button + "</div>";
@@ -17079,11 +17651,11 @@ function categoryDialog(index2) {
   const offset2 = app.monthOffset;
   const { start } = base().at(offset2);
   const trend = categoryTrend(base(), g.name, offset2);
-  const find2 = (name) => () => categoryTrend(base(), name, offset2, 1)[0].entries.map((e) => e.r);
+  const find3 = (name) => () => categoryTrend(base(), name, offset2, 1)[0].entries.map((e) => e.r);
   const part = (c) => listButton(
     categoryName(c.name),
     periodTitle(start),
-    find2(c.name),
+    find3(c.name),
     dot(c.name) + "<span>" + esc(labelText(c.name)) + (c.pace ? "<small>" + usually(c.pace) + "</small>" : "") + "</span><b>" + fmt(c.amount) + "</b>",
     "row compareRow"
   );
@@ -17100,7 +17672,7 @@ function categoryDialog(index2) {
     ) + (g.children.length ? "<div>" + g.children.map(part).join("") + "</div>" : "") + (g.entries.length ? listButton(
       categoryName(g.name),
       periodTitle(start),
-      find2(g.name),
+      find3(g.name),
       t("Show all transactions ({n})", { n: g.entries.length }),
       "link"
     ) : "") + btn(
