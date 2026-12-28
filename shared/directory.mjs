@@ -4,6 +4,9 @@
 // Names that are also a word, a person or another merchant somewhere have a "?". They only count at
 // the start of a booking's name, and only for purchases in the country they are listed under or in
 // the ones that follow the "?". With "?!" they count in all countries but the ones that follow.
+//
+// Providers of energy, phone, housing and insurance have customers instead of shops. Their names with
+// a "?" have to be complete, so "Hera" is an energy supplier and "Hera Restaurant" is none.
 export const everywhere = 'everywhere'
 export const directory = {
   // Merchants in many countries.
@@ -27,7 +30,7 @@ export const directory = {
     'Taxi & Sharing':
       'Uber|Uber Trip;Bolt?!HU|Bolt.eu|Bolt Operations;Free Now|Freenow;nextbike;Lime?!|Lime Bike|Lime Technology;Tier Mobility;Voi Technology|Voi?!CH FI IT RO;Sixt;Europcar;Hertz;Share Now|Free2move;BlaBlaCar;Dott?!IT;Donkey Republic;Cooltra;CityBee;Avis?!IT|Avis Autovermietung|Avis Budget|Avis Rent a Car;Enterprise Rent-A-Car;Budget Rent a Car;Buchbinder;Goldcar;Centauro Rent a Car;Record Go;OK Mobility;Sicily by Car;Rentalcars.com;DiscoverCars',
     'Tanken & Laden':
-      'Shell;Esso;TotalEnergies|Total?BE FR LU NL|Total Access|Relais Total;AVIA;Agip;OMV;Orlen;IONITY;Tesla Supercharger;Eni?AT CH CY DE ES FR IT|Eni Station|Enilive;BP?AT CH CY ES GB GR LU NL PL PT|BP Express|BP Connect|bp pulse;Q8?BE DK ES IT LU NL PT SE|Q8 Easy|Q8easy;Circle K;MOL?CZ HR HU PL RO SI SK;Repsol|Waylet;Tamoil;Texaco;Gulf?BE EE GB LU NL SE;Lukoil;Petrol?BG HR SI|Crodux;Fastned;Allego;Electra?AT BE CH DE ES FR IT LU NL;Powerdot;Chargemap;Freshmile;Monta?DE DK GB IE NO SE;Recharge?DK FI NO SE',
+      'Shell;Esso;TotalEnergies|Total?BE FR LU NL|Total Access|Relais Total;AVIA;Agip;OMV;Orlen;IONITY;Tesla Supercharger;Eni?AT CH CY DE ES FR IT|Eni Station|Enilive;BP?AT CH CY ES GB GR LU NL PL PT|BP Express|BP Connect|bp pulse;Q8?BE DK ES IT LU NL PT SE|Q8 Easy|Q8easy;Circle K;MOL?CZ HR HU PL RO SI SK;Repsol|Waylet;Tamoil;Texaco;Gulf?BE EE GB LU NL SE;Lukoil;Petrol?BG HR SI|Crodux;Fastned;Allego;Electra?AT BE CH DE ES FR IT LU NL;Powerdot;Chargemap;Freshmile;Monta?DE DK GB IE NO SE;Recharge?DK FI NO SE;Enel X Way;Endesa X Way;ENGIE Vianeo;Enefit Volt;ZSE Drive;Elektrum Drive;Ignitis ON;Plenitude On The Road|Be Charge',
     Auto: 'EasyPark;Parkster;APCOA;Carglass;Q-Park;Indigo?BE CH ES FR LU PL|Indigo Park|Parkindigo;Interparking;PayByPhone;Aimo Park;Flowbird;Parclick;Epass24;Norauto;Euromaster;Midas?AT BE CH ES FR IT LU PT',
     Fahrrad: 'Swapfiets',
     Shopping:
@@ -41,10 +44,13 @@ export const directory = {
       "dm|dm drogerie markt|dm-drogeriemarkt;Rossmann;Müller Drogerie;Rituals;Marionnaud;KIKO Milano|KIKO?!ES HR PT;L'Occitane;Yves Rocher;The Body Shop;Lush?!;Notino;Normal?AT CZ DK ES FI FR IE IT NL NO PT RO SE SK;Kruidvat;ICI PARIS XL;Hebe?CZ PL SK;Teta?CZ SK;Boots?GB IE;Primor?ES PT",
     Kinder: 'Smyths Toys;Prénatal?ES FR GR IT NL PT',
     // Those that offer both count as mobile unless the purpose names the connection at home.
-    Mobilfunk: 'Vodafone;O2|Telefónica|Telefonica Germany;Lebara;Lycamobile',
+    Mobilfunk:
+      'Vodafone;O2|Telefónica|Telefonica Germany;Lebara;Lycamobile;Orange?BE ES FR LU PL RO SK|Orange France|Orange Belgium|Orange Espagne|Orange España|Orange Slovensko|Orange Polska|Orange Romania|Orange Communications Luxembourg;Telia;Telenor;Tele2|Tele 2;T-Mobile;Yettel|Йеттел;Digi?BE ES PT RO|Digi Mobil?BE ES PT RO|Digi Spain|Digi Portugal|Digi Romania|Digi Communications Belgium;Telemach?HR SI|Telemach Hrvatska|Telemach Slovenija;Epic?CY MT|Epic Communications;Tesco Mobile',
     'Baumarkt & Einrichtung':
       'IKEA;Zara Home;OBI;Hornbach;Bauhaus;XXXLutz;JYSK;Mömax;Westwing;Home24;Leroy Merlin;Castorama;Brico Dépôt;Conforama;Maisons du Monde;Søstrene Grene;Möbelix;Lesnina;Praktiker?BG GR HU;Toolstation;STARK?DK FI;Sconto?CZ DE SK',
-    'Strom & Gas': 'Vattenfall;E.ON;Octopus Energy;Tibber',
+    Wohnen: 'Veolia',
+    'Strom & Gas':
+      'Vattenfall;E.ON;Octopus Energy;Tibber;ENGIE|Electrabel|GDF Suez;Iberdrola;Endesa;Enel?IT RO|Enel Energia|Servizio Elettrico Nazionale;Plenitude?ES FR GR IT PT SI|Eni Plenitude|Eni Gas e Luce|Eni Gas & Power;Fortum;Eneco?BE DE NL|Eneco Services|Eneco Consumenten|Eneco Belgium;TotalEnergies Power & Gas|TotalEnergies Électricité et Gaz|TotalEnergies Électricité|TotalEnergies Clientes|Total Direct Energie|Direct Energie;Veolia Energia|Veolia Energie;aWATTar',
     Gaming:
       'Steam|Steamgames|Steampowered;PlayStation|PlayStation Network;Nintendo;Xbox;Epic Games;GOG.com;Humble Bundle;Battle.net;Twitch;Riot Games;Ubisoft;Electronic Arts;Rockstar Games;Blizzard Entertainment;Roblox;GameStop;Minecraft;Driffle',
     Kino: 'CinemaxX;Pathé?BE CH FR NL|Cinémas Pathé;Kinepolis;Cineplexx;Cinema City;Odeon?GB GR IE IT;Vue?GB IE NL|Vue Cinemas|Myvue;UCI Cinemas',
@@ -59,8 +65,10 @@ export const directory = {
     'Futter & Tierbedarf': 'Fressnapf|Maxi Zoo;Zooplus;Bitiba',
     Bildung:
       'Udemy;Coursera;Skillshare;Duolingo;Babbel;LinkedIn Learning;Blinkist;MasterClass;DataCamp;Codecademy;Busuu',
-    Veranstaltungen: 'Eventim;Ticketmaster;DICE.fm',
-    Versicherungen: 'Allianz;AXA;Zurich Versicherung;Generali;Helvetia',
+    Veranstaltungen:
+      'Eventim;Ticketmaster;DICE.fm;Allianz Arena;Allianz Stadium;Allianz Riviera;O2 Arena;The O2;O2 Academy;O2 Universum;Ziggo Dome;Movistar Arena;Groupama Stadium;Groupama Arena;Swiss Life Arena;Swiss Life Hall;Matmut Atlantique;Generali Arena;Aviva Stadium;Bord Gáis Energy Theatre',
+    Versicherungen:
+      'Allianz;AXA;Zurich Versicherung|Zürich Versicherung|Zürich Versicherungs-Aktiengesellschaft|Zurich Insurance|Zurich Seguros|Zurich Assicurazioni|Zurich Assurances;Generali;Helvetia;Mapfre;Swiss Life|SwissLife;Groupama;UNIQA;GRAWE?AT BG HR HU RO SI|Grazer Wechselseitige|GRAWE Hrvatska|GRAWE Zavarovalnica;Baloise|Basler Versicherung|Basler Versicherungen|Basler Sachversicherungs-AG;Gjensidige;Compensa?EE LT LV PL|Compensa Vienna Insurance|Compensa Life;Aegon;Ageas;Cigna;Euroins|Евроинс;Aviva?GB IE|Aviva Insurance|Aviva Life|Aviva Direct;PZU?EE LT PL|PZU Kindlustus;Verti?DE ES IT|Verti Versicherung|Verti Assicurazioni|Verti Aseguradora;If?DK EE FI LT LV NO SE|If Vakuutus|If Vahinkovakuutusyhtiö|If P&C Insurance|If Skadeförsäkring;Nationale-Nederlanden|NN Schadeverzekering|NN Insurance;Balcia Insurance',
     Sparen:
       'Scalable Capital;Robinhood|Robinhood Europe;Trade Republic;flatex|flatexDEGIRO;Interactive Brokers;eToro;Bitpanda;Bitvavo;Coinbase;Binance;Kraken.com|Payward;Vanguard',
     Spenden:
@@ -108,7 +116,7 @@ export const directory = {
     'Futter & Tierbedarf': 'Das Futterhaus;ZooRoyal;Futterfreund',
     Veranstaltungen: 'Reservix;Ticket.io;Konzertkasse',
     Versicherungen:
-      'HUK Coburg|HUK24;ERGO Versicherung;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;energie-BKK;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Volkswohl Bund;BAHN-BKK',
+      'HUK Coburg|HUK24;ERGO Versicherung|ERGO?AT BE DE EE ES GR LT LV PL|ERGO Insurance|ERGO Direkt|ERGO Group;Barmenia;Gothaer;Debeka;DEVK;R+V Versicherung;Signal Iduna;CosmosDirekt;HanseMerkur;Württembergische Versicherung;Getsafe;Techniker Krankenkasse|Die Techniker;AOK;BARMER|Barmer Ersatzkasse;DAK-Gesundheit|DAK Gesundheit;IKK classic;KKH|Kaufmännische Krankenkasse;hkk Krankenkasse|hkk;HEK Hanseatische Krankenkasse;Knappschaft;SBK Siemens-Betriebskrankenkasse|Siemens-Betriebskrankenkasse;mhplus Krankenkasse|mhplus;Mobil Krankenkasse;Audi BKK;BKK firmus;energie-BKK;DKV Deutsche Krankenversicherung;Continentale;Hallesche Krankenversicherung;Alte Leipziger;LVM Versicherung;VHV Versicherung;Provinzial;SV SparkassenVersicherung;Nürnberger Versicherung;Volkswohl Bund;BAHN-BKK',
     Sparen:
       'Smartbroker;justTRADE;finanzen.net zero;WeltSparen|Raisin Bank;Growney;Quirion;Bausparkasse Schwäbisch Hall|Schwäbisch Hall;LBS Landesbausparkasse|Landesbausparkasse;Wüstenrot Bausparkasse',
     Spenden:
@@ -134,7 +142,15 @@ export const directory = {
     Elektronik: 'Hartlauer?;electronic4you;e-tec?|e-tec.at;Red Zac|RedZac',
     'Bücher & Zeitungen': 'LIBRO?;Morawa?',
     Drogerie: 'BIPA',
+    Mobilfunk:
+      'A1 Telekom Austria|A1 Telekom|A1.net;Magenta Telekom|Magenta?|T-Mobile Austria;Hutchison Drei|Drei Shop;Hofer Telekom|HoT Telekom|Ventocom;spusu|Mass Response Service;yesss!',
+    'Internet & Telefon': 'LIWEST;kabelplus',
     'Baumarkt & Einrichtung': 'Lagerhaus?|Raiffeisen-Lagerhaus|Unser Lagerhaus;bellaflora',
+    'Strom & Gas':
+      'Verbund?|Verbund Energy4Business|Verbund Energy4Customers|Verbund Sales;Wien Energie;Wiener Netze;EVN?AT BG|EVN Energievertrieb|EVN Naturkraft|EVN Bulgaria|ЕВН България;Energie AG Oberösterreich|Energie AG Vertrieb|Energie AG Services;Salzburg AG?|Salzburg AG für Energie;TIWAG;Kelag;Energie Steiermark;Energienetze Steiermark;Linz AG?|Linz AG für Energie|Linz Strom|Linz Service GmbH;illwerke vkw|vkw?|Vorarlberger Kraftwerke;Burgenland Energie|Energie Burgenland;Energie Graz;Energie Klagenfurt;Innsbrucker Kommunalbetriebe|IKB?;oekostrom AG|oekostrom GmbH;Netz Niederösterreich|Netz NÖ?;Netz Oberösterreich|Netz OÖ?;TINETZ;Kärnten Netz;MAXENERGY',
+    Versicherungen:
+      'Wiener Städtische;Donau Versicherung;Merkur Versicherung;Oberösterreichische Versicherung;Niederösterreichische Versicherung|NV Versicherung;Tiroler Versicherung;Wüstenrot Versicherung|Wüstenrot Versicherungs-AG;Österreichische Gesundheitskasse|ÖGK?;Sozialversicherungsanstalt der Selbständigen|SVS?;BVAEB',
+    Rundfunkbeitrag: 'ORF-Beitrags Service|ORF Beitrag|GIS Gebühren',
     Sonstiges: 'Österreichische Post',
   },
   // Switzerland
@@ -149,9 +165,13 @@ export const directory = {
     Bekleidung: 'Dosenbach?;Ochsner Shoes',
     Elektronik: 'Interdiscount;Fust?|Dipl. Ing. Fust;Digitec;Brack?|Brack.ch',
     'Bücher & Zeitungen': 'Orell Füssli;Ex Libris?',
+    Mobilfunk: 'Swisscom;Sunrise Communications|Sunrise UPC|Sunrise GmbH?;Salt Mobile',
     'Baumarkt & Einrichtung':
       'Jumbo?;Coop Bau+Hobby|Coop Bau & Hobby;Micasa?;Pfister?|Möbel Pfister;Landi?',
     Apotheke: 'Coop Vitality;Amavita?',
+    Versicherungen:
+      'Helsana;CSS?|CSS Versicherung|CSS Kranken-Versicherung;SWICA;Visana?|Visana Services;Concordia?|Concordia Versicherungen?;Groupe Mutuel;Die Mobiliar|Mobiliar Versicherung|La Mobilière',
+    Rundfunkbeitrag: 'Serafe',
     Sonstiges: 'Schweizerische Post|Swiss Post|Post CH',
   },
   // Netherlands
@@ -169,8 +189,17 @@ export const directory = {
       'Zeeman?AT BE DE ES FR LU NL PT|Zeeman Textiel;Wibra;Scapino;vanHaren|Van Haren?BE NL',
     'Bücher & Zeitungen': 'Bruna?;AKO?',
     Drogerie: 'Etos?;Trekpleister',
+    Mobilfunk:
+      'KPN?|KPN Mobile|KPN Internet;Odido?|Odido Netherlands|T-Mobile Netherlands|T-Mobile Thuis;Simyo;hollandsnieuwe|Hollands Nieuwe;Youfone;Ben Nederland;Simpel.nl',
+    'Internet & Telefon': 'Ziggo|VodafoneZiggo;DELTA Fiber|Caiway;Freedom Internet',
     'Baumarkt & Einrichtung':
       'Praxis?;GAMMA?BE NL;KARWEI;Hubo?BE NL;Intratuin;Kwantum?BE NL;Leen Bakker;Xenos?DE NL',
+    Wohnen:
+      'Vitens;Waternet;Evides;Brabant Water;Dunea;PWN?|PWN Waterleidingbedrijf;WML?|Waterleiding Maatschappij Limburg;Waterbedrijf Groningen',
+    'Strom & Gas':
+      'Essent;Energiedirect.nl|Energiedirect;Greenchoice;Budget Energie|Budget Thuis;Oxxio;Pure Energie?;Vandebron;Frank Energie;Zonneplan;ANWB Energie;Coolblue Energie;easyEnergy',
+    Versicherungen:
+      'Zilveren Kruis;VGZ?|VGZ Zorgverzekeraar|Coöperatie VGZ;CZ?|CZ Zorgverzekeringen|CZ Groep;Menzis;Anderzorg;De Friesland Zorgverzekeraar;Centraal Beheer;Interpolis;Univé?|Univé Zorg|Univé Verzekeringen|Univé Dichtbij;OHRA?|OHRA Verzekeringen|OHRA Zorgverzekeringen;FBTO;a.s.r.?|ASR Verzekeringen|ASR Schadeverzekering|ASR Ziektekostenverzekeringen;DSW?|DSW Zorgverzekeraar;ONVZ;InShared;Zorg en Zekerheid;Klaverblad Verzekeringen;Unigarant;Promovendum;DELA?BE NL|DELA Uitvaartverzekeringen;Monuta',
     Sonstiges: 'PostNL',
   },
   // Belgium
@@ -184,13 +213,28 @@ export const directory = {
     Elektronik: 'Krëfel;Vanden Borre',
     'Bücher & Zeitungen': 'Standaard Boekhandel',
     Drogerie: 'Planet Parfum;Medi-Market',
+    Mobilfunk: 'Proximus;Mobile Vikings;BASE Company?;Scarlet Belgium',
+    'Internet & Telefon': 'Telenet;VOO?',
     'Baumarkt & Einrichtung': 'Brico?|BricoPlanit',
+    Wohnen:
+      'VIVAQUA;De Watergroep;Farys?|Farys TMVW;Pidpa;SWDE|Société wallonne des eaux;CILE?;water-link?',
+    'Strom & Gas':
+      'Luminus?|EDF Luminus;Mega Energie?|Power Online?;Bolt Energie|Bolt Energy;Ecopower?|Ecopower CV;OCTA+ Energie;Fluvius;ORES?|ORES Assets;Sibelga;RESA?|RESA Intercommunale',
+    Versicherungen:
+      'AG Insurance;Ethias;KBC Verzekeringen|KBC Assurances;P&V?|P&V Verzekeringen|P&V Assurances;Solidaris?|Mutualité Solidaris|Solidaris Mutualité;Partenamut;Christelijke Mutualiteit|Mutualité chrétienne|CM Gezondheidsfonds;Helan?|Helan Onafhankelijk Ziekenfonds;DVV?|DVV Verzekeringen|DVV Assurances;Belfius Insurance|Belfius Verzekeringen|Belfius Assurances;Vivium?;Yuzzu;Argenta Verzekeringen|Argenta Assuranties;DKV Belgium',
     Sonstiges: 'bpost',
   },
   // Luxembourg
   LU: {
     Lebensmittel: 'Cactus?;Pall Center;Cocottes?;Alima?;Naturata',
     'Bus & Bahn': 'CFL?',
+    Mobilfunk:
+      'POST Telecom?|POST Telecom Luxembourg|POST Technologies?;Tango Luxembourg|Tango SA?',
+    'Internet & Telefon': 'Eltrona;Luxembourg Online',
+    'Strom & Gas': 'Enovos;Sudstroum;Creos?|Creos Luxembourg',
+    Versicherungen:
+      'Foyer Assurances|Foyer Santé?|Foyer SA?;LALUX|La Luxembourgeoise;CMCM?|Caisse Médico-Complémentaire Mutualiste',
+    Sonstiges: 'POST Luxembourg',
   },
   // France
   FR: {
@@ -211,11 +255,18 @@ export const directory = {
     'Bücher & Zeitungen': 'Cultura?;Gibert Joseph;Maison de la Presse',
     Drogerie: 'Nocibé',
     Kinder: 'King Jouet;JouéClub',
+    Mobilfunk:
+      'SFR?|SFR Mobile|SFR Fixe|RED by SFR|Société Française du Radiotéléphone;Bouygues Telecom;Free?|Free Mobile?|Free Telecom|Free Haut Débit;Sosh;La Poste Mobile;NRJ Mobile;Prixtel;Syma Mobile;Coriolis Telecom;Réglo Mobile',
     'Baumarkt & Einrichtung':
       'Bricomarché;Mr.Bricolage;Weldom;Bricorama;Truffaut?;Jardiland;Gamm vert;BUT?;Centrakor',
+    Wohnen: 'SUEZ?|SUEZ Eau|Lyonnaise des Eaux;SAUR?|SAUR France;Eau de Paris',
+    'Strom & Gas':
+      'EDF?|EDF Clients Particuliers|Électricité de France;Ekwateur;Enercoop;ilek?;Mint Énergie;Ohm Énergie;Plüm Énergie;Alterna Énergie;Sowee;Gaz de Bordeaux;Gaz Électricité de Grenoble;Électricité de Strasbourg|ES Énergies Strasbourg;Sorégies;Enedis;GRDF;Butagaz;Antargaz;Primagaz;Vitogaz',
     Kino: 'UGC?BE FR;Gaumont;CGR Cinémas|Mega CGR|CGR?',
     Freizeit: 'Parc Astérix;Puy du Fou;Futuroscope',
     Gesundheit: 'Optic 2000;Krys?;Alain Afflelou|Afflelou',
+    Versicherungen:
+      "MAIF;MACIF;MAAF;GMF?|GMF Assurances;MMA?|MMA IARD|MMA Vie|MMA Assurances;Matmut;Harmonie Mutuelle;MGEN;Malakoff Humanis;CNP Assurances;Alan?|Alan Assurance|Alan Insurance;Abeille Assurances;Aésio?|Aésio Mutuelle;Gan Assurances;Pacifica?|Crédit Agricole Assurances|Predica;APRIL Assurances|APRIL Santé?|APRIL Moto?;Direct Assurance;L'olivier Assurance;Assurances du Crédit Mutuel;AG2R La Mondiale;La Mutuelle Générale;Mutuelle de Poitiers;Cardif?|BNP Paribas Cardif;Sogessur;Suravenir;Henner?;Lovys;Leocare;Solly Azar",
     Sonstiges: 'La Poste?|Colissimo;Mondial Relay;Chronopost',
   },
   // Italy
@@ -235,10 +286,19 @@ export const directory = {
     Elektronik: 'Unieuro;Trony',
     'Bücher & Zeitungen': 'Feltrinelli;Mondadori;Giunti?|Giunti al Punto;Libraccio;IBS.it',
     Drogerie: 'Tigotà;Acqua & Sapone|Acqua e Sapone',
+    Mobilfunk:
+      'TIM?|Telecom Italia|TIM Telecom Italia;WindTre|Wind Tre|Wind Telecomunicazioni;Iliad?|Iliad Italia;ho. Mobile?|VEI Srl?;Very Mobile?;Kena Mobile;PosteMobile|Poste Mobile;CoopVoce|Coop Voce',
+    'Internet & Telefon': 'Fastweb;Tiscali;EOLO?|EOLO SpA?;Linkem',
     'Baumarkt & Einrichtung':
       'Brico io|BricoIO;Bricocenter;Bricofer;Tecnomat;Mondo Convenienza;Risparmio Casa;Kasanova',
+    Wohnen:
+      'Acea Ato 2;Acquedotto Pugliese;Abbanoa;Publiacqua;SMAT?|SMAT Torino|Società Metropolitana Acque Torino;Gruppo CAP|CAP Holding?;MM SpA?|Metropolitana Milanese',
+    'Strom & Gas':
+      'A2A?|A2A Energia;Hera?|Hera Comm|Hera SpA?;Iren?|Iren Mercato|Iren Luce Gas e Servizi;Edison?|Edison Energia;Acea?|Acea Energia;Sorgenia;NeN?|NeN Energia;Illumia?;Dolomiti Energia;Alperia;AGSM AIM|AGSM Energia|AIM Energy?;Estra?|Estra Energie;Pulsee;Duferco Energia;Optima Italia;Wekiwi;VIVIenergia|VIVI Energia;Bluenergy;Sinergas',
     Kino: 'The Space Cinema',
     Freizeit: 'Gardaland;Mirabilandia',
+    Versicherungen:
+      'Unipol Assicurazioni|UnipolSai;UniSalute;Reale Mutua;Cattolica Assicurazioni;Sara Assicurazioni;Prima Assicurazioni;Genertel;ConTe.it?;Quixa;Vittoria Assicurazioni;ITAS Mutua|ITAS Assicurazioni;Poste Vita|Poste Assicura;Linear Assicurazioni;HDI Assicurazioni',
     Sonstiges: 'Poste Italiane;BRT?|BRT Corriere|Bartolini?',
   },
   // Spain
@@ -258,9 +318,18 @@ export const directory = {
     Elektronik: 'PcComponentes',
     'Bücher & Zeitungen': 'Casa del Libro',
     Drogerie: 'Druni;Clarel;Arenal Perfumerías|Perfumerías Arenal',
+    Mobilfunk:
+      'Movistar|Telefónica de España|Telefónica Móviles;Yoigo|Xfera Móviles;MásMóvil;Jazztel;Lowi?|Lowi.es;Pepephone|Pepemobile;Finetwork;Euskaltel;R Cable?|R Cable y Telecable;Virgin telco;Parlem Telecom|Parlem?',
+    'Internet & Telefon': 'Adamo Telecom;Avatel?|Avatel Telecom',
     'Baumarkt & Einrichtung': 'Obramat|Bricomart',
+    Wohnen:
+      'Canal de Isabel II;Aigües de Barcelona|Aguas de Barcelona;Aqualia?|FCC Aqualia;EMASESA;Emivasa|Global Omnium|Aguas de Valencia;Hidralia;Aguas de Alicante',
+    'Strom & Gas':
+      'Naturgy|Gas Natural Fenosa;Curenergía;Energía XXI;Repsol Luz y Gas|Repsol Electricidad y Gas|Repsol Comercializadora;Holaluz;Som Energia;Factor Energía;Gana Energía;Audax Renovables;Nexus Energía;Imagina Energía;Fenie Energía;Acciona Energía',
     Kino: 'Cinesa;Yelmo?|Yelmo Cines|Cines Yelmo',
     Urlaub: 'Paradores?|Paradores de Turismo;Viajes El Corte Inglés;Halcón Viajes',
+    Versicherungen:
+      'Mutua Madrileña;Línea Directa Aseguradora|Línea Directa Seguros|Línea Directa?;Sanitas?|Sanitas Seguros;Adeslas|VidaCaixa;Santalucía Seguros|Santalucía?|Santa Lucía SA?;Ocaso?|Ocaso Seguros|Ocaso S.A. Seguros;Asisa?|Asisa Asistencia Sanitaria;Catalana Occidente|Occident Seguros|Plus Ultra Seguros;DKV Seguros;Reale Seguros;Pelayo?|Pelayo Mutua|Seguros Pelayo;Caser?|Caser Seguros;Liberty Seguros;Fiatc',
     Sonstiges: 'Correos?|Correos Express;SEUR;MRW?ES PT',
   },
   // Portugal
@@ -276,7 +345,14 @@ export const directory = {
     Elektronik: 'Worten?ES PT;Radio Popular?;PCDIGA',
     'Bücher & Zeitungen': 'Bertrand?|Livraria Bertrand;Wook',
     Drogerie: 'Wells?;Perfumes & Companhia',
+    Mobilfunk:
+      'MEO?|MEO Serviços de Comunicações|Altice Portugal;NOS?|NOS Comunicações;UZO?;NOWO?|NOWO Communications',
     'Baumarkt & Einrichtung': 'Espaço Casa;Gato Preto?;De Borla?',
+    Wohnen: 'EPAL?|EPAL Empresa Portuguesa das Águas Livres;Águas do Porto;Indaqua',
+    'Strom & Gas':
+      'EDP?ES PT|EDP Comercial|EDP Energia;Goldenergy|Gold Energy?;SU Eletricidade;E-REDES?;Galp Power;Coopérnico;G9 Energy;Luzboa;Lisboagás',
+    Versicherungen:
+      'Fidelidade?|Fidelidade Companhia de Seguros|Fidelidade Seguros;Tranquilidade?|Generali Tranquilidade;Médis?|Médis Companhia Portuguesa;Multicare?;AdvanceCare;Ocidental Seguros;Lusitania Seguros;Victoria Seguros;OK Teleseguros|OK! Seguros;Logo Seguros',
     Sonstiges: 'CTT?|CTT Correios|CTT Expresso',
   },
   // United Kingdom
@@ -310,8 +386,16 @@ export const directory = {
     Shopping: 'Brown Thomas;Arnotts;Harvey Norman;Dealz',
     Elektronik: 'DID Electrical;Power City',
     'Bücher & Zeitungen': 'Eason?|Easons?',
+    Mobilfunk: 'eir?|eir Mobile|Eircom;Three Ireland|Three.ie;GoMo?;An Post Mobile',
+    'Internet & Telefon':
+      'Virgin Media;Sky Ireland|Sky Subscribers Services;Digiweb;Pure Telecom;Imagine Communications',
     'Baumarkt & Einrichtung': "Woodie's?;Homestore + More",
+    Wohnen: 'Uisce Éireann|Irish Water',
+    'Strom & Gas':
+      'Electric Ireland;Bord Gáis Energy|Bord Gáis;SSE Airtricity|Airtricity;Energia?|Energia Customer Solutions|Energia.ie;Flogas;PrePayPower;Pinergy;Yuno Energy;Calor Gas|Calor Teoranta;ESB Networks',
     Apotheke: 'McCauley?|McCauley Pharmacy;McCabes Pharmacy',
+    Versicherungen:
+      'Vhi?|VHI Healthcare|Voluntary Health Insurance;Laya Healthcare;Irish Life;FBD?|FBD Insurance;Liberty Insurance;An Post Insurance;New Ireland Assurance;Royal London?|Royal London Insurance|Royal London Mutual;Chill Insurance;123.ie',
     Sonstiges: 'An Post?',
   },
   // Denmark
@@ -371,9 +455,15 @@ export const directory = {
     Auto: 'Motonet',
     Shopping: 'Tokmanni;Stockmann?EE FI LV;Sokos?;XXL?FI NO SE|XXL Sport',
     Elektronik: 'Gigantti;Verkkokauppa.com',
+    Mobilfunk: 'Elisa?EE FI|Elisa Oyj|Elisa Eesti;DNA?|DNA Oyj;Moi Mobiili',
     'Baumarkt & Einrichtung': 'K-Rauta;Puuilo;Masku?',
+    Wohnen: 'HSY?|Helsingin seudun ympäristöpalvelut',
+    'Strom & Gas':
+      'Helen Oy?|Helen Sähköverkko;Oomi?|Oomi Energia;Vantaan Energia;Caruna;Elenia?|Elenia Verkko|Elenia Oy;Väre?;Oulun Energia;Savon Voima;Turku Energia;Tampereen Energia|Tampereen Sähkölaitos;Lumme Energia;KSS Energia;Pohjois-Karjalan Sähkö;Kuopion Energia;Pori Energia;Nordic Green Energy',
     Urlaub: 'Sokos Hotels|Sokos Hotel',
     Apotheke: 'Yliopiston Apteekki',
+    Versicherungen:
+      'LähiTapiola|Lähi-Tapiola;Pohjola Vakuutus|OP Vakuutus;Fennia?|Vakuutusyhtiö Fennia;Turva?|Vakuutusyhtiö Turva;Pohjantähti?|Vakuutusyhtiö Pohjantähti',
     Sonstiges: 'Posti?',
   },
   // Estonia
@@ -384,7 +474,11 @@ export const directory = {
     'Tanken & Laden': 'Olerex;Alexela',
     Elektronik: 'Klick?;Kaup24',
     'Baumarkt & Einrichtung': 'Bauhof?',
+    Wohnen: 'Tallinna Vesi',
+    'Strom & Gas':
+      'Eesti Energia|Enefit;Elektrilevi;Eesti Gaas;Alexela Energia;Utilitas?|Utilitas Tallinn',
     Apotheke: 'Apotheka;Südameapteek',
+    Versicherungen: 'Swedbank P&C Insurance|Swedbank Varakindlustus;Salva Kindlustus',
   },
   // Latvia
   LV: {
@@ -392,8 +486,14 @@ export const directory = {
     'Bus & Bahn': 'Vivi?|Pasažieru vilciens;Rīgas satiksme',
     'Tanken & Laden': 'Virši?;Viada',
     Elektronik: 'RD Electronics;1a.lv',
+    Mobilfunk: 'LMT?|Latvijas Mobilais Telefons;Bitė?LT LV|Bitė Lietuva|Bite Latvija',
+    'Internet & Telefon': 'Tet?|SIA Tet|Lattelecom;Baltcom',
     'Baumarkt & Einrichtung': 'Depo?EE LT LV',
+    Wohnen: 'Rīgas ūdens;Rīgas namu pārvaldnieks',
+    'Strom & Gas':
+      'Elektrum?EE LT LV|Elektrum Lietuva|Elektrum Eesti|Latvenergo;Latvijas Gāze;Sadales tīkls;Rīgas siltums',
     Apotheke: 'Mēness aptieka',
+    Versicherungen: 'BTA?EE LT LV|BTA Baltic Insurance;Balta?|AAS Balta',
     Sonstiges: 'Latvijas Pasts',
   },
   // Lithuania
@@ -402,8 +502,13 @@ export const directory = {
     'Bus & Bahn': 'LTG Link',
     'Tanken & Laden': 'Baltic Petroleum',
     Elektronik: 'Topo Centras|Topocentras;Varle.lt;Pigu.lt;Avitela',
+    'Internet & Telefon': 'Cgates',
     'Baumarkt & Einrichtung': 'Senukai|K-Senukai;Moki Veži',
+    Wohnen: 'Vilniaus vandenys;Kauno vandenys',
+    'Strom & Gas':
+      'Ignitis;Energijos skirstymo operatorius|ESO?;Vilniaus šilumos tinklai|Miesto gijos;Kauno energija',
     Apotheke: 'Eurovaistinė;Camelia?;Gintarinė vaistinė',
+    Versicherungen: 'Lietuvos draudimas',
     Sonstiges: 'Lietuvos paštas|LP Express',
   },
   // Poland
@@ -444,6 +549,14 @@ export const directory = {
     Auto: 'eznamka|e-známka',
     Elektronik: 'NAY?',
     'Bücher & Zeitungen': 'Martinus?CZ SK|Martinus.sk|Martinus.cz;Panta Rhei?',
+    Mobilfunk: 'Slovak Telekom;4ka?|SWAN Mobile',
+    'Internet & Telefon': 'Antik Telecom',
+    Wohnen:
+      'Bratislavská vodárenská spoločnosť|BVS?;Západoslovenská vodárenská spoločnosť;Stredoslovenská vodárenská spoločnosť;Východoslovenská vodárenská spoločnosť',
+    'Strom & Gas':
+      'ZSE?|ZSE Energia|Západoslovenská energetika;SSE?|Stredoslovenská energetika;VSE?|Východoslovenská energetika;SPP?|Slovenský plynárenský priemysel;Slovenské elektrárne;MAGNA Energia',
+    Versicherungen:
+      'Kooperativa?CZ SK|Kooperativa poisťovňa|Kooperativa pojišťovna;Dôvera?|Dôvera zdravotná poisťovňa;Všeobecná zdravotná poisťovňa|VšZP;Union poisťovňa|Union zdravotná poisťovňa;Komunálna poisťovňa;ČSOB Poisťovňa|ČSOB Pojišťovna',
     Sonstiges: 'Slovenská pošta',
   },
   // Hungary
@@ -462,7 +575,14 @@ export const directory = {
     Auto: 'DARS?AT DE HR HU IT SI|DarsGo|evinjeta;AMZS',
     Elektronik: 'Big Bang?;mimovrste',
     'Bücher & Zeitungen': 'Mladinska knjiga',
+    Mobilfunk: 'Telekom Slovenije;A1 Slovenija;T-2?',
     'Baumarkt & Einrichtung': 'Merkur?;Rutar?AT SI',
+    Wohnen: 'VOKA Snaga|Vodovod Kanalizacija Snaga',
+    'Strom & Gas':
+      'GEN-I?;Energija plus;Elektro Ljubljana;Elektro Maribor;Elektro Celje;Elektro Primorska;Elektro Gorenjska;Energetika Ljubljana;ECE?;Geoplin',
+    Versicherungen:
+      'Zavarovalnica Triglav|Triglav osiguranje;Zavarovalnica Sava;Vzajemna?|Vzajemna zdravstvena zavarovalnica',
+    Rundfunkbeitrag: 'RTV Slovenija',
     Sonstiges: 'Pošta Slovenije',
   },
   // Croatia
@@ -472,8 +592,14 @@ export const directory = {
     'Tanken & Laden': 'INA?;Tifon?',
     Auto: 'Hrvatske autoceste|HAC?;Bina-Istra;Autocesta Zagreb-Macelj;HAK?|Hrvatski autoklub',
     Elektronik: 'Links?|Links.hr;HGSPOT;Sancta Domenica',
+    Mobilfunk: 'Hrvatski Telekom;A1 Hrvatska',
     'Baumarkt & Einrichtung': 'Pevex;Emmezeta',
+    Wohnen: 'Zagrebački holding',
+    'Strom & Gas':
+      'HEP?|HEP Elektra|HEP Opskrba|HEP ODS|Hrvatska elektroprivreda;Gradska plinara Zagreb;Međimurje-plin',
     Urlaub: 'Jadrolinija;Krilo?|Kapetan Luka;TP Line;Valamar;Maistra?',
+    Versicherungen: 'Croatia osiguranje;Adriatic osiguranje;Euroherc;Wiener osiguranje',
+    Rundfunkbeitrag: 'Hrvatska radiotelevizija|HRT?',
     Sonstiges: 'Hrvatska pošta',
   },
   // Romania
@@ -496,7 +622,12 @@ export const directory = {
     Auto: 'BGTOLL',
     Elektronik: 'Technopolis?;Technomarket?;Zora?;Ardes?',
     Drogerie: 'Lilly?',
+    Mobilfunk: 'A1 Bulgaria|А1 България;Vivacom|Виваком',
     'Baumarkt & Einrichtung': 'HomeMax',
+    Wohnen: 'Sofiyska Voda|Софийска вода',
+    'Strom & Gas':
+      'Electrohold|Електрохолд;Energo-Pro|Енерго-Про;Toplofikacia Sofia|Топлофикация София;Overgas|Овергаз',
+    Versicherungen: 'Bulstrad|Булстрад;DZI?|ДЗИ?;Armeec|Армеец;Lev Ins|Лев Инс',
     Sonstiges: 'Econt;Speedy?;Bulgarian Posts|Български пощи',
   },
   // Greece
@@ -512,18 +643,29 @@ export const directory = {
     Elektronik: 'Kotsovolos?CY GR;Plaisio?;Public?CY GR',
     Drogerie: 'Hondos Center',
     Kinder: 'Jumbo?BG CY GR RO',
+    Mobilfunk: 'Cosmote|OTE?|ΟΤΕ?;Nova Telecommunications|Nova?|Wind Hellas',
+    Wohnen: 'EYDAP|ΕΥΔΑΠ;EYATH|ΕΥΑΘ',
+    'Strom & Gas':
+      'DEI?|ΔΕΗ?|PPC?|Δημόσια Επιχείρηση Ηλεκτρισμού|Public Power Corporation;Heron Energy|Ήρων Θερμοηλεκτρική;Protergia;Elpedison;NRG?|NRG Trading House;Watt+Volt|Watt & Volt;Volton?;Zenith?|Zenith Gas|Ζενίθ?',
     Urlaub: 'Sky Express?!;Blue Star Ferries;Hellenic Seaways;SeaJets;Golden Star Ferries',
+    Versicherungen:
+      'Interamerican;Ethniki Asfalistiki|Εθνική Ασφαλιστική;Eurolife?|Eurolife FFH;Hellas Direct',
     Sonstiges: 'ELTA?|Hellenic Post;ACS Courier',
   },
   // Cyprus
   CY: {
     Lebensmittel: 'Alphamega;Papantoniou?;Metro?',
     'Tanken & Laden': 'Petrolina',
+    Mobilfunk: 'Cyta;PrimeTel',
+    'Internet & Telefon': 'Cablenet',
+    'Strom & Gas': 'Electricity Authority of Cyprus|EAC?|ΑΗΚ?',
   },
   // Malta
   MT: {
     Lebensmittel: "Welbee's;PAVI?;PAMA?;Greens?",
     'Bus & Bahn': 'Malta Public Transport|Tallinja',
+    Mobilfunk: 'Melita?|Melita Limited;GO plc?',
+    'Strom & Gas': 'ARMS?|ARMS Ltd?|Automated Revenue Management Services;Enemalta',
     Urlaub: 'Gozo Channel;Virtu Ferries',
   },
 }

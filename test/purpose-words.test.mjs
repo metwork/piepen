@@ -237,7 +237,8 @@ const statements = {
 - Barbehebung Bankomat 03.12. = Bargeld
 - Bäckerei Muster | Bankomat Zahlung = Lebensmittel
 - ORF Beitrags Service GmbH | 4711 = Rundfunkbeitrag
-+ Österreichische Gesundheitskasse | 4711 = Staatliche Leistungen`,
++ Österreichische Gesundheitskasse | 4711 = Staatliche Leistungen
+- Österreichische Gesundheitskasse | 4711 = Versicherungen`,
   CH: `
 - Alex Beispiel | Mietzins Dezember = Miete
 - Steueramt Musterstadt | 4711 = Steuern & Abgaben`,

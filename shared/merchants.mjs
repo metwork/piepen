@@ -39,6 +39,15 @@ const sharedCategories = {
   'KI-Abos': 'Digitale Dienste',
   Software: 'Digitale Dienste',
 }
+// They have customers instead of shops, so more words after a short name make it another one.
+const providers = new Set([
+  'Mobilfunk',
+  'Internet & Telefon',
+  'Strom & Gas',
+  'Wohnen',
+  'Rundfunkbeitrag',
+  'Versicherungen',
+])
 // Rules and pictures of the user name a merchant by its identifier, so that stays with a new name.
 const formerNames = {
   Action: 'Action Deutschland',
@@ -66,7 +75,8 @@ function merchantOf(entry, kind, listed) {
   })
   const id = normalizeShop(formerNames[name] || name)
   const local = listed !== everywhere && places.has(id)
-  const shop = { name, aliases, cat: sharedCategories[kind] || kind, kind, brand: name, places }
+  const cat = sharedCategories[kind] || kind
+  const shop = { name, aliases, cat, kind, brand: name, places, whole: providers.has(kind) }
   return {
     ...shop,
     // Another country can have a merchant with the same name.
@@ -82,7 +92,7 @@ const catalogue = Object.entries(directory).flatMap(([country, kinds]) =>
 )
 // What can follow a name that is complete: numbers and the form of the company.
 const after =
-  /^(?:\d+|[a-z]|ab|ag|and|aps|as|asa|bv|co|doo|ead|eood|gmbh|kft|kg|lda|ltd|nv|ood|ou|oy|oyj|plc|sa|sarl|sas|se|sia|sl|slu|spa|srl|sro|uab|zoo|zrt)$/
+  /^(?:\d+|[a-z]|ab|ad|ae|ag|and|aps|as|asa|bv|co|dac|doo|ead|eood|gmbh|kft|kg|lda|limited|ltd|nv|ood|ou|oy|oyj|plc|sa|sarl|sas|sau|se|sia|sl|slu|spa|srl|sro|uab|zoo|zrt)$/
 const shopIndexes = new WeakMap()
 const defaultShops = {}
 export function shopIndex(s) {
@@ -108,9 +118,9 @@ export function shopIndex(s) {
     }
   }
   for (const item of catalogue) {
-    const { id, name: brand, places, country } = item
+    const { id, name: brand, places, country, whole } = item
     const override = Object.hasOwn(custom, id) && custom[id]
-    add(override ? { ...override, id, brand, places, country, edited: true } : item)
+    add(override ? { ...override, id, brand, places, country, whole, edited: true } : item)
   }
   for (const [id, item] of Object.entries(custom))
     if (id.startsWith('@')) add({ ...item, id, edited: true, brand: '' })
@@ -132,7 +142,8 @@ export function shopIndex(s) {
         const { shop, local = [] } = names.get(parts.slice(i, j).join(' ')) || {}
         if (i === 0 || i === start) {
           const complete = parts.slice(j).every((part) => after.test(part))
-          found.push(...local.map((entry) => ({ ...entry, complete })))
+          for (const entry of local)
+            if (complete || !entry.shop.whole) found.push({ ...entry, complete })
         }
         if (shop) return [...found, { shop }]
       }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { countryCodes } from '../shared/countries.mjs'
 import { directory, everywhere } from '../shared/directory.mjs'
 import { category, categoryInfo, learn, prepare } from '../shared/engine.mjs'
-import { findShop, normalizeShop, shopIndex } from '../shared/merchants.mjs'
+import { changeShop, findShop, normalizeShop, shopIndex } from '../shared/merchants.mjs'
 
 const home = (country) =>
   prepare({
@@ -217,4 +217,100 @@ test('Rules that name a merchant do not find other words and towns', () => {
       ['Taxi & Sharing', 'Restaurants'].includes(category(debit(name, note), home('DE'))),
       name,
     )
+})
+
+// As they collect their bills.
+const providers = {
+  AT: [
+    'Wien Energie Vertrieb GmbH & Co KG: Wien Energie',
+    'VERBUND AG: Verbund',
+    'A1 Telekom Austria AG: A1 Telekom Austria',
+    'WIENER STAEDTISCHE Versicherung AG: Wiener Städtische',
+  ],
+  CH: ['Swisscom (Schweiz) AG: Swisscom', 'CSS Kranken-Versicherung AG: CSS'],
+  NL: [
+    'KPN B.V.: KPN',
+    'Odido Netherlands B.V.: Odido',
+    'VGZ Zorgverzekeraar N.V.: VGZ',
+    'Vitens NV: Vitens',
+  ],
+  BE: ['PROXIMUS NV: Proximus', 'Luminus NV: Luminus', 'P&V Assurances: P&V'],
+  LU: ['ENOVOS LUXEMBOURG S.A.: Enovos', 'POST Telecom S.A.: POST Telecom'],
+  FR: [
+    'EDF clients particuliers: EDF',
+    'FREE: Free',
+    'FREE MOBILE: Free',
+    'SAUR: SAUR',
+    'MAIF: MAIF',
+  ],
+  IT: [
+    'TIM S.p.A.: TIM',
+    'ENEL ENERGIA SPA: Enel',
+    'HERA COMM S.P.A.: Hera',
+    'WINDTRE SPA: WindTre',
+  ],
+  ES: [
+    'TELEFONICA DE ESPANA SAU: Movistar',
+    'ENDESA ENERGIA SAU: Endesa',
+    'OCASO S.A. SEGUROS Y REASEGUROS: Ocaso',
+  ],
+  PT: ['EDP COMERCIAL: EDP', 'NOS COMUNICACOES SA: NOS', 'EPAL SA: EPAL'],
+  IE: ['ELECTRIC IRELAND: Electric Ireland', 'eir: eir', 'VHI HEALTHCARE DAC: Vhi'],
+  FI: ['DNA Oyj: DNA', 'Helen Oy: Helen Oy', 'LAHITAPIOLA: LähiTapiola'],
+  EE: ['Telia Eesti AS: Telia', 'If P&C Insurance AS: If', 'AS Tallinna Vesi: Tallinna Vesi'],
+  LV: ['SIA Tet: Tet', 'AS Latvenergo: Elektrum', 'SIA RIGAS UDENS: Rīgas ūdens'],
+  LT: [
+    'UAB Ignitis: Ignitis',
+    'UAB Bite Lietuva: Bitė',
+    'AB Lietuvos draudimas: Lietuvos draudimas',
+  ],
+  SK: ['Slovak Telekom, a.s.: Slovak Telekom', 'ZSE Energia, a.s.: ZSE'],
+  SI: ['GEN-I, d.o.o.: GEN-I', 'Zavarovalnica Triglav, d.d.: Zavarovalnica Triglav'],
+  HR: ['HEP ELEKTRA D.O.O.: HEP', 'CROATIA OSIGURANJE D.D.: Croatia osiguranje'],
+  GR: ['ΔΕΗ ΑΕ: DEI', 'ΕΥΔΑΠ ΑΕ: EYDAP', 'COSMOTE: Cosmote'],
+  BG: ['ЕЛЕКТРОХОЛД ПРОДАЖБИ ЕАД: Electrohold', 'ДЗИ: DZI'],
+  CY: ['CYTA: Cyta', 'EPIC LTD: Epic'],
+  MT: ['MELITA LIMITED: Melita', 'ARMS LTD: ARMS'],
+}
+test('Providers of the countries with the euro are found by their direct debits', () => {
+  for (const [country, lines] of Object.entries(providers))
+    for (const line of lines) {
+      const [, text, name] = /^(.+): (.+)$/.exec(line)
+      const r = debit(text, 'Mandat 4711', { iban: country + '00123456780000004711' })
+      assert.equal(findShop(r, home(country))?.name, name, country + ' ' + text)
+      // Somebody can have a home in another country.
+      assert.equal(findShop(r, home('DE'))?.name, name, country + ' ' + text)
+    }
+})
+test('More words after the short name of a provider make it another merchant', () => {
+  for (const [country, name, expected] of [
+    ['IT', 'HERA S.P.A.', 'Strom & Gas'],
+    ['IT', 'HERA RISTORANTE', 'Restaurants'],
+    ['FR', 'FREE SAS', 'Mobilfunk'],
+    ['FR', 'FREE LANCE MUSTERSTADT', 'Sonstiges'],
+    ['ES', 'OCASO SA', 'Versicherungen'],
+    ['ES', 'OCASO BAR', 'Restaurants'],
+    ['NL', 'ZIGGO BV', 'Internet & Telefon'],
+    ['NL', 'ZIGGO DOME', 'Veranstaltungen'],
+    ['IT', 'ENEL X WAY 1234', 'Tanken & Laden'],
+    ['DE', 'HERA', 'Sonstiges'],
+  ])
+    assert.equal(category(debit(name), home(country)), expected, name)
+  const s = home('IT')
+  changeShop(s, 'hera it', 'Meine Energie', 'Strom & Gas', ['Hera'])
+  assert.equal(findShop(debit('HERA SPA'), s)?.name, 'Meine Energie')
+  assert.equal(findShop(debit('HERA RISTORANTE'), s), undefined)
+})
+test('The words of each language tell the connection at home from a mobile plan', () => {
+  for (const [country, name, note, expected] of [
+    ['FR', 'ORANGE', 'Livebox Fibre', 'Internet & Telefon'],
+    ['FR', 'ORANGE', 'Forfait mobile', 'Mobilfunk'],
+    ['FR', 'ORANGE', 'Facture 4711', 'Mobilfunk'],
+    ['IT', 'TIM', 'ADSL casa', 'Internet & Telefon'],
+    ['NL', 'KPN', 'Glasvezel december', 'Internet & Telefon'],
+    ['NL', 'Ziggo', 'Factuur 4711', 'Internet & Telefon'],
+    ['FI', 'DNA', 'Laajakaista', 'Internet & Telefon'],
+    ['PT', 'MEO', 'Carregamento telemovel', 'Mobilfunk'],
+  ])
+    assert.equal(category(debit(name, note), home(country)), expected, name + ' ' + note)
 })
