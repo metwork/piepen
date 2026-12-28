@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
-import { shopIndex, shopSlug } from '../shared/merchants.mjs'
+import { findShop, shopIndex, shopSlug } from '../shared/merchants.mjs'
 import { providers, providerSlug } from '../web/payment-providers.mjs'
 import { embeddedLogos } from '../scripts/logos.mjs'
 import { brandLogos } from '../web/logos.mjs'
@@ -31,7 +31,6 @@ test('Payment services are found in booking names', () => {
   assert.equal(providerSlug('REWE Markt'), undefined)
 })
 test('Common payees are found without false matches', () => {
-  const index = shopIndex({})
   for (const [name, shop] of [
     ['AOK Bayern', 'AOK'],
     ['Rundfunk ARD, ZDF, DRadio', 'Rundfunkbeitrag'],
@@ -40,7 +39,7 @@ test('Common payees are found without false matches', () => {
     ['DKV Mobility Services', undefined],
     ['GLS Gemeinschaftsbank', undefined],
   ])
-    assert.equal(index.lookup({ name, note: '' })?.name, shop, name)
+    assert.equal(findShop({ name, note: '' }, {})?.name, shop, name)
 })
 test('The app only loads the drawn logos of merchants without an icon', () => {
   const hasIcon = (name) => Object.hasOwn(shopFiles, shopSlug(name))

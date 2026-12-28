@@ -63,6 +63,7 @@ const bookingFields = [
   'iban',
   'own',
   'mcc',
+  'country',
   'purchaseDate',
   'reservedOn',
 ]

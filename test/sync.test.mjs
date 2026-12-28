@@ -369,6 +369,7 @@ test('A sync goes on from what the bank delivered before, without what the user 
     iban: 'DE00123456780000004711',
     own: 'hash of the own number',
     mcc: '5411',
+    country: 'DE',
     purchaseDate: '2026-02-27',
     reservedOn: '2026-02-28',
   }
@@ -443,7 +444,7 @@ test('A reconnected bank keeps everything it once delivered for older bookings',
       transaction_date: '2026-03-02',
       credit_debit_indicator: 'DBIT',
       transaction_amount: { currency: 'EUR', amount: '10' },
-      creditor: { name: 'Testladen' },
+      creditor: { name: 'Testladen', postal_address: { country: 'AT' } },
       creditor_account: { iban: 'DE00111122223333444455' },
       remittance_information: ['VISA Kartenzahlung'],
       merchant_category_code: '5411',
@@ -461,7 +462,7 @@ test('A reconnected bank keeps everything it once delivered for older bookings',
   await bank.sync(true)
   const [before] = db.read('finance').rows
   assert.equal(before.iban, 'DE00111122223333444455')
-  for (const field of ['bankId', 'name', 'note', 'peer', 'own', 'mcc', 'purchaseDate'])
+  for (const field of ['bankId', 'name', 'note', 'peer', 'own', 'mcc', 'country', 'purchaseDate'])
     assert.ok(before[field], field)
 
   // A new connection starts without the cached bookings and may only deliver recent ones.

@@ -238,7 +238,7 @@ export const shopFiles = {
  "tchibo": "full",
  "woolworth": "full",
  "tedi": "padded",
- "action-deutschland": "full",
+ "action": "full",
  "kik-textilien": "full",
  "takko": "full",
  "ernstings-family": "full",

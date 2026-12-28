@@ -1,6 +1,7 @@
 // Learns from the corrections of the user which category a booking gets when no rule knows it.
 import { special } from './category-names.mjs'
 import { bankNotice } from './contracts.mjs'
+import { latin } from './letters.mjs'
 import { findShop } from './merchants.mjs'
 import { paidTo, payee, serviceOf } from './payment-services.mjs'
 import { merchant, categoryInfo, learnedCategory } from './engine.mjs'
@@ -29,12 +30,11 @@ function trainingLabel(r, s) {
 }
 function words(text) {
   return (
-    String(text || '')
-      .slice(0, 240)
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .replace(/ß/g, 'ss')
+    latin(
+      String(text || '')
+        .slice(0, 240)
+        .toLowerCase(),
+    )
       .replace(/([aou])e/g, '$1')
       .replace(/\b[a-z]*\d[a-z\d]*\b/g, ' ')
       .replace(

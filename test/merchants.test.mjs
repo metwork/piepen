@@ -35,7 +35,9 @@ test('Every local shop resolves to its own record and an existing category', () 
   assert.ok(list.length >= 500)
   const labels = labelNames(s)
   for (const shop of list) {
-    assert.equal(findShop(debit(shop.name), s), shop)
+    // Some names only count in some countries.
+    for (const country of [...shop.places.values()][0] || [undefined])
+      assert.equal(findShop({ ...debit(shop.name), country }, s), shop, shop.name)
     assert.ok(labels.includes(shop.cat), shop.cat)
   }
   for (const name of ["McDonald's", 'Anthropic', 'OpenAI', 'Spotify', 'REWE', 'Netflix']) {

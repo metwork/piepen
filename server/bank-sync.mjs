@@ -34,6 +34,8 @@ export function syncRuns(api, store, { stored, times, getRange, closing }) {
         continue
       }
       if (scheduled) a.lastRetry = Date.now()
+      // Older connections did not pass it on to their accounts or did not know it themselves.
+      a.country ??= link.country || 'DE'
       const old = previous(a)
       const job = { a, mode, session, wanted: () => enabled(a) }
       const { fresh, error } = await syncAccount(job, old, range, !force && retry)

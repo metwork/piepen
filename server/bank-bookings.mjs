@@ -96,7 +96,9 @@ function toRow(t, { rows, nextId, own, today }, pending = false) {
   const debit = t.credit_debit_indicator === 'DBIT'
   const amount = Math.abs(euro(t.transaction_amount)) * (debit ? -1 : 1)
   const note = [t.remittance_information || ''].flat().join(' ').trim()
-  const name = (debit ? t.creditor : t.debtor)?.name?.trim() || note || unnamed
+  const other = debit ? t.creditor : t.debtor
+  const name = other?.name?.trim() || note || unnamed
+  const country = other?.postal_address?.country
   const party = (debit ? t.creditor_account : t.debtor_account)?.iban
   const bankId = pending
     ? t.entry_reference
@@ -121,6 +123,7 @@ function toRow(t, { rows, nextId, own, today }, pending = false) {
     iban: readableIban(party) || oldRow?.iban,
     own,
     ...(/^\d{4}$/.test(mcc) ? { mcc } : {}),
+    ...(/^[A-Z]{2}$/.test(country) ? { country } : {}),
   }
   if (pending && !t.booking_date && !t.value_date) row.noBookingEstimate = true
   const dates = cardDates({ ...row, pending }, today, t.transaction_date, !!t.card_transaction)
@@ -218,6 +221,7 @@ export function combine(a, old, balance, bookings) {
     id: a.id,
     ...(a.own && { own: a.own }),
     ...(a.iban && { iban: a.iban }),
+    ...(a.country && { country: a.country }),
     name: a.name,
     kind: a.kind,
     bank: true,

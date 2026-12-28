@@ -250,7 +250,7 @@ export const shopSites = {
   Tchibo: 'www.tchibo.de',
   Woolworth: 'www.woolworth.de',
   TEDi: 'www.tedi.com',
-  'Action Deutschland': 'www.action.com/de-de',
+  Action: 'www.action.com/de-de',
   'Kik Textilien': 'www.kik.de',
   Takko: 'www.takko.com',
   "Ernsting's family": 'www.ernstings-family.de',

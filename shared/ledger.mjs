@@ -1,6 +1,8 @@
 // Normalizes stored data and detects internal transfers between own accounts.
 import { special } from './category-names.mjs'
+import { homeCountry } from './countries.mjs'
 import { dayMs } from './dates.mjs'
+import { latin } from './letters.mjs'
 import { findShop } from './merchants.mjs'
 import { isCardPayment } from './purchases.mjs'
 import { key, unnamed } from './rows.mjs'
@@ -17,12 +19,7 @@ import {
 import { pairUp, sharedBookings } from './same-bookings.mjs'
 
 function personKey(name) {
-  const words =
-    String(name || '')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .match(/\p{L}+/gu) || []
+  const words = latin(String(name || '').toLowerCase()).match(/\p{L}+/gu) || []
   return words.length >= 2 &&
     !words.some((w) =>
       [
@@ -283,6 +280,7 @@ export function projected(s, id = '') {
   return {
     ...s,
     accounts: [account],
+    home: homeCountry(s),
     ownerMatch: s.ownerMatch,
     balance: account.balance,
     rows: s.rows.filter((r) => r.account === id),

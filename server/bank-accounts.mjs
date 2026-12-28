@@ -41,6 +41,7 @@ export function newAccount(a, bank) {
       ' · ' +
       (a.account_id?.iban?.slice(-4) || id.slice(0, 4)),
     kind: a.cash_account_type === 'SVGS' ? 'Sparkonto' : 'Girokonto',
+    country: bank.country,
     ...details(a),
   }
 }

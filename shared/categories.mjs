@@ -1,6 +1,7 @@
 // Built-in categories, their hierarchy and the automatic categorization.
 import { categoryName, special } from './category-names.mjs'
 import { t } from './language.mjs'
+import { latin } from './letters.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
 import { paidTo, serviceOf, viaService } from './payment-services.mjs'
 import { key, merchant } from './rows.mjs'
@@ -102,14 +103,7 @@ export const rules = {
   Sonstiges: /$^/,
 }
 // Fold bank-specific spellings only for classification. Keep merchant and contract IDs stable.
-function foldWord(word) {
-  return word
-    .toLowerCase()
-    .replace(/ß/g, 'ss')
-    .replace(/([aou])e/g, '$1')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-}
+const foldWord = (word) => latin(word.toLowerCase()).replace(/([aou])e/g, '$1')
 const businessTypes = {
   'Bücher & Zeitungen': 'Bücherei Buchhandlung Buchhandel Zeitschriften',
   Lebensmittel:

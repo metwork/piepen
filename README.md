@@ -120,6 +120,10 @@ The code holds the English text of everything the interface shows, as in `t('Ove
 
 To add a language, translate a copy of that file and enter its code, for example `fr`, three times at the top of `shared/language.mjs`: with its name, its file and the way it writes dates and numbers. It then appears in the setup and in the settings. The app only loads the file of the chosen language.
 
+### Merchants
+
+`shared/directory.mjs` lists the merchants that Piepen knows, by country and category. The comment at the top explains the notation. `npm test` names every spelling that belongs to two merchants of the same country.
+
 ## License
 
 No open-source license has been selected yet. Names, logos and icons of banks and merchants are trademarks of their respective owners.

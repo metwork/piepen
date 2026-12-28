@@ -1,6 +1,8 @@
 // Booking search. Every word of the query has to match, each in one of three ways:
-// the text (payee, purpose, note), the amount ("29,50", "1.234,50", "1,234.50", "-12", "1234")
+// the text (payee, purpose, note), also without the marks of its letters ("malpka" for "Małpka"),
+// the amount ("29,50", "1.234,50", "1,234.50", "-12", "1234")
 // or the date ("17.05.", "17.05.2026", "17.5.26", "17/05/2026", "05.2026", "2026-05-17").
+import { latin } from './letters.mjs'
 
 // One or two digits at the end are cents. Before them, separators split groups of three digits.
 const amountPattern = /^([+-]?)(\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?:,\d{3})+)(?:[.,](\d\d?))?$/
@@ -40,12 +42,13 @@ function parseDate(word) {
 
 export function matchesSearch(r, text, query) {
   const haystack = text.toLowerCase()
+  const plain = latin(haystack)
   return query
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean)
     .every((term) => {
-      if (haystack.includes(term)) return true
+      if (haystack.includes(term) || plain.includes(latin(term))) return true
       const amount = parseAmount(term)
       if (amount && amountMatches(r, amount)) return true
       const date = parseDate(term)
