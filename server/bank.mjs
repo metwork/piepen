@@ -81,13 +81,14 @@ export function banking(
   }
   // What the app shows of a connection.
   function describeLink(link) {
-    const { id, name, until, error, skipped, accounts } = link
+    const { id, name, country = 'DE', until, error, skipped, accounts } = link
     const failures = failed(link)
     const state = timing(link)
     return {
       ...state,
       id,
       name,
+      country,
       until,
       consent: consent(link),
       background: !!(state.pausedUntil && link.background),

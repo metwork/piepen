@@ -439,10 +439,10 @@ time {
 .imageLogo {
   background: #fff;
   padding: 4px;
+  overflow: hidden;
 }
 .imageLogo.full {
   padding: 0;
-  overflow: hidden;
 }
 .imageLogo img {
   display: block;
@@ -11738,7 +11738,13 @@ var banks = [
     site: "www.haspa.de",
     match: /hamburger sparkasse|haspa/i
   },
-  { slug: "sparkasse", name: "Sparkasse", site: "www.sparkasse.de", match: /sparkasse|^vsk\b/i },
+  {
+    slug: "sparkasse",
+    name: "Sparkasse",
+    site: "www.sparkasse.de",
+    countries: "DE",
+    match: /sparkasse|^vsk\b/i
+  },
   {
     slug: "sparda",
     name: "Sparda-Bank",
@@ -11753,6 +11759,7 @@ var banks = [
     slug: "vr",
     name: "Volksbanken Raiffeisenbanken",
     site: "www.vr.de",
+    countries: "DE",
     // Cooperative banks with names of their own use the Volksbanken Raiffeisenbanken icon.
     match: /volksbank|raiffeisen|\bvr[- ]?(bank|genobank|plus|partnerbank|regionalbank|südbank|verbundbank|mainbank)|spar- und darlehnskasse|spar- (u\.|und) kredit|genossenschaftsbank|geno bank|kurhessische landbank|landbank horlofftal|alxing-brucker|^bsk reichenau|^dkm darlehnskasse|^bank im bistum essen|^bank 1 saar|^(spreewald|cron)bank|^hausbank münchen|^(westerwald|münchner|märkische|dettinger|echterdinger|bensberger|brühler|winterbacher|hüttenberger|mendener|gladbacher|waldeck-frankenberger|sylter|schrobenhausener|bernhauser|onstmettinger|donau-iller|bopfinger|edeka) ?bank|^evenord-bank/i
   },
@@ -11764,21 +11771,23 @@ var banks = [
   },
   { slug: "comdirect", name: "comdirect", site: "www.comdirect.de", match: /comdirect/i },
   { slug: "commerzbank", name: "Commerzbank", site: "www.commerzbank.de", match: /commerzbank/i },
-  { slug: "postbank", name: "Postbank", site: "www.postbank.de", match: /postbank/i },
+  {
+    slug: "postbank",
+    name: "Postbank",
+    site: "www.postbank.de",
+    countries: "DE",
+    match: /postbank/i
+  },
   {
     slug: "hypovereinsbank",
     name: "HypoVereinsbank",
     site: "www.hypovereinsbank.de",
+    countries: "DE",
     match: /hypovereinsbank|unicredit/i
   },
   { slug: "targobank", name: "Targobank", site: "www.targobank.de", match: /targobank/i },
-  // Santander's German website now leads to Openbank.
-  {
-    slug: "openbank",
-    name: "Santander, Openbank",
-    site: "www.openbank.de",
-    match: /santander|openbank/i
-  },
+  { slug: "santander", name: "Santander", site: "www.santander.com", match: /santander/i },
+  { slug: "openbank", name: "Openbank", site: "www.openbank.de", match: /openbank/i },
   {
     slug: "olb",
     name: "Oldenburgische Landesbank",
@@ -11912,7 +11921,13 @@ var banks = [
     site: "www.kd-bank.de",
     match: /kd[- ]bank|bank für kirche und diakonie/i
   },
-  { slug: "apobank", name: "apoBank", site: "www.apobank.de", match: /apobank|apotheker/i },
+  {
+    slug: "apobank",
+    name: "apoBank",
+    site: "www.apobank.de",
+    countries: "DE",
+    match: /apobank|apotheker/i
+  },
   { slug: "mlp", name: "MLP", site: "www.mlp.de", match: /^mlp\b/i },
   {
     slug: "merkur-privatbank",
@@ -12014,9 +12029,1380 @@ var banks = [
     name: "Bankhaus Lampe",
     site: "www.bankhaus-lampe.de",
     match: /bankhaus lampe/i
-  }
+  },
+  // Banks of the other countries with the euro
+  {
+    slug: "raiffeisen",
+    name: "Raiffeisen",
+    site: "www.raiffeisen.at",
+    countries: "AT IT HR SK",
+    match: /raiffeisen|^raika/i
+  },
+  {
+    slug: "erste",
+    name: "Erste Bank und Sparkassen",
+    site: "www.sparkasse.at",
+    countries: "AT HR SI",
+    match: /^erste\b|^sparkasse/i
+  },
+  { slug: "bawag", name: "BAWAG", site: "www.bawag.at", countries: "AT", match: /bawag/i },
+  {
+    slug: "unicredit",
+    name: "UniCredit",
+    site: "www.unicredit.it",
+    countries: "AT BG IT SI SK HR",
+    match: /unicredit|buddy ?bank/i
+  },
+  { slug: "bks", name: "BKS Bank", site: "www.bks.at", countries: "AT HR SI SK", match: /^bks\b/i },
+  { slug: "btv", name: "BTV", site: "www.btv.at", countries: "AT", match: /^btv\b/i },
+  {
+    slug: "hypo-ooe",
+    name: "HYPO Oberösterreich",
+    site: "www.hypo.at",
+    countries: "AT",
+    match: /^hypo (ooe|ober)/i
+  },
+  {
+    slug: "hypo-noe",
+    name: "HYPO NOE",
+    site: "www.hyponoe.at",
+    countries: "AT",
+    match: /^hypo (noe|nieder)/i
+  },
+  {
+    slug: "hypo-tirol",
+    name: "Hypo Tirol",
+    site: "www.hypotirol.com",
+    countries: "AT IT",
+    match: /^hypo tirol/i
+  },
+  {
+    slug: "hypo-vorarlberg",
+    name: "Hypo Vorarlberg",
+    site: "www.hypovbg.at",
+    countries: "AT IT",
+    match: /^hypo vorarlberg/i
+  },
+  {
+    slug: "hypo-burgenland",
+    name: "HYPO-BANK BURGENLAND",
+    site: "www.bank-bgld.at",
+    countries: "AT",
+    match: /burgenland/i
+  },
+  {
+    slug: "addiko",
+    name: "Addiko Bank",
+    site: "www.addiko.at",
+    countries: "AT HR SI",
+    match: /^addiko/i
+  },
+  {
+    slug: "anadi",
+    name: "Anadi Bank",
+    site: "www.anadibank.com",
+    countries: "AT",
+    match: /anadi/i
+  },
+  {
+    slug: "bank-winter",
+    name: "Bank Winter",
+    site: "www.bankwinter.com",
+    countries: "AT",
+    match: /^bank winter/i
+  },
+  { slug: "bank99", name: "bank99", site: "bank99.at", countries: "AT", match: /^bank ?99/i },
+  {
+    slug: "spaengler",
+    name: "Bankhaus Spängler",
+    site: "www.spaengler.at",
+    countries: "AT",
+    match: /spängler/i
+  },
+  {
+    slug: "dolomitenbank",
+    name: "Dolomiten Bank",
+    site: "www.dolomitenbank.at",
+    countries: "AT",
+    match: /dolomiten ?bank/i
+  },
+  {
+    slug: "generali-bank",
+    name: "Generali Bank",
+    site: "www.generalibank.at",
+    countries: "AT",
+    match: /^generali bank/i
+  },
+  {
+    slug: "marchfelder-bank",
+    name: "Marchfelder Bank",
+    site: "www.marchfelderbank.at",
+    countries: "AT",
+    match: /marchfelder/i
+  },
+  {
+    slug: "apobank-at",
+    name: "Österreichische Ärzte- und Apothekerbank",
+    site: "www.apobank.at",
+    countries: "AT",
+    match: /ärzte- und apothekerbank/i
+  },
+  {
+    slug: "schelhammer",
+    name: "Schelhammer Capital",
+    site: "www.schelhammercapital.at",
+    countries: "AT",
+    match: /schelhammer/i
+  },
+  {
+    slug: "schoellerbank",
+    name: "Schoellerbank",
+    site: "www.schoellerbank.at",
+    countries: "AT",
+    match: /schoellerbank/i
+  },
+  {
+    slug: "volksbank-at",
+    name: "Volksbank (Österreich)",
+    site: "www.volksbank.at",
+    countries: "AT",
+    match: /^volksbank/i
+  },
+  {
+    slug: "abn-amro",
+    name: "ABN AMRO",
+    site: "www.abnamro.nl",
+    countries: "NL BE",
+    match: /abn ?amro/i
+  },
+  { slug: "aion", name: "Aion Bank", site: "www.aion.be", countries: "BE", match: /^aion/i },
+  {
+    slug: "argenta",
+    name: "Argenta",
+    site: "www.argenta.be",
+    countries: "BE NL LU",
+    match: /argenta/i
+  },
+  {
+    slug: "van-breda",
+    name: "Bank Van Breda",
+    site: "www.bankvanbreda.be",
+    countries: "BE",
+    match: /van breda/i
+  },
+  { slug: "cph", name: "Banque CPH", site: "www.cph.be", countries: "BE", match: /\bcph\b/i },
+  {
+    slug: "banque-de-luxembourg",
+    name: "Banque de Luxembourg",
+    site: "www.banquedeluxembourg.com",
+    countries: "BE LU",
+    match: /^banque de luxembourg/i
+  },
+  {
+    slug: "banque-transatlantique",
+    name: "Banque Transatlantique",
+    site: "www.banquetransatlantique.com",
+    countries: "BE FR LU",
+    match: /transatlantique/i
+  },
+  { slug: "belfius", name: "Belfius", site: "www.belfius.be", countries: "BE", match: /belfius/i },
+  { slug: "beobank", name: "Beobank", site: "www.beobank.be", countries: "BE", match: /beobank/i },
+  {
+    slug: "bnp-paribas",
+    name: "BNP Paribas",
+    site: "www.bnpparibasfortis.be",
+    countries: "BE FR LU",
+    match: /bnp paribas/i
+  },
+  { slug: "cbc", name: "CBC Banque", site: "www.cbc.be", countries: "BE", match: /^cbc\b/i },
+  { slug: "kbc", name: "KBC Bank", site: "www.kbc.be", countries: "BE", match: /^kbc\b/i },
+  { slug: "crelan", name: "Crelan", site: "www.crelan.be", countries: "BE", match: /crelan/i },
+  {
+    slug: "europabank",
+    name: "Europabank",
+    site: "www.europabank.be",
+    countries: "BE",
+    match: /europabank/i
+  },
+  { slug: "hsbc", name: "HSBC", site: "www.hsbc.com", match: /^hsbc\b/i },
+  {
+    slug: "intesa-sanpaolo",
+    name: "Intesa Sanpaolo",
+    site: "www.intesasanpaolo.com",
+    countries: "IT BE LU SI",
+    match: /^intesa sanpaolo/i
+  },
+  {
+    slug: "keytrade",
+    name: "Keytrade Bank",
+    site: "www.keytradebank.be",
+    countries: "BE",
+    match: /keytrade/i
+  },
+  {
+    slug: "nagelmackers",
+    name: "Nagelmackers",
+    site: "www.nagelmackers.be",
+    countries: "BE",
+    match: /nagelmackers/i
+  },
+  { slug: "sumeria", name: "Sumeria", site: "sumeria.eu", match: /sumeria/i },
+  {
+    slug: "van-lanschot",
+    name: "Van Lanschot Kempen",
+    site: "www.vanlanschotkempen.com",
+    countries: "NL BE",
+    match: /van lanschot/i
+  },
+  { slug: "vdk", name: "vdk bank", site: "www.vdk.be", countries: "BE", match: /^vdk\b/i },
+  {
+    slug: "allianz",
+    name: "Allianz",
+    site: "www.allianz.bg",
+    countries: "BG IT FR",
+    match: /^allianz/i
+  },
+  {
+    slug: "bacb",
+    name: "Bulgarian American Credit Bank",
+    site: "www.bacb.bg",
+    countries: "BG",
+    match: /bulgarian american/i
+  },
+  {
+    slug: "bbr",
+    name: "Bulgarian Development Bank",
+    site: "bbr.bg",
+    countries: "BG",
+    match: /bulgarian development/i
+  },
+  {
+    slug: "d-bank",
+    name: "D Commerce Bank",
+    site: "dbank.bg",
+    countries: "BG",
+    match: /^d commerce/i
+  },
+  { slug: "dsk", name: "DSK Bank", site: "dskbank.bg", countries: "BG", match: /^dsk\b/i },
+  { slug: "fibank", name: "Fibank", site: "www.fibank.bg", countries: "BG", match: /fibank/i },
+  { slug: "ibank", name: "ibank", site: "www.ibank.bg", countries: "BG", match: /^ibank\b/i },
+  {
+    slug: "postbank-bg",
+    name: "Postbank (Bulgarien)",
+    site: "www.postbank.bg",
+    countries: "BG",
+    match: /^postbank/i
+  },
+  {
+    slug: "procredit",
+    name: "ProCredit Bank",
+    site: "www.procreditbank.bg",
+    countries: "BG GR",
+    match: /procredit/i
+  },
+  { slug: "tbi", name: "tbi bank", site: "tbibank.bg", countries: "BG", match: /^tbi\b/i },
+  {
+    slug: "ubb",
+    name: "United Bulgarian Bank",
+    site: "www.ubb.bg",
+    countries: "BG",
+    match: /united bulgarian/i
+  },
+  {
+    slug: "alpha-bank",
+    name: "Alpha Bank",
+    site: "www.alpha.gr",
+    countries: "GR CY",
+    match: /^alpha bank/i
+  },
+  {
+    slug: "bank-of-cyprus",
+    name: "Bank of Cyprus",
+    site: "www.bankofcyprus.com",
+    countries: "CY",
+    match: /bank of cyprus/i
+  },
+  {
+    slug: "eurobank",
+    name: "Eurobank",
+    site: "www.eurobank.gr",
+    countries: "GR CY LU",
+    match: /^eurobank/i
+  },
+  {
+    slug: "credia",
+    name: "Credia Bank",
+    site: "www.crediabank.com",
+    countries: "GR",
+    match: /credia|attica/i
+  },
+  {
+    slug: "epirus",
+    name: "Epirus Bank",
+    site: "www.epirusbank.com",
+    countries: "GR",
+    match: /epirus/i
+  },
+  {
+    slug: "nbg",
+    name: "National Bank of Greece",
+    site: "www.nbg.gr",
+    countries: "GR",
+    match: /national bank of greece/i
+  },
+  {
+    slug: "optima",
+    name: "Optima bank",
+    site: "www.optimabank.gr",
+    countries: "GR",
+    match: /^optima/i
+  },
+  {
+    slug: "piraeus",
+    name: "Piraeus Bank",
+    site: "www.piraeusbank.gr",
+    countries: "GR",
+    match: /piraeus/i
+  },
+  {
+    slug: "citadele",
+    name: "Citadele",
+    site: "www.citadele.lv",
+    countries: "LV EE LT",
+    match: /citadele/i
+  },
+  {
+    slug: "coop-pank",
+    name: "Coop Pank",
+    site: "www.cooppank.ee",
+    countries: "EE",
+    match: /^coop pank/i
+  },
+  { slug: "lhv", name: "LHV", site: "www.lhv.ee", countries: "EE", match: /^lhv\b/i },
+  {
+    slug: "luminor",
+    name: "Luminor",
+    site: "www.luminor.ee",
+    countries: "EE LV LT",
+    match: /luminor/i
+  },
+  { slug: "paysera", name: "Paysera", site: "www.paysera.com", match: /paysera/i },
+  { slug: "seb", name: "SEB", site: "www.seb.ee", countries: "EE LV LT LU FI", match: /^seb\b/i },
+  {
+    slug: "swedbank",
+    name: "Swedbank",
+    site: "www.swedbank.ee",
+    countries: "EE LV LT",
+    match: /swedbank/i
+  },
+  { slug: "bigbank", name: "Bigbank", site: "www.bigbank.lt", countries: "LT", match: /bigbank/i },
+  {
+    slug: "connectpay",
+    name: "ConnectPay",
+    site: "connectpay.com",
+    countries: "LT",
+    match: /connectpay/i
+  },
+  { slug: "kreda", name: "KREDA", site: "www.kreda.lt", countries: "LT", match: /^kreda/i },
+  { slug: "lku", name: "LKU", site: "www.lku.lt", countries: "LT", match: /^lku\b/i },
+  {
+    slug: "mano-bank",
+    name: "Mano Bank",
+    site: "mano.bank",
+    countries: "LT",
+    match: /^mano bank/i
+  },
+  {
+    slug: "artea",
+    name: "Artea (Šiaulių bankas)",
+    site: "www.artea.lt",
+    countries: "LT",
+    match: /šiaulių|^artea/i
+  },
+  { slug: "urbo", name: "Urbo", site: "urbo.lt", countries: "LT", match: /^urbo/i },
+  { slug: "lpb", name: "LPB Bank", site: "www.lpb.lv", countries: "LV", match: /^lpb\b/i },
+  {
+    slug: "rietumu",
+    name: "Rietumu Banka",
+    site: "www.rietumu.com",
+    countries: "LV",
+    match: /rietumu/i
+  },
+  {
+    slug: "signet",
+    name: "Signet Bank",
+    site: "www.signetbank.com",
+    countries: "LV",
+    match: /signet/i
+  },
+  { slug: "abanca", name: "Abanca", site: "www.abanca.com", countries: "ES PT", match: /abanca/i },
+  {
+    slug: "andbank",
+    name: "Andbank",
+    site: "www.andbank.com",
+    countries: "ES LU",
+    match: /^andbank/i
+  },
+  {
+    slug: "arquia",
+    name: "Arquia Bank",
+    site: "www.arquia.com",
+    countries: "ES",
+    match: /arquia/i
+  },
+  {
+    slug: "banca-march",
+    name: "Banca March",
+    site: "www.bancamarch.es",
+    countries: "ES",
+    match: /banca march/i
+  },
+  { slug: "cetelem", name: "Cetelem", site: "www.cetelem.es", countries: "ES", match: /cetelem/i },
+  {
+    slug: "sabadell",
+    name: "Banco Sabadell",
+    site: "www.bancsabadell.com",
+    countries: "ES",
+    match: /sabadell/i
+  },
+  {
+    slug: "inversis",
+    name: "Inversis",
+    site: "www.inversis.com",
+    countries: "ES",
+    match: /inversis/i
+  },
+  {
+    slug: "mediolanum",
+    name: "Banca Mediolanum",
+    site: "www.bancamediolanum.it",
+    countries: "ES IT",
+    match: /mediolanum/i
+  },
+  {
+    slug: "pichincha",
+    name: "Banco Pichincha",
+    site: "www.bancopichincha.es",
+    countries: "ES",
+    match: /pichincha/i
+  },
+  {
+    slug: "bankinter",
+    name: "Bankinter",
+    site: "www.bankinter.com",
+    countries: "ES PT LU",
+    match: /bankinter/i
+  },
+  {
+    slug: "caixa-guissona",
+    name: "Caixa Guissona",
+    site: "www.caixaguissona.com",
+    countries: "ES",
+    match: /guissona/i
+  },
+  {
+    slug: "caixabank",
+    name: "CaixaBank",
+    site: "www.caixabank.es",
+    countries: "ES",
+    match: /^caixabank/i
+  },
+  { slug: "cbnk", name: "CBNK", site: "www.cbnk.es", countries: "ES", match: /^cbnk/i },
+  { slug: "colonya", name: "Colonya", site: "www.colonya.com", countries: "ES", match: /colonya/i },
+  {
+    slug: "creand",
+    name: "Creand",
+    site: "www.creand.es",
+    countries: "ES LU",
+    match: /creand|patrimoines privés/i
+  },
+  {
+    slug: "eurocaja-rural",
+    name: "Eurocaja Rural",
+    site: "eurocajarural.es",
+    countries: "ES",
+    match: /eurocaja/i
+  },
+  {
+    slug: "ibercaja",
+    name: "Ibercaja",
+    site: "www.ibercaja.es",
+    countries: "ES",
+    match: /ibercaja/i
+  },
+  {
+    slug: "kutxabank",
+    name: "Kutxabank",
+    site: "www.kutxabank.es",
+    countries: "ES",
+    match: /^kutxabank/i
+  },
+  {
+    slug: "laboral-kutxa",
+    name: "Laboral Kutxa",
+    site: "www.laboralkutxa.com",
+    countries: "ES",
+    match: /laboral kutxa/i
+  },
+  {
+    slug: "myinvestor",
+    name: "MyInvestor",
+    site: "myinvestor.es",
+    countries: "ES",
+    match: /myinvestor/i
+  },
+  {
+    slug: "renta-4",
+    name: "Renta 4 Banco",
+    site: "www.r4.com",
+    countries: "ES",
+    match: /renta 4/i
+  },
+  {
+    slug: "self-bank",
+    name: "Singular Bank (Self Bank)",
+    site: "www.singularbank.es",
+    countries: "ES",
+    match: /self bank|singular bank/i
+  },
+  {
+    slug: "unicaja",
+    name: "Unicaja",
+    site: "www.unicajabanco.es",
+    countries: "ES",
+    match: /unicaja/i
+  },
+  { slug: "wizink", name: "WiZink", site: "www.wizink.es", countries: "ES PT", match: /wizink/i },
+  {
+    slug: "cajamar",
+    name: "Cajamar",
+    site: "www.cajamar.es",
+    countries: "ES",
+    match: /cajamar|^caixa rural (almenara|altea|burriana|d'alginet|nules|torrent|vila)|^caixa (sant|turís)|caixacallosa|caixalqueries|caixapetrer|^caja rural de (cheste|villar$)|xilxes/i
+  },
+  {
+    slug: "globalcaja",
+    name: "Globalcaja",
+    site: "www.globalcaja.es",
+    countries: "ES",
+    match: /globalcaja/i
+  },
+  {
+    slug: "caixa-popular",
+    name: "Caixa Popular",
+    site: "www.caixapopular.es",
+    countries: "ES",
+    match: /caixa popular/i
+  },
+  {
+    slug: "cajasiete",
+    name: "Cajasiete",
+    site: "www.cajasiete.com",
+    countries: "ES",
+    match: /cajasie/i
+  },
+  {
+    slug: "caja-rural",
+    name: "Caja Rural",
+    site: "www.grupocajarural.es",
+    countries: "ES",
+    match: /ca(j|ix)a rural|ca(j|ix)a viva|caixalmassora|caixa (benicarló|vinaròs)|ruralnostra|cooperativo español/i
+  },
+  { slug: "aktia", name: "Aktia", site: "www.aktia.fi", countries: "FI", match: /aktia/i },
+  {
+    slug: "alandsbanken",
+    name: "Ålandsbanken",
+    site: "www.alandsbanken.fi",
+    countries: "FI",
+    match: /ålandsbanken/i
+  },
+  {
+    slug: "alisa",
+    name: "Alisa Bank",
+    site: "www.alisapankki.fi",
+    countries: "FI",
+    match: /alisa/i
+  },
+  {
+    slug: "danske",
+    name: "Danske Bank",
+    site: "danskebank.fi",
+    countries: "FI IE",
+    match: /danske bank/i
+  },
+  {
+    slug: "morrow",
+    name: "Morrow Bank",
+    site: "www.morrowbank.fi",
+    countries: "FI",
+    match: /morrow/i
+  },
+  { slug: "nordea", name: "Nordea", site: "www.nordea.fi", countries: "FI", match: /nordea/i },
+  {
+    slug: "oma-sp",
+    name: "Oma Säästöpankki",
+    site: "www.omasp.fi",
+    countries: "FI",
+    match: /^oma säästöpankki/i
+  },
+  { slug: "op", name: "OP", site: "www.op.fi", countries: "FI", match: /^op\b/i },
+  {
+    slug: "pop-pankki",
+    name: "POP Pankki",
+    site: "www.poppankki.fi",
+    countries: "FI",
+    match: /^pop pankki/i
+  },
+  {
+    slug: "resurs",
+    name: "Resurs Bank",
+    site: "www.resursbank.fi",
+    countries: "FI",
+    match: /resurs/i
+  },
+  {
+    slug: "s-pankki",
+    name: "S-Pankki",
+    site: "www.s-pankki.fi",
+    countries: "FI",
+    match: /^s-pankki/i
+  },
+  {
+    slug: "saastopankki",
+    name: "Säästöpankki",
+    site: "www.saastopankki.fi",
+    countries: "FI",
+    match: /^säästöpankki/i
+  },
+  {
+    slug: "st1-finance",
+    name: "St1 Finance",
+    site: "st1finance.fi",
+    countries: "FI",
+    match: /^st1/i
+  },
+  { slug: "axa", name: "AXA Banque", site: "www.axa.fr", countries: "FR", match: /^axa\b/i },
+  { slug: "arkea", name: "Arkéa", site: "www.arkea.com", countries: "FR", match: /ark[ée]a/i },
+  {
+    slug: "boursobank",
+    name: "BoursoBank",
+    site: "www.boursobank.com",
+    countries: "FR",
+    match: /bourso/i
+  },
+  { slug: "bred", name: "BRED", site: "www.bred.fr", countries: "FR", match: /^bred\b/i },
+  {
+    slug: "cgd",
+    name: "Caixa Geral de Depósitos",
+    site: "www.cgd.pt",
+    countries: "PT FR ES LU",
+    match: /geral de depósitos/i
+  },
+  { slug: "creatis", name: "Creatis", site: "www.creatis.fr", countries: "FR", match: /creatis/i },
+  {
+    slug: "indosuez",
+    name: "Indosuez",
+    site: "ca-indosuez.com",
+    countries: "FR LU",
+    match: /indosuez/i
+  },
+  {
+    slug: "ccf",
+    name: "CCF",
+    site: "www.ccf.fr",
+    countries: "FR",
+    match: /crédit commercial de france|^ccf\b/i
+  },
+  { slug: "cic", name: "CIC", site: "www.cic.fr", countries: "FR", match: /\bcic\b/i },
+  {
+    slug: "credit-municipal",
+    name: "Crédit Municipal",
+    site: "www.creditmunicipal.fr",
+    countries: "FR",
+    match: /crédit municipal/i
+  },
+  {
+    slug: "credit-mutuel",
+    name: "Crédit Mutuel",
+    site: "www.creditmutuel.fr",
+    countries: "FR",
+    match: /crédit mutuel/i
+  },
+  {
+    slug: "fortuneo",
+    name: "Fortuneo",
+    site: "www.fortuneo.fr",
+    countries: "FR",
+    match: /fortuneo/i
+  },
+  {
+    slug: "banque-postale",
+    name: "La Banque Postale",
+    site: "www.labanquepostale.fr",
+    countries: "FR",
+    match: /banque postale/i
+  },
+  {
+    slug: "lazard",
+    name: "Lazard Frères Banque",
+    site: "www.lazardfreresbanque.fr",
+    countries: "FR",
+    match: /lazard/i
+  },
+  { slug: "lcl", name: "LCL", site: "www.lcl.fr", countries: "FR", match: /^lcl\b/i },
+  {
+    slug: "louvre",
+    name: "Louvre Banque Privée",
+    site: "www.louvrebanqueprivee.fr",
+    countries: "FR",
+    match: /louvre banque/i
+  },
+  {
+    slug: "milleis",
+    name: "Milleis Banque",
+    site: "www.milleis.fr",
+    countries: "FR",
+    match: /milleis/i
+  },
+  {
+    slug: "monabanq",
+    name: "Monabanq",
+    site: "www.monabanq.com",
+    countries: "FR",
+    match: /monabanq/i
+  },
+  {
+    slug: "neuflize",
+    name: "Neuflize OBC",
+    site: "www.neuflizeobc.fr",
+    countries: "FR",
+    match: /neuflize/i
+  },
+  {
+    slug: "societe-generale",
+    name: "Société Générale",
+    site: "particuliers.sg.fr",
+    countries: "FR LU",
+    match: /société générale/i
+  },
+  {
+    slug: "banque-populaire",
+    name: "Banque Populaire",
+    site: "www.banquepopulaire.fr",
+    countries: "FR",
+    match: /^banque populaire/i
+  },
+  {
+    slug: "caisse-epargne",
+    name: "Caisse d'Epargne",
+    site: "www.caisse-epargne.fr",
+    countries: "FR",
+    match: /caisse d.[eé]pargne/i
+  },
+  {
+    slug: "palatine",
+    name: "Banque Palatine",
+    site: "www.palatine.fr",
+    countries: "FR",
+    match: /palatine/i
+  },
+  {
+    slug: "credit-cooperatif",
+    name: "Crédit Coopératif",
+    site: "www.credit-cooperatif.coop",
+    countries: "FR",
+    match: /crédit coopératif/i
+  },
+  {
+    slug: "credit-agricole",
+    name: "Crédit Agricole",
+    site: "www.credit-agricole.fr",
+    countries: "FR IT",
+    match: /cr[ée]dit agricole/i
+  },
+  {
+    slug: "banque-chalus",
+    name: "Banque Chalus",
+    site: "www.banque-chalus.fr",
+    countries: "FR",
+    match: /chalus/i
+  },
+  {
+    slug: "agram",
+    name: "Agram banka",
+    site: "www.agrambanka.hr",
+    countries: "HR",
+    match: /agram/i
+  },
+  {
+    slug: "croatia-banka",
+    name: "Croatia banka",
+    site: "www.croatiabanka.hr",
+    countries: "HR",
+    match: /^croatia banka/i
+  },
+  {
+    slug: "hpb",
+    name: "Hrvatska poštanska banka",
+    site: "www.hpb.hr",
+    countries: "HR",
+    match: /^hpb\b/i
+  },
+  {
+    slug: "ikb",
+    name: "Istarska kreditna banka",
+    site: "www.ikb.hr",
+    countries: "HR",
+    match: /^ikb\b/i
+  },
+  { slug: "otp", name: "OTP banka", site: "www.otpbanka.hr", countries: "HR SI", match: /^otp\b/i },
+  {
+    slug: "pbz",
+    name: "Privredna banka Zagreb",
+    site: "www.pbz.hr",
+    countries: "HR",
+    match: /^pbz\b/i
+  },
+  {
+    slug: "podravska",
+    name: "Podravska banka",
+    site: "www.poba.hr",
+    countries: "HR",
+    match: /podravska/i
+  },
+  {
+    slug: "samoborska",
+    name: "Samoborska banka",
+    site: "www.sabank.hr",
+    countries: "HR",
+    match: /samoborska/i
+  },
+  {
+    slug: "slatinska",
+    name: "Slatinska banka",
+    site: "www.slatinska-banka.hr",
+    countries: "HR",
+    match: /slatinska/i
+  },
+  {
+    slug: "zaba",
+    name: "Zagrebačka banka",
+    site: "www.zaba.hr",
+    countries: "HR",
+    match: /zagrebačka/i
+  },
+  { slug: "aib", name: "AIB", site: "aib.ie", countries: "IE", match: /^aib\b/i },
+  {
+    slug: "an-post-money",
+    name: "An Post Money",
+    site: "www.anpost.com",
+    countries: "IE",
+    match: /an post/i
+  },
+  {
+    slug: "bank-of-ireland",
+    name: "Bank of Ireland",
+    site: "www.bankofireland.com",
+    countries: "IE",
+    match: /bank of ireland/i
+  },
+  { slug: "ebs", name: "EBS", site: "www.ebs.ie", countries: "IE", match: /^ebs\b/i },
+  {
+    slug: "ptsb",
+    name: "Permanent TSB",
+    site: "www.ptsb.ie",
+    countries: "IE",
+    match: /permanent tsb|^ptsb/i
+  },
+  {
+    slug: "aidexa",
+    name: "Banca AideXa",
+    site: "www.aidexa.it",
+    countries: "IT",
+    match: /aidexa/i
+  },
+  {
+    slug: "banca-akros",
+    name: "Banca Akros",
+    site: "www.bancaakros.it",
+    countries: "IT",
+    match: /akros/i
+  },
+  {
+    slug: "aletti",
+    name: "Banca Aletti",
+    site: "www.alettibank.it",
+    countries: "IT",
+    match: /aletti/i
+  },
+  {
+    slug: "cesare-ponti",
+    name: "Banca Cesare Ponti",
+    site: "www.bancacesareponti.it",
+    countries: "IT",
+    match: /cesare ponti/i
+  },
+  {
+    slug: "banco-sardegna",
+    name: "Banco di Sardegna",
+    site: "www.bancosardegna.it",
+    countries: "IT",
+    match: /banco di sardegna/i
+  },
+  { slug: "bper", name: "BPER Banca", site: "www.bper.it", countries: "IT", match: /^bper\b/i },
+  {
+    slug: "credem",
+    name: "Credem",
+    site: "www.credem.it",
+    countries: "IT",
+    match: /credito emiliano|credem|euromobiliare/i
+  },
+  {
+    slug: "mps",
+    name: "Monte dei Paschi di Siena",
+    site: "www.mps.it",
+    countries: "IT",
+    match: /monte dei paschi/i
+  },
+  {
+    slug: "bnl",
+    name: "BNL",
+    site: "bnl.it",
+    countries: "IT",
+    match: /nazionale del lavoro|^bnl\b/i
+  },
+  {
+    slug: "passadore",
+    name: "Banca Passadore",
+    site: "www.bancapassadore.it",
+    countries: "IT",
+    match: /passadore/i
+  },
+  {
+    slug: "sella",
+    name: "Banca Sella",
+    site: "www.sella.it",
+    countries: "IT",
+    match: /\bsella\b/i
+  },
+  { slug: "widiba", name: "Widiba", site: "www.widiba.it", countries: "IT", match: /widiba/i },
+  {
+    slug: "banco-bpm",
+    name: "Banco BPM",
+    site: "www.bancobpm.it",
+    countries: "IT",
+    match: /banco bpm/i
+  },
+  {
+    slug: "desio",
+    name: "Banco Desio",
+    site: "www.bancodesio.it",
+    countries: "IT",
+    match: /desio/i
+  },
+  {
+    slug: "fideuram",
+    name: "Fideuram",
+    site: "www.fideuram.it",
+    countries: "IT",
+    match: /fideuram/i
+  },
+  {
+    slug: "fiditalia",
+    name: "Fiditalia",
+    site: "www.fiditalia.it",
+    countries: "IT",
+    match: /fiditalia/i
+  },
+  {
+    slug: "findomestic",
+    name: "Findomestic",
+    site: "www.findomestic.it",
+    countries: "IT",
+    match: /findomestic/i
+  },
+  { slug: "fineco", name: "FinecoBank", site: "finecobank.com", countries: "IT", match: /fineco/i },
+  {
+    slug: "illimity",
+    name: "illimity",
+    site: "www.illimity.com",
+    countries: "IT",
+    match: /illimity/i
+  },
+  { slug: "isybank", name: "isybank", site: "www.isybank.com", countries: "IT", match: /isybank/i },
+  {
+    slug: "mediobanca-premier",
+    name: "Mediobanca Premier",
+    site: "www.mediobancapremier.com",
+    countries: "IT",
+    match: /mediobanca premier/i
+  },
+  {
+    slug: "mediobanca",
+    name: "Mediobanca",
+    site: "www.mediobanca.com",
+    countries: "IT",
+    match: /^mediobanca/i
+  },
+  {
+    slug: "banca-generali",
+    name: "Banca Generali",
+    site: "www.bancagenerali.com",
+    countries: "IT",
+    match: /banca generali/i
+  },
+  {
+    slug: "banca-etica",
+    name: "Banca Etica",
+    site: "www.bancaetica.it",
+    countries: "IT",
+    match: /banca etica/i
+  },
+  {
+    slug: "ifis",
+    name: "Banca Ifis",
+    site: "www.bancaifis.it",
+    countries: "IT",
+    match: /banca ifis/i
+  },
+  {
+    slug: "asti",
+    name: "Banca di Asti",
+    site: "www.bancadiasti.it",
+    countries: "IT",
+    match: /risparmio di asti|banca di asti/i
+  },
+  {
+    slug: "sparkasse-bozen",
+    name: "Sparkasse (Südtirol)",
+    site: "www.sparkasse.it",
+    countries: "IT",
+    match: /risparmio di bolzano|sparkasse/i
+  },
+  {
+    slug: "civibank",
+    name: "CiviBank",
+    site: "www.civibank.it",
+    countries: "IT",
+    match: /civibank/i
+  },
+  {
+    slug: "volksbank-it",
+    name: "Volksbank (Südtirol)",
+    site: "www.volksbank.it",
+    countries: "IT",
+    match: /alto adige|^volksbank/i
+  },
+  {
+    slug: "puglia-basilicata",
+    name: "Banca Popolare di Puglia e Basilicata",
+    site: "www.bppb.it",
+    countries: "IT",
+    match: /puglia e basilicata/i
+  },
+  {
+    slug: "popolare-pugliese",
+    name: "Banca Popolare Pugliese",
+    site: "www.bpp.it",
+    countries: "IT",
+    match: /popolare pugliese/i
+  },
+  {
+    slug: "bapr",
+    name: "Banca Agricola Popolare di Sicilia",
+    site: "www.bapr.it",
+    countries: "IT",
+    match: /agricola popolare/i
+  },
+  {
+    slug: "profilo",
+    name: "Banca Profilo",
+    site: "www.bancaprofilo.it",
+    countries: "IT",
+    match: /banca profilo/i
+  },
+  {
+    slug: "cassa-ravenna",
+    name: "La Cassa di Ravenna",
+    site: "www.lacassa.com",
+    countries: "IT",
+    match: /cassa di ravenna/i
+  },
+  { slug: "ibl", name: "IBL Banca", site: "www.iblbanca.it", countries: "IT", match: /^ibl\b/i },
+  {
+    slug: "valsabbina",
+    name: "Banca Valsabbina",
+    site: "www.bancavalsabbina.com",
+    countries: "IT",
+    match: /valsabbina/i
+  },
+  { slug: "bdm", name: "BdM Banca", site: "www.bdmbanca.it", countries: "IT", match: /^bdm\b/i },
+  {
+    slug: "fucino",
+    name: "Banca del Fucino",
+    site: "www.bancafucino.it",
+    countries: "IT",
+    match: /fucino/i
+  },
+  {
+    slug: "banca-imola",
+    name: "Banca di Imola",
+    site: "www.bancadiimola.it",
+    countries: "IT",
+    match: /banca di imola/i
+  },
+  {
+    slug: "banca-piacenza",
+    name: "Banca di Piacenza",
+    site: "www.bancadipiacenza.it",
+    countries: "IT",
+    match: /banca di piacenza/i
+  },
+  {
+    slug: "banca-piemonte",
+    name: "Banca del Piemonte",
+    site: "www.bancadelpiemonte.it",
+    countries: "IT",
+    match: /banca del piemonte/i
+  },
+  { slug: "cherry", name: "Cherry Bank", site: "cherrybank.it", countries: "IT", match: /cherry/i },
+  {
+    slug: "blu-banca",
+    name: "Blu Banca",
+    site: "www.blubanca.it",
+    countries: "IT",
+    match: /blu banca/i
+  },
+  {
+    slug: "banca-progetto",
+    name: "Banca Progetto",
+    site: "www.bancaprogetto.it",
+    countries: "IT",
+    match: /banca progetto/i
+  },
+  {
+    slug: "banca-bologna",
+    name: "Banca di Bologna",
+    site: "www.bancadibologna.it",
+    countries: "IT",
+    match: /banca di bologna/i
+  },
+  {
+    slug: "bcc",
+    name: "BCC Iccrea",
+    site: "www.gruppobcciccrea.it",
+    countries: "IT",
+    match: /\bbcc\b|credito cooperativo|iccrea|rurale ed artigiana/i
+  },
+  {
+    slug: "cassa-centrale",
+    name: "Cassa Centrale, Casse Rurali",
+    site: "www.cassacentrale.it",
+    countries: "IT",
+    match: /cassa centrale|cass[ae] rural[ei]/i
+  },
+  {
+    slug: "spuerkeess",
+    name: "Spuerkeess",
+    site: "www.spuerkeess.lu",
+    countries: "LU",
+    match: /spuerkeess/i
+  },
+  {
+    slug: "safra-sarasin",
+    name: "J. Safra Sarasin",
+    site: "www.jsafrasarasin.com",
+    countries: "LU",
+    match: /safra sarasin/i
+  },
+  {
+    slug: "btg",
+    name: "BTG Pactual",
+    site: "www.btgpactual.com",
+    countries: "LU",
+    match: /btg pactual/i
+  },
+  {
+    slug: "julius-baer",
+    name: "Julius Bär",
+    site: "www.juliusbaer.com",
+    countries: "LU",
+    match: /julius b[aä]e?r/i
+  },
+  {
+    slug: "swissquote",
+    name: "Swissquote",
+    site: "www.swissquote.com",
+    countries: "LU",
+    match: /swissquote/i
+  },
+  {
+    slug: "ubp",
+    name: "Union Bancaire Privée",
+    site: "www.ubp.com",
+    countries: "LU",
+    match: /union bancaire/i
+  },
+  {
+    slug: "bov",
+    name: "Bank of Valletta",
+    site: "www.bov.com",
+    countries: "MT",
+    match: /bank of val/i
+  },
+  {
+    slug: "asn",
+    name: "ASN Bank, SNS, RegioBank",
+    site: "www.asnbank.nl",
+    countries: "NL",
+    match: /de volksbank|^(asn|sns|regio)/i
+  },
+  { slug: "bng", name: "BNG Bank", site: "www.bngbank.nl", countries: "NL", match: /^bng\b/i },
+  {
+    slug: "handelsbanken",
+    name: "Handelsbanken",
+    site: "www.handelsbanken.nl",
+    countries: "NL",
+    match: /handelsbanken/i
+  },
+  { slug: "knab", name: "Knab", site: "www.knab.nl", countries: "NL", match: /^knab/i },
+  {
+    slug: "nexent",
+    name: "Nexent Bank",
+    site: "www.nexentbank.nl",
+    countries: "NL",
+    match: /nexent/i
+  },
+  {
+    slug: "nn-bank",
+    name: "Nationale-Nederlanden Bank",
+    site: "www.nn.nl",
+    countries: "NL",
+    match: /^nn bank/i
+  },
+  {
+    slug: "rabobank",
+    name: "Rabobank",
+    site: "www.rabobank.nl",
+    countries: "NL",
+    match: /rabobank/i
+  },
+  {
+    slug: "activobank",
+    name: "ActivoBank",
+    site: "www.activobank.pt",
+    countries: "PT",
+    match: /activo ?bank/i
+  },
+  {
+    slug: "atlantico",
+    name: "ATLANTICO Europa",
+    site: "www.atlantico.eu",
+    countries: "PT",
+    match: /atlantico/i
+  },
+  {
+    slug: "bni",
+    name: "Banco BNI Europa",
+    site: "bnieuropa.pt",
+    countries: "PT",
+    match: /bni europa/i
+  },
+  { slug: "bpi", name: "Banco BPI", site: "www.bancobpi.pt", countries: "PT", match: /banco bpi/i },
+  {
+    slug: "millennium-bcp",
+    name: "Millennium bcp",
+    site: "www.millenniumbcp.pt",
+    countries: "PT",
+    match: /comercial portugu[eê]s|millennium/i
+  },
+  { slug: "big", name: "BiG", site: "www.big.pt", countries: "PT", match: /^big$/i },
+  { slug: "bpg", name: "BPG", site: "www.bpg.pt", countries: "PT", match: /^bpg\b/i },
+  {
+    slug: "montepio",
+    name: "Banco Montepio",
+    site: "www.bancomontepio.pt",
+    countries: "PT",
+    match: /montepio/i
+  },
+  {
+    slug: "cemah",
+    name: "Caixa Económica da Misericórdia de Angra",
+    site: "www.cemah.pt",
+    countries: "PT",
+    match: /misericórdia de angra/i
+  },
+  { slug: "cofidis", name: "Cofidis", site: "www.cofidis.pt", countries: "PT", match: /cofidis/i },
+  {
+    slug: "novobanco",
+    name: "novobanco",
+    site: "www.novobanco.pt",
+    countries: "PT",
+    match: /novobanco/i
+  },
+  {
+    slug: "credito-agricola",
+    name: "Crédito Agrícola",
+    site: "www.creditoagricola.pt",
+    countries: "PT",
+    match: /crédito agr[ií]cola|^c\.?c\.?a\.?m/i
+  },
+  {
+    slug: "dbs",
+    name: "Deželna banka Slovenije",
+    site: "www.dbs.si",
+    countries: "SI",
+    match: /^dbs\b/i
+  },
+  {
+    slug: "delavska",
+    name: "Delavska hranilnica",
+    site: "www.delavska-hranilnica.si",
+    countries: "SI",
+    match: /delavska/i
+  },
+  {
+    slug: "gorenjska",
+    name: "Gorenjska banka",
+    site: "www.gbkr.si",
+    countries: "SI",
+    match: /gorenjska/i
+  },
+  { slug: "lon", name: "LON", site: "www.lon.si", countries: "SI", match: /^lon\b/i },
+  { slug: "nlb", name: "NLB", site: "www.nlb.si", countries: "SI", match: /^nlb\b/i },
+  {
+    slug: "primorska",
+    name: "Primorska hranilnica Vipava",
+    site: "www.phv.si",
+    countries: "SI",
+    match: /primorska hranilnica/i
+  },
+  { slug: "365-bank", name: "365.bank", site: "365.bank", countries: "SK", match: /^365/i },
+  { slug: "csob", name: "ČSOB", site: "www.csob.sk", countries: "SK", match: /^čsob/i },
+  { slug: "mbank", name: "mBank", site: "www.mbank.sk", countries: "SK", match: /^mbank/i },
+  {
+    slug: "slsp",
+    name: "Slovenská sporiteľňa",
+    site: "www.slsp.sk",
+    countries: "SK",
+    match: /slovenská sporiteľňa/i
+  },
+  {
+    slug: "tatra",
+    name: "Tatra banka",
+    site: "www.tatrabanka.sk",
+    countries: "SK",
+    match: /tatra banka/i
+  },
+  { slug: "vub", name: "VÚB banka", site: "www.vub.sk", countries: "SK", match: /^vúb/i },
+  { slug: "dipocket", name: "DiPocket", site: "www.dipocket.org", match: /dipocket/i },
+  { slug: "finductive", name: "Finductive", site: "finductive.com", match: /finductive/i },
+  { slug: "genome", name: "Genome", site: "genome.eu", match: /^genome/i },
+  { slug: "ibanfirst", name: "iBanFirst", site: "ibanfirst.com", match: /ibanfirst/i }
 ];
-var bankSlug = (name) => banks.find((b) => b.match.test(name))?.slug;
+var bankSlug = (name, country = "DE") => banks.find(
+  ({ countries: countries3, match }) => (!countries3 || countries3.split(" ").includes(country)) && match.test(name.normalize())
+)?.slug;
 
 // web/bank-files.mjs
 var bankFiles = {
@@ -12032,6 +13418,7 @@ var bankFiles = {
   "postbank": "full",
   "hypovereinsbank": "padded",
   "targobank": "full",
+  "santander": "padded",
   "openbank": "full",
   "olb": "full",
   "bw-bank": "full",
@@ -12099,10 +13486,12 @@ var bankFiles = {
   "sozialbank": "full",
   "steyler-bank": "full",
   "berenberg": "padded",
+  "donner-reuschel": "padded",
   "merck-finck": "full",
   "warburg": "full",
   "oddo-bhf": "full",
   "lbbw": "full",
+  "nord-lb": "padded",
   "oberbank": "padded",
   "ubs": "padded",
   "pleo": "full",
@@ -12110,12 +13499,259 @@ var bankFiles = {
   "bbva": "full",
   "castell-bank": "full",
   "fugger-bank": "padded",
-  "bankhaus-lampe": "full"
+  "bankhaus-lampe": "full",
+  "raiffeisen": "full",
+  "erste": "full",
+  "bawag": "padded",
+  "unicredit": "padded",
+  "bks": "padded",
+  "btv": "padded",
+  "hypo-ooe": "padded",
+  "hypo-noe": "full",
+  "hypo-tirol": "full",
+  "hypo-vorarlberg": "full",
+  "hypo-burgenland": "full",
+  "addiko": "padded",
+  "anadi": "padded",
+  "bank-winter": "full",
+  "bank99": "full",
+  "spaengler": "full",
+  "dolomitenbank": "padded",
+  "marchfelder-bank": "padded",
+  "apobank-at": "full",
+  "schelhammer": "padded",
+  "schoellerbank": "padded",
+  "volksbank-at": "padded",
+  "abn-amro": "padded",
+  "aion": "padded",
+  "argenta": "padded",
+  "van-breda": "padded",
+  "cph": "padded",
+  "banque-de-luxembourg": "full",
+  "banque-transatlantique": "full",
+  "belfius": "full",
+  "beobank": "padded",
+  "bnp-paribas": "full",
+  "cbc": "padded",
+  "kbc": "padded",
+  "crelan": "padded",
+  "europabank": "full",
+  "hsbc": "padded",
+  "intesa-sanpaolo": "padded",
+  "keytrade": "padded",
+  "nagelmackers": "padded",
+  "sumeria": "full",
+  "van-lanschot": "full",
+  "vdk": "padded",
+  "allianz": "padded",
+  "bacb": "full",
+  "bbr": "full",
+  "d-bank": "padded",
+  "dsk": "padded",
+  "fibank": "padded",
+  "ibank": "padded",
+  "postbank-bg": "full",
+  "procredit": "padded",
+  "tbi": "full",
+  "ubb": "padded",
+  "alpha-bank": "full",
+  "bank-of-cyprus": "full",
+  "eurobank": "padded",
+  "credia": "padded",
+  "epirus": "padded",
+  "nbg": "full",
+  "optima": "full",
+  "piraeus": "full",
+  "citadele": "full",
+  "coop-pank": "padded",
+  "lhv": "padded",
+  "luminor": "padded",
+  "paysera": "padded",
+  "seb": "padded",
+  "swedbank": "padded",
+  "bigbank": "padded",
+  "connectpay": "padded",
+  "lku": "padded",
+  "mano-bank": "padded",
+  "artea": "padded",
+  "urbo": "padded",
+  "lpb": "full",
+  "rietumu": "padded",
+  "signet": "full",
+  "abanca": "padded",
+  "andbank": "padded",
+  "arquia": "full",
+  "banca-march": "padded",
+  "cetelem": "padded",
+  "sabadell": "padded",
+  "mediolanum": "padded",
+  "pichincha": "padded",
+  "bankinter": "padded",
+  "caixa-guissona": "padded",
+  "caixabank": "padded",
+  "cbnk": "padded",
+  "colonya": "padded",
+  "creand": "padded",
+  "eurocaja-rural": "full",
+  "ibercaja": "padded",
+  "kutxabank": "full",
+  "laboral-kutxa": "padded",
+  "myinvestor": "full",
+  "renta-4": "full",
+  "self-bank": "full",
+  "unicaja": "padded",
+  "wizink": "full",
+  "cajamar": "full",
+  "globalcaja": "padded",
+  "caixa-popular": "padded",
+  "cajasiete": "padded",
+  "caja-rural": "full",
+  "aktia": "full",
+  "alandsbanken": "padded",
+  "alisa": "full",
+  "danske": "padded",
+  "morrow": "padded",
+  "nordea": "padded",
+  "oma-sp": "padded",
+  "op": "padded",
+  "pop-pankki": "full",
+  "resurs": "padded",
+  "s-pankki": "padded",
+  "saastopankki": "padded",
+  "st1-finance": "full",
+  "axa": "full",
+  "arkea": "padded",
+  "boursobank": "padded",
+  "bred": "full",
+  "cgd": "padded",
+  "creatis": "padded",
+  "ccf": "full",
+  "cic": "padded",
+  "credit-municipal": "padded",
+  "credit-mutuel": "padded",
+  "fortuneo": "padded",
+  "banque-postale": "padded",
+  "lazard": "full",
+  "lcl": "full",
+  "louvre": "full",
+  "milleis": "padded",
+  "monabanq": "full",
+  "neuflize": "padded",
+  "societe-generale": "full",
+  "banque-populaire": "padded",
+  "caisse-epargne": "full",
+  "palatine": "padded",
+  "credit-cooperatif": "padded",
+  "credit-agricole": "padded",
+  "banque-chalus": "padded",
+  "agram": "padded",
+  "croatia-banka": "full",
+  "hpb": "full",
+  "ikb": "padded",
+  "otp": "full",
+  "pbz": "padded",
+  "podravska": "padded",
+  "slatinska": "padded",
+  "zaba": "padded",
+  "aib": "full",
+  "an-post-money": "padded",
+  "bank-of-ireland": "padded",
+  "ebs": "full",
+  "ptsb": "full",
+  "aidexa": "padded",
+  "banca-akros": "padded",
+  "aletti": "padded",
+  "cesare-ponti": "padded",
+  "banco-sardegna": "padded",
+  "bper": "full",
+  "credem": "full",
+  "mps": "padded",
+  "bnl": "padded",
+  "passadore": "full",
+  "sella": "full",
+  "widiba": "full",
+  "banco-bpm": "padded",
+  "desio": "padded",
+  "fideuram": "full",
+  "fiditalia": "full",
+  "findomestic": "padded",
+  "fineco": "full",
+  "illimity": "padded",
+  "isybank": "padded",
+  "mediobanca-premier": "full",
+  "mediobanca": "padded",
+  "banca-generali": "padded",
+  "banca-etica": "full",
+  "ifis": "padded",
+  "asti": "full",
+  "sparkasse-bozen": "full",
+  "civibank": "padded",
+  "volksbank-it": "padded",
+  "puglia-basilicata": "padded",
+  "popolare-pugliese": "full",
+  "bapr": "padded",
+  "profilo": "padded",
+  "cassa-ravenna": "padded",
+  "ibl": "padded",
+  "valsabbina": "padded",
+  "bdm": "padded",
+  "fucino": "padded",
+  "banca-imola": "padded",
+  "banca-piacenza": "padded",
+  "banca-piemonte": "padded",
+  "cherry": "padded",
+  "blu-banca": "padded",
+  "banca-progetto": "padded",
+  "banca-bologna": "full",
+  "bcc": "padded",
+  "cassa-centrale": "full",
+  "spuerkeess": "full",
+  "safra-sarasin": "full",
+  "btg": "padded",
+  "julius-baer": "full",
+  "swissquote": "padded",
+  "ubp": "full",
+  "bov": "padded",
+  "asn": "padded",
+  "bng": "padded",
+  "handelsbanken": "full",
+  "knab": "padded",
+  "nexent": "padded",
+  "nn-bank": "padded",
+  "rabobank": "padded",
+  "activobank": "padded",
+  "atlantico": "padded",
+  "bni": "full",
+  "bpi": "full",
+  "millennium-bcp": "full",
+  "big": "full",
+  "bpg": "padded",
+  "montepio": "full",
+  "cemah": "full",
+  "cofidis": "full",
+  "novobanco": "full",
+  "credito-agricola": "full",
+  "dbs": "full",
+  "delavska": "padded",
+  "gorenjska": "padded",
+  "lon": "padded",
+  "nlb": "padded",
+  "primorska": "padded",
+  "365-bank": "padded",
+  "csob": "padded",
+  "mbank": "full",
+  "slsp": "full",
+  "tatra": "full",
+  "vub": "padded",
+  "dipocket": "padded",
+  "finductive": "padded",
+  "genome": "full",
+  "ibanfirst": "full"
 };
 
 // web/ui/bank-icons.mjs
 function bankBadge(link) {
-  const slug = bankSlug(link.name);
+  const slug = bankSlug(link.name, link.country);
   if (!slug || !Object.hasOwn(bankFiles, slug))
     return '<span class="badge" aria-hidden="true">' + icon("bank") + "</span>";
   return '<span class="logo imageLogo ' + bankFiles[slug] + '" aria-hidden="true"><img src="/banks/' + slug + '.png" alt=""></span>';
@@ -12826,8 +14462,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.28-8";
-var fingerprint = "ed5b385fbc83";
+var version = "2026.12.28-9";
+var fingerprint = "4e6c4f76353f";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -13670,9 +15306,11 @@ var shopImage = (shop) => shop && app.data.shopImages?.[shop.id] || "";
 function shopBadge(name, shop, { service, image = shopImage(shop), lazy } = {}) {
   if (image) return imageBadge(image, "full", lazy);
   const brand = shop?.brand;
-  const slug = [brand && shopSlug(brand), service || providerSlug(name)].find(
-    (s) => s && Object.hasOwn(shopFiles, s)
-  );
+  const slug = [
+    brand && shopSlug(shop.id),
+    brand && shopSlug(brand),
+    service || providerSlug(name)
+  ].find((s) => s && Object.hasOwn(shopFiles, s));
   if (slug) return imageBadge(shopIcon(slug), shopFiles[slug], lazy);
   const logo2 = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand];
   if (logo2) {

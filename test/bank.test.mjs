@@ -233,6 +233,7 @@ test('Simulated Enable Banking · consent, pages, card, refresh and revocation',
   await service.sync()
   assert.equal(requests, 6)
   const { accounts, links } = service.snapshot()
+  assert.equal(links[0].country, 'DE')
   assert.equal(accounts[1].kind, 'Girokonto')
   assert.equal(accounts[0].rows[0].mcc, '5411')
   assert.equal(accounts[0].rows[0].amount, -1000)

@@ -24,11 +24,14 @@ export const shopImage = (shop) => (shop && app.data.shopImages?.[shop.id]) || '
 export function shopBadge(name, shop, { service, image = shopImage(shop), lazy } = {}) {
   if (image) return imageBadge(image, 'full', lazy)
   // Without a picture of the user, icons from web/shops/ come first: the merchant's own, else that
-  // of the payment service. Simple Icons logos and then initials fill the rest.
+  // of the payment service. Simple Icons logos and then initials fill the rest. Merchants of the same
+  // name in several countries have icons under their identifiers.
   const brand = shop?.brand
-  const slug = [brand && shopSlug(brand), service || providerSlug(name)].find(
-    (s) => s && Object.hasOwn(shopFiles, s),
-  )
+  const slug = [
+    brand && shopSlug(shop.id),
+    brand && shopSlug(brand),
+    service || providerSlug(name),
+  ].find((s) => s && Object.hasOwn(shopFiles, s))
   if (slug) return imageBadge(shopIcon(slug), shopFiles[slug], lazy)
   const logo = brand && Object.hasOwn(brandLogos, brand) && brandLogos[brand]
   if (logo) {

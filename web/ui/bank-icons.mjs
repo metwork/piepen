@@ -6,7 +6,7 @@ import { app } from './state.mjs'
 
 // Icons ship with Piepen in web/banks/. Other banks show a general bank symbol.
 export function bankBadge(link) {
-  const slug = bankSlug(link.name)
+  const slug = bankSlug(link.name, link.country)
   if (!slug || !Object.hasOwn(bankFiles, slug))
     return '<span class="badge" aria-hidden="true">' + icon('bank') + '</span>'
   return (

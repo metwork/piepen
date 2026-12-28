@@ -65,6 +65,27 @@ uiTest(
       },
     )
 
+    await bankTest('a bank shows the icon of its country', async () => {
+      await open('accounts')
+      await page(
+        withBanks +
+          `
+        bank('Raiffeisenbank Musterstadt', { country: 'AT' })
+        bank('Raiffeisenbank Musterstadt', { country: 'DE' })
+        bank('Testbank', { country: 'AT' })
+        connect()`,
+      )
+      const icons = await page(`
+        const icons = []
+        for (const row of document.querySelectorAll('.bankRow')) {
+          const image = row.querySelector('img')
+          await image?.decode()
+          icons.push(image ? new URL(image.src).pathname : 'none')
+        }
+        return icons`)
+      assert.deepEqual(icons, ['/banks/raiffeisen.png', '/banks/vr.png', 'none'])
+    })
+
     const accountNames = () => page("return (await import('/ui/state.mjs')).app.data.accountNames")
     await bankTest('an excluded account shows what is known and takes another name', async () => {
       await open('accounts')

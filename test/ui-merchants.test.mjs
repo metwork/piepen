@@ -119,8 +119,8 @@ uiTest(
       assert.deepEqual(seen, {
         all: [
           ['Cafe Muster', 'adyen'],
-          ['Testladen', 'T'],
-          ['VR Payment', 'VP'],
+          ['Testladen', 'vr-payment'],
+          ['VR Payment', 'vr-payment'],
         ],
         others: 'Auch für andere VR-Payment-Buchungen ohne Händler\nNur diese Buchung',
       })

@@ -68,10 +68,10 @@ time {
 .imageLogo {
   background: #fff;
   padding: 4px;
+  overflow: hidden;
 }
 .imageLogo.full {
   padding: 0;
-  overflow: hidden;
 }
 .imageLogo img {
   display: block;
