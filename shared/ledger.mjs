@@ -10,6 +10,7 @@ import {
   alignCategories,
   mergeLabels,
   migrateLabels,
+  readPayees,
   renameLabels,
   retireLabels,
   separateDeposits,
@@ -135,6 +136,7 @@ export function prepare(s) {
   splitCategories(s)
   alignCategories(s)
   separateDeposits(s)
+  readPayees(s)
   const pos = new Map()
   for (const r of s.rows) {
     r.account ??= 'main'

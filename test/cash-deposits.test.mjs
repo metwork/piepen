@@ -146,7 +146,7 @@ test('An own category of this name keeps its looks, and the user decides from no
   const own = { parent: '', color: '#112233' }
   const s = older([received('Bareinzahlung')], { labels: { [deposit]: { ...own } } })
   assert.deepEqual(s.labels[deposit], own)
-  assert.equal(s.shopSchema, 11)
+  assert.equal(s.shopSchema, 12)
   s.rows[0].cat = 'Einnahmen'
   const other = received('Danke', { name: 'Alex Beispiel' })
   s.rows.push(other)

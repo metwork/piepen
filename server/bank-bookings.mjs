@@ -33,7 +33,10 @@ export async function readBalance(api, a) {
   }
 }
 
-const fingerprint = (r) => digest(JSON.stringify([r.date, r.amount, r.name, r.note]))
+// Without a payee from the bank the name is the purpose or was read from it. It says nothing new then,
+// and it can change with the next version of Piepen.
+const given = (r) => (r.note?.includes(r.name) ? r.note : r.name)
+const fingerprint = (r) => digest(JSON.stringify([r.date, r.amount, given(r), r.note]))
 // Only entry_reference is stable. The bank may issue a new transaction_id on every request,
 // so transactions without a reference are matched to stored rows by content.
 function bankIds(stored, transactions) {

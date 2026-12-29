@@ -24,7 +24,7 @@ export const rules = {
   Veranstaltungen: /eventim|ticketmaster|reservix|ticket\.io/i,
   // A fee for a withdrawal is no cash. What a withdrawal cost can also stand in its own text.
   Bankgebühren:
-    /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins|(?:entgelt|geb(?:ü|ue)hr)(?![a-z]*frei)\D{0,20}?(?:geldautomat|bargeld)|\batm\b\D{0,40}?\bfees?\b(?!(?:\W|eur)*\d+[.,]\d\d)/i,
+    /kontof(?:ü|ue)hrung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins|(?:entgelt|geb(?:ü|ue)hr)(?![a-z]*frei)\D{0,20}?(?:geldautomat|bargeld)|\batm\b\D{0,40}?\bfees?\b(?!(?:\W|eur)*\d+[.,]\d\d)/i,
   Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
   Spenden: /spende/i,

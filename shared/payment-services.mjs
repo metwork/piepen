@@ -33,7 +33,7 @@ const leads = [
   'compra compras pago tarjeta tarj en cartao bea betaalpas betaalautomaat betaling',
   'kortkop kortkob kortkjop varekjop varekob dankort nota korttiosto',
   'platnosc karta zakup platba kartou nakup vasarlas kartya plata cumparare kupovina agora',
-  'paypal klarna stripe sumup zettle izettle iz sq sp tst nya nyx mollie adyen payu gopay www',
+  'paypal klarna stripe sumup zettle izettle iz sq sp tst nya nyx mollie adyen payu gopay ccv crv hpy www',
 ]
   .join(' ')
   .replaceAll(' ', '|')

@@ -19,7 +19,8 @@ export const purposeWords = {
     Kapitalerträge: 'Habenzins, Guthabenzinsen, Zinsertrag, Zinserträge',
     Bankgebühren:
       'Entgeltabrechnung, Entgeltabschluss, Sollzinsen, Überziehungszinsen, Kontospesen, Kontogebühr, Kontogebühren, Kartengebühr, Jahresgebühr Karte, Depotgebühr, Depotgebühren',
-    Bargeld: 'Barbehebung, Barbezug, Bancomat?, Bankomatbehebung',
+    Bargeld:
+      'Barbehebung, Barbezug, Bancomat?, Bankomatbehebung, Behebung Automat, Auszahlung Karte',
     Miete: 'Mietzins, Untermiete, Garagenmiete, Stellplatzmiete',
     Wohnen:
       'Betriebskosten, Wasserwerk, Wasserwerke, Wasserbetriebe, Wasserversorgung, Abwasser, Müllabfuhr',
@@ -385,7 +386,7 @@ export const purposeWords = {
     Bankgebühren:
       'Aptarnavimo Mokestis, Komisinis Mokestis, Komisiniai, Sąskaitos Administravimas, Sąskaitos Tvarkymas, Kortelės Mokestis',
     Bargeld:
-      'Grynųjų Išėmimas, Grynųjų Pinigų Išėmimas, Pinigų Išėmimas, Išėmimas Bankomate, Bankomatas',
+      'Grynųjų Išėmimas, Grynųjų Pinigų Išėmimas, Pinigų Išėmimas, Išėmimas Bankomate, Bankomatas, Grynųjų Išdavimas, Grynųjų Pinigų Išdavimas',
     Baufinanzierung: 'Būsto Paskola, Būsto Paskolos, Būsto Kreditas',
     Kredit:
       'Paskola, Paskolos, Paskolos Grąžinimas, Vartojimo Kreditas, Lizingo Įmoka, Kredito Įmoka, Lizingas',
@@ -637,3 +638,34 @@ export const fees =
 // These contain words from above and mean something else.
 export const otherMeanings =
   'Rent a Car, Rent Car, Car Rent, Rent a Bike, Alquiler de Coches, Alquiler de Coche, Alquiler de Vehículos, Alquiler Vehículo, Alquiler de Bicicletas, Alquiler de Motos, Alquiler Furgoneta, Pension Alimentaire, Pensión Alimenticia, Pensión de Alimentos, Pensão de Alimentos, Pensie Alimentară, Pensie de Întreținere, Centro Prelievi, Prelievo Sangue, Pago Seguro, Pagos Seguros, Compra Segura, Huur Auto, Vuokra Auto, Bankomat Zahlung, Bankomat Kasse, Bankomat Kassa, Bankomat Karte, Interest Free, Interest Rate'
+// The months in the same languages, in small letters and without accents.
+export const months =
+  'january february march july september october november december januar februar marz mai juni ' +
+  'juli oktober dezember janvier fevrier mars juin juillet aout septembre octobre novembre ' +
+  'decembre gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre ' +
+  'dicembre enero febrero abril mayo junio septiembre octubre noviembre diciembre janeiro ' +
+  'fevereiro maio junho julho setembro outubro novembro dezembro januari februari maart mei ' +
+  'augustus maj augusti marts desember tammikuu tammikuuta helmikuu helmikuuta maaliskuu ' +
+  'maaliskuuta huhtikuu huhtikuuta toukokuu toukokuuta kesakuu kesakuuta heinakuu heinakuuta ' +
+  'elokuu elokuuta syyskuu syyskuuta lokakuu lokakuuta marraskuu marraskuuta joulukuu ' +
+  'joulukuuta jaanuar veebruar aprill juuni juuli oktoober detsember janvaris februaris aprilis ' +
+  'maijs junijs julijs augusts septembris oktobris novembris decembris sausis sausio vasaris ' +
+  'vasario kovas kovo balandis balandzio geguze geguzes birzelis birzelio liepa liepos ' +
+  'rugpjutis rugpjucio rugsejis rugsejo spalis spalio lapkritis lapkricio gruodis gruodzio ' +
+  'styczen stycznia luty lutego marzec kwiecien kwietnia czerwiec czerwca lipiec lipca sierpien ' +
+  'sierpnia wrzesien wrzesnia pazdziernik pazdziernika listopad listopada grudzien grudnia ' +
+  'leden ledna unor unora brezen brezna duben dubna kveten kvetna cerven cervna cervenec ' +
+  'cervence srpen srpna zari rijen rijna listopadu prosinec prosince januara februara marec ' +
+  'aprila septembra oktobra novembra decembra marcius majus junius julius augusztus szeptember ' +
+  'ianuarie februarie martie aprilie iunie iulie septembrie octombrie noiembrie decembrie junij ' +
+  'julij avgust sijecanj sijecnja veljaca veljace ozujak ozujka travanj travnja svibanj svibnja ' +
+  'lipanj lipnja srpanj srpnja kolovoz kolovoza rujan rujna studeni studenoga prosinac prosinca ' +
+  'януари февруари март април маи юни юли август септември октомври ноември декември ιανουαριου ' +
+  'ιανουαριος φεβρουαριου φεβρουαριος μαρτιου μαρτιος απριλιου απριλιος μαιου μαιος ιουνιου ' +
+  'ιουνιος ιουλιου ιουλιος αυγουστου αυγουστος σεπτεμβριου σεπτεμβριος οκτωβριου οκτωβριος ' +
+  'νοεμβριου νοεμβριος δεκεμβριου δεκεμβριος'
+// These are first names or ordinary words as well.
+export const unclearMonths =
+  'april august augusta avril jul jula julija julio jun juna june maja marca marco mart may jan ' +
+  'janv ene gen feb febr fev mar apr abr avr mag giu lug juil aug ago sep sept set oct okt ott ' +
+  'out nov dec dez dic'

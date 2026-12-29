@@ -232,7 +232,7 @@ test('The version that only knew the shops behind PayPal left the other rules br
     s.rows.map((r) => category(r, s)),
     ['Elektronik', 'Shopping', 'Haushalt', 'Haushalt', 'Sonstiges', 'Urlaub'],
   )
-  assert.equal(s.shopSchema, 11)
+  assert.equal(s.shopSchema, 12)
 })
 
 test('A category for income that applied to payments as well is left to money received', () => {

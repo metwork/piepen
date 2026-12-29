@@ -213,6 +213,31 @@ uiTest(
       assert.deepEqual(errors, [])
     })
 
+    await bookingTest('a text of the bank names the payee and stays the purpose', async () => {
+      const note = 'CARTE 12/03/26 TESTPAPETERIE CB*1234'
+      const shown = await page(
+        withBookings +
+          `
+        const text = { name: ${JSON.stringify(note)}, note: ${JSON.stringify(note)} }
+        const read = () => [q('dialog .txSummary strong').textContent, ...facts()]
+        show(booking(text))
+        const booked = read()
+        const titles = [...document.querySelectorAll('#results .row span:nth-child(2)')]
+        const listed = titles.map((el) => el.firstChild.textContent)
+        hold(text)
+        q('dialog').close()
+        prepare(app.data)
+        pendingDialog(0)
+        return { booked, listed, pending: read() }`,
+      )
+      const name = 'TESTPAPETERIE'
+      const facts = ['Von: Girokonto', 'An: ' + name, 'Zweck: ' + note]
+      assert.ok(shown.listed.includes(name))
+      assert.deepEqual(shown.booked, [name, ...facts])
+      assert.equal(shown.pending[0], name)
+      for (const fact of facts) assert.ok(shown.pending.includes(fact), fact)
+    })
+
     await bookingTest('the purpose stays readable and the original within reach', async () => {
       const reference = '1234567890123/PP.1234.PP/.'
       const coded =

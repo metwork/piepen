@@ -122,7 +122,7 @@ To add a language, translate a copy of that file and enter its code, for example
 
 ### Merchants
 
-`shared/directory.mjs` lists the merchants that Piepen knows, by country and category. A name that is also a word, a person or another merchant somewhere is tied to its countries with a `?`, as the comment at the top explains. `npm test` names every spelling that belongs to two merchants of the same country. For all other merchants, `shared/shop-words.mjs` lists words such as “Bakery” by language and category. `shared/purpose-words.mjs` does the same for words that say what a payment is for, such as “Rent”.
+`shared/directory.mjs` lists the merchants that Piepen knows, by country and category. A name that is also a word, a person or another merchant somewhere is tied to its countries with a `?`, as the comment at the top explains. `npm test` names every spelling that belongs to two merchants of the same country. For all other merchants, `shared/shop-words.mjs` lists words such as “Bakery” by language and category. `shared/purpose-words.mjs` does the same for words that say what a payment is for, such as “Rent”. `shared/payment-words.mjs` lists how banks write that somebody paid, such as “Card payment”. With them Piepen finds the payee in the text of a transaction when the bank has no field for it.
 
 ## License
 

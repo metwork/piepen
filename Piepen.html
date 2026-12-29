@@ -6288,7 +6288,7 @@ var leads = [
   "compra compras pago tarjeta tarj en cartao bea betaalpas betaalautomaat betaling",
   "kortkop kortkob kortkjop varekjop varekob dankort nota korttiosto",
   "platnosc karta zakup platba kartou nakup vasarlas kartya plata cumparare kupovina agora",
-  "paypal klarna stripe sumup zettle izettle iz sq sp tst nya nyx mollie adyen payu gopay www"
+  "paypal klarna stripe sumup zettle izettle iz sq sp tst nya nyx mollie adyen payu gopay ccv crv hpy www"
 ].join(" ").replaceAll(" ", "|");
 var lead = new RegExp(`^(?:\\d*x*\\d*|${leads})$`);
 var isLead = (word2) => lead.test(word2);
@@ -6318,15 +6318,15 @@ var syncIntervals = () => ({
 });
 var dayMs = 864e5;
 var iso = (d) => d.toISOString().slice(0, 10);
-var day = (date2, n) => iso(new Date(Date.parse(date2) + dayMs * n));
+var day = (date3, n) => iso(new Date(Date.parse(date3) + dayMs * n));
 function localDay() {
   const now = /* @__PURE__ */ new Date();
   return iso(new Date(+now - now.getTimezoneOffset() * 6e4));
 }
 var validDate = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && iso(new Date(d)) === d;
-function month(date2, n, dom = Number(date2.slice(-2))) {
-  const months = 12 * Number(date2.slice(0, 4)) + Number(date2.slice(5, 7)) - 1 + n;
-  const year2 = Math.floor(months / 12), index2 = months - 12 * year2;
+function month(date3, n, dom = Number(date3.slice(-2))) {
+  const months2 = 12 * Number(date3.slice(0, 4)) + Number(date3.slice(5, 7)) - 1 + n;
+  const year2 = Math.floor(months2 / 12), index2 = months2 - 12 * year2;
   const leap = !(year2 % 4) && (year2 % 100 || !(year2 % 400));
   const last = index2 === 1 ? leap ? 29 : 28 : [3, 5, 8, 10].includes(index2) ? 30 : 31;
   const two2 = (value) => String(value).padStart(2, "0");
@@ -7071,11 +7071,11 @@ function shopIndex(s) {
   const add2 = (shop) => {
     list.push(shop);
     for (const spelling of shop.spellings || spellings(shop)) {
-      const { shop: known, local = [] } = names2.get(spelling) || {};
+      const { shop: known2, local = [] } = names2.get(spelling) || {};
       const places = shop.places?.get(spelling);
       names2.set(
         spelling,
-        places ? { shop: known, local: [...local, { shop, places }] } : (
+        places ? { shop: known2, local: [...local, { shop, places }] } : (
           // The user's own merchants go before those of the directory.
           { shop, local: shop.id.startsWith("@") ? [] : local }
         )
@@ -7121,12 +7121,12 @@ function shopIndex(s) {
     return last && !last.places ? found : [...found, ...scan(r.note).filter((x) => !x.places)];
   }
   function lookup(r, s2) {
-    let known = hits.get(r);
-    if (!known || known.name !== r.name || known.note !== r.note) {
-      known = { name: r.name, note: r.note, found: candidates(r) };
-      hits.set(r, known);
+    let known2 = hits.get(r);
+    if (!known2 || known2.name !== r.name || known2.note !== r.note) {
+      known2 = { name: r.name, note: r.note, found: candidates(r) };
+      hits.set(r, known2);
     }
-    return known.found.find(
+    return known2.found.find(
       ({ places, complete }) => !places || places.includes(complete ? paymentCountry(r, s2) : shopCountry(r, s2))
     )?.shop;
   }
@@ -7231,7 +7231,7 @@ var purposeWords = {
     "Staatliche Leistungen": "Arbeitsmarktservice, Notstandshilfe, Kinderbetreuungsgeld, Wochengeld, Mindestsicherung, Pflegegeld, Sozialhilfe, Grundsicherung, Arbeitslosenkasse, Ergänzungsleistungen, Prämienverbilligung, Klimabonus",
     Kapitalerträge: "Habenzins, Guthabenzinsen, Zinsertrag, Zinserträge",
     Bankgebühren: "Entgeltabrechnung, Entgeltabschluss, Sollzinsen, Überziehungszinsen, Kontospesen, Kontogebühr, Kontogebühren, Kartengebühr, Jahresgebühr Karte, Depotgebühr, Depotgebühren",
-    Bargeld: "Barbehebung, Barbezug, Bancomat?, Bankomatbehebung",
+    Bargeld: "Barbehebung, Barbezug, Bancomat?, Bankomatbehebung, Behebung Automat, Auszahlung Karte",
     Miete: "Mietzins, Untermiete, Garagenmiete, Stellplatzmiete",
     Wohnen: "Betriebskosten, Wasserwerk, Wasserwerke, Wasserbetriebe, Wasserversorgung, Abwasser, Müllabfuhr",
     Rundfunkbeitrag: "Serafe, ORF Beitrag, ORF Beitrags Service, GIS Gebühren, Rundfunkgebühren",
@@ -7493,7 +7493,7 @@ var purposeWords = {
     Erstattungen: "Grąžinimas, Pinigų Grąžinimas, Grąžinta",
     Bargeldeinzahlung: "Grynųjų Įnešimas, Grynųjų Pinigų Įnešimas, Pinigų Įnešimas, Įnešimas Grynaisiais, Grynųjų Įmokėjimas",
     Bankgebühren: "Aptarnavimo Mokestis, Komisinis Mokestis, Komisiniai, Sąskaitos Administravimas, Sąskaitos Tvarkymas, Kortelės Mokestis",
-    Bargeld: "Grynųjų Išėmimas, Grynųjų Pinigų Išėmimas, Pinigų Išėmimas, Išėmimas Bankomate, Bankomatas",
+    Bargeld: "Grynųjų Išėmimas, Grynųjų Pinigų Išėmimas, Pinigų Išėmimas, Išėmimas Bankomate, Bankomatas, Grynųjų Išdavimas, Grynųjų Pinigų Išdavimas",
     Baufinanzierung: "Būsto Paskola, Būsto Paskolos, Būsto Kreditas",
     Kredit: "Paskola, Paskolos, Paskolos Grąžinimas, Vartojimo Kreditas, Lizingo Įmoka, Kredito Įmoka, Lizingas",
     Miete: "Nuoma?, Buto Nuoma, Buto Nuomos, Būsto Nuoma, Kambario Nuoma, Nuomos Mokestis",
@@ -7684,6 +7684,8 @@ var purposeWords = {
 var offices = "Österreichische Gesundheitskasse, ÖGK?AT, SVS?AT, BVAEB, Caisse d'Allocations Familiales, CAF?FR, INPS, INSS, Seguridad Social, TGSS, Segurança Social, SVB?NL, UWV, RVA?BE, Ausgleichskasse, Försäkringskassan, Folkpensionsanstalten, Kela?FI, Kansaneläkelaitos, Sotsiaalkindlustusamet, Töötukassa, VSAA, Sociālās Apdrošināšanas Aģentūra, Sodra?LT, Socialinio Draudimo Fondo, ZUS?PL, Zakład Ubezpieczeń Społecznych, ČSSZ, Správa Sociálního Zabezpečení, Sociálna Poisťovňa, Udbetaling Danmark, NAV?NO, Magyar Államkincstár, НОИ?BG, Национален Осигурителен Институт, ΕΦΚΑ?GR, ΟΠΕΚΑ?GR, ΔΥΠΑ";
 var fees = "Entgelt, Entgelte, Gebühr, Gebühren, Spesen, Fee, Fees, Charge, Charges, Frais, Cotisation, Commission, Commissions, Commissione, Commissioni, Canone, Spese, Comisión, Comisiones, Comissão, Comissões, Kosten, Provisie, Gebyr, Avgift, Teenustasu, Komisija, Mokestis, Opłata, Prowizja, Poplatek, Poplatky, Poplatok, Díj, Jutalék, Provizija, Nadomestilo, Stroški, Naknada, Comision, Comisioane, Такса, Комисиона, Προμήθεια, Έξοδα";
 var otherMeanings = "Rent a Car, Rent Car, Car Rent, Rent a Bike, Alquiler de Coches, Alquiler de Coche, Alquiler de Vehículos, Alquiler Vehículo, Alquiler de Bicicletas, Alquiler de Motos, Alquiler Furgoneta, Pension Alimentaire, Pensión Alimenticia, Pensión de Alimentos, Pensão de Alimentos, Pensie Alimentară, Pensie de Întreținere, Centro Prelievi, Prelievo Sangue, Pago Seguro, Pagos Seguros, Compra Segura, Huur Auto, Vuokra Auto, Bankomat Zahlung, Bankomat Kasse, Bankomat Kassa, Bankomat Karte, Interest Free, Interest Rate";
+var months = "january february march july september october november december januar februar marz mai juni juli oktober dezember janvier fevrier mars juin juillet aout septembre octobre novembre decembre gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre dicembre enero febrero abril mayo junio septiembre octubre noviembre diciembre janeiro fevereiro maio junho julho setembro outubro novembro dezembro januari februari maart mei augustus maj augusti marts desember tammikuu tammikuuta helmikuu helmikuuta maaliskuu maaliskuuta huhtikuu huhtikuuta toukokuu toukokuuta kesakuu kesakuuta heinakuu heinakuuta elokuu elokuuta syyskuu syyskuuta lokakuu lokakuuta marraskuu marraskuuta joulukuu joulukuuta jaanuar veebruar aprill juuni juuli oktoober detsember janvaris februaris aprilis maijs junijs julijs augusts septembris oktobris novembris decembris sausis sausio vasaris vasario kovas kovo balandis balandzio geguze geguzes birzelis birzelio liepa liepos rugpjutis rugpjucio rugsejis rugsejo spalis spalio lapkritis lapkricio gruodis gruodzio styczen stycznia luty lutego marzec kwiecien kwietnia czerwiec czerwca lipiec lipca sierpien sierpnia wrzesien wrzesnia pazdziernik pazdziernika listopad listopada grudzien grudnia leden ledna unor unora brezen brezna duben dubna kveten kvetna cerven cervna cervenec cervence srpen srpna zari rijen rijna listopadu prosinec prosince januara februara marec aprila septembra oktobra novembra decembra marcius majus junius julius augusztus szeptember ianuarie februarie martie aprilie iunie iulie septembrie octombrie noiembrie decembrie junij julij avgust sijecanj sijecnja veljaca veljace ozujak ozujka travanj travnja svibanj svibnja lipanj lipnja srpanj srpnja kolovoz kolovoza rujan rujna studeni studenoga prosinac prosinca януари февруари март април маи юни юли август септември октомври ноември декември ιανουαριου ιανουαριος φεβρουαριου φεβρουαριος μαρτιου μαρτιος απριλιου απριλιος μαιου μαιος ιουνιου ιουνιος ιουλιου ιουλιος αυγουστου αυγουστος σεπτεμβριου σεπτεμβριος οκτωβριου οκτωβριος νοεμβριου νοεμβριος δεκεμβριου δεκεμβριος";
+var unclearMonths = "april august augusta avril jul jula julija julio jun juna june maja marca marco mart may jan janv ene gen feb febr fev mar apr abr avr mag giu lug juil aug ago sep sept set oct okt ott out nov dec dez dic";
 
 // shared/shop-words.mjs
 var spokenIn = {
@@ -8276,8 +8278,8 @@ function add(kind, item, countries3) {
   const [first] = words3;
   if (!phrases.has(first)) phrases.set(first, []);
   const list = phrases.get(first);
-  const known = list.find((x) => x.words.join(" ") === words3.join(" "));
-  if (known) known.meanings.push(meaning);
+  const known2 = list.find((x) => x.words.join(" ") === words3.join(" "));
+  if (known2) known2.meanings.push(meaning);
   else list.push({ words: words3, meanings: [meaning] });
   if (atEnd2) endings2.push({ ending: first, meanings: [meaning] });
 }
@@ -8292,16 +8294,16 @@ for (const kinds3 of Object.values(shopWords))
   for (const item of Object.values(kinds3).join(", ").split(", "))
     if (item.includes(" ")) add("", item);
 for (const list of phrases.values()) list.sort((a, b) => b.words.length - a.words.length);
-var byEnding = (folded) => endings2.find(({ ending }) => folded.length > ending.length + 1 && folded.endsWith(ending));
+var byEnding = (folded) => endings2.find(({ ending: ending2 }) => folded.length > ending2.length + 1 && folded.endsWith(ending2));
 function find2(text) {
   const words3 = wordsOf(text);
   const found = [];
   for (let i = 0; i < words3.length; ) {
     const { folded, start } = words3[i];
-    const known = phrases.get(folded)?.find((x) => x.words.every((other, n) => other === words3[i + n]?.folded));
-    const last = i + (known?.words.length || 1) - 1;
+    const known2 = phrases.get(folded)?.find((x) => x.words.every((other, n) => other === words3[i + n]?.folded));
+    const last = i + (known2?.words.length || 1) - 1;
     const match = text.slice(start, words3[last].end);
-    const meanings2 = (known || byEnding(folded))?.meanings || [];
+    const meanings2 = (known2 || byEnding(folded))?.meanings || [];
     found.push(...meanings2.filter((x) => x.kind).map((x) => ({ ...x, match })));
     i = meanings2.some((x) => !x.kind || x.kind === "offices") ? last + 1 : i + 1;
   }
@@ -8370,13 +8372,13 @@ for (const [language2, categories] of Object.entries(shopWords)) {
       const parts = wordsOf2(term);
       const word2 = parts.map(fold).join("");
       longest = Math.max(longest, parts.length);
-      const known = typeIndex.get(word2) || { local: [] };
-      typeIndex.set(word2, known);
+      const known2 = typeIndex.get(word2) || { local: [] };
+      typeIndex.set(word2, known2);
       if (local) {
-        known.local.push({ cat, term, places });
+        known2.local.push({ cat, term, places });
         continue;
       }
-      const entry3 = known.everywhere ??= { cat, term, word: word2 };
+      const entry3 = known2.everywhere ??= { cat, term, word: word2 };
       if (joining.has(language2) && word2.length >= 6) endings3.set(word2, entry3);
       if (language2 !== "de" || word2.length < 7) continue;
       for (const size2 of [word2.length - 1, word2.length, word2.length + 1]) {
@@ -8409,12 +8411,12 @@ function shopTypes(text) {
     if (word2.length < 3 || word2.length > 40) continue;
     if (/^(str|strasse|straße|weg|platz)$/i.test(parts[i + 1])) continue;
     for (let j = Math.min(parts.length, i + longest); j > i; j--) {
-      const known = typeIndex.get(folded.slice(i, j).join(""));
-      if (!known) continue;
+      const known2 = typeIndex.get(folded.slice(i, j).join(""));
+      if (!known2) continue;
       const match = parts.slice(i, j).join(" ");
-      found.push(...known.local.map((entry3) => ({ ...entry3, match, exact: true })));
-      if (!known.everywhere) continue;
-      const { cat, term } = known.everywhere;
+      found.push(...known2.local.map((entry3) => ({ ...entry3, match, exact: true })));
+      if (!known2.everywhere) continue;
+      const { cat, term } = known2.everywhere;
       return [...found, { cat, match, term, exact: true }];
     }
     const base2 = word2.replace(
@@ -8443,7 +8445,7 @@ var rules = {
   "Baumarkt & Einrichtung": /hornbach|bauhaus|\bobi\b|toom bau|hagebau|poco einrichtung|xxxlutz|\bjysk\b|mömax/i,
   Veranstaltungen: /eventim|ticketmaster|reservix|ticket\.io/i,
   // A fee for a withdrawal is no cash. What a withdrawal cost can also stand in its own text.
-  Bankgebühren: /kontoführung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins|(?:entgelt|geb(?:ü|ue)hr)(?![a-z]*frei)\D{0,20}?(?:geldautomat|bargeld)|\batm\b\D{0,40}?\bfees?\b(?!(?:\W|eur)*\d+[.,]\d\d)/i,
+  Bankgebühren: /kontof(?:ü|ue)hrung|kartenentgelt|kontoentgelt|auslandseinsatzentgelt|bankgebühr|dispozins|(?:entgelt|geb(?:ü|ue)hr)(?![a-z]*frei)\D{0,20}?(?:geldautomat|bargeld)|\batm\b\D{0,40}?\bfees?\b(?!(?:\W|eur)*\d+[.,]\d\d)/i,
   Bargeld: /geldautomat|bargeld(?!los)|barabhebung|\batm\b|\bga nr/i,
   Erstattungen: /erstattung|refund|rückzahlung|retoure/i,
   Spenden: /spende/i,
@@ -8630,12 +8632,12 @@ function categoryInfo(r, s, contractId2) {
   if (found) return goByWording(found, r);
   const code = r.amount < 0 && mccCategory(r.mcc);
   if (code) return goByWording({ cat: code, match: "MCC " + r.mcc, mcc: true }, r);
-  let known = automaticMatches.get(r);
-  if (!known || known.name !== r.name || known.note !== r.note || known.amount !== r.amount) {
-    known = { name: r.name, note: r.note, amount: r.amount, found: classifyText(r) };
-    automaticMatches.set(r, known);
+  let known2 = automaticMatches.get(r);
+  if (!known2 || known2.name !== r.name || known2.note !== r.note || known2.amount !== r.amount) {
+    known2 = { name: r.name, note: r.note, amount: r.amount, found: classifyText(r) };
+    automaticMatches.set(r, known2);
   }
-  const result2 = known.found.find((x) => certain(x) || countsHere(x, r, s));
+  const result2 = known2.found.find((x) => certain(x) || countsHere(x, r, s));
   if (r.noRule) return result2;
   if (!result2.match && s.tags[generalRule(r, s)])
     return { ...result2, learned: true, confirmed: true };
@@ -8836,7 +8838,7 @@ function purpose(r) {
   return text.match(/\b(miete|strom|gas|nebenkosten|kaltmiete|warmmiete)\b/i)?.[0].toLowerCase() || text.match(/mandatereference:\s*([^,\s]+)/i)?.[1] || "";
 }
 var byDate = (a, b) => a.date.localeCompare(b.date);
-var dayOf = (date2) => Date.parse(date2) / dayMs;
+var dayOf = (date3) => Date.parse(date3) / dayMs;
 function trackCost({ rows: rows2, due, source }, r, at, now) {
   const i = due.findIndex((d) => Math.abs(d - at) <= 5);
   if (i < 0) return Infinity;
@@ -8941,45 +8943,45 @@ function partnerBuckets(s, today, add2) {
   }
   return buckets;
 }
-var dayGap = (date2, dom) => Math.min(...[-1, 0, 1].map((n) => Math.abs(distance(month(date2, n, dom), date2))));
-function misfit(r, { date: date2, amount }, interval, limit = Infinity) {
+var dayGap = (date3, dom) => Math.min(...[-1, 0, 1].map((n) => Math.abs(distance(month(date3, n, dom), date3))));
+function misfit(r, { date: date3, amount }, interval, limit = Infinity) {
   const diff = Math.abs(r.amount - amount) / Math.abs(amount);
   const cost = diff && Math.min(5 + diff * 20, 15);
   if (cost > limit) return cost;
-  const n = Math.round(monthsBetween(date2, r.date) / interval) * interval;
-  return cost + Math.min(...[n - interval, n, n + interval].map((k) => offset({ date: date2 }, r, k)));
+  const n = Math.round(monthsBetween(date3, r.date) / interval) * interval;
+  return cost + Math.min(...[n - interval, n, n + interval].map((k) => offset({ date: date3 }, r, k)));
 }
 function plannedDates({ start, end }, interval, last) {
   const dates = [];
-  for (let n = 0, date2 = start; date2 <= last && !(end && date2 > end); date2 = month(start, n)) {
-    dates.push(date2);
+  for (let n = 0, date3 = start; date3 <= last && !(end && date3 > end); date3 = month(start, n)) {
+    dates.push(date3);
     n += interval;
   }
   return dates;
 }
 function claim(own, interval, toSchedule) {
   const days = own.map((r) => dayOf(r.date));
-  const gap = (r) => Math.min(...own.map((x, i) => x === r ? Infinity : Math.abs(days[i] - dayOf(r.date)))) / interval;
-  const linked = own.filter((r) => gap(r) <= 40);
+  const gap2 = (r) => Math.min(...own.map((x, i) => x === r ? Infinity : Math.abs(days[i] - dayOf(r.date)))) / interval;
+  const linked = own.filter((r) => gap2(r) <= 40);
   const fits = (r) => {
     const others = (linked.length ? linked : own).filter((x) => x !== r);
     const limit = toSchedule(r);
     return !others.length || others.some((x) => misfit(r, x, interval, limit) <= limit);
   };
   return (r) => {
-    const free = gap(r) >= 22;
-    if (own.includes(r)) return free && gap(r) <= 40 || fits(r);
+    const free = gap2(r) >= 22;
+    if (own.includes(r)) return free && gap2(r) <= 40 || fits(r);
     return free && fits(r);
   };
 }
 function keeper(rows2, manual, s, today, divide) {
   const chosen = (id) => s.mergedContracts?.[id] || id;
   const confirmed = (list) => divide(list).map(([id, own]) => [chosen(id), own]).filter(([id, own]) => own.length && s.cycles[id] && !s.plans[id]?.source);
-  const known = manual.length ? confirmed(rows2) : [];
-  if (!known.length) return () => false;
+  const known2 = manual.length ? confirmed(rows2) : [];
+  if (!known2.length) return () => false;
   const latest2 = rows2.reduce((last, r) => r.date > last ? r.date : last, today);
-  const first = known.map(([, own]) => own.map((r) => r.date).sort()[0]).sort().at(-1);
-  const schedules = manual.map(([id, plan]) => ({ ...plan, id, interval: s.cycles[id] })).filter((p) => validDate(p.start) && intervals.includes(p.interval)).filter((p) => !known.some(([id]) => id === chosen(p.id))).map((p) => ({
+  const first = known2.map(([, own]) => own.map((r) => r.date).sort()[0]).sort().at(-1);
+  const schedules = manual.map(([id, plan]) => ({ ...plan, id, interval: s.cycles[id] })).filter((p) => validDate(p.start) && intervals.includes(p.interval)).filter((p) => !known2.some(([id]) => id === chosen(p.id))).map((p) => ({
     interval: p.interval,
     source: { ...p.source, date: p.start },
     dates: plannedDates(p, p.interval, day(latest2, 5)).filter((d) => d > day(first, 5))
@@ -8992,7 +8994,7 @@ function keeper(rows2, manual, s, today, divide) {
     const claims = claim(own.filter(inTime), s.cycles[id], toSchedule);
     return (r) => inTime(r) && (planned.has(r) || own.includes(r)) && claims(r);
   });
-  const named = (r) => known.some(([id]) => (id + "|").includes("|" + r.date + "|" + r.amount + "|"));
+  const named = (r) => known2.some(([id]) => (id + "|").includes("|" + r.date + "|" + r.amount + "|"));
   return (r) => named(r) || contracts2.some((keeps) => keeps(r));
 }
 var fitsSchedule = (change, days) => change < 0.16 || days <= 4 && change <= 0.5;
@@ -9018,7 +9020,7 @@ function isCrowded(rows2) {
   const sorted = rows2.slice().sort(byDate);
   return sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19);
 }
-function recurringTracks(rest, canonical, s, generic, today, known) {
+function recurringTracks(rest, canonical, s, generic, today, known2) {
   const cat = category(rest[0], s);
   const canSplit = rest[0].amount > 0 || !isEveryday(s, cat) && !frequentShops.includes(cat);
   const crowded = isCrowded(rest);
@@ -9026,7 +9028,7 @@ function recurringTracks(rest, canonical, s, generic, today, known) {
   const recurring = tracks.filter(
     (t2) => t2.length >= 2 && (t2.length >= 3 || t2[0].amount === t2[1].amount)
   );
-  const split = recurring.length >= 2 && (rest[0].amount > 0 || (known || recurring.length <= 6) && recurring.some(
+  const split = recurring.length >= 2 && (rest[0].amount > 0 || (known2 || recurring.length <= 6) && recurring.some(
     (t2) => t2.length >= 3 || purpose(t2[0]) || t2[0].amount !== recurring[0][0].amount || canonical !== cycleKey(t2[0])
   )) || recurring.length && (rest[0].amount > 0 || generic);
   const single = crowded ? recurring.length === 1 && recurring[0] : rest.slice().sort(byDate);
@@ -9040,8 +9042,8 @@ function withoutOthers(rest, recurring) {
 }
 function steadyInterval([last, prev, older], confirmed) {
   if (confirmed || !prev) return confirmed || 0;
-  const gap = monthsBetween(prev.date, last.date);
-  const n = intervals.find((n2) => Math.abs(n2 - gap) <= 1 && offset(prev, last, n2) <= 5);
+  const gap2 = monthsBetween(prev.date, last.date);
+  const n = intervals.find((n2) => Math.abs(n2 - gap2) <= 1 && offset(prev, last, n2) <= 5);
   return n && (prev.amount === last.amount || older && offset(older, prev, n) <= 5) ? n : 0;
 }
 function stillDue(s, id, rows2, r) {
@@ -9071,8 +9073,8 @@ function withoutExtras(s, today, id, rows2, assigned = []) {
       const step = steadyInterval(own, s.cycles[id]);
       return near(r, 5) || later.some((x) => offset(r, x, step) <= 5);
     };
-    const certain2 = () => paysSubscription(r, due, s) && sorted.slice(0, i).every((x) => own.includes(x) || assigned.includes(x));
-    if (!due || (today > day(due, 5) || certain2()) && replaces()) own.unshift(r);
+    const certain3 = () => paysSubscription(r, due, s) && sorted.slice(0, i).every((x) => own.includes(x) || assigned.includes(x));
+    if (!due || (today > day(due, 5) || certain3()) && replaces()) own.unshift(r);
   }
   return rows2.filter((r) => own.includes(r));
 }
@@ -9094,8 +9096,8 @@ function savedContractIds(s) {
 }
 function savedStarts(s) {
   return [...savedContractIds(s)].sort().flatMap((id) => {
-    const [, base2, date2, amount, own] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)(\|own)?$/.exec(id) || [];
-    return base2 ? [{ id, base: base2, date: date2, amount: +amount, own: !!own }] : [];
+    const [, base2, date3, amount, own] = /^(.*)\|(\d{4}-\d\d-\d\d)\|(-?\d+)(\|own)?$/.exec(id) || [];
+    return base2 ? [{ id, base: base2, date: date3, amount: +amount, own: !!own }] : [];
   });
 }
 var ownId = (base2, r) => base2 + "|" + r.date + "|" + r.amount + "|own";
@@ -9105,8 +9107,8 @@ function seriesOf(s, start, series) {
   const same = (r) => begins(r, start);
   const goesOn = (r, i) => closePrice(r, start) || !i && s.cycles[start.id] !== 0 && intervals.some((n) => offset(start, r, n) <= 5);
   const day2 = +start.date.slice(-2);
-  const gap = (t2) => Math.min(...t2.filter(goesOn).map((r) => dayGap(r.date, day2)));
-  return series.find(([r]) => same(r)) || series.find((t2) => t2.some(same)) || series.filter((t2) => gap(t2) <= 5).sort((x, y) => gap(x) - gap(y))[0];
+  const gap2 = (t2) => Math.min(...t2.filter(goesOn).map((r) => dayGap(r.date, day2)));
+  return series.find(([r]) => same(r)) || series.find((t2) => t2.some(same)) || series.filter((t2) => gap2(t2) <= 5).sort((x, y) => gap2(x) - gap2(y))[0];
 }
 function savedId(s, starts, series, rows2) {
   const own = starts.filter((x) => seriesOf(s, x, series) === rows2);
@@ -9133,9 +9135,9 @@ function partnerSeries(s, today, saved2, canonical, manual, rest) {
     if (payments2.length !== rest.length) rest = payments2;
   }
   const generic = viaService(merchant(rest[0])) && canonical === cycleKey(rest[0]);
-  const known = starts.length > 0;
-  const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known);
-  if (generic && !pinned.length && !manual.length && !known) return [];
+  const known2 = starts.length > 0;
+  const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known2);
+  if (generic && !pinned.length && !manual.length && !known2) return [];
   if (!split) rest = withoutOthers(rest, recurring);
   if (!split && !manual.length)
     return allowed([[!named && single && savedId(s, starts, [single], single) || base2, rest]]);
@@ -9218,13 +9220,13 @@ function joinAccountChanges(groups, s) {
     if (!rows2.length || rows2[0].amount >= 0 || id.includes("|-1|") || s.plans?.[id]?.source || s.plans?.[id]?.end || rows2.some((r) => r.contractId))
       continue;
     const name = partnerName(rows2[0], s);
-    const known = subscription(rows2[0], s);
+    const known2 = subscription(rows2[0], s);
     const cat = category(rows2[0], s);
-    if (!name || !known && (isEveryday(s, cat) || frequentShops.includes(cat) || viaService(name)))
+    if (!name || !known2 && (isEveryday(s, cat) || frequentShops.includes(cat) || viaService(name)))
       continue;
-    const key2 = JSON.stringify([known, name, known ? null : purpose(rows2[0])]);
+    const key2 = JSON.stringify([known2, name, known2 ? null : purpose(rows2[0])]);
     if (!byPartner.has(key2)) byPartner.set(key2, []);
-    byPartner.get(key2).push({ id, rows: rows2, known });
+    byPartner.get(key2).push({ id, rows: rows2, known: known2 });
   }
   for (const parts of byPartner.values()) {
     if (parts.length < 2) continue;
@@ -9254,6 +9256,154 @@ function joinAccountChanges(groups, s) {
     }
   }
   return groups;
+}
+
+// shared/payment-words.mjs
+var cards = `
+  visa_debit visa debit_mastercard debitmastercard mastercard maestro bancontact girocard
+  apple_pay google_pay card_payment card_purchase card_refund debit_card credit_card
+  payment(?!_(?:from|received|to)(?!\\p{L})) purchase posc? vd[pc] cnc(?=.*\\d/\\d)
+  debitkartenzahlung debitkartenumsatz ec_kartenzahlung kartenzahlung kartenumsatz kaufumsatz
+  bezahlung_karte par_carte avec_la_carte facture_carte ann_carte carte_bancaire carte
+  fac_cb cb achat avoir paiement_psc paiement_mob paiement
+  compras_c/?_deb compras? con_tarjeta tarjeta tarj cartao pago pagamento pag con_carta acquisto
+  bea(?=,) betaalpas betaalautomaat kaartbetaling betaling aankoop aankopen
+  kortkop kortkob kortkjop varekjop varekob dankort korttiosto kaardimakse ostus
+  pirkums maksajums_ar_karti pirkinys pirkimas_kortele platnosc_karta platnosc zakup
+  platba_kartou platba nakup vasarlas plata_card cumparare placilo_s_kartico kupovina kupnja
+  пос покупка плащане_на_пос плащане αγορα_με_καρτα αγορα πληρωμη
+`;
+var debits = `
+  lastschrifteinzug lastschrift basislastschrift d/?d direct_debit
+  prlv prelevement prelevt prelvt recibo adeudo debito_direto deb_direto addebito
+  incasso europese_domiciliering domiciliering domiciliation autogiro inkaso
+`;
+var transfers = `
+  sepa_gutschrift ue?berweisungsgutschrift ue?berweisung echtzeitue?berweisung dauerauftrag
+  transfer faster_payment payment(?!_received) standing_order \\*(?:inet|mobi) vir virement virt
+  transferencia transf traspaso trf bizum_payment bizum
+  bonific[oi] accredito denaro_(?:inviato|ricevuto) hai_(?:inviato|ricevuto)_un_bonifico
+  europese_overschrijving instantoverschrijving overschrijving overboeking sepa_ideal
+  overforing overforsel swish mobilepay vipps tilisiirto pano
+  przelew prevod trvaly_prikaz atutalas nakazilo превод μεταφορα
+`;
+var details = `
+  sepa sdd core b2b inst imed instantanee? inmediata istantaneo mb_way mc(?=/) contactless nfc
+  internal refund reversal returned top_up_by top_up abrechnung umsatz gutschrift rue?ckgabe
+  sans_contact de_debit en_euros? permanent perm periodique europeen(?:ne)? interne recu emis
+  en_votre_faveur sur_le_compte cpte_a_cpte logitel remboursement rejetee?
+  movil internet(?=_en_) intern[ao] recibid[ao] enviad[ao] emitid[ao] recebid[ao] a_su_cargo
+  servicos serv devolucion su_circuito_internazionale nel_paese in_entrata diretto disposto
+  ricevuto a_vostro_favore a_vostro_carico per_fattura rimborso storno
+  algemeen doorlopend eenmalig in_euro met_(?:debet)?kaart kaart (?:naar|op|van)_rekening
+`;
+
+// shared/payee-in-text.mjs
+var simplify = (text) => text.replace(/[^\0-\x7f]/g, (letter) => {
+  const [base2] = letter.normalize("NFD").toLowerCase();
+  return /\p{Script=Latin}/u.test(base2) ? latin(base2)[0] : base2;
+}).toLowerCase();
+var oneOf = (words3) => "(?:" + words3.trim().split(/\s+/).join("|") + ")(?!\\p{L})";
+var phrases2 = (words3) => oneOf(words3).replaceAll("_", "[ .-]*");
+var date = "(?:\\d+(?:[.,:/-]\\d+)+\\.?|\\d\\d? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\\d*(?!\\p{L}))";
+var reference = [
+  "(?:[a-z]{2}\\d\\d(?: \\d{4}){2,}(?: \\d{1,3}(?!\\d))?",
+  "bic[ .:]+[a-z]{4}[a-z\\d]{4,7}(?!\\p{L})",
+  "(?=(?:\\S*?\\d){5})\\S+",
+  "(?=(?:\\S*?\\d){3})[\\p{L}\\d]{12,})"
+].join("|");
+var masked = "(?:x\\d{3} \\d(?= )|(?!\\d+x(?![\\dx*]))(?=[\\d.]*[x*])(?:\\.*[\\dx*]){4,}\\.*|\\.\\.\\d{4})(?!\\p{L})";
+var cardNumber = "(?:cb|cart[ae]|tarjeta|tarj|kaart)[^\\p{L}\\d]*(?:n[^\\p{L}\\d]{1,3}|numero )?(?:\\d|x[\\dx]|\\*)";
+var number2 = `(?:(?:cart[ae]|tarjeta|tarj|n|nr|numero|nummer|eur|naar|ora|scad|imp|creditor id)[ .:]*)?(?:(?<date>${date})|(?<masked>${masked})|\\d{3,}|k\\d{3}|${reference})(?: ?(?:eur|uur|heures|uhr|h)(?!\\p{L}))?`;
+var links2 = "(?:(?:al?|am|at|au|by|con|da|de|del|di|do|du|el|en|la|met|mit|om|on|par|per|tramite|via|vom|with)[ .:]+)*";
+var gap = "[\\s.,;:()|*\\\\/-]*";
+var lead2 = new RegExp(
+  `${links2}(?:(?<card>${phrases2(cards)})|(?<debit>${phrases2(debits)})|(?<transfer>${phrases2(transfers)})|${phrases2(details)}|${number2})${gap}`,
+  "uy"
+);
+var further2 = new RegExp(`${links2}${number2}${gap}`, "uy");
+var link = "(?:at|bei|bij|chez|hos|presso|zu)\\s+|\\p{L}{2,4}:\\s*";
+var beforeShop = new RegExp(`${link}|(?:an?|ao|em|en|to)\\s+`, "uy");
+var behindDate = new RegExp(link, "uy");
+var beforePartner = new RegExp(
+  `${link}|(?:aan|an?|ao|auf|da|de|di|do|em|en|for|fra|fran|from|naar|para?|pour|till?|to|van|vers|von|απο)\\s+|p/(?:[ao] )?\\s*`,
+  "uy"
+);
+var label = new RegExp(
+  [
+    "(?:^|[\\s/])(?:naam|name|nome?|nombre|o/c|presso|creditore|creancier|beneficiar\\p{L}+|begunstigde|ordinante|ordenante|empfae?nger|auftraggeber)(?: ?:|(?<=/name)/)\\s*",
+    "\\s(?:a favore? d[ei]|/(?:ben|de|frm))\\s+"
+  ].join("|"),
+  "u"
+);
+var behind = "(?:operazione carta|sepa dd|betaling met|paiement (?:maestro|par|avec)|domiciliation|domiciliering|overschrijving|ordre permanent|\\d{3,} k\\d(?= \\d))(?!\\p{L})|>\\p{L}(?=.*\\d[.]\\d)";
+var certain2 = new RegExp(`\\s(?:${cardNumber}|${behind})|,pas\\d`, "u");
+var ending = new RegExp(
+  [
+    "\\s{2}|[|\\\\]|//|\\s[-/]\\s|\\s/\\p{L}|,(?!\\d)|/(?:remi|marf|csid|iban|eref)/|\\s[^\\s\\d:]+ ?:|\\s[a-z]{4}\\+",
+    `\\s(?:(?:(?:am|del|on|op|vom) |[(])?${date}|${reference}|${cardNumber}|${behind})`,
+    "\\s(?:n|no|nr|op|ref\\p{L}*|fact\\p{L}*|fatt\\p{L}*|contrat\\p{L}*|client\\p{L}*|klantnr)[^\\p{L}\\d]*\\d{3}",
+    "\\s(?:concepto|causale|contactless|motif|id mandato|mandato|mandat|mandaat|numero(?=\\W+(?:d[ei] |\\d))|n\\W+recibo|met \\S*kaart|\\d\\d \\d\\d bq)(?!\\p{L})"
+  ].join("|"),
+  "u"
+);
+var unclear = /^(?:aux?|avec|con|dal(?:la)?|met|mit|nel(?:la)?|op|per|por|sobre|sul?(?:la)?|sur|uber)\s/u;
+var matchAt = (pattern, text, index2) => {
+  pattern.lastIndex = index2;
+  return pattern.exec(text);
+};
+function beginning(plain2) {
+  const named = label.exec(plain2);
+  if (named) return { start: named.index + named[0].length, kind: "transfer" };
+  let start = /^[\s(]*/.exec(plain2)[0].length;
+  let kind, dated, last;
+  for (let hit; hit = matchAt(dated ? further2 : lead2, plain2, start); start += hit[0].length) {
+    last = hit.groups;
+    kind ||= ["card", "debit", "transfer"].find((x) => last[x]) || last.masked && "card";
+    dated ||= last.date;
+  }
+  if (!kind) return;
+  const shop = last.date || last.masked ? behindDate : beforeShop;
+  start += matchAt(kind === "card" ? shop : beforePartner, plain2, start)?.[0].length ?? 0;
+  const service = matchAt(/(\p{L}+)[ _]*\*+\s*/uy, plain2, start);
+  if (service && isLead(service[1])) start += service[0].length;
+  return { start, kind };
+}
+var judge = (name, note, amount = -1) => categoryInfo({ name, note, amount }, { tags: {} });
+function endsWithPurpose(text) {
+  const found = [...wordsInPurpose({ name: "", note: text }), judge("", text), judge("", text, 1)];
+  return found.some(({ match }) => match && text.toLowerCase().endsWith(match.toLowerCase()));
+}
+var month2 = new RegExp(
+  `(?:\\s${oneOf("da? de di du for fur mes mese mois par per pour uz van von voor za")})*(?:^|\\s)(?:(?<clear>${oneOf(months)})|${oneOf(unclearMonths)})(?<year>[ .]*(?:20)?\\d\\d)?`,
+  "gu"
+);
+function untilMonth(name, kind) {
+  for (const { index: index2, groups } of simplify(name).matchAll(month2)) {
+    const before2 = name.slice(0, index2);
+    const clear = groups.clear || groups.year || kind === "debit";
+    if (kind && clear || endsWithPurpose(before2)) return before2;
+  }
+  return name;
+}
+var byBank2 = (text) => [special.cash, "Bankgebühren"].includes(judge(text, text).cat);
+function find3(text) {
+  const plain2 = simplify(text);
+  const { start = 0, kind = certain2.test(plain2) && "card" } = beginning(plain2) || {};
+  let name = text.slice(start);
+  if (kind) name = name.slice(0, ending.exec(plain2.slice(start))?.index);
+  const rest = untilMonth(name, kind);
+  if (kind !== "card" || !rest) name = rest;
+  if (name === text) return "";
+  name = name.replace(/^[\s.,;:*/-]+|[\s,;:*/(+-]+$/g, "");
+  if (kind && unclear.test(simplify(name))) return "";
+  const said = !kind || kind === "card" ? text : name.split(/\s/)[0];
+  return /\p{L}{2}/u.test(name) && !byBank2(said) ? name : "";
+}
+var known = /* @__PURE__ */ new Map();
+function payeeInText(text) {
+  if (!known.has(text)) known.set(text, find3(text));
+  return known.get(text);
 }
 
 // shared/migrations.mjs
@@ -9482,9 +9632,9 @@ var contractId = /^(.*?)(?:\|(\d{4}-\d\d-\d\d)\|(-?\d+)(?:\|own)?|#\d+)?$/;
 function splitPlans(s, rowsOf) {
   for (const [id, plan] of Object.entries(s.plans)) {
     if (!isSplit(plan.cat)) continue;
-    const [, partner, date2, amount] = contractId.exec(id);
+    const [, partner, date3, amount] = contractId.exec(id);
     const rows2 = rowsOf(partner);
-    const first = rows2.filter((r) => r.date === date2 && r.amount === +amount);
+    const first = rows2.filter((r) => r.date === date3 && r.amount === +amount);
     const source = plan.source || { name: partner };
     plan.cat = partByWords(plan.cat, { name: plan.title || "" }) || partOf(plan.cat, rowsOf(id), first, rows2, [source]);
   }
@@ -9551,16 +9701,76 @@ function separateDeposits(s) {
   }
   s.shopSchema = 11;
 }
+function readPayees(s) {
+  const first = !(s.shopSchema >= 12);
+  const payeeOf = (r) => r.name === r.note && payeeInText(r.note) || r.name;
+  const unread = (r) => payeeOf(r) !== r.name;
+  for (const a of s.accounts)
+    if (a.pending?.some(unread)) a.pending = a.pending.map((r) => ({ ...r, name: payeeOf(r) }));
+  const read = new Set(s.rows.filter(unread));
+  const moving = first && read.size > 0;
+  const rowsOf = moving && rowIndex(s);
+  const partners = moving && Map.groupBy(s.rows, (r) => partnerKey(r, s));
+  for (const r of read) r.name = payeeOf(r);
+  if (moving) {
+    moveRules(s, read, rowsOf);
+    moveContracts(s, read, partners);
+  }
+  if (first) s.shopSchema = 12;
+}
+function moveRules(s, read, rowsOf) {
+  for (const [k, cat] of Object.entries(s.tags)) {
+    if (k.startsWith("shop:")) continue;
+    const [side2 = ""] = /\|(?:\+|-?1)$/.exec(k) || [];
+    const name = k.slice(0, k.length - side2.length);
+    const rows2 = rowsOf(name).filter((r) => !side2 || r.amount > 0 === (side2 !== "|-1"));
+    const moved = rows2.filter((r) => read.has(r));
+    if (moved.length && moved.length === rows2.length) delete s.tags[k];
+    const chosen = moved.filter((r) => r.cat === cat);
+    for (const r of chosen.length ? chosen : moved) s.tags[merchant(paidTo(r, s)) + side2] ??= cat;
+  }
+}
+function moveContracts(s, read, partners) {
+  const moved = (id) => {
+    const [, partner, date3, amount] = contractId.exec(id);
+    const rows2 = partners.get(partner) || [];
+    const start = rows2.filter((r) => r.date === date3 && r.amount === +amount);
+    const names2 = new Set((start.length ? start : rows2).map((r) => partnerKey(r, s)));
+    return names2.size === 1 ? [...names2][0] + id.slice(partner.length) : id;
+  };
+  const movedPayment = (k) => {
+    try {
+      const [id, date3] = JSON.parse(k);
+      return JSON.stringify([moved(id), date3]);
+    } catch {
+      return k;
+    }
+  };
+  for (const saved2 of [s.cycles, s.plans, s.mergedContracts])
+    for (const [id, value] of Object.entries(saved2 || {})) {
+      delete saved2[id];
+      saved2[moved(id)] ??= value;
+    }
+  for (const { source } of Object.values(s.plans))
+    if (source && partners.get(partnerKey(source, s))?.some((r) => read.has(r)))
+      source.name = payeeInText(source.name) || source.name;
+  for (const [from, to] of Object.entries(s.mergedContracts || {}))
+    s.mergedContracts[from] = moved(to);
+  for (const r of s.rows) if (r.contractId) r.contractId = moved(r.contractId);
+  s.separateContracts &&= s.separateContracts.map((pair) => pair.map(moved));
+  s.excludedPayments &&= s.excludedPayments.map(movedPayment);
+  s.dismissedDebits &&= s.dismissedDebits.map(movedPayment);
+}
 
 // shared/same-bookings.mjs
 function pairUp(rows2, others) {
-  const place = (date2, r) => date2 + "|" + r.amount;
+  const place = (date3, r) => date3 + "|" + r.amount;
   const left2 = Map.groupBy(others, (r) => place(r.date, r));
   const pairs = /* @__PURE__ */ new Map();
-  for (const gap of [0, 1, -1, 2, -2, 3, -3])
+  for (const gap2 of [0, 1, -1, 2, -2, 3, -3])
     for (const named of [true, false])
       for (const r of rows2) {
-        const list = !pairs.has(r) && left2.get(place(gap ? day(r.date, gap) : r.date, r));
+        const list = !pairs.has(r) && left2.get(place(gap2 ? day(r.date, gap2) : r.date, r));
         const at = list ? list.findIndex((x) => !named || key(x) === key(r)) : -1;
         if (at >= 0) pairs.set(r, ...list.splice(at, 1));
       }
@@ -9625,8 +9835,8 @@ function counterpart(s, r) {
   for (const p of s.rows) {
     if (!r.amount || p.account === r.account || p.amount !== -r.amount) continue;
     if (s.mirrors.has(p) || p.noTransfer && !r.noTransfer) continue;
-    const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
-    if (gap <= 4 && (!best || gap < best.gap)) best = { p, gap };
+    const gap2 = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
+    if (gap2 <= 4 && (!best || gap2 < best.gap)) best = { p, gap: gap2 };
   }
   return best?.p;
 }
@@ -9668,6 +9878,7 @@ function prepare(s) {
   splitCategories(s);
   alignCategories(s);
   separateDeposits(s);
+  readPayees(s);
   const pos = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     r.account ??= "main";
@@ -9685,18 +9896,18 @@ function prepare(s) {
     if (r.amount >= 0 || r.noTransfer) continue;
     for (const p of pos.get(-r.amount) || []) {
       if (p.account === r.account) continue;
-      const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
-      if (gap > 4) continue;
-      if (!r.transfer && !p.transfer && !r.imported && !p.imported) possible.push({ r, p, gap });
+      const gap2 = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
+      if (gap2 > 4) continue;
+      if (!r.transfer && !p.transfer && !r.imported && !p.imported) possible.push({ r, p, gap: gap2 });
       const linked = leadsTo(r, p) || leadsTo(p, r);
       const hint = /\brevolut\b/i.test(r.name) && /top[ -]?up/i.test(p.name) && s.accounts.some((a) => a.id === p.account && /revolut/i.test(a.name)) || /umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test(
         [r.name, r.note, p.name, p.note].join(" ")
       );
-      if (linked || owner.matches(r) && owner.matches(p) || hint || r.transfer || p.transfer || key(r) === key(p) && gap === 0)
+      if (linked || owner.matches(r) && owner.matches(p) || hint || r.transfer || p.transfer || key(r) === key(p) && gap2 === 0)
         pairs.push({
           r,
           p,
-          score: (r.transfer && p.transfer ? 40 : linked ? 20 : hint ? 10 : 5) - gap
+          score: (r.transfer && p.transfer ? 40 : linked ? 20 : hint ? 10 : 5) - gap2
         });
     }
   }
@@ -9770,22 +9981,22 @@ function setContract(s, oldId, { name, account: account2, amount, start, interva
 function upcoming(start, today, interval) {
   if (start > today) return start;
   const offset2 = Math.floor(monthsBetween(start, today) / interval) * interval;
-  const date2 = month(start, offset2);
-  return date2 > today ? date2 : month(start, offset2 + interval);
+  const date3 = month(start, offset2);
+  return date3 > today ? date3 : month(start, offset2 + interval);
 }
 function bankNotice(r) {
   return r.amount === 0 && /pflichtinformation|rechnungsabschluss|information zur abrechnung|kontoabschluss|abrechnungszeitraum/i.test(
     r.name + " " + (r.note || "")
   );
 }
-function singleGap(rows2, known) {
+function singleGap(rows2, known2) {
   const recent = rows2.slice(0, 6);
-  if (recent.length < (known ? 3 : 4)) return;
+  if (recent.length < (known2 ? 3 : 4)) return;
   const [last] = recent;
-  const tolerance = known ? 4 : 2;
+  const tolerance = known2 ? 4 : 2;
   const dom = Math.max(...recent.map((r) => Number(r.date.slice(-2))));
   if (!recent.every(
-    (r) => Math.abs(distance(month(r.date, 0, dom), r.date)) <= tolerance && (closePrice(r, last) || known && Math.abs(r.amount - last.amount) <= Math.abs(last.amount) * 0.35)
+    (r) => Math.abs(distance(month(r.date, 0, dom), r.date)) <= tolerance && (closePrice(r, last) || known2 && Math.abs(r.amount - last.amount) <= Math.abs(last.amount) * 0.35)
   ))
     return;
   const gaps = recent.slice(1).map((older, i) => monthsBetween(older.date, recent[i].date));
@@ -9809,21 +10020,21 @@ function casualPurchase(rows2, s, cat) {
     (n) => recent.slice(1).every((older, i) => older.amount === last.amount && offset(older, recent[i], n) <= 2)
   );
 }
-function cadence(rows2, known) {
+function cadence(rows2, known2) {
   const [last, prev, older, prior] = rows2;
   const exact = intervals.find((n) => offset(prev, last, n) <= 4);
   if (!older || last.amount >= 0) return { interval: exact };
-  const skipped = singleGap(rows2, known);
+  const skipped = singleGap(rows2, known2);
   if (skipped) return { interval: skipped, stable: true, skipped: true };
-  const plausibleGap = (a, b) => distance(a.date, b.date) >= 18 || known && distance(a.date, b.date) >= 14 && a.date.slice(0, 7) !== b.date.slice(0, 7);
+  const plausibleGap = (a, b) => distance(a.date, b.date) >= 18 || known2 && distance(a.date, b.date) >= 14 && a.date.slice(0, 7) !== b.date.slice(0, 7);
   for (const n of intervals) {
-    const gap = offset(prev, last, n);
+    const gap2 = offset(prev, last, n);
     const earlier = offset(older, prev, n);
     const established = prior && offset(prior, older, n) <= 5;
-    if (gap <= 4 && earlier <= 6) return { interval: n, stable: true };
-    if (gap <= 4 && earlier <= 18 && established && plausibleGap(prev, older))
+    if (gap2 <= 4 && earlier <= 6) return { interval: n, stable: true };
+    if (gap2 <= 4 && earlier <= 18 && established && plausibleGap(prev, older))
       return { interval: n, stable: true, moved: true };
-    if (gap > 4 && gap <= 18 && earlier <= 5 && plausibleGap(last, prev) && (known || established) && closePrice(last, prev))
+    if (gap2 > 4 && gap2 <= 18 && earlier <= 5 && plausibleGap(last, prev) && (known2 || established) && closePrice(last, prev))
       return { interval: n, moved: true };
   }
   return { interval: exact };
@@ -9876,8 +10087,8 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
     if (!plan.end && day(month(last.date, interval2), 5) >= (retainFrom || today))
       ownerReview?.push({ ...last, id, rows: rows2, interval: interval2, reviewReason });
   };
-  const known = subscription(last, s);
-  const pattern = last.amount < 0 && isEveryday(s, cat) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known);
+  const known2 = subscription(last, s);
+  const pattern = last.amount < 0 && isEveryday(s, cat) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known2);
   const { interval } = pattern;
   if (!interval) return null;
   const skipped = !!pattern.skipped;
@@ -9891,9 +10102,9 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
   const stable = pattern.stable || rows2[2] && offset(rows2[2], prev, interval) <= 6;
   const variable = !closePrice(last, prev);
   const consistent = stable && closePrice(rows2[2], prev);
-  const plausibleChange = known && !stable && variable && Math.abs(last.amount - prev.amount) <= Math.abs(prev.amount) * 0.35;
+  const plausibleChange = known2 && !stable && variable && Math.abs(last.amount - prev.amount) <= Math.abs(prev.amount) * 0.35;
   if (!stable && variable && !plausibleChange) {
-    if (known)
+    if (known2)
       review2(
         t(
           "Known subscription provider with a clear change in the amount. Please check the interval and the amount."
@@ -9909,7 +10120,7 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
     variable,
     moved: pattern.moved,
     skipped,
-    recognition: known ? t("Known subscription provider") : ""
+    recognition: known2 ? t("Known subscription provider") : ""
   };
 }
 function nextPayment(s, id, rows2, plan, rhythm3, { today, cutoff, retainFrom, manual }) {
@@ -10161,18 +10372,18 @@ function incomePeriod(s, today) {
   const last = deposits.filter((r) => r.date <= today && (!r.imported || distance(today, r.date) <= recentPayday)).reduce((a, r) => !a || r.date > a.date ? r : a, void 0);
   if (!last) return null;
   const [hold] = reserved.map((r) => r.date).filter((d) => distance(d, last.date) > samePayday).sort();
-  const until = (date3) => ({ start: last.date, date: hold < date3 ? hold : date3 });
+  const until = (date4) => ({ start: last.date, date: hold < date4 ? hold : date4 });
   const planned = salaries[0]?.next;
   const [ahead2] = deposits.map((r) => r.date).filter((d) => d > today).sort();
   if (ahead2) return until(planned < ahead2 ? planned : ahead2);
   const series = byId.get(salaryRows.get(last) ?? cycleKey(last));
-  let date2 = planned || month(last.date, 1);
+  let date3 = planned || month(last.date, 1);
   if (series) {
     const plan = s.plans?.[series.id];
     const due = plan?.source ? upcoming(plan.start, day(last.date, 4), series.interval) : dueDate(month(last.date, series.interval, series.dom), series.shift, series.direction);
-    if (due < date2) date2 = due;
+    if (due < date3) date3 = due;
   }
-  return until(date2);
+  return until(date3);
 }
 function salaryStarts(s, today) {
   const current = incomePeriod(s, today);
@@ -10223,11 +10434,11 @@ function irregular(s, today, active) {
     const last = rows2[0], cat = category(last, s);
     if (last.date < day(today, -100) || casualPurchase(rows2, s, cat) || mixedShops(rows2, s) || isEveryday(s, cat))
       continue;
-    const gap = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs;
-    const gaps = [gap(last, rows2[1]), gap(rows2[1], rows2[2])];
+    const gap2 = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs;
+    const gaps = [gap2(last, rows2[1]), gap2(rows2[1], rows2[2])];
     if (gaps.some((n) => n < 18 || n > 105)) continue;
     const interval = [1, 2, 3].sort(
-      (a, b) => Math.abs(a * 30 - gap(last, rows2[1])) - Math.abs(b * 30 - gap(last, rows2[1]))
+      (a, b) => Math.abs(a * 30 - gap2(last, rows2[1])) - Math.abs(b * 30 - gap2(last, rows2[1]))
     )[0];
     possible.push({
       ...last,
@@ -10321,17 +10532,17 @@ function dailyProfile(s, today, recent, fixed, days, active) {
     sorted.reduce((v, w) => v + (Math.min(w, cap) - mean) ** 2, 0) / (sorted.length || 1)
   );
   const spread2 = sorted.length < 4 || !mean ? 0.45 : Math.min(0.6, Math.max(0.15, deviation / mean));
-  function costs(date2) {
+  function costs(date3) {
     const items = [];
     for (const g of groups.values()) {
       let value = g.base;
-      if (g.period) value *= distance(date2, g.last) % g.period === 0 ? g.period : 0;
+      if (g.period) value *= distance(date3, g.last) % g.period === 0 ? g.period : 0;
       else if (g.pattern) {
-        value *= g.rates[weekday(date2)];
+        value *= g.rates[weekday(date3)];
         if (paid && paid < total) {
           const share = paid / total;
           const bias = Math.max(-0.15, Math.min(0.15, 0.4 * (g.paid / g.total - share)));
-          value *= afterPay(date2) ? 1 + bias / share : 1 - bias / (1 - share);
+          value *= afterPay(date3) ? 1 + bias / share : 1 - bias / (1 - share);
         }
       }
       if (value > 0) items.push({ name: g.name, value });
@@ -10343,8 +10554,8 @@ function dailyProfile(s, today, recent, fixed, days, active) {
 function paymentContracts(s, today, start = paymentStart(s, today)) {
   return contracts(s, today, { includeEnded: true, includeToday: true, retainFrom: start });
 }
-function paymentKey(c, date2 = c.next) {
-  return JSON.stringify([c.id, date2]);
+function paymentKey(c, date3 = c.next) {
+  return JSON.stringify([c.id, date3]);
 }
 function setPaymentExcluded(s, c, excluded) {
   const keys = new Set(s.excludedPayments || []);
@@ -10403,10 +10614,10 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
   for (const r of pendingRows(s, today)) {
     const effective = budgetDate(r);
     if (budgetStart && (r.purchaseDate || r.reservedOn) && effective < budgetStart) continue;
-    const date2 = effective < today ? today : effective;
-    holds.push({ r, date: date2, matchDate: matchOriginalDate ? effective : date2 });
+    const date3 = effective < today ? today : effective;
+    holds.push({ r, date: date3, matchDate: matchOriginalDate ? effective : date3 });
   }
-  const last = holds.reduce((a, { date: date2 }) => date2 > a ? date2 : a, end);
+  const last = holds.reduce((a, { date: date3 }) => date3 > a ? date3 : a, end);
   const events = payments(s, today, day(last, 15), series);
   const pairs = [];
   for (const hold of holds)
@@ -10423,10 +10634,10 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
     hold.event = event;
     settled2.add(event);
   }
-  const inTime = ({ r, date: date2 }) => date2 <= end || end < today && r.amount < 0;
-  const pending = holds.filter(inTime).map(({ r, date: date2, event }) => ({
+  const inTime = ({ r, date: date3 }) => date3 <= end || end < today && r.amount < 0;
+  const pending = holds.filter(inTime).map(({ r, date: date3, event }) => ({
     ...r,
-    date: date2,
+    date: date3,
     originalDate: r.date,
     matchedContract: event?.id,
     matchedPayment: event && paymentKey(event),
@@ -10443,16 +10654,16 @@ function distinctBillingDays(a, b) {
   if (a.interval !== 1 || b.interval !== 1) return false;
   const recent = (c) => new Map(c.rows.slice(0, 6).map((r) => [r.date.slice(0, 7), r.date]));
   const left2 = recent(a), right = recent(b);
-  const months = [...left2.keys()].filter((m) => right.has(m));
-  if (months.length < 3) return false;
+  const months2 = [...left2.keys()].filter((m) => right.has(m));
+  if (months2.length < 3) return false;
   const stable = (dates) => {
-    const days = months.map((m) => Number(dates.get(m).slice(-2)));
+    const days = months2.map((m) => Number(dates.get(m).slice(-2)));
     return Math.max(...days) - Math.min(...days) <= 4;
   };
-  return stable(left2) && stable(right) && months.every((m) => {
-    const gap = Math.abs(distance(left2.get(m), right.get(m)));
+  return stable(left2) && stable(right) && months2.every((m) => {
+    const gap2 = Math.abs(distance(left2.get(m), right.get(m)));
     const length = distance(m + "-01", month(m + "-01", 1));
-    return Math.min(gap, Math.abs(length) - gap) >= 7;
+    return Math.min(gap2, Math.abs(length) - gap2) >= 7;
   });
 }
 function duplicateContracts(s, active) {
@@ -10472,17 +10683,17 @@ function duplicateContracts(s, active) {
   }
   return pairs;
 }
-function decidePair(s, keep, other, merge, details) {
+function decidePair(s, keep, other, merge, details2) {
   if (!duplicateContracts(s, [keep, other]).length || keep.id === other.id)
     throw Error(t("Please check the contracts again."));
   if (!merge) {
-    if (details) {
+    if (details2) {
       const pair = [keep, other];
       const plans = pair.map((c, i) => {
-        const title2 = details[i]?.title?.trim();
+        const title2 = details2[i]?.title?.trim();
         if (!title2 || title2.length > 200)
           throw Error(t("Please enter a name with at most 200 characters for both contracts."));
-        return { ...s.plans[c.id], title: title2, cat: details[i].cat || "" };
+        return { ...s.plans[c.id], title: title2, cat: details2[i].cat || "" };
       });
       pair.forEach((c, i) => {
         s.plans[c.id] = plans[i];
@@ -10541,19 +10752,19 @@ function forecast(s, today, n, mode = "real", startOfPeriod = paymentStart(s, to
   let balance = s.balance, low = balance, high = balance, total = 0;
   const points = [];
   for (let i = 1; i <= n; i++) {
-    const date2 = day(today, i);
-    const events = schedule.get(date2) || [];
-    const items = mode === "fixed" ? [] : costs(date2);
+    const date3 = day(today, i);
+    const events = schedule.get(date3) || [];
+    const items = mode === "fixed" ? [] : costs(date3);
     const estimates = items.map(({ name, value }) => ({
       name,
       amount: -Math.round(value * (mode === "safe" ? 1 + spread2 : 1))
     })).filter((r) => r.amount);
-    const variable = sum(estimates), known = sum(events);
+    const variable = sum(estimates), known2 = sum(events);
     total += variable;
-    balance += known + variable;
-    low += known - items.reduce((v, r) => v + Math.round(r.value * (1 + spread2)), 0);
-    high += known - items.reduce((v, r) => v + Math.round(r.value * (1 - spread2)), 0);
-    points.push({ date: date2, balance, events, estimates, variable, low, high });
+    balance += known2 + variable;
+    low += known2 - items.reduce((v, r) => v + Math.round(r.value * (1 + spread2)), 0);
+    high += known2 - items.reduce((v, r) => v + Math.round(r.value * (1 - spread2)), 0);
+    points.push({ date: date3, balance, events, estimates, variable, low, high });
   }
   return { points, daily: Math.round(total / n), days, spread: spread2 };
 }
@@ -10576,16 +10787,16 @@ function accuracy(s, today) {
 function available(s, today) {
   const period = incomePeriod(s, today);
   if (!period) return null;
-  const { start, date: date2 } = period;
-  const end = date2 > today ? day(date2, -1) : bookedUntil(s, today);
+  const { start, date: date3 } = period;
+  const end = date3 > today ? day(date3, -1) : bookedUntil(s, today);
   const booked = s.rows.filter((r) => !r.transfer && budgetDate(r) >= start && budgetDate(r) <= end);
   const income = sum(booked.filter((r) => r.amount > 0));
   const spent = 0 - sum(booked.filter((r) => r.amount < 0));
-  const days = Math.max(0, distance(date2, today));
+  const days = Math.max(0, distance(date3, today));
   const scheduled = scheduledPayments(
     s,
     today,
-    day(date2, -1),
+    day(date3, -1),
     paymentContracts(s, today, start),
     start
   );
@@ -10595,7 +10806,7 @@ function available(s, today) {
   const fixed = 0 - sum(expected.filter((r) => r.amount < 0));
   return {
     start,
-    date: date2,
+    date: date3,
     end,
     days,
     income,
@@ -10693,7 +10904,7 @@ var median = (values) => {
   if (!sorted.length) return 0;
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
-var within = (date2, { start, end }) => date2 >= start && date2 <= end;
+var within = (date3, { start, end }) => date3 >= start && date3 <= end;
 var latest = (rows2) => rows2.reduce((a, r) => !a || r.date > a.date ? r : a, null);
 function periodFinder(s, today) {
   const starts = salaryStarts(s, today);
@@ -10750,7 +10961,7 @@ function insightBase(s, today, active) {
     const period = finder.at(offset2);
     return [...entries.filter((e) => within(e.date, period)), ...held(offset2).map(hold)];
   };
-  const known = (offset2) => covered(history2.all)(finder.at(offset2));
+  const known2 = (offset2) => covered(history2.all)(finder.at(offset2));
   return {
     s,
     today,
@@ -10759,7 +10970,7 @@ function insightBase(s, today, active) {
     entries,
     due,
     history: history2,
-    known,
+    known: known2,
     held,
     during,
     complete,
@@ -10938,12 +11149,12 @@ function fixedCosts(base2) {
     const paid = c.rows.filter((r) => r.date <= end).at(-1);
     if (!paid) {
       const first = c.rows[0];
-      const known = history2.first.get(first.account) || history2.all;
-      return month(first.date, -c.interval) <= day(known, startTolerance) ? -first.amount / c.interval : 0;
+      const known2 = history2.first.get(first.account) || history2.all;
+      return month(first.date, -c.interval) <= day(known2, startTolerance) ? -first.amount / c.interval : 0;
     }
     return day(month(paid.date, c.interval), 10) < start ? 0 : -paid.amount / c.interval;
   }
-  const months = Array.from({ length: 12 }, (_, i) => {
+  const months2 = Array.from({ length: 12 }, (_, i) => {
     const start = month(today, i - 11, 1);
     const end = day(month(start, 1), -1);
     const value = i === 11 ? total : Math.round(past.reduce((n, c) => n + costAt(c, start, end), 0));
@@ -10971,7 +11182,7 @@ function fixedCosts(base2) {
     income,
     share: income ? total / income : null,
     count: running.length,
-    months,
+    months: months2,
     raised
   };
 }
@@ -11014,10 +11225,10 @@ function unusual(base2, days = 30) {
     seen2.add(e).add(twin);
     doubled.push([e.r, twin.r].sort((a, b) => b.date.localeCompare(a.date)));
   }
-  const known = distance(today, history2.even) >= 90;
-  const fresh = known ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).filter((f) => f.total >= 2e3 && !serviceOf(f.name)).sort((a, b) => b.total - a.total) : [];
+  const known2 = distance(today, history2.even) >= 90;
+  const fresh = known2 ? [...byPartner].filter(([, list]) => list.every((e) => e.r.date > from && !e.contract)).map(([name, list]) => ({ name, rows: list.map((e) => e.r), total: 0 - sum(list) })).filter((f) => f.total >= 2e3 && !serviceOf(f.name)).sort((a, b) => b.total - a.total) : [];
   high.sort((a, b) => a.r.amount - b.r.amount);
-  return { high, large, doubled, fresh, known, from };
+  return { high, large, doubled, fresh, known: known2, from };
 }
 function yearReview(base2, year2) {
   const { today, history: history2 } = base2;
@@ -11043,7 +11254,7 @@ function yearReview(base2, year2) {
   const earlier = new Map(
     total(previous.filter(isExpense), (e) => e.main).map((g) => [g.name, g.total])
   );
-  const months = Array.from({ length: 12 }, (_, i) => {
+  const months2 = Array.from({ length: 12 }, (_, i) => {
     const period = { start: month(start, i), end: day(month(start, i + 1), -1) };
     return { ...period, total: 0 - sum(spending.filter((e) => within(e.date, period))) };
   }).filter((m) => m.start <= today || m.total);
@@ -11067,8 +11278,8 @@ function yearReview(base2, year2) {
       (e) => e.partner ??= payeeName(e.r, base2.s)
     ).slice(0, 5),
     largest: spending.filter((e) => !e.contract).sort((a, b) => a.amount - b.amount).slice(0, 5).map((e) => e.r),
-    months,
-    priciest: months.reduce((a, m) => m.total > (a?.total || 0) ? m : a, null)
+    months: months2,
+    priciest: months2.reduce((a, m) => m.total > (a?.total || 0) ? m : a, null)
   };
 }
 var reserveMonths = 3;
@@ -11129,8 +11340,8 @@ function newContracts({ s, today, active }) {
   const rows2 = s.rows.filter((r) => r.date <= from && partners.has(partnerName(r, s)));
   const past = { retainFrom: month(from, -24) };
   const before2 = contracts({ ...s, ownerMatch: s.ownerMatch, rows: rows2 }, from, past);
-  const known = new Set(before2.flatMap((c) => c.rows));
-  return open.filter((c) => !c.rows.some((r) => known.has(r)));
+  const known2 = new Set(before2.flatMap((c) => c.rows));
+  return open.filter((c) => !c.rows.some((r) => known2.has(r)));
 }
 function mostlyNegative(balance, rows2, today) {
   const from = day(today, -90);
@@ -11146,14 +11357,14 @@ function mostlyNegative(balance, rows2, today) {
 }
 function usualIncome({ today, contractOf }, rows2) {
   const end = day(today, ahead);
-  const months = [1, 2, 3].map(
+  const months2 = [1, 2, 3].map(
     (n) => sum(
       rows2.filter(
         (r) => r.amount > 0 && !contractOf.has(r) && r.date > month(today, -n) && r.date <= month(end, -n)
       )
     )
   );
-  return months.sort((a, b) => a - b)[1];
+  return months2.sort((a, b) => a - b)[1];
 }
 function shortAccounts(base2, planned) {
   const { s, today } = base2;
@@ -11169,8 +11380,8 @@ function shortAccounts(base2, planned) {
     if (missing < 100) return [];
     const rows2 = s.rows.filter((r) => r.account === id);
     if (mostlyNegative(balance, rows2, today) || usualIncome(base2, rows2) >= missing) return [];
-    const [date2] = [...left2].find(([, value]) => value < 0);
-    return [{ account: account2, missing, date: date2 }];
+    const [date3] = [...left2].find(([, value]) => value < 0);
+    return [{ account: account2, missing, date: date3 }];
   });
 }
 function usedBudgets(base2) {
@@ -11193,7 +11404,7 @@ function news(base2) {
   const planned = scheduledPayments(s, today, day(today, ahead), active).filter((e) => !e.excluded);
   const rare = (e) => e.interval >= 3 && e.amount <= -5e3 && e.date >= today;
   const within2 = (days) => (x) => x.r.date > day(today, -days);
-  const item = (kind, id, since, details) => ({ kind, key: kind + ":" + id, since, ...details });
+  const item = (kind, id, since, details2) => ({ kind, key: kind + ":" + id, since, ...details2 });
   return [
     ...shortAccounts(base2, planned).map((x) => item("short", x.account.id, today, x)),
     ...look.doubled.map((pair) => item("double", rowKey(pair[0]), pair[0].date, { pair })),
@@ -11209,7 +11420,7 @@ function news(base2) {
   ].filter((x) => !rank(x) || !s.hiddenNews?.[x.key]).sort((a, b) => rank(a) - rank(b) || b.since.localeCompare(a.since));
 }
 function hideNews(s, key2, today) {
-  const kept = Object.entries(s.hiddenNews || {}).filter(([, date2]) => date2 > day(today, -90));
+  const kept = Object.entries(s.hiddenNews || {}).filter(([, date3]) => date3 > day(today, -90));
   s.hiddenNews = Object.fromEntries([...kept, [key2, today]]);
 }
 
@@ -11460,8 +11671,8 @@ function closeOnBackdrop(el) {
     pressed = false;
   });
 }
-var date = (d, opts = { day: "numeric", month: "short" }) => new Date(d).toLocaleDateString(locale, { ...opts, timeZone: "UTC" });
-var nearDate = (d) => date(d, {
+var date2 = (d, opts = { day: "numeric", month: "short" }) => new Date(d).toLocaleDateString(locale, { ...opts, timeZone: "UTC" });
+var nearDate = (d) => date2(d, {
   day: "numeric",
   month: "short",
   ...Math.abs(distance(app.today, d)) > 330 && { year: "numeric" }
@@ -11520,9 +11731,9 @@ var paths = {
   outside: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"
 };
 var icon = (k) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[k] + '"/></svg>';
-var btn = (act, label, cl = "") => '<button type="button" class="' + cl + '" data-act="' + act + '">' + label + "</button>";
+var btn = (act, label2, cl = "") => '<button type="button" class="' + cl + '" data-act="' + act + '">' + label2 + "</button>";
 var pick = (id, items, val) => '<span class="pick"><select id="' + id + '" name="' + id + '">' + Object.entries(items).map(
-  ([v, label]) => '<option value="' + esc(v) + '" ' + (v == val ? "selected" : "") + ">" + esc(label) + "</option>"
+  ([v, label2]) => '<option value="' + esc(v) + '" ' + (v == val ? "selected" : "") + ">" + esc(label2) + "</option>"
 ).join("") + "</select>" + icon("down") + "</span>";
 var timer;
 function notice(text) {
@@ -11553,15 +11764,15 @@ function onSubmit(form, submit) {
   return form;
 }
 var saveButton = (form) => form.querySelector(":scope > .primary");
-function modal(title2, html, submit, label = t("Save")) {
-  dialog.innerHTML = '<form><div class="flex"><h2>' + title2 + "</h2>" + quick("close", t("Close"), "close") + "</div>" + html + '<p class="settingsFeedback" aria-live="polite" hidden></p><div role="alert"></div>' + (submit ? '<button class="primary">' + label + "</button>" : "") + "</form>";
+function modal(title2, html, submit, label2 = t("Save")) {
+  dialog.innerHTML = '<form><div class="flex"><h2>' + title2 + "</h2>" + quick("close", t("Close"), "close") + "</div>" + html + '<p class="settingsFeedback" aria-live="polite" hidden></p><div role="alert"></div>' + (submit ? '<button class="primary">' + label2 + "</button>" : "") + "</form>";
   dialog.scrollTop = 0;
   if (!dialog.open) dialog.showModal();
   return onSubmit(dialog.querySelector("form"), submit);
 }
-var field = (label, name, value = "", extra = "required") => "<label>" + label + '<input name="' + name + '" value="' + esc(value) + '" ' + extra + "></label>";
-var fact = (label, value) => '<div class="txRow"><dt>' + label + "</dt><dd>" + value + "</dd></div>";
-var copyButton = (label, value) => '<button type="button" data-act="copyText" title="' + t("Copy") + '" aria-label="' + t("Copy {what}", { what: label }) + '" value="' + esc(value) + '">' + icon("copy") + "</button>";
+var field = (label2, name, value = "", extra = "required") => "<label>" + label2 + '<input name="' + name + '" value="' + esc(value) + '" ' + extra + "></label>";
+var fact = (label2, value) => '<div class="txRow"><dt>' + label2 + "</dt><dd>" + value + "</dd></div>";
+var copyButton = (label2, value) => '<button type="button" data-act="copyText" title="' + t("Copy") + '" aria-label="' + t("Copy {what}", { what: label2 }) + '" value="' + esc(value) + '">' + icon("copy") + "</button>";
 async function copyText(button) {
   try {
     await navigator.clipboard.writeText(button.value);
@@ -11573,16 +11784,16 @@ async function copyText(button) {
   notice(t("Copied"));
 }
 function download(name, content2, type) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([content2], { type }));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 3e4);
+  const link2 = document.createElement("a");
+  link2.href = URL.createObjectURL(new Blob([content2], { type }));
+  link2.download = name;
+  link2.click();
+  setTimeout(() => URL.revokeObjectURL(link2.href), 3e4);
 }
 var grouped = (iban) => esc(iban.replace(/.{4}(?=.)/g, "$& "));
 var ownNumber = (iban) => '<span class="txNumber"><b>' + grouped(iban) + "</b>" + copyButton("IBAN", iban) + "</span>";
 var boxAction = (button, effect) => '<div class="txBox"><div class="txAction">' + button + "<small>" + effect + "</small></div></div>";
-var nameHeader = ({ badge: badge2, name, note, end = "", label, value, automatic }) => '<div class="txSummary nameHead">' + badge2 + '<div><strong><button type="button" data-act="rename" title="' + t("Change name") + '"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + note + "</small></div>" + end + '<input name="title" aria-label="' + label + '" autocomplete="off" maxlength="200" value="' + esc(value) + '" placeholder="' + esc(automatic) + '" hidden></div>';
+var nameHeader = ({ badge: badge2, name, note, end = "", label: label2, value, automatic }) => '<div class="txSummary nameHead">' + badge2 + '<div><strong><button type="button" data-act="rename" title="' + t("Change name") + '"><span>' + icon("pencil") + esc(name) + '</span></button></strong><small aria-live="polite">' + note + "</small></div>" + end + '<input name="title" aria-label="' + label2 + '" autocomplete="off" maxlength="200" value="' + esc(value) + '" placeholder="' + esc(automatic) + '" hidden></div>';
 function offerRenaming(form) {
   const button = form.querySelector("[data-act=rename]");
   const { title: title2 } = form.elements;
@@ -11628,8 +11839,8 @@ var toggle = (name, on, text, described) => '<label class="check txToggle">' + t
 
 // web/ui/bank-access.mjs
 var controlPanel = () => '<a class="openPanel" href="https://enablebanking.com/cp/applications" target="_blank" rel="noopener">' + t("Open control panel") + icon("outside") + "</a>";
-var entry = (label, value, end = "") => '<div class="setupEntry"><small>' + label + "</small><b>" + esc(value) + "</b>" + end + "</div>";
-var copyEntry = (label, value) => entry(label, value, copyButton(label, value));
+var entry = (label2, value, end = "") => '<div class="setupEntry"><small>' + label2 + "</small><b>" + esc(value) + "</b>" + end + "</div>";
+var copyEntry = (label2, value) => entry(label2, value, copyButton(label2, value));
 var returnAddress = () => copyEntry("Allowed redirect URLs", location.origin + "/callback");
 var guide = () => "<p>" + t("Piepen fetches your accounts through this service.") + '</p><div class="setupPart"><h3>' + t("1. Create an application") + "</h3>" + controlPanel() + "<p>" + t("Choose “Production” there and enter:") + "</p>" + copyEntry(t("Application name and description"), "Piepen") + returnAddress() + copyEntry(t("Privacy URL and Terms URL"), location.origin) + entry("Email for data protection matters", t("your email address")) + '</div><div class="setupPart"><h3>' + t("2. Choose the key file") + '</h3><div class="keyFile"><input type="file" aria-label="' + t("Key file") + '">' + icon("key") + "<span><b>" + t("Choose file") + "<span> " + t("or drop it here") + "</span></b><small>" + t("Your browser downloads it automatically after “Register”. It ends in .pem.") + '</small></span></div><label hidden>Application ID<input name="id" autocomplete="off" spellcheck="false" required><small>' + t("You will find it next to the name of the application in the control panel.") + "</small></label></div>" + (app.links.length ? "<p>" + t("If you switch to another application, you have to connect your banks again afterwards.") + "</p>" : "");
 var marks = { fine: "check", open: "alert", saved: "key" };
@@ -11689,8 +11900,8 @@ async function setUpAccess(show, done) {
     else if (application) showFindings(application, ready);
     else showGuide();
   }
-  function showState(body, submit, label) {
-    form = show(title2, body, submit, label);
+  function showState(body, submit, label2) {
+    form = show(title2, body, submit, label2);
     form.querySelector("[data-act=otherKey]").onclick = showGuide;
   }
   function showFindings(application, ready) {
@@ -13750,15 +13961,15 @@ var bankFiles = {
 };
 
 // web/ui/bank-icons.mjs
-function bankBadge(link) {
-  const slug = bankSlug(link.name, link.country);
+function bankBadge(link2) {
+  const slug = bankSlug(link2.name, link2.country);
   if (!slug || !Object.hasOwn(bankFiles, slug))
     return '<span class="badge" aria-hidden="true">' + icon("bank") + "</span>";
   return '<span class="logo imageLogo ' + bankFiles[slug] + '" aria-hidden="true"><img src="/banks/' + slug + '.png" alt=""></span>';
 }
 function accountBadge(id) {
-  const link = app.links.find((l) => l.accounts?.some((a) => a.id === id));
-  return link ? bankBadge(link) : "";
+  const link2 = app.links.find((l) => l.accounts?.some((a) => a.id === id));
+  return link2 ? bankBadge(link2) : "";
 }
 
 // web/ui/bank-status.mjs
@@ -13792,7 +14003,7 @@ var enumerate = (names2) => listed(names2.length > 3 ? [...names2.slice(0, 2), t
 var isExcluded = (a) => !!app.data.excludedBankIds?.includes(a.id);
 var isFetched = (a) => !isExcluded(a) && !account(a.id)?.closed;
 var accountName = (a) => account(a.id)?.name || app.data.accountNames?.[a.id] || a.name;
-var isHeld = (link) => !!link.pausedUntil && !(link.background && app.attended);
+var isHeld = (link2) => !!link2.pausedUntil && !(link2.background && app.attended);
 var failureText = ({ status, message }) => (status ? "HTTP " + status + " · " : "") + t(message);
 function completeAt({ id }) {
   const a = account(id);
@@ -13801,13 +14012,13 @@ function completeAt({ id }) {
 }
 var oldAfter = () => Math.max(aDay, 1.5 * parseInt(app.syncInterval) * anHour);
 var isFresh = (a) => Date.now() - completeAt(a) <= oldAfter();
-function bankState(link) {
-  const accounts = link.accounts.filter(isFetched);
+function bankState(link2) {
+  const accounts = link2.accounts.filter(isFetched);
   const stamp = Math.min(...accounts.map(completeAt));
-  const ended = link.expired || link.consent === "ended";
-  const renew2 = ended || link.consent === "ending";
+  const ended = link2.expired || link2.consent === "ended";
+  const renew2 = ended || link2.consent === "ending";
   const state = (kind, text, tone = "", symbol = "") => ({
-    link,
+    link: link2,
     kind,
     text,
     tone,
@@ -13817,20 +14028,20 @@ function bankState(link) {
   });
   if (!accounts.length) return { ...state("inactive", t("No active accounts")), renew: false };
   if (ended)
-    return state("ended", link.expired ? t("Consent expired") : t("Consent ended"), "bad", "alert");
-  if (link.failedCount && link.pausedUntil) {
-    const { days, time } = moment(link.pausedUntil);
+    return state("ended", link2.expired ? t("Consent expired") : t("Consent ended"), "bad", "alert");
+  if (link2.failedCount && link2.pausedUntil) {
+    const { days, time } = moment(link2.pausedUntil);
     const values = {
-      reason: link.maintenance ? t("Bank service not reachable") : t("Sync limit reached"),
-      time: days ? clock(link.pausedUntil) : time
+      reason: link2.maintenance ? t("Bank service not reachable") : t("Sync limit reached"),
+      time: days ? clock(link2.pausedUntil) : time
     };
-    const text = isHeld(link) ? t("{reason}, continues from {time}", values) : t("{reason}, continues automatically from {time}", values);
+    const text = isHeld(link2) ? t("{reason}, continues from {time}", values) : t("{reason}, continues automatically from {time}", values);
     return state("paused", text, "bad", "pause");
   }
-  if (link.failedCount) {
+  if (link2.failedCount) {
     const failed = accounts.filter((a) => a.failed);
     const reason = failed.find((a) => a.failure)?.failure.message;
-    const text = esc(reason ? t(reason) : t("Sync failed.")) + (link.nextSync > Date.now() ? " " + t("Next try {time}.", { time: around(link.nextSync) }) : "");
+    const text = esc(reason ? t(reason) : t("Sync failed.")) + (link2.nextSync > Date.now() ? " " + t("Next try {time}.", { time: around(link2.nextSync) }) : "");
     return state(
       "failed",
       failed.length && failed.length < accounts.length ? t("{failed} of {all} accounts: {reason}", {
@@ -13843,7 +14054,7 @@ function bankState(link) {
     );
   }
   if (!Number.isFinite(stamp)) return state("new", t("Waiting for the first sync"));
-  if (renew2) return state("ending", consentEnd(link), "warn", "clock");
+  if (renew2) return state("ending", consentEnd(link2), "warn", "clock");
   if (Date.now() - stamp > oldAfter())
     return state("stale", t("No new data since {time}", { time: clock(stamp) }), "warn", "clock");
   return state("ok", t("As of {time}", { time: clock(stamp) }));
@@ -13852,7 +14063,7 @@ var activeStates = () => app.links.map(bankState).filter((s) => s.kind !== "inac
 var isCurrent = (s) => s.kind === "ok" || s.kind === "ending";
 function currentAccounts(banks2) {
   const accounts = banks2.flatMap(
-    ({ link, kind }) => link.accounts.filter(isFetched).map((a) => kind !== "ended" && !a.failed && isFresh(a))
+    ({ link: link2, kind }) => link2.accounts.filter(isFetched).map((a) => kind !== "ended" && !a.failed && isFresh(a))
   );
   const current = accounts.filter(Boolean).length;
   if (accounts.length === 1) return current ? t("Account up to date") : t("Account not up to date");
@@ -13905,9 +14116,9 @@ function missingBalance() {
   if (!names2.length) return "";
   return '<div class="bankAlert">' + icon("alert") + "<div><b>" + t("Balance missing") + "</b><span>" + esc(enumerate(names2)) + " · " + t("Totals and forecasts are incomplete.") + "</span></div></div>";
 }
-function issueText({ link, kind, text, stamp, renew: renew2 }) {
+function issueText({ link: link2, kind, text, stamp, renew: renew2 }) {
   if (kind === "ended") return text;
-  if (renew2) return consentEnd(link, true);
+  if (renew2) return consentEnd(link2, true);
   return Number.isFinite(stamp) ? t("No new data since {time}", { time: clock(stamp) }) : t("No data received yet");
 }
 function commonIssue(issues) {
@@ -14017,7 +14228,7 @@ var whole = {
 };
 var euros = (n) => app.hidden ? hiddenAmount() : (Math.round(n / 100) || 0).toLocaleString(locale, whole);
 var percent = (n) => app.hidden ? t("••%") : (Math.round(100 * n) / 100 || 0).toLocaleString(locale, { style: "percent" });
-var periodTitle = (start, opts = { month: "long", year: "numeric" }) => date(day(start, 14), opts);
+var periodTitle = (start, opts = { month: "long", year: "numeric" }) => date2(day(start, 14), opts);
 var shortPeriod = (start) => periodTitle(start, { month: "short" }).slice(0, 3);
 var restColor = "var(--off)";
 var restDot = swatch(restColor);
@@ -14033,7 +14244,7 @@ function rememberFold({ target }) {
   else app.folds.delete(target.dataset.fold);
 }
 function stepper(title2, before2, after2) {
-  const button = ([act, label, disabled], sign) => '<button type="button" data-act="' + act + '" aria-label="' + label + '"' + (disabled ? " disabled" : "") + ">" + sign + "</button>";
+  const button = ([act, label2, disabled], sign) => '<button type="button" data-act="' + act + '" aria-label="' + label2 + '"' + (disabled ? " disabled" : "") + ">" + sign + "</button>";
   return '<div class="flex calendarNav">' + button(before2, "‹") + "<b>" + title2 + "</b>" + button(after2, "›") + "</div>";
 }
 function periodStepper({ at, history: history2 }) {
@@ -14045,7 +14256,7 @@ function periodStepper({ at, history: history2 }) {
   );
 }
 var incomplete = ({ history: history2 }) => history2.first.size ? t("Transactions only go back to {day}", {
-  day: date(history2.all, { day: "numeric", month: "long" })
+  day: date2(history2.all, { day: "numeric", month: "long" })
 }) : t("No transactions yet");
 function columns(items, format, selected = items.length - 1) {
   if (app.hidden) return "<p>" + t("The chart is hidden along with the amounts.") + "</p>";
@@ -14064,10 +14275,10 @@ function columns(items, format, selected = items.length - 1) {
     const v = low + i * step;
     return '<div style="bottom:' + place(v) + '%"><span>' + format(v) + "</span></div>";
   }).join("");
-  const column2 = ({ value, label, detail }, i) => {
+  const column2 = ({ value, label: label2, detail }, i) => {
     const cut = Math.abs(value) > cap;
     const end = !cut ? value : value > 0 ? high : low;
-    return '<button type="button" data-act="column" aria-pressed="' + (i === selected) + '" aria-label="' + esc(detail) + '"><i class="' + (value < 0 ? "below" : "") + (cut ? " cut" : "") + '" style="bottom:' + place(Math.min(0, end)) + "%;height:" + (place(Math.abs(end)) - place(0)) + '%"></i><small>' + label + "</small></button>";
+    return '<button type="button" data-act="column" aria-pressed="' + (i === selected) + '" aria-label="' + esc(detail) + '"><i class="' + (value < 0 ? "below" : "") + (cut ? " cut" : "") + '" style="bottom:' + place(Math.min(0, end)) + "%;height:" + (place(Math.abs(end)) - place(0)) + '%"></i><small>' + label2 + "</small></button>";
   };
   return '<div class="columns">' + grid + items.map(column2).join("") + '</div><p class="columnDetail" aria-live="polite">' + esc(items[selected]?.detail || "") + "</p>" + (cap < Infinity ? '<p class="hint">' + t("Cut-off bars go beyond the scale.") + "</p>" : "");
 }
@@ -14135,23 +14346,23 @@ function features(r, s, recurring) {
 }
 function examples(s) {
   const dates = /* @__PURE__ */ new Map();
-  return s.rows.map((r, index2) => ({ r, index: index2, group: merchantGroup(r, s), label: trainingLabel(r, s) })).sort((a, b) => a.r.date.localeCompare(b.r.date) || a.index - b.index).map(({ r, index: index2, group: group2, label }) => {
+  return s.rows.map((r, index2) => ({ r, index: index2, group: merchantGroup(r, s), label: trainingLabel(r, s) })).sort((a, b) => a.r.date.localeCompare(b.r.date) || a.index - b.index).map(({ r, index: index2, group: group2, label: label2 }) => {
     const id = group2 + "|" + Math.sign(r.amount) + "|" + r.account;
-    const gap = (Date.parse(r.date) - dates.get(id)) / 864e5;
+    const gap2 = (Date.parse(r.date) - dates.get(id)) / 864e5;
     if (!r.transfer) dates.set(id, Date.parse(r.date));
     return {
       index: index2,
       group: group2,
-      label,
+      label: label2,
       direction: Math.sign(r.amount),
-      recurring: [30, 60, 91, 182, 365].some((d) => Math.abs(gap - d) <= 5)
+      recurring: [30, 60, 91, 182, 365].some((d) => Math.abs(gap2 - d) <= 5)
     };
   });
 }
 function fit(samples) {
   const labels = [...new Set(samples.map((x) => x.label))];
   if (labels.length < 2) return null;
-  const directions2 = new Map(labels.map((label) => [label, /* @__PURE__ */ new Set()]));
+  const directions2 = new Map(labels.map((label2) => [label2, /* @__PURE__ */ new Set()]));
   for (const x of samples) directions2.get(x.label).add(x.direction);
   const counts = /* @__PURE__ */ new Map();
   for (const x of samples) for (const term of x.terms) counts.set(term, (counts.get(term) || 0) + 1);
@@ -14162,19 +14373,19 @@ function fit(samples) {
   const weights = labels.map(() => new Float32Array(vocab.size));
   function vector(terms) {
     const ids = [], values = [];
-    let norm = 0, known = 0, text = 0;
+    let norm = 0, known2 = 0, text = 0;
     for (const term of terms) {
       const f = vocab.get(term), meta = term.startsWith("#");
       if (!meta) text++;
       if (!f) continue;
-      if (!meta) known++;
+      if (!meta) known2++;
       const value = f.idf * (meta ? 0.35 : term.startsWith("w:") ? 1.5 : 1);
       ids.push(f.i);
       values.push(value);
       norm += value * value;
     }
     norm = Math.sqrt(norm) || 1;
-    return { ids, values: values.map((v) => v / norm), evidence: known >= 3 && known >= text * 0.2 };
+    return { ids, values: values.map((v) => v / norm), evidence: known2 >= 3 && known2 >= text * 0.2 };
   }
   function probabilities({ ids, values }) {
     const logits = weights.map((w) => {
@@ -14435,7 +14646,7 @@ function leaveList() {
 }
 var isMarked = (key2) => app.unseen.has(key2) || listed2.has(key2);
 var isNew = (r) => (app.unseen.size || listed2.size) > 0 && isMarked(bookingKey(r));
-var circle = (key2, label, text = "") => '<b class="' + (text ? "newCount" : "newDot") + '" data-new="' + esc(key2) + '" role="img" aria-label="' + label + '" title="' + label + '">' + text + "</b>";
+var circle = (key2, label2, text = "") => '<b class="' + (text ? "newCount" : "newDot") + '" data-new="' + esc(key2) + '" role="img" aria-label="' + label2 + '" title="' + label2 + '">' + text + "</b>";
 function newCounts() {
   const counts = {};
   if (app.unseen.size) {
@@ -14462,8 +14673,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.28-10";
-var fingerprint = "c59f7f984edf";
+var version = "2026.12.29";
+var fingerprint = "6277eeb88e6d";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -14742,14 +14953,14 @@ var types = () => ({
   OTHR: t("Other account"),
   SVGS: t("Savings account")
 });
-var linkedAccounts = () => app.links.flatMap((link) => link.accounts.map((a) => ({ link, a })));
+var linkedAccounts = () => app.links.flatMap((link2) => link2.accounts.map((a) => ({ link: link2, a })));
 function excludedAccounts() {
   const list = linkedAccounts().filter(({ a }) => isExcluded(a));
   if (!list.length) return "";
   return '<details class="inactiveBanks"' + foldState("excluded") + "><summary>" + t("Excluded accounts ({n})", { n: list.length }) + icon("down") + "</summary>" + list.map(
-    ({ link, a }) => btn(
+    ({ link: link2, a }) => btn(
       "excluded-" + esc(a.id),
-      bankBadge(link) + '<span class="bankName"><b>' + esc(accountName(a)) + "</b><small>" + [esc(link.name), types()[a.about?.type]].filter(Boolean).join(" · ") + "</small></span>" + icon("right"),
+      bankBadge(link2) + '<span class="bankName"><b>' + esc(accountName(a)) + "</b><small>" + [esc(link2.name), types()[a.about?.type]].filter(Boolean).join(" · ") + "</small></span>" + icon("right"),
       "row excludedAccount"
     )
   ).join("") + "</details>";
@@ -14762,7 +14973,7 @@ function keepName(id, name) {
   else delete names2[id];
 }
 function consentText({ until, expired, consent }) {
-  const day2 = date(until.slice(0, 10), { dateStyle: "medium" });
+  const day2 = date2(until.slice(0, 10), { dateStyle: "medium" });
   if (expired) return t("Expired on {day}", { day: day2 });
   return consent === "ended" ? t("Ended") : t("Until {day}", { day: day2 });
 }
@@ -14770,20 +14981,20 @@ function lastFetch([event]) {
   const failed = event.status || event.code;
   return clock(event.at) + (failed ? "<small>" + esc(failureText(event)) + "</small>" : "");
 }
-function facts(link, a) {
+function facts(link2, a) {
   const { about, diagnostics } = a;
-  const { type, label, product, iban, number: number2, holder } = about || {};
+  const { type, label: label2, product, iban, number: number3, holder } = about || {};
   const end = (digits) => t("Ends in {digits}", { digits: esc(digits) });
-  const numberFact = iban ? fact("IBAN", a.iban ? ownNumber(a.iban) : end(iban)) : number2 ? fact(type === "CARD" ? t("Card number") : t("Account number"), end(number2)) : fact("IBAN", t("Not given by the bank"));
-  return fact(t("Bank"), esc(link.name)) + (types()[type] ? fact(t("Account type"), types()[type]) : "") + (label ? fact(t("Description"), esc(label)) : "") + (product && product !== label ? fact(t("Product"), esc(product)) : "") + (about ? numberFact : "") + (holder ? fact(t("Holder"), esc(holder)) : "") + fact(t("Consent"), consentText(link)) + (diagnostics?.length ? fact(t("Last sync"), lastFetch(diagnostics)) : "");
+  const numberFact = iban ? fact("IBAN", a.iban ? ownNumber(a.iban) : end(iban)) : number3 ? fact(type === "CARD" ? t("Card number") : t("Account number"), end(number3)) : fact("IBAN", t("Not given by the bank"));
+  return fact(t("Bank"), esc(link2.name)) + (types()[type] ? fact(t("Account type"), types()[type]) : "") + (label2 ? fact(t("Description"), esc(label2)) : "") + (product && product !== label2 ? fact(t("Product"), esc(product)) : "") + (about ? numberFact : "") + (holder ? fact(t("Holder"), esc(holder)) : "") + fact(t("Consent"), consentText(link2)) + (diagnostics?.length ? fact(t("Last sync"), lastFetch(diagnostics)) : "");
 }
-async function askBank(form, link, a) {
+async function askBank(form, link2, a) {
   const note = form.querySelector(".accountNote");
   note.textContent = t("Asking the bank for more details…");
   note.hidden = !!a.about;
   try {
     Object.assign(a, await api("describeAccount", { id: a.id }));
-    form.querySelector(".txFacts").innerHTML = facts(link, a);
+    form.querySelector(".txFacts").innerHTML = facts(link2, a);
     note.hidden = true;
     if (dialog.open && form.isConnected) render();
   } catch (e) {
@@ -14796,19 +15007,19 @@ async function reactivate(id) {
   await loadBank();
 }
 function excludedDialog(id) {
-  const { link, a } = linkedAccounts().find((x) => x.a.id === id) || {};
+  const { link: link2, a } = linkedAccounts().find((x) => x.a.id === id) || {};
   if (!a) return;
   const name = accountName(a);
   modal(
     t("Account"),
     nameHeader({
-      badge: bankBadge(link),
+      badge: bankBadge(link2),
       name,
       note: t("Excluded from the sync"),
       label: t("Name of the account"),
       value: name,
       automatic: a.name
-    }) + '<dl class="txBox txFacts">' + facts(link, a) + '</dl><p class="accountNote" aria-live="polite" hidden></p>' + boxAction(
+    }) + '<dl class="txBox txFacts">' + facts(link2, a) + '</dl><p class="accountNote" aria-live="polite" hidden></p>' + boxAction(
       btn("reactivate", t("Activate account again"), "link"),
       t("Piepen will fetch its balance and transactions again and include the account.")
     ),
@@ -14824,7 +15035,7 @@ function excludedDialog(id) {
     keepName(id, form.elements.title.value);
     reactivate(id).catch((e) => notice(e.message));
   };
-  if (!a.about || a.iban === void 0) askBank(form, link, a);
+  if (!a.about || a.iban === void 0) askBank(form, link2, a);
 }
 
 // web/ui/setting-lines.mjs
@@ -14864,7 +15075,7 @@ function dataStand(a, time) {
   if (!a?.updated) return t("No successful sync yet");
   if (!a.partial && (!a.balanceAt || !a.transactionsAt || time(a.balanceAt) === time(a.transactionsAt)))
     return t("Last successful sync") + " · " + time(a.updated);
-  const part = (label, stamp) => label + " · " + (stamp ? time(stamp) : t("not fetched yet"));
+  const part = (label2, stamp) => label2 + " · " + (stamp ? time(stamp) : t("not fetched yet"));
   return [
     ...a.partial ? [t("Partly synchronized")] : [],
     part(t("Balance|fetched"), a.balanceAt),
@@ -14896,7 +15107,7 @@ function bankDiagnostics(accounts, time) {
   ).join("") + "</ol></details>";
 }
 var isUnknown = (failure) => !!failure && (failure.code ? ["ACCOUNT_DOES_NOT_EXIST", "ASPSP_ACCOUNT_NOT_ACCESSIBLE"].includes(failure.code) : failure.status === 404);
-function bankDetails(link, renewable) {
+function bankDetails(link2, renewable) {
   const time = (ms) => t("{time}|o’clock", {
     time: new Date(ms).toLocaleString(locale, {
       day: "2-digit",
@@ -14911,15 +15122,15 @@ function bankDetails(link, renewable) {
     transactions: t("Transactions"),
     consent: t("Consent")
   };
-  const accounts = link.accounts.filter(isFetched);
+  const accounts = link2.accounts.filter(isFetched);
   const status = (a) => {
     const imported = account(a.id);
     return '<div class="bankAccountStatus"><b>' + esc(accountName(a)) + "</b><small>" + dataStand(imported, time) + "</small>" + (a.failure ? "<p>" + stages[a.failure.stage] + " · " + esc(failureText(a.failure)) + "</p>" : a.failed ? "<p>" + t("Sync outstanding") + "</p>" : "") + (a.retryDue ? "<small>" + t("Automatic retry") + " · " + time(a.retryDue) + (a.retryStages?.length ? " · " + listed(a.retryStages.map((stage) => stages[stage])) : "") + "</small>" : "") + (!imported ? btn("excludeBank-" + esc(a.id), t("Exclude from sync"), "link") : isUnknown(a.failure) ? btn("closeAccount-" + esc(a.id), t("Mark as closed"), "link") : "") + "</div>";
   };
-  return accounts.map(status).join("") + "<small>" + (accounts.length && link.nextSync ? t("Next sync") + " · " + time(link.nextSync) + "<br>" : "") + t("Consent until {day}", { day: date(link.until.slice(0, 10), { dateStyle: "medium" }) }) + (link.skipped ? " · " + plural(link.skipped, "{n} account skipped", "{n} accounts skipped") : "") + '</small><div class="bankActions">' + (renewable ? btn("renew-" + link.id, t("Renew consent"), "link") : "") + btn("disconnect-" + link.id, t("Disconnect"), "danger") + "</div>" + bankDiagnostics(accounts, time);
+  return accounts.map(status).join("") + "<small>" + (accounts.length && link2.nextSync ? t("Next sync") + " · " + time(link2.nextSync) + "<br>" : "") + t("Consent until {day}", { day: date2(link2.until.slice(0, 10), { dateStyle: "medium" }) }) + (link2.skipped ? " · " + plural(link2.skipped, "{n} account skipped", "{n} accounts skipped") : "") + '</small><div class="bankActions">' + (renewable ? btn("renew-" + link2.id, t("Renew consent"), "link") : "") + btn("disconnect-" + link2.id, t("Disconnect"), "danger") + "</div>" + bankDiagnostics(accounts, time);
 }
-function bankRow({ link, text, tone, symbol, renew: renew2 }) {
-  return '<div class="bankRow"><details class="bankSchedule"' + foldState("bank-" + link.id) + "><summary>" + bankBadge(link) + '<span class="bankName"><b>' + esc(link.name) + '</b><small class="' + tone + '">' + (symbol ? icon(symbol) : "") + "<span>" + text + "</span></small></span>" + icon("down") + "</summary><div>" + bankDetails(link, !renew2) + "</div></details>" + (renew2 ? btn("renew-" + link.id, t("Renew")) : "") + "</div>";
+function bankRow({ link: link2, text, tone, symbol, renew: renew2 }) {
+  return '<div class="bankRow"><details class="bankSchedule"' + foldState("bank-" + link2.id) + "><summary>" + bankBadge(link2) + '<span class="bankName"><b>' + esc(link2.name) + '</b><small class="' + tone + '">' + (symbol ? icon(symbol) : "") + "<span>" + text + "</span></small></span>" + icon("down") + "</summary><div>" + bankDetails(link2, !renew2) + "</div></details>" + (renew2 ? btn("renew-" + link2.id, t("Renew")) : "") + "</div>";
 }
 function retryAction() {
   if (!app.links.some((l) => l.failedCount && !l.expired && !isHeld(l))) return "";
@@ -14998,7 +15209,7 @@ function accessGroup() {
   );
 }
 function bankSettings() {
-  const linked = app.links.flatMap((link) => link.accounts || []).filter(isFetched);
+  const linked = app.links.flatMap((link2) => link2.accounts || []).filter(isFetched);
   const back = Object.entries(historyRanges()).map(([id, range]) => [
     id,
     t("{range} back", { range })
@@ -15060,7 +15271,7 @@ function bankSettings() {
       controls.forEach((el) => el.disabled = false);
     }
   }
-  const medium = (d) => date(d, { dateStyle: "medium" });
+  const medium = (d) => date2(d, { dateStyle: "medium" });
   function bankReach(history2, stored) {
     if (!history2?.checked) return "";
     const day2 = medium(history2.checked.slice(0, 10));
@@ -15085,7 +15296,7 @@ function bankSettings() {
     });
   }
   const storedFrom = () => app.demo ? null : app.data.rows.findLast((r) => r.account === accountSelect.value)?.date;
-  const reachOf2 = () => app.links.flatMap((link) => link.accounts || []).find((a) => a.id === accountSelect.value)?.history;
+  const reachOf2 = () => app.links.flatMap((link2) => link2.accounts || []).find((a) => a.id === accountSelect.value)?.history;
   function showEarliest() {
     const oldest = storedFrom();
     form.querySelector("#oldest").textContent = oldest ? t("from {day}", { day: medium(oldest) }) : t("nothing yet");
@@ -15138,14 +15349,14 @@ function connect() {
   );
 }
 function renewDialog(id) {
-  const link = app.links.find((l) => l.id === id);
-  if (!link) return;
+  const link2 = app.links.find((l) => l.id === id);
+  if (!link2) return;
   modal(
     t("Renew consent"),
     "<p>" + t(
       "You will be taken to Enable Banking, where you confirm the read access for {bank} again. Choose the same accounts as before.",
       {
-        bank: "<b>" + esc(link.name) + "</b>"
+        bank: "<b>" + esc(link2.name) + "</b>"
       }
     ) + "</p><p>" + t("Your transactions, categories and contracts stay.") + "</p>",
     async () => {
@@ -15158,7 +15369,7 @@ function renewDialog(id) {
 function bankAccess() {
   const back = dialog.open ? backLink("bankSettings", t("Bank sync")) : "";
   return setUpAccess(
-    (title2, body, submit, label) => modal(title2, back + body, submit, label),
+    (title2, body, submit, label2) => modal(title2, back + body, submit, label2),
     async () => {
       await loadBank();
       if (app.links.length) bankSettings();
@@ -15205,8 +15416,8 @@ function matchesSearch(r, text, query) {
     if (haystack.includes(term) || plain2.includes(latin(term))) return true;
     const amount = parseAmount(term);
     if (amount && amountMatches(r, amount)) return true;
-    const date2 = parseDate(term);
-    return !!date2 && [r.date, r.purchaseDate, r.reservedOn].some((d) => d && date2(d));
+    const date3 = parseDate(term);
+    return !!date3 && [r.date, r.purchaseDate, r.reservedOn].some((d) => d && date3(d));
   });
 }
 
@@ -15346,7 +15557,7 @@ var letters2 = (name) => name.toLowerCase().replace(/[^\p{L}\d]/gu, "");
 var bookingInfo = (r) => categoryInfo(r, app.data, contractIdOf(r));
 var bookingCategory = (r) => bookingInfo(r).cat;
 var automaticInfo = (r, contractId2) => categoryInfo({ ...r, cat: "", transfer: false }, app.data, contractId2);
-var longDate = (d) => date(d, { day: "numeric", month: "short", year: "numeric" });
+var longDate = (d) => date2(d, { day: "numeric", month: "short", year: "numeric" });
 function shortPurpose(note) {
   const words3 = (note || "").replace(/^(?:mandatereference:.*?,\s*creditorid:.*?,\s*)?remittanceinformation:\s*/is, "").trim().split(/\s+/);
   const first = words3.findIndex((word2) => !/\d{12}/.test(word2));
@@ -15363,7 +15574,7 @@ function rows(list, showDate = true) {
     const cat = bookingCategory(r);
     return btn(
       r.pending ? pendingAction(r) : "edit-" + app.data.rows.indexOf(r),
-      shopLine(r, r.pending ? "" : newDot(r)) + (app.active.some((c) => c.rows.includes(r)) ? icon("repeat") : "") + "<small>" + dot(cat) + esc(labelText(cat)) + (r.pending ? " · " + t("Pending") : "") + (app.page === "transactions" ? " · " + esc(account(r.account).name) : "") + "</small></span>" + (showDate ? "<time>" + (r.date === app.today ? t("Today") : date(r.pending ? budgetDate(r) : r.date)) + "</time>" : "") + amountTag(r.amount),
+      shopLine(r, r.pending ? "" : newDot(r)) + (app.active.some((c) => c.rows.includes(r)) ? icon("repeat") : "") + "<small>" + dot(cat) + esc(labelText(cat)) + (r.pending ? " · " + t("Pending") : "") + (app.page === "transactions" ? " · " + esc(account(r.account).name) : "") + "</small></span>" + (showDate ? "<time>" + (r.date === app.today ? t("Today") : date2(r.pending ? budgetDate(r) : r.date)) + "</time>" : "") + amountTag(r.amount),
       "row"
     );
   }).join("") || "<p>" + t("No matching transactions.") + "</p>";
@@ -15467,7 +15678,7 @@ function side(r) {
   const thisYear = r.date.slice(0, 4) === app.today.slice(0, 4);
   return btn(
     "edit-" + app.data.rows.indexOf(r),
-    (accountBadge(r.account) || '<span class="badge">' + icon("accounts") + "</span>") + "<span><strong>" + esc(account(r.account).name) + "</strong><small>" + date(r.date, {
+    (accountBadge(r.account) || '<span class="badge">' + icon("accounts") + "</span>") + "<span><strong>" + esc(account(r.account).name) + "</strong><small>" + date2(r.date, {
       day: "numeric",
       month: "short",
       ...thisYear ? {} : { year: "numeric" }
@@ -15520,7 +15731,7 @@ function dayTitle(value) {
   if (value === app.today) return t("Today");
   if (value === day(app.today, -1)) return t("Yesterday");
   const year2 = value.slice(0, 4) === app.today.slice(0, 4) ? {} : { year: "numeric" };
-  return date(value, { weekday: "short", day: "numeric", month: "long", ...year2 });
+  return date2(value, { weekday: "short", day: "numeric", month: "long", ...year2 });
 }
 function ledger(list) {
   if (!list.length) return rows(list);
@@ -15583,8 +15794,8 @@ var lists = [];
 function resetLists() {
   lists = [];
 }
-function listButton(title2, note, find3, content2, style) {
-  lists.push({ title: title2, note, find: find3, back: app.page });
+function listButton(title2, note, find4, content2, style) {
+  lists.push({ title: title2, note, find: find4, back: app.page });
   return btn("entries-" + (lists.length - 1), content2, style);
 }
 function openList(index2) {
@@ -15642,15 +15853,15 @@ function screen(title2, text, body) {
   $("main").innerHTML = '<section class="signin">' + logo() + "<h1>" + title2 + "</h1><p>" + text + "</p>" + body + "</section>";
 }
 var onForm = (submit) => onSubmit($(".signinForm"), submit);
-var formOf = (fields, label, others = "") => '<form class="signinForm">' + fields + '<div role="alert"></div><button class="primary">' + label + "</button>" + others + "</form>";
+var formOf = (fields, label2, others = "") => '<form class="signinForm">' + fields + '<div role="alert"></div><button class="primary">' + label2 + "</button>" + others + "</form>";
 var remember = () => '<label class="check"><input type="checkbox" name="remember" checked>' + t("Stay signed in on this device for 30 days") + "</label>";
-var codeField = (label) => field(
-  label,
+var codeField = (label2) => field(
+  label2,
   "code",
   "",
   'required inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}"'
 );
-var passwordField = (label, name, purpose2, extra = "") => field(label, name, "", 'type="password" required autocomplete="' + purpose2 + '-password"' + extra);
+var passwordField = (label2, name, purpose2, extra = "") => field(label2, name, "", 'type="password" required autocomplete="' + purpose2 + '-password"' + extra);
 var appGuide = ({ secret, uri, qr }) => '<div class="appGuide"><div role="img" aria-label="' + t("QR code for the authenticator app") + '">' + qr + "</div><div><p>" + t("Scan the code with an app such as Aegis, 2FAS or Google Authenticator.") + '</p><a href="' + esc(uri) + '">' + t("Open on this phone") + "</a><details><summary>" + t("Enter the key by hand") + "</summary><code>" + esc(secret.match(/.{1,4}/g).join(" ")) + "</code></details></div></div>";
 async function enter(session, setupToken) {
   if (await renewFirst(session.program)) return;
@@ -15692,13 +15903,13 @@ async function requireTwoFactor() {
   });
 }
 var allSteps = () => [t("Password"), t("Two-factor app"), "Enable Banking"];
-function showStep(steps, current, title2, body, submit, label, others) {
+function showStep(steps, current, title2, body, submit, label2, others) {
   lockApp();
   window.scrollTo(0, 0);
   const marks2 = steps.map(
     (name, i) => "<li" + (i < current ? ' class="done"' : i === current ? ' aria-current="step"' : "") + ">" + (i < current ? icon("check") : "") + name + "</li>"
   );
-  $("main").innerHTML = '<section class="setup"><h1>' + logo() + t("Set up Piepen") + "</h1><ol>" + marks2.join("") + "</ol><h2>" + title2 + "</h2>" + formOf(body, label, others) + "</section>";
+  $("main").innerHTML = '<section class="setup"><h1>' + logo() + t("Set up Piepen") + "</h1><ol>" + marks2.join("") + "</ol><h2>" + title2 + "</h2>" + formOf(body, label2, others) + "</section>";
   return onForm(submit);
 }
 function showSetup(token, withBank) {
@@ -15760,13 +15971,13 @@ function showSetup(token, withBank) {
   return form;
 }
 var bankStep = () => setUpAccess(
-  (title2, body, submit, label) => showStep(
+  (title2, body, submit, label2) => showStep(
     allSteps(),
     2,
     title2,
     body,
     submit,
-    label,
+    label2,
     btn("skipBankAccess", t("Set up later"), "link")
   ),
   () => showStep(
@@ -15791,7 +16002,7 @@ async function skipBankAccess() {
 var deviceName = ({ device }) => esc(device || t("Unknown device"));
 async function manageAccess() {
   const { devices } = await api("devices");
-  const when = (d) => d ? date(d, { dateStyle: "medium" }) : t("unknown");
+  const when = (d) => d ? date2(d, { dateStyle: "medium" }) : t("unknown");
   const seen2 = (d) => d ? new Date(d).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : t("unknown");
   modal(
     t("Sign-in & devices"),
@@ -15883,7 +16094,7 @@ function partLabel(a) {
   return a.partial === "balance" ? t("Balance still missing") : t("Transactions still missing");
 }
 var kinds = () => ({ Girokonto: t("Current account"), Sparkonto: t("Savings account") });
-var line = (label, value, hint) => '<div class="txRow"><span>' + label + "</span><span><b>" + value + "</b>" + (hint ? "<small>" + hint + "</small>" : "") + "</span></div>";
+var line = (label2, value, hint) => '<div class="txRow"><span>' + label2 + "</span><span><b>" + value + "</b>" + (hint ? "<small>" + hint + "</small>" : "") + "</span></div>";
 function reservedNote(a, total) {
   if (containsPending(a))
     return total > 0 ? t("Already part of the balance") : t("Already deducted from the balance");
@@ -15912,8 +16123,8 @@ var closing = (a) => '<div class="txBox"><label class="check txToggle"><span>' +
 ) : t("It will no longer count toward the total balance. Its transactions stay.")) + '</small></span><input type="checkbox" name="closed"' + (a.closed ? " checked" : "") + "></label></div>";
 function accountForm(a) {
   if (!a) return;
-  const link = app.links.find((l) => l.accounts.some((x) => x.id === a.id));
-  const automatic = link?.accounts.find((x) => x.id === a.id).name || a.name;
+  const link2 = app.links.find((l) => l.accounts.some((x) => x.id === a.id));
+  const automatic = link2?.accounts.find((x) => x.id === a.id).name || a.name;
   const asOf = (stamp = a.updated) => stamp ? t("As of {time}", { time: clock(Date.parse(stamp)) }) : t("Not fetched yet");
   const balance = asOf(a.balanceAt);
   const bookings2 = asOf(a.transactionsAt);
@@ -15923,7 +16134,7 @@ function accountForm(a) {
     nameHeader({
       badge: accountBadge(a.id) || '<span class="badge">' + icon("accounts") + "</span>",
       name: a.name,
-      note: a.bank ? (link ? esc(link.name) + " · " : "") + balance : withoutBank(),
+      note: a.bank ? (link2 ? esc(link2.name) + " · " : "") + balance : withoutBank(),
       end: "<b>" + (a.balanceAt === null ? "–" : fmt(a.balance)) + "</b>",
       label: t("Name of the account"),
       value: a.name,
@@ -15958,7 +16169,7 @@ function closedHint(a) {
   if (!dates.length) return t("No transactions");
   const last = dates.reduce((x, y) => x > y ? x : y);
   return plural(dates.length, "{n} transaction until {month}", "{n} transactions until {month}", {
-    month: date(last, { month: "long", year: "numeric" })
+    month: date2(last, { month: "long", year: "numeric" })
   });
 }
 function accountHint(a) {
@@ -15990,15 +16201,15 @@ function accountsPage() {
 
 // web/ui/booking-chart.mjs
 function monthDetail({ d, items, total }) {
-  const month2 = date(d, { month: "long" });
-  if (!items.length) return t("{month}: no transactions", { month: month2 });
+  const month3 = date2(d, { month: "long" });
+  if (!items.length) return t("{month}: no transactions", { month: month3 });
   const parts = items.length > 4 ? t("{n} transactions", { n: items.length }) + " · " : items.length > 1 ? items.map((item) => fmt(Math.abs(item.amount))).join(" + ") + " = " : "";
-  return month2 + ": " + parts + fmt(total);
+  return month3 + ": " + parts + fmt(total);
 }
 function monthChart(data, { income, first, selected, others }) {
   const waiting2 = income && !data.at(-1).total;
-  const months = data.length - first - (waiting2 ? 1 : 0);
-  const average = months > 1 && data.reduce((n, m) => n + m.total, 0) / months;
+  const months2 = data.length - first - (waiting2 ? 1 : 0);
+  const average = months2 > 1 && data.reduce((n, m) => n + m.total, 0) / months2;
   const max = Math.max(...data.map((m) => m.total));
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(max / 4)));
   const step = [1, 2, 2.5, 5, 10].map((n) => unit * n).find((n) => Number.isInteger(n) && n * 4 >= max);
@@ -16011,11 +16222,11 @@ function monthChart(data, { income, first, selected, others }) {
   const columns3 = data.map((m, i) => {
     const { d, total } = m;
     const detail = esc(monthDetail(m));
-    return '<span role="button" tabindex="0" aria-pressed="' + (i === selected) + '" aria-label="' + detail + '" data-detail="' + detail + '"><i style="height:' + height(total) + '"></i><small>' + date(d, { month: "short" }).slice(0, 1) + (d.slice(5, 7) === "01" ? "<br>" + d.slice(0, 4) : "") + "</small></span>";
+    return '<span role="button" tabindex="0" aria-pressed="' + (i === selected) + '" aria-label="' + detail + '" data-detail="' + detail + '"><i style="height:' + height(total) + '"></i><small>' + date2(d, { month: "short" }).slice(0, 1) + (d.slice(5, 7) === "01" ? "<br>" + d.slice(0, 4) : "") + "</small></span>";
   }).join("");
   return '<div class="txBox merchantTrend"><div class="trendLine"><b>' + (income ? t("Income per month") : t("Spending per month")) + "</b>" + (average ? "<small>" + t("Ø {amount} since {month}", {
     amount: fmt(Math.round(average)),
-    month: date(data[first].d, { month: "long" })
+    month: date2(data[first].d, { month: "long" })
   }) + "</small>" : "") + '</div><div class="txBars' + (selected >= 0 ? " chosen" : "") + '">' + grid + (average ? '<div class="txAverage" style="bottom:' + height(average) + '"></div>' : "") + columns3 + '</div><div class="trendLine"><b class="txMonth" aria-live="polite">' + esc(selected >= 0 ? monthDetail(data[selected]) : t("Tap a month to see its transactions.")) + "</b>" + others + "</div></div>";
 }
 function merchantHistory(r) {
@@ -16064,7 +16275,7 @@ var periods = () => ({
 var shownContracts = () => [...app.active, ...app.suggestions];
 var contractAt = (index2) => shownContracts()[index2];
 var placeOf = (c) => shownContracts().indexOf(c);
-function dueState(c, { named, format = date, reserved = app.reserved } = {}) {
+function dueState(c, { named, format = date2, reserved = app.reserved } = {}) {
   const hold = reserved.get(paymentKey(c));
   if (hold) return t("Pending") + " · " + format(budgetDate(hold));
   const due = { day: format(c.next) };
@@ -16087,7 +16298,7 @@ function contractLine(c) {
   ].filter(Boolean);
   return btn(
     "plan-" + placeOf(c),
-    shopLine(c) + "<small>" + about.join(" · ") + "</small>" + (reviewed ? '<small class="reason">' + esc(recognitionReason(c)) + "</small>" : c.manual ? "" : '<small class="unconfirmed">' + t("Not confirmed") + "</small>") + (c.end ? '<small class="endDate">' + endState(c, (d) => date(d, { dateStyle: "medium" })) + "</small>" : "") + (c.next && c.increase ? '<small class="increase">↗ ' + t("Up by {amount}", { amount: fmt(c.increase) }) + (c.foreign ? " · " + t("Foreign currency") : "") + "</small>" : "") + "</span>" + amountTag(c.amount, fmt(c.amount)),
+    shopLine(c) + "<small>" + about.join(" · ") + "</small>" + (reviewed ? '<small class="reason">' + esc(recognitionReason(c)) + "</small>" : c.manual ? "" : '<small class="unconfirmed">' + t("Not confirmed") + "</small>") + (c.end ? '<small class="endDate">' + endState(c, (d) => date2(d, { dateStyle: "medium" })) + "</small>" : "") + (c.next && c.increase ? '<small class="increase">↗ ' + t("Up by {amount}", { amount: fmt(c.increase) }) + (c.foreign ? " · " + t("Foreign currency") : "") + "</small>" : "") + "</span>" + amountTag(c.amount, fmt(c.amount)),
     "row contract"
   );
 }
@@ -16236,7 +16447,7 @@ function contractChoices(r, c) {
   };
   for (const x of app.active)
     if (x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next)
-      assignments[x.id] = shopTitle(x) + " · " + fmt(x.amount) + " · " + date(x.next);
+      assignments[x.id] = shopTitle(x) + " · " + fmt(x.amount) + " · " + date2(x.next);
   if (r.contractId && !assignments[r.contractId])
     assignments[r.contractId] = t("Previous assignment");
   return assignments;
@@ -16244,8 +16455,8 @@ function contractChoices(r, c) {
 var bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : r.date));
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r);
-  const number2 = iban && "<small>" + grouped(iban) + "</small>";
-  const other = esc(id ? account(id).name : name) + number2 || "<i>" + t("Not stated by the bank") + "</i>";
+  const number3 = iban && "<small>" + grouped(iban) + "</small>";
+  const other = esc(id ? account(id).name : name) + number3 || "<i>" + t("Not stated by the bank") + "</i>";
   const own = esc(account(r.account).name);
   const [from, to] = r.amount < 0 ? [own, other] : [other, own];
   return fact(t("From"), from) + fact(t("To"), to);
@@ -16276,12 +16487,12 @@ function categoryRow(r, { suggested, confirm }) {
   ) + '<div class="followerList" hidden></div></div></div>';
 }
 function pairRow(p) {
-  const label = "<span>" + t("Matching transaction") + "</span>";
+  const label2 = "<span>" + t("Matching transaction") + "</span>";
   if (!p)
-    return '<div class="txPair"><div class="txRow">' + label + "<span><i>" + t("None in your accounts") + "</i></span></div></div>";
+    return '<div class="txPair"><div class="txRow">' + label2 + "<span><i>" + t("None in your accounts") + "</i></span></div></div>";
   return '<div class="txPair">' + btn(
     "openPair",
-    label + "<span><b>" + esc(account(p.account).name) + "</b><small>" + date(p.date) + " · " + signed(p.amount) + "</small></span>" + icon("right"),
+    label2 + "<span><b>" + esc(account(p.account).name) + "</b><small>" + date2(p.date) + " · " + signed(p.amount) + "</small></span>" + icon("right"),
     "txRow"
   ) + toggle(
     "pairTransfer",
@@ -16294,12 +16505,12 @@ function contractSummary(r, c) {
     return (contractIdOf(r) ? "<i>" + t("Currently not active") + "</i>" : "<i>" + t("None|contract") + "</i>") + (isTopUp(r) && r.contractId !== "none" ? "<small>" + t("Top-up") + "</small>" : "");
   const named = !letters2(shopTitle(r)).includes(letters2(shopTitle(c)));
   const rhythm3 = periods()[c.interval];
-  const details = [
+  const details2 = [
     named && rhythm3,
     c.next && dueState(c, { named: true }),
     c.next && Math.abs(c.amount) !== Math.abs(r.amount) && fmt(Math.abs(c.amount))
   ].filter(Boolean);
-  return "<b>" + esc(named || !rhythm3 ? shopTitle(c) : rhythm3) + "</b>" + (details.length ? "<small>" + details.join(" · ") + "</small>" : "");
+  return "<b>" + esc(named || !rhythm3 ? shopTitle(c) : rhythm3) + "</b>" + (details2.length ? "<small>" + details2.join(" · ") + "</small>" : "");
 }
 function contractRow(r, c, k) {
   return '<details class="txContractBox"><summary class="txRow"><span>' + t("Contract") + "</span><span>" + contractSummary(r, c) + "</span>" + icon("down") + '</summary><div class="txContractFields"><label class="txRow"><span>' + t("Assignment") + "</span>" + pick("assignment", contractChoices(r, c), r.contractId || "") + "</label>" + cycleField(c, k) + "</div></details>";
@@ -16469,9 +16680,9 @@ function wireBookingDialog(r, p, k, { proposal, confirm }, left2) {
       memo.focus();
       offerSaving(memo);
     };
-  const link = $("[data-act=merchantHistory]");
-  if (link)
-    link.onclick = () => {
+  const link2 = $("[data-act=merchantHistory]");
+  if (link2)
+    link2.onclick = () => {
       dialog.close();
       clearFilters();
       app.merchantFilter = payeeName(r, app.data);
@@ -16640,16 +16851,16 @@ var partnerOf = (c) => partnerRow(c).name;
 var nameOf = (r) => serviceOf(r.name) ? shopTitle(r) : bookedName(r);
 var bookingBox = (open) => '<details class="contractBookings"' + (open ? " open" : "") + '><summary class="txRow"><span>' + t("Transactions") + '</span><span class="contractCount"></span>' + icon("down") + '</summary><div class="contractList"></div><div class="contractLinks">' + btn("addBooking", icon("plus") + t("Add transaction"), "link") + btn("olderBookings", "", "link") + '</div><div class="contractAdd" hidden><input id="contractSearch" type="search" autocomplete="off" placeholder="' + t("Name, amount, date…") + '" aria-label="' + t("Search for transactions to add") + '"><div class="contractList"></div></div></details>';
 var newestFirst = (a, b) => b.date.localeCompare(a.date);
-function bookingLine(r, state, details) {
+function bookingLine(r, state, details2) {
   const i = app.data.rows.indexOf(r);
-  const [act, label, symbol, note] = {
+  const [act, label2, symbol, note] = {
     kept: ["drop", t("Remove from contract"), "close"],
     added: ["drop", t("Don’t add after all"), "close", t("Will be added")],
     removed: ["restore", t("Keep after all"), "plus", t("Will be removed")],
     candidate: ["take", t("Add to contract"), "plus"]
   }[state];
-  const text = details.filter(Boolean).join(" · ");
-  return '<div class="contractPayment" data-state="' + state + '"><button type="button" data-pay="open-' + i + '"><span>' + longDate(r.date) + (text && "<small>" + esc(text) + "</small>") + (note ? '<small class="paymentNote">' + note + "</small>" : "") + "</span><b>" + fmt(r.amount) + '</b></button><button type="button" class="gear" data-pay="' + act + "-" + i + '" aria-label="' + label + '" title="' + label + '">' + icon(symbol) + "</button></div>";
+  const text = details2.filter(Boolean).join(" · ");
+  return '<div class="contractPayment" data-state="' + state + '"><button type="button" data-pay="open-' + i + '"><span>' + longDate(r.date) + (text && "<small>" + esc(text) + "</small>") + (note ? '<small class="paymentNote">' + note + "</small>" : "") + "</span><b>" + fmt(r.amount) + '</b></button><button type="button" class="gear" data-pay="' + act + "-" + i + '" aria-label="' + label2 + '" title="' + label2 + '">' + icon(symbol) + "</button></div>";
 }
 function bookingCandidates(c, income, taken, query) {
   const owners = /* @__PURE__ */ new Map();
@@ -16666,12 +16877,12 @@ function bookingCandidates(c, income, taken, query) {
   return list.slice(0, query ? 20 : 6).map((r) => {
     const owner = owners.get(r);
     const name = nameOf(r);
-    const details = [
+    const details2 = [
       owner !== name && name,
       account(r.account).name,
       owner && t("Contract {name}", { name: owner })
     ];
-    return bookingLine(r, "candidate", details);
+    return bookingLine(r, "candidate", details2);
   });
 }
 function bookingSummary(rows2) {
@@ -16679,8 +16890,8 @@ function bookingSummary(rows2) {
   const last = nearDate(rows2[0].date);
   if (rows2.length === 1)
     return "<b>" + t("One") + "</b><small>" + t("On {day}", { day: last }) + "</small>";
-  const month2 = date(rows2.at(-1).date, { month: "short", year: "numeric" });
-  return "<b>" + t("{n} since {month}", { n: rows2.length, month: month2 }) + "</b><small>" + t("Latest on {day}", { day: last }) + "</small>";
+  const month3 = date2(rows2.at(-1).date, { month: "short", year: "numeric" });
+  return "<b>" + t("{n} since {month}", { n: rows2.length, month: month3 }) + "</b><small>" + t("Latest on {day}", { day: last }) + "</small>";
 }
 function currentRows(chosen = []) {
   const left2 = chosen.map(rowKey);
@@ -16804,8 +17015,8 @@ function knownPartners(text) {
 }
 function partnerFor(r) {
   const { name, account: account2, amount } = r;
-  const known = partnerKey({ name, account: account2, amount }, app.data) === partnerKey(r, app.data);
-  return known ? name : partnerName(r, app.data);
+  const known2 = partnerKey({ name, account: account2, amount }, app.data) === partnerKey(r, app.data);
+  return known2 ? name : partnerName(r, app.data);
 }
 var offer = (r, i) => '<div class="contractPayment"><button type="button" data-partner="' + i + '"><span>' + esc(shopTitle(r)) + "<small>" + t("Latest on {day}", { day: nearDate(r.date) }) + " · " + esc(account(r.account).name) + "</small></span><b>" + fmt(r.amount) + "</b></button></div>";
 function fillIn({ partner, account: paying, direction, planned, start }, r) {
@@ -16855,13 +17066,13 @@ function deleteContract(c) {
   return save(t("Contract deleted"));
 }
 function removeContract(c, form) {
-  const [title2, label, remove] = app.data.plans[c.id]?.source ? [t("Delete contract?"), t("Delete"), deleteContract] : [t("Remove contract?"), t("Remove"), rejectContract];
+  const [title2, label2, remove] = app.data.plans[c.id]?.source ? [t("Delete contract?"), t("Delete"), deleteContract] : [t("Remove contract?"), t("Remove"), rejectContract];
   const top = dialog.scrollTop;
   modal(
     title2,
     backLink("contractBack", t("Back to contract")) + "<p>" + t("It will no longer be planned. All previous transactions are kept.") + "</p>",
     () => remove(c),
-    label
+    label2
   );
   dialog.querySelector("[data-act=contractBack]").onclick = () => {
     dialog.replaceChildren(form);
@@ -16909,8 +17120,8 @@ function manualContract(f, title2) {
   };
 }
 var box2 = (...lines2) => '<div class="txBox txPlain">' + lines2.join("") + "</div>";
-var line2 = (label, value) => '<div class="txRow"><span>' + label + "</span>" + value + "</div>";
-var choice = (label, control, hint = "") => '<label class="txRow"><span>' + label + "</span>" + control + (hint && "<small>" + hint + "</small>") + "</label>";
+var line2 = (label2, value) => '<div class="txRow"><span>' + label2 + "</span>" + value + "</div>";
+var choice = (label2, control, hint = "") => '<label class="txRow"><span>' + label2 + "</span>" + control + (hint && "<small>" + hint + "</small>") + "</label>";
 var typed = (name, value, extra) => '<span class="pick"><input name="' + name + '" value="' + esc(value) + '" autocomplete="off" ' + extra + ">" + icon("pencil") + "</span>";
 var amountLine = (value, placeholder) => choice(
   t("Amount"),
@@ -16964,8 +17175,8 @@ var endLine = (end) => '<div class="txRow"><span>' + t("End of contract") + "</s
 function detectedParties(c) {
   const name = partnerOf(c);
   const [shown, given] = [shopTitle(c), name].map(letters2);
-  const known = name === unnamed2 || shown.includes(given) || given.includes(shown);
-  return line2(t("Account"), "<b>" + esc(account(c.account).name) + "</b>") + (known ? "" : line2(partnerLabel(c.amount > 0), "<b>" + esc(name) + "</b>"));
+  const known2 = name === unnamed2 || shown.includes(given) || given.includes(shown);
+  return line2(t("Account"), "<b>" + esc(account(c.account).name) + "</b>") + (known2 ? "" : line2(partnerLabel(c.amount > 0), "<b>" + esc(name) + "</b>"));
 }
 var accountLine2 = (value) => choice(
   t("Account"),
@@ -16981,12 +17192,12 @@ var partnerLine = (value, extra, hint) => choice(
   hint
 );
 var directionSwitch = (value) => '<div class="segments" role="radiogroup" aria-label="' + t("Direction") + '">' + Object.entries(directions()).map(
-  ([key2, label]) => '<label><input type="radio" name="direction" value="' + key2 + '"' + (key2 === value.direction ? " checked" : "") + ">" + label + "</label>"
+  ([key2, label2]) => '<label><input type="radio" name="direction" value="' + key2 + '"' + (key2 === value.direction ? " checked" : "") + ">" + label2 + "</label>"
 ).join("") + "</div>";
 var chosenParties = (c, value) => accountLine2(value) + partnerLine(value, "", t("As the bank writes it. Piepen recognizes the transactions by it.")) + // The bookings of a contract tell its direction.
 (c.rows.length ? '<input type="hidden" name="direction" value="' + value.direction + '">' : choice(t("Direction"), pick("direction", directions(), value.direction)));
-var removal = (label) => boxAction(
-  btn("removePlan", label, "link danger"),
+var removal = (label2) => boxAction(
+  btn("removePlan", label2, "link danger"),
   t("Piepen will no longer plan the payment. The transactions are kept.")
 );
 var savedChoices = (c, plan) => ({
@@ -17040,7 +17251,7 @@ function planForm(c, draft = {}) {
     c.manual ? t("Save") : t("Save and confirm")
   );
   const form = dialog.querySelector("form");
-  const find3 = (act) => form.querySelector("[data-act=" + act + "]");
+  const find4 = (act) => form.querySelector("[data-act=" + act + "]");
   const { title: title2, planned, dom, end, direction } = form.elements;
   const choices = () => Object.fromEntries(new FormData(form));
   const changes = () => Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved2[name]));
@@ -17154,10 +17365,10 @@ function planForm(c, draft = {}) {
     update(e.target);
   };
   const showEnd = (shown) => {
-    find3("addEnd").hidden = shown;
+    find4("addEnd").hidden = shown;
     end.parentElement.hidden = !shown;
   };
-  find3("addEnd").onclick = () => {
+  find4("addEnd").onclick = () => {
     showEnd(true);
     end.focus();
     try {
@@ -17166,11 +17377,11 @@ function planForm(c, draft = {}) {
     }
     offerSaving(end);
   };
-  find3("clearEnd").onclick = () => {
+  find4("clearEnd").onclick = () => {
     end.value = "";
     showEnd(false);
-    find3("addEnd").focus({ preventScroll: true });
-    update(find3("addEnd"));
+    find4("addEnd").focus({ preventScroll: true });
+    update(find4("addEnd"));
   };
   const showName = offerRenaming(form);
   if (fresh)
@@ -17178,10 +17389,10 @@ function planForm(c, draft = {}) {
       bookings2.startFrom(r);
       update();
     });
-  else if (c.manual) find3("removePlan").onclick = () => removeContract(c, form);
+  else if (c.manual) find4("removePlan").onclick = () => removeContract(c, form);
   else {
-    find3("rejectPlan").onclick = () => rejectContract(c);
-    find3("confirmPlan").onclick = () => form.requestSubmit();
+    find4("rejectPlan").onclick = () => rejectContract(c);
+    find4("confirmPlan").onclick = () => form.requestSubmit();
   }
   function openBooking(index2) {
     const before2 = app.active;
@@ -17191,8 +17402,8 @@ function planForm(c, draft = {}) {
       open() {
         if (app.active === before2) dialog.replaceChildren(form);
         else {
-          const known = [...app.active, ...app.suggestions, ...app.missing];
-          const now = fresh ? c : known.find((x) => x.id === c.id);
+          const known2 = [...app.active, ...app.suggestions, ...app.missing];
+          const now = fresh ? c : known2.find((x) => x.id === c.id);
           if (!now) return dialog.close();
           planForm(now, { values: changes(), ...bookings2.draft() });
         }
@@ -17209,7 +17420,7 @@ function planForm(c, draft = {}) {
 
 // web/ui/contract-review.mjs
 var accountOf = (c) => esc(account(c.account).name);
-var rhythm = (c) => c.interval === 1 ? t("Monthly on the {day}", { day: ordinal(c.dom) }) : periods()[c.interval] + " · " + date(c.next);
+var rhythm = (c) => c.interval === 1 ? t("Monthly on the {day}", { day: ordinal(c.dom) }) : periods()[c.interval] + " · " + date2(c.next);
 function entry2(c) {
   const place = placeOf(c);
   return '<div class="reviewEntry">' + contractLine(c) + '<div class="pairActions">' + btn("rejectListed-" + place, t("Not a contract")) + btn("confirmListed-" + place, icon("check") + t("Confirm")) + "</div></div>";
@@ -17221,9 +17432,9 @@ var confirmListed = (index2) => answer("confirmListed-" + index2, () => {
 });
 var rejectListed = (index2) => answer("rejectListed-" + index2, () => rejectContract(contractAt(index2)));
 var section = (title2, text, entries) => entries.length ? "<section><h2>" + title2 + "</h2><p>" + text + "</p>" + entries.join("") + "</section>" : "";
-var question = (act, c, name, details) => btn(
+var question = (act, c, name, details2) => btn(
   act,
-  bookingBadge(c, name) + "<span>" + esc(name) + details.map((text) => "<small>" + text + "</small>").join("") + "</span><b>" + fmt(c.amount) + "</b>" + icon("right"),
+  bookingBadge(c, name) + "<span>" + esc(name) + details2.map((text) => "<small>" + text + "</small>").join("") + "</span><b>" + fmt(c.amount) + "</b>" + icon("right"),
   "row contract"
 );
 var pairName = (pair) => [...new Set(pair.map(shopTitle))].join(" / ");
@@ -17241,7 +17452,7 @@ function reviewPage() {
   const asked = new Set([...app.contractPairs.flat(), ...app.missing].map((c) => c.id));
   const missed = app.missing.map(
     (c, i) => question("missed-" + i, c, shopTitle(c), [
-      accountOf(c) + " · " + t("expected on {day}", { day: date(c.date) })
+      accountOf(c) + " · " + t("expected on {day}", { day: date2(c.date) })
     ])
   );
   return section(
@@ -17277,7 +17488,7 @@ function missedDialog(index2) {
     itemHeader(
       c,
       t("Expected on {day}", {
-        day: date(c.date, { day: "numeric", month: "long" })
+        day: date2(c.date, { day: "numeric", month: "long" })
       })
     ) + group(
       t("What happened?"),
@@ -17297,14 +17508,14 @@ function missedDialog(index2) {
       )
     )
   );
-  const find3 = (act) => form.querySelector("[data-act=" + act + "]");
-  find3("finishPlan").onclick = () => endDialog(c, () => missedDialog(index2));
-  find3("dismissDue").onclick = () => {
+  const find4 = (act) => form.querySelector("[data-act=" + act + "]");
+  find4("finishPlan").onclick = () => endDialog(c, () => missedDialog(index2));
+  find4("dismissDue").onclick = () => {
     app.data.dismissedDebits ??= [];
     app.data.dismissedDebits.push(paymentKey(c));
     save(t("Notice hidden"));
   };
-  find3("checkPlan").onclick = () => planForm(c);
+  find4("checkPlan").onclick = () => planForm(c);
 }
 function endDialog(c, back) {
   const last = c.rows[0]?.date;
@@ -17362,7 +17573,7 @@ function joinDialog(pair, back) {
   });
 }
 function separateDialog(pair, back) {
-  const details = (c, i) => {
+  const details2 = (c, i) => {
     const plan = app.data.plans[c.id] || {};
     const automatic = category(c.rows[0] || plan.source, app.data);
     return '<div class="seriesDetails"><h3>' + accountOf(c) + " · " + rhythm(c) + '</h3><div class="txBox txPlain">' + choice(t("Name"), typed("title" + i, shopTitle(c), 'required maxlength="200"')) + choice(
@@ -17375,7 +17586,7 @@ function separateDialog(pair, back) {
   };
   const form = modal(
     t("Two contracts"),
-    backLink("back", t("Back to comparison")) + itemHeader(pair[0], t("Give each its own name"), pairName(pair)) + pair.map(details).join(""),
+    backLink("back", t("Back to comparison")) + itemHeader(pair[0], t("Give each its own name"), pairName(pair)) + pair.map(details2).join(""),
     (f) => {
       const chosen = pair.map((c, i) => ({ title: f["title" + i], cat: f["planCat" + i] }));
       decidePair(app.data, ...pair, false, chosen);
@@ -17419,7 +17630,7 @@ function archive(buffer) {
 var entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 var plain = (xml) => xml.replace(
   /&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi,
-  (all, hex, number2, name) => hex || number2 ? String.fromCodePoint(hex ? parseInt(hex, 16) : +number2) : entities[name] ?? all
+  (all, hex, number3, name) => hex || number3 ? String.fromCodePoint(hex ? parseInt(hex, 16) : +number3) : entities[name] ?? all
 ).replace(/_x([\da-f]{4})_/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 var attribute = (tag, name) => new RegExp("\\b" + name + '="([^"]*)"').exec(tag)?.[1] ?? "";
 var pieces = (xml) => [...xml.matchAll(/<t\b[^>]*?(?:\/>|>(.*?)<\/t>)/gs)].map(([, text]) => plain(text || "")).join("");
@@ -17427,11 +17638,11 @@ var column = (name) => [...name].reduce((n, letter) => n * 26 + letter.charCodeA
 async function readSheet(buffer) {
   const read = archive(buffer);
   const book = await read("xl/workbook.xml");
-  const links2 = await read("xl/_rels/workbook.xml.rels");
+  const links3 = await read("xl/_rels/workbook.xml.rels");
   const id = attribute(/<sheet\b[^>]*>/.exec(book)?.[0], "\\w+:id");
-  const link = links2.match(/<Relationship\b[^>]*>/g)?.find((tag) => attribute(tag, "Id") === id);
-  if (!link) throw Error("No sheet");
-  const target = attribute(link, "Target");
+  const link2 = links3.match(/<Relationship\b[^>]*>/g)?.find((tag) => attribute(tag, "Id") === id);
+  if (!link2) throw Error("No sheet");
+  const target = attribute(link2, "Target");
   const sheet = await read(target.startsWith("/") ? target.slice(1) : "xl/" + target);
   const shared = [
     ...(await read("xl/sharedStrings.xml")).matchAll(/<si\b[^>]*?(?:\/>|>(.*?)<\/si>)/gs)
@@ -17458,7 +17669,7 @@ function sheetDay(value, epoch) {
 
 // shared/finanzguru.mjs
 var fold3 = normalizeShop;
-var compact = (number2) => number2.replaceAll(" ", "").toUpperCase();
+var compact = (number3) => number3.replaceAll(" ", "").toUpperCase();
 var columns2 = {
   date: "Buchungstag",
   account: "Referenzkonto",
@@ -17576,14 +17787,14 @@ function findAccounts(s, list) {
 function partnerNames(s, pairs) {
   const both = [...pairs].map(([r, x]) => ({ r, x, payee: payeeName(x, s) })).sort((a, b) => b.r.date.localeCompare(a.r.date));
   const services = both.filter(({ x }) => serviceOf(x.name));
-  const known = both.filter(({ x, payee: payee2 }) => !serviceOf(payee2) && x.name !== unnamed2);
+  const known2 = both.filter(({ x, payee: payee2 }) => !serviceOf(payee2) && x.name !== unnamed2);
   const clues = [
     (r) => r.contract && "contract " + r.contract,
     (r) => "name " + key(r),
     (r) => isIban(r.iban) && "iban " + r.iban
   ].map((clue) => {
     const of = (r) => clue(r) && clue(r) + Math.sign(r.amount);
-    return { of, groups: Map.groupBy(known, ({ r }) => of(r)) };
+    return { of, groups: Map.groupBy(known2, ({ r }) => of(r)) };
   });
   function sameParty(r) {
     for (const [i, { of, groups }] of clues.entries()) {
@@ -17630,12 +17841,12 @@ function findStart(rows2, fresh) {
 }
 async function planImport(s, file, today) {
   const rows2 = file.filter((r) => r.date <= today && !r.foreign);
-  const known = await hashes([...rows2.map((r) => r.account), ...rows2.map((r) => r.iban)]);
+  const known2 = await hashes([...rows2.map((r) => r.account), ...rows2.map((r) => r.iban)]);
   const accounts = await Promise.all(
-    [...Map.groupBy(rows2, (r) => r.account)].map(async ([number2, list]) => {
-      const own2 = known.get(number2);
-      const newId = "import-" + (own2 || await sha256(number2)).slice(0, 16);
-      return { number: number2, own: own2, newId, rows: list };
+    [...Map.groupBy(rows2, (r) => r.account)].map(async ([number3, list]) => {
+      const own2 = known2.get(number3);
+      const newId = "import-" + (own2 || await sha256(number3)).slice(0, 16);
+      return { number: number3, own: own2, newId, rows: list };
     })
   );
   findAccounts(s, accounts);
@@ -17651,7 +17862,7 @@ async function planImport(s, file, today) {
   const nameOf2 = partnerNames(s, pairs);
   const booking = (r, account2) => {
     const iban = isIban(r.iban) && r.iban;
-    const peer = own.has(known.get(iban)) && known.get(iban);
+    const peer = own.has(known2.get(iban)) && known2.get(iban);
     const row = {
       account: account2,
       date: r.date,
@@ -17673,18 +17884,18 @@ async function planImport(s, file, today) {
     ...fresh.length && findStart(rows2, fresh),
     accounts: adding.map((a) => {
       const { title: title2, balance } = a.rows[0];
-      const ending = isIban(a.number) ? a.number.slice(-4) : "";
+      const ending2 = isIban(a.number) ? a.number.slice(-4) : "";
       return {
         id: a.id || a.newId,
         exists: !!a.id,
-        ending,
+        ending: ending2,
         rows: a.fresh.map((r) => booking(r, a.id || a.newId)),
         // What a missing account starts with. The bank no longer fetches it, so it is closed.
         account: {
           id: a.newId,
           own: a.own,
-          ...ending && { iban: a.number },
-          name: (title2 || t("Account")) + (ending && " …" + ending),
+          ...ending2 && { iban: a.number },
+          name: (title2 || t("Account")) + (ending2 && " …" + ending2),
           kind: /tagesgeld|festgeld|spar(?!kasse|da)/i.test(title2) ? "Sparkonto" : "Girokonto",
           balance: balance || 0,
           closed: true
@@ -18050,7 +18261,7 @@ async function backup() {
 // web/ui/import-dialog.mjs
 var title = () => t("Import transactions");
 var bookings = (n) => plural(n, "{n} transaction", "{n} transactions");
-var monthOf = (d) => date(d, { month: "long", year: "numeric" });
+var monthOf = (d) => date2(d, { month: "long", year: "numeric" });
 var badge = (symbol) => '<span class="badge">' + icon(symbol) + "</span>";
 var head = (symbol, text, note) => '<div class="txSummary importHead" aria-live="polite">' + badge(symbol) + "<div><strong>" + text + "</strong>" + (note ? "<small>" + note + "</small>" : "") + "</div></div>";
 function importPage() {
@@ -18070,13 +18281,13 @@ function importPage() {
 }
 function chooseFile(button) {
   const [input, alert] = button.parentElement.querySelectorAll("input, [role=alert]");
-  const label = button.querySelector("span");
-  const text = label.textContent;
+  const label2 = button.querySelector("span");
+  const text = label2.textContent;
   input.onchange = async () => {
     const [file] = input.files;
     if (!file) return;
     alert.textContent = "";
-    label.textContent = t("Reading the file…");
+    label2.textContent = t("Reading the file…");
     button.disabled = true;
     try {
       const bytes2 = await file.arrayBuffer().catch(() => {
@@ -18088,24 +18299,24 @@ function chooseFile(button) {
       alert.textContent = e.message;
     } finally {
       input.value = "";
-      label.textContent = text;
+      label2.textContent = text;
       button.disabled = false;
     }
   };
   input.click();
 }
-var isUnwanted = ({ ending }) => !!ending && app.links.some((link) => link.accounts.some((a) => isExcluded(a) && a.about?.iban === ending));
+var isUnwanted = ({ ending: ending2 }) => !!ending2 && app.links.some((link2) => link2.accounts.some((a) => isExcluded(a) && a.about?.iban === ending2));
 function startHint({ complete, before: before2 }, from) {
   if (!before2 || from > complete) return "";
-  const month2 = { month: monthOf(complete) };
+  const month3 = { month: monthOf(complete) };
   if (before2 > 1)
-    return from < complete ? t("Before {month} the file has far fewer transactions", month2) : t("Before that the file has far fewer transactions");
-  return from < complete ? t("Before {month} the file has only one account", month2) : t("Before that the file has only one account");
+    return from < complete ? t("Before {month} the file has far fewer transactions", month3) : t("Before that the file has far fewer transactions");
+  return from < complete ? t("Before {month} the file has only one account", month3) : t("Before that the file has only one account");
 }
 var otherFile = () => backLink("importPage", t("Choose another file"));
 function preview(plan) {
-  const { accounts, known, foreign, start, starts } = plan;
-  const already = known && plural(known, "{n} more is already in Piepen", "{n} more are already in Piepen");
+  const { accounts, known: known2, foreign, start, starts } = plan;
+  const already = known2 && plural(known2, "{n} more is already in Piepen", "{n} more are already in Piepen");
   const others = foreign ? "<p>" + plural(
     foreign,
     "{n} transaction in another currency is left out.",
@@ -18117,8 +18328,8 @@ function preview(plan) {
       otherFile() + head(
         "check",
         t("The file contains nothing new"),
-        known && plural(
-          known,
+        known2 && plural(
+          known2,
           "{n} transaction is already in Piepen",
           "{n} transactions are already in Piepen"
         )
@@ -18243,7 +18454,7 @@ function fixedPage() {
     "<span>" + esc(shopTitle(r.contract)) + "<small>" + t("{before} → {after} since {month}", {
       before: fmt(r.before),
       after: fmt(r.after),
-      month: date(r.since, { month: "short", year: "numeric" })
+      month: date2(r.since, { month: "short", year: "numeric" })
     }) + "</small></span><b>" + euros(r.yearly) + '<em class="more">' + t("more a year") + "</em></b>",
     "row compareRow"
   );
@@ -18253,8 +18464,8 @@ function fixedPage() {
   }) : t("{percent} of your usual income", { percent: percent(f.share) })) + "</p>") + (f.months.length > 1 ? columns(
     f.months.map((m) => ({
       value: m.total,
-      label: date(m.start, { month: "short" }).slice(0, 3),
-      detail: date(m.start, { month: "long", year: "numeric" }) + ": " + t("{amount} per month", { amount: fmt(m.total) })
+      label: date2(m.start, { month: "short" }).slice(0, 3),
+      detail: date2(m.start, { month: "long", year: "numeric" }) + ": " + t("{amount} per month", { amount: fmt(m.total) })
     })),
     euros
   ) : "") + '<p class="hint">' + t("That makes {amount} a year. Quarterly and yearly payments are spread over the months.", {
@@ -18275,7 +18486,7 @@ function unusualPage() {
   return (nothing ? "<section><h2>" + t("Nothing unusual") + "</h2><p>" + t(
     "Since {day} there have been neither possible double charges nor unusually high amounts.",
     {
-      day: date(u.from, { day: "numeric", month: "long" })
+      day: date2(u.from, { day: "numeric", month: "long" })
     }
   ) + "</p></section>" : "") + (u.doubled.length ? "<section><h2>" + t("Possibly charged twice") + "</h2><p>" + t("Same amount to the same recipient within three days") + "</p>" + u.doubled.map((pair) => '<div class="pairList">' + rows(pair) + "</div>").join("") + "</section>" : "") + (u.high.length ? "<section><h2>" + t("Unusually high") + "</h2>" + u.high.map(
     (h) => '<div class="highEntry">' + rows([h.r]) + '<p class="hint">' + (h.partner ? t("Usually about {amount} at this merchant", { amount: euros(h.typical) }) : t("Usually about {amount} in this category", { amount: euros(h.typical) })) + "</p></div>"
@@ -18301,32 +18512,32 @@ function yearPage() {
     if (previous === null || !y.comparable) return "";
     return difference({ delta: value - previous, usual: previous });
   };
-  const fact2 = (label, value) => "<div>" + label + "<strong>" + value + "</strong></div>";
-  const find3 = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
+  const fact2 = (label2, value) => "<div>" + label2 + "<strong>" + value + "</strong></div>";
+  const find4 = (part, name) => () => yearReview(base(), year2)[part].find((g) => g.name === name)?.entries.map((e) => e.r) || [];
   const line4 = (part) => (g) => listButton(
     part === "categories" ? categoryName(g.name) : shopTitle(g.entries[0].r),
     String(year2),
-    find3(part, g.name),
+    find4(part, g.name),
     (part === "categories" ? dot(g.name) : "") + "<span>" + esc(part === "categories" ? labelText(g.name) : shopTitle(g.entries[0].r)) + "<small>" + plural(g.entries.length, "{n} transaction", "{n} transactions") + "</small></span><b>" + fmt(g.total) + (part === "categories" ? change(g.total, g.previous) : "") + "</b>",
     "row compareRow"
   );
   const nothing = "<p>" + t("No spending in this year.") + "</p>";
   const categories = y.categories.map(line4("categories"));
-  const months = y.months.filter((m) => !y.from || m.end >= y.from);
+  const months2 = y.months.filter((m) => !y.from || m.end >= y.from);
   return "<section>" + stepper(
     year2,
     ["year-" + (year2 - 1), t("Previous year"), year2 <= first],
     ["year-" + (year2 + 1), t("Next year"), year2 >= now]
   ) + (y.from ? "<p>" + t("Transactions only go back to {day}", {
-    day: date(y.from, { day: "numeric", month: "long", year: "numeric" })
+    day: date2(y.from, { day: "numeric", month: "long", year: "numeric" })
   }) + "</p>" : y.comparable ? "<p>" + (year2 === now ? t("Compared with the same period last year") : t("Compared with {year}", { year: year2 - 1 })) + "</p>" : "") + '<div class="yearFacts">' + fact2(t("Income"), euros(y.income)) + fact2(t("Spending"), euros(y.spent)) + fact2(t("Saved|money"), euros(y.saved)) + fact2(t("Left over"), euros(y.income - y.spent - y.saved)) + "</div>" + (y.priciest ? "<h3>" + t("Monthly spending") + "</h3>" + columns(
-    months.map((m) => ({
+    months2.map((m) => ({
       value: m.total,
-      label: date(m.start, { month: "short" }).slice(0, 3),
-      detail: date(m.start, { month: "long" }) + ": " + fmt(m.total) + (m === y.priciest ? " · " + t("most expensive month") : "")
+      label: date2(m.start, { month: "short" }).slice(0, 3),
+      detail: date2(m.start, { month: "long" }) + ": " + fmt(m.total) + (m === y.priciest ? " · " + t("most expensive month") : "")
     })),
     euros,
-    months.indexOf(y.priciest)
+    months2.indexOf(y.priciest)
   ) : "") + "</section><section><h2>" + t("Categories") + "</h2>" + (categories.slice(0, 5).join("") || nothing) + (categories.length > 5 ? fold2(
     "yearCategories",
     plural(categories.length - 5, "{n} more category", "{n} more categories"),
@@ -18591,7 +18802,7 @@ var kinds2 = {
   short: ({ account: account2, missing, date: day2 }) => ({
     symbol: "alert",
     title: t("{account}: not enough money", { account: esc(account2.name) }),
-    about: t("About {amount} short by {day}", { amount: euros(missing), day: date(day2) }),
+    about: t("About {amount} short by {day}", { amount: euros(missing), day: date2(day2) }),
     act: "outlook-" + account2.id
   }),
   double: ({ key: key2, pair }, name) => ({
@@ -18601,7 +18812,7 @@ var kinds2 = {
   }),
   missing: ({ contract }, name) => ({
     title: t("Payment missing?"),
-    about: t("{name}, expected on {day}", { name, day: date(contract.date) }),
+    about: t("{name}, expected on {day}", { name, day: date2(contract.date) }),
     act: "missed-" + app.missing.indexOf(contract)
   }),
   contract: ({ contract }, name) => ({
@@ -18630,7 +18841,7 @@ var kinds2 = {
     title: t("{name} is due soon", { name }),
     about: t("{amount} on {day}, once {rhythm}", {
       amount: euros(-payment.amount),
-      day: date(payment.date),
+      day: date2(payment.date),
       rhythm: rhythm2(payment.interval)
     }),
     act: "plan-" + placeOf(app.active.find((c) => c.id === payment.id))
@@ -18665,10 +18876,10 @@ function line3(item, index2) {
   const about = contract || payment || r || pair?.[0];
   const shop = about && shopTitle(about);
   const told = kinds2[item.kind](item, shop && esc(shop));
-  const { symbol, title: title2, act, find: find3 } = told;
+  const { symbol, title: title2, act, find: find4 } = told;
   const text = content(symbol ? symbolBadge(symbol) : bookingBadge(about, shop), told);
   const urgent = item.kind === "short";
-  return '<div class="newsLine' + (urgent ? " urgent" : "") + '">' + (find3 ? listButton(title2, shop, find3, text, "row") : btn(act, text, "row")) + (urgent ? "" : quick("closeNews-" + index2, t("Hide: {title}", { title: title2 }), "close")) + // Whoever knows the contract need not open it.
+  return '<div class="newsLine' + (urgent ? " urgent" : "") + '">' + (find4 ? listButton(title2, shop, find4, text, "row") : btn(act, text, "row")) + (urgent ? "" : quick("closeNews-" + index2, t("Hide: {title}", { title: title2 }), "close")) + // Whoever knows the contract need not open it.
   (item.kind === "contract" ? '<div class="newsAnswers">' + btn("rejectListed-" + placeOf(contract), t("Not a contract")) + btn("confirmListed-" + placeOf(contract), icon("check") + t("Confirm")) + "</div>" : "") + "</div>";
 }
 var bankLine = (issue) => '<div class="newsLine urgent"><div class="row">' + content(symbolBadge(issue.symbol), issue) + "</div>" + issue.button + "</div>";
@@ -18703,7 +18914,7 @@ function paymentRows(items, { weekday = false } = {}) {
     const state = r.pending ? t("Pending") : r.excluded ? t("Excluded") : r.overdue && t("Overdue");
     return '<div class="paymentItem">' + btn(
       r.pending ? pendingAction(r) : "payment-" + index2 + "-" + r.date,
-      shopLine(r) + '<small class="' + (r.overdue && !r.excluded ? "latePayment" : "") + '">' + (state ? state + " · " : "") + (due === app.today ? t("Today") : date(due, format)) + "</small></span>" + amountTag(r.amount) + icon("right"),
+      shopLine(r) + '<small class="' + (r.overdue && !r.excluded ? "latePayment" : "") + '">' + (state ? state + " · " : "") + (due === app.today ? t("Today") : date2(due, format)) + "</small></span>" + amountTag(r.amount) + icon("right"),
       "row paymentLink"
     ) + "</div>";
   }).join("");
@@ -18718,9 +18929,9 @@ function paymentDialog(arg) {
   const last = c.rows[0];
   const form = modal(
     event.overdue && !event.excluded ? t("Overdue payment") : t("Expected payment"),
-    itemHeader(c, date(due, { weekday: "long", day: "numeric", month: "long" })) + '<div class="txBox"><div class="txRow"><span>' + t("Account") + "</span><b>" + esc(account(c.account).name) + '</b></div><div class="txPair">' + btn(
+    itemHeader(c, date2(due, { weekday: "long", day: "numeric", month: "long" })) + '<div class="txBox"><div class="txRow"><span>' + t("Account") + "</span><b>" + esc(account(c.account).name) + '</b></div><div class="txPair">' + btn(
       "plan-" + index2,
-      "<span>" + t("Contract") + "</span><span><b>" + periods()[c.interval] + "</b><small>" + (last ? t("Last on {day}", { day: date(last.date) }) : t("No transaction yet")) + "</small></span>" + icon("right"),
+      "<span>" + t("Contract") + "</span><span><b>" + periods()[c.interval] + "</b><small>" + (last ? t("Last on {day}", { day: date2(last.date) }) : t("No transaction yet")) + "</small></span>" + icon("right"),
       "txRow"
     ) + "</div>" + toggle(
       "planned",
@@ -18799,7 +19010,7 @@ function chart(n, dataSet, points) {
   );
   if (past) times.push(past);
   times.sort((a, b) => a - b);
-  const label = (i) => '<em style="left:' + i / end * 100 + '%" class="' + (i === past ? "blue" : i === end ? "end" : "") + '">' + (i === past ? t("Today") : date(data[i].date)) + "</em>";
+  const label2 = (i) => '<em style="left:' + i / end * 100 + '%" class="' + (i === past ? "blue" : i === end ? "end" : "") + '">' + (i === past ? t("Today") : date2(data[i].date)) + "</em>";
   const band = path(past, end, "high") + points.slice().reverse().map((p, j) => " L" + x(end - j) + " " + y(p.low) + " V" + y(p.low - sum(p.events))).join("") + " Z";
   const payday = points.find((p) => p.events.some((e) => e.salary));
   const lowest = coverage(dataSet.balance, points).low;
@@ -18813,11 +19024,11 @@ function chart(n, dataSet, points) {
     ) : "") + (lowest === p || !lowest.date && i === past ? dot2("bottom", t("Lowest balance")) : "");
   }).join("");
   window.graph = data;
-  return '<div class="graph" tabindex="0" role="slider" aria-label="' + t("Balance per day") + '" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line4(path(0, past)) + line4(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
+  return '<div class="graph" tabindex="0" role="slider" aria-label="' + t("Balance per day") + '" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line4(path(0, past)) + line4(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label2).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
 }
 function dayItems(p) {
   return [...p.events, ...p.estimates].map(
-    (r, i) => '<div class="dayitem"><span>' + esc(i < p.events.length ? shopTitle(r) : categoryName(r.name)) + " <small>" + (i >= p.events.length ? t("estimated") : r.pending ? t("pending") : r.overdue ? t("overdue") + " · " + date(r.date) : r.date === app.today ? t("due today") : r.salary ? t("salary") : t("regular")) + "</small></span>" + amountTag(r.amount) + "</div>"
+    (r, i) => '<div class="dayitem"><span>' + esc(i < p.events.length ? shopTitle(r) : categoryName(r.name)) + " <small>" + (i >= p.events.length ? t("estimated") : r.pending ? t("pending") : r.overdue ? t("overdue") + " · " + date2(r.date) : r.date === app.today ? t("due today") : r.salary ? t("salary") : t("regular")) + "</small></span>" + amountTag(r.amount) + "</div>"
   ).join("") || "<p>" + t("No payments expected.") + "</p>";
 }
 function bindChart(g) {
@@ -18825,7 +19036,7 @@ function bindChart(g) {
   function show(index2) {
     const i = Math.min(last, Math.max(0, index2)), p = data[i];
     g.setAttribute("aria-valuenow", i);
-    const title2 = (p.date === app.today ? t("Today") : date(p.date, { weekday: "short", day: "numeric", month: "short" })) + " · " + fmt(p.balance);
+    const title2 = (p.date === app.today ? t("Today") : date2(p.date, { weekday: "short", day: "numeric", month: "short" })) + " · " + fmt(p.balance);
     g.setAttribute("aria-valuetext", title2);
     pointer.hidden = false;
     pointer.style.left = i / last * 100 + "%";
@@ -18853,10 +19064,10 @@ function bindChart(g) {
 var contractPayments = () => scheduledPayments(app.data, app.today, day(app.today, 90), app.active).filter((r) => !r.pending);
 function calendarPage() {
   const payments2 = contractPayments();
-  const months = [...new Set(payments2.map((r) => r.date.slice(0, 7)))];
-  return months.map(
-    (month2) => "<section><h2>" + date(month2 + "-01", { month: "long", year: "numeric" }) + "</h2>" + paymentRows(
-      payments2.filter((r) => r.date.startsWith(month2)),
+  const months2 = [...new Set(payments2.map((r) => r.date.slice(0, 7)))];
+  return months2.map(
+    (month3) => "<section><h2>" + date2(month3 + "-01", { month: "long", year: "numeric" }) + "</h2>" + paymentRows(
+      payments2.filter((r) => r.date.startsWith(month3)),
       { weekday: true }
     ) + "</section>"
   ).join("") || "<section><p>" + t("No payment is planned in the next 90 days.") + "</p></section>";
@@ -18884,7 +19095,7 @@ function calendarRow() {
     "calendar",
     "calendar",
     t("Contract calendar"),
-    first ? due(date(first.date)) + " · " + esc(shopTitle(first)) : t("Next 90 days")
+    first ? due(date2(first.date)) + " · " + esc(shopTitle(first)) : t("Next 90 days")
   );
 }
 var contractFilters = () => ({
@@ -19061,12 +19272,12 @@ var restTitle = (p) => p.now ? t("Available") : t("Left over");
 function periodCard() {
   const b = base();
   const p = periodStatement(b, app.monthOffset);
-  const line4 = (label, amount, style = "") => '<span class="' + style + '">' + label + "<b>" + fmt(amount) + "</b></span>";
+  const line4 = (label2, amount, style = "") => '<span class="' + style + '">' + label2 + "<b>" + fmt(amount) + "</b></span>";
   return '<section class="periodCard">' + periodStepper(b) + btn(
     "goto-statistics",
     line4(t("Income"), p.income) + line4(t("Spending"), 0 - p.spent) + (p.saved ? line4(t("Saved|money"), 0 - p.saved) : "") + line4(restTitle(p), p.left, "rest" + (p.left < 0 && !app.hidden ? " negative" : "")),
     "sumLines"
-  ) + '<div class="flex"><p class="hint">' + (!b.known(app.monthOffset) ? incomplete(b) : p.expected ? t("Including all payments expected until {day}", { day: date(p.end) }) : "") + "</p>" + btn("goto-statistics", t("In detail") + " " + icon("right"), "link") + "</div></section>";
+  ) + '<div class="flex"><p class="hint">' + (!b.known(app.monthOffset) ? incomplete(b) : p.expected ? t("Including all payments expected until {day}", { day: date2(p.end) }) : "") + "</p>" + btn("goto-statistics", t("In detail") + " " + icon("right"), "link") + "</div></section>";
 }
 var shownCategories = 5;
 function spendingCard() {
@@ -19095,9 +19306,9 @@ function forecastCard() {
   const { low, first } = coverage(app.data.balance, points);
   return btn(
     "goto-forecast",
-    '<span class="tileName">' + icon("forecast") + t("Forecast") + "</span><strong>" + euros(points.at(-1).balance) + "</strong><small>" + t("in {days} days, {amount} today", { days: forecastDays, amount: euros(app.data.balance) }) + "</small>" + sparkline(app.data, forecastDays / 2, points) + (first ? '<small class="more">' + (first.date ? t("Below zero from {day}", { day: date(first.date) }) : t("Below zero today")) + "</small>" : "<small>" + (low.date ? t("Lowest balance {amount} on {day}", {
+    '<span class="tileName">' + icon("forecast") + t("Forecast") + "</span><strong>" + euros(points.at(-1).balance) + "</strong><small>" + t("in {days} days, {amount} today", { days: forecastDays, amount: euros(app.data.balance) }) + "</small>" + sparkline(app.data, forecastDays / 2, points) + (first ? '<small class="more">' + (first.date ? t("Below zero from {day}", { day: date2(first.date) }) : t("Below zero today")) + "</small>" : "<small>" + (low.date ? t("Lowest balance {amount} on {day}", {
       amount: euros(low.balance),
-      day: date(low.date)
+      day: date2(low.date)
     }) : t("Lowest balance {amount} today", { amount: euros(low.balance) })) + "</small>"),
     "tile forecastTile"
   );
@@ -19144,8 +19355,8 @@ function statementPage() {
   const p = periodStatement(b, offset2);
   const { now } = p;
   const whole2 = Math.max(1, p.income, p.spent, p.saved);
-  const bar = (label, amount, style) => '<div class="bar ' + style + '"><i style="width:' + (app.hidden ? 100 : 100 * amount / whole2) + '%"></i>' + label + "<b>" + fmt(amount) + "</b></div>";
-  const part = (label, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
+  const bar = (label2, amount, style) => '<div class="bar ' + style + '"><i style="width:' + (app.hidden ? 100 : 100 * amount / whole2) + '%"></i>' + label2 + "<b>" + fmt(amount) + "</b></div>";
+  const part = (label2, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label2 + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
   const detail = Object.values(p.groups).map((group2) => {
     const { name, booked, pending, expected } = group2;
     const ignored = group2 === p.groups.ignored;
@@ -19158,11 +19369,11 @@ function statementPage() {
   const past = Array.from({ length: 6 }, (_, i) => newest - 5 + i);
   const pastButton = (at) => {
     const { start, left: left2 } = periodStatement(b, at);
-    const known = b.known(at);
-    return '<button type="button" data-act="historyMonth-' + (offset2 - at) + '" class="' + (!known ? "" : left2 < 0 ? "negative" : "green") + '"' + (known ? "" : " disabled") + "><small>" + periodTitle(start, { month: "short" }) + "</small><b>" + (known ? fmt(left2) : "–") + "</b></button>";
+    const known2 = b.known(at);
+    return '<button type="button" data-act="historyMonth-' + (offset2 - at) + '" class="' + (!known2 ? "" : left2 < 0 ? "negative" : "green") + '"' + (known2 ? "" : " disabled") + "><small>" + periodTitle(start, { month: "short" }) + "</small><b>" + (known2 ? fmt(left2) : "–") + "</b></button>";
   };
   const trail = past.some(b.known) ? past.map(pastButton).join("") : "";
-  return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date(p.start) + " – " + date(p.end) + (now && !now.days ? " · " + t("Salary outstanding") : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar(t("Income"), p.income, "green") + bar(t("Spending"), p.spent, "negative") + (p.saved ? bar(t("Saved|money"), p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>" + plural(
+  return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date2(p.start) + " – " + date2(p.end) + (now && !now.days ? " · " + t("Salary outstanding") : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar(t("Income"), p.income, "green") + bar(t("Spending"), p.spent, "negative") + (p.saved ? bar(t("Saved|money"), p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>" + plural(
     now.days,
     "Ø {amount} per day · {n} day including today",
     "Ø {amount} per day · {n} days including today",
@@ -19181,7 +19392,7 @@ function forecastPage() {
   const result2 = forecast(data, app.today, app.horizon, app.mode, paymentStart(app.data, app.today));
   const { points, days, spread: spread2 } = result2;
   const { low, first } = coverage(data.balance, points);
-  const label = first ? first.date ? t("Below zero from {day}", { day: date(first.date) }) : t("Below zero today") : t("Stays above zero");
+  const label2 = first ? first.date ? t("Below zero from {day}", { day: date2(first.date) }) : t("Below zero today") : t("Stays above zero");
   const salary = points.find((p) => p.events.some((e) => e.salary));
   const scenarios = Object.entries({
     fixed: t("Fixed costs"),
@@ -19212,14 +19423,14 @@ function forecastPage() {
   const events = points.flatMap((p) => p.events);
   const start = app.calendarPage * 7, week = points.slice(start, start + 7);
   const calendar = week.map(
-    (p) => '<details class="dayrow"><summary><span>' + date(p.date, { weekday: "short", day: "numeric", month: "short" }) + dayHint(p) + "</span><b>" + fmt(p.balance) + "</b></summary>" + dayItems(p) + "</details>"
+    (p) => '<details class="dayrow"><summary><span>' + date2(p.date, { weekday: "short", day: "numeric", month: "short" }) + dayHint(p) + "</span><b>" + fmt(p.balance) + "</b></summary>" + dayItems(p) + "</details>"
   ).join("");
   const controls = stepper(
-    date(week[0].date) + " – " + date(week.at(-1).date),
+    date2(week[0].date) + " – " + date2(week.at(-1).date),
     ["prevWeek", t("Previous week"), !start],
     ["nextWeek", t("Next week"), start + 7 >= app.horizon]
   );
-  return '<section><div class="pickPair">' + pick("scope", { "": t("All accounts"), ...options(openAccounts(app.data)) }, app.scope) + pick("horizon", horizons(), app.horizon) + '</div><div class="segments">' + scenarios + '</div><p class="hint modeHint">' + about[app.mode] + '</p><div class="muted">' + t("Expected on {day}", { day: date(points.at(-1).date) }) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>' + t("Expense") + "</span><span>" + t("Income|one payment") + "</span><span>" + t("Lowest balance") + "</span>" + (salary ? "<span>" + t("Salary on {day}", { day: date(salary.events.find((e) => e.salary).date) }) + "</span>" : "") + '</div><div class="cover"><b>' + label + "</b><p>" + t("Lowest balance {amount}", { amount: fmt(low.balance) }) + " · " + (low.date ? date(low.date) : t("today")) + "</p></div>" + fold2("forecast", t("How is this calculated?"), explanation) + '</section><section class="folds">' + fold2(
+  return '<section><div class="pickPair">' + pick("scope", { "": t("All accounts"), ...options(openAccounts(app.data)) }, app.scope) + pick("horizon", horizons(), app.horizon) + '</div><div class="segments">' + scenarios + '</div><p class="hint modeHint">' + about[app.mode] + '</p><div class="muted">' + t("Expected on {day}", { day: date2(points.at(-1).date) }) + '</div><div class="amount">' + fmt(points.at(-1).balance) + "</div>" + chart(app.horizon, data, points) + '<div class="plotkey"><span>' + t("Expense") + "</span><span>" + t("Income|one payment") + "</span><span>" + t("Lowest balance") + "</span>" + (salary ? "<span>" + t("Salary on {day}", { day: date2(salary.events.find((e) => e.salary).date) }) + "</span>" : "") + '</div><div class="cover"><b>' + label2 + "</b><p>" + t("Lowest balance {amount}", { amount: fmt(low.balance) }) + " · " + (low.date ? date2(low.date) : t("today")) + "</p></div>" + fold2("forecast", t("How is this calculated?"), explanation) + '</section><section class="folds">' + fold2(
     "days",
     t("Day by day"),
     controls + calendar,
@@ -19229,7 +19440,7 @@ function forecastPage() {
     t("Expected payments"),
     paymentRows(events) || "<p>" + t("No payments due.") + "</p>",
     plural(events.length, "{n} payment until {day}", "{n} payments until {day}", {
-      day: date(points.at(-1).date)
+      day: date2(points.at(-1).date)
     })
   ) + (app.scope ? "" : fold2(
     "accuracy",
@@ -19359,16 +19570,16 @@ function spendingPage() {
   const comparison = categoryComparison(base(), app.monthOffset);
   const { groups, total, periods: periods2, uneven } = comparison;
   app.comparison = groups;
-  const known = periods2 > 1;
+  const known2 = periods2 > 1;
   const spent = groups.filter((g) => g.amount);
-  const most = Math.max(1, ...spent.map((g) => Math.max(g.amount, known ? g.pace : 0)));
+  const most = Math.max(1, ...spent.map((g) => Math.max(g.amount, known2 ? g.pace : 0)));
   const line4 = (g) => btn(
     "compareCategory-" + groups.indexOf(g),
-    '<span class="flex"><span>' + dot(g.name) + esc(labelText(g.name)) + "</span><b>" + fmt(g.amount) + "</b></span>" + usualBar(g.name, g.amount / most, known && g.pace / most) + (known ? "<small>" + (g.pace ? usually(g.pace) : t("Usually nothing")) + (notable(g) ? " · " + difference(g) : "") + "</small>" : ""),
+    '<span class="flex"><span>' + dot(g.name) + esc(labelText(g.name)) + "</span><b>" + fmt(g.amount) + "</b></span>" + usualBar(g.name, g.amount / most, known2 && g.pace / most) + (known2 ? "<small>" + (g.pace ? usually(g.pace) : t("Usually nothing")) + (notable(g) ? " · " + difference(g) : "") + "</small>" : ""),
     "figureRow"
   );
   const others = groups.filter((g) => !g.amount);
-  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">' + t("Includes {amount} for contracts still to be charged", { amount: euros(total.due) }) + "</p>" : "") + (known && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>' + (app.monthOffset ? t("usually") : t("usually by the same day")) + "</p>" : "") + (spent.map(line4).join("") || "<p>" + t("No spending in this period.") + "</p>") + (known && others.length ? fold2(
+  return "<section>" + periodStepper(base()) + '<div class="bigValue"><strong>' + fmt(total.amount) + "</strong></div>" + verdict(comparison) + (total.due ? '<p class="hint">' + t("Includes {amount} for contracts still to be charged", { amount: euros(total.due) }) + "</p>" : "") + (known2 && spent.length && !app.hidden ? '<p class="hint usualKey"><b></b>' + (app.monthOffset ? t("usually") : t("usually by the same day")) + "</p>" : "") + (spent.map(line4).join("") || "<p>" + t("No spending in this period.") + "</p>") + (known2 && others.length ? fold2(
     "unused",
     t("Nothing spent this time"),
     others.map(line4).join(""),
@@ -19376,7 +19587,7 @@ function spendingPage() {
   ) : "") + fold2(
     "comparison",
     t("How is this compared?"),
-    (known ? "<p>" + t(
+    (known2 ? "<p>" + t(
       "“Usually” is the median of the {n} periods before. A single big purchase does not shift it. In the current period only what is usually spent by the same day counts. Contracts are compared with their last price.",
       { n: periods2 }
     ) + "</p>" + (uneven ? unevenNote() : "") : "<p>" + t("For a comparison, Piepen needs at least two complete periods before.") + "</p>") + "<p>" + t(
@@ -19390,11 +19601,11 @@ function categoryDialog(index2) {
   const offset2 = app.monthOffset;
   const { start } = base().at(offset2);
   const trend = categoryTrend(base(), g.name, offset2);
-  const find3 = (name) => () => categoryTrend(base(), name, offset2, 1)[0].entries.map((e) => e.r);
+  const find4 = (name) => () => categoryTrend(base(), name, offset2, 1)[0].entries.map((e) => e.r);
   const part = (c) => listButton(
     categoryName(c.name),
     periodTitle(start),
-    find3(c.name),
+    find4(c.name),
     dot(c.name) + "<span>" + esc(labelText(c.name)) + (c.pace ? "<small>" + usually(c.pace) + "</small>" : "") + "</span><b>" + fmt(c.amount) + "</b>",
     "row compareRow"
   );
@@ -19411,7 +19622,7 @@ function categoryDialog(index2) {
     ) + (g.children.length ? "<div>" + g.children.map(part).join("") + "</div>" : "") + (g.entries.length ? listButton(
       categoryName(g.name),
       periodTitle(start),
-      find3(g.name),
+      find4(g.name),
       t("Show all transactions ({n})", { n: g.entries.length }),
       "link"
     ) : "") + btn(
@@ -19425,7 +19636,7 @@ function budgetPeriod() {
   const { at, now } = base();
   const { start, end } = at(0);
   const remaining = now && (now.days ? plural(now.days, "{n} day left", "{n} days left") : t("Salary outstanding"));
-  return '<div class="flex budgetPeriod"><b>' + date(start) + " – " + date(end) + "</b><span>" + (remaining || "") + "</span></div>";
+  return '<div class="flex budgetPeriod"><b>' + date2(start) + " – " + date2(end) + "</b><span>" + (remaining || "") + "</span></div>";
 }
 function budgetsPage() {
   const line4 = (b) => {
@@ -19433,7 +19644,7 @@ function budgetsPage() {
     const state = left2 < 0 ? "over" : b.until ? "tight" : "";
     return btn(
       "budget-" + esc(b.name),
-      '<span class="flex"><span>' + dot(b.name) + esc(labelText(b.name)) + "</span><b>" + (left2 < 0 ? t("{amount} over", { amount: fmt(-left2) }) : t("{amount} left", { amount: fmt(left2) })) + "</b></span>" + gauge(b.spent / b.limit, state) + "<small>" + t("{amount} of {total}", { amount: euros(b.spent), total: euros(b.limit) }) + (b.until ? " · " + t("lasts until {day} at this pace", { day: date(b.until) }) : "") + "</small>",
+      '<span class="flex"><span>' + dot(b.name) + esc(labelText(b.name)) + "</span><b>" + (left2 < 0 ? t("{amount} over", { amount: fmt(-left2) }) : t("{amount} left", { amount: fmt(left2) })) + "</b></span>" + gauge(b.spent / b.limit, state) + "<small>" + t("{amount} of {total}", { amount: euros(b.spent), total: euros(b.limit) }) + (b.until ? " · " + t("lasts until {day} at this pace", { day: date2(b.until) }) : "") + "</small>",
       "figureRow"
     );
   };
@@ -19576,7 +19787,7 @@ function renderPage(motion) {
   drawNavigation(parent || app.page);
   const empty2 = withoutBank2();
   const body = empty2 ? firstSteps() : pageBody();
-  $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, t("Back to {page}", { page: pages()[parent] }), "back") : "") + "<h1>" + pages()[app.page] + '</h1><div class="muted">' + date(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (empty2 ? "" : app.page === "contracts" ? btn("newPlan", icon("plus") + t("Add contract"), "primary") : syncAction()) + "</div></div>" + (balancePages.includes(app.page) ? missingBalance() : "") + body;
+  $("main").innerHTML = '<div class="head flex"><div>' + (parent ? quick("goto-" + parent, t("Back to {page}", { page: pages()[parent] }), "back") : "") + "<h1>" + pages()[app.page] + '</h1><div class="muted">' + date2(app.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '</div></div><div class="actions">' + (empty2 ? "" : app.page === "contracts" ? btn("newPlan", icon("plus") + t("Add contract"), "primary") : syncAction()) + "</div></div>" + (balancePages.includes(app.page) ? missingBalance() : "") + body;
   const g = $(".graph");
   if (g) bindChart(g);
 }

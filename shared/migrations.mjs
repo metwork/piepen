@@ -2,6 +2,7 @@
 import { special } from './category-names.mjs'
 import { sum } from './dates.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
+import { payeeInText } from './payee-in-text.mjs'
 import { paidTo, payee } from './payees.mjs'
 import { serviceOf } from './payment-services.mjs'
 import { cycleKey, key, merchant } from './rows.mjs'
@@ -353,4 +354,71 @@ export function separateDeposits(s) {
     if (rows.length && rows.every((r) => depositCategory(cat, r) === deposit)) s.tags[k] = deposit
   }
   s.shopSchema = 11
+}
+// Some banks have no field for the payee and only send a text, which became the name of the booking.
+// Now the name is the payee in that text, and the text stays the purpose. Every sync brings such
+// texts again, but what was stored for the former names only has to move once.
+export function readPayees(s) {
+  const first = !(s.shopSchema >= 12)
+  const payeeOf = (r) => (r.name === r.note && payeeInText(r.note)) || r.name
+  const unread = (r) => payeeOf(r) !== r.name
+  // The server still needs the reservations as the bank sent them, so these are copies.
+  for (const a of s.accounts)
+    if (a.pending?.some(unread)) a.pending = a.pending.map((r) => ({ ...r, name: payeeOf(r) }))
+  const read = new Set(s.rows.filter(unread))
+  const moving = first && read.size > 0
+  const rowsOf = moving && rowIndex(s)
+  const partners = moving && Map.groupBy(s.rows, (r) => partnerKey(r, s))
+  for (const r of read) r.name = payeeOf(r)
+  if (moving) {
+    moveRules(s, read, rowsOf)
+    moveContracts(s, read, partners)
+  }
+  if (first) s.shopSchema = 12
+}
+// A text often begins with how somebody paid, so one rule could apply to many payees. It goes on
+// with those for whom the user chose it.
+function moveRules(s, read, rowsOf) {
+  for (const [k, cat] of Object.entries(s.tags)) {
+    if (k.startsWith('shop:')) continue
+    const [side = ''] = /\|(?:\+|-?1)$/.exec(k) || []
+    const name = k.slice(0, k.length - side.length)
+    const rows = rowsOf(name).filter((r) => !side || r.amount > 0 === (side !== '|-1'))
+    const moved = rows.filter((r) => read.has(r))
+    if (moved.length && moved.length === rows.length) delete s.tags[k]
+    const chosen = moved.filter((r) => r.cat === cat)
+    for (const r of chosen.length ? chosen : moved) s.tags[merchant(paidTo(r, s)) + side] ??= cat
+  }
+}
+// A contract that turns out to stand for several payees keeps its former identifier.
+function moveContracts(s, read, partners) {
+  const moved = (id) => {
+    const [, partner, date, amount] = contractId.exec(id)
+    const rows = partners.get(partner) || []
+    const start = rows.filter((r) => r.date === date && r.amount === +amount)
+    const names = new Set((start.length ? start : rows).map((r) => partnerKey(r, s)))
+    return names.size === 1 ? [...names][0] + id.slice(partner.length) : id
+  }
+  const movedPayment = (k) => {
+    try {
+      const [id, date] = JSON.parse(k)
+      return JSON.stringify([moved(id), date])
+    } catch {
+      return k
+    }
+  }
+  for (const saved of [s.cycles, s.plans, s.mergedContracts])
+    for (const [id, value] of Object.entries(saved || {})) {
+      delete saved[id]
+      saved[moved(id)] ??= value
+    }
+  for (const { source } of Object.values(s.plans))
+    if (source && partners.get(partnerKey(source, s))?.some((r) => read.has(r)))
+      source.name = payeeInText(source.name) || source.name
+  for (const [from, to] of Object.entries(s.mergedContracts || {}))
+    s.mergedContracts[from] = moved(to)
+  for (const r of s.rows) if (r.contractId) r.contractId = moved(r.contractId)
+  s.separateContracts &&= s.separateContracts.map((pair) => pair.map(moved))
+  s.excludedPayments &&= s.excludedPayments.map(movedPayment)
+  s.dismissedDebits &&= s.dismissedDebits.map(movedPayment)
 }
