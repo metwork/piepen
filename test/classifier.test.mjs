@@ -34,20 +34,6 @@ test('A trained model recognises a store it has not seen', () => {
   assert.ok(!s.rows.at(-1).ml && needsReview(s.rows.at(-1), s))
   assert.equal(trainClassifier(s).stats.count, 30)
 })
-// Banks describe all of them in the same words, whatever was bought.
-test('A card payment only counts by the name of its shop', () => {
-  const s = fixture()
-  for (const r of s.rows) {
-    if (r.name.startsWith('Radstation')) continue
-    r.name = 'VISA ' + r.name + ' 1234 MUSTERSTADT'
-    r.note = 'NR XXXX 1234 MUSTERSTADT KAUFUMSATZ 28.02 987654 Apple Pay'
-  }
-  installClassifier(s, trainClassifier(s))
-  const [similar, unknown] = s.rows.slice(-2)
-  assert.equal(categoryInfo(similar, s).cat, 'Lebensmittel')
-  assert.ok(categoryInfo(similar, s).model)
-  assert.ok(!unknown.ml && needsReview(unknown, s))
-})
 test('Assignments, rules and opt-outs take priority over predictions', () => {
   const s = fixture(),
     r = s.rows.at(-2)

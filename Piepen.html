@@ -14636,12 +14636,13 @@ function trainingLabel(r, s) {
   const cat = r.cat || learnedCategory(r, s);
   return isExample(cat) ? cat : "";
 }
-var fillers = /^(?:gmbh|mbh|sepa|lastschrift|zahlung|karte|eur|filiale|verwendungszweck|ref|mandat|kauf|danke)$/;
 function words(text) {
-  const found = latin(
+  return latin(
     String(text || "").slice(0, 240).toLowerCase()
-  ).replace(/([aou])e/g, "$1").replace(/\b[a-z]*\d[a-z\d]*\b/g, " ").match(/[a-z]{3,}/g);
-  return (found || []).filter((word2) => !fillers.test(word2) && !isLead(word2));
+  ).replace(/([aou])e/g, "$1").replace(/\b[a-z]*\d[a-z\d]*\b/g, " ").replace(
+    /\b(gmbh|mbh|ag|kg|sepa|lastschrift|kartenzahlung|zahlung|karte|visa|debit|mastercard|paypal|sumup|eur|pos|filiale|verwendungszweck|ref|mandat|kauf|danke)\b/g,
+    " "
+  ).match(/[a-z]{3,}/g) || [];
 }
 function merchantGroup(r, s) {
   const shop = findShop(r, s);
@@ -14661,14 +14662,10 @@ function trainingStats(s) {
   }
   return { count: count2, merchants: groups.size, categories: labels.size };
 }
-function partnerText(r, s) {
-  if (serviceOf(r.name)) return payee(r, s);
-  if (!isCardPayment(r)) return r.name + " " + (r.note || "");
-  return /^[^\p{L}]*[^\d/]*/u.exec(shopText(r))[0];
-}
 function features(r, s, recurring) {
   const terms = /* @__PURE__ */ new Set();
-  for (const word2 of words(partnerText(r, s))) {
+  const text = serviceOf(r.name) ? payee(r, s) : r.name + " " + (r.note || "");
+  for (const word2 of words(text)) {
     terms.add("w:" + word2);
     for (let n = 3; n <= 5; n++)
       for (let i = 0; i + n <= word2.length; i++) terms.add(word2.slice(i, i + n));
@@ -15007,8 +15004,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.30";
-var fingerprint = "06b3c17d82a6";
+var version = "2026.12.30-2";
+var fingerprint = "c546f81a5c3b";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
