@@ -24,7 +24,10 @@
   padding-top: 12px;
   font-weight: 600;
 }
+/* What a period is made of: lines that open a window, the categories of the other spending and
+   what stayed empty. */
 .periodBreakdown summary,
+.periodLine,
 .periodEmpty {
   display: flex;
   align-items: center;
@@ -40,43 +43,53 @@
 .periodBreakdown summary::-webkit-details-marker {
   display: none;
 }
+.periodLine {
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
 .periodBreakdown summary span,
+.periodLine span,
 .periodEmpty span {
   flex: 1;
 }
 .periodBreakdown summary b,
+.periodLine b,
 .periodEmpty b {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.periodBreakdown summary svg {
+:is(.periodBreakdown, .periodLine) svg {
+  width: 18px;
+  height: 18px;
+  margin: 0;
   color: var(--accent);
   flex: none;
 }
-:is(.periodBreakdown, .bookingStatus)[open] > summary svg {
+.periodBreakdown[open] > summary svg {
   transform: rotate(180deg);
-}
-:is(.periodBreakdown, .bookingStatus)[open] > summary {
-  color: var(--accent);
 }
 .periodEmpty {
   color: var(--dim);
   padding-right: 28px;
 }
 .periodBreakdown,
+.periodLine,
 .periodEmpty,
 .paymentItem + .paymentItem {
   border-top: 1px solid var(--border);
-}
-.periodBreakdown .row {
-  height: 60px;
 }
 .paymentLink > svg {
   margin: 0;
   flex: none;
   color: var(--accent);
 }
-.paymentLink small.latePayment {
+.latePayment {
   color: var(--rise);
   font-weight: 600;
 }
@@ -85,6 +98,7 @@
 }
 @media (max-width: 500px) {
   .periodBreakdown summary,
+  .periodLine,
   .periodEmpty {
     font-size: 14px;
     gap: 6px;
@@ -107,8 +121,10 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.monthTrail button:hover {
-  outline: 1px solid var(--accent);
+@media (hover: hover) {
+  .monthTrail button:hover {
+    outline: 1px solid var(--accent);
+  }
 }
 /* The period that the page shows. */
 .monthTrail [aria-current] {
@@ -121,24 +137,40 @@
 .history > .link {
   margin-top: 14px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .periodBreakdown[open] > *:not(summary) {
-    animation: piepen-enter 0.2s ease-out;
-  }
-}
 @media (max-width: 760px) {
   .monthTrail {
     grid-template-columns: repeat(3, 1fr);
   }
-  .calendarNav,
-  .periodBreakdown {
+  .calendarNav {
     scroll-margin-top: calc(76px + env(safe-area-inset-top));
   }
-  .periodBreakdown summary {
+  .periodBreakdown summary,
+  .periodLine {
     min-height: 56px;
   }
 }
-.bookingStatus > summary {
-  font-size: 0.9rem;
-  padding-inline: 8px;
+/* The window with the bookings of a part. Its title stays in sight above a long list, so it also
+   covers the edge above it. */
+dialog:has(.partList) {
+  --edge: 24px;
+}
+form:has(.partList) > .flex {
+  position: sticky;
+  top: calc(-1 * var(--edge));
+  z-index: 1;
+  margin-top: calc(-1 * var(--edge));
+  padding: var(--edge) 0 6px;
+  background: var(--card);
+}
+.partNote {
+  margin: -14px 0 14px;
+}
+.partList {
+  min-width: 0;
+}
+@media (max-width: 500px) {
+  dialog:has(.partList) {
+    --edge: 12px;
+    padding: 12px 16px 16px;
+  }
 }

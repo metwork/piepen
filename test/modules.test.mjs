@@ -31,6 +31,13 @@ test('No module leads back to itself through the ones it uses', () => {
   for (const file of modules) follow(file, [])
 })
 
+// A touch screen keeps them on whatever was tapped last.
+test('Styles for hovering are only for a pointer', () => {
+  const pointerOnly = /^( *)@media \(hover: hover\) \{[\s\S]*?^\1\}/gm
+  for (const file of readdirSync(new URL('web/styles/', root)))
+    assert.doesNotMatch(read('web/styles/' + file).replace(pointerOnly, ''), /:hover/, file)
+})
+
 test('The page loads every stylesheet', () => {
   const linked = [...read('web/index.html').matchAll(/href="styles\/([^"]+)"/g)].map(([, f]) => f)
   assert.deepEqual(linked.toSorted(), readdirSync(new URL('web/styles/', root)).toSorted())

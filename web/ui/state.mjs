@@ -7,8 +7,9 @@ import { example } from './example.mjs'
 export const storage =
   localStorage.getItem('finanzmomo-v1') !== null ? 'finanzmomo-v1' : 'piepen-v1'
 const saved = JSON.parse(localStorage.getItem(storage) || 'null')
-// The account groups are open from the start, all other parts once somebody unfolds them.
-export const unfolded = () => new Set(Object.keys(byKind()))
+// The account groups and the categories of the statement are open from the start, all other parts
+// once somebody unfolds them.
+export const unfolded = () => new Set([...Object.keys(byKind()), 'otherSpending'])
 // Shared UI state. Local variables of a single view stay in their module.
 export const app = {
   today: localDay(),

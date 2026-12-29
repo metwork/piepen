@@ -315,14 +315,17 @@ nav button,
 .gear {
   color: #fff8e9;
 }
-nav button.selected,
-nav button:hover,
-.gear:hover {
+nav button.selected {
   background: #ffcb54;
   color: #18362e;
-}
-nav button.selected {
   box-shadow: inset 0 0 0 1px #eabb49;
+}
+@media (hover: hover) {
+  nav button:hover,
+  .gear:hover {
+    background: #ffcb54;
+    color: #18362e;
+  }
 }
 header img {
   outline: 1px solid #ffffff38;
@@ -346,8 +349,10 @@ dialog .gear {
   color: var(--icon);
   flex: none;
 }
-dialog .gear:hover {
-  background: var(--soft);
+@media (hover: hover) {
+  dialog .gear:hover {
+    background: var(--soft);
+  }
 }
 dialog [role='alert']:empty {
   display: none;

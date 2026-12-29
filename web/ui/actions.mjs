@@ -39,6 +39,7 @@ import { skipBankAccess } from './sign-in.mjs'
 import { sortAccounts } from './sort-accounts.mjs'
 import { budgetForm, categoryDialog } from './spending.mjs'
 import { account, app, storage } from './state.mjs'
+import { openPart } from './statement-parts.mjs'
 import { loadBank, save, signedIn } from './sync.mjs'
 import { clearFilters } from './transactions.mjs'
 import { confirmPair, rejectPair } from './transfers.mjs'
@@ -288,6 +289,7 @@ const actionsWithArgument = {
   },
   hold: pendingDialog,
   payment: paymentDialog,
+  part: (index) => openPart(+index),
   historyMonth: (back) => showPeriod(-back),
   history: (back) => extendHistory(+back),
   mode(name) {

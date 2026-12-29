@@ -2,20 +2,46 @@
 import { payments, setPaymentExcluded } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
-import { itemHeader, pendingAction } from './bookings.mjs'
+import { bookingRow, itemHeader, pendingAction } from './bookings.mjs'
 import { periods } from './contract-lines.mjs'
-import { amountTag, btn, date, esc, icon, modal, offerSaving, saveButton, toggle } from './dom.mjs'
+import {
+  $,
+  amountTag,
+  backLink,
+  btn,
+  date,
+  esc,
+  icon,
+  modal,
+  offerSaving,
+  saveButton,
+  toggle,
+} from './dom.mjs'
 import { shopLine } from './shops.mjs'
 import { account, app } from './state.mjs'
 import { save } from './sync.mjs'
 
+const paymentAction = (r) => 'payment-' + app.active.findIndex((c) => c.id === r.id) + '-' + r.date
+// The payments of contracts in a list that also holds bookings.
+export const expectedRows = (items) =>
+  items
+    .map((r) =>
+      bookingRow(paymentAction(r), r, r.cat, {
+        mark: icon('repeat'),
+        note:
+          r.overdue && !r.excluded
+            ? ' · <span class="latePayment">' + t('Overdue') + '</span>'
+            : '',
+        day: r.date,
+      }),
+    )
+    .join('')
 // Only what is special about a payment is named. The day of the week helps where the list is a
 // calendar.
 export function paymentRows(items, { weekday = false } = {}) {
   const format = { ...(weekday && { weekday: 'short' }), day: 'numeric', month: 'short' }
   return items
     .map((r) => {
-      const index = app.active.findIndex((c) => c.id === r.id)
       const due = r.pending ? budgetDate(r) : r.date
       const state = r.pending
         ? t('Pending')
@@ -25,7 +51,7 @@ export function paymentRows(items, { weekday = false } = {}) {
       return (
         '<div class="paymentItem">' +
         btn(
-          r.pending ? pendingAction(r) : 'payment-' + index + '-' + r.date,
+          r.pending ? pendingAction(r) : paymentAction(r),
           shopLine(r) +
             '<small class="' +
             (r.overdue && !r.excluded ? 'latePayment' : '') +
@@ -42,7 +68,8 @@ export function paymentRows(items, { weekday = false } = {}) {
     })
     .join('')
 }
-export function paymentDialog(arg) {
+// With back, the window was opened from another one and leads there again, also after saving.
+export function paymentDialog(arg, back) {
   const split = arg.indexOf('-'),
     index = Number(arg.slice(0, split)),
     due = arg.slice(split + 1)
@@ -57,7 +84,8 @@ export function paymentDialog(arg) {
   const last = c.rows[0]
   const form = modal(
     event.overdue && !event.excluded ? t('Overdue payment') : t('Expected payment'),
-    itemHeader(c, date(due, { weekday: 'long', day: 'numeric', month: 'long' })) +
+    (back ? backLink('paymentBack', back.label) : '') +
+      itemHeader(c, date(due, { weekday: 'long', day: 'numeric', month: 'long' })) +
       '<div class="txBox"><div class="txRow"><span>' +
       t('Account') +
       '</span><b>' +
@@ -86,11 +114,13 @@ export function paymentDialog(arg) {
           '</small></span>',
       ) +
       '</div>',
-    ({ planned }) => {
+    async ({ planned }) => {
       setPaymentExcluded(app.data, event, !planned)
-      return save(planned ? t('Payment included') : t('Payment left out'))
+      await save(planned ? t('Payment included') : t('Payment left out'))
+      back?.open(true)
     },
   )
+  if (back) $('[data-act="paymentBack"]').onclick = () => back.open()
   saveButton(form).hidden = true
   form.elements.planned.onchange = ({ target }) => {
     form.querySelector('.txToggle small').textContent = effect(target.checked)

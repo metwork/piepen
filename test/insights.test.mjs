@@ -7,6 +7,7 @@ import {
   changeLabel,
   emergencyFund,
   fixedCosts,
+  groupCategories,
   insightBase,
   month,
   paymentContracts,
@@ -133,12 +134,56 @@ test('Statement and categories name the same spending in every period', () => {
         const { total, entries } = categoryTrend(b, g.name).find((p) => p.offset === offset)
         assert.deepEqual([total, entries.length], [g.amount, g.entries.length], label + g.name)
       }
+      // The categories of the other spending hold each of its bookings once.
+      const { other } = statement.groups
+      const parts = groupCategories(b, other)
+      for (const state of ['booked', 'pending', 'expected']) {
+        const rows = parts.flatMap((p) => p[state])
+        assert.equal(rows.length, other[state].length, label)
+        assert.deepEqual(new Set(rows), new Set(other[state]), label)
+      }
     }
   }
   const b = base(s)
   assert.equal(periodStatement(b).saved, 7000)
   assert.equal(periodStatement(b).left, b.now.free)
   assert.equal(periodStatement(b, -1).saved, 8000)
+})
+test('Other spending is split into its main categories, the largest first', () => {
+  const s = state(
+    [
+      ...household(1),
+      ['2026-12-04', 'Trattoria', -4000, food],
+      ['2026-12-06', 'Musikhaus Muster', -12500, { cat: 'Instrumente' }],
+      ['2026-12-07', 'Testladen', -9000, { cat: 'Elektronik' }],
+      ['2026-12-08', 'Testladen', -4500, { cat: 'Lifestyle' }],
+      ['2026-12-09', 'Erstattung', 2000],
+      ['2026-12-10', 'Fondssparen', -7000, { cat: 'Sparen' }],
+      ['2026-11-30', 'Testladen', -800, { cat: 'Elektronik' }],
+    ],
+    { labels: { Instrumente: { parent: 'Freizeit' } } },
+  )
+  const hold = {
+    account: 'main',
+    name: 'Bistro',
+    pending: true,
+    status: 'PDNG',
+    cat: 'Restaurants',
+  }
+  s.accounts[0].pending = [{ ...hold, date: '2026-12-16', amount: -1250 }]
+  const b = base(s)
+  const names = (list) => list.map((r) => r.name).sort()
+  const { other } = periodStatement(b).groups
+  assert.deepEqual(
+    groupCategories(b, other).map((p) => [p.name, names(p.booked), names(p.pending)]),
+    [
+      ['Wohnen', ['Wohnungsmiete'], []],
+      ['Essen & Trinken', ['REWE', 'Trattoria'], ['Bistro']],
+      ['Lifestyle', ['Testladen', 'Testladen'], []],
+      ['Freizeit', ['Musikhaus Muster'], []],
+    ],
+  )
+  assert.deepEqual(groupCategories(b, periodStatement(b, -5).groups.other), [])
 })
 test('Pay cycles in a row carry the names of consecutive months', () => {
   const cycles = (days) => {

@@ -159,9 +159,12 @@ button {
   justify-content: center;
   white-space: nowrap;
 }
-button:hover {
-  background: var(--soft);
-  color: var(--accent);
+/* A touch screen would keep this look on what was tapped last, so it is only for a pointer. */
+@media (hover: hover) {
+  button:hover {
+    background: var(--soft);
+    color: var(--accent);
+  }
 }
 .primary {
   background: var(--fill);
@@ -169,9 +172,11 @@ button:hover {
   border-color: transparent;
   box-shadow: 0 3px 6px #10766622;
 }
-.primary:hover {
-  background: var(--fill-hover);
-  color: white;
+@media (hover: hover) {
+  .primary:hover {
+    background: var(--fill-hover);
+    color: white;
+  }
 }
 .wrap {
   width: min(1190px, 92%);

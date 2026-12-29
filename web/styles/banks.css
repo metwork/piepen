@@ -12,8 +12,10 @@
   text-align: left;
   white-space: normal;
 }
-.dataState:hover {
-  background: none;
+@media (hover: hover) {
+  .dataState:hover {
+    background: none;
+  }
 }
 .dataState svg {
   flex: none;

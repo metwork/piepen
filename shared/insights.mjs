@@ -138,6 +138,8 @@ export function insightBase(s, today, active) {
   }
 }
 
+const groupTotal = ({ booked, pending, expected }) => sum(booked) + sum(pending) + sum(expected)
+
 // What came in, what was spent and saved, and what is left of one period. The current one
 // includes everything still expected, so its rest is the available income.
 export function periodStatement(base, offset = 0) {
@@ -154,8 +156,7 @@ export function periodStatement(base, offset = 0) {
     base.contractOf,
   )
   const { ignored, ...counted } = groups
-  const total = ({ booked, pending, expected }) => sum(booked) + sum(pending) + sum(expected)
-  const [income, contracts, savings, other] = Object.values(counted).map(total)
+  const [income, contracts, savings, other] = Object.values(counted).map(groupTotal)
   return {
     ...period,
     now,
@@ -166,6 +167,18 @@ export function periodStatement(base, offset = 0) {
     left: income + contracts + savings + other,
     expected: Object.values(counted).some((g) => g.expected.length),
   }
+}
+
+// A group of the statement split into its main categories, the largest spending first.
+export function groupCategories({ s, contractOf, main }, group) {
+  const parts = new Map()
+  for (const state of ['booked', 'pending', 'expected'])
+    for (const r of group[state]) {
+      const name = main(category(r, s, r.pending ? r.matchedContract : contractOf.get(r)))
+      if (!parts.has(name)) parts.set(name, { name, booked: [], pending: [], expected: [] })
+      parts.get(name)[state].push(r)
+    }
+  return [...parts.values()].sort((a, b) => groupTotal(a) - groupTotal(b))
 }
 
 const isExpense = (e) => e.amount < 0 && e.main !== special.savings

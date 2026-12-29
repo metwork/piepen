@@ -14,7 +14,6 @@ import {
   yearReview,
 } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
-import { rows } from './bookings.mjs'
 import { dot, labelText, paint } from './category-look.mjs'
 import { sparkline } from './chart.mjs'
 import { $, btn, date, esc, fmt, icon } from './dom.mjs'
@@ -32,8 +31,8 @@ import {
 } from './figures.mjs'
 import { missingSalarySection } from './home.mjs'
 import { pages } from './pages.mjs'
-import { paymentRows } from './payments.mjs'
 import { app } from './state.mjs'
+import { statementParts } from './statement-parts.mjs'
 
 // The name of what is left. Only the current period can still be planned with.
 const restTitle = (p) => (p.now ? t('Available') : t('Left over'))
@@ -281,37 +280,6 @@ export function statementPage() {
     '<b>' +
     fmt(amount) +
     '</b></div>'
-  const part = (label, items, planned) =>
-    items.length
-      ? '<details class="bookingStatus"><summary><span>' +
-        label +
-        '</span><b>' +
-        fmt(sum(items)) +
-        '</b>' +
-        icon('down') +
-        '</summary>' +
-        (planned ? paymentRows(items) : rows(items)) +
-        '</details>'
-      : ''
-  const detail = Object.values(p.groups)
-    .map((group) => {
-      const { name, booked, pending, expected } = group
-      const ignored = group === p.groups.ignored
-      const all = [...booked, ...pending, ...expected]
-      const title = '<span>' + name + '</span><b>' + (ignored ? all.length : fmt(sum(all))) + '</b>'
-      if (!all.length) return '<div class="periodEmpty">' + title + '</div>'
-      return (
-        '<details class="periodBreakdown"><summary>' +
-        title +
-        icon('down') +
-        '</summary>' +
-        part(ignored ? t('Internal transfers') : t('Already booked'), booked, false) +
-        part(t('Pending'), pending, true) +
-        part(ignored ? t('Excluded dates') : t('Still expected'), expected, true) +
-        '</details>'
-      )
-    })
-    .join('')
   return (
     (!offset && !now ? missingSalarySection() : '') +
     '<section>' +
@@ -349,7 +317,7 @@ export function statementPage() {
     '</section><section><h2>' +
     t('In detail') +
     '</h2>' +
-    detail +
+    statementParts(p.groups) +
     '</section>' +
     historySection(b)
   )

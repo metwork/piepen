@@ -46,32 +46,37 @@ export function pendingAction(r) {
   )
 }
 
-export function rows(list, showDate = true) {
-  return (
-    list
-      .map((r) => {
-        const cat = bookingCategory(r)
-        return btn(
-          r.pending ? pendingAction(r) : 'edit-' + app.data.rows.indexOf(r),
-          shopLine(r, r.pending ? '' : newDot(r)) +
-            (app.active.some((c) => c.rows.includes(r)) ? icon('repeat') : '') +
-            '<small>' +
-            dot(cat) +
-            esc(labelText(cat)) +
-            (r.pending ? ' · ' + t('Pending') : '') +
-            (app.page === 'transactions' ? ' · ' + esc(account(r.account).name) : '') +
-            '</small></span>' +
-            (showDate
-              ? '<time>' +
-                (r.date === app.today ? t('Today') : date(r.pending ? budgetDate(r) : r.date)) +
-                '</time>'
-              : '') +
-            amountTag(r.amount),
-          'row',
-        )
-      })
-      .join('') || '<p>' + t('No matching transactions.') + '</p>'
+// One line of a list. The note follows the category, the mark the name.
+export const bookingRow = (act, r, cat, { fresh = '', mark = '', note = '', day = '' }) =>
+  btn(
+    act,
+    shopLine(r, fresh) +
+      mark +
+      '<small>' +
+      dot(cat) +
+      esc(labelText(cat)) +
+      note +
+      '</small></span>' +
+      (day && '<time>' + (day === app.today ? t('Today') : date(day)) + '</time>') +
+      amountTag(r.amount),
+    'row',
   )
+export function rows(list, showDate = true) {
+  const row = (r) =>
+    bookingRow(
+      r.pending ? pendingAction(r) : 'edit-' + app.data.rows.indexOf(r),
+      r,
+      bookingCategory(r),
+      {
+        fresh: r.pending ? '' : newDot(r),
+        mark: app.active.some((c) => c.rows.includes(r)) ? icon('repeat') : '',
+        note:
+          (r.pending ? ' · ' + t('Pending') : '') +
+          (app.page === 'transactions' ? ' · ' + esc(account(r.account).name) : ''),
+        day: !showDate ? '' : r.pending ? budgetDate(r) : r.date,
+      },
+    )
+  return list.map(row).join('') || '<p>' + t('No matching transactions.') + '</p>'
 }
 // The top of a window about one booking, payment or contract.
 export function itemHeader(r, note, title = shopTitle(r)) {

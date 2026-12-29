@@ -563,14 +563,15 @@ function openPair(r, p, back) {
 }
 // Pending entries cannot be edited yet, so the dialog only shows what the bank reported.
 // It reuses the layout of the transaction dialog, which also wraps long references.
-export function pendingDialog(index) {
+export function pendingDialog(index, back) {
   const r = pendingRows(app.data, app.today)[index]
   if (!r) return
   const cat = bookingCategory(r)
   const more = bankData(r)
   modal(
     t('Pending'),
-    bookingHeader(r) +
+    (back ? backLink('bookingBack', back.label) : '') +
+      bookingHeader(r) +
       '<dl class="txBox txFacts">' +
       fact(t('Category'), dot(cat) + esc(labelText(cat))) +
       bankFacts(r) +
@@ -583,4 +584,5 @@ export function pendingDialog(index) {
       '</span></p>' +
       (more && foldedBox('list', t('Bank data'), more)),
   )
+  if (back) $('[data-act="bookingBack"]').onclick = () => back.open()
 }

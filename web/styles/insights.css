@@ -455,8 +455,10 @@
 .columns button[aria-pressed='false'] i {
   opacity: 0.45;
 }
-.columns button[aria-pressed='false']:hover i {
-  opacity: 0.75;
+@media (hover: hover) {
+  .columns button[aria-pressed='false']:hover i {
+    opacity: 0.75;
+  }
 }
 .columns small {
   position: absolute;

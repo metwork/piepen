@@ -1,6 +1,7 @@
 // Public interface of the shared calculations. Each topic lives in its own module.
 export {
   insightBase,
+  groupCategories,
   periodStatement,
   categoryComparison,
   categoryTrend,

@@ -297,8 +297,10 @@ button.txReach:disabled {
   height: 42px;
   border-radius: 0;
 }
-.txPair > button:hover > svg {
-  color: var(--accent);
+@media (hover: hover) {
+  .txPair > button:hover > svg {
+    color: var(--accent);
+  }
 }
 .txContractBox > summary {
   list-style: none;

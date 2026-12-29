@@ -167,9 +167,12 @@ button {
   justify-content: center;
   white-space: nowrap;
 }
-button:hover {
-  background: var(--soft);
-  color: var(--accent);
+/* A touch screen would keep this look on what was tapped last, so it is only for a pointer. */
+@media (hover: hover) {
+  button:hover {
+    background: var(--soft);
+    color: var(--accent);
+  }
 }
 .primary {
   background: var(--fill);
@@ -177,9 +180,11 @@ button:hover {
   border-color: transparent;
   box-shadow: 0 3px 6px #10766622;
 }
-.primary:hover {
-  background: var(--fill-hover);
-  color: white;
+@media (hover: hover) {
+  .primary:hover {
+    background: var(--fill-hover);
+    color: white;
+  }
 }
 .wrap {
   width: min(1190px, 92%);
@@ -686,14 +691,17 @@ nav button,
 .gear {
   color: #fff8e9;
 }
-nav button.selected,
-nav button:hover,
-.gear:hover {
+nav button.selected {
   background: #ffcb54;
   color: #18362e;
-}
-nav button.selected {
   box-shadow: inset 0 0 0 1px #eabb49;
+}
+@media (hover: hover) {
+  nav button:hover,
+  .gear:hover {
+    background: #ffcb54;
+    color: #18362e;
+  }
 }
 header img {
   outline: 1px solid #ffffff38;
@@ -717,8 +725,10 @@ dialog .gear {
   color: var(--icon);
   flex: none;
 }
-dialog .gear:hover {
-  background: var(--soft);
+@media (hover: hover) {
+  dialog .gear:hover {
+    background: var(--soft);
+  }
 }
 dialog [role='alert']:empty {
   display: none;
@@ -1224,9 +1234,11 @@ nav .newCount {
 aside {
   gap: 4px;
 }
-.head .gear:hover {
-  background: #ffcb54;
-  color: #18362e;
+@media (hover: hover) {
+  .head .gear:hover {
+    background: #ffcb54;
+    color: #18362e;
+  }
 }
 .summaryCard {
   display: block;
@@ -1241,9 +1253,11 @@ aside {
   margin-bottom: 24px;
   white-space: normal;
 }
-.summaryCard:hover {
-  background: var(--hero-hover);
-  color: white;
+@media (hover: hover) {
+  .summaryCard:hover {
+    background: var(--hero-hover);
+    color: white;
+  }
 }
 .summaryCard .flex span,
 .freeValue {
@@ -1389,8 +1403,13 @@ aside {
     top: 2px;
     left: calc(50% + 6px);
   }
-  nav button:is(.selected, :hover) .newCount {
+  nav .selected .newCount {
     box-shadow: 0 0 0 2px #ffcb54;
+  }
+  @media (hover: hover) {
+    nav button:hover .newCount {
+      box-shadow: 0 0 0 2px #ffcb54;
+    }
   }
   main {
     padding-bottom: calc(104px + env(safe-area-inset-bottom));
@@ -2081,8 +2100,10 @@ button.txReach:disabled {
   height: 42px;
   border-radius: 0;
 }
-.txPair > button:hover > svg {
-  color: var(--accent);
+@media (hover: hover) {
+  .txPair > button:hover > svg {
+    color: var(--accent);
+  }
 }
 .txContractBox > summary {
   list-style: none;
@@ -3239,8 +3260,10 @@ form:has(.importHead) > .settingsBack {
   border: 1.5px dashed var(--dim);
   border-radius: 12px;
 }
-.keyFile:hover {
-  background: var(--raised);
+@media (hover: hover) {
+  .keyFile:hover {
+    background: var(--raised);
+  }
 }
 .keyFile:has(:focus-visible) {
   outline: 3px solid #c78617;
@@ -3741,7 +3764,10 @@ dialog .row.acct {
   padding-top: 12px;
   font-weight: 600;
 }
+/* What a period is made of: lines that open a window, the categories of the other spending and
+   what stayed empty. */
 .periodBreakdown summary,
+.periodLine,
 .periodEmpty {
   display: flex;
   align-items: center;
@@ -3757,43 +3783,53 @@ dialog .row.acct {
 .periodBreakdown summary::-webkit-details-marker {
   display: none;
 }
+.periodLine {
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
 .periodBreakdown summary span,
+.periodLine span,
 .periodEmpty span {
   flex: 1;
 }
 .periodBreakdown summary b,
+.periodLine b,
 .periodEmpty b {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.periodBreakdown summary svg {
+:is(.periodBreakdown, .periodLine) svg {
+  width: 18px;
+  height: 18px;
+  margin: 0;
   color: var(--accent);
   flex: none;
 }
-:is(.periodBreakdown, .bookingStatus)[open] > summary svg {
+.periodBreakdown[open] > summary svg {
   transform: rotate(180deg);
-}
-:is(.periodBreakdown, .bookingStatus)[open] > summary {
-  color: var(--accent);
 }
 .periodEmpty {
   color: var(--dim);
   padding-right: 28px;
 }
 .periodBreakdown,
+.periodLine,
 .periodEmpty,
 .paymentItem + .paymentItem {
   border-top: 1px solid var(--border);
-}
-.periodBreakdown .row {
-  height: 60px;
 }
 .paymentLink > svg {
   margin: 0;
   flex: none;
   color: var(--accent);
 }
-.paymentLink small.latePayment {
+.latePayment {
   color: var(--rise);
   font-weight: 600;
 }
@@ -3802,6 +3838,7 @@ dialog .row.acct {
 }
 @media (max-width: 500px) {
   .periodBreakdown summary,
+  .periodLine,
   .periodEmpty {
     font-size: 14px;
     gap: 6px;
@@ -3824,8 +3861,10 @@ dialog .row.acct {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.monthTrail button:hover {
-  outline: 1px solid var(--accent);
+@media (hover: hover) {
+  .monthTrail button:hover {
+    outline: 1px solid var(--accent);
+  }
 }
 /* The period that the page shows. */
 .monthTrail [aria-current] {
@@ -3838,26 +3877,42 @@ dialog .row.acct {
 .history > .link {
   margin-top: 14px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .periodBreakdown[open] > *:not(summary) {
-    animation: piepen-enter 0.2s ease-out;
-  }
-}
 @media (max-width: 760px) {
   .monthTrail {
     grid-template-columns: repeat(3, 1fr);
   }
-  .calendarNav,
-  .periodBreakdown {
+  .calendarNav {
     scroll-margin-top: calc(76px + env(safe-area-inset-top));
   }
-  .periodBreakdown summary {
+  .periodBreakdown summary,
+  .periodLine {
     min-height: 56px;
   }
 }
-.bookingStatus > summary {
-  font-size: 0.9rem;
-  padding-inline: 8px;
+/* The window with the bookings of a part. Its title stays in sight above a long list, so it also
+   covers the edge above it. */
+dialog:has(.partList) {
+  --edge: 24px;
+}
+form:has(.partList) > .flex {
+  position: sticky;
+  top: calc(-1 * var(--edge));
+  z-index: 1;
+  margin-top: calc(-1 * var(--edge));
+  padding: var(--edge) 0 6px;
+  background: var(--card);
+}
+.partNote {
+  margin: -14px 0 14px;
+}
+.partList {
+  min-width: 0;
+}
+@media (max-width: 500px) {
+  dialog:has(.partList) {
+    --edge: 12px;
+    padding: 12px 16px 16px;
+  }
 }
 
 /* The bars in the window of a booking: what the same merchant booked per month. The files load in the order of index.html. */
@@ -4398,8 +4453,10 @@ dialog .row.acct {
 .columns button[aria-pressed='false'] i {
   opacity: 0.45;
 }
-.columns button[aria-pressed='false']:hover i {
-  opacity: 0.75;
+@media (hover: hover) {
+  .columns button[aria-pressed='false']:hover i {
+    opacity: 0.75;
+  }
 }
 .columns small {
   position: absolute;
@@ -4509,8 +4566,10 @@ dialog:has(.categoryPeriod) {
   text-align: left;
   white-space: normal;
 }
-.dataState:hover {
-  background: none;
+@media (hover: hover) {
+  .dataState:hover {
+    background: none;
+  }
 }
 .dataState svg {
   flex: none;
@@ -4942,9 +5001,9 @@ var __esm = (fn, res, err) => function __init() {
     throw err = [e], e;
   }
 };
-var __export = (target, all) => {
-  for (var name in all)
-    __defProp(target, name, { get: all[name], enumerable: true });
+var __export = (target, all2) => {
+  for (var name in all2)
+    __defProp(target, name, { get: all2[name], enumerable: true });
 };
 
 // shared/languages/de.mjs
@@ -6203,7 +6262,7 @@ var number = (n) => n.toLocaleString(locale);
 var plural = (n, one, many, values) => t(n === 1 ? one : many, { n: number(n), ...values });
 var endings = new Intl.PluralRules("en", { type: "ordinal" });
 var ordinal = (n) => t({ one: "{n}st", two: "{n}nd", few: "{n}rd", other: "{n}th" }[endings.select(n)], { n });
-var listed = (parts) => new Intl.ListFormat(locale).format(parts);
+var listed = (parts2) => new Intl.ListFormat(locale).format(parts2);
 var byName = (a, b) => a.localeCompare(b, locale);
 var countryName = (code) => new Intl.DisplayNames(locale, { type: "region" }).of(code);
 
@@ -6457,8 +6516,8 @@ function statedCountry(r) {
 var accountCountry = (a) => a?.country || a?.iban?.slice(0, 2);
 function homeCountry({ home, accounts = [] }) {
   if (home != null) return home;
-  const all = Map.groupBy(accounts.map(accountCountry).filter(Boolean), (country) => country);
-  return [...all].sort(([, a], [, b]) => b.length - a.length)[0]?.[0] || "";
+  const all2 = Map.groupBy(accounts.map(accountCountry).filter(Boolean), (country) => country);
+  return [...all2].sort(([, a], [, b]) => b.length - a.length)[0]?.[0] || "";
 }
 var ownCountry = (r, s) => accountCountry(s.accounts?.find((a) => a.id === r.account)) || homeCountry(s);
 var paymentCountry = (r, s) => statedCountry(r) || !serviceOf(r.name) && (r.country || r.iban?.slice(0, 2)) || ownCountry(r, s);
@@ -7111,20 +7170,20 @@ function shopIndex(s) {
     if (id.startsWith("@")) add2({ ...item, id, edited: true, brand: "" });
   const depths = /* @__PURE__ */ new Map();
   for (const name of names2.keys()) {
-    const parts = name.split(" ");
-    depths.set(parts[0], Math.max(depths.get(parts[0]) || 0, parts.length));
+    const parts2 = name.split(" ");
+    depths.set(parts2[0], Math.max(depths.get(parts2[0]) || 0, parts2.length));
   }
   function scan(text) {
-    const parts = normalizeShop(text).split(" ");
-    const start = parts.findIndex((part) => !isLead(part));
+    const parts2 = normalizeShop(text).split(" ");
+    const start = parts2.findIndex((part) => !isLead(part));
     const found = [];
-    for (let i = 0; i < parts.length; i++) {
-      const depth = depths.get(parts[i]);
+    for (let i = 0; i < parts2.length; i++) {
+      const depth = depths.get(parts2[i]);
       if (!depth) continue;
-      for (let j = Math.min(parts.length, i + depth); j > i; j--) {
-        const { shop, local = [] } = names2.get(parts.slice(i, j).join(" ")) || {};
+      for (let j = Math.min(parts2.length, i + depth); j > i; j--) {
+        const { shop, local = [] } = names2.get(parts2.slice(i, j).join(" ")) || {};
         if (i === 0 || i === start) {
-          const complete = parts.slice(j).every((part) => after.test(part));
+          const complete = parts2.slice(j).every((part) => after.test(part));
           for (const entry3 of local)
             if (complete || !entry3.shop.whole) found.push({ ...entry3, complete });
         }
@@ -8389,9 +8448,9 @@ for (const [language2, categories] of Object.entries(shopWords)) {
     for (const item of list.split(", ")) {
       const local = item.endsWith("?");
       const term = item.replace("?", "");
-      const parts = wordsOf2(term);
-      const word2 = parts.map(fold).join("");
-      longest = Math.max(longest, parts.length);
+      const parts2 = wordsOf2(term);
+      const word2 = parts2.map(fold).join("");
+      longest = Math.max(longest, parts2.length);
       const known2 = typeIndex.get(word2) || { local: [] };
       typeIndex.set(word2, known2);
       if (local) {
@@ -8422,18 +8481,18 @@ function oneTypo(a, b) {
   return a.slice(i + 1) === b.slice(i + 1) || a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
 }
 function shopTypes(text) {
-  const parts = wordsOf2(text);
-  const folded = parts.map(fold);
+  const parts2 = wordsOf2(text);
+  const folded = parts2.map(fold);
   const found = [];
   let guess = null, ambiguous = false;
-  for (let i = 0; i < parts.length; i++) {
+  for (let i = 0; i < parts2.length; i++) {
     const word2 = folded[i];
     if (word2.length < 3 || word2.length > 40) continue;
-    if (/^(str|strasse|straße|weg|platz)$/i.test(parts[i + 1])) continue;
-    for (let j = Math.min(parts.length, i + longest); j > i; j--) {
+    if (/^(str|strasse|straße|weg|platz)$/i.test(parts2[i + 1])) continue;
+    for (let j = Math.min(parts2.length, i + longest); j > i; j--) {
       const known2 = typeIndex.get(folded.slice(i, j).join(""));
       if (!known2) continue;
-      const match = parts.slice(i, j).join(" ");
+      const match = parts2.slice(i, j).join(" ");
       found.push(...known2.local.map((entry3) => ({ ...entry3, match, exact: true })));
       if (!known2.everywhere) continue;
       const { cat, term } = known2.everywhere;
@@ -8444,12 +8503,12 @@ function shopTypes(text) {
       ""
     );
     const exact = typeIndex.get(base2)?.everywhere || byEnding2(word2);
-    if (exact) return [...found, { cat: exact.cat, match: parts[i], term: exact.term, exact: true }];
+    if (exact) return [...found, { cat: exact.cat, match: parts2[i], term: exact.term, exact: true }];
     if (word2.length < 7) continue;
     for (const entry3 of similarTypes.get(word2.length) || []) {
       if (!oneTypo(word2, entry3.word)) continue;
       if (guess && guess.cat !== entry3.cat) ambiguous = true;
-      guess ??= { cat: entry3.cat, match: parts[i], term: entry3.term };
+      guess ??= { cat: entry3.cat, match: parts2[i], term: entry3.term };
     }
   }
   return guess && !ambiguous ? [...found, guess] : found;
@@ -9248,12 +9307,12 @@ function joinAccountChanges(groups, s) {
     if (!byPartner.has(key2)) byPartner.set(key2, []);
     byPartner.get(key2).push({ id, rows: rows2, known: known2 });
   }
-  for (const parts of byPartner.values()) {
-    if (parts.length < 2) continue;
-    for (const p of parts) p.rows.sort(byDate);
-    parts.sort((a, b) => a.rows[0].date.localeCompare(b.rows[0].date));
-    for (let i = 1; i < parts.length; i++) {
-      const before2 = parts[i - 1], after2 = parts[i];
+  for (const parts2 of byPartner.values()) {
+    if (parts2.length < 2) continue;
+    for (const p of parts2) p.rows.sort(byDate);
+    parts2.sort((a, b) => a.rows[0].date.localeCompare(b.rows[0].date));
+    for (let i = 1; i < parts2.length; i++) {
+      const before2 = parts2[i - 1], after2 = parts2[i];
       const prev = before2.rows.at(-1), first = after2.rows[0];
       const saved2 = [before2, after2].filter((p) => settled(s, p.id));
       if (prev.account === first.account || distance(first.date, prev.date) < 18 || saved2.length > 1)
@@ -9606,14 +9665,14 @@ function rowIndex(s) {
   return (name) => index2.get(name) || [];
 }
 function splitStyles(s) {
-  for (const [old, { home, parts }] of Object.entries(splitLabels)) {
+  for (const [old, { home, parts: parts2 }] of Object.entries(splitLabels)) {
     const style = s.labels[old];
     delete s.labels[old];
     if (style)
-      for (const part of parts)
+      for (const part of parts2)
         s.labels[part] ??= { ...style, ...style.parent === home && { parent: homeOf(part) } };
     for (const meta of Object.values(s.labels))
-      if (meta.parent === old) meta.parent = parentOf(s, parts[0]) || parts[0];
+      if (meta.parent === old) meta.parent = parentOf(s, parts2[0]) || parts2[0];
   }
 }
 function splitShops(s, rowsOf) {
@@ -9660,11 +9719,11 @@ function splitPlans(s, rowsOf) {
   }
 }
 function splitBudgets(s) {
-  for (const [old, { parts }] of Object.entries(splitLabels)) {
+  for (const [old, { parts: parts2 }] of Object.entries(splitLabels)) {
     if (!s.budgets || !Object.hasOwn(s.budgets, old)) continue;
     const paid = s.rows.filter((r) => r.amount < 0 && !r.transfer);
-    const [first, second] = parts.map((part) => sum(paid.filter((r) => category(r, s) === part)));
-    s.budgets[parts[second < first ? 1 : 0]] ??= s.budgets[old];
+    const [first, second] = parts2.map((part) => sum(paid.filter((r) => category(r, s) === part)));
+    s.budgets[parts2[second < first ? 1 : 0]] ??= s.budgets[old];
     delete s.budgets[old];
   }
 }
@@ -10095,8 +10154,8 @@ function salaryEstimate(rows2) {
   }
   const counts = /* @__PURE__ */ new Map();
   for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
-  const [mode, count] = [...counts].sort((a, b) => b[1] - a[1])[0];
-  if (count >= 3 && count >= values.length / 3) return mode;
+  const [mode, count2] = [...counts].sort((a, b) => b[1] - a[1])[0];
+  if (count2 >= 3 && count2 >= values.length / 3) return mode;
   return values.length >= 5 ? values.sort((a, b) => a - b)[Math.floor(values.length / 2)] : values[0];
 }
 function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
@@ -10362,9 +10421,9 @@ function paymentStart(s, today) {
 }
 var samePayday = 10;
 var recentPayday = 62;
-function salaryDeposits(all, today) {
-  const incoming = all.rows.filter((r) => r.amount > 0);
-  const s = { ...all, ownerMatch: all.ownerMatch, rows: incoming };
+function salaryDeposits(all2, today) {
+  const incoming = all2.rows.filter((r) => r.amount > 0);
+  const s = { ...all2, ownerMatch: all2.ownerMatch, rows: incoming };
   const active = contracts(s, today);
   const contractOf = bookingContracts(s, today, active);
   const salaries = active.filter((c) => c.amount > 0 && category(c, s) === special.salary);
@@ -10967,8 +11026,8 @@ function historyStart(s, today) {
   }
   const total = [...spent.values()].reduce((a, b) => a + b, 0);
   const used = [...spent].filter(([, amount]) => amount >= total * 0.1).map(([id]) => first.get(id));
-  const all = [...first.values()].sort();
-  return { first, all: all[0] || today, even: used.sort().at(-1) || all[0] || today };
+  const all2 = [...first.values()].sort();
+  return { first, all: all2[0] || today, even: used.sort().at(-1) || all2[0] || today };
 }
 function insightBase(s, today, active) {
   const finder = periodFinder(s, today);
@@ -10992,8 +11051,8 @@ function insightBase(s, today, active) {
   function complete(offset2 = 0, limit = 6) {
     const list = Array.from({ length: limit }, (_, i) => finder.at(offset2 - 1 - i));
     const even = list.filter(covered(history2.even));
-    const all = list.filter(covered(history2.all));
-    return even.length >= Math.min(2, all.length) ? { list: even, uneven: false } : { list: all, uneven: true };
+    const all2 = list.filter(covered(history2.all));
+    return even.length >= Math.min(2, all2.length) ? { list: even, uneven: false } : { list: all2, uneven: true };
   }
   const during = (offset2) => {
     const period = finder.at(offset2);
@@ -11016,6 +11075,7 @@ function insightBase(s, today, active) {
     ...finder
   };
 }
+var groupTotal = ({ booked, pending, expected }) => sum(booked) + sum(pending) + sum(expected);
 function periodStatement(base2, offset2 = 0) {
   const { s, active } = base2;
   const period = base2.at(offset2);
@@ -11030,8 +11090,7 @@ function periodStatement(base2, offset2 = 0) {
     base2.contractOf
   );
   const { ignored, ...counted } = groups;
-  const total = ({ booked: booked2, pending, expected }) => sum(booked2) + sum(pending) + sum(expected);
-  const [income, contracts2, savings, other] = Object.values(counted).map(total);
+  const [income, contracts2, savings, other] = Object.values(counted).map(groupTotal);
   return {
     ...period,
     now,
@@ -11042,6 +11101,16 @@ function periodStatement(base2, offset2 = 0) {
     left: income + contracts2 + savings + other,
     expected: Object.values(counted).some((g) => g.expected.length)
   };
+}
+function groupCategories({ s, contractOf, main }, group2) {
+  const parts2 = /* @__PURE__ */ new Map();
+  for (const state of ["booked", "pending", "expected"])
+    for (const r of group2[state]) {
+      const name = main(category(r, s, r.pending ? r.matchedContract : contractOf.get(r)));
+      if (!parts2.has(name)) parts2.set(name, { name, booked: [], pending: [], expected: [] });
+      parts2.get(name)[state].push(r);
+    }
+  return [...parts2.values()].sort((a, b) => groupTotal(a) - groupTotal(b));
 }
 var isExpense = (e) => e.amount < 0 && e.main !== special.savings;
 function expectedPrice(e) {
@@ -11063,11 +11132,11 @@ function categoryComparison(base2, offset2 = 0) {
     children: /* @__PURE__ */ new Map()
   });
   const group2 = (map, name) => map.get(name) || map.set(name, create(name)).get(name);
-  const all = create("");
+  const all2 = create("");
   const groups = /* @__PURE__ */ new Map();
   const add2 = (e, change) => {
     const g = group2(groups, e.main);
-    change(all);
+    change(all2);
     change(g);
     if (e.cat !== e.main) change(group2(g.children, e.cat));
   };
@@ -11109,13 +11178,13 @@ function categoryComparison(base2, offset2 = 0) {
     ...period,
     periods: before2.length,
     uneven,
-    total: finish(all),
+    total: finish(all2),
     groups: list(groups)
   };
 }
 var inCategory = (e, name) => e.cat === name || e.main === name;
-function categoryTrend(base2, name, offset2 = 0, count = 6) {
-  const { list } = base2.complete(offset2, count - 1);
+function categoryTrend(base2, name, offset2 = 0, count2 = 6) {
+  const { list } = base2.complete(offset2, count2 - 1);
   const mine = (e) => e.amount < 0 && inCategory(e, name);
   return [...list.reverse(), base2.at(offset2)].map((p) => {
     const entries = base2.during(p.offset).filter(mine);
@@ -11143,8 +11212,8 @@ function budgetStatus(base2) {
     };
   }).sort((a, b) => b.spent / b.limit - a.spent / a.limit);
 }
-function savingsHistory(base2, count = 12) {
-  const { list, uneven } = base2.complete(0, count);
+function savingsHistory(base2, count2 = 12) {
+  const { list, uneven } = base2.complete(0, count2);
   const periods2 = list.reverse().map((p) => {
     const items = base2.entries.filter((e) => e.main !== special.savings && within(e.date, p));
     const income = sum(items.filter((e) => e.amount > 0));
@@ -11609,7 +11678,7 @@ function example() {
 // web/ui/state.mjs
 var storage = localStorage.getItem("finanzmomo-v1") !== null ? "finanzmomo-v1" : "piepen-v1";
 var saved = JSON.parse(localStorage.getItem(storage) || "null");
-var unfolded = () => new Set(Object.keys(byKind()));
+var unfolded = () => /* @__PURE__ */ new Set([...Object.keys(byKind()), "otherSpending"]);
 var app = {
   today: localDay(),
   saved,
@@ -14274,7 +14343,7 @@ var restDot = swatch(restColor);
 var width = (share) => app.hidden ? 0 : Math.round(1e3 * Math.max(0, Math.min(1, share))) / 10;
 var gauge = (share, state = "") => '<span class="gauge ' + state + '"><i style="width:' + width(share) + '%"></i></span>';
 var usualBar = (name, share, usual) => '<span class="usualBar"><i style="width:' + width(share) + "%;background:" + paint(name) + '"></i>' + (usual && !app.hidden ? '<b style="left:' + width(usual) + '%"></b>' : "") + "</span>";
-var splitBar = (parts) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
+var splitBar = (parts2) => app.hidden ? "" : '<span class="splitBar" aria-hidden="true">' + parts2.map(([color, amount]) => '<i style="flex:' + amount + ";background:" + color + '"></i>').join("") + "</span>";
 var foldState = (id) => ' data-fold="' + esc(id) + '"' + (app.folds.has(id) ? " open" : "");
 var fold2 = (id, title2, content2, note = "") => '<details class="fold"' + foldState(id) + "><summary><span>" + title2 + (note ? "<small>" + note + "</small>" : "") + "</span>" + icon("down") + "</summary>" + content2 + "</details>";
 function rememberFold({ target }) {
@@ -14360,15 +14429,15 @@ function merchantGroup(r, s) {
 }
 function trainingStats(s) {
   const groups = /* @__PURE__ */ new Set(), labels = /* @__PURE__ */ new Set();
-  let count = 0;
+  let count2 = 0;
   for (const r of s.rows) {
     const cat = trainingLabel(r, s);
     if (!cat) continue;
-    count++;
+    count2++;
     groups.add(merchantGroup(r, s));
     labels.add(cat);
   }
-  return { count, merchants: groups.size, categories: labels.size };
+  return { count: count2, merchants: groups.size, categories: labels.size };
 }
 function features(r, s, recurring) {
   const terms = /* @__PURE__ */ new Set();
@@ -14517,13 +14586,13 @@ function updateTraining(state, previous, imported = false) {
   }
   const stats = state.mlStats = { ...previous?.mlStats };
   const corrections = /* @__PURE__ */ new Map();
-  const count = (r, n) => {
+  const count2 = (r, n) => {
     if (!isExample(r.cat) || r.noTraining) return;
     const key2 = JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount], r.cat]);
     corrections.set(key2, (corrections.get(key2) || 0) + n);
   };
-  for (const r of previous?.rows || []) count(r, -1);
-  for (const r of state.rows) count(r, 1);
+  for (const r of previous?.rows || []) count2(r, -1);
+  for (const r of state.rows) count2(r, 1);
   let added = 0, removed = 0;
   for (const n of corrections.values())
     if (n > 0) added += n;
@@ -14712,8 +14781,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.29-3";
-var fingerprint = "87bd0bb9d792";
+var version = "2026.12.29-4";
+var fingerprint = "7798212e6b5d";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -15421,9 +15490,9 @@ function bankAccess() {
 // shared/search.mjs
 var amountPattern = /^([+-]?)(\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?:,\d{3})+)(?:[.,](\d\d?))?$/;
 function parseAmount(term) {
-  const parts = term.replace("€", "").match(amountPattern);
-  if (!parts) return null;
-  const [, sign, whole2, decimals = ""] = parts;
+  const parts2 = term.replace("€", "").match(amountPattern);
+  if (!parts2) return null;
+  const [, sign, whole2, decimals = ""] = parts2;
   return {
     cents: Number(whole2.replace(/\D/g, "") + decimals.padEnd(2, "0")),
     exact: !!decimals,
@@ -15608,15 +15677,24 @@ function pendingAction(r) {
     (p) => p.account === r.account && p.bankId === r.bankId && p.date === (r.originalDate || r.date) && p.amount === r.amount && p.name === r.name && p.note === r.note
   );
 }
+var bookingRow = (act, r, cat, { fresh = "", mark = "", note = "", day: day2 = "" }) => btn(
+  act,
+  shopLine(r, fresh) + mark + "<small>" + dot(cat) + esc(labelText(cat)) + note + "</small></span>" + (day2 && "<time>" + (day2 === app.today ? t("Today") : date2(day2)) + "</time>") + amountTag(r.amount),
+  "row"
+);
 function rows(list, showDate = true) {
-  return list.map((r) => {
-    const cat = bookingCategory(r);
-    return btn(
-      r.pending ? pendingAction(r) : "edit-" + app.data.rows.indexOf(r),
-      shopLine(r, r.pending ? "" : newDot(r)) + (app.active.some((c) => c.rows.includes(r)) ? icon("repeat") : "") + "<small>" + dot(cat) + esc(labelText(cat)) + (r.pending ? " · " + t("Pending") : "") + (app.page === "transactions" ? " · " + esc(account(r.account).name) : "") + "</small></span>" + (showDate ? "<time>" + (r.date === app.today ? t("Today") : date2(r.pending ? budgetDate(r) : r.date)) + "</time>" : "") + amountTag(r.amount),
-      "row"
-    );
-  }).join("") || "<p>" + t("No matching transactions.") + "</p>";
+  const row = (r) => bookingRow(
+    r.pending ? pendingAction(r) : "edit-" + app.data.rows.indexOf(r),
+    r,
+    bookingCategory(r),
+    {
+      fresh: r.pending ? "" : newDot(r),
+      mark: app.active.some((c) => c.rows.includes(r)) ? icon("repeat") : "",
+      note: (r.pending ? " · " + t("Pending") : "") + (app.page === "transactions" ? " · " + esc(account(r.account).name) : ""),
+      day: !showDate ? "" : r.pending ? budgetDate(r) : r.date
+    }
+  );
+  return list.map(row).join("") || "<p>" + t("No matching transactions.") + "</p>";
 }
 function itemHeader(r, note, title2 = shopTitle(r)) {
   return '<div class="txSummary">' + bookingBadge(r, title2) + "<div><strong>" + esc(title2) + "</strong><small>" + note + "</small></div>" + amountTag(r.amount) + "</div>";
@@ -15781,8 +15859,8 @@ function ledger(list) {
 }
 var listTitle = (title2, ...buttons) => '<div class="expenseFilter"><span>' + title2 + "</span>" + buttons.join("") + "</div>";
 var resetFilters = () => btn("clearFilters", t("Reset filters"), "link");
-function newLine(fresh, all) {
-  if (!app.newOnly && (!fresh || fresh === all)) return "";
+function newLine(fresh, all2) {
+  if (!app.newOnly && (!fresh || fresh === all2)) return "";
   return listTitle(
     fresh ? plural(fresh, "{n} new transaction", "{n} new transactions") : t("No new transactions"),
     btn("newOnly", app.newOnly ? t("Show all|again") : t("Show new ones only"), "link")
@@ -16391,8 +16469,8 @@ function contractLine(c) {
 function monthDetail({ d, items, total }) {
   const month3 = date2(d, { month: "long" });
   if (!items.length) return t("{month}: no transactions", { month: month3 });
-  const parts = items.length > 4 ? t("{n} transactions", { n: items.length }) + " · " : items.length > 1 ? items.map((item) => fmt(Math.abs(item.amount))).join(" + ") + " = " : "";
-  return month3 + ": " + parts + fmt(total);
+  const parts2 = items.length > 4 ? t("{n} transactions", { n: items.length }) + " · " : items.length > 1 ? items.map((item) => fmt(Math.abs(item.amount))).join(" + ") + " = " : "";
+  return month3 + ": " + parts2 + fmt(total);
 }
 function monthChart(data, { income, first, selected, others }) {
   const waiting2 = income && !data.at(-1).total;
@@ -16511,7 +16589,7 @@ function followerList(r, left2) {
   let rows2 = [];
   let later, choice2;
   let limit = 8;
-  const count = () => {
+  const count2 = () => {
     const n = rows2.filter((x) => !left2.has(x)).length;
     line4.firstChild.textContent = !others.checked || !(n || later) ? t("Only this transaction") : !n ? t("All future ones") : later ? t("{n} more and all future ones", { n }) : t("{n} more", { n });
   };
@@ -16530,7 +16608,7 @@ function followerList(r, left2) {
     const x = app.data.rows[target.value];
     if (target.checked) left2.delete(x);
     else left2.add(x);
-    count();
+    count2();
   };
   list.onclick = ({ target }) => {
     if (target.dataset.act !== "olderFollowers") return;
@@ -16541,7 +16619,7 @@ function followerList(r, left2) {
     rows2 = reached2;
     ({ later, choice: choice2 } = next);
     line4.disabled = !others.checked || !rows2.length;
-    count();
+    count2();
     draw();
   };
 }
@@ -16879,17 +16957,18 @@ function openPair(r, p, back) {
     open: (saved2) => saved2 ? edit(app.data.rows.indexOf(r), back, form.elements.memo.value) : dialog.replaceChildren(form)
   });
 }
-function pendingDialog(index2) {
+function pendingDialog(index2, back) {
   const r = pendingRows(app.data, app.today)[index2];
   if (!r) return;
   const cat = bookingCategory(r);
   const more = bankData(r);
   modal(
     t("Pending"),
-    bookingHeader(r) + '<dl class="txBox txFacts">' + fact(t("Category"), dot(cat) + esc(labelText(cat))) + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>" + t(
+    (back ? backLink("bookingBack", back.label) : "") + bookingHeader(r) + '<dl class="txBox txFacts">' + fact(t("Category"), dot(cat) + esc(labelText(cat))) + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>" + t(
       "The bank has reported this transaction provisionally. Amount and date can still change. You can edit it as soon as it is booked."
     ) + "</span></p>" + (more && foldedBox("list", t("Bank data"), more))
   );
+  if (back) $('[data-act="bookingBack"]').onclick = () => back.open();
 }
 
 // web/ui/contract-bookings.mjs
@@ -16964,7 +17043,7 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
   const left2 = () => [...removed].filter((r) => !fresh || belongs(r, current()));
   const joined = () => [...added].filter((r) => r !== origin || belongs(r, current()));
   let rows2 = [...kept(), ...added];
-  let { all } = draft;
+  let { all: all2 } = draft;
   const [bookings2, candidates] = box3.querySelectorAll(".contractList");
   const search = box3.querySelector("#contractSearch");
   const add2 = box3.querySelector("[data-act=addBooking]");
@@ -16975,7 +17054,7 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
     const other = (r) => nameOf(r) !== partner && (serviceOf(r.name) || !belongs(r, now)) && nameOf(r);
     const list = [.../* @__PURE__ */ new Set([...c.rows, ...rows2, ...left2()])].sort(newestFirst);
     const latest2 = list.filter((r) => !added.has(r)).slice(0, 6);
-    const shown = list.filter((r) => all || latest2.includes(r) || added.has(r) || removed.has(r));
+    const shown = list.filter((r) => all2 || latest2.includes(r) || added.has(r) || removed.has(r));
     const mixed = list.some((r) => r.account !== now.account);
     const own = (r) => fresh ? !added.has(r) : c.rows.includes(r);
     const state = (r) => !rows2.includes(r) ? "removed" : own(r) ? "kept" : "added";
@@ -17000,7 +17079,7 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
     box3.querySelector('.gear[data-pay$="-' + index2 + '"]')?.focus({ preventScroll: true });
   };
   older.onclick = () => {
-    all = true;
+    all2 = true;
     draw();
   };
   add2.onclick = () => {
@@ -17033,7 +17112,7 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
     newest: () => [...kept().slice(0, 1), ...added].sort(
       (a, b) => app.data.rows.indexOf(a) - app.data.rows.indexOf(b)
     )[0],
-    draft: () => ({ removed: [...removed], added: joined(), all }),
+    draft: () => ({ removed: [...removed], added: joined(), all: all2 }),
     touches: (r) => removed.has(r) || added.has(r),
     // Both also take a copy of the data with its rows in the same order.
     release(s) {
@@ -17275,7 +17354,7 @@ function planForm(c, draft = {}) {
   const value = { ...saved2, ...draft.values };
   const nameBy = (r) => shopTitle({ ...r, name: contractName(r, plan, app.data) });
   const automatic = fresh ? "" : category(c.rows[0] || source, app.data);
-  const categoryLine = choice(
+  const categoryLine2 = choice(
     t("Category"),
     categoryField("planCat", value.planCat, automaticText(automatic), {
       auto: automatic,
@@ -17288,8 +17367,8 @@ function planForm(c, draft = {}) {
     partnerLine(value, ' placeholder="' + t("As the bank writes it") + '"') + partnerOffers(),
     amountLine(value.planned, money(0)),
     dates
-  ) + box2(accountLine2(value), categoryLine, bookingLines) : box2(
-    categoryLine,
+  ) + box2(accountLine2(value), categoryLine2, bookingLines) : box2(
+    categoryLine2,
     // Left empty it is the automatic amount, which stands in the header.
     amountLine(value.planned, source ? "" : t("Automatic")),
     dates
@@ -17651,20 +17730,27 @@ function separateDialog(pair, back) {
 }
 
 // web/ui/payments.mjs
+var paymentAction = (r) => "payment-" + app.active.findIndex((c) => c.id === r.id) + "-" + r.date;
+var expectedRows = (items) => items.map(
+  (r) => bookingRow(paymentAction(r), r, r.cat, {
+    mark: icon("repeat"),
+    note: r.overdue && !r.excluded ? ' · <span class="latePayment">' + t("Overdue") + "</span>" : "",
+    day: r.date
+  })
+).join("");
 function paymentRows(items, { weekday = false } = {}) {
   const format = { ...weekday && { weekday: "short" }, day: "numeric", month: "short" };
   return items.map((r) => {
-    const index2 = app.active.findIndex((c) => c.id === r.id);
     const due = r.pending ? budgetDate(r) : r.date;
     const state = r.pending ? t("Pending") : r.excluded ? t("Excluded") : r.overdue && t("Overdue");
     return '<div class="paymentItem">' + btn(
-      r.pending ? pendingAction(r) : "payment-" + index2 + "-" + r.date,
+      r.pending ? pendingAction(r) : paymentAction(r),
       shopLine(r) + '<small class="' + (r.overdue && !r.excluded ? "latePayment" : "") + '">' + (state ? state + " · " : "") + (due === app.today ? t("Today") : date2(due, format)) + "</small></span>" + amountTag(r.amount) + icon("right"),
       "row paymentLink"
     ) + "</div>";
   }).join("");
 }
-function paymentDialog(arg) {
+function paymentDialog(arg, back) {
   const split = arg.indexOf("-"), index2 = Number(arg.slice(0, split)), due = arg.slice(split + 1);
   const c = app.active[index2];
   if (!c) return;
@@ -17674,7 +17760,7 @@ function paymentDialog(arg) {
   const last = c.rows[0];
   const form = modal(
     event.overdue && !event.excluded ? t("Overdue payment") : t("Expected payment"),
-    itemHeader(c, date2(due, { weekday: "long", day: "numeric", month: "long" })) + '<div class="txBox"><div class="txRow"><span>' + t("Account") + "</span><b>" + esc(account(c.account).name) + '</b></div><div class="txPair">' + btn(
+    (back ? backLink("paymentBack", back.label) : "") + itemHeader(c, date2(due, { weekday: "long", day: "numeric", month: "long" })) + '<div class="txBox"><div class="txRow"><span>' + t("Account") + "</span><b>" + esc(account(c.account).name) + '</b></div><div class="txPair">' + btn(
       "plan-" + index2,
       "<span>" + t("Contract") + "</span><span><b>" + periods()[c.interval] + "</b><small>" + (last ? t("Last on {day}", { day: date2(last.date) }) : t("No transaction yet")) + "</small></span>" + icon("right"),
       "txRow"
@@ -17683,11 +17769,13 @@ function paymentDialog(arg) {
       !event.excluded,
       "<span>" + t("Include this payment") + '<small aria-live="polite">' + effect(!event.excluded) + "</small></span>"
     ) + "</div>",
-    ({ planned }) => {
+    async ({ planned }) => {
       setPaymentExcluded(app.data, event, !planned);
-      return save(planned ? t("Payment included") : t("Payment left out"));
+      await save(planned ? t("Payment included") : t("Payment left out"));
+      back?.open(true);
     }
   );
+  if (back) $('[data-act="paymentBack"]').onclick = () => back.open();
   saveButton(form).hidden = true;
   form.elements.planned.onchange = ({ target }) => {
     form.querySelector(".txToggle small").textContent = effect(target.checked);
@@ -18018,6 +18106,71 @@ function currentPage() {
   return id || "overview";
 }
 
+// web/ui/statement-parts.mjs
+var all = ({ booked, pending, expected }) => [...expected, ...pending, ...booked];
+var count = (list) => plural(list.length, "{n} transaction", "{n} transactions");
+var statement = () => periodStatement(base(), app.monthOffset);
+var parts = [];
+function partLine(part, content2, style) {
+  parts.push(part);
+  return btn("part-" + (parts.length - 1), content2 + icon("right"), style);
+}
+var categoryLine = ({ name, ...bookings2 }) => partLine(
+  {
+    title: esc(labelText(name)),
+    find: () => groupCategories(base(), statement().groups.other).find((c) => c.name === name)
+  },
+  dot(name) + "<span>" + esc(labelText(name)) + "<small>" + count(all(bookings2)) + "</small></span><b>" + fmt(sum(all(bookings2))) + "</b>",
+  "row compareRow"
+);
+function groupLine(id, group2) {
+  const list = all(group2);
+  const total = id === "ignored" ? list.length : fmt(sum(list));
+  const line4 = "<span>" + group2.name + "</span><b>" + total + "</b>";
+  if (!list.length) return '<div class="periodEmpty">' + line4 + "</div>";
+  if (id !== "other")
+    return partLine(
+      { title: group2.name, ignored: id === "ignored", find: () => statement().groups[id] },
+      line4,
+      "periodLine"
+    );
+  return '<details class="periodBreakdown"' + foldState("otherSpending") + "><summary>" + line4 + icon("down") + "</summary>" + groupCategories(base(), group2).map(categoryLine).join("") + "</details>";
+}
+function statementParts(groups) {
+  parts = [];
+  return Object.entries(groups).map(([id, group2]) => groupLine(id, group2)).join("");
+}
+var openers = {
+  edit: (index2, back) => edit(+index2, back),
+  hold: pendingDialog,
+  payment: paymentDialog
+};
+function showPart(part, top = 0) {
+  if (app.locked) return;
+  const found = part.find();
+  const list = found ? all(found) : [];
+  if (!list.length) return dialog.close();
+  const { booked, pending, expected } = found;
+  const section2 = (label2, items, lines2) => items.length ? '<h3 class="dayHead"><span>' + label2 + "</span><span>" + fmt(sum(items)) + "</span></h3>" + lines2(items) : "";
+  modal(
+    part.title,
+    '<p class="partNote">' + periodTitle(statement()) + " · " + count(list) + '</p><div class="partList">' + section2(part.ignored ? t("Excluded dates") : t("Still expected"), expected, expectedRows) + section2(t("Pending"), pending, rows) + section2(part.ignored ? t("Internal transfers") : t("Already booked"), booked, rows) + "</div>"
+  );
+  dialog.scrollTop = top;
+  $(".partList").onclick = (e) => {
+    const act = e.target.closest("[data-act]")?.dataset.act || "";
+    const split = act.indexOf("-");
+    const open = openers[act.slice(0, split)];
+    if (!open) return;
+    e.stopPropagation();
+    const { scrollTop } = dialog;
+    open(act.slice(split + 1), { label: part.title, open: () => showPart(part, scrollTop) });
+  };
+}
+function openPart(index2) {
+  if (parts[index2]) showPart(parts[index2]);
+}
+
 // web/ui/analysis.mjs
 var restTitle = (p) => p.now ? t("Available") : t("Left over");
 function periodCard() {
@@ -18038,14 +18191,14 @@ function spendingCard() {
   const spent = groups.filter((g) => g.amount);
   const top = spent.length > shownCategories + 1 ? spent.slice(0, shownCategories) : spent;
   const others = spent.slice(top.length);
-  const parts = top.map((g) => [paint(g.name), g.amount]);
-  if (others.length) parts.push([restColor, sum(others)]);
+  const parts2 = top.map((g) => [paint(g.name), g.amount]);
+  if (others.length) parts2.push([restColor, sum(others)]);
   const row = (g) => btn(
     "compareCategory-" + groups.indexOf(g),
     dot(g.name) + "<span>" + esc(labelText(g.name)) + "</span>" + (periods2 > 1 ? difference(g) : "") + "<b>" + euros(g.amount) + "</b>",
     "row amountRow"
   );
-  return '<section class="spendingCard"><div class="flex"><h2>' + t("Spending in {month}", { month: periodTitle(comparison, { month: "long" }) }) + "</h2>" + btn("goto-spending", t("Show all") + " " + icon("right"), "link") + "</div>" + (spent.length ? verdict(comparison) + splitBar(parts) + top.map(row).join("") + (others.length ? btn(
+  return '<section class="spendingCard"><div class="flex"><h2>' + t("Spending in {month}", { month: periodTitle(comparison, { month: "long" }) }) + "</h2>" + btn("goto-spending", t("Show all") + " " + icon("right"), "link") + "</div>" + (spent.length ? verdict(comparison) + splitBar(parts2) + top.map(row).join("") + (others.length ? btn(
     "goto-spending",
     restDot + "<span>" + t("{n} more", { n: others.length }) + "</span><b>" + euros(sum(others)) + "</b>",
     "row amountRow"
@@ -18130,15 +18283,6 @@ function statementPage() {
   const { now } = p;
   const whole2 = Math.max(1, p.income, p.spent, p.saved);
   const bar = (label2, amount, style) => '<div class="bar ' + style + '"><i style="width:' + (app.hidden ? 100 : 100 * amount / whole2) + '%"></i>' + label2 + "<b>" + fmt(amount) + "</b></div>";
-  const part = (label2, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label2 + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
-  const detail = Object.values(p.groups).map((group2) => {
-    const { name, booked, pending, expected } = group2;
-    const ignored = group2 === p.groups.ignored;
-    const all = [...booked, ...pending, ...expected];
-    const title2 = "<span>" + name + "</span><b>" + (ignored ? all.length : fmt(sum(all))) + "</b>";
-    if (!all.length) return '<div class="periodEmpty">' + title2 + "</div>";
-    return '<details class="periodBreakdown"><summary>' + title2 + icon("down") + "</summary>" + part(ignored ? t("Internal transfers") : t("Already booked"), booked, false) + part(t("Pending"), pending, true) + part(ignored ? t("Excluded dates") : t("Still expected"), expected, true) + "</details>";
-  }).join("");
   return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date2(p.start) + " – " + date2(p.end) + (now && !now.days ? " · " + t("Salary outstanding") : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar(t("Income"), p.income, "green") + bar(t("Spending"), p.spent, "negative") + (p.saved ? bar(t("Saved|money"), p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>" + plural(
     now.days,
     "Ø {amount} per day · {n} day including today",
@@ -18146,7 +18290,7 @@ function statementPage() {
     {
       amount: fmt(Math.round(now.free / now.days))
     }
-  ) + "</p>" : "") + (now ? btn("settings", t("Change period"), "link") : "") + "</section><section><h2>" + t("In detail") + "</h2>" + detail + "</section>" + historySection(b);
+  ) + "</p>" : "") + (now ? btn("settings", t("Change period"), "link") : "") + "</section><section><h2>" + t("In detail") + "</h2>" + statementParts(p.groups) + "</section>" + historySection(b);
 }
 
 // web/ui/categories.mjs
@@ -18278,7 +18422,7 @@ function archive(buffer) {
 var entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 var plain = (xml) => xml.replace(
   /&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi,
-  (all, hex, number3, name) => hex || number3 ? String.fromCodePoint(hex ? parseInt(hex, 16) : +number3) : entities[name] ?? all
+  (all2, hex, number3, name) => hex || number3 ? String.fromCodePoint(hex ? parseInt(hex, 16) : +number3) : entities[name] ?? all2
 ).replace(/_x([\da-f]{4})_/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 var attribute = (tag, name) => new RegExp("\\b" + name + '="([^"]*)"').exec(tag)?.[1] ?? "";
 var pieces = (xml) => [...xml.matchAll(/<t\b[^>]*?(?:\/>|>(.*?)<\/t>)/gs)].map(([, text]) => plain(text || "")).join("");
@@ -19519,7 +19663,7 @@ function savedAccuracy() {
   ).join("");
 }
 function accuracyPanel() {
-  const { count, open, comparison: c } = review(app.data, app.today, app.contractOf);
+  const { count: count2, open, comparison: c } = review(app.data, app.today, app.contractOf);
   const missed = c && { amount: fmt(Math.abs(app.data.balance - c.estimate)) };
   const audit = c ? "<h3>" + t("Backtest · 30 days") + "</h3><p>" + t("30 days ago Piepen would have expected {estimate}. In fact it is {balance}.", {
     estimate: fmt(c.estimate),
@@ -19535,9 +19679,9 @@ function accuracyPanel() {
   ) + "</p>" : "<p>" + t(
     "To compare forecasts, Piepen needs at least 30 days of history before the period it checks."
   ) + "</p>";
-  return savedAccuracy() + audit + "<h3>" + t("Categories") + "</h3><p>" + (count ? t("{n} of {count} expenses of the last 30 days have a specific category.", {
-    n: count - open.length,
-    count
+  return savedAccuracy() + audit + "<h3>" + t("Categories") + "</h3><p>" + (count2 ? t("{n} of {count} expenses of the last 30 days have a specific category.", {
+    n: count2 - open.length,
+    count: count2
   }) : t("No expenses in this period.")) + " " + t("The more of them, the more accurate the estimate.") + "</p>" + (open.length ? rows([...open].sort((a, b) => a.amount - b.amount).slice(0, 5)) + listButton(
     t("Other"),
     t("last 30 days"),
@@ -20177,6 +20321,7 @@ var actionsWithArgument = {
   },
   hold: pendingDialog,
   payment: paymentDialog,
+  part: (index2) => openPart(+index2),
   historyMonth: (back) => showPeriod(-back),
   history: (back) => extendHistory(+back),
   mode(name) {

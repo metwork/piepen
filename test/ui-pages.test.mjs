@@ -253,8 +253,7 @@ uiTest(
         return back
       }
       const older = '.history [data-act^="history-"]'
-      const unfolded = '.periodBreakdown[open]'
-      await click('details.periodBreakdown summary')
+      await page("document.querySelector('.periodBreakdown').id = 'untouched'")
       const atFirst = await shown()
       assert.deepEqual(atFirst, [['', (await since(6)).reverse().flatMap(([, tiles]) => tiles)]])
       for (let back = 6; back < first;) {
@@ -263,7 +262,7 @@ uiTest(
         assert.deepEqual(await shown(), await since(back))
       }
       assert.equal(await visible(older), false)
-      assert.ok(await visible(unfolded))
+      assert.ok(await visible('#untouched'))
 
       // The way to a period leaves the history as it is.
       const chosen = () =>
@@ -311,6 +310,286 @@ uiTest(
       const year = months.at(-1)
       assert.deepEqual([year.length, year[0]], [12, 'Jan'])
       for (const names of months) assert.deepEqual(names, year.slice(0, names.length))
+      assert.deepEqual(errors, [])
+    })
+
+    const press = (selector) =>
+      page('document.querySelector(' + JSON.stringify(selector) + ').click()')
+    // Gives the booking on screen another category and saves it.
+    const changeCategory = (cat) =>
+      page(
+        "const cat = document.querySelector('#cat'); cat.value = " +
+          JSON.stringify(cat) +
+          "; cat.dispatchEvent(new Event('change', { bubbles: true }));" +
+          "document.querySelector('dialog form').requestSubmit()",
+      )
+    await bookingTest('the statement opens the bookings behind each of its lines', async () => {
+      await open('statistics')
+      const [now, before, paid] = await page(
+        withBookings +
+          `
+        app.monthOffset = 0
+        Object.assign(app.data, {
+          rows: [], plans: {}, cycles: {}, excludedPayments: [], availableUntil: 'month',
+        })
+        for (const account of app.data.accounts) delete account.pending
+        app.data.accounts.find((a) => a.id === 'main').pending = [{
+          pending: true, account: 'main', name: 'Cafe Muster', amount: -400, date: app.today,
+          note: '', mcc: '5812',
+        }]
+        booking({ name: 'Gehalt · Studio Muster', amount: 200000 })
+        for (const [name, cat, amount] of [
+          ['Bäckerei Muster', 'Lebensmittel', -1000],
+          ['Pizzeria Muster', 'Restaurants', -2500],
+          ['Testladen', 'Bekleidung', -5000],
+          ['Testarchiv', 'Futter & Tierbedarf', -900],
+        ])
+          booking({ name, cat, amount })
+        // A contract whose next payment is due about now. At the end of a month a weekend could
+        // move it into the next one.
+        const due = day(app.today, +app.today.slice(8) > 24 ? -4 : 0)
+        for (const n of [1, 2, 3, 4])
+          booking({
+            name: 'Zeitung Digital', cat: 'Bücher & Zeitungen', amount: -1500, date: month(due, -n),
+          })
+        transferOf('Alex Beispiel')
+        prepare(app.data)
+        render()
+        const title = (n) => date(month(app.today, n, 1), { month: 'long', year: 'numeric' })
+        return [title(0), title(-1), date(month(due, -1))]`,
+      )
+      const lines = () =>
+        page(`
+        const section = document.querySelector('.periodLine, .periodEmpty').closest('section')
+        return [...section.querySelectorAll('.periodLine, .periodEmpty, summary, .compareRow')]
+          .filter((el) => el.checkVisibility())
+          .map((el) => el.innerText.replace(/\\s+/g, ' '))`)
+      const openLine = (name) =>
+        page(
+          "[...document.querySelectorAll('.periodLine, .compareRow')]" +
+            '.find((el) => el.innerText.includes(' +
+            JSON.stringify(name) +
+            ')).click()',
+        )
+      // The title of the window, what stands below it and its lines, or nothing if it is closed.
+      const shown = () =>
+        page(`
+        const window = document.querySelector('dialog')
+        const parts = (el) =>
+          el.matches('h3')
+            ? el.innerText
+            : [el.querySelector('span:nth-child(2)').firstChild.data, ...['small', 'time', 'b']
+                .map((part) => el.querySelector(part).innerText)].join(' | ')
+        return window.open && [
+          window.querySelector('h2').innerText,
+          window.querySelector('.partNote').innerText,
+          ...[...window.querySelectorAll('.partList > *')].map(parts),
+        ].map((line) => line.replace(/\\s+/g, ' '))`)
+      const back = 'dialog .settingsBack'
+      const close = 'dialog [data-act=close]'
+
+      const groups = ['Einnahmen 2.000,00 €', 'Verträge -15,00 €', 'Sparen & Anlegen 0,00 €']
+      const ignored = 'Nicht mitgezählt 2'
+      assert.deepEqual(await lines(), [
+        ...groups,
+        'Sonstige Ausgaben -98,00 €',
+        'Lifestyle 1 Buchung -50,00 €',
+        'Essen & Trinken 3 Buchungen -39,00 €',
+        'Haustiere 1 Buchung -9,00 €',
+        ignored,
+      ])
+      // The categories are there from the start and stay folded once somebody folds them.
+      const fold = '.periodBreakdown > summary'
+      await click(fold)
+      await page(withBookings + 'render()')
+      assert.deepEqual(await lines(), [...groups, 'Sonstige Ausgaben -98,00 €', ignored])
+      await press(fold)
+
+      const held = [
+        'Vorgemerkt -4,00 €',
+        'Cafe Muster | Restaurants · Vorgemerkt | Heute | -4,00 €',
+      ]
+      const bakery = 'Bäckerei Muster | Lebensmittel | Heute | -10,00 €'
+      const pizzeria = 'Pizzeria Muster | Restaurants | Heute | -25,00 €'
+      const food = [
+        'Essen & Trinken',
+        now + ' · 3 Buchungen',
+        ...held,
+        'Bereits gebucht -35,00 €',
+        bakery,
+        pizzeria,
+      ]
+      await click('.periodBreakdown .compareRow:nth-of-type(2)')
+      assert.deepEqual(await shown(), food)
+      // Whatever is opened here leads back to the list.
+      for (const [n, title] of [
+        [1, 'Vorgemerkt'],
+        [2, 'Buchung'],
+      ]) {
+        await press('dialog .partList h3:nth-of-type(' + n + ') + .row')
+        assert.equal(await text('dialog h2'), title)
+        assert.equal(await text(back), 'Essen & Trinken')
+        await click(back)
+        assert.deepEqual(await shown(), food)
+      }
+      // A booking with another category is gone from the list, and an empty list closes.
+      await press('dialog [data-act^="edit-"]')
+      await changeCategory('Geschenke')
+      await until(message, /^Buchung gespeichert/)
+      assert.deepEqual(await shown(), [
+        food[0],
+        now + ' · 2 Buchungen',
+        ...held,
+        'Bereits gebucht -25,00 €',
+        pizzeria,
+      ])
+      await press(close)
+      await openLine('Haustiere')
+      await press('dialog [data-act^="edit-"]')
+      await changeCategory('Geschenke')
+      assert.equal(await shown(), false)
+      assert.deepEqual(await lines(), [
+        ...groups,
+        'Sonstige Ausgaben -98,00 €',
+        'Lifestyle 3 Buchungen -69,00 €',
+        'Essen & Trinken 2 Buchungen -29,00 €',
+        ignored,
+      ])
+
+      // The same goes for the payments of contracts.
+      await openLine('Einnahmen')
+      assert.deepEqual((await shown()).slice(0, 3), [
+        'Einnahmen',
+        now + ' · 1 Buchung',
+        'Bereits gebucht 2.000,00 €',
+      ])
+      await press(close)
+      await openLine('Verträge')
+      const [title, note, label, payment, ...others] = await shown()
+      assert.deepEqual(
+        [title, note, label, others],
+        ['Verträge', now + ' · 1 Buchung', 'Noch erwartet -15,00 €', []],
+      )
+      assert.match(
+        payment,
+        /^Zeitung Digital \| Bücher & Zeitungen( · Überfällig)? \| (Heute|\d+\. \S+) \| -15,00 €$/,
+      )
+      await press('dialog .partList .row')
+      assert.match(await text('dialog h2'), /^(Erwartete|Überfällige) Zahlung$/)
+      await press(back)
+      assert.equal((await shown())[3], payment)
+      const togglePayment = async (done) => {
+        await press('dialog .partList .row')
+        await press('dialog [name=planned]')
+        await press(saving)
+        await until(message, done)
+      }
+      await togglePayment(/^Termin ausgelassen/)
+      assert.equal(await shown(), false)
+      assert.deepEqual((await lines()).slice(1, 2), ['Verträge 0,00 €'])
+      await openLine('Nicht mitgezählt')
+      const uncounted = async () => (await shown()).map((line) => line.replace(/ \|.*\|/, ''))
+      const transfers = [
+        'Interne Umbuchungen 0,00 €',
+        'Alex Beispiel +123,00 €',
+        'Alex Beispiel -123,00 €',
+      ]
+      assert.deepEqual(await uncounted(), [
+        'Nicht mitgezählt',
+        now + ' · 3 Buchungen',
+        'Ausgeschlossene Termine -15,00 €',
+        'Zeitung Digital -15,00 €',
+        ...transfers,
+      ])
+      await togglePayment(/^Termin eingeplant/)
+      assert.deepEqual(await uncounted(), [
+        'Nicht mitgezählt',
+        now + ' · 2 Buchungen',
+        ...transfers,
+      ])
+      await press(close)
+
+      // An earlier period names its own bookings.
+      await page(withBookings + 'app.monthOffset = -1; render()')
+      assert.deepEqual(await lines(), [
+        'Einnahmen 0,00 €',
+        'Verträge -15,00 €',
+        'Sparen & Anlegen 0,00 €',
+        'Sonstige Ausgaben 0,00 €',
+        'Nicht mitgezählt 0',
+      ])
+      await openLine('Verträge')
+      assert.deepEqual(await shown(), [
+        'Verträge',
+        before + ' · 1 Buchung',
+        'Bereits gebucht -15,00 €',
+        'Zeitung Digital | Bücher & Zeitungen | ' + paid + ' | -15,00 €',
+      ])
+      await press(close)
+
+      // A long list keeps its title in sight, also on a small phone, and the place it was left at.
+      const place = () =>
+        page(`
+        const window = document.querySelector('dialog')
+        await Promise.all(window.getAnimations({ subtree: true }).map((a) => a.finished))
+        return {
+          title: window.querySelector('h2').getBoundingClientRect().top,
+          scrolled: window.scrollTop,
+          fits: window.scrollWidth <= window.clientWidth,
+        }`)
+      try {
+        await resize(320, 640)
+        await page(
+          withBookings +
+            `
+          for (let n = 0; n < 30; n++)
+            booking({ name: 'Bäckerei Muster an der langen Musterstraße', cat: 'Lebensmittel' })
+          app.monthOffset = 0
+          prepare(app.data)
+          render()`,
+        )
+        await openLine('Essen & Trinken')
+        const atFirst = await place()
+        assert.ok(atFirst.fits)
+        await page("document.querySelector('dialog').scrollTop = 900")
+        assert.deepEqual(await place(), { ...atFirst, scrolled: 900 })
+        await page("document.querySelectorAll('dialog .partList .row')[15].click()")
+        await press(back)
+        assert.deepEqual(await place(), { ...atFirst, scrolled: 900 })
+      } finally {
+        await resize()
+      }
+
+      // A list that got empty in the meantime closes as well.
+      await press('dialog .partList .row')
+      await page(
+        withBookings +
+          `
+        app.data.rows = []
+        for (const account of app.data.accounts) delete account.pending
+        prepare(app.data)
+        render()`,
+      )
+      await press(back)
+      assert.equal(await shown(), false)
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('a session that ends while saving leaves only the sign-in', async () => {
+      await open('statistics')
+      await page(
+        withBanks +
+          `
+        app.monthOffset = 0
+        connect()
+        window.server.answers.save = () => ({ status: 401, error: 'Please sign in again.' })`,
+      )
+      await press('.periodLine')
+      assert.equal(await text('dialog h2'), 'Einnahmen')
+      await press('dialog [data-act^="edit-"]')
+      await changeCategory('Geschenke')
+      await until('.signin h1', /^Willkommen zurück$/)
+      assert.equal(await visible('dialog[open]'), false)
       assert.deepEqual(errors, [])
     })
 

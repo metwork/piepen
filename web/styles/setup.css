@@ -213,8 +213,10 @@
   border: 1.5px dashed var(--dim);
   border-radius: 12px;
 }
-.keyFile:hover {
-  background: var(--raised);
+@media (hover: hover) {
+  .keyFile:hover {
+    background: var(--raised);
+  }
 }
 .keyFile:has(:focus-visible) {
   outline: 3px solid #c78617;

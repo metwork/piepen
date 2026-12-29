@@ -37,9 +37,11 @@ nav .newCount {
 aside {
   gap: 4px;
 }
-.head .gear:hover {
-  background: #ffcb54;
-  color: #18362e;
+@media (hover: hover) {
+  .head .gear:hover {
+    background: #ffcb54;
+    color: #18362e;
+  }
 }
 .summaryCard {
   display: block;
@@ -54,9 +56,11 @@ aside {
   margin-bottom: 24px;
   white-space: normal;
 }
-.summaryCard:hover {
-  background: var(--hero-hover);
-  color: white;
+@media (hover: hover) {
+  .summaryCard:hover {
+    background: var(--hero-hover);
+    color: white;
+  }
 }
 .summaryCard .flex span,
 .freeValue {
@@ -202,8 +206,13 @@ aside {
     top: 2px;
     left: calc(50% + 6px);
   }
-  nav button:is(.selected, :hover) .newCount {
+  nav .selected .newCount {
     box-shadow: 0 0 0 2px #ffcb54;
+  }
+  @media (hover: hover) {
+    nav button:hover .newCount {
+      box-shadow: 0 0 0 2px #ffcb54;
+    }
   }
   main {
     padding-bottom: calc(104px + env(safe-area-inset-bottom));
