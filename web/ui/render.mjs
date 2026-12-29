@@ -113,6 +113,7 @@ function renderPage(motion) {
   if (previous !== app.page) {
     motion = 'page'
     app.allNews = false
+    app.historyBack = 0
     leaveList()
   }
   if (app.page !== 'transactions' && app.expenseSelection) clearFilters()

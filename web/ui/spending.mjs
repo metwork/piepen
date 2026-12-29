@@ -105,30 +105,46 @@ export function spendingPage() {
   )
 }
 
-export function categoryDialog(index) {
-  const g = app.comparison?.[index]
-  if (!g) return
-  const offset = app.monthOffset
-  const period = base().at(offset)
-  const trend = categoryTrend(base(), g.name, offset)
-  const find = (name) => () => categoryTrend(base(), name, offset, 1)[0].entries.map((e) => e.r)
-  const part = (c) =>
+// The subcategories of a category in one period and the way to its transactions.
+function categoryPeriod(name, offset) {
+  const comparison = categoryComparison(base(), offset)
+  const g = comparison.groups.find((x) => x.name === name)
+  if (!g) return ''
+  const list = (of, content, style) =>
     listButton(
-      categoryName(c.name),
-      periodTitle(period),
-      find(c.name),
+      categoryName(of),
+      periodTitle(comparison),
+      () => categoryTrend(base(), of, offset, 1)[0].entries.map((e) => e.r),
+      content,
+      style,
+    )
+  const known = comparison.periods > 1
+  const part = (c) =>
+    list(
+      c.name,
       dot(c.name) +
         '<span>' +
         esc(labelText(c.name)) +
-        (c.pace ? '<small>' + usually(c.pace) + '</small>' : '') +
+        (known && c.pace ? '<small>' + usually(c.pace) + '</small>' : '') +
         '</span><b>' +
         fmt(c.amount) +
         '</b>',
       'row compareRow',
     )
-  const budget = app.data.budgets?.[g.name]
+  return (
+    (g.children.length ? '<div>' + g.children.map(part).join('') + '</div>' : '') +
+    (g.entries.length
+      ? list(name, t('Show all transactions ({n})', { n: g.entries.length }), 'link')
+      : '')
+  )
+}
+export function categoryDialog(index) {
+  const name = app.comparison?.[index]?.name
+  if (!name) return
+  const trend = categoryTrend(base(), name, app.monthOffset)
+  const budget = app.data.budgets?.[name]
   modal(
-    esc(labelText(g.name)),
+    esc(labelText(name)),
     columns(
       trend.map((p) => ({
         value: p.total,
@@ -143,22 +159,19 @@ export function categoryDialog(index) {
       })),
       euros,
     ) +
-      (g.children.length ? '<div>' + g.children.map(part).join('') + '</div>' : '') +
-      (g.entries.length
-        ? listButton(
-            categoryName(g.name),
-            periodTitle(period),
-            find(g.name),
-            t('Show all transactions ({n})', { n: g.entries.length }),
-            'link',
-          )
-        : '') +
+      '<div class="categoryPeriod">' +
+      categoryPeriod(name, app.monthOffset) +
+      '</div>' +
       btn(
-        'budget-' + esc(g.name),
+        'budget-' + esc(name),
         budget ? t('Change budget ({amount})', { amount: fmt(budget) }) : t('Set budget'),
         'link',
       ),
   )
+  // What stands below the chart belongs to the chosen column.
+  const below = dialog.querySelector('.categoryPeriod')
+  for (const [i, column] of dialog.querySelectorAll('.columns button').entries())
+    column.onclick = () => (below.innerHTML = categoryPeriod(name, trend[i].offset))
 }
 
 // The days the budgets count, which follow the setting for the available income.

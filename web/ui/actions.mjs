@@ -3,6 +3,7 @@ import { prepare, removeAccount } from '../../shared/engine.mjs'
 import { decimalSign, t } from '../../shared/language.mjs'
 import { manageAccess } from './access-settings.mjs'
 import { accountForm, closeAccount } from './accounts.mjs'
+import { extendHistory } from './analysis.mjs'
 import { api } from './api.mjs'
 import { bankAccess, bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
 import { edit, pendingDialog } from './booking-dialog.mjs'
@@ -42,8 +43,8 @@ import { loadBank, save, signedIn } from './sync.mjs'
 import { clearFilters } from './transactions.mjs'
 import { confirmPair, rejectPair } from './transfers.mjs'
 
-function changeMonth(step) {
-  app.monthOffset = Math.min(0, app.monthOffset + step)
+function showPeriod(offset) {
+  app.monthOffset = Math.min(0, offset)
   render('week')
   $('.calendarNav')?.scrollIntoView({ block: 'nearest' })
 }
@@ -193,8 +194,8 @@ function exportTransactions() {
 
 // Buttons carry either a plain action name or "name-argument" in data-act.
 const actions = {
-  older: () => changeMonth(-1),
-  newer: () => changeMonth(1),
+  older: () => showPeriod(app.monthOffset - 1),
+  newer: () => showPeriod(app.monthOffset + 1),
   prevWeek: () => changeWeek(-1),
   nextWeek: () => changeWeek(1),
   clearFilters() {
@@ -287,9 +288,8 @@ const actionsWithArgument = {
   },
   hold: pendingDialog,
   payment: paymentDialog,
-  historyMonth(index) {
-    changeMonth(-Number(index))
-  },
+  historyMonth: (back) => showPeriod(-back),
+  history: (back) => extendHistory(+back),
   mode(name) {
     app.mode = name
     render('plot')

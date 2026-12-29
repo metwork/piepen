@@ -54,9 +54,9 @@ function periodFinder(s, today) {
     salary: !!starts,
     at(offset) {
       const { start, end } = range(offset)
-      if (!months) return { start, end, month: start }
+      if (!months) return { offset, start, end, month: start }
       const index = months.length - 1 + offset
-      return { start, end, month: months[index] || month(months[0], index) }
+      return { offset, start, end, month: months[index] || month(months[0], index) }
     },
   }
 }
@@ -258,13 +258,11 @@ const inCategory = (e, name) => e.cat === name || e.main === name
 export function categoryTrend(base, name, offset = 0, count = 6) {
   const { list } = base.complete(offset, count - 1)
   const mine = (e) => e.amount < 0 && inCategory(e, name)
-  const past = list.reverse().map((p) => {
-    const entries = base.entries.filter((e) => mine(e) && within(e.date, p))
-    return { ...p, entries, due: 0, total: 0 - sum(entries) }
+  return [...list.reverse(), base.at(offset)].map((p) => {
+    const entries = base.during(p.offset).filter(mine)
+    const due = p.offset ? 0 : 0 - sum(base.due.filter(mine))
+    return { ...p, entries, due, total: due - sum(entries) }
   })
-  const entries = base.during(offset).filter(mine)
-  const due = offset ? 0 : 0 - sum(base.due.filter(mine))
-  return [...past, { ...base.at(offset), entries, due, total: due - sum(entries) }]
 }
 
 // How far each budget is used up, and on which day it ends at the current pace. Contracts

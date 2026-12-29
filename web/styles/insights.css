@@ -475,6 +475,14 @@
   color: var(--text);
   font-weight: 600;
 }
+.categoryPeriod {
+  display: contents;
+}
+/* The chart keeps its place while the list below it changes its length. */
+dialog:has(.categoryPeriod) {
+  margin-top: 12dvh;
+  max-height: 84dvh;
+}
 /* The only section as long as no bank is connected. */
 .firstSteps {
   display: grid;

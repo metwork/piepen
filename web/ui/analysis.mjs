@@ -17,7 +17,7 @@ import { plural, t } from '../../shared/language.mjs'
 import { rows } from './bookings.mjs'
 import { dot, labelText, paint } from './category-look.mjs'
 import { sparkline } from './chart.mjs'
-import { btn, date, esc, fmt, icon } from './dom.mjs'
+import { $, btn, date, esc, fmt, icon } from './dom.mjs'
 import { base, difference, verdict } from './evaluations.mjs'
 import {
   euros,
@@ -213,6 +213,57 @@ export function analysisPage() {
   return '<div class="hub">' + periodCard() + spendingCard() + forecastCard() + tiles() + '</div>'
 }
 
+// What was left of the periods that are over: of the last ones, or of whole years with the newest
+// first as soon as the history goes further back.
+const lastPeriods = 6
+function historySection(b) {
+  const yearOf = (at) => b.at(at).month.slice(0, 4)
+  let back = Math.max(lastPeriods, app.historyBack, -app.monthOffset)
+  const wholeYears = back > lastPeriods
+  while (wholeYears && b.known(-back - 1) && yearOf(-back - 1) === yearOf(-back)) back++
+  const past = Array.from({ length: back }, (_, i) => i - back)
+  if (!past.some(b.known)) return ''
+  const tile = (at) => {
+    const p = periodStatement(b, at)
+    const known = b.known(at)
+    return (
+      '<button type="button" data-act="historyMonth-' +
+      -at +
+      '" class="' +
+      (!known ? '' : p.left < 0 ? 'negative' : 'green') +
+      '"' +
+      (at === app.monthOffset ? ' aria-current="true"' : '') +
+      (known ? '' : ' disabled') +
+      '><small>' +
+      periodTitle(p, { month: 'short' }) +
+      '</small><b>' +
+      (known ? fmt(p.left) : '–') +
+      '</b></button>'
+    )
+  }
+  const trail = (list) => '<div class="monthTrail">' + list.map(tile).join('') + '</div>'
+  const ofYear = (year) => '<h3>' + year + '</h3>' + trail(past.filter((at) => yearOf(at) === year))
+  const years = [...new Set(past.map(yearOf))].reverse()
+  return (
+    '<section class="history"><h2>' +
+    t('History') +
+    '</h2><p>' +
+    (b.salary
+      ? t('What was left over in each pay cycle')
+      : t('What was left over in each calendar month')) +
+    '</p>' +
+    (wholeYears ? years.map(ofYear).join('') : trail(past)) +
+    (b.known(-back - 1) ? btn('history-' + (back + 1), t('Show older'), 'link') : '') +
+    '</section>'
+  )
+}
+// Only the history is drawn again, so what is unfolded above it stays open.
+export function extendHistory(back) {
+  app.historyBack = back
+  $('.history').outerHTML = historySection(base())
+  $('.history > div:last-of-type button').focus({ preventScroll: true })
+}
+
 // The statement of one period with every booking behind it.
 export function statementPage() {
   const b = base()
@@ -261,27 +312,6 @@ export function statementPage() {
       )
     })
     .join('')
-  // The periods up to this one. The current one is not over, so nothing was left of it yet.
-  const newest = Math.min(offset, -1)
-  const past = Array.from({ length: 6 }, (_, i) => newest - 5 + i)
-  const pastButton = (at) => {
-    const before = periodStatement(b, at)
-    const known = b.known(at)
-    return (
-      '<button type="button" data-act="historyMonth-' +
-      (offset - at) +
-      '" class="' +
-      (!known ? '' : before.left < 0 ? 'negative' : 'green') +
-      '"' +
-      (known ? '' : ' disabled') +
-      '><small>' +
-      periodTitle(before, { month: 'short' }) +
-      '</small><b>' +
-      (known ? fmt(before.left) : '–') +
-      '</b></button>'
-    )
-  }
-  const trail = past.some(b.known) ? past.map(pastButton).join('') : ''
   return (
     (!offset && !now ? missingSalarySection() : '') +
     '<section>' +
@@ -321,15 +351,6 @@ export function statementPage() {
     '</h2>' +
     detail +
     '</section>' +
-    (trail &&
-      '<section><h2>' +
-        t('History') +
-        '</h2><p>' +
-        (b.salary
-          ? t('What was left over in each pay cycle')
-          : t('What was left over in each calendar month')) +
-        '</p><div class="monthTrail">' +
-        trail +
-        '</div></section>')
+    historySection(b)
   )
 }

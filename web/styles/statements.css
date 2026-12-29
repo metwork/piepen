@@ -110,6 +110,17 @@
 .monthTrail button:hover {
   outline: 1px solid var(--accent);
 }
+/* The period that the page shows. */
+.monthTrail [aria-current] {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.insights .history h3 {
+  margin: 18px 0 8px;
+}
+.history > .link {
+  margin-top: 14px;
+}
 @media (prefers-reduced-motion: no-preference) {
   .periodBreakdown[open] > *:not(summary) {
     animation: piepen-enter 0.2s ease-out;

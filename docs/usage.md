@@ -165,8 +165,8 @@ Multinomial logistic regression uses binary TF-IDF features from merchant names 
 
 Spending means the same on every page: booked payments, reservations and contracts still due in the period. Internal transfers and savings do not count as spending.
 
-- **Monthly statement** lists every booking behind income, contracts, savings and other spending, and shows what was left in the last six complete periods.
-- **Spending** compares each category with the median of up to six complete periods before it, so a single large purchase does not shift the usual amount. During the current period the comparison uses the usual amount by the same day. Contracts are compared with their previous price. Select a category for its course, subcategories and transactions.
+- **Monthly statement** lists every booking behind income, contracts, savings and other spending, and shows what was left in the last six complete periods. **Show older** adds the periods before them, one year at a time.
+- **Spending** compares each category with the median of up to six complete periods before it, so a single large purchase does not shift the usual amount. During the current period the comparison uses the usual amount by the same day. Contracts are compared with their previous price. Select a category for its course, subcategories and transactions. Another column of the course shows those of its period.
 - **Budgets** set a limit per category and period. Subcategories count towards their main category, and contracts still due are taken off right away. From the fifth day on Piepen extrapolates the other spending and names the day the budget runs out.
 - **Emergency fund** aims at three regular monthly incomes, rounded up to the next €500. The monthly income is the median of the salary, pension, child benefit and government benefits in up to six complete periods, so a bonus does not raise the target. The money on all accounts counts unless you select some of them.
 - **Savings rate** is the share of income that was not spent, with the median of up to twelve periods as the headline figure. Savings plans and transfers to your own accounts count as saved.

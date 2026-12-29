@@ -152,6 +152,7 @@ uiTest(
           period: text(document.querySelector('.calendarNav b')),
           rest: text(document.querySelector('.net')),
           history: [...document.querySelectorAll('.monthTrail button')].map(text),
+          chosen: [...document.querySelectorAll('.monthTrail [aria-current]')].map(text),
           about: [...document.querySelectorAll('main h2 + p')].map(text),
         }`)
         const show = (change) =>
@@ -171,6 +172,7 @@ uiTest(
             assert.match(now.rest, /^Frei verfügbar /)
             assert.deepEqual(now.about, ['Was je ' + name + ' übrig war'])
             assert.equal(now.history.length, 6)
+            assert.deepEqual(now.chosen, [])
             const month = now.period.slice(0, 3)
             assert.deepEqual(
               now.history.filter((line) => line.startsWith(month)),
@@ -179,21 +181,19 @@ uiTest(
             )
             assert.equal(new Set(now.history.map((line) => line.slice(0, 3))).size, 6)
 
-            // The newest one leads to the period before. Its history is the same.
-            await click('.monthTrail button:last-child')
-            const last = await shown()
-            assert.match(last.rest, /^Übrig /)
-            assert.deepEqual(last.history, now.history)
-            const matches = ({ period, rest, history }) =>
-              history.at(-1).startsWith(period.slice(0, 3)) &&
-              history.at(-1).endsWith(rest.replace('Übrig', ''))
-            assert.ok(matches(last), JSON.stringify(last))
-
-            // An older one is the last of its own history.
-            await click('.monthTrail button:nth-child(5)')
-            const older = await shown()
-            assert.ok(matches(older), JSON.stringify(older))
-            assert.equal(older.history.at(-1), now.history[4])
+            // Each one leads to its period. The history stays as it is and marks it.
+            for (const place of [6, 5]) {
+              await click('.monthTrail button:nth-child(' + place + ')')
+              const past = await shown()
+              assert.match(past.rest, /^Übrig /)
+              assert.deepEqual(past.history, now.history)
+              assert.deepEqual(past.chosen, [now.history[place - 1]])
+              const [chosen] = past.chosen
+              assert.ok(chosen.startsWith(past.period.slice(0, 3)), JSON.stringify(past))
+              assert.ok(chosen.endsWith(past.rest.replace('Übrig', '')), JSON.stringify(past))
+            }
+            // Nothing is older than what the demo holds.
+            assert.equal(await visible('[data-act^="history-"]'), false)
           }
 
           // At the beginning there is nothing to look back on.
@@ -211,6 +211,217 @@ uiTest(
         assert.deepEqual(errors, [])
       },
     )
+
+    await bookingTest('the history goes back a year at a time to the first booking', async () => {
+      await open('statistics')
+      // The amount of each month tells how long ago it was.
+      const first = 40
+      const today = await page(
+        withBookings +
+          `
+        Object.assign(app, { monthOffset: 0 })
+        Object.assign(app.data, { rows: [], plans: {}, cycles: {}, availableUntil: 'month' })
+        for (const account of app.data.accounts) delete account.pending
+        booking({ name: 'Bäckerei Muster', amount: -300 })
+        for (let n = 1; n <= ${first}; n++) booking({ amount: 100 * n, date: month(app.today, -n, 1) })
+        prepare(app.data)
+        render()
+        return app.today`,
+      )
+      const shown = () =>
+        page(`
+        const text = (el) => el.innerText.replace(/\\s+/g, ' ')
+        return [...document.querySelectorAll('.history .monthTrail')].map((trail) => [
+          trail.previousElementSibling.matches('h3') ? text(trail.previousElementSibling) : '',
+          [...trail.children].map(text),
+        ])`)
+      // The months since then, each year on its own and the newest one first.
+      const since = (back) =>
+        page(
+          withBookings +
+            `
+          const years = {}
+          for (let n = ${back}; n; n--) {
+            const start = month(app.today, -n, 1)
+            const tile = date(start, { month: 'short' }) + ' ' + n + ',00 €'
+            ;(years[start.slice(0, 4)] ??= []).push(tile)
+          }
+          return Object.entries(years).reverse()`,
+        )
+      const wholeYear = (back) => {
+        while (back < first && !month(today, -back, 1).endsWith('-01-01')) back++
+        return back
+      }
+      const older = '.history [data-act^="history-"]'
+      const unfolded = '.periodBreakdown[open]'
+      await click('details.periodBreakdown summary')
+      const atFirst = await shown()
+      assert.deepEqual(atFirst, [['', (await since(6)).reverse().flatMap(([, tiles]) => tiles)]])
+      for (let back = 6; back < first;) {
+        back = wholeYear(back + 1)
+        await click(older)
+        assert.deepEqual(await shown(), await since(back))
+      }
+      assert.equal(await visible(older), false)
+      assert.ok(await visible(unfolded))
+
+      // The way to a period leaves the history as it is.
+      const chosen = () =>
+        page(`
+        return [
+          document.querySelector('.calendarNav b').innerText,
+          ...[...document.querySelectorAll('.monthTrail [aria-current]')].map((el) => el.dataset.act),
+        ]`)
+      const named = (back) =>
+        page(
+          withBookings +
+            'return date(month(app.today, -' +
+            back +
+            ", 1), { month: 'long', year: 'numeric' })",
+        )
+      await click('[data-act="historyMonth-20"]')
+      assert.deepEqual(await chosen(), [await named(20), 'historyMonth-20'])
+      assert.deepEqual(await shown(), await since(first))
+
+      // Another page starts over. The arrows lead further back as well.
+      await click('nav [data-act="goto-overview"]')
+      await click('main [data-act="goto-statistics"]')
+      assert.deepEqual(await shown(), atFirst)
+      await page(withBookings + 'app.monthOffset = -6; render()')
+      await click('[data-act="older"]')
+      assert.deepEqual(await chosen(), [await named(7), 'historyMonth-7'])
+      assert.deepEqual(await shown(), await since(wholeYear(7)))
+
+      // A pay cycle belongs to the year of the month it is named after.
+      await page(
+        withBookings +
+          `
+        for (let n = 0; n <= ${first}; n++) {
+          const date = month(app.today, -n, 25)
+          if (date <= app.today) booking({ name: 'Gehalt · Studio Muster', amount: 200000, date })
+        }
+        Object.assign(app, { monthOffset: 0, historyBack: 13 })
+        app.data.availableUntil = 'salary'
+        prepare(app.data)
+        render()`,
+      )
+      const months = (await shown()).map(([, tiles]) => tiles.map((tile) => tile.split(' ')[0]))
+      assert.equal(await text('.history p'), 'Was je Gehaltszeitraum übrig war')
+      assert.ok(months.length > 1)
+      const year = months.at(-1)
+      assert.deepEqual([year.length, year[0]], [12, 'Jan'])
+      for (const names of months) assert.deepEqual(names, year.slice(0, names.length))
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the window of a category follows the chosen column', async () => {
+      await open('spending')
+      // Food every month but the third, once with a second subcategory. The cat is new.
+      await page(
+        withBookings +
+          `
+        Object.assign(app, { monthOffset: 0 })
+        Object.assign(app.data, { rows: [], plans: {}, cycles: {}, budgets: {}, availableUntil: 'month' })
+        for (const account of app.data.accounts) delete account.pending
+        const buy = (n, name, cat, amount) => booking({ name, cat, amount, date: month(app.today, -n, 1) })
+        for (let n = 0; n < 12; n++) {
+          buy(n, 'Testladen', 'Kleidung', -5000)
+          if (n !== 3) buy(n, 'Bäckerei Muster', 'Lebensmittel', -1000 - 200 * n)
+        }
+        buy(2, 'Cafe Muster', 'Restaurants', -400)
+        buy(2, 'Pizzeria Muster', 'Restaurants', -2100)
+        buy(0, 'Testarchiv', 'Futter & Tierbedarf', -900)
+        prepare(app.data)
+        render()`,
+      )
+      const openCategory = (name) =>
+        page(
+          "[...document.querySelectorAll('[data-act^=compareCategory-]')]" +
+            '.find((el) => el.innerText.includes(' +
+            JSON.stringify(name) +
+            ')).click()',
+        )
+      const shown = () =>
+        page(`
+        const window = document.querySelector('dialog')
+        // While it opens, the window still moves.
+        await Promise.all(window.getAnimations().map((animation) => animation.finished))
+        const text = (el) => el.innerText.replace(/\\s+/g, ' ')
+        return {
+          detail: text(window.querySelector('.columnDetail')).replace(/^\\S+ \\d+: /, ''),
+          parts: [...window.querySelectorAll('.compareRow')].map(text),
+          links: [...window.querySelectorAll('.link')].map(text),
+          top: window.querySelector('.columns').getBoundingClientRect().top,
+        }`)
+      const column = (n) => 'dialog .columns button:nth-last-of-type(' + (n + 1) + ')'
+      const all = (n) => 'Alle Buchungen anzeigen (' + n + ')'
+      await openCategory('Essen & Trinken')
+      const { top } = await shown()
+      const now = {
+        detail: '10,00 € · 1 Buchung',
+        parts: ['Lebensmittel Sonst 16 € 10,00 €'],
+        links: [all(1), 'Budget festlegen'],
+        top,
+      }
+      assert.deepEqual(await shown(), now)
+      for (const [n, state] of [
+        [1, { detail: '12,00 € · 1 Buchung', parts: ['Lebensmittel Sonst 19 € 12,00 €'] }],
+        [
+          3,
+          {
+            detail: '0,00 € · 0 Buchungen',
+            parts: ['Lebensmittel Sonst 23 € 0,00 €'],
+            links: ['Budget festlegen'],
+          },
+        ],
+        [0, {}],
+        [
+          2,
+          {
+            detail: '39,00 € · 3 Buchungen',
+            parts: ['Restaurants 25,00 €', 'Lebensmittel Sonst 21 € 14,00 €'],
+            links: [all(3), 'Budget festlegen'],
+          },
+        ],
+      ]) {
+        await click(column(n))
+        assert.deepEqual(await shown(), { ...now, ...state }, n + ' months ago')
+      }
+
+      // Both ways to the bookings lead to those of the chosen month.
+      const list = () =>
+        page(`
+        return [
+          document.querySelector('.expenseFilter span').innerText,
+          ...[...document.querySelectorAll('#results .row b')].map((el) => el.innerText),
+        ].map((line) => line.replace(/\\s+/g, ' '))`)
+      const period = await page(
+        withBookings + "return date(month(app.today, -2, 1), { month: 'long', year: 'numeric' })",
+      )
+      const back = '.expenseFilter [data-act="goto-spending"]'
+      await click('dialog .categoryPeriod .link')
+      const [title, ...amounts] = await list()
+      assert.equal(title, 'Essen & Trinken · ' + period + ' · 39,00 €')
+      assert.deepEqual(amounts.sort(), ['-14,00 €', '-21,00 €', '-4,00 €'])
+      await click(back)
+      await openCategory('Essen & Trinken')
+      assert.deepEqual(await shown(), now)
+      await click(column(2))
+      await click('dialog .compareRow')
+      assert.deepEqual((await list())[0], 'Restaurants · ' + period + ' · 25,00 €')
+      await click(back)
+
+      // Without any spending only the budget is left.
+      await openCategory('Haustier')
+      await click(column(1))
+      assert.deepEqual(await shown(), {
+        detail: '0,00 € · 0 Buchungen',
+        parts: [],
+        links: ['Budget festlegen'],
+        top,
+      })
+      assert.deepEqual(errors, [])
+    })
 
     await t.test('evaluations open their bookings and keep budgets', async () => {
       await open('analysis')

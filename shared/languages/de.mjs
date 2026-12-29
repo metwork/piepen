@@ -1053,6 +1053,7 @@ export default {
   'Show bank notices': 'Bankhinweise zeigen',
   'Show more transactions ({n})': 'Weitere Buchungen anzeigen ({n})',
   'Show new ones only': 'Nur neue zeigen',
+  'Show older': 'Ältere anzeigen',
   'Sign in': 'Anmelden',
   'Sign it out above or end all sign-ins, including this one. If the two-factor app was only on that device, set up another one here.':
     'Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein.',

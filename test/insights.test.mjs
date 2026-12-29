@@ -128,6 +128,11 @@ test('Statement and categories name the same spending in every period', () => {
         label,
       )
       assert.equal(statement.left, statement.income - statement.spent - statement.saved, label)
+      // The course of each category names the same amount and the same bookings.
+      for (const g of groups) {
+        const { total, entries } = categoryTrend(b, g.name).find((p) => p.offset === offset)
+        assert.deepEqual([total, entries.length], [g.amount, g.entries.length], label + g.name)
+      }
     }
   }
   const b = base(s)

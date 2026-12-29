@@ -3827,6 +3827,17 @@ dialog .row.acct {
 .monthTrail button:hover {
   outline: 1px solid var(--accent);
 }
+/* The period that the page shows. */
+.monthTrail [aria-current] {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.insights .history h3 {
+  margin: 18px 0 8px;
+}
+.history > .link {
+  margin-top: 14px;
+}
 @media (prefers-reduced-motion: no-preference) {
   .periodBreakdown[open] > *:not(summary) {
     animation: piepen-enter 0.2s ease-out;
@@ -4406,6 +4417,14 @@ dialog .row.acct {
   margin: 0;
   color: var(--text);
   font-weight: 600;
+}
+.categoryPeriod {
+  display: contents;
+}
+/* The chart keeps its place while the list below it changes its length. */
+dialog:has(.categoryPeriod) {
+  margin-top: 12dvh;
+  max-height: 84dvh;
 }
 /* The only section as long as no bank is connected. */
 .firstSteps {
@@ -5894,6 +5913,7 @@ var init_de = __esm({
       "Show bank notices": "Bankhinweise zeigen",
       "Show more transactions ({n})": "Weitere Buchungen anzeigen ({n})",
       "Show new ones only": "Nur neue zeigen",
+      "Show older": "Ältere anzeigen",
       "Sign in": "Anmelden",
       "Sign it out above or end all sign-ins, including this one. If the two-factor app was only on that device, set up another one here.": "Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein.",
       "Sign out": "Abmelden",
@@ -10932,9 +10952,9 @@ function periodFinder(s, today) {
     salary: !!starts,
     at(offset2) {
       const { start, end } = range(offset2);
-      if (!months2) return { start, end, month: start };
+      if (!months2) return { offset: offset2, start, end, month: start };
       const index2 = months2.length - 1 + offset2;
-      return { start, end, month: months2[index2] || month(months2[0], index2) };
+      return { offset: offset2, start, end, month: months2[index2] || month(months2[0], index2) };
     }
   };
 }
@@ -11097,13 +11117,11 @@ var inCategory = (e, name) => e.cat === name || e.main === name;
 function categoryTrend(base2, name, offset2 = 0, count = 6) {
   const { list } = base2.complete(offset2, count - 1);
   const mine = (e) => e.amount < 0 && inCategory(e, name);
-  const past = list.reverse().map((p) => {
-    const entries2 = base2.entries.filter((e) => mine(e) && within(e.date, p));
-    return { ...p, entries: entries2, due: 0, total: 0 - sum(entries2) };
+  return [...list.reverse(), base2.at(offset2)].map((p) => {
+    const entries = base2.during(p.offset).filter(mine);
+    const due = p.offset ? 0 : 0 - sum(base2.due.filter(mine));
+    return { ...p, entries, due, total: due - sum(entries) };
   });
-  const entries = base2.during(offset2).filter(mine);
-  const due = offset2 ? 0 : 0 - sum(base2.due.filter(mine));
-  return [...past, { ...base2.at(offset2), entries, due, total: due - sum(entries) }];
 }
 function budgetStatus(base2) {
   const period = base2.at(0);
@@ -11627,6 +11645,8 @@ var app = {
   contractOrder: "interval",
   contractFilter: "all",
   monthOffset: 0,
+  // How many periods the history of the statement goes back, once older ones are asked for.
+  historyBack: 0,
   year: 0,
   comparison: [],
   merchantFilter: "",
@@ -14692,8 +14712,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.29-2";
-var fingerprint = "32176de78f7d";
+var version = "2026.12.29-3";
+var fingerprint = "87bd0bb9d792";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -16218,6 +16238,155 @@ function accountsPage() {
   return '<div class="accountLayout">' + overview2 + bankSection() + "</div>";
 }
 
+// web/ui/chart.mjs
+function dailyBalances({ balance, rows: rows2 }, past, points) {
+  const totals = /* @__PURE__ */ new Map();
+  for (const r of rows2) {
+    const d = r.date > app.today ? app.today : r.date;
+    totals.set(d, (totals.get(d) || 0) + r.amount);
+  }
+  const data = [{ date: app.today, balance }];
+  for (let i = 0; i < past; i++) {
+    const p = data[0];
+    data.unshift({ date: day(p.date, -1), balance: p.balance - (totals.get(p.date) || 0) });
+  }
+  return [...data, ...points];
+}
+function sparkline(dataSet, past, points) {
+  const data = dailyBalances(dataSet, past, points);
+  const values = data.map((p) => p.balance);
+  const [min, max] = [Math.min(...values), Math.max(...values)];
+  const x = (i) => 100 * i / (data.length - 1);
+  const y = (i) => max === min ? 50 : 92 - 84 * (values[i] - min) / (max - min);
+  const line4 = (from, to, color, dash = "") => '<path d="M' + Array.from(
+    { length: to - from + 1 },
+    (_, i) => [x(from + i), y(from + i)].map((v) => v.toFixed(1)).join(" ")
+  ).join(" L") + '" stroke="var(' + color + ')" vector-effect="non-scaling-stroke"' + dash + "/>";
+  return '<span class="sparkline" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-width="2">' + line4(past, data.length - 1, "--forecast", ' stroke-dasharray="5 4"') + line4(0, past, "--history") + '</svg><i style="left:' + x(past) + "%;top:" + y(past) + '%"></i></span>';
+}
+function chart(n, dataSet, points) {
+  const past = Math.round(n / 2);
+  const data = dailyBalances(dataSet, past, points);
+  const end = data.length - 1;
+  const bounds = data.flatMap((p) => [
+    p.low ?? p.balance,
+    p.high ?? p.balance,
+    p.events ? p.low - sum(p.events) : p.balance
+  ]);
+  const min = Math.min(...bounds), max = Math.max(...bounds);
+  const unit = 10 ** Math.floor(Math.log10(Math.max(1, (max - min) / 4)));
+  const step = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12.5, 15, 20].map((v) => Math.ceil(v * unit)).find((v) => Math.ceil(max / v) - Math.floor(min / v) <= 4);
+  const top = Math.ceil(max / step) * step + (max === min ? 2 * step : 0);
+  const x = (i) => i / end * 600, y = (v) => 14 + (top - v) / step * 44;
+  function path(start, finish, k = "balance") {
+    const value = (i) => data[i][k] ?? data[i].balance;
+    let d = "M" + x(start) + " " + y(value(start));
+    for (let i = start + 1; i <= finish; i++) {
+      const event = sum(data[i].events || []);
+      d += " L" + x(i) + " " + y(value(i) - event);
+      if (event) d += " V" + y(value(i));
+    }
+    return d;
+  }
+  const ticks = Array.from(
+    { length: 5 },
+    (_, i) => '<small style="top:' + (14 + 44 * i) / 2.05 + '%">' + (app.hidden ? "•••" : scaleMoney(top - i * step)) + '</small><i style="top:' + (14 + 44 * i) / 2.05 + '%"></i>'
+  ).join("");
+  const line4 = (d, attr = "") => '<path d="' + d + '" stroke="var(' + (attr ? "--forecast" : "--history") + ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
+  const times = Array.from({ length: 6 }, (_, i) => Math.round(i * end / 5)).filter(
+    (i) => !past || Math.abs(i - past) > end * 0.09
+  );
+  if (past) times.push(past);
+  times.sort((a, b) => a - b);
+  const label2 = (i) => '<em style="left:' + i / end * 100 + '%" class="' + (i === past ? "blue" : i === end ? "end" : "") + '">' + (i === past ? t("Today") : date2(data[i].date)) + "</em>";
+  const band = path(past, end, "high") + points.slice().reverse().map((p, j) => " L" + x(end - j) + " " + y(p.low) + " V" + y(p.low - sum(p.events))).join("") + " Z";
+  const payday = points.find((p) => p.events.some((e) => e.salary));
+  const lowest = coverage(dataSet.balance, points).low;
+  const markers = data.map((p, i) => {
+    if (!p.events && i !== past) return "";
+    const pos = ' style="left:' + i / end * 100 + "%;top:" + y(p.balance) / 2.05 + '%"';
+    const dot2 = (kind, title2) => '<span class="mark ' + kind + '" title="' + title2 + '"' + pos + "></span>";
+    return (p.events?.some((e) => e.amount < 0) ? dot2("debit", t("Expense")) : "") + (p.events?.some((e) => e.amount > 0) ? dot2(
+      p === payday ? "payday" : "credit",
+      p === payday ? t("Next salary") : t("Income|one payment")
+    ) : "") + (lowest === p || !lowest.date && i === past ? dot2("bottom", t("Lowest balance")) : "");
+  }).join("");
+  window.graph = data;
+  return '<div class="graph" tabindex="0" role="slider" aria-label="' + t("Balance per day") + '" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line4(path(0, past)) + line4(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label2).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
+}
+function dayItems(p) {
+  return [...p.events, ...p.estimates].map(
+    (r, i) => '<div class="dayitem"><span>' + esc(i < p.events.length ? shopTitle(r) : categoryName(r.name)) + " <small>" + (i >= p.events.length ? t("estimated") : r.pending ? t("pending") : r.overdue ? t("overdue") + " · " + date2(r.date) : r.date === app.today ? t("due today") : r.salary ? t("salary") : t("regular")) + "</small></span>" + amountTag(r.amount) + "</div>"
+  ).join("") || "<p>" + t("No payments expected.") + "</p>";
+}
+function bindChart(g) {
+  const data = window.graph, last = data.length - 1, readout = $(".readout"), pointer = $(".pointer");
+  function show(index2) {
+    const i = Math.min(last, Math.max(0, index2)), p = data[i];
+    g.setAttribute("aria-valuenow", i);
+    const title2 = (p.date === app.today ? t("Today") : date2(p.date, { weekday: "short", day: "numeric", month: "short" })) + " · " + fmt(p.balance);
+    g.setAttribute("aria-valuetext", title2);
+    pointer.hidden = false;
+    pointer.style.left = i / last * 100 + "%";
+    readout.hidden = false;
+    readout.innerHTML = "<strong>" + title2 + "</strong>" + (p.events ? dayItems(p) : "");
+  }
+  g.onpointermove = g.onpointerdown = (e) => {
+    if (e.type === "pointerdown") g.setPointerCapture(e.pointerId);
+    show(Math.round((e.clientX - g.getBoundingClientRect().left) / g.clientWidth * last));
+  };
+  g.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      pointer.hidden = readout.hidden = true;
+      return;
+    }
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    show(
+      e.key === "Home" ? 0 : e.key === "End" ? last : +g.getAttribute("aria-valuenow") + (e.key === "ArrowRight" ? 1 : -1)
+    );
+  };
+}
+
+// web/ui/contract-lines.mjs
+var periods = () => ({
+  1: t("Monthly"),
+  2: t("Every two months"),
+  3: t("Quarterly"),
+  6: t("Half-yearly"),
+  12: t("Yearly")
+});
+var shownContracts = () => [...app.active, ...app.suggestions];
+var contractAt = (index2) => shownContracts()[index2];
+var placeOf = (c) => shownContracts().indexOf(c);
+function dueState(c, { named, format = date2, reserved = app.reserved } = {}) {
+  const hold = reserved.get(paymentKey(c));
+  if (hold) return t("Pending") + " · " + format(budgetDate(hold));
+  const due = { day: format(c.next) };
+  if (app.data.excludedPayments?.includes(paymentKey(c))) return t("Excluded on {day}", due);
+  if (c.next < app.today) return t("Overdue since {day}", due);
+  return named ? t("Next payment {day}", due) : due.day;
+}
+function endState(c, format) {
+  const last = { day: format(c.end) };
+  return c.end < app.today ? t("Ended on {day}", last) : t("Canceled, ends on {day}", last);
+}
+function contractLine(c) {
+  const reviewed = app.page === "review";
+  const about = [
+    esc(categoryName(category(c, app.data))),
+    // Confirming it confirms the rhythm as well, which the date alone does not tell.
+    reviewed && (!c.next || c.interval !== 1) && periods()[c.interval],
+    c.next && dueState(c),
+    c.variable && t("variable")
+  ].filter(Boolean);
+  return btn(
+    "plan-" + placeOf(c),
+    shopLine(c) + "<small>" + about.join(" · ") + "</small>" + (reviewed ? '<small class="reason">' + esc(recognitionReason(c)) + "</small>" : c.manual ? "" : '<small class="unconfirmed">' + t("Not confirmed") + "</small>") + (c.end ? '<small class="endDate">' + endState(c, (d) => date2(d, { dateStyle: "medium" })) + "</small>" : "") + (c.next && c.increase ? '<small class="increase">↗ ' + t("Up by {amount}", { amount: fmt(c.increase) }) + (c.foreign ? " · " + t("Foreign currency") : "") + "</small>" : "") + "</span>" + amountTag(c.amount, fmt(c.amount)),
+    "row contract"
+  );
+}
+
 // web/ui/booking-chart.mjs
 function monthDetail({ d, items, total }) {
   const month3 = date2(d, { month: "long" });
@@ -16281,45 +16450,6 @@ function wireChart() {
     e.preventDefault();
     choose2(e.target.closest("[data-detail]"));
   };
-}
-
-// web/ui/contract-lines.mjs
-var periods = () => ({
-  1: t("Monthly"),
-  2: t("Every two months"),
-  3: t("Quarterly"),
-  6: t("Half-yearly"),
-  12: t("Yearly")
-});
-var shownContracts = () => [...app.active, ...app.suggestions];
-var contractAt = (index2) => shownContracts()[index2];
-var placeOf = (c) => shownContracts().indexOf(c);
-function dueState(c, { named, format = date2, reserved = app.reserved } = {}) {
-  const hold = reserved.get(paymentKey(c));
-  if (hold) return t("Pending") + " · " + format(budgetDate(hold));
-  const due = { day: format(c.next) };
-  if (app.data.excludedPayments?.includes(paymentKey(c))) return t("Excluded on {day}", due);
-  if (c.next < app.today) return t("Overdue since {day}", due);
-  return named ? t("Next payment {day}", due) : due.day;
-}
-function endState(c, format) {
-  const last = { day: format(c.end) };
-  return c.end < app.today ? t("Ended on {day}", last) : t("Canceled, ends on {day}", last);
-}
-function contractLine(c) {
-  const reviewed = app.page === "review";
-  const about = [
-    esc(categoryName(category(c, app.data))),
-    // Confirming it confirms the rhythm as well, which the date alone does not tell.
-    reviewed && (!c.next || c.interval !== 1) && periods()[c.interval],
-    c.next && dueState(c),
-    c.variable && t("variable")
-  ].filter(Boolean);
-  return btn(
-    "plan-" + placeOf(c),
-    shopLine(c) + "<small>" + about.join(" · ") + "</small>" + (reviewed ? '<small class="reason">' + esc(recognitionReason(c)) + "</small>" : c.manual ? "" : '<small class="unconfirmed">' + t("Not confirmed") + "</small>") + (c.end ? '<small class="endDate">' + endState(c, (d) => date2(d, { dateStyle: "medium" })) + "</small>" : "") + (c.next && c.increase ? '<small class="increase">↗ ' + t("Up by {amount}", { amount: fmt(c.increase) }) + (c.foreign ? " · " + t("Foreign currency") : "") + "</small>" : "") + "</span>" + amountTag(c.amount, fmt(c.amount)),
-    "row contract"
-  );
 }
 
 // web/ui/followers.mjs
@@ -16760,101 +16890,6 @@ function pendingDialog(index2) {
       "The bank has reported this transaction provisionally. Amount and date can still change. You can edit it as soon as it is booked."
     ) + "</span></p>" + (more && foldedBox("list", t("Bank data"), more))
   );
-}
-
-// web/ui/categories.mjs
-function family(main, children) {
-  const entry3 = (name, content2) => '<button type="button" data-cat="' + esc(name) + '">' + content2 + "</button>";
-  const own = (name) => paint(name) !== paint(main);
-  return '<div class="catFamily">' + entry3(main, dot(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("next")) + (children.length ? "<div>" + children.map((name) => entry3(name, (own(name) ? dot(name) : "") + esc(labelText(name)))).join("") + "</div>" : "") + "</div>";
-}
-function manage({ term = "", top = 0 } = {}) {
-  const names2 = labelNames(app.data).sort((a, b) => byName(categoryName(a), categoryName(b)));
-  const parent = (name) => parentOf(app.data, name);
-  const alone = (name) => !names2.includes(parent(name));
-  const mains = names2.filter((name) => alone(name) || !alone(parent(name)));
-  const inside = (main) => names2.filter((name) => parent(name) === main);
-  modal(
-    t("Categories"),
-    backToSettings() + '<div class="catTools"><input type="search" id="findCategory" aria-label="' + t("Search category") + '" placeholder="' + t("Search category") + '"><button type="button" class="primary" data-cat="" aria-label="' + t("New category") + '">' + icon("plus") + t("New") + '</button></div><div class="catFamilies">' + mains.map((main) => family(main, inside(main))).join("") + '</div><p id="noCategories" hidden>' + t("No matching category.") + "</p>"
-  );
-  const search = $("#findCategory");
-  const list = $(".catFamilies");
-  search.oninput = () => {
-    const typed2 = search.value.trim().toLowerCase();
-    const matches = (el) => el.textContent.toLowerCase().includes(typed2);
-    for (const row of list.children) {
-      const [main, ...children] = row.querySelectorAll("button");
-      for (const child of children) child.hidden = !matches(main) && !matches(child);
-      row.hidden = !matches(main) && children.every((child) => child.hidden);
-    }
-    list.hidden = [...list.children].every((row) => row.hidden);
-    $("#noCategories").hidden = !list.hidden;
-  };
-  search.value = term;
-  search.oninput();
-  dialog.scrollTop = top;
-  $("dialog form").onclick = (e) => {
-    const name = e.target.closest("[data-cat]")?.dataset.cat;
-    if (name === void 0) return;
-    const here = { term: search.value, top: dialog.scrollTop };
-    labelForm(name, () => manage(here));
-  };
-}
-function labelForm(old, back) {
-  const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
-  const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
-  const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
-  const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1];
-  modal(
-    old ? t("Edit category") : t("New category"),
-    backLink("back", t("Categories")) + field(
-      t("Name"),
-      "labelName",
-      categoryName(old),
-      'maxlength="40" required ' + (builtin ? "readonly" : "")
-    ) + (children ? "<p>" + t("Main category with subcategories") + "</p>" : "<label>" + t("Belongs to") + pick(
-      "parent",
-      {
-        "": t("Main category of its own"),
-        ...Object.fromEntries(parents2.map((k) => [k, categoryName(k)]))
-      },
-      parentOf(app.data, old)
-    ) + "</label>") + field(t("Color"), "color", color, 'type="color"') + field(t("Symbol or emoji"), "symbol", app.data.labels[old]?.symbol || "", 'maxlength="8"') + (old && !builtin ? btn("delLabel", t("Delete category"), "danger") : ""),
-    (f) => {
-      changeLabel(app.data, old, builtin ? old : f.labelName.trim(), {
-        parent: f.parent || "",
-        color: f.color === color ? app.data.labels[old]?.color || "" : f.color,
-        symbol: f.symbol.trim()
-      });
-      app.filter = app.expenseSelection = "";
-      return save(t("Category saved"), back);
-    }
-  );
-  $("[data-act=back]").onclick = back;
-  if (old && !builtin)
-    $('[data-act="delLabel"]').onclick = () => {
-      modal(
-        t("Delete category?"),
-        backLink("back", t("Edit category")) + "<p>" + t("Its transactions are categorized again. Subcategories become main categories.") + "</p>",
-        () => {
-          for (const r of app.data.rows) if (r.cat === old) delete r.cat;
-          for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat;
-          for (const k of Object.keys(app.data.tags))
-            if (app.data.tags[k] === old) delete app.data.tags[k];
-          for (const item of Object.values(app.data.labels))
-            if (item.parent === old) item.parent = "";
-          for (const [id, shop] of Object.entries(app.data.shops || {}))
-            if (shop.cat === old) removeShop(app.data, id);
-          delete app.data.labels[old];
-          if (app.data.budgets) delete app.data.budgets[old];
-          app.filter = app.expenseSelection = "";
-          return save(t("Category deleted"), back);
-        },
-        t("Delete")
-      );
-      $("[data-act=back]").onclick = () => labelForm(old, back);
-    };
 }
 
 // web/ui/contract-bookings.mjs
@@ -17613,6 +17648,600 @@ function separateDialog(pair, back) {
     }
   );
   form.querySelector("[data-act=back]").onclick = back;
+}
+
+// web/ui/payments.mjs
+function paymentRows(items, { weekday = false } = {}) {
+  const format = { ...weekday && { weekday: "short" }, day: "numeric", month: "short" };
+  return items.map((r) => {
+    const index2 = app.active.findIndex((c) => c.id === r.id);
+    const due = r.pending ? budgetDate(r) : r.date;
+    const state = r.pending ? t("Pending") : r.excluded ? t("Excluded") : r.overdue && t("Overdue");
+    return '<div class="paymentItem">' + btn(
+      r.pending ? pendingAction(r) : "payment-" + index2 + "-" + r.date,
+      shopLine(r) + '<small class="' + (r.overdue && !r.excluded ? "latePayment" : "") + '">' + (state ? state + " · " : "") + (due === app.today ? t("Today") : date2(due, format)) + "</small></span>" + amountTag(r.amount) + icon("right"),
+      "row paymentLink"
+    ) + "</div>";
+  }).join("");
+}
+function paymentDialog(arg) {
+  const split = arg.indexOf("-"), index2 = Number(arg.slice(0, split)), due = arg.slice(split + 1);
+  const c = app.active[index2];
+  if (!c) return;
+  const event = payments(app.data, app.today, due, [c]).find((r) => r.date === due);
+  if (!event) return;
+  const effect = (planned) => planned ? t("Counts toward “Available” and the forecast") : t("Does not count. The contract continues.");
+  const last = c.rows[0];
+  const form = modal(
+    event.overdue && !event.excluded ? t("Overdue payment") : t("Expected payment"),
+    itemHeader(c, date2(due, { weekday: "long", day: "numeric", month: "long" })) + '<div class="txBox"><div class="txRow"><span>' + t("Account") + "</span><b>" + esc(account(c.account).name) + '</b></div><div class="txPair">' + btn(
+      "plan-" + index2,
+      "<span>" + t("Contract") + "</span><span><b>" + periods()[c.interval] + "</b><small>" + (last ? t("Last on {day}", { day: date2(last.date) }) : t("No transaction yet")) + "</small></span>" + icon("right"),
+      "txRow"
+    ) + "</div>" + toggle(
+      "planned",
+      !event.excluded,
+      "<span>" + t("Include this payment") + '<small aria-live="polite">' + effect(!event.excluded) + "</small></span>"
+    ) + "</div>",
+    ({ planned }) => {
+      setPaymentExcluded(app.data, event, !planned);
+      return save(planned ? t("Payment included") : t("Payment left out"));
+    }
+  );
+  saveButton(form).hidden = true;
+  form.elements.planned.onchange = ({ target }) => {
+    form.querySelector(".txToggle small").textContent = effect(target.checked);
+    offerSaving(target);
+  };
+}
+
+// web/ui/contracts.mjs
+var contractPayments = () => scheduledPayments(app.data, app.today, day(app.today, 90), app.active).filter((r) => !r.pending);
+function calendarPage() {
+  const payments2 = contractPayments();
+  const months2 = [...new Set(payments2.map((r) => r.date.slice(0, 7)))];
+  return months2.map(
+    (month3) => "<section><h2>" + date2(month3 + "-01", { month: "long", year: "numeric" }) + "</h2>" + paymentRows(
+      payments2.filter((r) => r.date.startsWith(month3)),
+      { weekday: true }
+    ) + "</section>"
+  ).join("") || "<section><p>" + t("No payment is planned in the next 90 days.") + "</p></section>";
+}
+var summaryRow = (target, symbol, title2, hint, value = "") => btn(
+  "goto-" + target,
+  '<span class="badge">' + icon(symbol) + "</span><span>" + title2 + "<small>" + hint + "</small></span>" + value + icon("right"),
+  "row"
+);
+function reviewRow(pending, duplicates, parallelCount) {
+  const warnings = duplicates + app.missing.length;
+  if (!pending.length && !warnings && !parallelCount) return "";
+  return summaryRow(
+    "review",
+    "shield",
+    warnings ? plural(warnings, "{n} notice to check", "{n} notices to check") : parallelCount ? t("Check parallel subscriptions") : plural(pending.length, "{n} contract to review", "{n} contracts to review"),
+    warnings ? [duplicates && t("Possible duplicates"), app.missing.length && t("Missing payments")].filter(Boolean).join(" · ") : parallelCount ? t("Assign names and categories") : pending.slice(0, 3).map((c) => esc(shopTitle(c))).join(" · ")
+  );
+}
+function calendarRow() {
+  const first = contractPayments().find((c) => !c.excluded);
+  if (!first && !app.active.some((c) => c.next)) return "";
+  const due = (day2) => first.date < app.today ? t("Overdue since {day}", { day: day2 }) : first.date === app.today ? t("Next payment today") : t("Next payment {day}", { day: day2 });
+  return summaryRow(
+    "calendar",
+    "calendar",
+    t("Contract calendar"),
+    first ? due(date2(first.date)) + " · " + esc(shopTitle(first)) : t("Next 90 days")
+  );
+}
+var contractFilters = () => ({
+  all: t("All contracts"),
+  confirmed: t("Confirmed"),
+  auto: t("Not confirmed"),
+  increase: t("Price increases"),
+  cancelled: t("Canceled")
+});
+var filterChecks = {
+  all: () => true,
+  confirmed: (c) => c.manual,
+  auto: (c) => !c.manual,
+  increase: (c) => c.next && c.increase,
+  cancelled: (c) => c.end
+};
+var lines = (list) => '<section class="compact">' + list.map(contractLine).join("") + "</section>";
+function contractList(items) {
+  return [-1, 0, 1].map((sign) => {
+    const list = items.filter(
+      (c) => (c.amount < 0 && c.cat === special.savings ? 0 : Math.sign(c.amount)) === sign
+    );
+    if (!list.length) return "";
+    const group2 = (title2, part) => '<div class="flex groupTitle"><b>' + title2 + " (" + part.length + ")</b>" + (app.contractOrder === "interval" ? "<b>" + fmt(Math.abs(sum(part))) + "</b>" : "") + "</div>" + lines(part);
+    if (app.contractOrder !== "date")
+      list.sort(
+        (a, b) => app.contractOrder === "name" ? byName(shopTitle(a), shopTitle(b)) : Math.abs(b.amount) - Math.abs(a.amount)
+      );
+    return '<h2 class="subhead">' + (sign === 1 ? t("Income") : sign === 0 ? t("Savings & investments") : t("Spending")) + "</h2>" + (app.contractOrder === "interval" ? Object.entries(periods()).map(([n, title2]) => {
+      const part = list.filter((c) => c.interval === +n);
+      return part.length ? group2(title2, part) : "";
+    }).join("") : group2(t("Contracts"), list));
+  }).join("");
+}
+function contractPanel() {
+  app.contractPairs = duplicateContracts(app.data, app.active);
+  app.missing = missingDebits(app.data, app.today);
+  app.suggestions = irregular(app.data, app.today, app.active);
+  if (app.page === "review") return reviewPage();
+  if (app.page === "calendar") return calendarPage();
+  const duplicates = app.contractPairs.filter((pair) => !distinctBillingDays(...pair)).length;
+  const pending = [
+    ...app.suggestions.filter((c) => c.possibleOwner),
+    ...app.suggestions.filter((c) => !c.possibleOwner),
+    ...app.active.filter((c) => !c.manual)
+  ];
+  const shown = app.active.filter(filterChecks[app.contractFilter]);
+  const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end));
+  return '<section class="compact">' + reviewRow(pending, duplicates, app.contractPairs.length - duplicates) + summaryRow(
+    "fixed",
+    "repeat",
+    t("Spending on contracts"),
+    t("Average per month"),
+    "<b>" + fmt(monthlyCosts(app.active)) + "</b>"
+  ) + calendarRow() + '</section><div class="flex search sort">' + pick(
+    "contractOrder",
+    {
+      interval: t("By interval"),
+      date: t("By date"),
+      name: t("By name"),
+      amount: t("By amount")
+    },
+    app.contractOrder
+  ) + pick("contractFilter", contractFilters(), app.contractFilter) + "</div>" + (contractList(shown.filter((c) => c.next)) + (archived.length ? '<h2 class="subhead">' + t("No further payments") + "</h2>" + lines(archived) : "") || "<section>" + t("No matching contracts.") + "</section>");
+}
+
+// web/ui/news.mjs
+var atFirst = 3;
+var rhythm2 = (interval) => ({
+  1: t("a month"),
+  2: t("every two months"),
+  3: t("a quarter"),
+  6: t("every six months"),
+  12: t("a year")
+})[interval];
+var kinds2 = {
+  short: ({ account: account2, missing, date: day2 }) => ({
+    symbol: "alert",
+    title: t("{account}: not enough money", { account: esc(account2.name) }),
+    about: t("About {amount} short by {day}", { amount: euros(missing), day: date2(day2) }),
+    act: "outlook-" + account2.id
+  }),
+  double: ({ key: key2, pair }, name) => ({
+    title: t("Possibly charged twice"),
+    about: t("{name}, {amount} twice", { name, amount: fmt(-pair[0].amount) }),
+    find: () => unusual(base()).doubled.find(([r]) => key2 === "double:" + rowKey(r)) || []
+  }),
+  missing: ({ contract }, name) => ({
+    title: t("Payment missing?"),
+    about: t("{name}, expected on {day}", { name, day: date2(contract.date) }),
+    act: "missed-" + app.missing.indexOf(contract)
+  }),
+  contract: ({ contract }, name) => ({
+    title: t("New contract recognized"),
+    about: name + ", " + fmt(Math.abs(contract.amount)) + " " + rhythm2(contract.interval),
+    act: "plan-" + placeOf(contract)
+  }),
+  price: ({ contract, r, old }, name) => ({
+    title: t("{name} has become more expensive", { name }),
+    about: t("{price} instead of {before} {rhythm}", {
+      price: fmt(-r.amount),
+      before: fmt(old),
+      rhythm: rhythm2(contract.interval)
+    }),
+    act: "plan-" + placeOf(contract)
+  }),
+  expense({ r, usual }, name) {
+    const amounts = { name, amount: euros(-r.amount), usual: euros(usual) };
+    return {
+      title: t("Unusually high expense"),
+      about: usual ? t("{name}, {amount} instead of about {usual}", amounts) : name + ", " + amounts.amount,
+      act: "edit-" + app.data.rows.indexOf(r)
+    };
+  },
+  due: ({ payment }, name) => ({
+    title: t("{name} is due soon", { name }),
+    about: t("{amount} on {day}, once {rhythm}", {
+      amount: euros(-payment.amount),
+      day: date2(payment.date),
+      rhythm: rhythm2(payment.interval)
+    }),
+    act: "plan-" + placeOf(app.active.find((c) => c.id === payment.id))
+  }),
+  budget({ name, spent, limit }) {
+    const { now, at } = base();
+    const left2 = now ? now.days : distance(at(0).end, app.today) + 1;
+    const amounts = { amount: euros(spent), total: euros(limit) };
+    return {
+      symbol: "analysis",
+      title: t("{name} budget used up", { name: esc(categoryName(name)) }),
+      about: left2 > 0 ? plural(
+        left2,
+        "{amount} of {total}, {n} day to go",
+        "{amount} of {total}, {n} days to go",
+        amounts
+      ) : t("{amount} of {total}", amounts),
+      act: "goto-budgets"
+    };
+  },
+  period: (last) => ({
+    symbol: "calendar",
+    title: t("{month} is over", { month: periodTitle(last, { month: "long" }) }),
+    about: last.left < 0 ? t("You were {amount} short", { amount: euros(-last.left) }) : t("{amount} left over", { amount: euros(last.left) }),
+    act: "lastPeriod"
+  })
+};
+var symbolBadge = (symbol) => '<span class="badge round">' + icon(symbol) + "</span>";
+var content = (picture, { title: title2, about }) => picture + "<span><b>" + title2 + "</b><small>" + about + "</small></span>";
+function line3(item, index2) {
+  const { contract, payment, pair, r } = item;
+  const about = contract || payment || r || pair?.[0];
+  const shop = about && shopTitle(about);
+  const told = kinds2[item.kind](item, shop && esc(shop));
+  const { symbol, title: title2, act, find: find4 } = told;
+  const text = content(symbol ? symbolBadge(symbol) : bookingBadge(about, shop), told);
+  const urgent = item.kind === "short";
+  return '<div class="newsLine' + (urgent ? " urgent" : "") + '">' + (find4 ? listButton(title2, shop, find4, text, "row") : btn(act, text, "row")) + (urgent ? "" : quick("closeNews-" + index2, t("Hide: {title}", { title: title2 }), "close")) + // Whoever knows the contract need not open it.
+  (item.kind === "contract" ? '<div class="newsAnswers">' + btn("rejectListed-" + placeOf(contract), t("Not a contract")) + btn("confirmListed-" + placeOf(contract), icon("check") + t("Confirm")) + "</div>" : "") + "</div>";
+}
+var bankLine = (issue) => '<div class="newsLine urgent"><div class="row">' + content(symbolBadge(issue.symbol), issue) + "</div>" + issue.button + "</div>";
+function newsPanel() {
+  resetLists();
+  app.news = news(base());
+  app.missing = app.news.filter((x) => x.kind === "missing").map((x) => x.contract);
+  const issue = bankIssue();
+  const lines2 = [...issue ? [bankLine(issue)] : [], ...app.news.map(line3)];
+  if (!lines2.length) return "";
+  const shown = app.allNews ? lines2 : lines2.slice(0, atFirst);
+  const others = lines2.length - shown.length;
+  return '<div class="news"><h2 class="subhead">' + t("News") + "</h2><section>" + shown.join("") + (others ? btn("allNews", t("Show {n} more", { n: others }), "link") : "") + "</section></div>";
+}
+function showAllNews() {
+  app.allNews = true;
+  render();
+  const next = document.querySelectorAll(".newsLine")[atFirst];
+  next?.querySelector("button").focus({ preventScroll: true });
+}
+var closeNews = (index2) => answer("closeNews-" + index2, () => {
+  hideNews(app.data, app.news[index2].key, app.today);
+  return save(t("Notice hidden"));
+});
+
+// web/ui/home.mjs
+function reservations2() {
+  const held = pendingRows(app.data, app.today);
+  if (!held.length) return "";
+  const total = sum(held);
+  return '<div class="paymentItem">' + btn(
+    "goto-transactions",
+    '<span class="badge round">' + icon("clock") + "</span><span>" + plural(held.length, "{n} pending transaction", "{n} pending transactions") + "<small>" + t("Not booked yet") + '</small></span><b class="' + (total > 0 ? "green" : "") + '">' + signed(total) + "</b>" + icon("right"),
+    "row paymentLink"
+  ) + "</div>";
+}
+function overview() {
+  const fresh = newCounts();
+  const accounts = openAccounts(app.data);
+  const kinds3 = new Set(accounts.map(kindKey));
+  const groups = Object.entries(byKind()).map(([id, title2]) => {
+    const list = accounts.filter((a) => kindKey(a) === id);
+    if (!list.length) return "";
+    const line4 = (key2, name, balance, symbol, item) => btn(
+      "ledger-" + key2,
+      withCircle(
+        item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>",
+        countCircle(key2, fresh)
+      ) + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">' + t("Partly synchronized") + "</small>" : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
+      "row"
+    );
+    return '<details class="accounts"' + foldState(id) + "><summary>" + title2 + countCircle(id, fresh) + icon("down") + "</summary><section>" + (list.length > 1 ? line4(
+      id,
+      id === "@saving" ? t("All savings accounts") : t("All everyday accounts"),
+      list.reduce((v, a) => v + a.balance, 0),
+      "list"
+    ) : "") + list.map((a) => line4(a.id, a.name, a.balance, "accounts", a)).join("") + "</section></details>";
+  }).join("");
+  return dataState() + missingBalance() + summary() + newsPanel() + '<div class="homeGrid"><div>' + groups + (kinds3.size > 1 ? '<section class="totals">' + btn(
+    "goto-transactions",
+    t("Total") + "<b>" + fmt(app.data.balance) + "</b>" + icon("right"),
+    "row"
+  ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-accounts", t("Manage accounts"), "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + t("Add account"), "link") : "") + "</div></div><div>" + panel(t("Latest transactions"), "transactions", rows(app.data.rows.slice(0, 5))) + panel(
+    t("Upcoming payments"),
+    "calendar",
+    reservations2() + (paymentRows(
+      contractPayments().filter((c) => !c.excluded && c.amount < 0).slice(0, 5)
+    ) || "<p>" + t("No upcoming payments in the next 90 days.") + "</p>")
+  ) + "</div></div>";
+}
+var missingSalary = () => t(
+  "No salary payment found. Choose the calendar month in the settings or assign the category Salary to a transaction."
+);
+var missingSalarySection = () => "<section><h2>" + t("Available until payday") + "</h2><p>" + missingSalary() + "</p>" + btn("settings", t("Change period"), "link") + "</section>";
+function summary() {
+  const v = base().now;
+  const title2 = app.data.availableUntil === "month" ? t("Available until the end of the month") : t("Available until payday");
+  const remaining = !v ? t("Choose a period") : !v.days ? t("Salary outstanding") : plural(v.days, "{n} day", "{n} days");
+  const content2 = '<span class="flex"><b>' + title2 + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v, app.contractOf)) + '%"></i></span>' : "<small>" + missingSalary() + "</small>");
+  return btn("goto-statistics", content2, "summaryCard");
+}
+
+// web/ui/pages.mjs
+var pages = () => ({
+  overview: t("Overview"),
+  transactions: t("Transactions"),
+  contracts: t("Contracts"),
+  accounts: t("Accounts"),
+  calendar: t("Calendar"),
+  review: t("Review"),
+  analysis: t("Insights"),
+  statistics: t("Monthly statement"),
+  spending: t("Spending"),
+  budgets: t("Budgets"),
+  forecast: t("Forecast"),
+  reserve: t("Emergency fund"),
+  savings: t("Savings rate"),
+  fixed: t("Fixed costs"),
+  unusual: t("Unusual activity"),
+  year: t("Year in review")
+});
+var formerPages = {
+  übersicht: "overview",
+  uebersicht: "overview",
+  buchungen: "transactions",
+  verträge: "contracts",
+  vertraege: "contracts",
+  konten: "accounts",
+  kalender: "calendar",
+  prüfen: "review",
+  pruefen: "review",
+  analysen: "analysis",
+  monatsbilanz: "statistics",
+  statistik: "statistics",
+  ausgaben: "spending",
+  prognose: "forecast",
+  notgroschen: "reserve",
+  sparquote: "savings",
+  fixkosten: "fixed",
+  auffälligkeiten: "unusual",
+  jahresrückblick: "year"
+};
+function currentPage() {
+  const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase();
+  if (Object.hasOwn(pages(), hash)) return hash;
+  const id = formerPages[hash];
+  if (id) history.replaceState(null, "", "#" + id);
+  return id || "overview";
+}
+
+// web/ui/analysis.mjs
+var restTitle = (p) => p.now ? t("Available") : t("Left over");
+function periodCard() {
+  const b = base();
+  const p = periodStatement(b, app.monthOffset);
+  const line4 = (label2, amount, style = "") => '<span class="' + style + '">' + label2 + "<b>" + fmt(amount) + "</b></span>";
+  return '<section class="periodCard">' + periodStepper(b) + btn(
+    "goto-statistics",
+    line4(t("Income"), p.income) + line4(t("Spending"), 0 - p.spent) + (p.saved ? line4(t("Saved|money"), 0 - p.saved) : "") + line4(restTitle(p), p.left, "rest" + (p.left < 0 && !app.hidden ? " negative" : "")),
+    "sumLines"
+  ) + '<div class="flex"><p class="hint">' + (!b.known(app.monthOffset) ? incomplete(b) : p.expected ? t("Including all payments expected until {day}", { day: date2(p.end) }) : "") + "</p>" + btn("goto-statistics", t("In detail") + " " + icon("right"), "link") + "</div></section>";
+}
+var shownCategories = 5;
+function spendingCard() {
+  const comparison = categoryComparison(base(), app.monthOffset);
+  const { groups, periods: periods2 } = comparison;
+  app.comparison = groups;
+  const spent = groups.filter((g) => g.amount);
+  const top = spent.length > shownCategories + 1 ? spent.slice(0, shownCategories) : spent;
+  const others = spent.slice(top.length);
+  const parts = top.map((g) => [paint(g.name), g.amount]);
+  if (others.length) parts.push([restColor, sum(others)]);
+  const row = (g) => btn(
+    "compareCategory-" + groups.indexOf(g),
+    dot(g.name) + "<span>" + esc(labelText(g.name)) + "</span>" + (periods2 > 1 ? difference(g) : "") + "<b>" + euros(g.amount) + "</b>",
+    "row amountRow"
+  );
+  return '<section class="spendingCard"><div class="flex"><h2>' + t("Spending in {month}", { month: periodTitle(comparison, { month: "long" }) }) + "</h2>" + btn("goto-spending", t("Show all") + " " + icon("right"), "link") + "</div>" + (spent.length ? verdict(comparison) + splitBar(parts) + top.map(row).join("") + (others.length ? btn(
+    "goto-spending",
+    restDot + "<span>" + t("{n} more", { n: others.length }) + "</span><b>" + euros(sum(others)) + "</b>",
+    "row amountRow"
+  ) : "") : "<p>" + t("No spending in this period.") + "</p>") + "</section>";
+}
+var forecastDays = 30;
+function forecastCard() {
+  const { points } = forecast(app.data, app.today, forecastDays);
+  const { low, first } = coverage(app.data.balance, points);
+  return btn(
+    "goto-forecast",
+    '<span class="tileName">' + icon("forecast") + t("Forecast") + "</span><strong>" + euros(points.at(-1).balance) + "</strong><small>" + t("in {days} days, {amount} today", { days: forecastDays, amount: euros(app.data.balance) }) + "</small>" + sparkline(app.data, forecastDays / 2, points) + (first ? '<small class="more">' + (first.date ? t("Below zero from {day}", { day: date2(first.date) }) : t("Below zero today")) + "</small>" : "<small>" + (low.date ? t("Lowest balance {amount} on {day}", {
+      amount: euros(low.balance),
+      day: date2(low.date)
+    }) : t("Lowest balance {amount} today", { amount: euros(low.balance) })) + "</small>"),
+    "tile forecastTile"
+  );
+}
+function tiles() {
+  const b = base();
+  const tile = (page, symbol, value, note, extra = "") => btn(
+    "goto-" + page,
+    '<span class="tileName">' + icon(symbol) + pages()[page] + "</span><strong>" + value + "</strong>" + extra + "<small>" + note + "</small>",
+    "tile"
+  );
+  const fund = emergencyFund(b);
+  const { rate } = savingsHistory(b);
+  const budgets = budgetStatus(b);
+  const over = budgets.filter((x) => x.spent > x.limit).length;
+  const { doubled, high } = unusual(b);
+  const found = doubled.length + high.length;
+  const year2 = +app.today.slice(0, 4);
+  return '<div class="tiles">' + (fund.target ? tile(
+    "reserve",
+    "shield",
+    // Rounding must not announce a target that is still missed.
+    percent(Math.floor(100 * fund.share) / 100),
+    fund.missing ? t("{saved} of {target}", { saved: euros(fund.saved), target: euros(fund.target) }) : t("Target of {target} reached", { target: euros(fund.target) }),
+    gauge(fund.share, fund.missing ? "" : "full")
+  ) : tile("reserve", "shield", "–", t("No income recognized yet"))) + tile(
+    "savings",
+    "in",
+    rate === null ? "–" : percent(rate),
+    rate === null ? t("No full period yet") : t("usually left over")
+  ) + tile("fixed", "repeat", euros(fixedCosts(b).total), t("per month for contracts")) + (budgets.length ? tile(
+    "budgets",
+    "tag",
+    t("{n} of {all}", { n: over || budgets.length, all: budgets.length }),
+    over ? t("exceeded") : t("within the limit")
+  ) : tile("budgets", "tag", "–", t("None set yet"))) + tile("unusual", "eye", found || t("None"), t("in the last 30 days")) + tile("year", "calendar", euros(yearReview(b, year2).spent), t("spent in {year}", { year: year2 })) + "</div>";
+}
+function analysisPage() {
+  return '<div class="hub">' + periodCard() + spendingCard() + forecastCard() + tiles() + "</div>";
+}
+var lastPeriods = 6;
+function historySection(b) {
+  const yearOf = (at) => b.at(at).month.slice(0, 4);
+  let back = Math.max(lastPeriods, app.historyBack, -app.monthOffset);
+  const wholeYears = back > lastPeriods;
+  while (wholeYears && b.known(-back - 1) && yearOf(-back - 1) === yearOf(-back)) back++;
+  const past = Array.from({ length: back }, (_, i) => i - back);
+  if (!past.some(b.known)) return "";
+  const tile = (at) => {
+    const p = periodStatement(b, at);
+    const known2 = b.known(at);
+    return '<button type="button" data-act="historyMonth-' + -at + '" class="' + (!known2 ? "" : p.left < 0 ? "negative" : "green") + '"' + (at === app.monthOffset ? ' aria-current="true"' : "") + (known2 ? "" : " disabled") + "><small>" + periodTitle(p, { month: "short" }) + "</small><b>" + (known2 ? fmt(p.left) : "–") + "</b></button>";
+  };
+  const trail = (list) => '<div class="monthTrail">' + list.map(tile).join("") + "</div>";
+  const ofYear = (year2) => "<h3>" + year2 + "</h3>" + trail(past.filter((at) => yearOf(at) === year2));
+  const years = [...new Set(past.map(yearOf))].reverse();
+  return '<section class="history"><h2>' + t("History") + "</h2><p>" + (b.salary ? t("What was left over in each pay cycle") : t("What was left over in each calendar month")) + "</p>" + (wholeYears ? years.map(ofYear).join("") : trail(past)) + (b.known(-back - 1) ? btn("history-" + (back + 1), t("Show older"), "link") : "") + "</section>";
+}
+function extendHistory(back) {
+  app.historyBack = back;
+  $(".history").outerHTML = historySection(base());
+  $(".history > div:last-of-type button").focus({ preventScroll: true });
+}
+function statementPage() {
+  const b = base();
+  const offset2 = app.monthOffset;
+  const p = periodStatement(b, offset2);
+  const { now } = p;
+  const whole2 = Math.max(1, p.income, p.spent, p.saved);
+  const bar = (label2, amount, style) => '<div class="bar ' + style + '"><i style="width:' + (app.hidden ? 100 : 100 * amount / whole2) + '%"></i>' + label2 + "<b>" + fmt(amount) + "</b></div>";
+  const part = (label2, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label2 + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
+  const detail = Object.values(p.groups).map((group2) => {
+    const { name, booked, pending, expected } = group2;
+    const ignored = group2 === p.groups.ignored;
+    const all = [...booked, ...pending, ...expected];
+    const title2 = "<span>" + name + "</span><b>" + (ignored ? all.length : fmt(sum(all))) + "</b>";
+    if (!all.length) return '<div class="periodEmpty">' + title2 + "</div>";
+    return '<details class="periodBreakdown"><summary>' + title2 + icon("down") + "</summary>" + part(ignored ? t("Internal transfers") : t("Already booked"), booked, false) + part(t("Pending"), pending, true) + part(ignored ? t("Excluded dates") : t("Still expected"), expected, true) + "</details>";
+  }).join("");
+  return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date2(p.start) + " – " + date2(p.end) + (now && !now.days ? " · " + t("Salary outstanding") : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar(t("Income"), p.income, "green") + bar(t("Spending"), p.spent, "negative") + (p.saved ? bar(t("Saved|money"), p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>" + plural(
+    now.days,
+    "Ø {amount} per day · {n} day including today",
+    "Ø {amount} per day · {n} days including today",
+    {
+      amount: fmt(Math.round(now.free / now.days))
+    }
+  ) + "</p>" : "") + (now ? btn("settings", t("Change period"), "link") : "") + "</section><section><h2>" + t("In detail") + "</h2>" + detail + "</section>" + historySection(b);
+}
+
+// web/ui/categories.mjs
+function family(main, children) {
+  const entry3 = (name, content2) => '<button type="button" data-cat="' + esc(name) + '">' + content2 + "</button>";
+  const own = (name) => paint(name) !== paint(main);
+  return '<div class="catFamily">' + entry3(main, dot(main) + "<span>" + esc(labelText(main)) + "</span>" + icon("next")) + (children.length ? "<div>" + children.map((name) => entry3(name, (own(name) ? dot(name) : "") + esc(labelText(name)))).join("") + "</div>" : "") + "</div>";
+}
+function manage({ term = "", top = 0 } = {}) {
+  const names2 = labelNames(app.data).sort((a, b) => byName(categoryName(a), categoryName(b)));
+  const parent = (name) => parentOf(app.data, name);
+  const alone = (name) => !names2.includes(parent(name));
+  const mains = names2.filter((name) => alone(name) || !alone(parent(name)));
+  const inside = (main) => names2.filter((name) => parent(name) === main);
+  modal(
+    t("Categories"),
+    backToSettings() + '<div class="catTools"><input type="search" id="findCategory" aria-label="' + t("Search category") + '" placeholder="' + t("Search category") + '"><button type="button" class="primary" data-cat="" aria-label="' + t("New category") + '">' + icon("plus") + t("New") + '</button></div><div class="catFamilies">' + mains.map((main) => family(main, inside(main))).join("") + '</div><p id="noCategories" hidden>' + t("No matching category.") + "</p>"
+  );
+  const search = $("#findCategory");
+  const list = $(".catFamilies");
+  search.oninput = () => {
+    const typed2 = search.value.trim().toLowerCase();
+    const matches = (el) => el.textContent.toLowerCase().includes(typed2);
+    for (const row of list.children) {
+      const [main, ...children] = row.querySelectorAll("button");
+      for (const child of children) child.hidden = !matches(main) && !matches(child);
+      row.hidden = !matches(main) && children.every((child) => child.hidden);
+    }
+    list.hidden = [...list.children].every((row) => row.hidden);
+    $("#noCategories").hidden = !list.hidden;
+  };
+  search.value = term;
+  search.oninput();
+  dialog.scrollTop = top;
+  $("dialog form").onclick = (e) => {
+    const name = e.target.closest("[data-cat]")?.dataset.cat;
+    if (name === void 0) return;
+    const here = { term: search.value, top: dialog.scrollTop };
+    labelForm(name, () => manage(here));
+  };
+}
+function labelForm(old, back) {
+  const builtin = Object.hasOwn(rules, old) || Object.hasOwn(families, old);
+  const parents2 = labelNames(app.data).filter((k) => !parentOf(app.data, k) && k !== old);
+  const children = old && labelNames(app.data).some((k) => parentOf(app.data, k) === old);
+  const color = customColor(old) || customColor(parentOf(app.data, old)) || familyColor(old)[1];
+  modal(
+    old ? t("Edit category") : t("New category"),
+    backLink("back", t("Categories")) + field(
+      t("Name"),
+      "labelName",
+      categoryName(old),
+      'maxlength="40" required ' + (builtin ? "readonly" : "")
+    ) + (children ? "<p>" + t("Main category with subcategories") + "</p>" : "<label>" + t("Belongs to") + pick(
+      "parent",
+      {
+        "": t("Main category of its own"),
+        ...Object.fromEntries(parents2.map((k) => [k, categoryName(k)]))
+      },
+      parentOf(app.data, old)
+    ) + "</label>") + field(t("Color"), "color", color, 'type="color"') + field(t("Symbol or emoji"), "symbol", app.data.labels[old]?.symbol || "", 'maxlength="8"') + (old && !builtin ? btn("delLabel", t("Delete category"), "danger") : ""),
+    (f) => {
+      changeLabel(app.data, old, builtin ? old : f.labelName.trim(), {
+        parent: f.parent || "",
+        color: f.color === color ? app.data.labels[old]?.color || "" : f.color,
+        symbol: f.symbol.trim()
+      });
+      app.filter = app.expenseSelection = "";
+      return save(t("Category saved"), back);
+    }
+  );
+  $("[data-act=back]").onclick = back;
+  if (old && !builtin)
+    $('[data-act="delLabel"]').onclick = () => {
+      modal(
+        t("Delete category?"),
+        backLink("back", t("Edit category")) + "<p>" + t("Its transactions are categorized again. Subcategories become main categories.") + "</p>",
+        () => {
+          for (const r of app.data.rows) if (r.cat === old) delete r.cat;
+          for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat;
+          for (const k of Object.keys(app.data.tags))
+            if (app.data.tags[k] === old) delete app.data.tags[k];
+          for (const item of Object.values(app.data.labels))
+            if (item.parent === old) item.parent = "";
+          for (const [id, shop] of Object.entries(app.data.shops || {}))
+            if (shop.cat === old) removeShop(app.data, id);
+          delete app.data.labels[old];
+          if (app.data.budgets) delete app.data.budgets[old];
+          app.filter = app.expenseSelection = "";
+          return save(t("Category deleted"), back);
+        },
+        t("Delete")
+      );
+      $("[data-act=back]").onclick = () => labelForm(old, back);
+    };
 }
 
 // shared/workbook.mjs
@@ -18808,600 +19437,6 @@ function shopForm(item, back) {
     };
 }
 
-// web/ui/news.mjs
-var atFirst = 3;
-var rhythm2 = (interval) => ({
-  1: t("a month"),
-  2: t("every two months"),
-  3: t("a quarter"),
-  6: t("every six months"),
-  12: t("a year")
-})[interval];
-var kinds2 = {
-  short: ({ account: account2, missing, date: day2 }) => ({
-    symbol: "alert",
-    title: t("{account}: not enough money", { account: esc(account2.name) }),
-    about: t("About {amount} short by {day}", { amount: euros(missing), day: date2(day2) }),
-    act: "outlook-" + account2.id
-  }),
-  double: ({ key: key2, pair }, name) => ({
-    title: t("Possibly charged twice"),
-    about: t("{name}, {amount} twice", { name, amount: fmt(-pair[0].amount) }),
-    find: () => unusual(base()).doubled.find(([r]) => key2 === "double:" + rowKey(r)) || []
-  }),
-  missing: ({ contract }, name) => ({
-    title: t("Payment missing?"),
-    about: t("{name}, expected on {day}", { name, day: date2(contract.date) }),
-    act: "missed-" + app.missing.indexOf(contract)
-  }),
-  contract: ({ contract }, name) => ({
-    title: t("New contract recognized"),
-    about: name + ", " + fmt(Math.abs(contract.amount)) + " " + rhythm2(contract.interval),
-    act: "plan-" + placeOf(contract)
-  }),
-  price: ({ contract, r, old }, name) => ({
-    title: t("{name} has become more expensive", { name }),
-    about: t("{price} instead of {before} {rhythm}", {
-      price: fmt(-r.amount),
-      before: fmt(old),
-      rhythm: rhythm2(contract.interval)
-    }),
-    act: "plan-" + placeOf(contract)
-  }),
-  expense({ r, usual }, name) {
-    const amounts = { name, amount: euros(-r.amount), usual: euros(usual) };
-    return {
-      title: t("Unusually high expense"),
-      about: usual ? t("{name}, {amount} instead of about {usual}", amounts) : name + ", " + amounts.amount,
-      act: "edit-" + app.data.rows.indexOf(r)
-    };
-  },
-  due: ({ payment }, name) => ({
-    title: t("{name} is due soon", { name }),
-    about: t("{amount} on {day}, once {rhythm}", {
-      amount: euros(-payment.amount),
-      day: date2(payment.date),
-      rhythm: rhythm2(payment.interval)
-    }),
-    act: "plan-" + placeOf(app.active.find((c) => c.id === payment.id))
-  }),
-  budget({ name, spent, limit }) {
-    const { now, at } = base();
-    const left2 = now ? now.days : distance(at(0).end, app.today) + 1;
-    const amounts = { amount: euros(spent), total: euros(limit) };
-    return {
-      symbol: "analysis",
-      title: t("{name} budget used up", { name: esc(categoryName(name)) }),
-      about: left2 > 0 ? plural(
-        left2,
-        "{amount} of {total}, {n} day to go",
-        "{amount} of {total}, {n} days to go",
-        amounts
-      ) : t("{amount} of {total}", amounts),
-      act: "goto-budgets"
-    };
-  },
-  period: (last) => ({
-    symbol: "calendar",
-    title: t("{month} is over", { month: periodTitle(last, { month: "long" }) }),
-    about: last.left < 0 ? t("You were {amount} short", { amount: euros(-last.left) }) : t("{amount} left over", { amount: euros(last.left) }),
-    act: "lastPeriod"
-  })
-};
-var symbolBadge = (symbol) => '<span class="badge round">' + icon(symbol) + "</span>";
-var content = (picture, { title: title2, about }) => picture + "<span><b>" + title2 + "</b><small>" + about + "</small></span>";
-function line3(item, index2) {
-  const { contract, payment, pair, r } = item;
-  const about = contract || payment || r || pair?.[0];
-  const shop = about && shopTitle(about);
-  const told = kinds2[item.kind](item, shop && esc(shop));
-  const { symbol, title: title2, act, find: find4 } = told;
-  const text = content(symbol ? symbolBadge(symbol) : bookingBadge(about, shop), told);
-  const urgent = item.kind === "short";
-  return '<div class="newsLine' + (urgent ? " urgent" : "") + '">' + (find4 ? listButton(title2, shop, find4, text, "row") : btn(act, text, "row")) + (urgent ? "" : quick("closeNews-" + index2, t("Hide: {title}", { title: title2 }), "close")) + // Whoever knows the contract need not open it.
-  (item.kind === "contract" ? '<div class="newsAnswers">' + btn("rejectListed-" + placeOf(contract), t("Not a contract")) + btn("confirmListed-" + placeOf(contract), icon("check") + t("Confirm")) + "</div>" : "") + "</div>";
-}
-var bankLine = (issue) => '<div class="newsLine urgent"><div class="row">' + content(symbolBadge(issue.symbol), issue) + "</div>" + issue.button + "</div>";
-function newsPanel() {
-  resetLists();
-  app.news = news(base());
-  app.missing = app.news.filter((x) => x.kind === "missing").map((x) => x.contract);
-  const issue = bankIssue();
-  const lines2 = [...issue ? [bankLine(issue)] : [], ...app.news.map(line3)];
-  if (!lines2.length) return "";
-  const shown = app.allNews ? lines2 : lines2.slice(0, atFirst);
-  const others = lines2.length - shown.length;
-  return '<div class="news"><h2 class="subhead">' + t("News") + "</h2><section>" + shown.join("") + (others ? btn("allNews", t("Show {n} more", { n: others }), "link") : "") + "</section></div>";
-}
-function showAllNews() {
-  app.allNews = true;
-  render();
-  const next = document.querySelectorAll(".newsLine")[atFirst];
-  next?.querySelector("button").focus({ preventScroll: true });
-}
-var closeNews = (index2) => answer("closeNews-" + index2, () => {
-  hideNews(app.data, app.news[index2].key, app.today);
-  return save(t("Notice hidden"));
-});
-
-// web/ui/payments.mjs
-function paymentRows(items, { weekday = false } = {}) {
-  const format = { ...weekday && { weekday: "short" }, day: "numeric", month: "short" };
-  return items.map((r) => {
-    const index2 = app.active.findIndex((c) => c.id === r.id);
-    const due = r.pending ? budgetDate(r) : r.date;
-    const state = r.pending ? t("Pending") : r.excluded ? t("Excluded") : r.overdue && t("Overdue");
-    return '<div class="paymentItem">' + btn(
-      r.pending ? pendingAction(r) : "payment-" + index2 + "-" + r.date,
-      shopLine(r) + '<small class="' + (r.overdue && !r.excluded ? "latePayment" : "") + '">' + (state ? state + " · " : "") + (due === app.today ? t("Today") : date2(due, format)) + "</small></span>" + amountTag(r.amount) + icon("right"),
-      "row paymentLink"
-    ) + "</div>";
-  }).join("");
-}
-function paymentDialog(arg) {
-  const split = arg.indexOf("-"), index2 = Number(arg.slice(0, split)), due = arg.slice(split + 1);
-  const c = app.active[index2];
-  if (!c) return;
-  const event = payments(app.data, app.today, due, [c]).find((r) => r.date === due);
-  if (!event) return;
-  const effect = (planned) => planned ? t("Counts toward “Available” and the forecast") : t("Does not count. The contract continues.");
-  const last = c.rows[0];
-  const form = modal(
-    event.overdue && !event.excluded ? t("Overdue payment") : t("Expected payment"),
-    itemHeader(c, date2(due, { weekday: "long", day: "numeric", month: "long" })) + '<div class="txBox"><div class="txRow"><span>' + t("Account") + "</span><b>" + esc(account(c.account).name) + '</b></div><div class="txPair">' + btn(
-      "plan-" + index2,
-      "<span>" + t("Contract") + "</span><span><b>" + periods()[c.interval] + "</b><small>" + (last ? t("Last on {day}", { day: date2(last.date) }) : t("No transaction yet")) + "</small></span>" + icon("right"),
-      "txRow"
-    ) + "</div>" + toggle(
-      "planned",
-      !event.excluded,
-      "<span>" + t("Include this payment") + '<small aria-live="polite">' + effect(!event.excluded) + "</small></span>"
-    ) + "</div>",
-    ({ planned }) => {
-      setPaymentExcluded(app.data, event, !planned);
-      return save(planned ? t("Payment included") : t("Payment left out"));
-    }
-  );
-  saveButton(form).hidden = true;
-  form.elements.planned.onchange = ({ target }) => {
-    form.querySelector(".txToggle small").textContent = effect(target.checked);
-    offerSaving(target);
-  };
-}
-
-// web/ui/chart.mjs
-function dailyBalances({ balance, rows: rows2 }, past, points) {
-  const totals = /* @__PURE__ */ new Map();
-  for (const r of rows2) {
-    const d = r.date > app.today ? app.today : r.date;
-    totals.set(d, (totals.get(d) || 0) + r.amount);
-  }
-  const data = [{ date: app.today, balance }];
-  for (let i = 0; i < past; i++) {
-    const p = data[0];
-    data.unshift({ date: day(p.date, -1), balance: p.balance - (totals.get(p.date) || 0) });
-  }
-  return [...data, ...points];
-}
-function sparkline(dataSet, past, points) {
-  const data = dailyBalances(dataSet, past, points);
-  const values = data.map((p) => p.balance);
-  const [min, max] = [Math.min(...values), Math.max(...values)];
-  const x = (i) => 100 * i / (data.length - 1);
-  const y = (i) => max === min ? 50 : 92 - 84 * (values[i] - min) / (max - min);
-  const line4 = (from, to, color, dash = "") => '<path d="M' + Array.from(
-    { length: to - from + 1 },
-    (_, i) => [x(from + i), y(from + i)].map((v) => v.toFixed(1)).join(" ")
-  ).join(" L") + '" stroke="var(' + color + ')" vector-effect="non-scaling-stroke"' + dash + "/>";
-  return '<span class="sparkline" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-width="2">' + line4(past, data.length - 1, "--forecast", ' stroke-dasharray="5 4"') + line4(0, past, "--history") + '</svg><i style="left:' + x(past) + "%;top:" + y(past) + '%"></i></span>';
-}
-function chart(n, dataSet, points) {
-  const past = Math.round(n / 2);
-  const data = dailyBalances(dataSet, past, points);
-  const end = data.length - 1;
-  const bounds = data.flatMap((p) => [
-    p.low ?? p.balance,
-    p.high ?? p.balance,
-    p.events ? p.low - sum(p.events) : p.balance
-  ]);
-  const min = Math.min(...bounds), max = Math.max(...bounds);
-  const unit = 10 ** Math.floor(Math.log10(Math.max(1, (max - min) / 4)));
-  const step = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12.5, 15, 20].map((v) => Math.ceil(v * unit)).find((v) => Math.ceil(max / v) - Math.floor(min / v) <= 4);
-  const top = Math.ceil(max / step) * step + (max === min ? 2 * step : 0);
-  const x = (i) => i / end * 600, y = (v) => 14 + (top - v) / step * 44;
-  function path(start, finish, k = "balance") {
-    const value = (i) => data[i][k] ?? data[i].balance;
-    let d = "M" + x(start) + " " + y(value(start));
-    for (let i = start + 1; i <= finish; i++) {
-      const event = sum(data[i].events || []);
-      d += " L" + x(i) + " " + y(value(i) - event);
-      if (event) d += " V" + y(value(i));
-    }
-    return d;
-  }
-  const ticks = Array.from(
-    { length: 5 },
-    (_, i) => '<small style="top:' + (14 + 44 * i) / 2.05 + '%">' + (app.hidden ? "•••" : scaleMoney(top - i * step)) + '</small><i style="top:' + (14 + 44 * i) / 2.05 + '%"></i>'
-  ).join("");
-  const line4 = (d, attr = "") => '<path d="' + d + '" stroke="var(' + (attr ? "--forecast" : "--history") + ')" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" ' + attr + "/>";
-  const times = Array.from({ length: 6 }, (_, i) => Math.round(i * end / 5)).filter(
-    (i) => !past || Math.abs(i - past) > end * 0.09
-  );
-  if (past) times.push(past);
-  times.sort((a, b) => a - b);
-  const label2 = (i) => '<em style="left:' + i / end * 100 + '%" class="' + (i === past ? "blue" : i === end ? "end" : "") + '">' + (i === past ? t("Today") : date2(data[i].date)) + "</em>";
-  const band = path(past, end, "high") + points.slice().reverse().map((p, j) => " L" + x(end - j) + " " + y(p.low) + " V" + y(p.low - sum(p.events))).join("") + " Z";
-  const payday = points.find((p) => p.events.some((e) => e.salary));
-  const lowest = coverage(dataSet.balance, points).low;
-  const markers = data.map((p, i) => {
-    if (!p.events && i !== past) return "";
-    const pos = ' style="left:' + i / end * 100 + "%;top:" + y(p.balance) / 2.05 + '%"';
-    const dot2 = (kind, title2) => '<span class="mark ' + kind + '" title="' + title2 + '"' + pos + "></span>";
-    return (p.events?.some((e) => e.amount < 0) ? dot2("debit", t("Expense")) : "") + (p.events?.some((e) => e.amount > 0) ? dot2(
-      p === payday ? "payday" : "credit",
-      p === payday ? t("Next salary") : t("Income|one payment")
-    ) : "") + (lowest === p || !lowest.date && i === past ? dot2("bottom", t("Lowest balance")) : "");
-  }).join("");
-  window.graph = data;
-  return '<div class="graph" tabindex="0" role="slider" aria-label="' + t("Balance per day") + '" aria-valuemin="0" aria-valuemax="' + end + '" aria-valuenow="' + past + '">' + ticks + '<svg viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true"><path d="' + band + '" fill="var(--forecast)" opacity=".17"/>' + line4(path(0, past)) + line4(path(past, end), 'stroke-dasharray="6 5"') + '</svg><div class="today" style="left:' + past / end * 100 + '%"><b style="top:' + y(dataSet.balance) / 2.05 + '%"></b></div>' + markers + times.map(label2).join("") + '<div class="pointer" hidden></div></div><div class="readout" aria-live="polite" hidden></div>';
-}
-function dayItems(p) {
-  return [...p.events, ...p.estimates].map(
-    (r, i) => '<div class="dayitem"><span>' + esc(i < p.events.length ? shopTitle(r) : categoryName(r.name)) + " <small>" + (i >= p.events.length ? t("estimated") : r.pending ? t("pending") : r.overdue ? t("overdue") + " · " + date2(r.date) : r.date === app.today ? t("due today") : r.salary ? t("salary") : t("regular")) + "</small></span>" + amountTag(r.amount) + "</div>"
-  ).join("") || "<p>" + t("No payments expected.") + "</p>";
-}
-function bindChart(g) {
-  const data = window.graph, last = data.length - 1, readout = $(".readout"), pointer = $(".pointer");
-  function show(index2) {
-    const i = Math.min(last, Math.max(0, index2)), p = data[i];
-    g.setAttribute("aria-valuenow", i);
-    const title2 = (p.date === app.today ? t("Today") : date2(p.date, { weekday: "short", day: "numeric", month: "short" })) + " · " + fmt(p.balance);
-    g.setAttribute("aria-valuetext", title2);
-    pointer.hidden = false;
-    pointer.style.left = i / last * 100 + "%";
-    readout.hidden = false;
-    readout.innerHTML = "<strong>" + title2 + "</strong>" + (p.events ? dayItems(p) : "");
-  }
-  g.onpointermove = g.onpointerdown = (e) => {
-    if (e.type === "pointerdown") g.setPointerCapture(e.pointerId);
-    show(Math.round((e.clientX - g.getBoundingClientRect().left) / g.clientWidth * last));
-  };
-  g.onkeydown = (e) => {
-    if (e.key === "Escape") {
-      pointer.hidden = readout.hidden = true;
-      return;
-    }
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    e.preventDefault();
-    show(
-      e.key === "Home" ? 0 : e.key === "End" ? last : +g.getAttribute("aria-valuenow") + (e.key === "ArrowRight" ? 1 : -1)
-    );
-  };
-}
-
-// web/ui/contracts.mjs
-var contractPayments = () => scheduledPayments(app.data, app.today, day(app.today, 90), app.active).filter((r) => !r.pending);
-function calendarPage() {
-  const payments2 = contractPayments();
-  const months2 = [...new Set(payments2.map((r) => r.date.slice(0, 7)))];
-  return months2.map(
-    (month3) => "<section><h2>" + date2(month3 + "-01", { month: "long", year: "numeric" }) + "</h2>" + paymentRows(
-      payments2.filter((r) => r.date.startsWith(month3)),
-      { weekday: true }
-    ) + "</section>"
-  ).join("") || "<section><p>" + t("No payment is planned in the next 90 days.") + "</p></section>";
-}
-var summaryRow = (target, symbol, title2, hint, value = "") => btn(
-  "goto-" + target,
-  '<span class="badge">' + icon(symbol) + "</span><span>" + title2 + "<small>" + hint + "</small></span>" + value + icon("right"),
-  "row"
-);
-function reviewRow(pending, duplicates, parallelCount) {
-  const warnings = duplicates + app.missing.length;
-  if (!pending.length && !warnings && !parallelCount) return "";
-  return summaryRow(
-    "review",
-    "shield",
-    warnings ? plural(warnings, "{n} notice to check", "{n} notices to check") : parallelCount ? t("Check parallel subscriptions") : plural(pending.length, "{n} contract to review", "{n} contracts to review"),
-    warnings ? [duplicates && t("Possible duplicates"), app.missing.length && t("Missing payments")].filter(Boolean).join(" · ") : parallelCount ? t("Assign names and categories") : pending.slice(0, 3).map((c) => esc(shopTitle(c))).join(" · ")
-  );
-}
-function calendarRow() {
-  const first = contractPayments().find((c) => !c.excluded);
-  if (!first && !app.active.some((c) => c.next)) return "";
-  const due = (day2) => first.date < app.today ? t("Overdue since {day}", { day: day2 }) : first.date === app.today ? t("Next payment today") : t("Next payment {day}", { day: day2 });
-  return summaryRow(
-    "calendar",
-    "calendar",
-    t("Contract calendar"),
-    first ? due(date2(first.date)) + " · " + esc(shopTitle(first)) : t("Next 90 days")
-  );
-}
-var contractFilters = () => ({
-  all: t("All contracts"),
-  confirmed: t("Confirmed"),
-  auto: t("Not confirmed"),
-  increase: t("Price increases"),
-  cancelled: t("Canceled")
-});
-var filterChecks = {
-  all: () => true,
-  confirmed: (c) => c.manual,
-  auto: (c) => !c.manual,
-  increase: (c) => c.next && c.increase,
-  cancelled: (c) => c.end
-};
-var lines = (list) => '<section class="compact">' + list.map(contractLine).join("") + "</section>";
-function contractList(items) {
-  return [-1, 0, 1].map((sign) => {
-    const list = items.filter(
-      (c) => (c.amount < 0 && c.cat === special.savings ? 0 : Math.sign(c.amount)) === sign
-    );
-    if (!list.length) return "";
-    const group2 = (title2, part) => '<div class="flex groupTitle"><b>' + title2 + " (" + part.length + ")</b>" + (app.contractOrder === "interval" ? "<b>" + fmt(Math.abs(sum(part))) + "</b>" : "") + "</div>" + lines(part);
-    if (app.contractOrder !== "date")
-      list.sort(
-        (a, b) => app.contractOrder === "name" ? byName(shopTitle(a), shopTitle(b)) : Math.abs(b.amount) - Math.abs(a.amount)
-      );
-    return '<h2 class="subhead">' + (sign === 1 ? t("Income") : sign === 0 ? t("Savings & investments") : t("Spending")) + "</h2>" + (app.contractOrder === "interval" ? Object.entries(periods()).map(([n, title2]) => {
-      const part = list.filter((c) => c.interval === +n);
-      return part.length ? group2(title2, part) : "";
-    }).join("") : group2(t("Contracts"), list));
-  }).join("");
-}
-function contractPanel() {
-  app.contractPairs = duplicateContracts(app.data, app.active);
-  app.missing = missingDebits(app.data, app.today);
-  app.suggestions = irregular(app.data, app.today, app.active);
-  if (app.page === "review") return reviewPage();
-  if (app.page === "calendar") return calendarPage();
-  const duplicates = app.contractPairs.filter((pair) => !distinctBillingDays(...pair)).length;
-  const pending = [
-    ...app.suggestions.filter((c) => c.possibleOwner),
-    ...app.suggestions.filter((c) => !c.possibleOwner),
-    ...app.active.filter((c) => !c.manual)
-  ];
-  const shown = app.active.filter(filterChecks[app.contractFilter]);
-  const archived = shown.filter((c) => !c.next).sort((a, b) => b.end.localeCompare(a.end));
-  return '<section class="compact">' + reviewRow(pending, duplicates, app.contractPairs.length - duplicates) + summaryRow(
-    "fixed",
-    "repeat",
-    t("Spending on contracts"),
-    t("Average per month"),
-    "<b>" + fmt(monthlyCosts(app.active)) + "</b>"
-  ) + calendarRow() + '</section><div class="flex search sort">' + pick(
-    "contractOrder",
-    {
-      interval: t("By interval"),
-      date: t("By date"),
-      name: t("By name"),
-      amount: t("By amount")
-    },
-    app.contractOrder
-  ) + pick("contractFilter", contractFilters(), app.contractFilter) + "</div>" + (contractList(shown.filter((c) => c.next)) + (archived.length ? '<h2 class="subhead">' + t("No further payments") + "</h2>" + lines(archived) : "") || "<section>" + t("No matching contracts.") + "</section>");
-}
-
-// web/ui/home.mjs
-function reservations2() {
-  const held = pendingRows(app.data, app.today);
-  if (!held.length) return "";
-  const total = sum(held);
-  return '<div class="paymentItem">' + btn(
-    "goto-transactions",
-    '<span class="badge round">' + icon("clock") + "</span><span>" + plural(held.length, "{n} pending transaction", "{n} pending transactions") + "<small>" + t("Not booked yet") + '</small></span><b class="' + (total > 0 ? "green" : "") + '">' + signed(total) + "</b>" + icon("right"),
-    "row paymentLink"
-  ) + "</div>";
-}
-function overview() {
-  const fresh = newCounts();
-  const accounts = openAccounts(app.data);
-  const kinds3 = new Set(accounts.map(kindKey));
-  const groups = Object.entries(byKind()).map(([id, title2]) => {
-    const list = accounts.filter((a) => kindKey(a) === id);
-    if (!list.length) return "";
-    const line4 = (key2, name, balance, symbol, item) => btn(
-      "ledger-" + key2,
-      withCircle(
-        item && accountBadge(item.id) || '<span class="badge">' + icon(symbol) + "</span>",
-        countCircle(key2, fresh)
-      ) + "<span>" + esc(name) + (item?.partial ? '<small style="display:block">' + t("Partly synchronized") + "</small>" : "") + '</span><b class="' + (balance >= 0 ? "green" : "negative") + '">' + (item?.balanceAt === null ? "–" : fmt(balance)) + "</b>",
-      "row"
-    );
-    return '<details class="accounts"' + foldState(id) + "><summary>" + title2 + countCircle(id, fresh) + icon("down") + "</summary><section>" + (list.length > 1 ? line4(
-      id,
-      id === "@saving" ? t("All savings accounts") : t("All everyday accounts"),
-      list.reduce((v, a) => v + a.balance, 0),
-      "list"
-    ) : "") + list.map((a) => line4(a.id, a.name, a.balance, "accounts", a)).join("") + "</section></details>";
-  }).join("");
-  return dataState() + missingBalance() + summary() + newsPanel() + '<div class="homeGrid"><div>' + groups + (kinds3.size > 1 ? '<section class="totals">' + btn(
-    "goto-transactions",
-    t("Total") + "<b>" + fmt(app.data.balance) + "</b>" + icon("right"),
-    "row"
-  ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-accounts", t("Manage accounts"), "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + t("Add account"), "link") : "") + "</div></div><div>" + panel(t("Latest transactions"), "transactions", rows(app.data.rows.slice(0, 5))) + panel(
-    t("Upcoming payments"),
-    "calendar",
-    reservations2() + (paymentRows(
-      contractPayments().filter((c) => !c.excluded && c.amount < 0).slice(0, 5)
-    ) || "<p>" + t("No upcoming payments in the next 90 days.") + "</p>")
-  ) + "</div></div>";
-}
-var missingSalary = () => t(
-  "No salary payment found. Choose the calendar month in the settings or assign the category Salary to a transaction."
-);
-var missingSalarySection = () => "<section><h2>" + t("Available until payday") + "</h2><p>" + missingSalary() + "</p>" + btn("settings", t("Change period"), "link") + "</section>";
-function summary() {
-  const v = base().now;
-  const title2 = app.data.availableUntil === "month" ? t("Available until the end of the month") : t("Available until payday");
-  const remaining = !v ? t("Choose a period") : !v.days ? t("Salary outstanding") : plural(v.days, "{n} day", "{n} days");
-  const content2 = '<span class="flex"><b>' + title2 + "</b><span>" + remaining + icon("right") + '</span></span><span class="freeValue"><strong>' + (v ? fmt(v.free) : "–") + "</strong></span>" + (v ? '<span class="meter' + (!app.hidden && v.free < 0 ? " deficit" : "") + '"><i style="width:' + (app.hidden ? 0 : 100 * freeShare(app.data, app.active, v, app.contractOf)) + '%"></i></span>' : "<small>" + missingSalary() + "</small>");
-  return btn("goto-statistics", content2, "summaryCard");
-}
-
-// web/ui/pages.mjs
-var pages = () => ({
-  overview: t("Overview"),
-  transactions: t("Transactions"),
-  contracts: t("Contracts"),
-  accounts: t("Accounts"),
-  calendar: t("Calendar"),
-  review: t("Review"),
-  analysis: t("Insights"),
-  statistics: t("Monthly statement"),
-  spending: t("Spending"),
-  budgets: t("Budgets"),
-  forecast: t("Forecast"),
-  reserve: t("Emergency fund"),
-  savings: t("Savings rate"),
-  fixed: t("Fixed costs"),
-  unusual: t("Unusual activity"),
-  year: t("Year in review")
-});
-var formerPages = {
-  übersicht: "overview",
-  uebersicht: "overview",
-  buchungen: "transactions",
-  verträge: "contracts",
-  vertraege: "contracts",
-  konten: "accounts",
-  kalender: "calendar",
-  prüfen: "review",
-  pruefen: "review",
-  analysen: "analysis",
-  monatsbilanz: "statistics",
-  statistik: "statistics",
-  ausgaben: "spending",
-  prognose: "forecast",
-  notgroschen: "reserve",
-  sparquote: "savings",
-  fixkosten: "fixed",
-  auffälligkeiten: "unusual",
-  jahresrückblick: "year"
-};
-function currentPage() {
-  const hash = decodeURIComponent(location.hash.slice(1)).toLowerCase();
-  if (Object.hasOwn(pages(), hash)) return hash;
-  const id = formerPages[hash];
-  if (id) history.replaceState(null, "", "#" + id);
-  return id || "overview";
-}
-
-// web/ui/analysis.mjs
-var restTitle = (p) => p.now ? t("Available") : t("Left over");
-function periodCard() {
-  const b = base();
-  const p = periodStatement(b, app.monthOffset);
-  const line4 = (label2, amount, style = "") => '<span class="' + style + '">' + label2 + "<b>" + fmt(amount) + "</b></span>";
-  return '<section class="periodCard">' + periodStepper(b) + btn(
-    "goto-statistics",
-    line4(t("Income"), p.income) + line4(t("Spending"), 0 - p.spent) + (p.saved ? line4(t("Saved|money"), 0 - p.saved) : "") + line4(restTitle(p), p.left, "rest" + (p.left < 0 && !app.hidden ? " negative" : "")),
-    "sumLines"
-  ) + '<div class="flex"><p class="hint">' + (!b.known(app.monthOffset) ? incomplete(b) : p.expected ? t("Including all payments expected until {day}", { day: date2(p.end) }) : "") + "</p>" + btn("goto-statistics", t("In detail") + " " + icon("right"), "link") + "</div></section>";
-}
-var shownCategories = 5;
-function spendingCard() {
-  const comparison = categoryComparison(base(), app.monthOffset);
-  const { groups, periods: periods2 } = comparison;
-  app.comparison = groups;
-  const spent = groups.filter((g) => g.amount);
-  const top = spent.length > shownCategories + 1 ? spent.slice(0, shownCategories) : spent;
-  const others = spent.slice(top.length);
-  const parts = top.map((g) => [paint(g.name), g.amount]);
-  if (others.length) parts.push([restColor, sum(others)]);
-  const row = (g) => btn(
-    "compareCategory-" + groups.indexOf(g),
-    dot(g.name) + "<span>" + esc(labelText(g.name)) + "</span>" + (periods2 > 1 ? difference(g) : "") + "<b>" + euros(g.amount) + "</b>",
-    "row amountRow"
-  );
-  return '<section class="spendingCard"><div class="flex"><h2>' + t("Spending in {month}", { month: periodTitle(comparison, { month: "long" }) }) + "</h2>" + btn("goto-spending", t("Show all") + " " + icon("right"), "link") + "</div>" + (spent.length ? verdict(comparison) + splitBar(parts) + top.map(row).join("") + (others.length ? btn(
-    "goto-spending",
-    restDot + "<span>" + t("{n} more", { n: others.length }) + "</span><b>" + euros(sum(others)) + "</b>",
-    "row amountRow"
-  ) : "") : "<p>" + t("No spending in this period.") + "</p>") + "</section>";
-}
-var forecastDays = 30;
-function forecastCard() {
-  const { points } = forecast(app.data, app.today, forecastDays);
-  const { low, first } = coverage(app.data.balance, points);
-  return btn(
-    "goto-forecast",
-    '<span class="tileName">' + icon("forecast") + t("Forecast") + "</span><strong>" + euros(points.at(-1).balance) + "</strong><small>" + t("in {days} days, {amount} today", { days: forecastDays, amount: euros(app.data.balance) }) + "</small>" + sparkline(app.data, forecastDays / 2, points) + (first ? '<small class="more">' + (first.date ? t("Below zero from {day}", { day: date2(first.date) }) : t("Below zero today")) + "</small>" : "<small>" + (low.date ? t("Lowest balance {amount} on {day}", {
-      amount: euros(low.balance),
-      day: date2(low.date)
-    }) : t("Lowest balance {amount} today", { amount: euros(low.balance) })) + "</small>"),
-    "tile forecastTile"
-  );
-}
-function tiles() {
-  const b = base();
-  const tile = (page, symbol, value, note, extra = "") => btn(
-    "goto-" + page,
-    '<span class="tileName">' + icon(symbol) + pages()[page] + "</span><strong>" + value + "</strong>" + extra + "<small>" + note + "</small>",
-    "tile"
-  );
-  const fund = emergencyFund(b);
-  const { rate } = savingsHistory(b);
-  const budgets = budgetStatus(b);
-  const over = budgets.filter((x) => x.spent > x.limit).length;
-  const { doubled, high } = unusual(b);
-  const found = doubled.length + high.length;
-  const year2 = +app.today.slice(0, 4);
-  return '<div class="tiles">' + (fund.target ? tile(
-    "reserve",
-    "shield",
-    // Rounding must not announce a target that is still missed.
-    percent(Math.floor(100 * fund.share) / 100),
-    fund.missing ? t("{saved} of {target}", { saved: euros(fund.saved), target: euros(fund.target) }) : t("Target of {target} reached", { target: euros(fund.target) }),
-    gauge(fund.share, fund.missing ? "" : "full")
-  ) : tile("reserve", "shield", "–", t("No income recognized yet"))) + tile(
-    "savings",
-    "in",
-    rate === null ? "–" : percent(rate),
-    rate === null ? t("No full period yet") : t("usually left over")
-  ) + tile("fixed", "repeat", euros(fixedCosts(b).total), t("per month for contracts")) + (budgets.length ? tile(
-    "budgets",
-    "tag",
-    t("{n} of {all}", { n: over || budgets.length, all: budgets.length }),
-    over ? t("exceeded") : t("within the limit")
-  ) : tile("budgets", "tag", "–", t("None set yet"))) + tile("unusual", "eye", found || t("None"), t("in the last 30 days")) + tile("year", "calendar", euros(yearReview(b, year2).spent), t("spent in {year}", { year: year2 })) + "</div>";
-}
-function analysisPage() {
-  return '<div class="hub">' + periodCard() + spendingCard() + forecastCard() + tiles() + "</div>";
-}
-function statementPage() {
-  const b = base();
-  const offset2 = app.monthOffset;
-  const p = periodStatement(b, offset2);
-  const { now } = p;
-  const whole2 = Math.max(1, p.income, p.spent, p.saved);
-  const bar = (label2, amount, style) => '<div class="bar ' + style + '"><i style="width:' + (app.hidden ? 100 : 100 * amount / whole2) + '%"></i>' + label2 + "<b>" + fmt(amount) + "</b></div>";
-  const part = (label2, items, planned) => items.length ? '<details class="bookingStatus"><summary><span>' + label2 + "</span><b>" + fmt(sum(items)) + "</b>" + icon("down") + "</summary>" + (planned ? paymentRows(items) : rows(items)) + "</details>" : "";
-  const detail = Object.values(p.groups).map((group2) => {
-    const { name, booked, pending, expected } = group2;
-    const ignored = group2 === p.groups.ignored;
-    const all = [...booked, ...pending, ...expected];
-    const title2 = "<span>" + name + "</span><b>" + (ignored ? all.length : fmt(sum(all))) + "</b>";
-    if (!all.length) return '<div class="periodEmpty">' + title2 + "</div>";
-    return '<details class="periodBreakdown"><summary>' + title2 + icon("down") + "</summary>" + part(ignored ? t("Internal transfers") : t("Already booked"), booked, false) + part(t("Pending"), pending, true) + part(ignored ? t("Excluded dates") : t("Still expected"), expected, true) + "</details>";
-  }).join("");
-  const newest = Math.min(offset2, -1);
-  const past = Array.from({ length: 6 }, (_, i) => newest - 5 + i);
-  const pastButton = (at) => {
-    const before2 = periodStatement(b, at);
-    const known2 = b.known(at);
-    return '<button type="button" data-act="historyMonth-' + (offset2 - at) + '" class="' + (!known2 ? "" : before2.left < 0 ? "negative" : "green") + '"' + (known2 ? "" : " disabled") + "><small>" + periodTitle(before2, { month: "short" }) + "</small><b>" + (known2 ? fmt(before2.left) : "–") + "</b></button>";
-  };
-  const trail = past.some(b.known) ? past.map(pastButton).join("") : "";
-  return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date2(p.start) + " – " + date2(p.end) + (now && !now.days ? " · " + t("Salary outstanding") : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar(t("Income"), p.income, "green") + bar(t("Spending"), p.spent, "negative") + (p.saved ? bar(t("Saved|money"), p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>" + plural(
-    now.days,
-    "Ø {amount} per day · {n} day including today",
-    "Ø {amount} per day · {n} days including today",
-    {
-      amount: fmt(Math.round(now.free / now.days))
-    }
-  ) + "</p>" : "") + (now ? btn("settings", t("Change period"), "link") : "") + "</section><section><h2>" + t("In detail") + "</h2>" + detail + "</section>" + (trail && "<section><h2>" + t("History") + "</h2><p>" + (b.salary ? t("What was left over in each pay cycle") : t("What was left over in each calendar month")) + '</p><div class="monthTrail">' + trail + "</div></section>");
-}
-
 // web/ui/forecast.mjs
 var horizons = () => Object.fromEntries([30, 60, 90].map((n) => [n, t("{n} days", { n })]));
 function forecastPage() {
@@ -19614,23 +19649,32 @@ function spendingPage() {
     ) + "</p>"
   ) + "</section>";
 }
-function categoryDialog(index2) {
-  const g = app.comparison?.[index2];
-  if (!g) return;
-  const offset2 = app.monthOffset;
-  const period = base().at(offset2);
-  const trend = categoryTrend(base(), g.name, offset2);
-  const find4 = (name) => () => categoryTrend(base(), name, offset2, 1)[0].entries.map((e) => e.r);
-  const part = (c) => listButton(
-    categoryName(c.name),
-    periodTitle(period),
-    find4(c.name),
-    dot(c.name) + "<span>" + esc(labelText(c.name)) + (c.pace ? "<small>" + usually(c.pace) + "</small>" : "") + "</span><b>" + fmt(c.amount) + "</b>",
+function categoryPeriod(name, offset2) {
+  const comparison = categoryComparison(base(), offset2);
+  const g = comparison.groups.find((x) => x.name === name);
+  if (!g) return "";
+  const list = (of, content2, style) => listButton(
+    categoryName(of),
+    periodTitle(comparison),
+    () => categoryTrend(base(), of, offset2, 1)[0].entries.map((e) => e.r),
+    content2,
+    style
+  );
+  const known2 = comparison.periods > 1;
+  const part = (c) => list(
+    c.name,
+    dot(c.name) + "<span>" + esc(labelText(c.name)) + (known2 && c.pace ? "<small>" + usually(c.pace) + "</small>" : "") + "</span><b>" + fmt(c.amount) + "</b>",
     "row compareRow"
   );
-  const budget = app.data.budgets?.[g.name];
+  return (g.children.length ? "<div>" + g.children.map(part).join("") + "</div>" : "") + (g.entries.length ? list(name, t("Show all transactions ({n})", { n: g.entries.length }), "link") : "");
+}
+function categoryDialog(index2) {
+  const name = app.comparison?.[index2]?.name;
+  if (!name) return;
+  const trend = categoryTrend(base(), name, app.monthOffset);
+  const budget = app.data.budgets?.[name];
   modal(
-    esc(labelText(g.name)),
+    esc(labelText(name)),
     columns(
       trend.map((p) => ({
         value: p.total,
@@ -19638,18 +19682,15 @@ function categoryDialog(index2) {
         detail: periodTitle(p) + ": " + fmt(p.total) + (p.due ? " · " + t("{amount} of it still expected", { amount: fmt(p.due) }) : " · " + plural(p.entries.length, "{n} transaction", "{n} transactions"))
       })),
       euros
-    ) + (g.children.length ? "<div>" + g.children.map(part).join("") + "</div>" : "") + (g.entries.length ? listButton(
-      categoryName(g.name),
-      periodTitle(period),
-      find4(g.name),
-      t("Show all transactions ({n})", { n: g.entries.length }),
-      "link"
-    ) : "") + btn(
-      "budget-" + esc(g.name),
+    ) + '<div class="categoryPeriod">' + categoryPeriod(name, app.monthOffset) + "</div>" + btn(
+      "budget-" + esc(name),
       budget ? t("Change budget ({amount})", { amount: fmt(budget) }) : t("Set budget"),
       "link"
     )
   );
+  const below = dialog.querySelector(".categoryPeriod");
+  for (const [i, column2] of dialog.querySelectorAll(".columns button").entries())
+    column2.onclick = () => below.innerHTML = categoryPeriod(name, trend[i].offset);
 }
 function budgetPeriod() {
   const { at, now } = base();
@@ -19797,6 +19838,7 @@ function renderPage(motion) {
   if (previous !== app.page) {
     motion = "page";
     app.allNews = false;
+    app.historyBack = 0;
     leaveList();
   }
   if (app.page !== "transactions" && app.expenseSelection) clearFilters();
@@ -19908,8 +19950,8 @@ function sortAccounts() {
 }
 
 // web/ui/actions.mjs
-function changeMonth(step) {
-  app.monthOffset = Math.min(0, app.monthOffset + step);
+function showPeriod(offset2) {
+  app.monthOffset = Math.min(0, offset2);
   render("week");
   $(".calendarNav")?.scrollIntoView({ block: "nearest" });
 }
@@ -20041,8 +20083,8 @@ function exportTransactions() {
   download("Piepen.csv", "\uFEFF" + csv, "text/csv");
 }
 var actions = {
-  older: () => changeMonth(-1),
-  newer: () => changeMonth(1),
+  older: () => showPeriod(app.monthOffset - 1),
+  newer: () => showPeriod(app.monthOffset + 1),
   prevWeek: () => changeWeek(-1),
   nextWeek: () => changeWeek(1),
   clearFilters() {
@@ -20135,9 +20177,8 @@ var actionsWithArgument = {
   },
   hold: pendingDialog,
   payment: paymentDialog,
-  historyMonth(index2) {
-    changeMonth(-Number(index2));
-  },
+  historyMonth: (back) => showPeriod(-back),
+  history: (back) => extendHistory(+back),
   mode(name) {
     app.mode = name;
     render("plot");

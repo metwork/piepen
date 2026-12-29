@@ -45,6 +45,8 @@ export const app = {
   contractOrder: 'interval',
   contractFilter: 'all',
   monthOffset: 0,
+  // How many periods the history of the statement goes back, once older ones are asked for.
+  historyBack: 0,
   year: 0,
   comparison: [],
   merchantFilter: '',
