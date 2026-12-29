@@ -55,9 +55,11 @@ Opening the transactions of an account clears its circle, **Transactions** clear
 
 ## Search and filters
 
-The search field at the top of **Transactions** finds names, references, notes, amounts and dates. If you type several words, all of them have to match. `29` finds every amount between €29.00 and €29.99, `29.50` only that one, and `05/2026` finds the whole month. On a phone, **Filter** opens the filters by account, category and amount, and a number next to it says how many are on.
+The search field at the top of **Transactions** finds names, references, notes, amounts and dates. If you type several words, all of them have to match. `29` finds every amount between €29.00 and €29.99, `29.50` only that one, and `05/2026` finds the whole month.
 
-**All amounts** opens the filter by amount. Choose **Spending** or **Income** for one direction only. Below that, look for exactly one amount, for everything between two amounts, or for more or less than one amount. **Spending** covers all money that leaves an account, including transfers to your other accounts. Type amounts without a sign. The search and all filters work together.
+**Account**, **Category** and **Amount** next to the search, on a phone below it, narrow the list down. A filter that is on turns green and shows what it is set to, and its cross removes it again. The line below then says how many transactions are left and what they add up to, including pending ones and transfers. An account on its own gets no total, because that would look like its balance. **Reset filters** removes all filters at once and keeps your search.
+
+Under **Amount**, choose **Spending** or **Income** for one direction only. Below that, look for exactly one amount, for everything between two amounts, or for more or less than one amount. **Spending** covers all money that leaves an account, including transfers to your other accounts. Type amounts without a sign. The search and all filters work together.
 
 ## Older transactions from Finanzguru
 

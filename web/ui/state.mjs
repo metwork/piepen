@@ -31,8 +31,6 @@ export const app = {
   query: '',
   filter: '',
   expenseSelection: '',
-  // null opens the filters on small screens only while one is active.
-  filtersOpen: null,
   rowLimit: 50,
   // Shows only what is new in the list of bookings.
   newOnly: false,

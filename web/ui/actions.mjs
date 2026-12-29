@@ -24,6 +24,7 @@ import { openList } from './evaluations.mjs'
 import { example } from './example.mjs'
 import { excludedDialog, keepName } from './excluded-accounts.mjs'
 import { selectColumn } from './figures.mjs'
+import { dropFilters } from './filter-bar.mjs'
 import { chooseFile, importPage, undoDialog } from './import-dialog.mjs'
 import { showYear } from './insights.mjs'
 import { manageShops } from './merchants.mjs'
@@ -216,10 +217,7 @@ const actions = {
     rest.hidden = !rest.hidden
     button.textContent = rest.hidden ? t('… more') : t('less')
   },
-  filters(button) {
-    app.filtersOpen = button.ariaExpanded !== 'true'
-    render()
-  },
+  dropFilters: () => dropFilters(),
   moreRows() {
     app.rowLimit += 100
     render()
@@ -272,6 +270,7 @@ const actions = {
   import: chooseFile,
 }
 const actionsWithArgument = {
+  dropFilter: (key) => dropFilters([key]),
   budget: budgetForm,
   compareCategory: (index) => categoryDialog(+index),
   entries: (index) => openList(+index),

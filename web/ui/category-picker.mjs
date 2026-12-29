@@ -24,12 +24,13 @@ function fieldContent(value, { empty, auto, plain }) {
 // A form field that opens the category picker. The hidden input carries the value and
 // dispatches "change" like a select. "empty" names the choice without a category. "auto"
 // is the category that applies without a choice; the picker highlights it in the list.
-// "plain" is for a row that explains the choice itself.
+// "plain" is for a row that explains the choice itself. "name" stands in the field instead of
+// "empty".
 export function categoryField(
   id,
   value,
   empty,
-  { transfer = false, filter = false, auto = '', plain = false } = {},
+  { transfer = false, filter = false, auto = '', plain = false, name = empty } = {},
 ) {
   return (
     '<span class="pick catPick"><input type="hidden" id="' +
@@ -48,7 +49,7 @@ export function categoryField(
     (auto ? ' data-auto="' + esc(auto) + '"' : '') +
     (plain ? ' data-plain="true"' : '') +
     '>' +
-    fieldContent(value, { empty, auto, plain }) +
+    fieldContent(value, { empty: name, auto, plain }) +
     '</button>' +
     icon('down') +
     '</span>'

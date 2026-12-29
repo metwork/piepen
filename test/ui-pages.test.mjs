@@ -1108,6 +1108,19 @@ uiTest(
       await page('document.querySelector("dialog").close()')
       await open('transactions')
       assert.match(await page('return document.querySelector(".pair").textContent'), /<img/)
+      // The filters name the account and the category they are set to.
+      const filters = await page(`
+        const { app } = await import('/ui/state.mjs')
+        const { render } = await import('/ui/render.mjs')
+        const filter = Object.keys(app.data.labels).find((name) => name.includes('<img'))
+        Object.assign(app, { accountFilter: 'evil', filter })
+        render()
+        const names = [...document.querySelectorAll('.filter.used .pick > :is(span, button)')]
+        Object.assign(app, { accountFilter: '', filter: '' })
+        return names.map((el) => el.innerText.includes('<img'))`)
+      assert.deepEqual(filters, [true, true])
+      assert.equal(await clean(), true, 'filters')
+      await open('transactions')
       // Both sides, the number and the purpose. The first one adds the symbol and the name of
       // its category, the second one repeats the purpose.
       for (const [kind, count] of [

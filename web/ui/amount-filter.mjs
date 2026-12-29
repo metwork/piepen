@@ -27,7 +27,7 @@ function filterText({ direction, kind, from, to }) {
 }
 export const amountField = () =>
   '<span class="pick"><button type="button" data-act="amountFilter" aria-haspopup="dialog"><span>' +
-  (app.amountFilter ? filterText(app.amountFilter) : t('All amounts')) +
+  (app.amountFilter ? filterText(app.amountFilter) : t('Amount')) +
   '</span></button>' +
   icon('down') +
   '</span>'

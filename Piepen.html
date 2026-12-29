@@ -392,8 +392,7 @@ strong {
 .row + .row {
   border-top: 1px solid var(--border);
 }
-.flex + .row,
-.search + #results {
+.flex + .row {
   margin-top: 13px;
 }
 .row span:nth-child(2) {
@@ -658,17 +657,6 @@ form .link {
   .link {
     font-size: 12px;
   }
-  .search {
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .search > * {
-    width: 100%;
-  }
-}
-.search {
-  flex-wrap: wrap;
-  gap: 10px;
 }
 form,
 form label,
@@ -689,10 +677,6 @@ form label,
   nav button {
     font-size: 11px;
     padding: 0 3px;
-  }
-  .search .pick,
-  .search input {
-    width: 100%;
   }
 }
 .signin {
@@ -791,17 +775,9 @@ dialog details summary {
 .cover p {
   margin: 5px 0 0;
 }
-.search {
-  margin-bottom: 16px;
-}
 input[type='color'] {
   height: 46px;
   padding: 4px;
-}
-@media (max-width: 620px) {
-  .search button {
-    width: 100%;
-  }
 }
 .signinForm {
   margin-top: 18px;
@@ -1643,74 +1619,164 @@ aside {
   height: 46px;
   margin-top: 18px;
 }
-.ledgerTools {
-  flex-wrap: nowrap;
-}
-.ledgerTools #query {
-  flex: 1;
-}
-.filters {
+/* The bar above the list. The filters stand beside the search, or below it where they do not fit. */
+.filterBar {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 22px;
 }
-.filterToggle {
-  display: none;
+.find {
+  position: relative;
+  flex: 1 1 300px;
 }
-@media (max-width: 620px) {
-  .ledgerTools {
-    flex-wrap: wrap;
-  }
-  .ledgerTools #query {
-    width: auto;
-    height: 44px;
-  }
-  .ledgerTools .filterToggle {
-    display: flex;
-    width: auto;
-    height: 44px;
-  }
-  .filters {
-    display: none;
-    width: 100%;
-  }
-  .filters.open {
-    display: grid;
-    gap: 8px;
-  }
+.find svg {
+  position: absolute;
+  top: 12px;
+  left: 13px;
+  color: var(--dim);
+  pointer-events: none;
 }
-/* One row of equally tall controls with the same type. */
-.ledgerTools,
-.filters {
-  align-items: center;
-}
-.ledgerTools #query,
-.filters select,
-.filters .pick > button {
+.find input {
+  width: 100%;
   height: 42px;
-  min-height: 42px;
+  padding-left: 41px;
   border-radius: 10px;
   font-size: 14px;
 }
-.filters select,
-.filters .pick > button {
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.filter {
+  display: flex;
+  max-width: 100%;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.filter .pick > :is(span, button),
+.filter > button {
+  height: 42px;
+  min-height: 0;
+  padding: 0 34px 0 15px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
   font-weight: 500;
+  line-height: 42px;
 }
-.filters .pick {
-  flex: 0 0 auto;
+.filter .pick > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.filters .pick:has(> button) {
-  min-width: 170px;
+.filter select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
 }
-@media (max-width: 1100px) {
-  .ledgerTools {
-    flex-wrap: wrap;
+.filter .pick:has(select:focus-visible) {
+  border-radius: 10px;
+  outline: 3px solid #c78617;
+}
+.filter button {
+  outline-offset: 0;
+}
+.filter .pick > svg {
+  right: 13px;
+  color: var(--dim);
+}
+/* In use a filter stands out, and the button to remove it takes the place of the arrow. */
+.filter.used {
+  background: color-mix(in srgb, var(--fill) 18%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--fill);
+}
+:root[data-theme='dark'] .filter.used {
+  background: color-mix(in srgb, var(--fill) 36%, var(--card));
+}
+.filter.used .pick > :is(span, button) {
+  padding-right: 4px;
+  font-weight: 600;
+}
+.filter.used .pick > svg {
+  display: none;
+}
+.filter.used small {
+  color: inherit;
+}
+.filter > button {
+  flex: none;
+  padding: 0 12px 0 5px;
+}
+.filter > button svg {
+  width: 16px;
+}
+@media (hover: hover) {
+  .filter .pick:hover,
+  .filter > button:hover {
+    color: var(--accent);
+  }
+  .filter button:hover {
+    background: transparent;
+  }
+}
+/* On a phone the search has a line of its own. The filters are tighter, so that all three share a
+   line with one of them in use. */
+@media (max-width: 620px) {
+  /* An iPhone zooms in on smaller type, even in the unseen list of accounts. */
+  .find input,
+  .filter select {
+    font-size: 16px;
+  }
+  .find input {
+    height: 44px;
+  }
+  .find svg {
+    top: 13px;
   }
   .filters {
     width: 100%;
   }
-  .filters .pick {
-    flex: 1 1 0;
+  .filter .pick > :is(span, button) {
+    padding: 0 25px 0 11px;
   }
+  .filter .pick > svg {
+    right: 8px;
+  }
+  .filter > button {
+    position: relative;
+    margin-left: -10px;
+    padding: 0 8px 0 11px;
+  }
+  .filters:not(:has(.used)) > .filter {
+    flex: 1;
+    justify-content: center;
+    min-width: max-content;
+  }
+}
+/* What the filters leave over, with the way back to all bookings. */
+.found {
+  gap: 12px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.found b {
+  color: var(--text);
+  font-weight: 600;
+}
+.found span span {
+  white-space: nowrap;
+}
+.found .link {
+  height: 30px;
+  padding: 0;
+  font-size: 14px;
+}
+.found + .expenseFilter {
+  margin-top: 12px;
 }
 /* The window of the filter by amount: a line for each choice, with its fields in front of the tick.
    They get narrower before the window becomes too wide. */
@@ -5567,7 +5633,6 @@ var init_de = __esm({
       "Fetching {bank}…": "{bank} wird abgerufen …",
       "Fetching {banks}…": "{banks} werden abgerufen …",
       "Fetching older transactions…": "Ältere Buchungen werden abgerufen …",
-      Filter: "Filter",
       "Filter by amount": "Nach Betrag filtern",
       "Filter|apply": "Filtern",
       Finances: "Finanzen",
@@ -5968,6 +6033,7 @@ var init_de = __esm({
       "Remove contract": "Vertrag entfernen",
       "Remove contract?": "Vertrag entfernen?",
       "Remove end of contract": "Vertragsende entfernen",
+      "Remove filter": "Filter entfernen",
       "Remove from contract": "Aus dem Vertrag entfernen",
       "Remove merchant": "Händler entfernen",
       "Remove picture": "Bild entfernen",
@@ -11773,8 +11839,6 @@ var app = {
   query: "",
   filter: "",
   expenseSelection: "",
-  // null opens the filters on small screens only while one is active.
-  filtersOpen: null,
   rowLimit: 50,
   // Shows only what is new in the list of bookings.
   newOnly: false,
@@ -11882,6 +11946,7 @@ var paths = {
   list: "M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12",
   calendar: "M4 5h16v16H4z M4 10h16 M8 3v4M16 3v4",
   sort: "M3 5h18M6 12h12M10 19h4",
+  search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M15.3 15.3 20 20",
   back: "M15 5l-7 7 7 7",
   overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   transactions: "M3 7h17l-4-4M21 17H4l4 4",
@@ -11916,9 +11981,10 @@ var paths = {
 };
 var icon = (k) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[k] + '"/></svg>';
 var btn = (act, label2, cl = "") => '<button type="button" class="' + cl + '" data-act="' + act + '">' + label2 + "</button>";
-var pick = (id, items, val) => '<span class="pick"><select id="' + id + '" name="' + id + '">' + Object.entries(items).map(
-  ([v, label2]) => '<option value="' + esc(v) + '" ' + (v == val ? "selected" : "") + ">" + esc(label2) + "</option>"
-).join("") + "</select>" + icon("down") + "</span>";
+var select = (id, items, val, label2) => '<select id="' + id + '" name="' + id + '"' + (label2 ? ' aria-label="' + label2 + '"' : "") + ">" + Object.entries(items).map(
+  ([v, label3]) => '<option value="' + esc(v) + '" ' + (v == val ? "selected" : "") + ">" + esc(label3) + "</option>"
+).join("") + "</select>";
+var pick = (id, items, val) => '<span class="pick">' + select(id, items, val) + icon("down") + "</span>";
 var radio = (name, value, chosen, cl = "") => '<input type="radio" class="' + cl + '" name="' + name + '" value="' + value + '"' + (value === chosen ? " checked" : "") + ">";
 var segments = (name, label2, items, chosen) => '<div class="segments" role="radiogroup" aria-label="' + label2 + '">' + Object.entries(items).map(([value, text]) => "<label>" + radio(name, value, chosen) + text + "</label>").join("") + "</div>";
 var timer;
@@ -14859,8 +14925,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.29-5";
-var fingerprint = "0900b14526b0";
+var version = "2026.12.29-6";
+var fingerprint = "bc8609179df9";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -15612,77 +15678,10 @@ var withinLimits = {
   above: (value, { from }) => value > from,
   below: (value, { from }) => value < from
 };
-function matchesAmount(amount, filter) {
-  const { direction, kind } = filter;
+function matchesAmount(amount, filter2) {
+  const { direction, kind } = filter2;
   if (direction && Math.sign(amount) !== { in: 1, out: -1 }[direction]) return false;
-  return !kind || withinLimits[kind](Math.abs(amount), filter);
-}
-
-// web/ui/amount-filter.mjs
-var directions = () => ({ "": t("All"), out: t("Spending"), in: t("Income") });
-var kinds = () => ({
-  "": t("All amounts"),
-  exact: t("Exactly"),
-  between: t("Between"),
-  above: t("More than"),
-  below: t("Less than")
-});
-function filterText({ direction, kind, from, to }) {
-  const limits = {
-    exact: () => fmt(from),
-    between: () => fmt(from) + " – " + fmt(to),
-    above: () => t("More than {amount}", { amount: fmt(from) }),
-    below: () => t("Less than {amount}", { amount: fmt(from) })
-  }[kind]?.();
-  const sign = direction && directions()[direction];
-  return limits ? limits + (sign && " <small>" + sign + "</small>") : sign;
-}
-var amountField = () => '<span class="pick"><button type="button" data-act="amountFilter" aria-haspopup="dialog"><span>' + (app.amountFilter ? filterText(app.amountFilter) : t("All amounts")) + "</span></button>" + icon("down") + "</span>";
-var shortMoney = (n) => n % 100 ? plainMoney(n) : n / 100;
-var amountInput = (name, value) => '<input name="' + name + '" value="' + (value === void 0 ? "" : shortMoney(value)) + '" placeholder="' + money(0) + '" inputmode="decimal" autocomplete="off" required' + (app.hidden ? ' class="veiled"' : "") + ">";
-function chosenFilter({ direction, kind, from, to }) {
-  if (!direction && !kind) return null;
-  const limits = [from, to].filter((text) => text !== void 0).map((text) => Math.abs(cents(text)));
-  limits.sort((a, b) => a - b);
-  return { direction, kind, from: limits[0], to: limits[1] };
-}
-function amountDialog() {
-  const { direction = "", kind = "", from, to } = app.amountFilter || {};
-  const form = modal(
-    t("Filter by amount"),
-    segments("direction", t("Direction"), directions(), direction) + '<div class="txBox amountKinds" role="radiogroup" aria-label="' + t("Amount") + '">' + Object.entries(kinds()).map(
-      ([value, label2]) => '<label class="check"><span>' + label2 + "</span>" + radio("kind", value, kind, "tick") + "</label>"
-    ).join("") + '</div><span class="amountFields">' + amountInput("from", from) + "<span>–</span>" + amountInput("to", to) + "</span>",
-    (choices) => {
-      app.amountFilter = chosenFilter(choices);
-      app.rowLimit = 50;
-      dialog.close();
-      render();
-    },
-    t("Filter|apply")
-  );
-  const box3 = form.querySelector(".amountKinds");
-  const fields = form.querySelector(".amountFields");
-  const [first, second] = fields.querySelectorAll("input");
-  function choose2() {
-    const chosen = box3.querySelector(":checked");
-    const between = chosen.value === "between";
-    chosen.after(fields);
-    first.disabled = !chosen.value;
-    second.disabled = !between;
-    first.ariaLabel = between ? t("Lowest amount") : t("Amount");
-    second.ariaLabel = t("Highest amount");
-  }
-  let tapped = false;
-  box3.onpointerdown = box3.onkeydown = ({ type }) => {
-    tapped = type === "pointerdown";
-  };
-  box3.onchange = ({ target }) => {
-    if (target.name !== "kind") return;
-    choose2();
-    if (tapped && !first.disabled) first.focus();
-  };
-  choose2();
+  return !kind || withinLimits[kind](Math.abs(amount), filter2);
 }
 
 // web/logos.mjs
@@ -15856,6 +15855,73 @@ function itemHeader(r, note, title2 = shopTitle(r)) {
   return '<div class="txSummary">' + bookingBadge(r, title2) + "<div><strong>" + esc(title2) + "</strong><small>" + note + "</small></div>" + amountTag(r.amount) + "</div>";
 }
 
+// web/ui/amount-filter.mjs
+var directions = () => ({ "": t("All"), out: t("Spending"), in: t("Income") });
+var kinds = () => ({
+  "": t("All amounts"),
+  exact: t("Exactly"),
+  between: t("Between"),
+  above: t("More than"),
+  below: t("Less than")
+});
+function filterText({ direction, kind, from, to }) {
+  const limits = {
+    exact: () => fmt(from),
+    between: () => fmt(from) + " – " + fmt(to),
+    above: () => t("More than {amount}", { amount: fmt(from) }),
+    below: () => t("Less than {amount}", { amount: fmt(from) })
+  }[kind]?.();
+  const sign = direction && directions()[direction];
+  return limits ? limits + (sign && " <small>" + sign + "</small>") : sign;
+}
+var amountField = () => '<span class="pick"><button type="button" data-act="amountFilter" aria-haspopup="dialog"><span>' + (app.amountFilter ? filterText(app.amountFilter) : t("Amount")) + "</span></button>" + icon("down") + "</span>";
+var shortMoney = (n) => n % 100 ? plainMoney(n) : n / 100;
+var amountInput = (name, value) => '<input name="' + name + '" value="' + (value === void 0 ? "" : shortMoney(value)) + '" placeholder="' + money(0) + '" inputmode="decimal" autocomplete="off" required' + (app.hidden ? ' class="veiled"' : "") + ">";
+function chosenFilter({ direction, kind, from, to }) {
+  if (!direction && !kind) return null;
+  const limits = [from, to].filter((text) => text !== void 0).map((text) => Math.abs(cents(text)));
+  limits.sort((a, b) => a - b);
+  return { direction, kind, from: limits[0], to: limits[1] };
+}
+function amountDialog() {
+  const { direction = "", kind = "", from, to } = app.amountFilter || {};
+  const form = modal(
+    t("Filter by amount"),
+    segments("direction", t("Direction"), directions(), direction) + '<div class="txBox amountKinds" role="radiogroup" aria-label="' + t("Amount") + '">' + Object.entries(kinds()).map(
+      ([value, label2]) => '<label class="check"><span>' + label2 + "</span>" + radio("kind", value, kind, "tick") + "</label>"
+    ).join("") + '</div><span class="amountFields">' + amountInput("from", from) + "<span>–</span>" + amountInput("to", to) + "</span>",
+    (choices) => {
+      app.amountFilter = chosenFilter(choices);
+      app.rowLimit = 50;
+      dialog.close();
+      render();
+    },
+    t("Filter|apply")
+  );
+  const box3 = form.querySelector(".amountKinds");
+  const fields2 = form.querySelector(".amountFields");
+  const [first, second] = fields2.querySelectorAll("input");
+  function choose2() {
+    const chosen = box3.querySelector(":checked");
+    const between = chosen.value === "between";
+    chosen.after(fields2);
+    first.disabled = !chosen.value;
+    second.disabled = !between;
+    first.ariaLabel = between ? t("Lowest amount") : t("Amount");
+    second.ariaLabel = t("Highest amount");
+  }
+  let tapped = false;
+  box3.onpointerdown = box3.onkeydown = ({ type }) => {
+    tapped = type === "pointerdown";
+  };
+  box3.onchange = ({ target }) => {
+    if (target.name !== "kind") return;
+    choose2();
+    if (tapped && !first.disabled) first.focus();
+  };
+  choose2();
+}
+
 // web/ui/category-picker.mjs
 var byShownName = (a, b) => byName(categoryName(a), categoryName(b));
 function fieldContent(value, { empty: empty2, auto, plain: plain2 }) {
@@ -15863,8 +15929,8 @@ function fieldContent(value, { empty: empty2, auto, plain: plain2 }) {
   const parent = !plain2 && value && parentOf(app.data, value);
   return (shown ? dot(shown) : "") + "<span>" + esc(shown ? labelText(shown) : empty2) + (parent ? "<small>" + esc(labelText(parent)) + "</small>" : "") + "</span>";
 }
-function categoryField(id, value, empty2, { transfer = false, filter = false, auto = "", plain: plain2 = false } = {}) {
-  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + (plain2 ? ' data-plain="true"' : "") + ">" + fieldContent(value, { empty: empty2, auto, plain: plain2 }) + "</button>" + icon("down") + "</span>";
+function categoryField(id, value, empty2, { transfer = false, filter: filter2 = false, auto = "", plain: plain2 = false, name = empty2 } = {}) {
+  return '<span class="pick catPick"><input type="hidden" id="' + id + '" name="' + id + '" value="' + esc(value) + '"><button type="button" data-act="pickCategory" aria-haspopup="dialog" data-for="' + id + '" data-empty="' + esc(empty2) + '"' + (transfer ? " data-transfer" : "") + (filter2 ? " data-filter" : "") + (auto ? ' data-auto="' + esc(auto) + '"' : "") + (plain2 ? ' data-plain="true"' : "") + ">" + fieldContent(value, { empty: name, auto, plain: plain2 }) + "</button>" + icon("down") + "</span>";
 }
 function drawField(input) {
   const button = input.nextElementSibling;
@@ -15946,6 +16012,30 @@ function pickCategory(button) {
   if (matchMedia("(pointer: fine)").matches) search.focus();
 }
 
+// web/ui/filter-bar.mjs
+var noFilters = { accountFilter: "", filter: "", amountFilter: null };
+var filtering = () => Object.keys(noFilters).some((key2) => app[key2]);
+var fields = () => [...document.querySelectorAll(".filter")];
+function dropFilters(keys = Object.keys(noFilters)) {
+  const used = fields().findIndex((x) => x.querySelector(":focus-visible"));
+  for (const key2 of keys) app[key2] = noFilters[key2];
+  app.rowLimit = 50;
+  render();
+  fields()[used]?.querySelector("select, button").focus();
+}
+function accountField() {
+  const choices = { "": t("All accounts"), ...byKind(), ...accountChoices(app.data.accounts) };
+  return '<span class="pick"><span aria-hidden="true">' + esc(app.accountFilter && choices[app.accountFilter] || t("Account")) + "</span>" + select("accountFilter", choices, app.accountFilter, t("Account")) + icon("down") + "</span>";
+}
+var categoryFilter = () => categoryField("filter", app.filter, t("All categories"), {
+  transfer: true,
+  filter: true,
+  plain: true,
+  name: t("Category")
+});
+var filter = (key2, name, field2) => '<span class="filter' + (app[key2] ? " used" : "") + '" role="group" aria-label="' + name + '">' + field2 + (app[key2] ? '<button type="button" data-act="dropFilter-' + key2 + '" title="' + t("Remove filter") + '" aria-label="' + t("Remove filter") + '">' + icon("close") + "</button>" : "") + "</span>";
+var filterBar = () => '<div class="filterBar"><span class="find">' + icon("search") + '<input type="search" id="query" aria-label="' + t("Search transactions by name, reference, amount or date") + '" placeholder="' + t("Name, amount, date…") + '" value="' + esc(app.query) + '"></span><div class="filters">' + filter("accountFilter", t("Account"), accountField()) + filter("filter", t("Category"), categoryFilter()) + filter("amountFilter", t("Amount"), amountField()) + "</div></div>";
+
 // web/ui/transfers.mjs
 function side(r) {
   const thisYear = r.date.slice(0, 4) === app.today.slice(0, 4);
@@ -15990,9 +16080,9 @@ var rejectPair = (i) => answer("rejectPair-" + i, () => {
 function clearFilters() {
   app.merchantFilter = "";
   app.reviewOnly = app.newOnly = false;
-  app.filtersOpen = app.amountFilter = null;
   app.rowLimit = 50;
-  app.accountFilter = app.query = app.filter = app.expenseSelection = "";
+  app.query = app.expenseSelection = "";
+  Object.assign(app, noFilters);
 }
 function openSelection(selection) {
   clearFilters();
@@ -16015,6 +16105,7 @@ function ledger(list) {
 }
 var listTitle = (title2, ...buttons) => '<div class="expenseFilter"><span>' + title2 + "</span>" + buttons.join("") + "</div>";
 var resetFilters = () => btn("clearFilters", t("Reset filters"), "link");
+var foundLine = (list) => '<div class="flex found"><span><b>' + plural(list.length, "{n} transaction", "{n} transactions") + "</b>" + (list.length && (app.filter || app.amountFilter || app.query) ? " · <span>" + signed(sum(list)) + "</span>" : "") + "</span>" + btn("dropFilters", t("Reset filters"), "link") + "</div>";
 function newLine(fresh, all2) {
   if (!app.newOnly && (!fresh || fresh === all2)) return "";
   return listTitle(
@@ -16036,26 +16127,18 @@ function filtered() {
   );
   const narrowed = app.merchantFilter || app.reviewOnly || selected;
   const fresh = narrowed ? [] : matches.filter((r) => !r.pending && isNew(r));
+  const shown = app.newOnly ? fresh : matches;
   const summary2 = app.merchantFilter ? listTitle(esc(partnerTitle(app.merchantFilter)) + " · " + matches.length, resetFilters()) : app.reviewOnly ? listTitle(t("To review") + " · " + matches.length, resetFilters()) : selected ? listTitle(
     [esc(selection.title), esc(selection.note), fmt(Math.abs(sum(matches)))].join(" · "),
     btn("goto-" + selection.back, icon("back") + t("Back"), "link"),
     resetFilters()
-  ) : newLine(fresh.length, matches.length);
-  const shown = app.newOnly ? fresh : matches;
+  ) : (filtering() ? foundLine(shown) : "") + newLine(fresh.length, matches.length);
   const holds = shown.filter((r) => r.pending);
   const booked = shown.filter((r) => !r.pending);
   showList(booked);
   return summary2 + (holds.length ? '<h3 class="dayHead">' + t("Pending") + "</h3>" + rows(holds) : "") + (booked.length || !holds.length ? ledger(booked) : "");
 }
-function transactionsPage() {
-  const active = [app.accountFilter, app.filter, app.amountFilter].filter(Boolean).length;
-  const open = app.filtersOpen ?? active > 0;
-  return (app.expenseSelection ? "" : transferPanel()) + '<section><div class="flex search ledgerTools"><input type="search" id="query" aria-label="' + t("Search transactions by name, reference, amount or date") + '" placeholder="' + t("Name, amount, date…") + '" value="' + esc(app.query) + '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' + open + '">' + icon("sort") + t("Filter") + (active ? " (" + active + ")" : "") + '</button><div id="filters" class="filters' + (open ? " open" : "") + '">' + pick(
-    "accountFilter",
-    { "": t("All accounts"), ...byKind(), ...accountChoices(app.data.accounts) },
-    app.accountFilter
-  ) + categoryField("filter", app.filter, t("All categories"), { transfer: true, filter: true }) + amountField() + '</div></div><div id="results">' + filtered() + "</div></section>";
-}
+var transactionsPage = () => (app.expenseSelection ? "" : transferPanel()) + "<section>" + filterBar() + '<div id="results">' + filtered() + "</div></section>";
 
 // web/ui/evaluations.mjs
 var bases = /* @__PURE__ */ new WeakMap();
@@ -16126,7 +16209,7 @@ function screen(title2, text, body) {
   $("main").innerHTML = '<section class="signin">' + logo() + "<h1>" + title2 + "</h1><p>" + text + "</p>" + body + "</section>";
 }
 var onForm = (submit) => onSubmit($(".signinForm"), submit);
-var formOf = (fields, label2, others = "") => '<form class="signinForm">' + fields + '<div role="alert"></div><button class="primary">' + label2 + "</button>" + others + "</form>";
+var formOf = (fields2, label2, others = "") => '<form class="signinForm">' + fields2 + '<div role="alert"></div><button class="primary">' + label2 + "</button>" + others + "</form>";
 var remember = () => '<label class="check"><input type="checkbox" name="remember" checked>' + t("Stay signed in on this device for 30 days") + "</label>";
 var codeField = (label2) => field(
   label2,
@@ -17596,8 +17679,8 @@ function planForm(c, draft = {}) {
       !now.plan.amount && t("Amount"),
       !form.elements.start.value && t("First payment")
     ].filter(Boolean);
-    const fields = listed(missing);
-    const note = missing.length > 1 ? t("Still missing: {fields}", { fields }) : missing.length ? t("Still missing: {fields}|one", { fields }) : reason;
+    const fields2 = listed(missing);
+    const note = missing.length > 1 ? t("Still missing: {fields}", { fields: fields2 }) : missing.length ? t("Still missing: {fields}|one", { fields: fields2 }) : reason;
     const amount = now.plan.amount ? signed(now.amount) : "";
     changeHeader(form, now, title2.value.trim() || nameBy(now), note, amount);
     setAutomatic("planCat", now.name && category(now, app.data));
@@ -18027,7 +18110,7 @@ function contractPanel() {
     t("Spending on contracts"),
     t("Average per month"),
     "<b>" + fmt(monthlyCosts(app.active)) + "</b>"
-  ) + calendarRow() + '</section><div class="flex search sort">' + pick(
+  ) + calendarRow() + '</section><div class="flex sort">' + pick(
     "contractOrder",
     {
       interval: t("By interval"),
@@ -20172,7 +20255,7 @@ function sortAccounts() {
   const box3 = $("#accountOrder");
   box3.querySelectorAll(".orderGroup").forEach((group2, g) => {
     const list = groups[g].list;
-    const renumber = () => group2.querySelectorAll("select").forEach((select, i) => select.selectedIndex = i);
+    const renumber = () => group2.querySelectorAll("select").forEach((select2, i) => select2.selectedIndex = i);
     function move(from, to) {
       if (from === to) return;
       const row = group2.children[from];
@@ -20401,10 +20484,7 @@ var actions = {
     rest.hidden = !rest.hidden;
     button.textContent = rest.hidden ? t("… more") : t("less");
   },
-  filters(button) {
-    app.filtersOpen = button.ariaExpanded !== "true";
-    render();
-  },
+  dropFilters: () => dropFilters(),
   moreRows() {
     app.rowLimit += 100;
     render();
@@ -20457,6 +20537,7 @@ var actions = {
   import: chooseFile
 };
 var actionsWithArgument = {
+  dropFilter: (key2) => dropFilters([key2]),
   budget: budgetForm,
   compareCategory: (index2) => categoryDialog(+index2),
   entries: (index2) => openList(+index2),

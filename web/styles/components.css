@@ -16,8 +16,7 @@
 .row + .row {
   border-top: 1px solid var(--border);
 }
-.flex + .row,
-.search + #results {
+.flex + .row {
   margin-top: 13px;
 }
 .row span:nth-child(2) {
@@ -282,17 +281,6 @@ form .link {
   .link {
     font-size: 12px;
   }
-  .search {
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .search > * {
-    width: 100%;
-  }
-}
-.search {
-  flex-wrap: wrap;
-  gap: 10px;
 }
 form,
 form label,
@@ -313,10 +301,6 @@ form label,
   nav button {
     font-size: 11px;
     padding: 0 3px;
-  }
-  .search .pick,
-  .search input {
-    width: 100%;
   }
 }
 .signin {
@@ -415,17 +399,9 @@ dialog details summary {
 .cover p {
   margin: 5px 0 0;
 }
-.search {
-  margin-bottom: 16px;
-}
 input[type='color'] {
   height: 46px;
   padding: 4px;
-}
-@media (max-width: 620px) {
-  .search button {
-    width: 100%;
-  }
 }
 .signinForm {
   margin-top: 18px;

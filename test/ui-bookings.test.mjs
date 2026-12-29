@@ -735,15 +735,23 @@ uiTest(
       assert.deepEqual(shown.topUp, ['Keiner', 'Guthabenaufladung'])
     })
 
-    // The field of the filter by amount, the choices in its window and the amounts it leaves over.
+    // The bar above the bookings, the amounts it leaves over and the window of the filter by amount.
     const withAmounts =
       withBookings +
       withPurchases +
       `
       const { clearFilters } = await import('/ui/transactions.mjs')
       const listed = () => [...document.querySelectorAll('#results .row b')].map((el) => el.innerText)
-      const field = () => q('[data-act=amountFilter]').innerText.trim()
-      const result = () => [field(), q('.filterToggle').textContent, ...listed()]
+      // What each filter says, with a cross if it can be removed, and what they leave over.
+      const bar = () =>
+        [...document.querySelectorAll('.filter')].map(
+          (el) =>
+            el.querySelector('.pick > :is(span, button)').innerText.trim() +
+            (el.querySelector(':scope > button') ? ' ×' : ''),
+        )
+      const total = () => q('.found span')?.innerText ?? ''
+      const field = () => bar()[2]
+      const result = () => [field(), total(), ...listed()]
       const choose = (kind) => q('dialog [name=kind][value="' + kind + '"]').click()
       const chosen = () => {
         const { direction, kind, from, to } = q('dialog form').elements
@@ -776,7 +784,7 @@ uiTest(
       const [hold, ...booked] = all
       const seen = async (code) => spaced(await page(withAmounts + code))
       const active = () => page('return document.activeElement.name')
-      assert.deepEqual(await seen('return result()'), ['Alle Beträge', 'Filter', ...all])
+      assert.deepEqual(await seen('return result()'), ['Betrag', '', ...all])
 
       // A tap on a line leads straight to its amount. The arrow keys stay on the lines.
       await click('[data-act=amountFilter]')
@@ -789,7 +797,7 @@ uiTest(
       assert.equal(await active(), 'kind')
       assert.deepEqual(await seen('return chosen()'), ['', 'between', '', ''])
       await keys('\uE015\uE00450\uE007')
-      const above = ['Höher als 50,00 €', 'Filter (1)', hold, '-50,01 €', '+120,00 €']
+      const above = ['Höher als 50,00 € ×', '3 Buchungen · -10,01 €', hold, '-50,01 €', '+120,00 €']
       assert.deepEqual(await seen('return result()'), above)
 
       const found = await seen(`return {
@@ -801,12 +809,16 @@ uiTest(
         none: filterBy('', ''),
       }`)
       assert.deepEqual(found, {
-        exact: ['50,00 €', 'Filter (1)', '-50,00 €', '+50,00 €'],
-        between: ['20,00 € – 50,00 €', 'Filter (1)', '-20,00 €', '-50,00 €', '+50,00 €'],
-        below: ['Niedriger als 50,00 € Ausgaben', 'Filter (1)', '-20,00 €'],
-        spending: ['Ausgaben', 'Filter (1)', hold, ...booked.slice(0, 3)],
-        income: ['Einnahmen', 'Filter (1)', ...booked.slice(3)],
-        none: ['Alle Beträge', 'Filter', ...all],
+        exact: ['50,00 € ×', '2 Buchungen · 0,00 €', '-50,00 €', '+50,00 €'],
+        between: [
+          '20,00 € – 50,00 € ×',
+          '3 Buchungen · -20,00 €',
+          ...['-20,00 €', '-50,00 €', '+50,00 €'],
+        ],
+        below: ['Niedriger als 50,00 € Ausgaben ×', '1 Buchung · -20,00 €', '-20,00 €'],
+        spending: ['Ausgaben ×', '4 Buchungen · -200,01 €', hold, ...booked.slice(0, 3)],
+        income: ['Einnahmen ×', '2 Buchungen · +170,00 €', ...booked.slice(3)],
+        none: ['Betrag', '', ...all],
       })
 
       // The window opens with what is set. What it cannot read stays in it.
@@ -830,7 +842,7 @@ uiTest(
           [true, false, ''],
           [true, true, 'Ungültiger Betrag'],
         ],
-        after: '20,00 € – 1.250,50 € Ausgaben',
+        after: '20,00 € – 1.250,50 € Ausgaben ×',
       })
 
       const together = await seen(`
@@ -840,7 +852,7 @@ uiTest(
         const both = [...filterBy('out', 'above', '30'), app.rowLimit]
         app.accountFilter = 'savings'
         render()
-        const none = listed()
+        const none = result()
         app.accountFilter = 'main'
         app.hidden = true
         render()
@@ -853,12 +865,130 @@ uiTest(
         render()
         return { both, none, hidden, reset: result() }`)
       assert.deepEqual(together, {
-        both: ['Höher als 30,00 € Ausgaben', 'Filter (2)', '-50,00 €', 50],
-        none: [],
-        hidden: ['Höher als •••• € Ausgaben', 'disc'],
-        reset: ['Alle Beträge', 'Filter', ...all],
+        both: ['Höher als 30,00 € Ausgaben ×', '1 Buchung · -50,00 €', '-50,00 €', 50],
+        none: ['Höher als 30,00 € Ausgaben ×', '0 Buchungen'],
+        hidden: ['Höher als •••• € Ausgaben ×', 'disc'],
+        reset: ['Betrag', '', ...all],
       })
       assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a filter shows what it is set to and can be removed', async () => {
+      const seen = async (code = '') =>
+        spaced(await page(withAmounts + code + '\nreturn [...bar(), total()]'))
+      const focused = () =>
+        page(`
+        const { id, dataset } = document.activeElement
+        return id || dataset.act || ''`)
+      await seen(`
+        noBookings()
+        booking({ amount: -2000, cat: 'Restaurants' })
+        booking({ amount: -3000, cat: 'Lebensmittel', account: 'savings' })
+        booking({ amount: -500, cat: 'Restaurants', name: 'Musterwerk' })
+        prepare(app.data)
+        render()`)
+      assert.deepEqual(await seen(), ['Konto', 'Kategorie', 'Betrag', ''])
+
+      // The list of accounts lies over the name. An account alone gets no total, because that is not
+      // its balance.
+      const under = await page(`
+        const { x, y, width, height } = document.querySelector('.filter').getBoundingClientRect()
+        const { id, ariaLabel } = document.elementFromPoint(x + width / 2, y + height / 2)
+        return [id, ariaLabel]`)
+      assert.deepEqual(under, ['accountFilter', 'Konto'])
+      await click('#query')
+      await keys('\uE004\uE015')
+      assert.deepEqual(await seen(), ['Tägliche Konten ×', 'Kategorie', 'Betrag', '2 Buchungen'])
+      await click('#query')
+      await keys('testladen')
+      assert.equal((await seen())[3], '1 Buchung · -20,00 €')
+      await click('.filter:nth-child(2)')
+      await keys('restaur\uE007')
+      const three = await seen("filterBy('out', '')")
+      const spent = '1 Buchung · -20,00 €'
+      assert.deepEqual(three, ['Tägliche Konten ×', 'Restaurants ×', 'Ausgaben ×', spent])
+
+      // With the keyboard the field keeps the focus. A tap must not open the list of accounts.
+      await click('#query')
+      await keys('\uE004\uE004\uE004\uE004\uE007')
+      assert.deepEqual(await seen(), ['Tägliche Konten ×', 'Kategorie', 'Ausgaben ×', spent])
+      assert.equal(await focused(), 'pickCategory')
+      await click('.filter > button')
+      assert.deepEqual(await seen(), ['Konto', 'Kategorie', 'Ausgaben ×', '2 Buchungen · -50,00 €'])
+      assert.equal(await focused(), '')
+
+      // All at once, but not what was typed. An account can be gone by now.
+      await page(
+        withAmounts + "Object.assign(app, { accountFilter: 'gone', rowLimit: 150 })\nrender()",
+      )
+      assert.deepEqual(await seen(), ['Konto ×', 'Kategorie', 'Ausgaben ×', '0 Buchungen'])
+      await click('.found .link')
+      assert.deepEqual(await seen(), ['Konto', 'Kategorie', 'Betrag', ''])
+      const left = await page(withAmounts + "return [q('#query').value, app.rowLimit, ...listed()]")
+      assert.deepEqual(spaced(left), ['testladen', 50, '-20,00 €', '-30,00 €'])
+
+      // The list of a merchant has a line of its own, whose button takes back everything.
+      const own = await page(
+        withAmounts +
+          `
+        const { payeeName } = await import('/shared/engine.mjs')
+        const seen = () => [q('.expenseFilter span')?.innerText ?? '', total(), ...bar()]
+        const shop = payeeName(app.data.rows.find((r) => r.name === 'Testladen'), app.data)
+        Object.assign(app, { merchantFilter: shop, filter: 'Restaurants' })
+        render()
+        const before = seen()
+        q('.expenseFilter .link').click()
+        return { before, after: seen() }`,
+      )
+      assert.deepEqual(own, {
+        before: ['Testladen · 1', '', 'Konto', 'Restaurants ×', 'Betrag'],
+        after: ['', '', 'Konto', 'Kategorie', 'Betrag'],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the filters fit on every phone', async () => {
+      try {
+        for (const width of [320, 375, 390]) {
+          await resize(width, 640)
+          const shown = await page(
+            withAmounts +
+              `
+            const boxes = (selector) =>
+              [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect())
+            const inside = () => {
+              const [{ left, right }] = boxes('.filterBar')
+              return boxes('.find, .filter').every((x) => x.left >= left && x.right <= right + 0.5)
+            }
+            const rest = [inside(), new Set(boxes('.filter').map((x) => x.top)).size]
+            app.data.accounts[0].name = 'Gemeinschaftskonto der ganzen Familie Muster'
+            Object.assign(app, {
+              accountFilter: 'main',
+              filter: 'Internet & Telefon',
+              amountFilter: { direction: 'out', kind: 'between', from: 125050, to: 1250050 },
+            })
+            render()
+            const crosses = [...document.querySelectorAll('.filter > button')].map((el) => {
+              const { left, top, width, height } = el.getBoundingClientRect()
+              const hit = document.elementFromPoint(left + 1, top + height / 2).closest('button')
+              return hit === el && width >= 34 && height >= 40
+            })
+            // An iPhone zooms in on smaller type.
+            const type = ['#query', '#accountFilter'].map((id) => getComputedStyle(q(id)).fontSize)
+            return { rest, used: inside(), crosses, type }`,
+          )
+          const [fits, lines] = shown.rest
+          assert.ok(fits && lines <= (width < 375 ? 2 : 1), width + 'px: ' + shown.rest)
+          assert.deepEqual(
+            { used: shown.used, crosses: shown.crosses, type: shown.type },
+            { used: true, crosses: [true, true, true], type: ['16px', '16px'] },
+            width + 'px',
+          )
+          await page(withAmounts + 'clearFilters()\nrender()')
+        }
+      } finally {
+        await resize()
+      }
     })
 
     await bookingTest('the window of the filter by amount fits on every phone', async () => {
@@ -868,8 +998,6 @@ uiTest(
           const window = await page(
             withAmounts +
               `
-            app.filtersOpen = true
-            render()
             q('[data-act=amountFilter]').click()
             await Promise.all(q('dialog').getAnimations().map((a) => a.finished))
             choose('between')

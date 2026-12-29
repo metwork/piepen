@@ -66,6 +66,7 @@ const paths = {
   list: 'M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12',
   calendar: 'M4 5h16v16H4z M4 10h16 M8 3v4M16 3v4',
   sort: 'M3 5h18M6 12h12M10 19h4',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M15.3 15.3 20 20',
   back: 'M15 5l-7 7 7 7',
   overview: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   transactions: 'M3 7h17l-4-4M21 17H4l4 4',
@@ -106,12 +107,14 @@ export const icon = (k) =>
   '"/></svg>'
 export const btn = (act, label, cl = '') =>
   '<button type="button" class="' + cl + '" data-act="' + act + '">' + label + '</button>'
-export const pick = (id, items, val) =>
-  '<span class="pick"><select id="' +
+export const select = (id, items, val, label) =>
+  '<select id="' +
   id +
   '" name="' +
   id +
-  '">' +
+  '"' +
+  (label ? ' aria-label="' + label + '"' : '') +
+  '>' +
   Object.entries(items)
     .map(
       ([v, label]) =>
@@ -124,9 +127,9 @@ export const pick = (id, items, val) =>
         '</option>',
     )
     .join('') +
-  '</select>' +
-  icon('down') +
-  '</span>'
+  '</select>'
+export const pick = (id, items, val) =>
+  '<span class="pick">' + select(id, items, val) + icon('down') + '</span>'
 export const radio = (name, value, chosen, cl = '') =>
   '<input type="radio" class="' +
   cl +

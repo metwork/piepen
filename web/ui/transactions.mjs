@@ -1,14 +1,13 @@
-// The page with all bookings: its filters, the list by day and what is new in it.
+// The page with all bookings: the list by day, what it shows at the moment and what is new in it.
 import { needsReview } from '../../shared/classifier.mjs'
 import { bankNotice } from '../../shared/contracts.mjs'
 import { day, dayGroups, parentOf, payeeName, pendingRows, sum } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
 import { matchesAmount, matchesSearch } from '../../shared/search.mjs'
-import { accountChoices, byKind, kindKey } from './account-order.mjs'
-import { amountField } from './amount-filter.mjs'
+import { kindKey } from './account-order.mjs'
 import { bookingCategory, rows } from './bookings.mjs'
-import { categoryField } from './category-picker.mjs'
-import { btn, date, esc, fmt, icon, pick, signed } from './dom.mjs'
+import { btn, date, esc, fmt, icon, signed } from './dom.mjs'
+import { filterBar, filtering, noFilters } from './filter-bar.mjs'
 import { shopTitle } from './shops.mjs'
 import { account, app, contractIdOf, holdKey } from './state.mjs'
 import { transferPanel } from './transfers.mjs'
@@ -17,9 +16,9 @@ import { isNew, showList } from './unseen.mjs'
 export function clearFilters() {
   app.merchantFilter = ''
   app.reviewOnly = app.newOnly = false
-  app.filtersOpen = app.amountFilter = null
   app.rowLimit = 50
-  app.accountFilter = app.query = app.filter = app.expenseSelection = ''
+  app.query = app.expenseSelection = ''
+  Object.assign(app, noFilters)
 }
 
 // Shows the bookings an evaluation is made of. "find" returns them anew after each edit.
@@ -68,6 +67,17 @@ function ledger(list) {
 const listTitle = (title, ...buttons) =>
   '<div class="expenseFilter"><span>' + title + '</span>' + buttons.join('') + '</div>'
 const resetFilters = () => btn('clearFilters', t('Reset filters'), 'link')
+// What the filters of the bar leave over. For an account alone the total would look like its balance.
+const foundLine = (list) =>
+  '<div class="flex found"><span><b>' +
+  plural(list.length, '{n} transaction', '{n} transactions') +
+  '</b>' +
+  (list.length && (app.filter || app.amountFilter || app.query)
+    ? ' · <span>' + signed(sum(list)) + '</span>'
+    : '') +
+  '</span>' +
+  btn('dropFilters', t('Reset filters'), 'link') +
+  '</div>'
 // Names what is new in the list and shows it on its own. New bookings can be days old.
 function newLine(fresh, all) {
   if (!app.newOnly && (!fresh || fresh === all)) return ''
@@ -104,6 +114,7 @@ export function filtered() {
   )
   const narrowed = app.merchantFilter || app.reviewOnly || selected
   const fresh = narrowed ? [] : matches.filter((r) => !r.pending && isNew(r))
+  const shown = app.newOnly ? fresh : matches
   const summary = app.merchantFilter
     ? listTitle(esc(partnerTitle(app.merchantFilter)) + ' · ' + matches.length, resetFilters())
     : app.reviewOnly
@@ -114,8 +125,7 @@ export function filtered() {
             btn('goto-' + selection.back, icon('back') + t('Back'), 'link'),
             resetFilters(),
           )
-        : newLine(fresh.length, matches.length)
-  const shown = app.newOnly ? fresh : matches
+        : (filtering() ? foundLine(shown) : '') + newLine(fresh.length, matches.length)
   const holds = shown.filter((r) => r.pending)
   const booked = shown.filter((r) => !r.pending)
   showList(booked)
@@ -126,36 +136,10 @@ export function filtered() {
   )
 }
 
-export function transactionsPage() {
-  const active = [app.accountFilter, app.filter, app.amountFilter].filter(Boolean).length
-  const open = app.filtersOpen ?? active > 0
-  return (
-    (app.expenseSelection ? '' : transferPanel()) +
-    '<section><div class="flex search ledgerTools">' +
-    '<input type="search" id="query" aria-label="' +
-    t('Search transactions by name, reference, amount or date') +
-    '" placeholder="' +
-    t('Name, amount, date…') +
-    '" value="' +
-    esc(app.query) +
-    '"><button type="button" class="filterToggle" data-act="filters" aria-controls="filters" aria-expanded="' +
-    open +
-    '">' +
-    icon('sort') +
-    t('Filter') +
-    (active ? ' (' + active + ')' : '') +
-    '</button><div id="filters" class="filters' +
-    (open ? ' open' : '') +
-    '">' +
-    pick(
-      'accountFilter',
-      { '': t('All accounts'), ...byKind(), ...accountChoices(app.data.accounts) },
-      app.accountFilter,
-    ) +
-    categoryField('filter', app.filter, t('All categories'), { transfer: true, filter: true }) +
-    amountField() +
-    '</div></div><div id="results">' +
-    filtered() +
-    '</div></section>'
-  )
-}
+export const transactionsPage = () =>
+  (app.expenseSelection ? '' : transferPanel()) +
+  '<section>' +
+  filterBar() +
+  '<div id="results">' +
+  filtered() +
+  '</div></section>'

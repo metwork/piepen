@@ -174,7 +174,7 @@ export function contractPanel() {
     ) +
     calendarRow() +
     '</section>' +
-    '<div class="flex search sort">' +
+    '<div class="flex sort">' +
     pick(
       'contractOrder',
       {
