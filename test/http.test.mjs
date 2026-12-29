@@ -15,11 +15,12 @@ import { security } from '../server/files.mjs'
 import { openStore } from '../server/store.mjs'
 import { freePort } from './free-port.mjs'
 
-// Two-factor codes work once each. This hands out the next one the server still accepts.
+// Two-factor codes work once each. This hands out the next one the server still accepts, and five
+// seconds later as well, because the next half minute can begin on the way there.
 function codes(secret) {
   let last = -1
   return () => {
-    const now = Math.floor(Date.now() / 30000)
+    const now = Math.floor((Date.now() + 5000) / 30000)
     last = Math.max(last + 1, now - 1)
     return totpCode(secret, last)
   }
