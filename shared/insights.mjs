@@ -21,19 +21,42 @@ const median = (values) => {
 const within = (date, { start, end }) => date >= start && date <= end
 const latest = (rows) => rows.reduce((a, r) => (!a || r.date > a.date ? r : a), null)
 
+// The month each salary period is named after, as its first day: the one most of the period falls
+// in. With a salary in the middle of the month that is either of two, so the names count on there.
+// Otherwise two periods in a row would share a name whenever a short month or a weekend moves them.
+function periodMonths(starts, end) {
+  const months = []
+  for (const [i, start] of starts.entries()) {
+    const payday = Number(start.slice(-2))
+    const next = i ? month(months[i - 1], 1) : ''
+    // Half a month, as with two salaries in one, may be over before that month has begun.
+    const reached = next >= month(start, 0, 1) && next < day(starts[i + 1] || end, -7)
+    const counted = payday > 12 && payday < 20 && reached
+    months.push(counted ? next : month(start, payday > 17 ? 1 : 0, 1))
+  }
+  return months
+}
+
 // Finds the current period (offset 0) and the ones before it (negative offsets). They
 // follow the setting for the available income: from salary to salary or by calendar month.
 function periodFinder(s, today) {
   const starts = salaryStarts(s, today)
   const now = available(s, today)
+  const months = starts && periodMonths(starts, now.end)
+  function range(offset) {
+    if (offset) return pastPeriod(starts, today, offset)
+    if (now) return { start: now.start, end: now.end }
+    const [end] = [bookedUntil(s, today), day(month(today, 1, 1), -1)].sort()
+    return { start: month(today, 0, 1), end }
+  }
   return {
     now,
     salary: !!starts,
     at(offset) {
-      if (offset) return pastPeriod(starts, today, offset)
-      if (now) return { start: now.start, end: now.end }
-      const [end] = [bookedUntil(s, today), day(month(today, 1, 1), -1)].sort()
-      return { start: month(today, 0, 1), end }
+      const { start, end } = range(offset)
+      if (!months) return { start, end, month: start }
+      const index = months.length - 1 + offset
+      return { start, end, month: months[index] || month(months[0], index) }
     },
   }
 }

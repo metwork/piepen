@@ -109,13 +109,13 @@ export function categoryDialog(index) {
   const g = app.comparison?.[index]
   if (!g) return
   const offset = app.monthOffset
-  const { start } = base().at(offset)
+  const period = base().at(offset)
   const trend = categoryTrend(base(), g.name, offset)
   const find = (name) => () => categoryTrend(base(), name, offset, 1)[0].entries.map((e) => e.r)
   const part = (c) =>
     listButton(
       categoryName(c.name),
-      periodTitle(start),
+      periodTitle(period),
       find(c.name),
       dot(c.name) +
         '<span>' +
@@ -132,9 +132,9 @@ export function categoryDialog(index) {
     columns(
       trend.map((p) => ({
         value: p.total,
-        label: shortPeriod(p.start),
+        label: shortPeriod(p),
         detail:
-          periodTitle(p.start) +
+          periodTitle(p) +
           ': ' +
           fmt(p.total) +
           (p.due
@@ -147,7 +147,7 @@ export function categoryDialog(index) {
       (g.entries.length
         ? listButton(
             categoryName(g.name),
-            periodTitle(start),
+            periodTitle(period),
             find(g.name),
             t('Show all transactions ({n})', { n: g.entries.length }),
             'link',

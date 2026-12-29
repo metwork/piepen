@@ -177,6 +177,7 @@ uiTest(
               [],
               month + ' is not over',
             )
+            assert.equal(new Set(now.history.map((line) => line.slice(0, 3))).size, 6)
 
             // The newest one leads to the period before. Its history is the same.
             await click('.monthTrail button:last-child')

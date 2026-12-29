@@ -125,8 +125,9 @@ function closedPeriod(base) {
   const { start } = base.at(0)
   const age = distance(base.today, start)
   if (age < 2 || age > 9 || !base.known(-1)) return []
-  const { start: before, income, left } = periodStatement(base, -1)
-  return income ? [{ start: before, left, since: day(start, 2) }] : []
+  const last = periodStatement(base, -1)
+  if (!last.income) return []
+  return [{ start: last.start, month: last.month, left: last.left, since: day(start, 2) }]
 }
 
 export function news(base) {

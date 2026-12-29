@@ -97,13 +97,13 @@ const kinds = {
       act: 'goto-budgets',
     }
   },
-  period: ({ start, left }) => ({
+  period: (last) => ({
     symbol: 'calendar',
-    title: t('{month} is over', { month: periodTitle(start, { month: 'long' }) }),
+    title: t('{month} is over', { month: periodTitle(last, { month: 'long' }) }),
     about:
-      left < 0
-        ? t('You were {amount} short', { amount: euros(-left) })
-        : t('{amount} left over', { amount: euros(left) }),
+      last.left < 0
+        ? t('You were {amount} short', { amount: euros(-last.left) })
+        : t('{amount} left over', { amount: euros(last.left) }),
     act: 'lastPeriod',
   }),
 }

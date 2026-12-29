@@ -1,5 +1,4 @@
 // Building blocks of the evaluation pages: whole amounts, bars, columns and folded parts.
-import { day } from '../../shared/engine.mjs'
 import { locale, t } from '../../shared/language.mjs'
 import { paint, swatch } from './category-look.mjs'
 import { date, esc, hiddenAmount, icon } from './dom.mjs'
@@ -18,10 +17,9 @@ export const percent = (n) =>
   app.hidden
     ? t('••%')
     : (Math.round(100 * n) / 100 || 0).toLocaleString(locale, { style: 'percent' })
-// A period is named after the month most of it falls in.
-export const periodTitle = (start, opts = { month: 'long', year: 'numeric' }) =>
-  date(day(start, 14), opts)
-export const shortPeriod = (start) => periodTitle(start, { month: 'short' }).slice(0, 3)
+export const periodTitle = (period, opts = { month: 'long', year: 'numeric' }) =>
+  date(period.month, opts)
+export const shortPeriod = (period) => periodTitle(period, { month: 'short' }).slice(0, 3)
 
 // The color for everything that is summed up rather than named.
 export const restColor = 'var(--off)'
@@ -93,10 +91,10 @@ export function stepper(title, before, after) {
 }
 // Moves the evaluations of one period back and forth, as far as there are bookings.
 export function periodStepper({ at, history }) {
-  const { start } = at(app.monthOffset)
+  const period = at(app.monthOffset)
   return stepper(
-    periodTitle(start),
-    ['older', t('Previous period'), start <= history.all],
+    periodTitle(period),
+    ['older', t('Previous period'), period.start <= history.all],
     ['newer', t('Next period'), !app.monthOffset],
   )
 }

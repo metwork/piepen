@@ -120,7 +120,7 @@ uiTest(
         const { periodTitle } = await import('/ui/figures.mjs')
         return [
           ...[of('short'), of('missing').contract, of('due').payment].map((x) => date(x.date)),
-          periodTitle(of('period').start, { month: 'long' }),
+          periodTitle(of('period'), { month: 'long' }),
         ]`,
       )
       const [days] = /\d+ Tage/.exec(await text('.summaryCard'))

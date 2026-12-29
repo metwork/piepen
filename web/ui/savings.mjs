@@ -132,9 +132,9 @@ export function savingsPage() {
         .filter((p) => p.rate !== null)
         .map((p) => ({
           value: 100 * p.rate,
-          label: shortPeriod(p.start),
+          label: shortPeriod(p),
           detail:
-            periodTitle(p.start) +
+            periodTitle(p) +
             ': ' +
             percent(p.rate) +
             ' · ' +

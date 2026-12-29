@@ -16,6 +16,7 @@ import {
   unusual,
   yearReview,
 } from '../shared/engine.mjs'
+import { bankDay } from '../shared/dates.mjs'
 
 const today = '2026-12-15'
 const account = (id, kind, balance) => ({ id, name: id, kind, balance })
@@ -133,6 +134,41 @@ test('Statement and categories name the same spending in every period', () => {
   assert.equal(periodStatement(b).saved, 7000)
   assert.equal(periodStatement(b).left, b.now.free)
   assert.equal(periodStatement(b, -1).saved, 8000)
+})
+test('Pay cycles in a row carry the names of consecutive months', () => {
+  const cycles = (days) => {
+    const rows = days.map((date) => [date, 'Gehalt Studio', 300000])
+    return base(state(rows, { availableUntil: 'salary' }), days.at(-1))
+  }
+  const names = (days) => {
+    const { at } = cycles(days)
+    return days.map((_, i) => at(i + 1 - days.length).month.slice(0, 7))
+  }
+  // Weekends and holidays move the salary, short months the end of the cycle.
+  for (let payday = 1; payday <= 31; payday++)
+    for (const direction of [-1, 1]) {
+      const nominal = Array.from({ length: 14 }, (_, i) => month('2025-10-01', i, payday))
+      const found = names(nominal.map((d) => bankDay(d, direction)))
+      const expected = nominal.map((_, i) => month(found[0] + '-01', i).slice(0, 7))
+      assert.deepEqual(found, expected, 'salary on the ' + payday + ', moved by ' + direction)
+    }
+  // Most of the cycle falls in the month it is named after.
+  assert.deepEqual(names(['2026-08-03', '2026-09-01']), ['2026-08', '2026-09'])
+  assert.deepEqual(names(['2026-08-14', '2026-09-15']), ['2026-08', '2026-09'])
+  assert.deepEqual(names(['2026-08-20', '2026-09-18']), ['2026-09', '2026-10'])
+  assert.deepEqual(names(['2026-08-31', '2026-09-30']), ['2026-09', '2026-10'])
+  // The names go on when the next employer pays on another day.
+  const moved = ['2026-07-28', '2026-08-28', '2026-09-15', '2026-10-15', '2026-11-13']
+  assert.deepEqual(names(moved), ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12'])
+  // Two salaries in one month make two cycles of that month.
+  const halves = ['2026-09-01', '2026-09-15', '2026-10-01', '2026-10-15', '2026-11-02']
+  assert.deepEqual(names(halves), ['2026-09', '2026-09', '2026-10', '2026-10', '2026-11'])
+  // Before the first known salary the names go back one by one.
+  const { at } = cycles(['2026-10-16', '2026-11-16'])
+  assert.deepEqual(
+    [0, -1, -2, -3, -4].map((offset) => at(offset).month),
+    ['2026-11-01', '2026-10-01', '2026-09-01', '2026-08-01', '2026-07-01'],
+  )
 })
 test('An account with a short history does not make earlier periods look cheap', () => {
   const rows = household()

@@ -69,7 +69,7 @@ function periodCard() {
 const shownCategories = 5
 function spendingCard() {
   const comparison = categoryComparison(base(), app.monthOffset)
-  const { groups, periods, start } = comparison
+  const { groups, periods } = comparison
   app.comparison = groups
   const spent = groups.filter((g) => g.amount)
   // A single category more is shown rather than summed up.
@@ -92,7 +92,7 @@ function spendingCard() {
     )
   return (
     '<section class="spendingCard"><div class="flex"><h2>' +
-    t('Spending in {month}', { month: periodTitle(start, { month: 'long' }) }) +
+    t('Spending in {month}', { month: periodTitle(comparison, { month: 'long' }) }) +
     '</h2>' +
     btn('goto-spending', t('Show all') + ' ' + icon('right'), 'link') +
     '</div>' +
@@ -265,19 +265,19 @@ export function statementPage() {
   const newest = Math.min(offset, -1)
   const past = Array.from({ length: 6 }, (_, i) => newest - 5 + i)
   const pastButton = (at) => {
-    const { start, left } = periodStatement(b, at)
+    const before = periodStatement(b, at)
     const known = b.known(at)
     return (
       '<button type="button" data-act="historyMonth-' +
       (offset - at) +
       '" class="' +
-      (!known ? '' : left < 0 ? 'negative' : 'green') +
+      (!known ? '' : before.left < 0 ? 'negative' : 'green') +
       '"' +
       (known ? '' : ' disabled') +
       '><small>' +
-      periodTitle(start, { month: 'short' }) +
+      periodTitle(before, { month: 'short' }) +
       '</small><b>' +
-      (known ? fmt(left) : '–') +
+      (known ? fmt(before.left) : '–') +
       '</b></button>'
     )
   }
