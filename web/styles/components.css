@@ -145,6 +145,40 @@ label select {
 .check input {
   width: auto;
 }
+/* The tick at the end of a line. It is drawn here, so that it has the color of the switches on every
+   device. A round one stands where only one line can be chosen. */
+input.tick {
+  appearance: none;
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--dim);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+input.tick[type='radio'] {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+input.tick:checked {
+  border-color: var(--fill);
+  background: var(--fill);
+}
+input.tick:checked::before {
+  content: '';
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
 form p {
   margin: 0;
   line-height: 1.55;

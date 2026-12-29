@@ -53,6 +53,12 @@ Transactions that arrive with a sync stay marked until you have looked at them. 
 
 Opening the transactions of an account clears its circle, **Transactions** clears all of them, and opening a single transaction clears that one. If a list is already open when transactions arrive, they stay marked until you tap, type or scroll. The dots remain until you leave the list or return to the app after more than ten minutes. The server keeps the marks, so all devices show the same. The first import of an account, one-time history imports and transactions from a file mark nothing.
 
+## Search and filters
+
+The search field at the top of **Transactions** finds names, references, notes, amounts and dates. If you type several words, all of them have to match. `29` finds every amount between €29.00 and €29.99, `29.50` only that one, and `05/2026` finds the whole month. On a phone, **Filter** opens the filters by account, category and amount, and a number next to it says how many are on.
+
+**All amounts** opens the filter by amount. Choose **Spending** or **Income** for one direction only. Below that, look for exactly one amount, for everything between two amounts, or for more or less than one amount. **Spending** covers all money that leaves an account, including transfers to your other accounts. Type amounts without a sign. The search and all filters work together.
+
 ## Older transactions from Finanzguru
 
 Many banks only deliver the last months. If you have used Finanzguru, its export brings in the years before that. There, tap your profile at the top right and then **Buchungen exportieren** (export transactions). In Piepen, connect your banks first. Then open **Settings → Data & backup → Import transactions** and choose the Excel file. Your browser reads it, and only the transactions go to your server.

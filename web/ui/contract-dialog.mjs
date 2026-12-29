@@ -36,6 +36,7 @@ import {
   pick,
   quick,
   saveButton,
+  segments,
   signed,
 } from './dom.mjs'
 import { offerPartners, partnerOffers } from './known-partners.mjs'
@@ -266,22 +267,7 @@ const partnerLine = (value, extra, hint) =>
   )
 // Both directions are in sight, because everything else follows from them.
 const directionSwitch = (value) =>
-  '<div class="segments" role="radiogroup" aria-label="' +
-  t('Direction') +
-  '">' +
-  Object.entries(directions())
-    .map(
-      ([key, label]) =>
-        '<label><input type="radio" name="direction" value="' +
-        key +
-        '"' +
-        (key === value.direction ? ' checked' : '') +
-        '>' +
-        label +
-        '</label>',
-    )
-    .join('') +
-  '</div>'
+  segments('direction', t('Direction'), directions(), value.direction)
 const chosenParties = (c, value) =>
   accountLine(value) +
   partnerLine(value, '', t('As the bank writes it. Piepen recognizes the transactions by it.')) +

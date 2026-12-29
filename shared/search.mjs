@@ -55,3 +55,17 @@ export function matchesSearch(r, text, query) {
       return !!date && [r.date, r.purchaseDate, r.reservedOn].some((d) => d && date(d))
     })
 }
+
+// The filter by amount next to it: whether money left ("out") or came in ("in"), and limits in cents
+// without a sign. What is not set lets every amount through.
+const withinLimits = {
+  exact: (value, { from }) => value === from,
+  between: (value, { from, to }) => value >= from && value <= to,
+  above: (value, { from }) => value > from,
+  below: (value, { from }) => value < from,
+}
+export function matchesAmount(amount, filter) {
+  const { direction, kind } = filter
+  if (direction && Math.sign(amount) !== { in: 1, out: -1 }[direction]) return false
+  return !kind || withinLimits[kind](Math.abs(amount), filter)
+}

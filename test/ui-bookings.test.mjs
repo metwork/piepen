@@ -1,4 +1,4 @@
-// The window of a booking and what stands in it.
+// The window of a booking, what stands in it and the filter of the list by amount.
 import assert from 'node:assert/strict'
 import { sleep } from './firefox.mjs'
 import {
@@ -10,6 +10,7 @@ import {
   withBookings,
   withContracts,
   withPayPal,
+  withPurchases,
 } from './ui-app.mjs'
 
 uiTest(
@@ -732,6 +733,166 @@ uiTest(
       assert.match(changed, / · 16,99 €$/)
       assert.deepEqual([shown.left, shown.none], [['Keiner'], ['Keiner']])
       assert.deepEqual(shown.topUp, ['Keiner', 'Guthabenaufladung'])
+    })
+
+    // The field of the filter by amount, the choices in its window and the amounts it leaves over.
+    const withAmounts =
+      withBookings +
+      withPurchases +
+      `
+      const { clearFilters } = await import('/ui/transactions.mjs')
+      const listed = () => [...document.querySelectorAll('#results .row b')].map((el) => el.innerText)
+      const field = () => q('[data-act=amountFilter]').innerText.trim()
+      const result = () => [field(), q('.filterToggle').textContent, ...listed()]
+      const choose = (kind) => q('dialog [name=kind][value="' + kind + '"]').click()
+      const chosen = () => {
+        const { direction, kind, from, to } = q('dialog form').elements
+        const amounts = [from, to].filter((x) => x.checkVisibility()).map((x) => x.value)
+        return [direction.value, kind.value, ...amounts]
+      }
+      const filterBy = (direction, kind, ...amounts) => {
+        q('[data-act=amountFilter]').click()
+        const { elements } = q('dialog form')
+        elements.direction.value = direction
+        choose(kind)
+        for (const [i, amount] of amounts.entries()) elements[['from', 'to'][i]].value = amount
+        q('dialog form').requestSubmit()
+        return result()
+      }
+      `
+    await bookingTest('the list can be narrowed to an amount', async () => {
+      await page(
+        withAmounts +
+          `
+        noBookings()
+        hold({ name: 'Musterwerk', amount: -8000 })
+        q('dialog').close()
+        for (const [i, amount] of [-2000, -5000, -5001, 5000, 12000].entries())
+          booking({ amount, date: day(app.today, -i), name: i % 2 ? 'Testladen' : 'Musterwerk' })
+        prepare(app.data)
+        render()`,
+      )
+      const all = ['-80,00 €', '-20,00 €', '-50,00 €', '-50,01 €', '+50,00 €', '+120,00 €']
+      const [hold, ...booked] = all
+      const seen = async (code) => spaced(await page(withAmounts + code))
+      const active = () => page('return document.activeElement.name')
+      assert.deepEqual(await seen('return result()'), ['Alle Beträge', 'Filter', ...all])
+
+      // A tap on a line leads straight to its amount. The arrow keys stay on the lines.
+      await click('[data-act=amountFilter]')
+      assert.equal(await text('dialog h2'), 'Nach Betrag filtern')
+      assert.deepEqual(await seen('return chosen()'), ['', ''])
+      await click('.amountKinds > label:nth-child(2)')
+      assert.equal(await active(), 'from')
+      await page("document.querySelector('[name=kind]:checked').focus()")
+      await keys('\uE015')
+      assert.equal(await active(), 'kind')
+      assert.deepEqual(await seen('return chosen()'), ['', 'between', '', ''])
+      await keys('\uE015\uE00450\uE007')
+      const above = ['Höher als 50,00 €', 'Filter (1)', hold, '-50,01 €', '+120,00 €']
+      assert.deepEqual(await seen('return result()'), above)
+
+      const found = await seen(`return {
+        exact: filterBy('', 'exact', '50'),
+        between: filterBy('', 'between', '50', '20,00'),
+        below: filterBy('out', 'below', '50,00'),
+        spending: filterBy('out', ''),
+        income: filterBy('in', ''),
+        none: filterBy('', ''),
+      }`)
+      assert.deepEqual(found, {
+        exact: ['50,00 €', 'Filter (1)', '-50,00 €', '+50,00 €'],
+        between: ['20,00 € – 50,00 €', 'Filter (1)', '-20,00 €', '-50,00 €', '+50,00 €'],
+        below: ['Niedriger als 50,00 € Ausgaben', 'Filter (1)', '-20,00 €'],
+        spending: ['Ausgaben', 'Filter (1)', hold, ...booked.slice(0, 3)],
+        income: ['Einnahmen', 'Filter (1)', ...booked.slice(3)],
+        none: ['Alle Beträge', 'Filter', ...all],
+      })
+
+      // The window opens with what is set. What it cannot read stays in it.
+      const again = await seen(`
+        filterBy('out', 'between', '20', '1.250,50')
+        q('[data-act=amountFilter]').click()
+        const before = chosen()
+        const { from, to } = q('dialog form').elements
+        const names = [from.ariaLabel, to.ariaLabel]
+        const refused = ['', 'viel'].map((value) => {
+          from.value = value
+          q('dialog form').requestSubmit()
+          return [q('dialog').open, from.validity.valid, q('dialog [role=alert]').textContent]
+        })
+        q('dialog').close()
+        return { before, names, refused, after: field() }`)
+      assert.deepEqual(again, {
+        before: ['out', 'between', '20', '1250,50'],
+        names: ['Niedrigster Betrag', 'Höchster Betrag'],
+        refused: [
+          [true, false, ''],
+          [true, true, 'Ungültiger Betrag'],
+        ],
+        after: '20,00 € – 1.250,50 € Ausgaben',
+      })
+
+      const together = await seen(`
+        app.query = 'testladen'
+        app.accountFilter = 'main'
+        app.rowLimit = 150
+        const both = [...filterBy('out', 'above', '30'), app.rowLimit]
+        app.accountFilter = 'savings'
+        render()
+        const none = listed()
+        app.accountFilter = 'main'
+        app.hidden = true
+        render()
+        q('[data-act=amountFilter]').click()
+        const typed = getComputedStyle(q('dialog [name=from]')).webkitTextSecurity
+        const hidden = [field(), typed]
+        q('dialog').close()
+        app.hidden = false
+        clearFilters()
+        render()
+        return { both, none, hidden, reset: result() }`)
+      assert.deepEqual(together, {
+        both: ['Höher als 30,00 € Ausgaben', 'Filter (2)', '-50,00 €', 50],
+        none: [],
+        hidden: ['Höher als •••• € Ausgaben', 'disc'],
+        reset: ['Alle Beträge', 'Filter', ...all],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the window of the filter by amount fits on every phone', async () => {
+      try {
+        for (const width of [320, 375, 390]) {
+          await resize(width, 640)
+          const window = await page(
+            withAmounts +
+              `
+            app.filtersOpen = true
+            render()
+            q('[data-act=amountFilter]').click()
+            await Promise.all(q('dialog').getAnimations().map((a) => a.finished))
+            choose('between')
+            const { from, to } = q('dialog form').elements
+            from.value = to.value = '1250,50'
+            const edge = (selector) => q(selector).getBoundingClientRect()
+            return {
+              wide: q('dialog').scrollWidth > q('dialog').clientWidth,
+              cut: [from, to].some((x) => x.scrollWidth > x.clientWidth),
+              inside: edge('.amountKinds').right <= edge('dialog form').right,
+              high: edge('dialog').bottom > 540,
+            }`,
+          )
+          assert.deepEqual(
+            window,
+            { wide: false, cut: false, inside: true, high: false },
+            width + 'px',
+          )
+          await page("document.querySelector('dialog').close()")
+        }
+      } finally {
+        await resize()
+      }
     })
   },
 )

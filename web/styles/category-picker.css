@@ -1,6 +1,6 @@
 /* Searchable category picker. The files load in the order of index.html. */
-/* Category picker */
-.catPick > button {
+/* A field that opens a window to choose something */
+.pick > button {
   width: 100%;
   min-width: 0;
   height: auto;
@@ -22,13 +22,13 @@ label .catPick > button {
 .catPicker .catdot {
   margin: 0;
 }
-.catPick span {
+.pick > button span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.catPick small,
+.pick > button small,
 .catPicker small {
   color: var(--dim);
   font-weight: 400;

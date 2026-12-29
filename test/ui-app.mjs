@@ -452,8 +452,10 @@ const wrappers = ({ t, page, open }) => ({
         await page(
           withBookings +
             `
+            const { clearFilters } = await import('/ui/transactions.mjs')
             for (const dialog of document.querySelectorAll('dialog')) dialog.close()
-            Object.assign(app, { data: window.saved, hidden: false, merchantFilter: '', reviewOnly: false })
+            Object.assign(app, { data: window.saved, hidden: false })
+            clearFilters()
             prepare(app.data)
             render()`,
         )

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { matchesSearch } from '../shared/search.mjs'
+import { matchesAmount, matchesSearch } from '../shared/search.mjs'
 
 const row = { date: '2026-05-17', amount: 123450, name: 'Alex', note: 'Anteil Ferienhaus' }
 const find = (query, r = row) => matchesSearch(r, r.name + ' ' + r.note, query)
@@ -54,4 +54,26 @@ test('The search finds bookings by date', () => {
     assert.ok(!find(query), query)
   // A card payment is also found by the day of the purchase.
   assert.ok(find('15.05.', { ...row, purchaseDate: '2026-05-15' }))
+})
+
+test('The filter by amount looks at the direction and at the amount without its sign', () => {
+  const amounts = [-10000, -5001, -5000, -1, 0, 1, 5000, 10000]
+  for (const [direction, kind, from, to, ...expected] of [
+    ['', '', , , ...amounts],
+    ['out', '', , , -10000, -5001, -5000, -1],
+    ['in', '', , , 1, 5000, 10000],
+    ['', 'exact', 5000, , -5000, 5000],
+    ['in', 'exact', 5000, , 5000],
+    // Both ends belong to the range. The other limits leave out the amount itself.
+    ['', 'between', 1, 5000, -5000, -1, 1, 5000],
+    ['out', 'between', 0, 5000, -5000, -1],
+    ['', 'above', 5000, , -10000, -5001, 10000],
+    ['', 'below', 5000, , -1, 0, 1],
+    ['in', 'below', 5000, , 1],
+  ])
+    assert.deepEqual(
+      amounts.filter((amount) => matchesAmount(amount, { direction, kind, from, to })),
+      expected,
+      direction + ' ' + kind,
+    )
 })

@@ -242,33 +242,6 @@ button.txReach:disabled {
 .follower + * {
   border-top: 1px solid var(--line);
 }
-/* Drawn here, so that it has the color of the switch on every device. */
-.follower input {
-  appearance: none;
-  display: grid;
-  place-content: center;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  padding: 0;
-  background: none;
-  border: 1.5px solid var(--dim);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.follower input:checked {
-  background: var(--fill);
-  border-color: var(--fill);
-}
-.follower input:checked:before {
-  content: '';
-  width: 5px;
-  height: 10px;
-  margin-top: -2px;
-  border: solid white;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
 /* The reference below the date has room for the text of a whole transfer. */
 .follower small {
   display: -webkit-box;

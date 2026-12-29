@@ -54,6 +54,8 @@ export const app = {
   mode: 'real',
   calendarPage: 0,
   accountFilter: '',
+  // The direction, the kind of limit and its amounts, or null for all bookings.
+  amountFilter: null,
   links: [],
   bankBusy: false,
   // Keys of the bookings that nobody has looked at yet.

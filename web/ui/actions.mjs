@@ -3,6 +3,7 @@ import { prepare, removeAccount } from '../../shared/engine.mjs'
 import { decimalSign, t } from '../../shared/language.mjs'
 import { manageAccess } from './access-settings.mjs'
 import { accountForm, closeAccount } from './accounts.mjs'
+import { amountDialog } from './amount-filter.mjs'
 import { extendHistory } from './analysis.mjs'
 import { api } from './api.mjs'
 import { bankAccess, bankSettings, connect, renewDialog, synchronize } from './banks.mjs'
@@ -209,6 +210,7 @@ const actions = {
   column: selectColumn,
   prefCategories: () => manage(),
   pickCategory,
+  amountFilter: amountDialog,
   wholePurpose(button) {
     const rest = button.previousElementSibling
     rest.hidden = !rest.hidden

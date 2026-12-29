@@ -82,7 +82,7 @@ function followerRow(r, x, choice, left) {
     longDate(x.date) +
     '</span>' +
     amountTag(x.amount) +
-    '<input type="checkbox" value="' +
+    '<input type="checkbox" class="tick" value="' +
     app.data.rows.indexOf(x) +
     '"' +
     (left ? '' : ' checked') +

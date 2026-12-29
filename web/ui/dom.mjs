@@ -127,6 +127,25 @@ export const pick = (id, items, val) =>
   '</select>' +
   icon('down') +
   '</span>'
+export const radio = (name, value, chosen, cl = '') =>
+  '<input type="radio" class="' +
+  cl +
+  '" name="' +
+  name +
+  '" value="' +
+  value +
+  '"' +
+  (value === chosen ? ' checked' : '') +
+  '>'
+// A few choices side by side, so that all of them are in sight.
+export const segments = (name, label, items, chosen) =>
+  '<div class="segments" role="radiogroup" aria-label="' +
+  label +
+  '">' +
+  Object.entries(items)
+    .map(([value, text]) => '<label>' + radio(name, value, chosen) + text + '</label>')
+    .join('') +
+  '</div>'
 
 // Tells what has happened, at the edge of the screen or in the open window.
 let timer

@@ -3,8 +3,9 @@ import { needsReview } from '../../shared/classifier.mjs'
 import { bankNotice } from '../../shared/contracts.mjs'
 import { day, dayGroups, parentOf, payeeName, pendingRows, sum } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
-import { matchesSearch } from '../../shared/search.mjs'
+import { matchesAmount, matchesSearch } from '../../shared/search.mjs'
 import { accountChoices, byKind, kindKey } from './account-order.mjs'
+import { amountField } from './amount-filter.mjs'
 import { bookingCategory, rows } from './bookings.mjs'
 import { categoryField } from './category-picker.mjs'
 import { btn, date, esc, fmt, icon, pick, signed } from './dom.mjs'
@@ -16,7 +17,7 @@ import { isNew, showList } from './unseen.mjs'
 export function clearFilters() {
   app.merchantFilter = ''
   app.reviewOnly = app.newOnly = false
-  app.filtersOpen = null
+  app.filtersOpen = app.amountFilter = null
   app.rowLimit = 50
   app.accountFilter = app.query = app.filter = app.expenseSelection = ''
 }
@@ -98,6 +99,7 @@ export function filtered() {
         : !app.filter ||
           bookingCategory(r) === app.filter ||
           parentOf(app.data, bookingCategory(r)) === app.filter) &&
+      (!app.amountFilter || matchesAmount(r.amount, app.amountFilter)) &&
       matchesSearch(r, [shopTitle(r), r.name, r.note || '', r.memo || ''].join(' '), app.query),
   )
   const narrowed = app.merchantFilter || app.reviewOnly || selected
@@ -125,7 +127,7 @@ export function filtered() {
 }
 
 export function transactionsPage() {
-  const active = [app.accountFilter, app.filter].filter(Boolean).length
+  const active = [app.accountFilter, app.filter, app.amountFilter].filter(Boolean).length
   const open = app.filtersOpen ?? active > 0
   return (
     (app.expenseSelection ? '' : transferPanel()) +
@@ -151,6 +153,7 @@ export function transactionsPage() {
       app.accountFilter,
     ) +
     categoryField('filter', app.filter, t('All categories'), { transfer: true, filter: true }) +
+    amountField() +
     '</div></div><div id="results">' +
     filtered() +
     '</div></section>'
