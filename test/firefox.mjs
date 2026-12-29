@@ -58,6 +58,8 @@ const prefs = [
   'datareporting.policy.dataSubmissionEnabled", false',
   'toolkit.telemetry.reportingpolicy.firstRun", false',
   'app.update.disabledForTesting", true',
+  // Animations run as on GitHub, also where the system does without them.
+  'ui.prefersReducedMotion", 0',
   // Otherwise every check for a new version of the app begins a second later.
   'dom.serviceWorkers.update_delay", 0',
 ]
