@@ -211,6 +211,8 @@ test('Income, housing, mobility and health use their subcategories', () => {
     ['ARD ZDF Deutschlandradio Beitragsservice', '', -1836, 'Rundfunkbeitrag'],
     ['DB Vertrieb GmbH', '', -5800, 'Bus & Bahn'],
     ['Aral Station 1234', '', -6000, 'Tanken & Laden'],
+    ['VISA SB TANK 1234', '', -6000, 'Tanken & Laden'],
+    ['SB-Tank Musterstadt', '', -6000, 'Tanken & Laden'],
     ['Free Now', '', -1500, 'Taxi & Sharing'],
     ['EasyPark', '', -300, 'Auto'],
     ['Zalando SE', '', -4999, 'Bekleidung'],

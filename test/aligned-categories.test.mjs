@@ -116,7 +116,9 @@ test('A renamed category keeps everything that belongs to it', () => {
       Zelten: { parent: travel },
     },
     budgets: { [travel]: 5000, Sport: 1000 },
+    pendingChoices: [booking('Testfirma', '', { cat: travel })],
   })
+  assert.equal(s.pendingChoices[0].cat, 'Urlaub')
   assert.deepEqual(
     rows.map((r) => r.cat || r.fileCat || r.ml?.cat || category(r, s)),
     ['Urlaub', 'Urlaub', 'Urlaub', 'Futter & Tierbedarf', 'Sport', 'Urlaub'],

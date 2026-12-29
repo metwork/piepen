@@ -11,9 +11,9 @@ import {
 } from './contract-groups.mjs'
 import { accountIds, archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
 import { t } from './language.mjs'
-import { openAccounts, prepare } from './ledger.mjs'
+import { pendingRows, prepare } from './ledger.mjs'
 import { viaService } from './payment-services.mjs'
-import { bookedUntil, budgetDate, cardDates } from './purchases.mjs'
+import { bookedUntil, budgetDate } from './purchases.mjs'
 import { unnamed } from './rows.mjs'
 
 function dailyProfile(s, today, recent, fixed, days, active) {
@@ -170,12 +170,6 @@ export function payments(s, today, end, series = paymentContracts(s, today)) {
   }
   return events.sort((a, b) => a.date.localeCompare(b.date))
 }
-export function pendingRows(s, today) {
-  return openAccounts(s)
-    .flatMap((a) => a.pending || [])
-    .map((r) => (today ? { ...r, ...cardDates(r, today) } : r))
-    .sort((a, b) => a.date.localeCompare(b.date))
-}
 // Whether a contract holds all payments to its partner, or from them.
 function onlyContract(s, e, name) {
   const own = new Set(e.rows)
@@ -248,7 +242,7 @@ export function scheduledPayments(
     originalDate: r.date,
     matchedContract: event?.id,
     matchedPayment: event && paymentKey(event),
-    cat: event?.cat || category(r, s),
+    cat: r.cat || event?.cat || category(r, s),
   }))
   const expected = events.filter((e) => e.date <= end && !settled.has(e))
   return [...expected, ...pending].sort((a, b) => a.date.localeCompare(b.date))

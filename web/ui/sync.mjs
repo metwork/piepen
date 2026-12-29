@@ -8,7 +8,7 @@ import {
   updateTraining,
 } from '../../shared/classifier.mjs'
 import { localDay } from '../../shared/dates.mjs'
-import { captureForecast, prepare } from '../../shared/engine.mjs'
+import { captureForecast, prepare, settleSince } from '../../shared/engine.mjs'
 import { language, t } from '../../shared/language.mjs'
 import { MergeConflict, mergeStates } from '../../shared/merge.mjs'
 import { api } from './api.mjs'
@@ -37,13 +37,15 @@ async function saveMerged() {
       if (e.status !== 409 || !app.base || attempt === 6) throw e
       const fresh = await api('state')
       if (!fresh.state) throw e
+      const base = JSON.parse(app.base)
       let merged
       try {
-        merged = mergeStates(JSON.parse(app.base), JSON.parse(JSON.stringify(state)), fresh.state)
+        merged = mergeStates(base, JSON.parse(JSON.stringify(state)), fresh.state)
       } catch (conflict) {
         if (conflict instanceof MergeConflict) throw e
         throw conflict
       }
+      settleSince(merged, base)
       app.data = state = prepare(merged)
       app.version = fresh.version
       app.base = JSON.stringify(fresh.state)

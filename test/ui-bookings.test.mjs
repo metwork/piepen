@@ -203,9 +203,7 @@ uiTest(
         sameDay: [...from, 'An: Testladen'],
         reserved: [...from, 'An: Testladen', 'Im Budget: Seit ' + yesterday],
         pending: [
-          today,
-          'Kategorie: Sonstiges',
-          'Von: ' + own,
+          ...from,
           'An: Testladen\n' + number,
           'Zweck: Rechnung 118',
           'Buchung: Voraussichtlich ' + today,

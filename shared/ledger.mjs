@@ -4,7 +4,8 @@ import { homeCountry } from './countries.mjs'
 import { dayMs } from './dates.mjs'
 import { latin } from './letters.mjs'
 import { findShop } from './merchants.mjs'
-import { isCardPayment } from './purchases.mjs'
+import { settleChoices, withChoices } from './pending-choices.mjs'
+import { cardDates, isCardPayment } from './purchases.mjs'
 import { key, unnamed } from './rows.mjs'
 import {
   alignCategories,
@@ -117,6 +118,13 @@ export function otherSide(s, r) {
 // An account that was closed at the bank keeps its bookings, but its last balance is no money
 // any more.
 export const openAccounts = (s) => (s.accounts || []).filter((a) => !a.closed)
+// What the banks have reserved.
+export function pendingRows(s, today) {
+  const rows = openAccounts(s)
+    .flatMap((a) => a.pending || [])
+    .map((r) => (today ? { ...r, ...cardDates(r, today) } : r))
+  return withChoices(s, rows).sort((a, b) => a.date.localeCompare(b.date))
+}
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
   s.balance = openAccounts(s).reduce((v, a) => v + a.balance, 0)
@@ -272,10 +280,19 @@ export function applyBank(s, accounts) {
     const kept = s.rows
       .map((r) => (r.account !== a.id || imported.has(r) ? r : current.get(r.bankId)))
       .filter(Boolean)
+    settleChoices(s, added)
     s.rows = [...added, ...kept]
   }
   s.rows.sort((x, y) => y.date.localeCompare(x.date))
   return prepare(s)
+}
+// For bookings that a sync brought while the user chose a category for what had been reserved.
+export function settleSince(s, before) {
+  const known = new Set(before?.rows.map(rowKey))
+  settleChoices(
+    s,
+    s.rows.filter((r) => !known.has(rowKey(r))),
+  )
 }
 export function projected(s, id = '') {
   if (!id) return s

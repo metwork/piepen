@@ -26,7 +26,7 @@ import {
   validDate,
 } from './dates.mjs'
 import { ordinal, t } from './language.mjs'
-import { openAccounts, ownerEvidence } from './ledger.mjs'
+import { openAccounts, ownerEvidence, pendingRows } from './ledger.mjs'
 import { serviceOf } from './payment-services.mjs'
 import { cycleKey } from './rows.mjs'
 
@@ -517,6 +517,7 @@ export function removeAccount(s, id, today) {
   leaveAccount(s, id, today)
   s.accounts = s.accounts.filter((a) => a.id !== id)
   s.rows = s.rows.filter((r) => r.account !== id)
+  s.pendingChoices &&= s.pendingChoices.filter((r) => r.account !== id)
 }
 // The accounts a forecast was made for. With others it cannot be compared.
 export const accountIds = (s) =>
@@ -584,9 +585,7 @@ function salaryDeposits(all, today) {
   }
   // A reservation is in no contract yet, so its partner has to do.
   const employer = (r) => employers.some(({ name }) => partnerName(r, s) === name)
-  const reserved = openAccounts(s)
-    .flatMap((a) => a.pending || [])
-    .filter((r) => isSalary(r) || (employer(r) && !extra(r)))
+  const reserved = pendingRows(s).filter((r) => isSalary(r) || (employer(r) && !extra(r)))
   return { salaries, salaryRows, byId, deposits: incoming.filter(isSalary), reserved }
 }
 export function incomePeriod(s, today) {

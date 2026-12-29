@@ -2,7 +2,7 @@
 import { special } from './category-names.mjs'
 import { sum } from './dates.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
-import { payeeInText } from './payee-in-text.mjs'
+import { payeeInText, payeeOf } from './payee-in-text.mjs'
 import { paidTo, payee } from './payees.mjs'
 import { serviceOf } from './payment-services.mjs'
 import { cycleKey, key, merchant } from './rows.mjs'
@@ -48,7 +48,7 @@ const renamer = (names) => (name) => (Object.hasOwn(names, name) ? names[name] :
 // Later renames also cover imports, merchant rules and model results.
 function renameAssignments(s, names) {
   const rename = renamer(names)
-  for (const r of s.rows) {
+  for (const r of [...s.rows, ...(s.pendingChoices || [])]) {
     if (r.cat) r.cat = rename(r.cat)
     if (r.fileCat) r.fileCat = rename(r.fileCat)
     if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) }
@@ -360,7 +360,6 @@ export function separateDeposits(s) {
 // texts again, but what was stored for the former names only has to move once.
 export function readPayees(s) {
   const first = !(s.shopSchema >= 12)
-  const payeeOf = (r) => (r.name === r.note && payeeInText(r.note)) || r.name
   const unread = (r) => payeeOf(r) !== r.name
   // The server still needs the reservations as the bank sent them, so these are copies.
   for (const a of s.accounts)

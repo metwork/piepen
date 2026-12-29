@@ -6186,7 +6186,7 @@ var init_de = __esm({
       "The bank did not respond in time.": "Die Bank hat nicht rechtzeitig geantwortet.",
       "The bank does not accept the account identifier.": "Die Bank akzeptiert die Kontokennung nicht.",
       "The bank does not provide a supported balance.": "Die Bank liefert keinen unterstützten Saldo.",
-      "The bank has reported this transaction provisionally. Amount and date can still change. You can edit it as soon as it is booked.": "Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.",
+      "The bank has reported this transaction provisionally. Amount and date can still change. Apart from the category, you can edit it once it is booked.": "Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bis auf die Kategorie kannst du ihn erst bearbeiten, wenn er gebucht ist.",
       "The bank provides no further details at the moment.": "Die Bank liefert im Moment keine weiteren Angaben.",
       "The bank requires a confirmation from you.": "Die Bank verlangt eine Bestätigung durch dich.",
       "The bank requires details about active use, which are missing from this sync.": "Die Bank verlangt Angaben zur aktiven Nutzung, die bei diesem Abruf fehlen.",
@@ -8573,6 +8573,7 @@ function dayGroups(rows2, limit = Infinity) {
 }
 var withoutNumber = (name) => name.replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, "").trim() || name;
 var merchant = (r) => withoutNumber(key(r));
+var withoutVisa = (name) => name.replace(/^visa\s+/i, "");
 var cycleKey = (r) => (r.account && r.account !== "main" ? r.account + ":" : "") + merchant(r) + "|" + Math.sign(r.amount);
 
 // shared/shop-types.mjs
@@ -8686,7 +8687,7 @@ var rules = {
   Drogerie: /rossmann|dm drogerie|fris(?:eur|ör|oer)[ -]?bedarf|kosmetikstudio|nagelstudio/i,
   Lebensmittel: /\b(rewe|aldi|lidl|edeka|kaufland|netto|penny|norma|tegut|denns|globus|supermarkt)\b|b(?:ä|ae)cker(?![ -]?str(?:a(?:ß|ss)e|\.))|backstube|backhaus|backshop|konditorei/i,
   Restaurants: /lieferando|\bwolt\b|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
-  "Tanken & Laden": /tankstelle|tank ?(?:&|und) ?rast|\b(aral|shell|esso|jet|avia|agip|orlen|totalenergies)\b|ionity|lades(?:ä|ae)ule|ladestrom|ladevorgang|plugsurfing|chargepoint/i,
+  "Tanken & Laden": /tankstelle|\bsb[ -]?tank|tank ?(?:&|und) ?rast|\b(aral|shell|esso|jet|avia|agip|orlen|totalenergies)\b|ionity|lades(?:ä|ae)ule|ladestrom|ladevorgang|plugsurfing|chargepoint/i,
   "Bus & Bahn": /(?<!auto)bahn(?!hof)|\b(bvg|mvv|mvg|hvv|vbb|vgn|kvb|rmv|vrr|vvs|flixbus|flixtrain)\b|deutschlandticket|nahverkehr|verkehrsbetriebe|verkehrsverbund/i,
   "Taxi & Sharing": /(?<![a-zà-ž])(uber|free ?now|taxi|share ?now|miles mobility|nextbike|carsharing|stadtmobil)\b|^cambio\b|mietwagen|autovermietung|(?:leih|miet)(?:fahr)?r(?:a|ä|ae)d|\b(?:(?:fahr|motor|lasten)?rad|e?bike)[ -]?(?:ver(?:leih|miet)|sharing|rental|hire)|call[ -]?a[ -]?bike/i,
   Auto: /parkhaus|parkplatz|parkgeb(?:ü|ue)hr|parkschein|easypark|parkster|paybyphone|autowerkstatt|kfz-werkstatt|\bt(?:ü|ue)v\b|dekra|\badac\b|waschstra(?:ß|ss)e|autow(?:ä|ae)sche/i,
@@ -8822,20 +8823,33 @@ function classifyText(r) {
   return found;
 }
 var received = "|+";
+function otherSpelling(name) {
+  const bare = withoutVisa(name);
+  return bare === name ? "visa " + name : bare;
+}
+var ruleNames = /* @__PURE__ */ new Map();
+function ruleFor(to, side2, s) {
+  let names2 = ruleNames.get(to.name);
+  if (!names2) {
+    const name = merchant(to);
+    names2 = [.../* @__PURE__ */ new Set([name, key(to), otherSpelling(name)])];
+    ruleNames.set(to.name, names2);
+  }
+  for (const name of names2) if (s.tags[name + side2]) return s.tags[name + side2];
+}
 function learnedCategory(r, s) {
   if (r.noRule) return "";
   const shop = findShop(r, s);
   if (shop && r.amount < 0) {
-    const rule2 = s.tags["shop:" + shop.id];
-    if (rule2 || shop.edited) return rule2 || "";
+    const rule = s.tags["shop:" + shop.id];
+    if (rule || shop.edited) return rule || "";
   }
   const to = paidTo(r, s);
   if (shop && (viaService(to.name) || /^(kartenzahlung|visa|mastercard)\b/i.test(to.name)) && !findShop({ name: to.name }, s))
     return "";
-  const rule = (side2) => s.tags[merchant(to) + side2] || s.tags[key(to) + side2];
-  return r.amount > 0 && rule(received) || rule("");
+  return r.amount > 0 && ruleFor(to, received, s) || ruleFor(to, "", s);
 }
-var generalRule = (r, s) => merchant(paidTo(r, s)) + "|" + Math.sign(r.amount);
+var general = (r) => "|" + Math.sign(r.amount);
 var modelThreshold = 0.85;
 function categoryInfo(r, s, contractId2) {
   if (r.transfer) return { cat: special.transfer, transfer: true };
@@ -8858,7 +8872,7 @@ function categoryInfo(r, s, contractId2) {
   }
   const result2 = known2.found.find((x) => certain(x) || countsHere(x, r, s));
   if (r.noRule) return result2;
-  if (!result2.match && s.tags[generalRule(r, s)])
+  if (!result2.match && ruleFor(paidTo(r, s), general(r), s))
     return { ...result2, learned: true, confirmed: true };
   if (s.mlEnabled === false || !r.ml || result2.match && (!result2.term || result2.exact))
     return result2;
@@ -8874,18 +8888,23 @@ function category(r, s, contractId2) {
 function learn(s, r, cat) {
   if (cat === special.transfer) return;
   const shop = findShop(r, s);
-  const name = merchant(paidTo(r, s));
+  const to = paidTo(r, s);
+  const name = merchant(to);
   const tag = r.amount > 0 ? name + received : shop ? "shop:" + shop.id : name;
-  const both = r.amount < 0 || !s.tags[tag];
-  delete s.tags[tag];
-  delete s.tags[generalRule(r, s)];
+  const forget = (rule) => {
+    delete s.tags[rule];
+    delete s.tags[otherSpelling(rule)];
+  };
+  const both = r.amount < 0 || !ruleFor(to, received, s);
+  forget(tag);
+  forget(name + general(r));
   if (!cat) {
-    if (both) delete s.tags[name];
+    if (both) forget(name);
     return;
   }
   const found = categoryInfo({ ...r, cat: "", transfer: false, ml: void 0 }, s);
-  const general = !found.match && !found.learned && found.cat === cat;
-  s.tags[general ? generalRule(r, s) : tag] = cat;
+  const agreed = !found.match && !found.learned && found.cat === cat;
+  s.tags[agreed ? name + general(r) : tag] = cat;
 }
 function leaveOut(r, s, contractId2) {
   const { cat, contract, learned, model } = categoryInfo(r, s, contractId2);
@@ -9005,7 +9024,7 @@ function changeLabel(s, old, name, meta) {
   if (old && old !== name) {
     if (Object.hasOwn(rules, old) || Object.hasOwn(families, old))
       throw Error(t("Built-in names stay as they are."));
-    for (const r of s.rows) if (r.cat === old) r.cat = name;
+    for (const r of [...s.rows, ...s.pendingChoices || []]) if (r.cat === old) r.cat = name;
     for (const plan of Object.values(s.plans)) if (plan.cat === old) plan.cat = name;
     for (const k of Object.keys(s.tags)) if (s.tags[k] === old) s.tags[k] = name;
     for (const shop of Object.values(s.shops || {})) if (shop.cat === old) shop.cat = name;
@@ -9180,16 +9199,16 @@ function plannedDates({ start, end }, interval, last) {
 }
 function claim(own, interval, toSchedule) {
   const days = own.map((r) => dayOf(r.date));
-  const gap2 = (r) => Math.min(...own.map((x, i) => x === r ? Infinity : Math.abs(days[i] - dayOf(r.date)))) / interval;
-  const linked = own.filter((r) => gap2(r) <= 40);
+  const gap3 = (r) => Math.min(...own.map((x, i) => x === r ? Infinity : Math.abs(days[i] - dayOf(r.date)))) / interval;
+  const linked = own.filter((r) => gap3(r) <= 40);
   const fits = (r) => {
     const others = (linked.length ? linked : own).filter((x) => x !== r);
     const limit = toSchedule(r);
     return !others.length || others.some((x) => misfit(r, x, interval, limit) <= limit);
   };
   return (r) => {
-    const free = gap2(r) >= 22;
-    if (own.includes(r)) return free && gap2(r) <= 40 || fits(r);
+    const free = gap3(r) >= 22;
+    if (own.includes(r)) return free && gap3(r) <= 40 || fits(r);
     return free && fits(r);
   };
 }
@@ -9261,8 +9280,8 @@ function withoutOthers(rest, recurring) {
 }
 function steadyInterval([last, prev, older], confirmed) {
   if (confirmed || !prev) return confirmed || 0;
-  const gap2 = monthsBetween(prev.date, last.date);
-  const n = intervals.find((n2) => Math.abs(n2 - gap2) <= 1 && offset(prev, last, n2) <= 5);
+  const gap3 = monthsBetween(prev.date, last.date);
+  const n = intervals.find((n2) => Math.abs(n2 - gap3) <= 1 && offset(prev, last, n2) <= 5);
   return n && (prev.amount === last.amount || older && offset(older, prev, n) <= 5) ? n : 0;
 }
 function stillDue(s, id, rows2, r) {
@@ -9326,8 +9345,8 @@ function seriesOf(s, start, series) {
   const same = (r) => begins(r, start);
   const goesOn = (r, i) => closePrice(r, start) || !i && s.cycles[start.id] !== 0 && intervals.some((n) => offset(start, r, n) <= 5);
   const day2 = +start.date.slice(-2);
-  const gap2 = (t2) => Math.min(...t2.filter(goesOn).map((r) => dayGap(r.date, day2)));
-  return series.find(([r]) => same(r)) || series.find((t2) => t2.some(same)) || series.filter((t2) => gap2(t2) <= 5).sort((x, y) => gap2(x) - gap2(y))[0];
+  const gap3 = (t2) => Math.min(...t2.filter(goesOn).map((r) => dayGap(r.date, day2)));
+  return series.find(([r]) => same(r)) || series.find((t2) => t2.some(same)) || series.filter((t2) => gap3(t2) <= 5).sort((x, y) => gap3(x) - gap3(y))[0];
 }
 function savedId(s, starts, series, rows2) {
   const own = starts.filter((x) => seriesOf(s, x, series) === rows2);
@@ -9624,6 +9643,58 @@ function payeeInText(text) {
   if (!known.has(text)) known.set(text, find3(text));
   return known.get(text);
 }
+var payeeOf = (r) => r.name === r.note && payeeInText(r.note) || r.name;
+
+// shared/pending-choices.mjs
+function sameShop(a, b) {
+  const [one, other] = [a, b].map((r) => withoutVisa(normalizeShop(payeeOf(r))));
+  return one.startsWith(other) || other.startsWith(one);
+}
+var longest2 = 21;
+function gap2(choice2, r) {
+  if (choice2.account !== r.account) return Infinity;
+  if (choice2.bankId && choice2.bankId === r.bankId) return -1;
+  if (!sameShop(choice2, r)) return Infinity;
+  const late = distance(budgetDate(r), budgetDate(choice2));
+  if (choice2.amount !== r.amount) return late ? Infinity : longest2 + 1;
+  if (late && choice2.purchaseDate && r.purchaseDate) return Infinity;
+  return late >= -5 && late <= longest2 ? Math.abs(late) : Infinity;
+}
+function closest(choice2, rows2) {
+  const gaps = rows2.map((r) => gap2(choice2, r));
+  const least = gaps.reduce((a, b) => Math.min(a, b), Infinity);
+  return { gap: least, rows: rows2.filter((r, i) => gaps[i] === least && least < Infinity) };
+}
+var origins = /* @__PURE__ */ new WeakMap();
+function withChoices(s, rows2) {
+  const found = /* @__PURE__ */ new Map();
+  for (const choice2 of s.pendingChoices || [])
+    for (const r of closest(choice2, rows2).rows) found.set(r, choice2);
+  return rows2.map((r) => {
+    const choice2 = found.get(r);
+    if (!choice2) return r;
+    const chosen = { ...r, cat: choice2.cat, noTraining: choice2.noTraining };
+    origins.set(chosen, choice2);
+    return chosen;
+  });
+}
+function choosePending(s, r, cat, noTraining) {
+  const others = (s.pendingChoices || []).filter(
+    (choice2) => choice2 !== origins.get(r) && distance(r.date, choice2.date) < 60
+  );
+  s.pendingChoices = cat ? [...others, { ...r, cat, noTraining }] : others;
+}
+function settleChoices(s, arrived) {
+  const pending = s.accounts.flatMap((a) => a.pending || []);
+  s.pendingChoices &&= s.pendingChoices.filter((choice2) => {
+    const { gap: gap3, rows: rows2 } = closest(choice2, arrived);
+    const open = closest(choice2, pending).gap <= gap3;
+    const { cat, noTraining } = choice2;
+    if (!open || gap3 <= longest2)
+      for (const r of rows2) Object.assign(r, { cat, noTraining, noTransfer: true });
+    return open;
+  });
+}
 
 // shared/migrations.mjs
 var oldLabels = {
@@ -9653,7 +9724,7 @@ function migrateLabels(s) {
 var renamer = (names2) => (name) => Object.hasOwn(names2, name) ? names2[name] : name;
 function renameAssignments(s, names2) {
   const rename = renamer(names2);
-  for (const r of s.rows) {
+  for (const r of [...s.rows, ...s.pendingChoices || []]) {
     if (r.cat) r.cat = rename(r.cat);
     if (r.fileCat) r.fileCat = rename(r.fileCat);
     if (r.ml) r.ml = { ...r.ml, cat: rename(r.ml.cat) };
@@ -9922,7 +9993,6 @@ function separateDeposits(s) {
 }
 function readPayees(s) {
   const first = !(s.shopSchema >= 12);
-  const payeeOf = (r) => r.name === r.note && payeeInText(r.note) || r.name;
   const unread = (r) => payeeOf(r) !== r.name;
   for (const a of s.accounts)
     if (a.pending?.some(unread)) a.pending = a.pending.map((r) => ({ ...r, name: payeeOf(r) }));
@@ -9986,10 +10056,10 @@ function pairUp(rows2, others) {
   const place = (date3, r) => date3 + "|" + r.amount;
   const left2 = Map.groupBy(others, (r) => place(r.date, r));
   const pairs = /* @__PURE__ */ new Map();
-  for (const gap2 of [0, 1, -1, 2, -2, 3, -3])
+  for (const gap3 of [0, 1, -1, 2, -2, 3, -3])
     for (const named of [true, false])
       for (const r of rows2) {
-        const list = !pairs.has(r) && left2.get(place(gap2 ? day(r.date, gap2) : r.date, r));
+        const list = !pairs.has(r) && left2.get(place(gap3 ? day(r.date, gap3) : r.date, r));
         const at = list ? list.findIndex((x) => !named || key(x) === key(r)) : -1;
         if (at >= 0) pairs.set(r, ...list.splice(at, 1));
       }
@@ -10054,8 +10124,8 @@ function counterpart(s, r) {
   for (const p of s.rows) {
     if (!r.amount || p.account === r.account || p.amount !== -r.amount) continue;
     if (s.mirrors.has(p) || p.noTransfer && !r.noTransfer) continue;
-    const gap2 = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
-    if (gap2 <= 4 && (!best || gap2 < best.gap)) best = { p, gap: gap2 };
+    const gap3 = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
+    if (gap3 <= 4 && (!best || gap3 < best.gap)) best = { p, gap: gap3 };
   }
   return best?.p;
 }
@@ -10078,6 +10148,10 @@ function otherSide(s, r) {
   };
 }
 var openAccounts = (s) => (s.accounts || []).filter((a) => !a.closed);
+function pendingRows(s, today) {
+  const rows2 = openAccounts(s).flatMap((a) => a.pending || []).map((r) => today ? { ...r, ...cardDates(r, today) } : r);
+  return withChoices(s, rows2).sort((a, b) => a.date.localeCompare(b.date));
+}
 function prepare(s) {
   s.accounts ??= [{ id: "main", name: "Girokonto", kind: "Girokonto", balance: s.balance }];
   s.balance = openAccounts(s).reduce((v, a) => v + a.balance, 0);
@@ -10115,18 +10189,18 @@ function prepare(s) {
     if (r.amount >= 0 || r.noTransfer) continue;
     for (const p of pos.get(-r.amount) || []) {
       if (p.account === r.account) continue;
-      const gap2 = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
-      if (gap2 > 4) continue;
-      if (!r.transfer && !p.transfer && !r.imported && !p.imported) possible.push({ r, p, gap: gap2 });
+      const gap3 = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
+      if (gap3 > 4) continue;
+      if (!r.transfer && !p.transfer && !r.imported && !p.imported) possible.push({ r, p, gap: gap3 });
       const linked = leadsTo(r, p) || leadsTo(p, r);
       const hint = /\brevolut\b/i.test(r.name) && /top[ -]?up/i.test(p.name) && s.accounts.some((a) => a.id === p.account && /revolut/i.test(a.name)) || /umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test(
         [r.name, r.note, p.name, p.note].join(" ")
       );
-      if (linked || owner.matches(r) && owner.matches(p) || hint || r.transfer || p.transfer || key(r) === key(p) && gap2 === 0)
+      if (linked || owner.matches(r) && owner.matches(p) || hint || r.transfer || p.transfer || key(r) === key(p) && gap3 === 0)
         pairs.push({
           r,
           p,
-          score: (r.transfer && p.transfer ? 40 : linked ? 20 : hint ? 10 : 5) - gap2
+          score: (r.transfer && p.transfer ? 40 : linked ? 20 : hint ? 10 : 5) - gap3
         });
     }
   }
@@ -10150,6 +10224,13 @@ function prepare(s) {
 }
 var bookingKey = (r) => r.account + "/" + r.bankId;
 var rowKey = (r) => JSON.stringify([r.account, r.bankId || [r.date, r.name, r.amount, r.note]]);
+function settleSince(s, before2) {
+  const known2 = new Set(before2?.rows.map(rowKey));
+  settleChoices(
+    s,
+    s.rows.filter((r) => !known2.has(rowKey(r)))
+  );
+}
 function projected(s, id = "") {
   if (!id) return s;
   const account2 = openAccounts(s).find((a) => a.id === id);
@@ -10247,13 +10328,13 @@ function cadence(rows2, known2) {
   if (skipped) return { interval: skipped, stable: true, skipped: true };
   const plausibleGap = (a, b) => distance(a.date, b.date) >= 18 || known2 && distance(a.date, b.date) >= 14 && a.date.slice(0, 7) !== b.date.slice(0, 7);
   for (const n of intervals) {
-    const gap2 = offset(prev, last, n);
+    const gap3 = offset(prev, last, n);
     const earlier = offset(older, prev, n);
     const established = prior && offset(prior, older, n) <= 5;
-    if (gap2 <= 4 && earlier <= 6) return { interval: n, stable: true };
-    if (gap2 <= 4 && earlier <= 18 && established && plausibleGap(prev, older))
+    if (gap3 <= 4 && earlier <= 6) return { interval: n, stable: true };
+    if (gap3 <= 4 && earlier <= 18 && established && plausibleGap(prev, older))
       return { interval: n, stable: true, moved: true };
-    if (gap2 > 4 && gap2 <= 18 && earlier <= 5 && plausibleGap(last, prev) && (known2 || established) && closePrice(last, prev))
+    if (gap3 > 4 && gap3 <= 18 && earlier <= 5 && plausibleGap(last, prev) && (known2 || established) && closePrice(last, prev))
       return { interval: n, moved: true };
   }
   return { interval: exact };
@@ -10529,6 +10610,7 @@ function removeAccount(s, id, today) {
   leaveAccount(s, id, today);
   s.accounts = s.accounts.filter((a) => a.id !== id);
   s.rows = s.rows.filter((r) => r.account !== id);
+  s.pendingChoices &&= s.pendingChoices.filter((r) => r.account !== id);
 }
 var accountIds = (s) => JSON.stringify(
   openAccounts(s).map((a) => a.id).sort()
@@ -10582,7 +10664,7 @@ function salaryDeposits(all2, today) {
     return s.cycles[id] !== 0 && (byId.has(id) || cat === special.salary);
   };
   const employer = (r) => employers.some(({ name }) => partnerName(r, s) === name);
-  const reserved = openAccounts(s).flatMap((a) => a.pending || []).filter((r) => isSalary(r) || employer(r) && !extra(r));
+  const reserved = pendingRows(s).filter((r) => isSalary(r) || employer(r) && !extra(r));
   return { salaries, salaryRows, byId, deposits: incoming.filter(isSalary), reserved };
 }
 function incomePeriod(s, today) {
@@ -10653,11 +10735,11 @@ function irregular(s, today, active) {
     const last = rows2[0], cat = category(last, s);
     if (last.date < day(today, -100) || casualPurchase(rows2, s, cat) || mixedShops(rows2, s) || isEveryday(s, cat))
       continue;
-    const gap2 = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs;
-    const gaps = [gap2(last, rows2[1]), gap2(rows2[1], rows2[2])];
+    const gap3 = (a, b) => (Date.parse(a.date) - Date.parse(b.date)) / dayMs;
+    const gaps = [gap3(last, rows2[1]), gap3(rows2[1], rows2[2])];
     if (gaps.some((n) => n < 18 || n > 105)) continue;
     const interval = [1, 2, 3].sort(
-      (a, b) => Math.abs(a * 30 - gap2(last, rows2[1])) - Math.abs(b * 30 - gap2(last, rows2[1]))
+      (a, b) => Math.abs(a * 30 - gap3(last, rows2[1])) - Math.abs(b * 30 - gap3(last, rows2[1]))
     )[0];
     possible.push({
       ...last,
@@ -10806,9 +10888,6 @@ function payments(s, today, end, series = paymentContracts(s, today)) {
   }
   return events.sort((a, b) => a.date.localeCompare(b.date));
 }
-function pendingRows(s, today) {
-  return openAccounts(s).flatMap((a) => a.pending || []).map((r) => today ? { ...r, ...cardDates(r, today) } : r).sort((a, b) => a.date.localeCompare(b.date));
-}
 function onlyContract(s, e, name) {
   const own = new Set(e.rows);
   const other = (r) => !own.has(r) && !r.transfer && r.account === e.account && r.amount * e.amount > 0;
@@ -10860,7 +10939,7 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), b
     originalDate: r.date,
     matchedContract: event?.id,
     matchedPayment: event && paymentKey(event),
-    cat: event?.cat || category(r, s)
+    cat: r.cat || event?.cat || category(r, s)
   }));
   const expected = events.filter((e) => e.date <= end && !settled2.has(e));
   return [...expected, ...pending].sort((a, b) => a.date.localeCompare(b.date));
@@ -10880,9 +10959,9 @@ function distinctBillingDays(a, b) {
     return Math.max(...days) - Math.min(...days) <= 4;
   };
   return stable(left2) && stable(right) && months2.every((m) => {
-    const gap2 = Math.abs(distance(left2.get(m), right.get(m)));
+    const gap3 = Math.abs(distance(left2.get(m), right.get(m)));
     const length = distance(m + "-01", month(m + "-01", 1));
-    return Math.min(gap2, Math.abs(length) - gap2) >= 7;
+    return Math.min(gap3, Math.abs(length) - gap3) >= 7;
   });
 }
 function duplicateContracts(s, active) {
@@ -14557,13 +14636,12 @@ function trainingLabel(r, s) {
   const cat = r.cat || learnedCategory(r, s);
   return isExample(cat) ? cat : "";
 }
+var fillers = /^(?:gmbh|mbh|sepa|lastschrift|zahlung|karte|eur|filiale|verwendungszweck|ref|mandat|kauf|danke)$/;
 function words(text) {
-  return latin(
+  const found = latin(
     String(text || "").slice(0, 240).toLowerCase()
-  ).replace(/([aou])e/g, "$1").replace(/\b[a-z]*\d[a-z\d]*\b/g, " ").replace(
-    /\b(gmbh|mbh|ag|kg|sepa|lastschrift|kartenzahlung|zahlung|karte|visa|debit|mastercard|paypal|sumup|eur|pos|filiale|verwendungszweck|ref|mandat|kauf|danke)\b/g,
-    " "
-  ).match(/[a-z]{3,}/g) || [];
+  ).replace(/([aou])e/g, "$1").replace(/\b[a-z]*\d[a-z\d]*\b/g, " ").match(/[a-z]{3,}/g);
+  return (found || []).filter((word2) => !fillers.test(word2) && !isLead(word2));
 }
 function merchantGroup(r, s) {
   const shop = findShop(r, s);
@@ -14583,10 +14661,14 @@ function trainingStats(s) {
   }
   return { count: count2, merchants: groups.size, categories: labels.size };
 }
+function partnerText(r, s) {
+  if (serviceOf(r.name)) return payee(r, s);
+  if (!isCardPayment(r)) return r.name + " " + (r.note || "");
+  return /^[^\p{L}]*[^\d/]*/u.exec(shopText(r))[0];
+}
 function features(r, s, recurring) {
   const terms = /* @__PURE__ */ new Set();
-  const text = serviceOf(r.name) ? payee(r, s) : r.name + " " + (r.note || "");
-  for (const word2 of words(text)) {
+  for (const word2 of words(partnerText(r, s))) {
     terms.add("w:" + word2);
     for (let n = 3; n <= 5; n++)
       for (let i = 0; i + n <= word2.length; i++) terms.add(word2.slice(i, i + n));
@@ -14600,14 +14682,14 @@ function examples(s) {
   const dates = /* @__PURE__ */ new Map();
   return s.rows.map((r, index2) => ({ r, index: index2, group: merchantGroup(r, s), label: trainingLabel(r, s) })).sort((a, b) => a.r.date.localeCompare(b.r.date) || a.index - b.index).map(({ r, index: index2, group: group2, label: label2 }) => {
     const id = group2 + "|" + Math.sign(r.amount) + "|" + r.account;
-    const gap2 = (Date.parse(r.date) - dates.get(id)) / 864e5;
+    const gap3 = (Date.parse(r.date) - dates.get(id)) / 864e5;
     if (!r.transfer) dates.set(id, Date.parse(r.date));
     return {
       index: index2,
       group: group2,
       label: label2,
       direction: Math.sign(r.amount),
-      recurring: [30, 60, 91, 182, 365].some((d) => Math.abs(gap2 - d) <= 5)
+      recurring: [30, 60, 91, 182, 365].some((d) => Math.abs(gap3 - d) <= 5)
     };
   });
 }
@@ -14925,8 +15007,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.29-6";
-var fingerprint = "bc8609179df9";
+var version = "2026.12.30";
+var fingerprint = "06b3c17d82a6";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -14990,13 +15072,15 @@ async function saveMerged() {
       if (e.status !== 409 || !app.base || attempt === 6) throw e;
       const fresh = await api("state");
       if (!fresh.state) throw e;
+      const base2 = JSON.parse(app.base);
       let merged;
       try {
-        merged = mergeStates(JSON.parse(app.base), JSON.parse(JSON.stringify(state)), fresh.state);
+        merged = mergeStates(base2, JSON.parse(JSON.stringify(state)), fresh.state);
       } catch (conflict) {
         if (conflict instanceof MergeConflict) throw e;
         throw conflict;
       }
+      settleSince(merged, base2);
       app.data = state = prepare(merged);
       app.version = fresh.version;
       app.base = JSON.stringify(fresh.state);
@@ -16704,6 +16788,193 @@ function contractLine(c) {
   );
 }
 
+// web/ui/followers.mjs
+function followers(r, reach, confirming) {
+  if (reach === "contract")
+    return confirming ? t("Also confirm others of this contract") : t("Also for other transactions of this contract");
+  const name = shopTitle(r);
+  if (!payee(r, app.data)) {
+    const joined = name.replace(" ", "-");
+    return confirming ? t("Also confirm other {name} transactions without a merchant", { name, joined }) : t("Also for other {name} transactions without a merchant", { name, joined });
+  }
+  if (r.name === unnamed2)
+    return confirming ? t("Also confirm others without a name") : t("Also for other transactions without a name");
+  return confirming ? t("Also confirm others from {name}", { name }) : t("Also for other transactions from {name}", { name });
+}
+function reachOf(r, cat, contractId2) {
+  if (cat === (r.cat || "") || [cat, r.cat].includes(special.transfer)) return "";
+  const agreed = app.data.plans[contractId2]?.cat;
+  if (contractId2 && cat) return cat === agreed ? "" : "contract";
+  const info = automaticInfo(r, contractId2);
+  if (info.byWording && info.cat === cat) return "";
+  return cat || info.learned ? "partner" : "";
+}
+function spread(s, r, cat, contractId2) {
+  const reach = reachOf(r, cat, contractId2);
+  if (reach === "contract") s.plans[contractId2] = { ...s.plans[contractId2], cat };
+  else if (reach) learn(s, r, cat);
+}
+function withFollowers(r, cat, contractId2) {
+  const { tags, plans } = app.data;
+  const data = { ...app.data, tags: { __proto__: null, ...tags }, plans: { ...plans } };
+  spread(data, r, cat, contractId2);
+  return data;
+}
+function automaticCategory(r, others, contractId2) {
+  const data = others ? withFollowers(r, "", contractId2) : app.data;
+  return category({ ...r, cat: "", transfer: false }, data, contractId2);
+}
+function othersReached(r, cat, contractId2, contractOf) {
+  const data = withFollowers(r, cat, contractId2);
+  const state = (x, s, contracts2) => {
+    const contractId3 = contracts2.get(x);
+    return category(x, s, contractId3) + needsReview(x, s, contractId3);
+  };
+  return app.data.rows.filter(
+    (x) => x !== r && state(x, data, contractOf) !== state(x, app.data, app.contractOf)
+  );
+}
+function followerRow(r, x, choice2, left2) {
+  const name = shopTitle(x);
+  const cat = bookingCategory(x);
+  const about = [name !== shopTitle(r) && name, shortPurpose(x.note)].filter(Boolean);
+  return '<label class="check follower"><span>' + longDate(x.date) + "</span>" + amountTag(x.amount) + '<input type="checkbox" class="tick" value="' + app.data.rows.indexOf(x) + '"' + (left2 ? "" : " checked") + ">" + about.map((text) => "<small>" + esc(text) + "</small>").join("") + '<small class="stays">' + (cat === choice2 ? t("Still to review") : t("Stays in {category}", { category: esc(labelText(cat)) })) + "</small></label>";
+}
+function followerList(r, left2) {
+  const others = $("[name=remember]");
+  const line4 = $(".txReach");
+  const list = $(".followerList");
+  let rows2 = [];
+  let later, choice2;
+  let limit = 8;
+  const count2 = () => {
+    const n = rows2.filter((x) => !left2.has(x)).length;
+    line4.firstChild.textContent = !others.checked || !(n || later) ? t("Only this transaction") : !n ? t("All future ones") : later ? t("{n} more and all future ones", { n }) : t("{n} more", { n });
+  };
+  const draw = () => {
+    list.hidden = line4.disabled || line4.ariaExpanded !== "true";
+    const shown = rows2.length > limit + 2 ? rows2.slice(0, limit) : rows2;
+    const older = rows2.length - shown.length;
+    list.innerHTML = list.hidden ? "" : shown.map((x) => followerRow(r, x, choice2, left2.has(x))).join("") + (older ? btn("olderFollowers", t("{n} older", { n: older }), "link") : "");
+  };
+  line4.ariaExpanded = false;
+  line4.onclick = () => {
+    line4.ariaExpanded = line4.ariaExpanded !== "true";
+    draw();
+  };
+  list.onchange = ({ target }) => {
+    const x = app.data.rows[target.value];
+    if (target.checked) left2.delete(x);
+    else left2.add(x);
+    count2();
+  };
+  list.onclick = ({ target }) => {
+    if (target.dataset.act !== "olderFollowers") return;
+    limit += 50;
+    draw();
+  };
+  return (reached2, next) => {
+    rows2 = reached2;
+    ({ later, choice: choice2 } = next);
+    line4.disabled = !others.checked || !rows2.length;
+    count2();
+    draw();
+  };
+}
+
+// web/ui/booking-category.mjs
+function categoryHint(r, contractId2) {
+  const info = automaticInfo(r, contractId2);
+  if (info.contract) return t("Category of the contract");
+  if (info.file) return t("From Finanzguru");
+  if (info.shop)
+    return t("Merchant recognized") + (info.match === shopTitle(r) ? "" : " · " + esc(info.match));
+  if (info.mcc) return t("Merchant code of the bank");
+  const score = { percent: info.score?.toLocaleString(locale, { style: "percent" }) };
+  if (info.model) return t("Local model · Score {percent}", score);
+  if (info.suggestion)
+    return t("Model suggestion · {category} ({percent})", {
+      category: esc(categoryName(info.suggestion)),
+      ...score
+    });
+  if (info.confirmed) return t("Confirmed by you");
+  if (info.learned) return t("Learned from your correction");
+  if (!info.match) return r.noRule ? t("Left out by you") : t("No matching rule found");
+  const term = info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? " → " + esc(info.term) : "";
+  return t("Recognized by “{match}”", { match: esc(info.match) }) + term;
+}
+function categoryProposal(r) {
+  const info = bookingInfo(r);
+  const proposal = info.suggestion || info.cat;
+  const automatic = !r.cat && !r.transfer && !info.contract && app.data.mlEnabled !== false;
+  return {
+    proposal,
+    suggested: !!info.suggestion,
+    confirm: automatic && (isExample(proposal) || needsReview(r, app.data, contractIdOf(r)))
+  };
+}
+function categoryRow(r, { suggested, confirm }) {
+  return '<div class="txCategory"><label class="txRow"><span>' + t("Category") + "</span>" + categoryField("cat", r.cat || "", "", { transfer: !r.pending, plain: true }) + '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' + (confirm ? btn("acceptCategory", suggested ? t("Accept") : t("Confirm|category"), "acceptCategory") : "") + '</div><div class="txOthers">' + toggle("remember", true, "<span>" + esc(followers(r)) + "</span>", "txReach") + btn(
+    "showFollowers",
+    '<small id="txReach" aria-live="polite"></small>' + icon("down"),
+    "txReach"
+  ) + '<div class="followerList" hidden></div></div></div>';
+}
+function wireCategory(r, { proposal, confirm }, left2, situation) {
+  const cat = $("#cat");
+  const others = $("input[name=remember]");
+  const accept = $("[data-act=acceptCategory]");
+  const showFollowers = followerList(r, left2);
+  let decided = false;
+  const update = () => {
+    const { transfer, contractOf, contractId: contractId2, ends } = situation();
+    const changed = cat.value !== (r.cat || "") || transfer !== !!r.transfer;
+    const agreed = !!app.data.plans[contractId2]?.cat;
+    const confirming = confirm && !agreed && !changed;
+    const choice2 = confirming ? proposal : cat.value;
+    const reach = reachOf(r, choice2, contractId2);
+    if (!decided)
+      others.checked = !r.noTraining && !r.noRule && (reach !== "partner" || !!payee(r, app.data));
+    const found = transfer && !cat.value;
+    setAutomatic("cat", found ? special.transfer : automaticCategory(r, others.checked, contractId2));
+    const reason = changed && !agreed ? t("Automatic categorization") : categoryHint(r, contractId2);
+    const hint = transfer || cat.value ? "" : reason;
+    $("#txSource").innerHTML = hint;
+    $(".txHint").hidden = !hint;
+    if (accept) accept.hidden = agreed;
+    const reached2 = reach ? othersReached(r, choice2, contractId2, contractOf) : [];
+    const later = reach && !(reach === "contract" && ends);
+    $(".txOthers").hidden = !reached2.length && !(later && changed);
+    $(".txOthers span").textContent = followers(r, reach, confirming && !isExample(proposal));
+    showFollowers(reached2, { later, choice: choice2 });
+  };
+  others.onchange = () => {
+    decided = true;
+    update();
+  };
+  if (accept)
+    accept.onclick = () => {
+      cat.value = proposal;
+      dialog.querySelector("form").requestSubmit();
+    };
+  return update;
+}
+function passOn(r, { cat, remember: remember2 }, left2, contractId2, contractOf) {
+  if (remember2) {
+    if (left2.size) {
+      for (const x of othersReached(r, cat, contractId2, contractOf))
+        if (left2.has(x)) leaveOut(x, app.data, contractIdOf(x));
+    }
+    spread(app.data, r, cat, contractId2);
+  }
+  if (cat && cat === app.data.plans[contractId2]?.cat) return "";
+  if (app.demo && remember2 && (!cat || isExample(cat))) {
+    app.data.mlStats ??= {};
+    app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1;
+  }
+  return cat;
+}
+
 // web/ui/booking-chart.mjs
 function monthDetail({ d, items, total }) {
   const month3 = date2(d, { month: "long" });
@@ -16769,121 +17040,7 @@ function wireChart() {
   };
 }
 
-// web/ui/followers.mjs
-function followers(r, reach, confirming) {
-  if (reach === "contract")
-    return confirming ? t("Also confirm others of this contract") : t("Also for other transactions of this contract");
-  const name = shopTitle(r);
-  if (!payee(r, app.data)) {
-    const joined = name.replace(" ", "-");
-    return confirming ? t("Also confirm other {name} transactions without a merchant", { name, joined }) : t("Also for other {name} transactions without a merchant", { name, joined });
-  }
-  if (r.name === unnamed2)
-    return confirming ? t("Also confirm others without a name") : t("Also for other transactions without a name");
-  return confirming ? t("Also confirm others from {name}", { name }) : t("Also for other transactions from {name}", { name });
-}
-function reachOf(r, cat, contractId2) {
-  if (cat === (r.cat || "") || [cat, r.cat].includes(special.transfer)) return "";
-  const agreed = app.data.plans[contractId2]?.cat;
-  if (contractId2 && cat) return cat === agreed ? "" : "contract";
-  const info = automaticInfo(r, contractId2);
-  if (info.byWording && info.cat === cat) return "";
-  return cat || info.learned ? "partner" : "";
-}
-function spread(s, r, cat, contractId2) {
-  const reach = reachOf(r, cat, contractId2);
-  if (reach === "contract") s.plans[contractId2] = { ...s.plans[contractId2], cat };
-  else if (reach) learn(s, r, cat);
-}
-function withFollowers(r, cat, contractId2) {
-  const { tags, plans } = app.data;
-  const data = { ...app.data, tags: { __proto__: null, ...tags }, plans: { ...plans } };
-  spread(data, r, cat, contractId2);
-  return data;
-}
-function automaticCategory(r, others, contractId2) {
-  const data = others ? withFollowers(r, "", contractId2) : app.data;
-  return category({ ...r, cat: "", transfer: false }, data, contractId2);
-}
-function othersReached(r, cat, contractOf) {
-  const data = withFollowers(r, cat, contractOf.get(r));
-  const state = (x, s, contracts2) => {
-    const contractId2 = contracts2.get(x);
-    return category(x, s, contractId2) + needsReview(x, s, contractId2);
-  };
-  return app.data.rows.filter(
-    (x) => x !== r && state(x, data, contractOf) !== state(x, app.data, app.contractOf)
-  );
-}
-function followerRow(r, x, choice2, left2) {
-  const name = shopTitle(x);
-  const cat = bookingCategory(x);
-  const about = [name !== shopTitle(r) && name, shortPurpose(x.note)].filter(Boolean);
-  return '<label class="check follower"><span>' + longDate(x.date) + "</span>" + amountTag(x.amount) + '<input type="checkbox" class="tick" value="' + app.data.rows.indexOf(x) + '"' + (left2 ? "" : " checked") + ">" + about.map((text) => "<small>" + esc(text) + "</small>").join("") + '<small class="stays">' + (cat === choice2 ? t("Still to review") : t("Stays in {category}", { category: esc(labelText(cat)) })) + "</small></label>";
-}
-function followerList(r, left2) {
-  const others = $("[name=remember]");
-  const line4 = $(".txReach");
-  const list = $(".followerList");
-  let rows2 = [];
-  let later, choice2;
-  let limit = 8;
-  const count2 = () => {
-    const n = rows2.filter((x) => !left2.has(x)).length;
-    line4.firstChild.textContent = !others.checked || !(n || later) ? t("Only this transaction") : !n ? t("All future ones") : later ? t("{n} more and all future ones", { n }) : t("{n} more", { n });
-  };
-  const draw = () => {
-    list.hidden = line4.disabled || line4.ariaExpanded !== "true";
-    const shown = rows2.length > limit + 2 ? rows2.slice(0, limit) : rows2;
-    const older = rows2.length - shown.length;
-    list.innerHTML = list.hidden ? "" : shown.map((x) => followerRow(r, x, choice2, left2.has(x))).join("") + (older ? btn("olderFollowers", t("{n} older", { n: older }), "link") : "");
-  };
-  line4.ariaExpanded = false;
-  line4.onclick = () => {
-    line4.ariaExpanded = line4.ariaExpanded !== "true";
-    draw();
-  };
-  list.onchange = ({ target }) => {
-    const x = app.data.rows[target.value];
-    if (target.checked) left2.delete(x);
-    else left2.add(x);
-    count2();
-  };
-  list.onclick = ({ target }) => {
-    if (target.dataset.act !== "olderFollowers") return;
-    limit += 50;
-    draw();
-  };
-  return (reached2, next) => {
-    rows2 = reached2;
-    ({ later, choice: choice2 } = next);
-    line4.disabled = !others.checked || !rows2.length;
-    count2();
-    draw();
-  };
-}
-
 // web/ui/booking-dialog.mjs
-function categoryHint(r, contractId2) {
-  const info = automaticInfo(r, contractId2);
-  if (info.contract) return t("Category of the contract");
-  if (info.file) return t("From Finanzguru");
-  if (info.shop)
-    return t("Merchant recognized") + (info.match === shopTitle(r) ? "" : " · " + esc(info.match));
-  if (info.mcc) return t("Merchant code of the bank");
-  const score = { percent: info.score?.toLocaleString(locale, { style: "percent" }) };
-  if (info.model) return t("Local model · Score {percent}", score);
-  if (info.suggestion)
-    return t("Model suggestion · {category} ({percent})", {
-      category: esc(categoryName(info.suggestion)),
-      ...score
-    });
-  if (info.confirmed) return t("Confirmed by you");
-  if (info.learned) return t("Learned from your correction");
-  if (!info.match) return r.noRule ? t("Left out by you") : t("No matching rule found");
-  const term = info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? " → " + esc(info.term) : "";
-  return t("Recognized by “{match}”", { match: esc(info.match) }) + term;
-}
 function otherDates(r) {
   if (r.pending)
     return fact(
@@ -16935,23 +17092,6 @@ function bankData(r) {
   return '<dl class="txBox txRaw">' + (note ? "<dt>" + t("Original reference") + "</dt><dd>" + esc(note) + "</dd>" : "") + (r.mcc ? "<dt>" + t("Merchant code (MCC)") + "</dt><dd>" + esc(r.mcc) + "</dd>" : "") + "</dl>";
 }
 var foldedBox = (symbol, title2, content2) => '<details class="txMore"><summary>' + icon(symbol) + title2 + icon("down") + "</summary>" + content2 + "</details>";
-function categoryProposal(r) {
-  const info = bookingInfo(r);
-  const proposal = info.suggestion || info.cat;
-  const automatic = !r.cat && !r.transfer && !info.contract && app.data.mlEnabled !== false;
-  return {
-    proposal,
-    suggested: !!info.suggestion,
-    confirm: automatic && (isExample(proposal) || needsReview(r, app.data, contractIdOf(r)))
-  };
-}
-function categoryRow(r, { suggested, confirm }) {
-  return '<div class="txCategory"><label class="txRow"><span>' + t("Category") + "</span>" + categoryField("cat", r.cat || "", "", { transfer: true, plain: true }) + '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' + (confirm ? btn("acceptCategory", suggested ? t("Accept") : t("Confirm|category"), "acceptCategory") : "") + '</div><div class="txOthers">' + toggle("remember", true, "<span>" + esc(followers(r)) + "</span>", "txReach") + btn(
-    "showFollowers",
-    '<small id="txReach" aria-live="polite"></small>' + icon("down"),
-    "txReach"
-  ) + '<div class="followerList" hidden></div></div></div>';
-}
 function pairRow(p) {
   const label2 = "<span>" + t("Matching transaction") + "</span>";
   if (!p)
@@ -17046,82 +17186,58 @@ function saveBooking(i, r, k, f, left2) {
   if (!f.transfer && f.cat === special.transfer) f.cat = "";
   item.cat = f.cat;
   item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
-  const contractOf = contractsAfter(r, k, f);
-  const contractId2 = contractOf.get(r);
-  const changed = f.cat !== (r.cat || "");
-  if (changed && f.remember && left2.size) {
-    for (const x of othersReached(r, f.cat, contractOf))
-      if (left2.has(x)) leaveOut(x, app.data, contractIdOf(x));
+  if (f.cat !== (r.cat || "")) {
+    const contractOf = contractsAfter(r, k, f);
+    item.cat = passOn(r, f, left2, contractOf.get(r), contractOf);
+    item.noTraining = !f.remember;
+    delete item.noRule;
+    delete item.ml;
   }
   const p = counterpart(app.data, r);
   if (p && (f.transfer ? !p.transfer : r.transfer))
     setTransfer(p, f.pairTransfer ? f.transfer : p.transfer);
-  if (changed) {
-    item.noTraining = !f.remember;
-    delete item.noRule;
-    delete item.ml;
-    if (f.remember) spread(app.data, r, f.cat, contractId2);
-    if (f.cat && f.cat === app.data.plans[contractId2]?.cat) item.cat = "";
-    else if (app.demo && f.remember && (!f.cat || isExample(f.cat))) {
-      app.data.mlStats ??= {};
-      app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1;
-    }
-  }
   app.data.rows[i] = item;
   writeContract(app.data, item, r, k, f);
   return save(t("Transaction saved"));
 }
-function wireBookingDialog(r, p, k, { proposal, confirm }, left2) {
+function awaitChange() {
   const form = dialog.querySelector("form");
+  saveButton(form).hidden = true;
+  form.oninput = form.onchange = ({ target }) => {
+    if (!target.closest(".txOthers")) offerSaving(target);
+  };
+  return form;
+}
+function wireBookingDialog(r, p, k, proposal, left2) {
+  const form = awaitChange();
   const memo = $("textarea[name=memo]");
   const cat = $("#cat");
-  const others = $("input[name=remember]");
   const transfer = $("input[name=transfer]");
   const both = $("input[name=pairTransfer]");
   const { assignment, cycle } = form.elements;
-  saveButton(form).hidden = true;
-  const used = ({ target }) => {
-    if (!target.closest(".txOthers")) offerSaving(target);
-  };
-  form.oninput = form.onchange = memo.onclick = used;
-  let decided = false;
-  const showFollowers = followerList(r, left2);
-  const update = () => {
-    const off = !transfer.checked;
-    const changed = cat.value !== (r.cat || "") || off === !!r.transfer;
-    const found = !off && !cat.value;
-    const contractOf = contractsAfter(r, k, {
-      transfer: !off,
+  memo.onclick = form.onchange;
+  const showCategory = wireCategory(r, proposal, left2, () => {
+    const choices = {
+      transfer: transfer.checked,
       assignment: assignment.value,
       cycle: cycle?.value
-    });
-    const contractId2 = contractOf.get(r);
-    const agreed = !!app.data.plans[contractId2]?.cat;
-    const confirming = confirm && !agreed && !changed;
-    const choice2 = confirming ? proposal : cat.value;
-    const reach = reachOf(r, choice2, contractId2);
-    if (!decided)
-      others.checked = !r.noTraining && !r.noRule && (reach !== "partner" || !!payee(r, app.data));
-    setAutomatic("cat", found ? special.transfer : automaticCategory(r, others.checked, contractId2));
-    const reason = changed && !agreed ? t("Automatic categorization") : categoryHint(r, contractId2);
-    const hint = off && !cat.value ? reason : "";
-    $("#txSource").innerHTML = hint;
-    $(".txHint").hidden = !hint;
-    if (confirm) $("[data-act=acceptCategory]").hidden = agreed;
-    const reached2 = reach ? othersReached(r, choice2, contractOf) : [];
-    const later = reach && (reach !== "contract" || cycle?.value !== "0");
-    $(".txOthers").hidden = !reached2.length && !(later && changed);
-    $(".txOthers span").textContent = followers(r, reach, confirming && !isExample(proposal));
-    showFollowers(reached2, { later, choice: choice2 });
+    };
+    const contractOf = contractsAfter(r, k, choices);
+    return {
+      transfer: transfer.checked,
+      contractOf,
+      contractId: contractOf.get(r),
+      ends: cycle?.value === "0"
+    };
+  });
+  const update = () => {
+    showCategory();
+    const off = !transfer.checked;
     $(".txContractBox").hidden = !off;
     $(".txPair").hidden = off && !(r.transfer && p);
     if (!p) return;
     $(".txPair .txToggle").hidden = !off && p.transfer;
     $(".txPair .txToggle small").textContent = !both.checked ? t("Only this transaction") : off ? t("Both are no longer a transfer") : t("Both are a transfer");
-  };
-  others.onchange = () => {
-    decided = true;
-    update();
   };
   assignment.onchange = update;
   if (cycle) cycle.onchange = update;
@@ -17155,11 +17271,6 @@ function wireBookingDialog(r, p, k, { proposal, confirm }, left2) {
       if (app.page === "transactions") render();
       else location.hash = "transactions";
       window.scrollTo(0, 0);
-    };
-  if (confirm)
-    $("[data-act=acceptCategory]").onclick = () => {
-      cat.value = proposal;
-      form.requestSubmit();
     };
 }
 function edit(i, back, memo) {
@@ -17199,15 +17310,31 @@ function openPair(r, p, back) {
 function pendingDialog(index2, back) {
   const r = pendingRows(app.data, app.today)[index2];
   if (!r) return;
-  const cat = bookingCategory(r);
+  const contractId2 = contractIdOf(r);
+  const proposal = categoryProposal(r);
+  const left2 = /* @__PURE__ */ new Set();
   const more = bankData(r);
   modal(
     t("Pending"),
-    (back ? backLink("bookingBack", back.label) : "") + bookingHeader(r) + '<dl class="txBox txFacts">' + fact(t("Category"), dot(cat) + esc(labelText(cat))) + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>" + t(
-      "The bank has reported this transaction provisionally. Amount and date can still change. You can edit it as soon as it is booked."
-    ) + "</span></p>" + (more && foldedBox("list", t("Bank data"), more))
+    (back ? backLink("bookingBack", back.label) : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + '</div><dl class="txBox txFacts">' + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>" + t(
+      "The bank has reported this transaction provisionally. Amount and date can still change. Apart from the category, you can edit it once it is booked."
+    ) + "</span></p>" + (more && foldedBox("list", t("Bank data"), more)),
+    async (f) => {
+      if (f.cat !== (r.cat || "")) {
+        const cat = passOn(r, f, left2, contractId2, app.contractOf);
+        choosePending(app.data, r, cat, !f.remember);
+      }
+      await save(t("Transaction saved"));
+      back?.open(true);
+    }
   );
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open();
+  awaitChange();
+  const { contractOf } = app;
+  const situation = () => ({ transfer: false, contractId: contractId2, contractOf });
+  const showCategory = wireCategory(r, proposal, left2, situation);
+  $("#cat").onchange = showCategory;
+  showCategory();
 }
 
 // web/ui/contract-bookings.mjs
@@ -18607,6 +18734,7 @@ function labelForm(old, back) {
         backLink("back", t("Edit category")) + "<p>" + t("Its transactions are categorized again. Subcategories become main categories.") + "</p>",
         () => {
           for (const r of app.data.rows) if (r.cat === old) delete r.cat;
+          app.data.pendingChoices &&= app.data.pendingChoices.filter((r) => r.cat !== old);
           for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat;
           for (const k of Object.keys(app.data.tags))
             if (app.data.tags[k] === old) delete app.data.tags[k];
@@ -19689,8 +19817,8 @@ async function iconFrom(file) {
   await image.decode();
   const { naturalWidth, naturalHeight } = image;
   if (!naturalWidth || !naturalHeight) throw Error("Picture without a size");
-  const longest2 = Math.max(naturalWidth, naturalHeight);
-  const scale = Math.min(2048, Math.max(4 * size, longest2)) / longest2;
+  const longest3 = Math.max(naturalWidth, naturalHeight);
+  const scale = Math.min(2048, Math.max(4 * size, longest3)) / longest3;
   let source = resized(image, naturalWidth * scale, naturalHeight * scale);
   const small2 = 128 / Math.max(source.width, source.height);
   const sample = surface(source.width * small2, source.height * small2);

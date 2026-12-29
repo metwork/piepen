@@ -149,3 +149,5 @@ export function payeeInText(text) {
   if (!known.has(text)) known.set(text, find(text))
   return known.get(text)
 }
+// The name that a booking gets. Banks without a field for the payee repeat their text there.
+export const payeeOf = (r) => (r.name === r.note && payeeInText(r.note)) || r.name

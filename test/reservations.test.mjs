@@ -3,10 +3,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   available,
+  choosePending,
   day,
   forecast,
   insightBase,
   paymentContracts,
+  pendingRows,
   periodStatement,
   prepare,
   reservedPayments,
@@ -333,6 +335,11 @@ test('A salary that is only reserved ends the period and counts with its booking
   const other = [salary('2026-09-25', 50000, { name: 'Musterwerk' })]
   assert.deepEqual(at(first, other), ['08-28', '09-25', 1, 200000])
   assert.deepEqual(at(first, other, rejected), ['08-28', '09-28', 4, 250000])
+  // Where nothing tells, the user can.
+  const [unclear] = plain(200000, { name: 'Musterwerk' })
+  assert.deepEqual(at(first, [unclear]), ['08-28', '09-28', 4, 400000])
+  const chosen = { pendingChoices: [{ ...unclear, cat: 'Gehalt' }] }
+  assert.deepEqual(at(first, [unclear], chosen), ['08-28', '09-25', 1, 200000])
   // One from a second employer a few days later belongs to the same payday.
   const second = salary('2026-09-07', 50000, { name: 'Musterwerk' })
   assert.deepEqual(at(paid, [second], {}, '2026-09-04'), ['08-28', '09-28', 24, 250000])
@@ -383,4 +390,7 @@ test('What a contract brings takes its category along, whatever it amounts to', 
   enter(s, -10000, due, 'Studio Muster', 'Sport')
   const [hold] = scheduledPayments(s, today, due)
   assert.deepEqual([hold.pending, hold.cat, hold.originalDate], [true, 'Sport', due])
+  // Only what the user chose for this payment comes first.
+  choosePending(s, pendingRows(s, today)[0], 'Geschenke', true)
+  assert.equal(scheduledPayments(s, today, due)[0].cat, 'Geschenke')
 })

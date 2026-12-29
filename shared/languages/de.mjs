@@ -1154,8 +1154,8 @@ export default {
   'The bank did not respond in time.': 'Die Bank hat nicht rechtzeitig geantwortet.',
   'The bank does not accept the account identifier.': 'Die Bank akzeptiert die Kontokennung nicht.',
   'The bank does not provide a supported balance.': 'Die Bank liefert keinen unterstützten Saldo.',
-  'The bank has reported this transaction provisionally. Amount and date can still change. You can edit it as soon as it is booked.':
-    'Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bearbeiten kannst du ihn, sobald er gebucht ist.',
+  'The bank has reported this transaction provisionally. Amount and date can still change. Apart from the category, you can edit it once it is booked.':
+    'Die Bank meldet diesen Umsatz vorläufig. Betrag und Datum können sich noch ändern. Bis auf die Kategorie kannst du ihn erst bearbeiten, wenn er gebucht ist.',
   'The bank provides no further details at the moment.':
     'Die Bank liefert im Moment keine weiteren Angaben.',
   'The bank requires a confirmation from you.': 'Die Bank verlangt eine Bestätigung durch dich.',

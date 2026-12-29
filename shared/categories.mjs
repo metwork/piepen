@@ -6,7 +6,7 @@ import { findShop, mccCategory } from './merchants.mjs'
 import { paidTo } from './payees.mjs'
 import { shopText, viaService } from './payment-services.mjs'
 import { wordsInName, wordsInPurpose } from './purposes.mjs'
-import { key, merchant } from './rows.mjs'
+import { key, merchant, withoutVisa } from './rows.mjs'
 import { shopTypes } from './shop-types.mjs'
 
 export const rules = {
@@ -58,7 +58,7 @@ export const rules = {
   Restaurants:
     /lieferando|\bwolt\b|deliveroo|uber\s*\*?\s*eats|foodora|\bimbis\b|imbiss|imbiß|d(?:ö|oe)ner|kebab|bistro|gastst(?:ä|ae)tte|gasthaus|trattoria|pizzeria|\bmensa\b|café|cafe|restaurant|pizza|sushi|\bburger|cheeseburger|coffee|mcdonald/i,
   'Tanken & Laden':
-    /tankstelle|tank ?(?:&|und) ?rast|\b(aral|shell|esso|jet|avia|agip|orlen|totalenergies)\b|ionity|lades(?:ä|ae)ule|ladestrom|ladevorgang|plugsurfing|chargepoint/i,
+    /tankstelle|\bsb[ -]?tank|tank ?(?:&|und) ?rast|\b(aral|shell|esso|jet|avia|agip|orlen|totalenergies)\b|ionity|lades(?:ä|ae)ule|ladestrom|ladevorgang|plugsurfing|chargepoint/i,
   'Bus & Bahn':
     /(?<!auto)bahn(?!hof)|\b(bvg|mvv|mvg|hvv|vbb|vgn|kvb|rmv|vrr|vvs|flixbus|flixtrain)\b|deutschlandticket|nahverkehr|verkehrsbetriebe|verkehrsverbund/i,
   'Taxi & Sharing':
@@ -237,6 +237,22 @@ function classifyText(r) {
 // share one. What was chosen for money received has a rule of its own, because payments to the same
 // person are another matter. Without one, a refund follows the purchases.
 const received = '|+'
+// The other name that the same shop can have.
+function otherSpelling(name) {
+  const bare = withoutVisa(name)
+  return bare === name ? 'visa ' + name : bare
+}
+// The names under which a rule for a partner can stand. They are needed for every booking.
+const ruleNames = new Map()
+function ruleFor(to, side, s) {
+  let names = ruleNames.get(to.name)
+  if (!names) {
+    const name = merchant(to)
+    names = [...new Set([name, key(to), otherSpelling(name)])]
+    ruleNames.set(to.name, names)
+  }
+  for (const name of names) if (s.tags[name + side]) return s.tags[name + side]
+}
 export function learnedCategory(r, s) {
   if (r.noRule) return ''
   const shop = findShop(r, s)
@@ -252,12 +268,11 @@ export function learnedCategory(r, s) {
     !findShop({ name: to.name }, s)
   )
     return ''
-  const rule = (side) => s.tags[merchant(to) + side] || s.tags[key(to) + side]
-  return (r.amount > 0 && rule(received)) || rule('')
+  return (r.amount > 0 && ruleFor(to, received, s)) || ruleFor(to, '', s)
 }
 // Nothing fits these bookings, and the user agreed with the general category. Payments in the other
 // direction are another matter, and whatever Piepen recognizes still comes first.
-const generalRule = (r, s) => merchant(paidTo(r, s)) + '|' + Math.sign(r.amount)
+const general = (r) => '|' + Math.sign(r.amount)
 const modelThreshold = 0.85
 // The category chosen for a contract applies to its bookings. Finding contracts needs the
 // categories itself, so the id of the contract is only passed along where it is known.
@@ -283,7 +298,7 @@ export function categoryInfo(r, s, contractId) {
   }
   const result = known.found.find((x) => certain(x) || countsHere(x, r, s))
   if (r.noRule) return result
-  if (!result.match && s.tags[generalRule(r, s)])
+  if (!result.match && ruleFor(paidTo(r, s), general(r), s))
     return { ...result, learned: true, confirmed: true }
   if (s.mlEnabled === false || !r.ml || (result.match && (!result.term || result.exact)))
     return result
@@ -303,19 +318,24 @@ export function category(r, s, contractId) {
 export function learn(s, r, cat) {
   if (cat === special.transfer) return
   const shop = findShop(r, s)
-  const name = merchant(paidTo(r, s))
+  const to = paidTo(r, s)
+  const name = merchant(to)
   const tag = r.amount > 0 ? name + received : shop ? 'shop:' + shop.id : name
+  const forget = (rule) => {
+    delete s.tags[rule]
+    delete s.tags[otherSpelling(rule)]
+  }
   // Forgetting the rule for money received leaves the one for payments.
-  const both = r.amount < 0 || !s.tags[tag]
-  delete s.tags[tag]
-  delete s.tags[generalRule(r, s)]
+  const both = r.amount < 0 || !ruleFor(to, received, s)
+  forget(tag)
+  forget(name + general(r))
   if (!cat) {
-    if (both) delete s.tags[name]
+    if (both) forget(name)
     return
   }
   const found = categoryInfo({ ...r, cat: '', transfer: false, ml: undefined }, s)
-  const general = !found.match && !found.learned && found.cat === cat
-  s.tags[general ? generalRule(r, s) : tag] = cat
+  const agreed = !found.match && !found.learned && found.cat === cat
+  s.tags[agreed ? name + general(r) : tag] = cat
 }
 // Keeps a booking as it is before the others of its partner or contract get another category. What
 // it owes to a rule or to the model becomes its own. Otherwise neither of them applies from now on,
@@ -454,7 +474,7 @@ export function changeLabel(s, old, name, meta) {
   if (old && old !== name) {
     if (Object.hasOwn(rules, old) || Object.hasOwn(families, old))
       throw Error(t('Built-in names stay as they are.'))
-    for (const r of s.rows) if (r.cat === old) r.cat = name
+    for (const r of [...s.rows, ...(s.pendingChoices || [])]) if (r.cat === old) r.cat = name
     for (const plan of Object.values(s.plans)) if (plan.cat === old) plan.cat = name
     for (const k of Object.keys(s.tags)) if (s.tags[k] === old) s.tags[k] = name
     for (const shop of Object.values(s.shops || {})) if (shop.cat === old) shop.cat = name

@@ -30,10 +30,13 @@ export {
   changeLabel,
 } from './categories.mjs'
 export { dayGroups, merchant, cycleKey, unnamed } from './rows.mjs'
+export { choosePending } from './pending-choices.mjs'
 export {
   prepare,
   openAccounts,
+  pendingRows,
   applyBank,
+  settleSince,
   bookingKey,
   rowKey,
   projected,
@@ -68,7 +71,6 @@ export {
   paymentKey,
   setPaymentExcluded,
   payments,
-  pendingRows,
   scheduledPayments,
   reservedPayments,
   containsPending,

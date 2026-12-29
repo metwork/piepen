@@ -443,6 +443,14 @@ uiTest(
         'Bereits gebucht -25,00 €',
         pizzeria,
       ])
+      await press('dialog [data-act^="hold-"]')
+      await changeCategory('Geschenke')
+      assert.deepEqual(await shown(), [
+        food[0],
+        now + ' · 1 Buchung',
+        'Bereits gebucht -25,00 €',
+        pizzeria,
+      ])
       await press(close)
       await openLine('Haustiere')
       await press('dialog [data-act^="edit-"]')
@@ -451,8 +459,8 @@ uiTest(
       assert.deepEqual(await lines(), [
         ...groups,
         'Sonstige Ausgaben -98,00 €',
-        'Lifestyle 3 Buchungen -69,00 €',
-        'Essen & Trinken 2 Buchungen -29,00 €',
+        'Lifestyle 4 Buchungen -73,00 €',
+        'Essen & Trinken 1 Buchung -25,00 €',
         ignored,
       ])
 
@@ -1121,10 +1129,9 @@ uiTest(
       assert.deepEqual(filters, [true, true])
       assert.equal(await clean(), true, 'filters')
       await open('transactions')
-      // Both sides, the number and the purpose. The first one adds the symbol and the name of
-      // its category, the second one repeats the purpose.
+      // Both sides, the number and the purpose, which the second one repeats.
       for (const [kind, count] of [
-        ['hold', 6],
+        ['hold', 4],
         ['edit', 5],
       ]) {
         await page('document.querySelector("dialog").close()')
@@ -1136,6 +1143,9 @@ uiTest(
         await click('#results [data-act="' + booking + '"]')
         const facts = await text('dialog .txFacts')
         assert.equal(facts.split('"><i').length - 1, count, facts)
+        // The symbol and the name.
+        const category = await text('dialog .txCategory .catPick')
+        assert.equal(category.split('"><i').length - 1, 2, category)
         assert.equal(await clean(), true, kind + ' dialog')
       }
       assert.match(await text('.txContractBox > summary'), /Eigener "><img/)

@@ -1,13 +1,11 @@
 // The window of one booking: its category, its contract, its other side and what the bank says.
-import { categoryName } from '../../shared/category-names.mjs'
-import { isExample, needsReview } from '../../shared/classifier.mjs'
 import { isTopUp } from '../../shared/contract-groups.mjs'
 import {
   beginContract,
   bookingContracts,
+  choosePending,
   counterpart,
   dropContract,
-  leaveOut,
   looseId,
   otherSide,
   payeeName,
@@ -17,20 +15,11 @@ import {
   special,
   withGroupCache,
 } from '../../shared/engine.mjs'
-import { locale, t } from '../../shared/language.mjs'
-import { payee } from '../../shared/payees.mjs'
+import { t } from '../../shared/language.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
+import { categoryProposal, categoryRow, passOn, wireCategory } from './booking-category.mjs'
 import { merchantHistory, wireChart } from './booking-chart.mjs'
-import {
-  automaticInfo,
-  bookingCategory,
-  bookingInfo,
-  itemHeader,
-  longDate,
-  shortPurpose,
-} from './bookings.mjs'
-import { dot, labelText } from './category-look.mjs'
-import { categoryField, setAutomatic } from './category-picker.mjs'
+import { itemHeader, longDate, shortPurpose } from './bookings.mjs'
 import { dueState, periods } from './contract-lines.mjs'
 import {
   $,
@@ -50,42 +39,12 @@ import {
   signed,
   toggle,
 } from './dom.mjs'
-import {
-  automaticCategory,
-  followerList,
-  followers,
-  othersReached,
-  reachOf,
-  spread,
-} from './followers.mjs'
 import { render } from './screens.mjs'
 import { letters, shopTitle } from './shops.mjs'
 import { account, app, contractIdOf } from './state.mjs'
 import { save } from './sync.mjs'
 import { clearFilters } from './transactions.mjs'
 import { markSeen } from './unseen.mjs'
-
-function categoryHint(r, contractId) {
-  const info = automaticInfo(r, contractId)
-  if (info.contract) return t('Category of the contract')
-  if (info.file) return t('From Finanzguru')
-  if (info.shop)
-    return t('Merchant recognized') + (info.match === shopTitle(r) ? '' : ' · ' + esc(info.match))
-  if (info.mcc) return t('Merchant code of the bank')
-  const score = { percent: info.score?.toLocaleString(locale, { style: 'percent' }) }
-  if (info.model) return t('Local model · Score {percent}', score)
-  if (info.suggestion)
-    return t('Model suggestion · {category} ({percent})', {
-      category: esc(categoryName(info.suggestion)),
-      ...score,
-    })
-  if (info.confirmed) return t('Confirmed by you')
-  if (info.learned) return t('Learned from your correction')
-  if (!info.match) return r.noRule ? t('Left out by you') : t('No matching rule found')
-  const term =
-    info.term && info.term.toLowerCase() !== info.match.toLowerCase() ? ' → ' + esc(info.term) : ''
-  return t('Recognized by “{match}”', { match: esc(info.match) }) + term
-}
 
 // Dates that say more than the one in the header.
 function otherDates(r) {
@@ -162,39 +121,6 @@ const foldedBox = (symbol, title, content) =>
   '</summary>' +
   content +
   '</details>'
-// The category to show and whether to offer confirming the automatic choice. That goes for every
-// booking to check, and for the others if the model can learn from them.
-function categoryProposal(r) {
-  const info = bookingInfo(r)
-  const proposal = info.suggestion || info.cat
-  const automatic = !r.cat && !r.transfer && !info.contract && app.data.mlEnabled !== false
-  return {
-    proposal,
-    suggested: !!info.suggestion,
-    confirm: automatic && (isExample(proposal) || needsReview(r, app.data, contractIdOf(r))),
-  }
-}
-// The dialog fills in the reason and the reach of a new category once it is wired.
-function categoryRow(r, { suggested, confirm }) {
-  return (
-    '<div class="txCategory"><label class="txRow"><span>' +
-    t('Category') +
-    '</span>' +
-    categoryField('cat', r.cat || '', '', { transfer: true, plain: true }) +
-    '</label><div class="txHint"><small id="txSource" aria-live="polite"></small>' +
-    (confirm
-      ? btn('acceptCategory', suggested ? t('Accept') : t('Confirm|category'), 'acceptCategory')
-      : '') +
-    '</div><div class="txOthers">' +
-    toggle('remember', true, '<span>' + esc(followers(r)) + '</span>', 'txReach') +
-    btn(
-      'showFollowers',
-      '<small id="txReach" aria-live="polite"></small>' + icon('down'),
-      'txReach',
-    ) +
-    '<div class="followerList" hidden></div></div></div>'
-  )
-}
 // The other side of a transfer. The line leads there, and the switch below it decides whether
 // that booking changes along with this one.
 function pairRow(p) {
@@ -372,83 +298,57 @@ function saveBooking(i, r, k, f, left) {
   if (!f.transfer && f.cat === special.transfer) f.cat = ''
   item.cat = f.cat
   item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat)
-  const contractOf = contractsAfter(r, k, f)
-  const contractId = contractOf.get(r)
-  const changed = f.cat !== (r.cat || '')
-  if (changed && f.remember && left.size)
-    for (const x of othersReached(r, f.cat, contractOf))
-      if (left.has(x)) leaveOut(x, app.data, contractIdOf(x))
+  if (f.cat !== (r.cat || '')) {
+    const contractOf = contractsAfter(r, k, f)
+    item.cat = passOn(r, f, left, contractOf.get(r), contractOf)
+    item.noTraining = !f.remember
+    delete item.noRule
+    delete item.ml
+  }
   // Both answers are kept. Otherwise Piepen would pair or part the two again on its own.
   const p = counterpart(app.data, r)
   if (p && (f.transfer ? !p.transfer : r.transfer))
     setTransfer(p, f.pairTransfer ? f.transfer : p.transfer)
-  if (changed) {
-    item.noTraining = !f.remember
-    delete item.noRule
-    delete item.ml
-    if (f.remember) spread(app.data, r, f.cat, contractId)
-    // It follows the contract like the others, also when that one gets another category later.
-    if (f.cat && f.cat === app.data.plans[contractId]?.cat) item.cat = ''
-    else if (app.demo && f.remember && (!f.cat || isExample(f.cat))) {
-      app.data.mlStats ??= {}
-      app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1
-    }
-  }
   app.data.rows[i] = item
   writeContract(app.data, item, r, k, f)
   return save(t('Transaction saved'))
 }
-// Keeps all lines in step with the choices while the dialog is open. "left" collects the bookings
-// that do not follow.
-function wireBookingDialog(r, p, k, { proposal, confirm }, left) {
+// Offers saving with the first change. Which others follow is no change by itself.
+function awaitChange() {
   const form = dialog.querySelector('form')
+  saveButton(form).hidden = true
+  form.oninput = form.onchange = ({ target }) => {
+    if (!target.closest('.txOthers')) offerSaving(target)
+  }
+  return form
+}
+// Keeps all lines in step with the choices while the dialog is open.
+function wireBookingDialog(r, p, k, proposal, left) {
+  const form = awaitChange()
   const memo = $('textarea[name=memo]')
   const cat = $('#cat')
-  const others = $('input[name=remember]')
   const transfer = $('input[name=transfer]')
   const both = $('input[name=pairTransfer]')
   const { assignment, cycle } = form.elements
-  saveButton(form).hidden = true
   // A click into the note counts as a change, so the window does not jump while somebody types.
-  // Which others follow is no change by itself.
-  const used = ({ target }) => {
-    if (!target.closest('.txOthers')) offerSaving(target)
-  }
-  form.oninput = form.onchange = memo.onclick = used
-  let decided = false
-  const showFollowers = followerList(r, left)
-  // The category line always shows what saving leads to.
-  const update = () => {
-    const off = !transfer.checked
-    const changed = cat.value !== (r.cat || '') || off === !!r.transfer
-    const found = !off && !cat.value
-    const contractOf = contractsAfter(r, k, {
-      transfer: !off,
+  memo.onclick = form.onchange
+  const showCategory = wireCategory(r, proposal, left, () => {
+    const choices = {
+      transfer: transfer.checked,
       assignment: assignment.value,
       cycle: cycle?.value,
-    })
-    const contractId = contractOf.get(r)
-    const agreed = !!app.data.plans[contractId]?.cat
-    // Without a choice, the switch belongs to the button that confirms the automatic category.
-    const confirming = confirm && !agreed && !changed
-    const choice = confirming ? proposal : cat.value
-    const reach = reachOf(r, choice, contractId)
-    // Bookings that name no shop can be anything, so they only follow when the user says so. The
-    // same goes for the others of one that was left out itself.
-    if (!decided)
-      others.checked = !r.noTraining && !r.noRule && (reach !== 'partner' || !!payee(r, app.data))
-    setAutomatic('cat', found ? special.transfer : automaticCategory(r, others.checked, contractId))
-    // A choice of the user and a transfer speak for themselves.
-    const reason = changed && !agreed ? t('Automatic categorization') : categoryHint(r, contractId)
-    const hint = off && !cat.value ? reason : ''
-    $('#txSource').innerHTML = hint
-    $('.txHint').hidden = !hint
-    if (confirm) $('[data-act=acceptCategory]').hidden = agreed
-    const reached = reach ? othersReached(r, choice, contractOf) : []
-    const later = reach && (reach !== 'contract' || cycle?.value !== '0')
-    $('.txOthers').hidden = !reached.length && !(later && changed)
-    $('.txOthers span').textContent = followers(r, reach, confirming && !isExample(proposal))
-    showFollowers(reached, { later, choice })
+    }
+    const contractOf = contractsAfter(r, k, choices)
+    return {
+      transfer: transfer.checked,
+      contractOf,
+      contractId: contractOf.get(r),
+      ends: cycle?.value === '0',
+    }
+  })
+  const update = () => {
+    showCategory()
+    const off = !transfer.checked
     // Transfers belong to no contract.
     $('.txContractBox').hidden = !off
     // A former transfer still names its other side, because that one would change along.
@@ -460,10 +360,6 @@ function wireBookingDialog(r, p, k, { proposal, confirm }, left) {
       : off
         ? t('Both are no longer a transfer')
         : t('Both are a transfer')
-  }
-  others.onchange = () => {
-    decided = true
-    update()
   }
   assignment.onchange = update
   if (cycle) cycle.onchange = update
@@ -499,11 +395,6 @@ function wireBookingDialog(r, p, k, { proposal, confirm }, left) {
       if (app.page === 'transactions') render()
       else location.hash = 'transactions'
       window.scrollTo(0, 0)
-    }
-  if (confirm)
-    $('[data-act=acceptCategory]').onclick = () => {
-      cat.value = proposal
-      form.requestSubmit()
     }
 }
 // With back, the dialog was opened from another one and leads there again, also after saving.
@@ -561,28 +452,44 @@ function openPair(r, p, back) {
         : dialog.replaceChildren(form),
   })
 }
-// Pending entries cannot be edited yet, so the dialog only shows what the bank reported.
-// It reuses the layout of the transaction dialog, which also wraps long references.
+// What the bank has reserved. Everything but the category is only settled once it is booked.
 export function pendingDialog(index, back) {
   const r = pendingRows(app.data, app.today)[index]
   if (!r) return
-  const cat = bookingCategory(r)
+  const contractId = contractIdOf(r)
+  const proposal = categoryProposal(r)
+  const left = new Set()
   const more = bankData(r)
   modal(
     t('Pending'),
     (back ? backLink('bookingBack', back.label) : '') +
       bookingHeader(r) +
-      '<dl class="txBox txFacts">' +
-      fact(t('Category'), dot(cat) + esc(labelText(cat))) +
+      '<div class="txBox">' +
+      categoryRow(r, proposal) +
+      '</div><dl class="txBox txFacts">' +
       bankFacts(r) +
       '</dl><p class="pendingNote">' +
       icon('clock') +
       '<span>' +
       t(
-        'The bank has reported this transaction provisionally. Amount and date can still change. You can edit it as soon as it is booked.',
+        'The bank has reported this transaction provisionally. Amount and date can still change. Apart from the category, you can edit it once it is booked.',
       ) +
       '</span></p>' +
       (more && foldedBox('list', t('Bank data'), more)),
+    async (f) => {
+      if (f.cat !== (r.cat || '')) {
+        const cat = passOn(r, f, left, contractId, app.contractOf)
+        choosePending(app.data, r, cat, !f.remember)
+      }
+      await save(t('Transaction saved'))
+      back?.open(true)
+    },
   )
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open()
+  awaitChange()
+  const { contractOf } = app
+  const situation = () => ({ transfer: false, contractId, contractOf })
+  const showCategory = wireCategory(r, proposal, left, situation)
+  $('#cat').onchange = showCategory
+  showCategory()
 }

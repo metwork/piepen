@@ -28,6 +28,8 @@ export function dayGroups(rows, limit = Infinity) {
 export const withoutNumber = (name) =>
   name.replace(/\s+(?:filiale\s*)?#?\d{3,}.*$/i, '').trim() || name
 export const merchant = (r) => withoutNumber(key(r))
+// Some banks only write "VISA" before the name of a shop once the payment is booked.
+export const withoutVisa = (name) => name.replace(/^visa\s+/i, '')
 export const cycleKey = (r) =>
   (r.account && r.account !== 'main' ? r.account + ':' : '') +
   merchant(r) +

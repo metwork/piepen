@@ -736,24 +736,92 @@ uiTest(
         prepare(app.data)
         render()
         pendingDialog(0)
-        const seen = [facts()[0], lines()]
+        const read = () => [...state().slice(0, 2), lines()]
+        const seen = [read()]
         // It can be a little more than usual. A much smaller amount belongs to no contract.
         for (const amount of [54000, 1700]) {
           hold({ name: person, amount })
           render()
           pendingDialog(0)
-          seen.push(facts()[0], lines())
+          seen.push(read())
         }
+        // Another one goes to the contract, so the payment follows it.
+        hold({ name: person, amount: 50000 })
+        render()
+        pendingDialog(0)
+        seen.push(choose('cat', 'Mieteinnahmen'))
+        q('dialog form').requestSubmit()
+        await closed()
+        pendingDialog(0)
+        seen.push(read(), plans(), app.data.pendingChoices)
         return seen`,
       )
+      const line = (cat) => cat + ' · Vorgemerkt · Girokonto'
+      const agreed = (cat) => [cat, 'Kategorie des Vertrags', line(cat)]
       assert.deepEqual(shown, [
-        'Kategorie: Miete',
-        'Miete · Vorgemerkt · Girokonto',
-        'Kategorie: Miete',
-        'Miete · Vorgemerkt · Girokonto',
-        'Kategorie: Einnahmen',
-        'Einnahmen · Vorgemerkt · Girokonto',
+        agreed('Miete'),
+        agreed('Miete'),
+        ['Einnahmen', 'Keine passende Regel gefunden', line('Einnahmen')],
+        ['Mieteinnahmen', '', 'dieses Vertrags\n6 weitere und alle künftigen'],
+        agreed('Mieteinnahmen'),
+        [{ cat: 'Mieteinnahmen' }],
+        [],
       ])
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a pending payment can get a category before it is booked', async () => {
+      const shown = await page(
+        withFollowers +
+          `
+        // Some banks only put "VISA" in front once a payment is booked.
+        const shop = 'VISA TESTFIRMA 1234'
+        for (const days of [3, 9]) booking({ name: shop, date: day(app.today, -days) })
+        prepare(app.data)
+        const button = () => !q('dialog form > .primary').hidden
+        const line = () =>
+          [...document.querySelectorAll('main .row')]
+            .map((row) => row.innerText)
+            .find((text) => text.includes('Testfirma 5678'))
+            .split('\\n')[2]
+        const saved = async () => {
+          while (q('dialog[open]')) await new Promise((done) => setTimeout(done, 20))
+          return [line(), found(shop), app.data.pendingChoices.map((r) => r.cat)]
+        }
+        const seen = {}
+        hold({ name: 'Testfirma 5678', amount: -2500 })
+        seen.first = [...state(), button()]
+        // Only a booking can be marked as a transfer.
+        q('dialog .catPick button').click()
+        seen.offered = ['Geschenke', 'Umbuchung'].map((x) => !!q('.catPicker [data-cat=' + x + ']'))
+        q('.catPicker').close()
+        seen.chosen = [...choose('cat', 'Geschenke'), button()]
+        q('button.txReach').click()
+        q('.followerList input').click()
+        q('dialog form').requestSubmit()
+        seen.saved = await saved()
+        pendingDialog(0)
+        seen.again = [...state(), button()]
+        choose('cat', '')
+        q('dialog form').requestSubmit()
+        seen.automatic = await saved()
+        pendingDialog(0)
+        press('acceptCategory')
+        seen.confirmed = await saved()
+        return seen`,
+      )
+      const reach = '\n2 weitere und alle künftigen'
+      const confirm = 'Auch andere von Testfirma 5678 bestätigen' + reach
+      const [gift, other] = ['Geschenke', 'Sonstiges'].map((x) => x + ' · Vorgemerkt · Girokonto')
+      assert.deepEqual(shown, {
+        first: ['Sonstiges', 'Keine passende Regel gefunden', confirm, false],
+        offered: [true, false],
+        chosen: ['Geschenke', '', 'von Testfirma 5678' + reach, true],
+        saved: [gift, 'Sonstiges?,Geschenke', ['Geschenke']],
+        again: ['Geschenke', '', '', false],
+        automatic: [other, 'Sonstiges?,Sonstiges?', []],
+        confirmed: [other, 'Sonstiges?,Sonstiges', ['Sonstiges']],
+      })
       assert.deepEqual(errors, [])
     })
 

@@ -110,7 +110,7 @@ uiTest(
     await bankTest('the news say what happened and lead there', async () => {
       await open('overview')
       await page(
-        withBanks + "bank('Kartenbank', { consent: 'ending', until: iso(5 * 24 + 1) }); connect()",
+        withBanks + "bank('Kartenbank', { consent: 'ending', until: iso(5 * 24) }); connect()",
       )
       const [short, missing, due, before] = await page(
         withNews +
@@ -645,6 +645,42 @@ uiTest(
         late: 3,
         toast: 'Gespeichert · Synchronisiert',
       })
+    })
+
+    await bankTest('a category follows a payment that was booked while it was chosen', async () => {
+      await open('overview')
+      const saved = await page(
+        withBanks +
+          `
+        const { pendingDialog } = await import('/ui/booking-dialog.mjs')
+        const { pendingRows } = await import('/shared/engine.mjs')
+        bank('Nordbank')
+        const account = app.data.accounts.at(-1)
+        const payment = {
+          account: account.id, date: app.today, name: 'Testladen', note: '', amount: -1000,
+        }
+        account.pending = [{ ...payment, pending: true }]
+        connect()
+        const { server } = window
+        server.answers.save = ({ version, state }) => {
+          if (version !== server.version)
+            return { error: 'Die Daten haben sich geändert.', status: 409 }
+          server.state = state
+          return { version: ++server.version }
+        }
+        pendingDialog(pendingRows(app.data, app.today).findIndex((r) => r.account === account.id))
+        server.version = 2
+        server.state.accounts.at(-1).pending = []
+        server.state.rows.unshift({ ...payment, bankId: 'new' })
+        const form = document.querySelector('dialog form')
+        form.elements.cat.value = 'Geschenke'
+        form.elements.remember.checked = false
+        form.requestSubmit()
+        while (document.querySelector('dialog[open]')) await new Promise((r) => setTimeout(r, 20))
+        const { cat, noTraining } = server.state.rows.find((r) => r.bankId === 'new')
+        return { cat, noTraining, choices: server.state.pendingChoices }`,
+      )
+      assert.deepEqual(saved, { cat: 'Geschenke', noTraining: true, choices: [] })
     })
   },
 )

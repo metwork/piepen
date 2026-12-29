@@ -263,6 +263,10 @@ uiTest(
         await until('[data-cat=Testgarten]', /^Testgarten$/)
         assert.ok(await saved('Testgarten'))
 
+        await page(`
+        const { app } = await import('/ui/state.mjs')
+        const payment = { account: 'main', date: app.today, name: 'Testladen', amount: -1000 }
+        app.data.pendingChoices = [{ ...payment, cat: 'Verein' }]`)
         await click('[data-cat=Verein]')
         assert.deepEqual(await walk('delLabel', 'back', 'delLabel'), [
           'Kategorie löschen?',
@@ -273,6 +277,7 @@ uiTest(
         await until('dialog .settingsFeedback', /^Kategorie gelöscht · Synchronisiert$/)
         assert.equal(await text('dialog h2'), 'Kategorien')
         assert.deepEqual([await text('[data-cat=Verein]'), await saved('Verein')], [null, null])
+        assert.deepEqual(await page('return window.server.state.pendingChoices'), [])
       } finally {
         await resize()
       }

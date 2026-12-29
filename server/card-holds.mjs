@@ -1,12 +1,9 @@
 // Reservations and the bookings they become. The day of the purchase moves on to the booking.
 import { day, unnamed } from '../shared/engine.mjs'
 import { cardDates } from '../shared/purchases.mjs'
+import { key, withoutVisa } from '../shared/rows.mjs'
 
-const merchant = (r) =>
-  r.name
-    .toLowerCase()
-    .replace(/^visa\s+/, '')
-    .trim()
+const merchant = (r) => withoutVisa(key(r))
 const time = (r) => /Zeit\s*[: ]?\s*(\d{2}:\d{2})/i.exec(r.note || '')?.[1]
 
 // Reconcile within this account only. Consume each posting at most once. Returns the reservations

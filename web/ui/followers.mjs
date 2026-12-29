@@ -62,8 +62,8 @@ export function automaticCategory(r, others, contractId) {
   return category({ ...r, cat: '', transfer: false }, data, contractId)
 }
 // The other bookings that a choice changes: their category, or whether they still need a check.
-export function othersReached(r, cat, contractOf) {
-  const data = withFollowers(r, cat, contractOf.get(r))
+export function othersReached(r, cat, contractId, contractOf) {
+  const data = withFollowers(r, cat, contractId)
   const state = (x, s, contracts) => {
     const contractId = contracts.get(x)
     return category(x, s, contractId) + needsReview(x, s, contractId)

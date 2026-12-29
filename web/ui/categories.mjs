@@ -133,6 +133,7 @@ function labelForm(old, back) {
           '</p>',
         () => {
           for (const r of app.data.rows) if (r.cat === old) delete r.cat
+          app.data.pendingChoices &&= app.data.pendingChoices.filter((r) => r.cat !== old)
           for (const plan of Object.values(app.data.plans)) if (plan.cat === old) delete plan.cat
           for (const k of Object.keys(app.data.tags))
             if (app.data.tags[k] === old) delete app.data.tags[k]

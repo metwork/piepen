@@ -4,7 +4,8 @@ import { bankNotice } from './contracts.mjs'
 import { latin } from './letters.mjs'
 import { findShop } from './merchants.mjs'
 import { paidTo, payee } from './payees.mjs'
-import { serviceOf } from './payment-services.mjs'
+import { isLead, serviceOf, shopText } from './payment-services.mjs'
+import { isCardPayment } from './purchases.mjs'
 import { merchant, categoryInfo, learnedCategory } from './engine.mjs'
 
 export const correctionLimit = 5
@@ -29,21 +30,19 @@ function trainingLabel(r, s) {
   const cat = r.cat || learnedCategory(r, s)
   return isExample(cat) ? cat : ''
 }
+// These say nothing about the partner, just like the words with which banks begin.
+const fillers =
+  /^(?:gmbh|mbh|sepa|lastschrift|zahlung|karte|eur|filiale|verwendungszweck|ref|mandat|kauf|danke)$/
 function words(text) {
-  return (
-    latin(
-      String(text || '')
-        .slice(0, 240)
-        .toLowerCase(),
-    )
-      .replace(/([aou])e/g, '$1')
-      .replace(/\b[a-z]*\d[a-z\d]*\b/g, ' ')
-      .replace(
-        /\b(gmbh|mbh|ag|kg|sepa|lastschrift|kartenzahlung|zahlung|karte|visa|debit|mastercard|paypal|sumup|eur|pos|filiale|verwendungszweck|ref|mandat|kauf|danke)\b/g,
-        ' ',
-      )
-      .match(/[a-z]{3,}/g) || []
+  const found = latin(
+    String(text || '')
+      .slice(0, 240)
+      .toLowerCase(),
   )
+    .replace(/([aou])e/g, '$1')
+    .replace(/\b[a-z]*\d[a-z\d]*\b/g, ' ')
+    .match(/[a-z]{3,}/g)
+  return (found || []).filter((word) => !fillers.test(word) && !isLead(word))
 }
 function merchantGroup(r, s) {
   const shop = findShop(r, s)
@@ -64,11 +63,16 @@ export function trainingStats(s) {
   }
   return { count, merchants: groups.size, categories: labels.size }
 }
+// The text that tells the partners apart. A bank describes all card payments in the same words, and so
+// does a payment service. Only the shop differs, which stands before its number and its address.
+function partnerText(r, s) {
+  if (serviceOf(r.name)) return payee(r, s)
+  if (!isCardPayment(r)) return r.name + ' ' + (r.note || '')
+  return /^[^\p{L}]*[^\d/]*/u.exec(shopText(r))[0]
+}
 function features(r, s, recurring) {
   const terms = new Set()
-  // The standard text of a payment service is the same for every shop.
-  const text = serviceOf(r.name) ? payee(r, s) : r.name + ' ' + (r.note || '')
-  for (const word of words(text)) {
+  for (const word of words(partnerText(r, s))) {
     terms.add('w:' + word)
     for (let n = 3; n <= 5; n++)
       for (let i = 0; i + n <= word.length; i++) terms.add(word.slice(i, i + n))
