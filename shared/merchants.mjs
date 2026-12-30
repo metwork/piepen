@@ -206,6 +206,12 @@ export function changeShop(s, id, name, cat, aliases) {
   s.shops = { ...s.shops, [id]: item }
   return id
 }
+// Gives a merchant another category. Its names stay as they are, so they need no check.
+export function setShopCategory(s, id, cat) {
+  const { name, aliases } = shopIndex(s).list.find((item) => item.id === id)
+  s.shops = { ...s.shops, [id]: { name, cat, aliases } }
+  delete s.tags['shop:' + id]
+}
 export function removeShop(s, id) {
   s.shops = { ...s.shops }
   delete s.shops[id]

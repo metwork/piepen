@@ -42,7 +42,7 @@ import {
 import { offerPartners, partnerOffers } from './known-partners.mjs'
 import { bookingBadge, letters, shopTitle } from './shops.mjs'
 import { account, app, bookingsOf } from './state.mjs'
-import { save } from './sync.mjs'
+import { inTurn, save, waitForSaving } from './sync.mjs'
 
 function dueText(c, reserved) {
   if (c.next) return dueState(c, { named: true, format: nearDate, reserved })
@@ -298,10 +298,12 @@ const savedChoices = (c, plan) => ({
     : { dom: String(plan.dom || 0) }),
 })
 
-// With a draft the window takes up the choices it had before a booking was saved. A contract without
-// an id is a new one.
+// With a draft the window takes up the choices it had before something else was saved. A contract
+// without an id is a new one.
 export function planForm(c, draft = {}) {
   const fresh = !c.id
+  // A suggestion only counts once it is confirmed. Until then its category waits for that as well.
+  const counts = !fresh && !app.suggestions.includes(c)
   const plan = planOf(c)
   const { source } = plan
   const saved = savedChoices(c, plan)
@@ -320,7 +322,7 @@ export function planForm(c, draft = {}) {
     choice(t('Interval'), pick('interval', periods(), value.interval)) +
     dayLine(c, plan, value) +
     endLine(value.end)
-  const bookingLines = bookingBox(!!draft.values)
+  const bookingLines = bookingBox(draft.open)
   // A new contract starts with what has to be typed.
   const lines = fresh
     ? directionSwitch(value) +
@@ -353,19 +355,17 @@ export function planForm(c, draft = {}) {
 
   const form = dialog.querySelector('form')
   const find = (act) => form.querySelector('[data-act=' + act + ']')
-  const { title, planned, dom, end, direction } = form.elements
+  const { title, planCat, planned, dom, end, direction } = form.elements
   const choices = () => Object.fromEntries(new FormData(form))
   const changes = () =>
     Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved[name]))
 
   const income = () => (direction ? direction.value === 'in' : c.amount > 0)
   const current = () => (fresh ? typedContract(choices()) : c)
-  const bookings = bookingEditor(form.querySelector('.contractBookings'), c, draft, {
-    income,
-    current,
-    changed: update,
-    open: openBooking,
-  })
+  const bookingList = form.querySelector('.contractBookings')
+  const editBookings = (chosen) =>
+    bookingEditor(bookingList, c, chosen, { income, current, changed: update, open: openBooking })
+  let bookings = editBookings(draft)
   const copy = () => ({
     ...app.data,
     plans: { ...app.data.plans },
@@ -428,14 +428,16 @@ export function planForm(c, draft = {}) {
     changeHeader(form, now, title.value.trim() || nameBy(now), note, amount)
     setAutomatic('planCat', now.name && category(now, app.data))
   }
-  // The header, the bookings and what is automatic always show what saving leads to.
+  // The header, the bookings and what is automatic always show what saving leads to. As long as
+  // nothing waits for the button, that is what is saved already.
   function showOutcome() {
     clearTimeout(typing)
     if (fresh) title.placeholder = nameBy(current())
-    const s = copy()
-    let id
+    const waiting = !saveButton(form).hidden
+    const s = waiting ? copy() : app.data
+    let { id } = c
     try {
-      id = write(s, choices())
+      if (waiting) id = write(s, choices())
     } catch (error) {
       if (fresh) showTyped(error.message)
       return bookings.show() // Something is still missing.
@@ -446,7 +448,7 @@ export function planForm(c, draft = {}) {
     })
     if (!next) return bookings.show()
     bookings.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]))
-    const { title: own, source: partner } = s.plans[id]
+    const { title: own, source: partner } = s.plans[id] || {}
     changeHeader(form, next, own || shopTitle(next), dueText(next, reserved), signed(next.amount))
     setAutomatic('planCat', category(next.rows[0] || partner, s))
     if (dom?.value === '0') dom.options[0].text = automaticDay(next.dom)
@@ -461,6 +463,31 @@ export function planForm(c, draft = {}) {
       form.elements.partner.closest('label').firstChild.textContent = partnerLabel(income())
     showOutcome()
   }
+  // The category is saved as soon as it is chosen. All the rest can still be half typed, so it waits
+  // for the button.
+  const saveCategory = () =>
+    inTurn(() => {
+      const { plans, rows } = app.data
+      const plan = { ...plans[c.id], cat: planCat.value }
+      if (plan.cat === saved.planCat) return
+      // Settings without anything in them would still count as a decision about the contract.
+      if (Object.values(plan).some(Boolean)) plans[c.id] = plan
+      else delete plans[c.id]
+      return save(t('Category saved'), (failed) => {
+        if (failed) {
+          planCat.value = saved.planCat
+          return renew()
+        }
+        saved.planCat = plan.cat
+        // What others have saved in the meantime came along, so the bookings are others.
+        if (app.data.rows !== rows) {
+          c = known()
+          if (!c) return dialog.close()
+          bookings = editBookings(bookings.draft())
+        }
+        showOutcome()
+      })
+    })
   let typing
   form.oninput = ({ target }) => {
     if (!target.name) return
@@ -479,8 +506,10 @@ export function planForm(c, draft = {}) {
     if (!e.target.name) return
     // Firefox leaves a long text at its end.
     e.target.scrollLeft = 0
-    update(e.target)
+    if (counts && e.target === planCat) saveCategory()
+    else update(e.target)
   }
+  waitForSaving(form, '.primary, [data-act$=Plan], [data-pay^=open-]')
 
   const showEnd = (shown) => {
     find('addEnd').hidden = shown
@@ -513,21 +542,25 @@ export function planForm(c, draft = {}) {
     find('confirmPlan').onclick = () => form.requestSubmit()
   }
 
-  // Leads back to this window as it was left. After something was saved the bookings are others,
-  // so it is built anew and only takes over what was changed.
+  // The contract as it is by now.
+  const known = () =>
+    fresh ? c : [...app.active, ...app.suggestions, ...app.missing].find((x) => x.id === c.id)
+  // Builds the window anew with what is saved by now. It only takes over what waits for the button.
+  function renew(top = dialog.scrollTop) {
+    const now = known()
+    if (!now) return dialog.close()
+    planForm(now, { values: changes(), open: bookingList.open, ...bookings.draft() })
+    dialog.scrollTop = top
+  }
+  // Leads back to this window as it was left. After something was saved the bookings are others.
   function openBooking(index) {
     const before = app.active
     const top = dialog.scrollTop
     edit(index, {
       label: t('Back to contract'),
       open() {
-        if (app.active === before) dialog.replaceChildren(form)
-        else {
-          const known = [...app.active, ...app.suggestions, ...app.missing]
-          const now = fresh ? c : known.find((x) => x.id === c.id)
-          if (!now) return dialog.close()
-          planForm(now, { values: changes(), ...bookings.draft() })
-        }
+        if (app.active !== before) return renew(top)
+        dialog.replaceChildren(form)
         dialog.scrollTop = top
       },
     })

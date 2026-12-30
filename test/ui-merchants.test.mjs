@@ -133,7 +133,7 @@ uiTest(
       const checked = () => page("return document.querySelector('[name=remember]').checked")
       const state = async () => [await text(others), await checked()]
       const saved = async () => {
-        await click(saving)
+        await click('dialog [data-act=close]')
         return page(withPayPal + 'return categories()')
       }
       await page(withPayPal + 'addPurchases()')

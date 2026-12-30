@@ -1,9 +1,10 @@
-// What is chosen in the window of a booking is saved right away, while the window stays open.
+// What is chosen in a window is saved right away, while it stays open.
 import assert from 'node:assert/strict'
 import {
   category,
   mainDialog,
   saving,
+  spaced,
   uiTest,
   windowMessage,
   withBanks,
@@ -26,6 +27,16 @@ const withSaved =
     q('[name=' + name + ']').click()
     await turn()
   }
+  // Chooses a category in another window, like somebody who uses the picker.
+  const pick = async (name, cat) => {
+    q('[data-for=' + name + ']').click()
+    q('.catPicker [data-cat="' + cat + '"]').click()
+    await turn()
+  }
+  const picked = () => q('dialog:not(.catPicker) .catPick button span').firstChild.data
+  const button = () => !q('dialog form > .primary').hidden
+  const title = () => q('dialog h2').innerText
+  const said = () => q('dialog .settingsFeedback').innerText
 `
 // The same with a bank whose server takes a change only if it belongs to the current version.
 const onServer = (steps) =>
@@ -56,6 +67,17 @@ const onServer = (steps) =>
     await turn()
     while (app.saving) await turn()
   }
+  // A save that takes until it is released, or that fails then.
+  const slowly = (fails) => {
+    const { server } = window
+    server.works ??= server.answers.save
+    server.wait = new Promise((done) => (server.release = done))
+    server.answers.save = async (args) => {
+      if (!fails) return server.works(args)
+      await server.wait
+      return { status: 500, error: 'Im Moment nicht.' }
+    }
+  }
 ` +
   steps +
   '}'
@@ -69,6 +91,8 @@ uiTest(
     text,
     until,
     visible,
+    keys,
+    open,
     bankTest,
     bookingTest,
     chooseCategory,
@@ -222,7 +246,6 @@ uiTest(
       const steps = await page(
         withSaved +
           `
-        const button = () => !q('dialog form > .primary').hidden
         const line = () => q('.txContractBox summary span:nth-child(2)').innerText.split('\\n')[0]
         openRent({ confirmed: true })
         q('dialog').close()
@@ -301,6 +324,290 @@ uiTest(
         left: ['Keiner', true, 'Studio Muster'],
         gone: ['Keiner', false, ''],
       })
+    })
+
+    await bookingTest('the category of a contract is saved as soon as it is chosen', async () => {
+      await open('contracts')
+      await page(withSaved + "openContract('Netflix'); window.before = savedNow()")
+      const now = () =>
+        page(
+          withSaved +
+            `
+          const { id, manual } = contract('Netflix')
+          return [found('Netflix'), app.data.plans[id], id in app.data.cycles || manual]`,
+        )
+      await click('[data-for=planCat]')
+      await keys('drogerie\uE007')
+      await until(windowMessage, /^Kategorie gespeichert · Demo$/)
+      const all = (cat) => Array(5).fill(cat).join()
+      assert.deepEqual(await now(), [all('Drogerie'), { cat: 'Drogerie' }, false])
+      assert.deepEqual([await visible(mainDialog), await visible(saving)], [true, false])
+      assert.equal(await page('return document.activeElement.dataset.for'), 'planCat')
+      assert.match(await text('dialog .contractAsk'), /^Ist das ein Vertrag\?/, 'still open')
+      const line = await page(
+        "return [...document.querySelectorAll('main .contract')].find((x) => /Netflix/.test(x.innerText)).innerText",
+      )
+      assert.match(line, /Drogerie/, 'also in the list behind')
+
+      // The automatic category leaves nothing of the first one behind.
+      await click('[data-for=planCat]')
+      await click('.catList [data-cat=""]')
+      assert.equal(await page(withSaved + 'return savedNow() === window.before'), true)
+      assert.equal(await text('dialog .catPick button'), 'Streaming')
+      await click('dialog [data-act=close]')
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('all the rest of a contract waits for the button', async () => {
+      const steps = await page(
+        withSaved +
+          `
+        openRent()
+        const { id } = contract(rent)
+        const stored = () => [app.data.plans[id], app.data.cycles[id] ?? '']
+        const out = () => app.data.rows.filter((r) => r.contractId === 'none').length
+        const steps = {}
+        set('planned', '850')
+        set('interval', '3')
+        drop(0)
+        const head = header().slice(0, 3)
+        await pick('planCat', 'Bildung')
+        steps.chosen = [...stored(), out(), button(), q('[name=planned]').value, states()[0].removed]
+        steps.header = header().slice(0, 3).join() === head.join()
+        submit()
+        await turn()
+        steps.saved = [...stored(), out(), q('dialog').open]
+        // The settings of a contract stay when its category becomes the automatic one again.
+        openContract(rent)
+        await pick('planCat', '')
+        steps.back = [...stored(), button()]
+        return steps`,
+      )
+      const plan = { amount: 85000, end: '', dom: 0, title: '' }
+      assert.deepEqual(steps, {
+        chosen: [{ cat: 'Bildung' }, '', 0, true, '850,00\u00a0€', 1],
+        header: true,
+        saved: [{ ...plan, cat: 'Bildung' }, 3, 1, false],
+        back: [{ ...plan, cat: '' }, 3, false],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a category alone does not confirm a contract', async () => {
+      const steps = await page(
+        withSaved +
+          `
+        // Lately the debit comes earlier in the month. Confirming the contract would go by the later day.
+        let last = app.today
+        while (+last.slice(-2) < 3 || +last.slice(-2) > 15) last = day(last, -1)
+        const later = day(month(last, -1), 9)
+        for (const date of [last, later, month(later, -1), month(later, -2)])
+          booking({ name: 'Disney Plus', amount: -900, date })
+        openContract('Disney Plus')
+        const first = header().slice(0, 3).join()
+        await pick('planCat', 'Bildung')
+        const steps = { header: header().slice(0, 3).join() === first }
+        const c = contract('Disney Plus')
+        steps.open = [c.manual, !!q('.contractAsk'), app.data.plans[c.id]]
+        // Whoever then rejects it keeps the category for the payments.
+        press('rejectPlan')
+        await turn()
+        steps.rejected = [q('dialog').open, !!contract('Disney Plus'), found('Disney Plus')]
+        return steps`,
+      )
+      assert.deepEqual(steps, {
+        header: true,
+        open: [false, true, { cat: 'Bildung' }],
+        rejected: [false, false, 'Bildung,Bildung,Bildung,Bildung'],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a suggestion and a new contract are saved in one piece', async () => {
+      await open('contracts')
+      const steps = await page(
+        withSaved +
+          `
+        const { newContract } = await import('/ui/contract-dialog.mjs')
+        // Another price needs an answer first.
+        const name = 'Disney Plus'
+        for (const [n, amount] of [[-1, -900], [0, -2900]])
+          booking({ name, amount, date: month(day(app.today, -5), n) })
+        openContract(name)
+        const before = savedNow()
+        await pick('planCat', 'Bildung')
+        const steps = { suggestion: [app.suggestions.length, picked(), button(), savedNow() === before] }
+        press('confirmPlan')
+        await turn()
+        steps.confirmed = [q('dialog').open, contract(name).manual, found(name)]
+        const then = savedNow()
+        newContract()
+        await pick('planCat', 'Bildung')
+        steps.fresh = [title(), picked(), button(), savedNow() === then]
+        return steps`,
+      )
+      assert.deepEqual(steps, {
+        suggestion: [1, 'Bildung', true, true],
+        confirmed: [false, true, 'Bildung,Bildung'],
+        fresh: ['Vertrag hinzufügen', 'Bildung', true, true],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the category of a merchant is saved as soon as it is chosen', async () => {
+      await page(
+        withSaved +
+          `
+        const { manageShops } = await import('/ui/merchants.mjs')
+        booking({ name: 'Disney Plus' })
+        prepare(app.data)
+        window.before = savedNow()
+        manageShops({ term: 'disney' })`,
+      )
+      const now = () =>
+        page(
+          withSaved +
+            `
+          const own = Object.values(app.data.shops || {}).map(({ name, cat }) => [name, cat])
+          const reset = q('dialog [data-act=resetShop]')
+          return [found('Disney Plus'), own, picked(), button(), !reset.hidden && reset.innerText]`,
+        )
+      await click('dialog [data-act=shopItem-0]')
+      assert.deepEqual(await now(), ['Streaming', [], 'Streaming', false, false])
+      await click('[data-for=shopCat]')
+      const without = 'return document.querySelectorAll(\'.catList [data-cat=""]\').length'
+      assert.equal(await page(without), 0, 'a known merchant always has a category')
+      await keys('drogerie\uE007')
+      await until(windowMessage, /^Kategorie gespeichert · Demo$/)
+      const [found, [[name, cat]], ...shown] = await now()
+      assert.deepEqual([found, cat], ['Drogerie', 'Drogerie'])
+      assert.deepEqual(shown, ['Drogerie', false, 'Standard wiederherstellen'])
+      assert.equal(await page('return document.activeElement.dataset.for'), 'shopCat')
+      const line =
+        "[...document.querySelectorAll('main .row')].find((x) => /Disney/.test(x.innerText))"
+      assert.match(
+        await page('return ' + line + '.innerText'),
+        /\nDrogerie · /,
+        'also in the list behind',
+      )
+
+      // The category it had leaves no rule behind.
+      await click('[data-for=shopCat]')
+      await keys('streaming\uE007')
+      assert.deepEqual(await now(), ['Streaming', [], 'Streaming', false, false])
+
+      // Only the rest needs the button.
+      await click('dialog [name=shopName]')
+      assert.equal(await visible(saving), true)
+
+      // The list with all merchants knows the new one as well.
+      await click('[data-for=shopCat]')
+      await keys('kino\uE007')
+      await click('dialog [data-act=back]')
+      assert.equal(await text('dialog .shopItem'), name + '\nKino · Eigene Regel')
+      await click('dialog [data-act=newShop]')
+      await click('[data-for=shopCat]')
+      assert.equal(await text('.catList [data-cat=""]'), 'Bitte auswählen')
+      await keys('kino\uE007')
+      assert.deepEqual([await text('dialog h2'), await visible(saving)], ['Neuer Händler', true])
+      await click('dialog [data-act=close]')
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('all the rest of a merchant waits for the button', async () => {
+      const steps = await page(
+        withSaved +
+          `
+        const { manageShops } = await import('/ui/merchants.mjs')
+        const { changeShop, shopIndex } = await import('/shared/merchants.mjs')
+        const openShop = (term) => {
+          manageShops({ term })
+          press('shopItem-0')
+        }
+        const rule = (id) => app.data.shops?.[id] || null
+        const { id, name } = shopIndex(app.data).list.find((x) => /^disney/i.test(x.name))
+        const tag = 'shop:' + id
+        const steps = {}
+        // The rule of a booking comes back as well.
+        app.data.tags[tag] = 'Bildung'
+        openShop('disney')
+        const reset = () => !q('dialog [data-act=resetShop]').hidden
+        steps.first = [picked(), reset()]
+        await pick('shopCat', 'Bekleidung')
+        steps.chosen = [rule(id).cat, tag in app.data.tags, reset()]
+        await pick('shopCat', 'Bildung')
+        steps.back = [rule(id), app.data.tags[tag], reset()]
+
+        set('shopName', 'Kino daheim')
+        await pick('shopCat', 'Bekleidung')
+        steps.typed = [rule(id).name === name, q('[name=shopName]').value, button()]
+        // The question before the rule goes leads back to the same window.
+        press('resetShop')
+        const asked = title()
+        press('back')
+        steps.asked = [asked, picked(), q('[name=shopName]').value, button()]
+        q('dialog form').requestSubmit()
+        await turn()
+        steps.saved = [title(), rule(id).name, rule(id).cat]
+
+        // The names of a merchant of one's own stay, even if they would not be allowed any more.
+        changeShop(app.data, '', 'Testladen', 'Bekleidung', ['Testmarkt'])
+        app.data.shops['@anders'] = { name: 'Testmarkt', cat: 'Bildung', aliases: ['Testladen'] }
+        manageShops({ term: 'testladen' })
+        const places = [...document.querySelectorAll('.shopItem')].map((x) => x.children[1].firstChild.data)
+        press('shopItem-' + places.indexOf('Testladen'))
+        await pick('shopCat', 'Kino')
+        steps.own = [rule('@testladen'), q('dialog form > [role=alert]').textContent, reset()]
+        await pick('shopCat', 'Bekleidung')
+        steps.kept = [rule('@testladen'), reset()]
+
+        // The Enter key in a window without a change makes no rule either.
+        openShop('netflix')
+        q('dialog form').requestSubmit()
+        await turn()
+        steps.nothing = [title(), Object.keys(app.data.shops).some((x) => /netflix/i.test(x))]
+        return steps`,
+      )
+      const own = { name: 'Testladen', aliases: ['Testmarkt'] }
+      assert.deepEqual(steps, {
+        first: ['Bildung', true],
+        chosen: ['Bekleidung', false, true],
+        back: [null, 'Bildung', true],
+        typed: [true, 'Kino daheim', true],
+        asked: ['Standard wiederherstellen?', 'Bekleidung', 'Kino daheim', true],
+        saved: ['Händler verwalten', 'Kino daheim', 'Bekleidung'],
+        own: [{ ...own, cat: 'Kino' }, '', true],
+        kept: [{ ...own, cat: 'Bekleidung' }, true],
+        nothing: ['Händler verwalten', false],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('a contract shows the category its booking has set since', async () => {
+      const steps = await page(
+        withSaved +
+          `
+        openContract('Netflix')
+        await pick('planCat', 'Geschenke')
+        q('.contractBookings summary').click()
+        q('.contractBookings [data-pay^="open-"]').click()
+        const steps = { booking: [title(), picked()] }
+        await choice('cat', 'Bildung')
+        press('bookingBack')
+        steps.back = [title(), picked(), button(), q('.contractBookings').open]
+        // Without a change in between it is the same window as before.
+        const form = q('dialog form')
+        q('.contractBookings [data-pay^="open-"]').click()
+        press('bookingBack')
+        steps.same = q('dialog form') === form
+        return steps`,
+      )
+      assert.deepEqual(steps, {
+        booking: ['Buchung', 'Geschenke'],
+        back: ['Vertrag', 'Bildung', false, true],
+        same: true,
+      })
+      assert.deepEqual(errors, [])
     })
 
     await bankTest('a choice keeps what others have saved in the meantime', async () => {
@@ -481,6 +788,208 @@ uiTest(
       assert.deepEqual(errors, [])
     })
 
+    await bankTest('a contract goes on with what others have saved', async () => {
+      const steps = await page(
+        onServer(`
+        openRent()
+        q('dialog').close()
+        const server = connected()
+        openContract(rent)
+        const { id } = contract(rent)
+        q('.contractBookings').open = true
+        set('planned', '850')
+        drop(0)
+        q('[name=planned]').focus()
+        const form = q('dialog form')
+        elsewhere((s) => s.rows.unshift({ ...s.rows[0], name: 'Testdienst', bankId: 'new' }))
+        set('planCat', 'Bildung')
+        await saved()
+        const steps = {}
+        steps.merged = [
+          q('dialog form') === form,
+          document.activeElement.name,
+          picked(),
+          q('[name=planned]').value,
+          states()[0].removed,
+          said(),
+        ]
+        steps.stored = [server.state.plans[id], app.data.rows.some((r) => r.bankId === 'new')]
+        q('dialog form').requestSubmit()
+        await saved()
+        const out = server.state.rows.filter((r) => r.contractId === 'none')
+        steps.saved = [q('dialog').open, server.state.plans[id].amount, out.map((r) => [r.name, r.amount])]
+        return steps`),
+      )
+      assert.deepEqual(spaced(steps), {
+        merged: [
+          true,
+          'planned',
+          'Bildung',
+          '850,00 €',
+          1,
+          'Kategorie gespeichert · Synchronisiert',
+        ],
+        stored: [{ cat: 'Bildung' }, true],
+        saved: [false, 85000, [['Lena und Jonas Muster', -95000]]],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('the buttons of a contract wait until its category is saved', async () => {
+      const steps = await page(
+        onServer(`
+        openRent()
+        q('dialog').close()
+        const server = connected()
+        const { id } = contract(rent)
+        openContract(rent)
+        const stored = (key = id) => [server.state.plans[key] || null, server.state.cycles[key] ?? null]
+        const closed = async () => {
+          server.release()
+          while (q('dialog').open) await turn()
+          await saved()
+        }
+        const steps = {}
+        // If saving fails, the window shows what is really set, and nothing else follows.
+        set('planned', '850')
+        slowly('fails')
+        await pick('planCat', 'Bildung')
+        press('rejectPlan')
+        await turn()
+        steps.waiting = [q('dialog').open, q('dialog form').inert]
+        server.release()
+        await saved()
+        await turn()
+        steps.failed = [title(), picked(), q('[name=planned]').value, button(), said(), ...stored()]
+
+        // Of several quick choices the last one counts.
+        slowly()
+        for (const cat of ['Bildung', 'Bekleidung', 'Drogerie']) await pick('planCat', cat)
+        q('dialog form > .primary').click()
+        await turn()
+        steps.still = [q('dialog').open, server.saves, id in app.data.cycles]
+        await closed()
+        steps.saved = [...stored(), server.saves]
+
+        openContract('Netflix')
+        const netflix = contract('Netflix').id
+        slowly()
+        await pick('planCat', 'Bildung')
+        press('rejectPlan')
+        await closed()
+        steps.rejected = [...stored(netflix), found('Netflix')]
+
+        // What opens another window waits as well.
+        openContract(rent)
+        slowly()
+        await pick('planCat', 'Bildung')
+        press('removePlan')
+        steps.question = title()
+        server.release()
+        await saved()
+        await turn()
+        steps.asked = title()
+        press('contractBack')
+        slowly()
+        await pick('planCat', 'Bekleidung')
+        q('.contractBookings [data-pay^="open-"]').click()
+        steps.list = title()
+        server.release()
+        await saved()
+        await turn()
+        steps.booking = [title(), picked()]
+        press('bookingBack')
+        steps.back = [title(), picked(), button()]
+        return steps`),
+      )
+      const plan = { amount: 85000, end: '', dom: 0, title: '' }
+      const failed = 'Speichern nicht bestätigt. Bitte Daten erneut prüfen.'
+      const five = (cat) => Array(5).fill(cat).join()
+      assert.deepEqual(spaced(steps), {
+        waiting: [true, true],
+        failed: ['Vertrag', 'Miete', '850,00 €', true, failed, null, null],
+        still: [true, 0, false],
+        saved: [{ ...plan, cat: 'Drogerie' }, 1, 3],
+        rejected: [null, 0, five('Bildung')],
+        question: 'Vertrag',
+        asked: 'Vertrag entfernen?',
+        list: 'Vertrag',
+        booking: ['Buchung', 'Bekleidung'],
+        back: ['Vertrag', 'Bekleidung', false],
+      })
+      assert.deepEqual(errors, [])
+    })
+
+    await bankTest('a merchant shows what is really set if saving fails', async () => {
+      const steps = await page(
+        onServer(`
+        const { manageShops } = await import('/ui/merchants.mjs')
+        const { shopIndex } = await import('/shared/merchants.mjs')
+        const { id } = shopIndex(app.data).list.find((x) => /^disney/i.test(x.name))
+        app.data.shopImages = { [id]: 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=' }
+        const server = connected()
+        manageShops({ term: 'disney' })
+        press('shopItem-0')
+        const name = () => q('[name=shopName]').value
+        const picture = () => !!q('dialog [data-act=removePicture]')
+        const stored = () => Object.values(server.state.shops || {}).map((x) => x.cat)
+        const steps = { first: [picture(), button()] }
+        press('removePicture')
+        steps.removed = [picture(), button()]
+        set('shopName', 'Kino daheim')
+        slowly('fails')
+        await pick('shopCat', 'Bildung')
+        press('back')
+        server.release()
+        await saved()
+        await turn()
+        steps.failed = [title(), picked(), name(), picture(), button(), said(), stored()]
+        slowly()
+        await pick('shopCat', 'Bildung')
+        press('back')
+        await turn()
+        steps.waiting = [title(), stored()]
+        server.release()
+        while (title() !== 'Händler verwalten') await turn()
+        steps.list = [q('.shopItem small').innerText, stored()]
+        // Neither the new name nor the picture that was taken out has been saved.
+        press('shopItem-0')
+        steps.rest = [name() !== 'Kino daheim', picture()]
+        // Nor is what is typed when the button follows the category at once.
+        set('shopName', 'Kino daheim')
+        slowly()
+        await pick('shopCat', 'Bekleidung')
+        q('dialog form > .primary').click()
+        server.release()
+        while (title() !== 'Händler verwalten') await turn()
+        steps.both = Object.values(server.state.shops).map((x) => [x.name, x.cat])
+        // The question before the rule goes waits as well.
+        press('shopItem-0')
+        slowly()
+        await pick('shopCat', 'Kino')
+        press('resetShop')
+        await turn()
+        steps.still = title()
+        server.release()
+        while (title() === steps.still) await turn()
+        steps.question = [title(), stored()]
+        return steps`),
+      )
+      const failed = 'Speichern nicht bestätigt. Bitte Daten erneut prüfen.'
+      assert.deepEqual(steps, {
+        first: [true, false],
+        removed: [false, true],
+        failed: ['Händler bearbeiten', 'Streaming', 'Kino daheim', false, true, failed, []],
+        waiting: ['Händler bearbeiten', []],
+        list: ['Bildung · Eigene Regel', ['Bildung']],
+        rest: [true, true],
+        both: [['Kino daheim', 'Bekleidung']],
+        still: 'Händler bearbeiten',
+        question: ['Standard wiederherstellen?', ['Kino']],
+      })
+      assert.deepEqual(errors, [])
+    })
+
     await bankTest('what leads out of the window waits until a choice is saved', async () => {
       const steps = await page(
         onServer(`
@@ -488,24 +997,14 @@ uiTest(
         const server = connected()
         openContract('Netflix')
         document.querySelector('.contractBookings [data-pay^="open-"]').click()
-        const title = () => q('dialog h2').innerText
-        const picked = () => q('dialog .catPick button').innerText.trim()
-        let release
-        const slowly = () => (server.wait = new Promise((done) => (release = done)))
         // If saving fails, the window stays and says so.
-        const answer = server.answers.save
-        server.answers.save = async () => {
-          await server.wait
-          return { status: 500, error: 'Im Moment nicht.' }
-        }
-        slowly()
+        slowly('fails')
         choose('cat', 'Geschenke')
         await turn()
         press('bookingBack')
-        release()
+        server.release()
         await saved()
-        const steps = { failed: [title(), picked(), q('dialog .settingsFeedback').innerText] }
-        server.answers.save = answer
+        const steps = { failed: [title(), picked(), said()] }
         slowly()
         choose('cat', 'Geschenke')
         await turn()
@@ -514,7 +1013,7 @@ uiTest(
         press('bookingBack')
         await turn()
         steps.waiting = [title(), q('dialog form').inert]
-        release()
+        server.release()
         while (title() === 'Buchung') await turn()
         steps.after = [title(), picked(), server.saves]
         steps.stored = Object.values(server.state.plans).map((plan) => plan.cat)
@@ -525,7 +1024,7 @@ uiTest(
         choose('cat', 'Geschenke')
         await turn()
         press('openPair')
-        release()
+        server.release()
         while (!q('dialog [data-act=bookingBack]')) await turn()
         press('bookingBack')
         steps.usable = [picked(), !q('dialog form').inert]
@@ -535,7 +1034,7 @@ uiTest(
         await turn()
         press('openPair')
         q('dialog').close()
-        release()
+        server.release()
         await saved()
         await turn()
         steps.closed = [!q('dialog').open, payments('Lena Muster').find((r) => r.amount < 0).cat]

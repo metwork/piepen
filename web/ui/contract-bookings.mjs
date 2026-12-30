@@ -152,6 +152,7 @@ export function bookingEditor(box, c, draft, { income, changed, open, current = 
   // Those of the contract after saving. Another partner or account can change them as well.
   let rows = [...kept(), ...added]
   let { all } = draft
+  let drawn
   const [bookings, candidates] = box.querySelectorAll('.contractList')
   const search = box.querySelector('#contractSearch')
   const add = box.querySelector('[data-act=addBooking]')
@@ -171,9 +172,11 @@ export function bookingEditor(box, c, draft, { income, changed, open, current = 
     // What a new contract finds on its own belongs to it from the start.
     const own = (r) => (fresh ? !added.has(r) : c.rows.includes(r))
     const state = (r) => (!rows.includes(r) ? 'removed' : own(r) ? 'kept' : 'added')
-    bookings.innerHTML = shown
+    const lines = shown
       .map((r) => bookingLine(r, state(r), [other(r), mixed && account(r.account).name]))
       .join('')
+    // As long as nothing changes the lines stay, because somebody can be using one of them.
+    if (lines !== drawn) bookings.innerHTML = drawn = lines
     box.querySelector('.contractCount').innerHTML = bookingSummary(
       list.filter((r) => rows.includes(r)),
     )

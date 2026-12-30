@@ -415,8 +415,7 @@ form:has(.txSummary) > .primary {
     0 0 0 10px var(--card),
     0 48px 0 10px var(--card);
 }
-.txBox [hidden],
-form:has(.txSummary) > .primary[hidden] {
+.txBox [hidden] {
   display: none;
 }
 @media (max-width: 500px) {

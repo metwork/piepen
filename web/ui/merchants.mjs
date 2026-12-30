@@ -6,15 +6,28 @@ import {
   findShop,
   normalizeShop,
   removeShop,
+  setShopCategory,
   setShopImage,
   shopIndex,
 } from '../../shared/merchants.mjs'
 import { categoryField } from './category-picker.mjs'
-import { $, backLink, backToSettings, btn, esc, field, icon, modal } from './dom.mjs'
+import {
+  $,
+  backLink,
+  backToSettings,
+  btn,
+  dialog,
+  esc,
+  field,
+  icon,
+  modal,
+  offerSaving,
+  saveButton,
+} from './dom.mjs'
 import { pictureField, wirePicture } from './pictures.mjs'
 import { shopBadge, shopImage } from './shops.mjs'
 import { app } from './state.mjs'
-import { save } from './sync.mjs'
+import { inTurn, save, waitForSaving } from './sync.mjs'
 
 // The way back from a merchant leads to the list as it was left: with its search, its filter and at
 // the same place.
@@ -97,29 +110,30 @@ export function manageShops({ term = '', own = false, top = 0 } = {}) {
   box.scrollTop = top
 }
 
-function shopForm(item, back) {
+// With a draft the window takes up what was typed before saving the category failed.
+function shopForm(item, back, draft) {
   const tag = 'shop:' + item?.id
-  const reset = item?.edited || app.data.tags[tag]
   const action = item?.brand ? t('Restore default') : t('Remove merchant')
-  const own = shopImage(item)
-  const given = {
+  const saved = {
     shopName: item?.name || '',
     shopCat: app.data.tags[tag] || item?.cat || '',
     aliases: item?.aliases.join(', ') || '',
+    image: shopImage(item),
   }
+  const value = { ...saved, ...draft }
   const form = modal(
     item ? t('Edit merchant') : t('New merchant'),
     backLink('back', t('Merchants')) +
       pictureField +
-      field(t('Display name'), 'shopName', given.shopName, 'required maxlength="90"') +
+      field(t('Display name'), 'shopName', value.shopName, 'required maxlength="90"') +
       '<label>' +
       t('Category') +
-      categoryField('shopCat', given.shopCat, t('Please choose')) +
+      categoryField('shopCat', value.shopCat, item ? '' : t('Please choose')) +
       '</label>' +
       field(
         t('Other spellings (separated by commas)'),
         'aliases',
-        given.aliases,
+        value.aliases,
         'maxlength="1000" placeholder="' + t('e.g. Sample Market, Samplemarket') + '"',
       ) +
       '<p>' +
@@ -127,46 +141,88 @@ function shopForm(item, back) {
         'Also applies to earlier debits. What you assigned by hand stays. Names of payment services alone are too general.',
       ) +
       '</p>' +
-      (reset ? btn('resetShop', action, 'danger') : ''),
+      (item ? btn('resetShop', action, 'danger') : ''),
     (f) => {
       let id = item?.id
-      const { image } = picture
       // A picture alone makes no rule. That would change the categories of some bookings.
-      const onlyImage = item && image !== own && Object.keys(given).every((k) => f[k] === given[k])
-      if (!onlyImage) {
+      if (!item || Object.keys(changes()).some((name) => name !== 'image')) {
         id = changeShop(app.data, id, f.shopName, f.shopCat, f.aliases.split(','))
         if (item) delete app.data.tags[tag]
       }
-      setShopImage(app.data, id, image)
+      setShopImage(app.data, id, picture.image)
       return save(t('Merchant saved'), back)
     },
   )
   $('[data-act=back]').onclick = back
-  const { shopName } = form.elements
-  const picture = wirePicture(form, own, (image) => shopBadge(shopName.value, item, { image }))
+  const { shopName, shopCat } = form.elements
+  const picture = wirePicture(form, value.image, (image) =>
+    shopBadge(shopName.value, item, { image }),
+  )
   // Without a picture the letters of the name stand there.
   shopName.oninput = picture.show
-  if (reset)
-    $('[data-act=resetShop]').onclick = () => {
-      modal(
-        action + '?',
-        backLink('back', t('Edit merchant')) +
-          '<p>' +
-          (own
-            ? t(
-                'This removes your merchant rule and your picture for {name}. Your transactions stay.',
-                { name: esc(item.name) },
-              )
-            : t('This removes your merchant rule for {name}. Your transactions stay.', {
-                name: esc(item.name),
-              })) +
-          '</p>',
-        () => {
-          removeShop(app.data, item.id)
-          return save(t('Merchant rule removed'), back)
-        },
-        action,
-      )
-      $('[data-act=back]').onclick = () => shopForm(item, back)
+  const choices = () => ({ ...Object.fromEntries(new FormData(form)), image: picture.image })
+  const changes = () =>
+    Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved[name]))
+  // A new merchant is saved in one piece.
+  if (!item) return
+
+  const { id } = item
+  const reset = $('[data-act=resetShop]')
+  const showReset = () => (reset.hidden = !(app.data.shops?.[id] || app.data.tags[tag]))
+  reset.onclick = () => {
+    const top = dialog.scrollTop
+    modal(
+      action + '?',
+      backLink('back', t('Edit merchant')) +
+        '<p>' +
+        (saved.image
+          ? t(
+              'This removes your merchant rule and your picture for {name}. Your transactions stay.',
+              { name: esc(item.name) },
+            )
+          : t('This removes your merchant rule for {name}. Your transactions stay.', {
+              name: esc(item.name),
+            })) +
+        '</p>',
+      () => {
+        removeShop(app.data, id)
+        return save(t('Merchant rule removed'), back)
+      },
+      action,
+    )
+    $('[data-act=back]').onclick = () => {
+      dialog.replaceChildren(form)
+      dialog.scrollTop = top
     }
+  }
+  // The category is saved as soon as it is chosen. All the rest can still be half typed, so it waits
+  // for the button. Whoever takes the category back leaves nothing behind.
+  const first = { cat: saved.shopCat, rule: app.data.shops?.[id], choice: app.data.tags[tag] }
+  shopCat.onchange = () =>
+    inTurn(() => {
+      const cat = shopCat.value
+      if (cat === saved.shopCat) return
+      if (cat === first.cat) {
+        app.data.shops = { ...app.data.shops, [id]: first.rule }
+        if (!first.rule) delete app.data.shops[id]
+        if (first.choice) app.data.tags[tag] = first.choice
+      } else setShopCategory(app.data, id, cat)
+      return save(t('Category saved'), (failed) => {
+        if (!failed) {
+          saved.shopCat = cat
+          return showReset()
+        }
+        // The window shows what is really set, and what has been typed.
+        shopCat.value = saved.shopCat
+        const now = shopIndex(app.data).list.find((x) => x.id === id)
+        return now ? shopForm(now, back, changes()) : back()
+      })
+    })
+  // A click into a field counts as a change, so the window does not jump while somebody types.
+  form.oninput = form.onclick = ({ target }) => {
+    if (target.matches('input[name]')) offerSaving(target)
+  }
+  waitForSaving(form, '.primary, [data-act=back], [data-act=resetShop]')
+  showReset()
+  saveButton(form).hidden = !Object.keys(changes()).length
 }

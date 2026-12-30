@@ -167,6 +167,9 @@ button {
   justify-content: center;
   white-space: nowrap;
 }
+button[hidden] {
+  display: none;
+}
 /* A touch screen would keep this look on what was tapped last, so it is only for a pointer. */
 @media (hover: hover) {
   button:hover {
@@ -2375,8 +2378,7 @@ form:has(.txSummary) > .primary {
     0 0 0 10px var(--card),
     0 48px 0 10px var(--card);
 }
-.txBox [hidden],
-form:has(.txSummary) > .primary[hidden] {
+.txBox [hidden] {
   display: none;
 }
 @media (max-width: 500px) {
@@ -7380,6 +7382,11 @@ function changeShop(s, id, name, cat, aliases) {
   id ||= "@" + normalizeShop(name);
   s.shops = { ...s.shops, [id]: item };
   return id;
+}
+function setShopCategory(s, id, cat) {
+  const { name, aliases } = shopIndex(s).list.find((item) => item.id === id);
+  s.shops = { ...s.shops, [id]: { name, cat, aliases } };
+  delete s.tags["shop:" + id];
 }
 function removeShop(s, id) {
   s.shops = { ...s.shops };
@@ -15018,8 +15025,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.30-3";
-var fingerprint = "220c31316b65";
+var version = "2026.12.30-4";
+var fingerprint = "c5e3ccaadd18";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -15156,6 +15163,20 @@ async function save(msg, next) {
 }
 var before = Promise.resolve();
 var inTurn = (work) => before = before.then(work, work);
+function waitForSaving(form, buttons) {
+  const wait = (e) => {
+    const button = e.target.closest(buttons);
+    if (!button || !app.saving) return;
+    e.stopPropagation();
+    e.preventDefault();
+    form.inert = true;
+    inTurn(() => {
+      form.inert = false;
+      if (dialog.open && form.isConnected) button.click();
+    });
+  };
+  form.addEventListener("click", wait, true);
+}
 var editing = () => dialog.open || !!document.activeElement?.matches("main input, main select");
 var unused = () => !editing() && !app.saving && !app.progress && Date.now() - app.lastUse > 6e4;
 async function loadBank(path = "state", args = {}, quiet = false) {
@@ -16055,7 +16076,7 @@ function pickCategory(button) {
   const choice2 = (name, text, extra = "") => '<button type="button" data-cat="' + esc(name) + '"' + (name === chosen ? ' aria-current="true"' : "") + ">" + (name ? dot(name) : "") + "<span>" + esc(text) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span>" + (name && name === auto && !current ? "<em>" + t("automatic") + "</em>" : "") + "</button>";
   function grouped2() {
     const mains = names2.filter((n) => !parentOf(app.data, n)).sort(byShownName);
-    return (auto && !current ? "" : choice2("", empty2)) + mains.map((main) => {
+    return (empty2 && !(auto && !current) ? choice2("", empty2) : "") + mains.map((main) => {
       const children = names2.filter((n) => parentOf(app.data, n) === main).sort(byShownName);
       if (!children.length) return choice2(main, labelText(main));
       const open = main === chosen || children.includes(chosen);
@@ -17261,17 +17282,7 @@ function saveAtOnce(form, r, store) {
     const chosen = form.elements.cat.value !== (r.cat || "");
     if (type === "change" && (chosen || !target.closest(".txOthers"))) store();
   };
-  const waitFirst = (e) => {
-    const link2 = e.target.closest("[data-act=bookingBack], [data-act=openPair], [data-act^=plan-]");
-    if (!link2 || !app.saving) return;
-    e.stopPropagation();
-    form.inert = true;
-    inTurn(() => {
-      form.inert = false;
-      if (dialog.open && form.isConnected) link2.click();
-    });
-  };
-  form.addEventListener("click", waitFirst, true);
+  waitForSaving(form, "[data-act=bookingBack], [data-act=openPair], [data-act^=plan-]");
 }
 function wireBookingDialog(form, r, p, k, proposal, { left: left2, opened: opened2 }) {
   const memo = $("textarea[name=memo]");
@@ -17488,6 +17499,7 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
   const joined = () => [...added].filter((r) => r !== origin || belongs(r, current()));
   let rows2 = [...kept(), ...added];
   let { all: all2 } = draft;
+  let drawn;
   const [bookings2, candidates] = box3.querySelectorAll(".contractList");
   const search = box3.querySelector("#contractSearch");
   const add2 = box3.querySelector("[data-act=addBooking]");
@@ -17502,7 +17514,8 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
     const mixed = list.some((r) => r.account !== now.account);
     const own = (r) => fresh ? !added.has(r) : c.rows.includes(r);
     const state = (r) => !rows2.includes(r) ? "removed" : own(r) ? "kept" : "added";
-    bookings2.innerHTML = shown.map((r) => bookingLine(r, state(r), [other(r), mixed && account(r.account).name])).join("");
+    const lines2 = shown.map((r) => bookingLine(r, state(r), [other(r), mixed && account(r.account).name])).join("");
+    if (lines2 !== drawn) bookings2.innerHTML = drawn = lines2;
     box3.querySelector(".contractCount").innerHTML = bookingSummary(
       list.filter((r) => rows2.includes(r))
     );
@@ -17790,6 +17803,7 @@ var savedChoices = (c, plan) => ({
 });
 function planForm(c, draft = {}) {
   const fresh = !c.id;
+  const counts = !fresh && !app.suggestions.includes(c);
   const plan = planOf(c);
   const { source } = plan;
   const saved2 = savedChoices(c, plan);
@@ -17804,7 +17818,7 @@ function planForm(c, draft = {}) {
     })
   );
   const dates = choice(t("Interval"), pick("interval", periods(), value.interval)) + dayLine(c, plan, value) + endLine(value.end);
-  const bookingLines = bookingBox(!!draft.values);
+  const bookingLines = bookingBox(draft.open);
   const lines2 = fresh ? directionSwitch(value) + box2(
     partnerLine(value, ' placeholder="' + t("As the bank writes it") + '"') + partnerOffers(),
     amountLine(value.planned, money(0)),
@@ -17827,17 +17841,14 @@ function planForm(c, draft = {}) {
   );
   const form = dialog.querySelector("form");
   const find4 = (act) => form.querySelector("[data-act=" + act + "]");
-  const { title: title2, planned, dom, end, direction } = form.elements;
+  const { title: title2, planCat, planned, dom, end, direction } = form.elements;
   const choices = () => Object.fromEntries(new FormData(form));
   const changes = () => Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved2[name]));
   const income = () => direction ? direction.value === "in" : c.amount > 0;
   const current = () => fresh ? typedContract(choices()) : c;
-  const bookings2 = bookingEditor(form.querySelector(".contractBookings"), c, draft, {
-    income,
-    current,
-    changed: update,
-    open: openBooking
-  });
+  const bookingList = form.querySelector(".contractBookings");
+  const editBookings = (chosen) => bookingEditor(bookingList, c, chosen, { income, current, changed: update, open: openBooking });
+  let bookings2 = editBookings(draft);
   const copy = () => ({
     ...app.data,
     plans: { ...app.data.plans },
@@ -17893,10 +17904,11 @@ function planForm(c, draft = {}) {
   function showOutcome() {
     clearTimeout(typing);
     if (fresh) title2.placeholder = nameBy(current());
-    const s = copy();
-    let id;
+    const waiting2 = !saveButton(form).hidden;
+    const s = waiting2 ? copy() : app.data;
+    let { id } = c;
     try {
-      id = write(s, choices());
+      if (waiting2) id = write(s, choices());
     } catch (error) {
       if (fresh) showTyped(error.message);
       return bookings2.show();
@@ -17907,7 +17919,7 @@ function planForm(c, draft = {}) {
     });
     if (!next) return bookings2.show();
     bookings2.show(next.rows.map((r) => app.data.rows[s.rows.indexOf(r)]));
-    const { title: own, source: partner } = s.plans[id];
+    const { title: own, source: partner } = s.plans[id] || {};
     changeHeader(form, next, own || shopTitle(next), dueText(next, reserved), signed(next.amount));
     setAutomatic("planCat", category(next.rows[0] || partner, s));
     if (dom?.value === "0") dom.options[0].text = automaticDay(next.dom);
@@ -17922,6 +17934,26 @@ function planForm(c, draft = {}) {
       form.elements.partner.closest("label").firstChild.textContent = partnerLabel(income());
     showOutcome();
   }
+  const saveCategory = () => inTurn(() => {
+    const { plans, rows: rows2 } = app.data;
+    const plan2 = { ...plans[c.id], cat: planCat.value };
+    if (plan2.cat === saved2.planCat) return;
+    if (Object.values(plan2).some(Boolean)) plans[c.id] = plan2;
+    else delete plans[c.id];
+    return save(t("Category saved"), (failed) => {
+      if (failed) {
+        planCat.value = saved2.planCat;
+        return renew2();
+      }
+      saved2.planCat = plan2.cat;
+      if (app.data.rows !== rows2) {
+        c = known2();
+        if (!c) return dialog.close();
+        bookings2 = editBookings(bookings2.draft());
+      }
+      showOutcome();
+    });
+  });
   let typing;
   form.oninput = ({ target }) => {
     if (!target.name) return;
@@ -17937,8 +17969,10 @@ function planForm(c, draft = {}) {
   form.onchange = (e) => {
     if (!e.target.name) return;
     e.target.scrollLeft = 0;
-    update(e.target);
+    if (counts && e.target === planCat) saveCategory();
+    else update(e.target);
   };
+  waitForSaving(form, ".primary, [data-act$=Plan], [data-pay^=open-]");
   const showEnd = (shown) => {
     find4("addEnd").hidden = shown;
     end.parentElement.hidden = !shown;
@@ -17969,19 +18003,21 @@ function planForm(c, draft = {}) {
     find4("rejectPlan").onclick = () => rejectContract(c);
     find4("confirmPlan").onclick = () => form.requestSubmit();
   }
+  const known2 = () => fresh ? c : [...app.active, ...app.suggestions, ...app.missing].find((x) => x.id === c.id);
+  function renew2(top = dialog.scrollTop) {
+    const now = known2();
+    if (!now) return dialog.close();
+    planForm(now, { values: changes(), open: bookingList.open, ...bookings2.draft() });
+    dialog.scrollTop = top;
+  }
   function openBooking(index2) {
     const before2 = app.active;
     const top = dialog.scrollTop;
     edit(index2, {
       label: t("Back to contract"),
       open() {
-        if (app.active === before2) dialog.replaceChildren(form);
-        else {
-          const known2 = [...app.active, ...app.suggestions, ...app.missing];
-          const now = fresh ? c : known2.find((x) => x.id === c.id);
-          if (!now) return dialog.close();
-          planForm(now, { values: changes(), ...bookings2.draft() });
-        }
+        if (app.active !== before2) return renew2(top);
+        dialog.replaceChildren(form);
         dialog.scrollTop = top;
       }
     });
@@ -19791,12 +19827,15 @@ function wirePicture(form, image, badge2) {
   const show = () => {
     view.innerHTML = badge2(image) + btn("choosePicture", image ? t("Change picture") : t("Choose your own picture")) + (image ? btn("removePicture", t("Remove picture"), "link danger") : "");
   };
+  const change = (next) => {
+    image = next;
+    saving.hidden = false;
+    show();
+  };
   view.onclick = ({ target }) => {
     const act = target.closest("button")?.dataset.act;
     if (act === "choosePicture") input.click();
-    if (act !== "removePicture") return;
-    image = "";
-    show();
+    if (act === "removePicture") change("");
   };
   input.onchange = async () => {
     const [file] = input.files;
@@ -19804,8 +19843,7 @@ function wirePicture(form, image, badge2) {
     alert.textContent = "";
     saving.disabled = true;
     try {
-      image = await iconFrom(file);
-      show();
+      change(await iconFrom(file));
     } catch {
       alert.textContent = t("This picture cannot be opened. Use a JPG or PNG file.");
     } finally {
@@ -19968,60 +20006,96 @@ function manageShops({ term = "", own = false, top = 0 } = {}) {
   refresh();
   box3.scrollTop = top;
 }
-function shopForm(item, back) {
+function shopForm(item, back, draft) {
   const tag = "shop:" + item?.id;
-  const reset = item?.edited || app.data.tags[tag];
   const action = item?.brand ? t("Restore default") : t("Remove merchant");
-  const own = shopImage(item);
-  const given = {
+  const saved2 = {
     shopName: item?.name || "",
     shopCat: app.data.tags[tag] || item?.cat || "",
-    aliases: item?.aliases.join(", ") || ""
+    aliases: item?.aliases.join(", ") || "",
+    image: shopImage(item)
   };
+  const value = { ...saved2, ...draft };
   const form = modal(
     item ? t("Edit merchant") : t("New merchant"),
-    backLink("back", t("Merchants")) + pictureField + field(t("Display name"), "shopName", given.shopName, 'required maxlength="90"') + "<label>" + t("Category") + categoryField("shopCat", given.shopCat, t("Please choose")) + "</label>" + field(
+    backLink("back", t("Merchants")) + pictureField + field(t("Display name"), "shopName", value.shopName, 'required maxlength="90"') + "<label>" + t("Category") + categoryField("shopCat", value.shopCat, item ? "" : t("Please choose")) + "</label>" + field(
       t("Other spellings (separated by commas)"),
       "aliases",
-      given.aliases,
+      value.aliases,
       'maxlength="1000" placeholder="' + t("e.g. Sample Market, Samplemarket") + '"'
     ) + "<p>" + t(
       "Also applies to earlier debits. What you assigned by hand stays. Names of payment services alone are too general."
-    ) + "</p>" + (reset ? btn("resetShop", action, "danger") : ""),
+    ) + "</p>" + (item ? btn("resetShop", action, "danger") : ""),
     (f) => {
-      let id = item?.id;
-      const { image } = picture;
-      const onlyImage = item && image !== own && Object.keys(given).every((k) => f[k] === given[k]);
-      if (!onlyImage) {
-        id = changeShop(app.data, id, f.shopName, f.shopCat, f.aliases.split(","));
+      let id2 = item?.id;
+      if (!item || Object.keys(changes()).some((name) => name !== "image")) {
+        id2 = changeShop(app.data, id2, f.shopName, f.shopCat, f.aliases.split(","));
         if (item) delete app.data.tags[tag];
       }
-      setShopImage(app.data, id, image);
+      setShopImage(app.data, id2, picture.image);
       return save(t("Merchant saved"), back);
     }
   );
   $("[data-act=back]").onclick = back;
-  const { shopName } = form.elements;
-  const picture = wirePicture(form, own, (image) => shopBadge(shopName.value, item, { image }));
+  const { shopName, shopCat } = form.elements;
+  const picture = wirePicture(
+    form,
+    value.image,
+    (image) => shopBadge(shopName.value, item, { image })
+  );
   shopName.oninput = picture.show;
-  if (reset)
-    $("[data-act=resetShop]").onclick = () => {
-      modal(
-        action + "?",
-        backLink("back", t("Edit merchant")) + "<p>" + (own ? t(
-          "This removes your merchant rule and your picture for {name}. Your transactions stay.",
-          { name: esc(item.name) }
-        ) : t("This removes your merchant rule for {name}. Your transactions stay.", {
-          name: esc(item.name)
-        })) + "</p>",
-        () => {
-          removeShop(app.data, item.id);
-          return save(t("Merchant rule removed"), back);
-        },
-        action
-      );
-      $("[data-act=back]").onclick = () => shopForm(item, back);
+  const choices = () => ({ ...Object.fromEntries(new FormData(form)), image: picture.image });
+  const changes = () => Object.fromEntries(Object.entries(choices()).filter(([name, v]) => v !== saved2[name]));
+  if (!item) return;
+  const { id } = item;
+  const reset = $("[data-act=resetShop]");
+  const showReset = () => reset.hidden = !(app.data.shops?.[id] || app.data.tags[tag]);
+  reset.onclick = () => {
+    const top = dialog.scrollTop;
+    modal(
+      action + "?",
+      backLink("back", t("Edit merchant")) + "<p>" + (saved2.image ? t(
+        "This removes your merchant rule and your picture for {name}. Your transactions stay.",
+        { name: esc(item.name) }
+      ) : t("This removes your merchant rule for {name}. Your transactions stay.", {
+        name: esc(item.name)
+      })) + "</p>",
+      () => {
+        removeShop(app.data, id);
+        return save(t("Merchant rule removed"), back);
+      },
+      action
+    );
+    $("[data-act=back]").onclick = () => {
+      dialog.replaceChildren(form);
+      dialog.scrollTop = top;
     };
+  };
+  const first = { cat: saved2.shopCat, rule: app.data.shops?.[id], choice: app.data.tags[tag] };
+  shopCat.onchange = () => inTurn(() => {
+    const cat = shopCat.value;
+    if (cat === saved2.shopCat) return;
+    if (cat === first.cat) {
+      app.data.shops = { ...app.data.shops, [id]: first.rule };
+      if (!first.rule) delete app.data.shops[id];
+      if (first.choice) app.data.tags[tag] = first.choice;
+    } else setShopCategory(app.data, id, cat);
+    return save(t("Category saved"), (failed) => {
+      if (!failed) {
+        saved2.shopCat = cat;
+        return showReset();
+      }
+      shopCat.value = saved2.shopCat;
+      const now = shopIndex(app.data).list.find((x) => x.id === id);
+      return now ? shopForm(now, back, changes()) : back();
+    });
+  });
+  form.oninput = form.onclick = ({ target }) => {
+    if (target.matches("input[name]")) offerSaving(target);
+  };
+  waitForSaving(form, ".primary, [data-act=back], [data-act=resetShop]");
+  showReset();
+  saveButton(form).hidden = !Object.keys(changes()).length;
 }
 
 // web/ui/forecast.mjs

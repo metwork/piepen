@@ -15,12 +15,15 @@ export function wirePicture(form, image, badge) {
       btn('choosePicture', image ? t('Change picture') : t('Choose your own picture')) +
       (image ? btn('removePicture', t('Remove picture'), 'link danger') : '')
   }
+  const change = (next) => {
+    image = next
+    saving.hidden = false
+    show()
+  }
   view.onclick = ({ target }) => {
     const act = target.closest('button')?.dataset.act
     if (act === 'choosePicture') input.click()
-    if (act !== 'removePicture') return
-    image = ''
-    show()
+    if (act === 'removePicture') change('')
   }
   input.onchange = async () => {
     const [file] = input.files
@@ -28,8 +31,7 @@ export function wirePicture(form, image, badge) {
     alert.textContent = ''
     saving.disabled = true
     try {
-      image = await iconFrom(file)
-      show()
+      change(await iconFrom(file))
     } catch {
       alert.textContent = t('This picture cannot be opened. Use a JPG or PNG file.')
     } finally {

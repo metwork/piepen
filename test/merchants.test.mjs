@@ -6,6 +6,7 @@ import {
   changeShop,
   findShop,
   removeShop,
+  setShopCategory,
   setShopImage,
 } from '../shared/merchants.mjs'
 import {
@@ -99,6 +100,22 @@ test('Custom names and aliases work retroactively, survive serialization and lea
   assert.equal(findShop(a, s).brand, 'Anthropic')
   removeShop(s, id)
   assert.equal(category(a, s), 'Digitale Dienste')
+})
+test('A category alone makes the same rule as all the settings of a merchant and checks no names', () => {
+  const [s, other] = [state(), state()]
+  const r = debit('Anthropic')
+  const { id, name, aliases } = findShop(r, s)
+  s.tags['shop:' + id] = 'Freizeit'
+  setShopCategory(s, id, 'Bildung')
+  changeShop(other, id, name, 'Bildung', aliases)
+  assert.deepEqual(s.shops, other.shops)
+  assert.deepEqual([category(r, s), Object.keys(s.tags)], ['Bildung', []])
+  // Names that belong to another merchant by now do not stand in the way.
+  const own = changeShop(s, null, 'Testladen', 'Lebensmittel', ['Testmarkt'])
+  s.shops = { ...s.shops, '@other': { name: 'Testmarkt', cat: 'Kino', aliases: ['Testladen'] } }
+  assert.throws(() => changeShop(s, own, 'Testladen', 'Kino', ['Testmarkt']))
+  setShopCategory(s, own, 'Kino')
+  assert.deepEqual(s.shops[own], { name: 'Testladen', cat: 'Kino', aliases: ['Testmarkt'] })
 })
 test('A picture of the user makes no rule, stays with its merchant and goes with it', () => {
   let s = state()

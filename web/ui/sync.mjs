@@ -120,6 +120,22 @@ export async function save(msg, next) {
 // neither get lost nor overtake each other.
 let before = Promise.resolve()
 export const inTurn = (work) => (before = before.then(work, work))
+// A window can save its choices while it stays open. The buttons that lead out of it or save the rest
+// wait until that is done. If it fails, the window is another one that says so, and nothing follows.
+export function waitForSaving(form, buttons) {
+  const wait = (e) => {
+    const button = e.target.closest(buttons)
+    if (!button || !app.saving) return
+    e.stopPropagation()
+    e.preventDefault()
+    form.inert = true
+    inTurn(() => {
+      form.inert = false
+      if (dialog.open && form.isConnected) button.click()
+    })
+  }
+  form.addEventListener('click', wait, true)
+}
 
 // An open form and a search refer to the rows on screen. The next check after they are
 // done applies the new state.

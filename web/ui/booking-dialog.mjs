@@ -37,7 +37,7 @@ import {
 import { render } from './screens.mjs'
 import { letters, shopTitle } from './shops.mjs'
 import { account, app, contractIdOf, holdKey, keepData } from './state.mjs'
-import { inTurn } from './sync.mjs'
+import { waitForSaving } from './sync.mjs'
 import { clearFilters } from './transactions.mjs'
 import { markSeen } from './unseen.mjs'
 
@@ -267,18 +267,7 @@ function saveAtOnce(form, r, store) {
     const chosen = form.elements.cat.value !== (r.cat || '')
     if (type === 'change' && (chosen || !target.closest('.txOthers'))) store()
   }
-  // What leads to another window waits until everything is saved.
-  const waitFirst = (e) => {
-    const link = e.target.closest('[data-act=bookingBack], [data-act=openPair], [data-act^=plan-]')
-    if (!link || !app.saving) return
-    e.stopPropagation()
-    form.inert = true
-    inTurn(() => {
-      form.inert = false
-      if (dialog.open && form.isConnected) link.click()
-    })
-  }
-  form.addEventListener('click', waitFirst, true)
+  waitForSaving(form, '[data-act=bookingBack], [data-act=openPair], [data-act^=plan-]')
 }
 // Keeps all lines in step with the choices while the dialog is open.
 function wireBookingDialog(form, r, p, k, proposal, { left, opened }) {

@@ -22,8 +22,8 @@ function fieldContent(value, { empty, auto, plain }) {
 }
 
 // A form field that opens the category picker. The hidden input carries the value and
-// dispatches "change" like a select. "empty" names the choice without a category. "auto"
-// is the category that applies without a choice; the picker highlights it in the list.
+// dispatches "change" like a select. "empty" names the choice without a category, if there is
+// one. "auto" is the category that applies without a choice; the picker highlights it in the list.
 // "plain" is for a row that explains the choice itself. "name" stands in the field instead of
 // "empty".
 export function categoryField(
@@ -106,7 +106,7 @@ export function pickCategory(button) {
     // With an automatic category in effect, the list shows it. The choice to return to it
     // only appears after a manual choice.
     return (
-      (auto && !current ? '' : choice('', empty)) +
+      (empty && !(auto && !current) ? choice('', empty) : '') +
       mains
         .map((main) => {
           const children = names.filter((n) => parentOf(app.data, n) === main).sort(byShownName)

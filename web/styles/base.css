@@ -159,6 +159,9 @@ button {
   justify-content: center;
   white-space: nowrap;
 }
+button[hidden] {
+  display: none;
+}
 /* A touch screen would keep this look on what was tapped last, so it is only for a pointer. */
 @media (hover: hover) {
   button:hover {
