@@ -257,7 +257,6 @@ export function updateTraining(state, previous, imported = false) {
     removed > 0 ||
     previous?.rows.length > state.rows.length ||
     previous?.mlEnabled === false
-  if (reset) for (const r of state.rows) delete r.ml
   const fromFile = state.imports?.length > (previous?.imports?.length ?? 0)
   return (
     reset || imported || fromFile || stats.pending >= correctionLimit || needsDailyTraining(state)

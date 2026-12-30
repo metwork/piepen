@@ -73,7 +73,7 @@ export function othersReached(r, cat, contractId, contractOf) {
   )
 }
 // One of them, with a tick to leave it out. What that means for it stands there once it is left out.
-function followerRow(r, x, choice, left) {
+function followerRow(r, x, index, choice, left) {
   const name = shopTitle(x)
   const cat = bookingCategory(x)
   const about = [name !== shopTitle(r) && name, shortPurpose(x.note)].filter(Boolean)
@@ -83,7 +83,7 @@ function followerRow(r, x, choice, left) {
     '</span>' +
     amountTag(x.amount) +
     '<input type="checkbox" class="tick" value="' +
-    app.data.rows.indexOf(x) +
+    index +
     '"' +
     (left ? '' : ' checked') +
     '>' +
@@ -97,8 +97,8 @@ function followerRow(r, x, choice, left) {
 }
 // Keeps the line below the switch and its list in step. The returned function gets the bookings that
 // follow, whether later ones do as well, and the category they are about to get. "left" collects the
-// ones without a tick.
-export function followerList(r, left) {
+// ones without a tick, and "opened" runs something with the data the window was opened with.
+export function followerList(r, left, opened) {
   const others = $('[name=remember]')
   const line = $('.txReach')
   const list = $('.followerList')
@@ -116,23 +116,24 @@ export function followerList(r, left) {
             ? t('{n} more and all future ones', { n })
             : t('{n} more', { n })
   }
-  const draw = () => {
+  const show = () => {
     list.hidden = line.disabled || line.ariaExpanded !== 'true'
     // A button for one or two would be no shorter than the lines themselves.
     const shown = rows.length > limit + 2 ? rows.slice(0, limit) : rows
     const older = rows.length - shown.length
     list.innerHTML = list.hidden
       ? ''
-      : shown.map((x) => followerRow(r, x, choice, left.has(x))).join('') +
+      : shown.map((x, i) => followerRow(r, x, i, choice, left.has(x))).join('') +
         (older ? btn('olderFollowers', t('{n} older', { n: older }), 'link') : '')
   }
+  const draw = () => opened(show)
   line.ariaExpanded = false
   line.onclick = () => {
     line.ariaExpanded = line.ariaExpanded !== 'true'
     draw()
   }
   list.onchange = ({ target }) => {
-    const x = app.data.rows[target.value]
+    const x = rows[target.value]
     if (target.checked) left.delete(x)
     else left.add(x)
     count()

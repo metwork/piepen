@@ -175,7 +175,6 @@ export function openStore(dir, secret, notify = () => {}, scheduleTraining = () 
     for (const id of ids) ignored.delete(id)
     state.excludedBankIds = [...ignored]
     state.archive = previous?.archive || []
-    if (refresh) for (const r of state.rows) delete r.ml
     const retrain = updateTraining(state, previous, imported || refresh)
     // Both look at the contracts of the same bookings.
     const alerts = withGroupCache(() => {

@@ -339,9 +339,11 @@ option {
   white-space: nowrap;
   transform: translateX(-50%);
 }
-/* A notice stands in the same place, whether a window is open or not. */
+/* A notice stands in the same place, whether a window is open or not. What it covers can still be
+   used. */
 [role='status'],
 .settingsFeedback {
+  pointer-events: none;
   position: fixed;
   bottom: 90px;
   left: 50%;
@@ -11979,6 +11981,19 @@ function setContracts(active) {
 var contractIdOf = (r) => app.contractOf.get(r.pending ? holdKey(r) : r);
 var bookingsOf = (id) => app.data.rows.filter((r) => app.contractOf.get(r) === id);
 var account = (id) => app.data.accounts.find((a) => a.id === id);
+function keepData() {
+  const current = () => (({ data, active, contractOf }) => ({ data, active, contractOf }))(app);
+  const kept = current();
+  return (work) => {
+    const now = current();
+    Object.assign(app, kept);
+    try {
+      return work();
+    } finally {
+      Object.assign(app, now);
+    }
+  };
+}
 
 // web/ui/dom.mjs
 var $ = (q) => document.querySelector(q);
@@ -14822,7 +14837,6 @@ function updateTraining(state, previous, imported = false) {
     else removed -= n;
   stats.pending = (stats.pending || 0) + Math.max(added, removed);
   const reset = JSON.stringify(previous?.shops) !== JSON.stringify(state.shops) || removed > 0 || previous?.rows.length > state.rows.length || previous?.mlEnabled === false;
-  if (reset) for (const r of state.rows) delete r.ml;
   const fromFile = state.imports?.length > (previous?.imports?.length ?? 0);
   return reset || imported || fromFile || stats.pending >= correctionLimit || needsDailyTraining(state);
 }
@@ -15004,8 +15018,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.30-2";
-var fingerprint = "c546f81a5c3b";
+var version = "2026.12.30-3";
+var fingerprint = "220c31316b65";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -15097,7 +15111,6 @@ async function save(msg, next) {
       const result2 = await saveMerged();
       app.version = result2.version;
       app.data.mlStats = result2.mlStats;
-      if (result2.clearModel) for (const r of app.data.rows) delete r.ml;
       proceed();
       if (msg) notice(msg + " · " + t("Synchronized"));
     } catch (e) {
@@ -16831,13 +16844,13 @@ function othersReached(r, cat, contractId2, contractOf) {
     (x) => x !== r && state(x, data, contractOf) !== state(x, app.data, app.contractOf)
   );
 }
-function followerRow(r, x, choice2, left2) {
+function followerRow(r, x, index2, choice2, left2) {
   const name = shopTitle(x);
   const cat = bookingCategory(x);
   const about = [name !== shopTitle(r) && name, shortPurpose(x.note)].filter(Boolean);
-  return '<label class="check follower"><span>' + longDate(x.date) + "</span>" + amountTag(x.amount) + '<input type="checkbox" class="tick" value="' + app.data.rows.indexOf(x) + '"' + (left2 ? "" : " checked") + ">" + about.map((text) => "<small>" + esc(text) + "</small>").join("") + '<small class="stays">' + (cat === choice2 ? t("Still to review") : t("Stays in {category}", { category: esc(labelText(cat)) })) + "</small></label>";
+  return '<label class="check follower"><span>' + longDate(x.date) + "</span>" + amountTag(x.amount) + '<input type="checkbox" class="tick" value="' + index2 + '"' + (left2 ? "" : " checked") + ">" + about.map((text) => "<small>" + esc(text) + "</small>").join("") + '<small class="stays">' + (cat === choice2 ? t("Still to review") : t("Stays in {category}", { category: esc(labelText(cat)) })) + "</small></label>";
 }
-function followerList(r, left2) {
+function followerList(r, left2, opened2) {
   const others = $("[name=remember]");
   const line4 = $(".txReach");
   const list = $(".followerList");
@@ -16848,19 +16861,20 @@ function followerList(r, left2) {
     const n = rows2.filter((x) => !left2.has(x)).length;
     line4.firstChild.textContent = !others.checked || !(n || later) ? t("Only this transaction") : !n ? t("All future ones") : later ? t("{n} more and all future ones", { n }) : t("{n} more", { n });
   };
-  const draw = () => {
+  const show = () => {
     list.hidden = line4.disabled || line4.ariaExpanded !== "true";
     const shown = rows2.length > limit + 2 ? rows2.slice(0, limit) : rows2;
     const older = rows2.length - shown.length;
-    list.innerHTML = list.hidden ? "" : shown.map((x) => followerRow(r, x, choice2, left2.has(x))).join("") + (older ? btn("olderFollowers", t("{n} older", { n: older }), "link") : "");
+    list.innerHTML = list.hidden ? "" : shown.map((x, i) => followerRow(r, x, i, choice2, left2.has(x))).join("") + (older ? btn("olderFollowers", t("{n} older", { n: older }), "link") : "");
   };
+  const draw = () => opened2(show);
   line4.ariaExpanded = false;
   line4.onclick = () => {
     line4.ariaExpanded = line4.ariaExpanded !== "true";
     draw();
   };
   list.onchange = ({ target }) => {
-    const x = app.data.rows[target.value];
+    const x = rows2[target.value];
     if (target.checked) left2.delete(x);
     else left2.add(x);
     count2();
@@ -16917,13 +16931,13 @@ function categoryRow(r, { suggested, confirm }) {
     "txReach"
   ) + '<div class="followerList" hidden></div></div></div>';
 }
-function wireCategory(r, { proposal, confirm }, left2, situation) {
+function wireCategory(r, { proposal, confirm }, { left: left2, opened: opened2, situation }) {
   const cat = $("#cat");
   const others = $("input[name=remember]");
   const accept = $("[data-act=acceptCategory]");
-  const showFollowers = followerList(r, left2);
+  const showFollowers = followerList(r, left2, opened2);
   let decided = false;
-  const update = () => {
+  const show = () => {
     const { transfer, contractOf, contractId: contractId2, ends } = situation();
     const changed = cat.value !== (r.cat || "") || transfer !== !!r.transfer;
     const agreed = !!app.data.plans[contractId2]?.cat;
@@ -16945,6 +16959,7 @@ function wireCategory(r, { proposal, confirm }, left2, situation) {
     $(".txOthers span").textContent = followers(r, reach, confirming && !isExample(proposal));
     showFollowers(reached2, { later, choice: choice2 });
   };
+  const update = () => opened2(show);
   others.onchange = () => {
     decided = true;
     update();
@@ -16956,20 +16971,106 @@ function wireCategory(r, { proposal, confirm }, left2, situation) {
     };
   return update;
 }
-function passOn(r, { cat, remember: remember2 }, left2, contractId2, contractOf) {
+function passOn(s, r, { cat, remember: remember2 }, left2, contractId2, contractOf) {
   if (remember2) {
     if (left2.size) {
       for (const x of othersReached(r, cat, contractId2, contractOf))
-        if (left2.has(x)) leaveOut(x, app.data, contractIdOf(x));
+        if (left2.has(x)) leaveOut(s.rows[app.data.rows.indexOf(x)], s, contractIdOf(x));
     }
-    spread(app.data, r, cat, contractId2);
+    spread(s, r, cat, contractId2);
   }
-  if (cat && cat === app.data.plans[contractId2]?.cat) return "";
+  if (cat && cat === s.plans[contractId2]?.cat) return "";
   if (app.demo && remember2 && (!cat || isExample(cat))) {
-    app.data.mlStats ??= {};
-    app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1;
+    s.mlStats ??= {};
+    s.mlStats.pending = (s.mlStats.pending || 0) + 1;
   }
   return cat;
+}
+
+// web/ui/booking-changes.mjs
+var sameAssignment = (r, f) => f.assignment === (r.contractId || "");
+var newInterval = (r, k, f) => sameAssignment(r, f) && f.cycle !== void 0 && f.cycle !== String(app.data.cycles[k] ?? "") && !app.data.plans[k]?.source;
+function writeContract(s, item, r, k, f) {
+  if (f.assignment && !f.transfer) item.contractId = f.assignment;
+  else delete item.contractId;
+  if (!newInterval(r, k, f)) return;
+  if (f.cycle === "0")
+    dropContract(
+      s,
+      k,
+      s.rows.filter((x, i) => app.contractOf.get(app.data.rows[i]) === k),
+      app.today
+    );
+  else if (f.cycle && (contractIdOf(r) || app.active.some((c) => c.id === k)))
+    s.cycles[k] = +f.cycle;
+  else if (f.cycle) beginContract(s, k, item, +f.cycle, app.today);
+  else {
+    const { cat } = s.plans[k] || {};
+    delete s.cycles[k];
+    delete s.plans[k];
+    if (cat) s.plans[k] = { cat };
+  }
+}
+function contractsAfter(r, k, { cycle, ...f }) {
+  if (cycle !== "0") f.cycle = cycle;
+  const item = { ...r, transfer: !!f.transfer, cat: r.transfer ? "" : r.cat };
+  const moved = item.transfer !== !!r.transfer || !sameAssignment(r, f);
+  if (!moved && !newInterval(r, k, f)) return app.contractOf;
+  const { cycles, plans, rows: rows2 } = app.data;
+  const s = { ...app.data, cycles: { ...cycles }, plans: { ...plans } };
+  s.rows = rows2.map((x) => x === r ? item : x);
+  writeContract(s, item, r, k, f);
+  const contractOf = withGroupCache(
+    () => bookingContracts(s, app.today, paymentContracts(s, app.today))
+  );
+  return contractOf.set(r, contractOf.get(item));
+}
+function writeBooking(s, r, k, f, left2) {
+  const copyOf = (x) => s.rows[app.data.rows.indexOf(x)];
+  const item = copyOf(r);
+  item.memo = f.memo.trim();
+  if (f.transfer && !r.transfer) f.cat = special.transfer;
+  if (!f.transfer && f.cat === special.transfer) f.cat = "";
+  item.cat = f.cat;
+  item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
+  if (f.cat !== (r.cat || "")) {
+    const contractOf = contractsAfter(r, k, f);
+    item.cat = passOn(s, r, f, left2, contractOf.get(r), contractOf);
+    item.noTraining = !f.remember;
+    delete item.noRule;
+  }
+  const p = counterpart(app.data, r);
+  if (p && (f.transfer ? !p.transfer : r.transfer))
+    setTransfer(copyOf(p), f.pairTransfer ? f.transfer : p.transfer);
+  writeContract(s, item, r, k, f);
+}
+function writePending(s, index2, f, left2) {
+  const r = pendingRows(app.data, app.today)[index2];
+  if (f.cat === (r.cat || "")) return;
+  const cat = passOn(s, r, f, left2, contractIdOf(r), app.contractOf);
+  choosePending(s, pendingRows(s, app.today)[index2], cat, !f.remember);
+}
+function choiceSaver({ opened: opened2, write, redraw }) {
+  let last;
+  return (then) => inTurn(() => {
+    const mine = opened2(() => {
+      const s = prepare(JSON.parse(JSON.stringify(app.data)));
+      write(s);
+      return s;
+    });
+    const text = JSON.stringify(mine);
+    if (text === last) return then ? then() : dialog.close();
+    try {
+      app.data = last ? mergeStates(JSON.parse(last), mine, app.data) : mine;
+    } catch {
+      redraw();
+      return notice(
+        t("The data has been updated in the meantime. Please enter your change again.")
+      );
+    }
+    last = text;
+    return save(t("Transaction saved"), then && ((failed) => failed ? redraw() : then()));
+  });
 }
 
 // web/ui/booking-chart.mjs
@@ -17139,81 +17240,47 @@ function cycleField(c, k) {
     String(app.data.cycles[k] ?? "")
   ) + "</label>";
 }
-var sameAssignment = (r, f) => f.assignment === (r.contractId || "");
-var newInterval = (r, k, f) => sameAssignment(r, f) && f.cycle !== void 0 && f.cycle !== String(app.data.cycles[k] ?? "") && !app.data.plans[k]?.source;
-function writeContract(s, item, r, k, f) {
-  if (f.assignment && !f.transfer) item.contractId = f.assignment;
-  else delete item.contractId;
-  if (!newInterval(r, k, f)) return;
-  if (f.cycle === "0")
-    dropContract(
-      s,
-      k,
-      s.rows.filter((x) => app.contractOf.get(x === item ? r : x) === k),
-      app.today
-    );
-  else if (f.cycle && (contractIdOf(r) || app.active.some((c) => c.id === k)))
-    s.cycles[k] = +f.cycle;
-  else if (f.cycle) beginContract(s, k, item, +f.cycle, app.today);
-  else {
-    const { cat } = s.plans[k] || {};
-    delete s.cycles[k];
-    delete s.plans[k];
-    if (cat) s.plans[k] = { cat };
-  }
+function showContract(r, k) {
+  if (!r) return dialog.close();
+  const c = app.active.find((x) => x.rows.includes(r));
+  $(".txContractBox summary span:nth-child(2)").innerHTML = contractSummary(r, c);
+  const link2 = $(".txContractFields [data-act^=plan-]");
+  if (!link2) return;
+  const place = app.active.findIndex((x) => x.id === k);
+  link2.dataset.act = "plan-" + place;
+  link2.hidden = place < 0;
 }
-function contractsAfter(r, k, { cycle, ...f }) {
-  if (cycle !== "0") f.cycle = cycle;
-  const item = { ...r, transfer: !!f.transfer, cat: r.transfer ? "" : r.cat };
-  const moved = item.transfer !== !!r.transfer || !sameAssignment(r, f);
-  if (!moved && !newInterval(r, k, f)) return app.contractOf;
-  const { cycles, plans, rows: rows2 } = app.data;
-  const s = { ...app.data, cycles: { ...cycles }, plans: { ...plans } };
-  s.rows = rows2.map((x) => x === r ? item : x);
-  writeContract(s, item, r, k, f);
-  const contractOf = withGroupCache(
-    () => bookingContracts(s, app.today, paymentContracts(s, app.today))
-  );
-  return contractOf.set(r, contractOf.get(item));
-}
-function saveBooking(i, r, k, f, left2) {
-  const item = { ...r };
-  item.memo = f.memo.trim();
-  if (f.transfer && !r.transfer) f.cat = special.transfer;
-  if (!f.transfer && f.cat === special.transfer) f.cat = "";
-  item.cat = f.cat;
-  item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat);
-  if (f.cat !== (r.cat || "")) {
-    const contractOf = contractsAfter(r, k, f);
-    item.cat = passOn(r, f, left2, contractOf.get(r), contractOf);
-    item.noTraining = !f.remember;
-    delete item.noRule;
-    delete item.ml;
-  }
-  const p = counterpart(app.data, r);
-  if (p && (f.transfer ? !p.transfer : r.transfer))
-    setTransfer(p, f.pairTransfer ? f.transfer : p.transfer);
-  app.data.rows[i] = item;
-  writeContract(app.data, item, r, k, f);
-  return save(t("Transaction saved"));
-}
-function awaitChange() {
-  const form = dialog.querySelector("form");
+function choicesIn(form) {
   saveButton(form).hidden = true;
-  form.oninput = form.onchange = ({ target }) => {
-    if (!target.closest(".txOthers")) offerSaving(target);
-  };
-  return form;
+  return Object.fromEntries(new FormData(form));
 }
-function wireBookingDialog(r, p, k, proposal, left2) {
-  const form = awaitChange();
+function saveAtOnce(form, r, store) {
+  saveButton(form).hidden = true;
+  form.oninput = form.onchange = ({ type, target }) => {
+    if (target.closest(".txMemo, .txContractFields")) return offerSaving(target);
+    const chosen = form.elements.cat.value !== (r.cat || "");
+    if (type === "change" && (chosen || !target.closest(".txOthers"))) store();
+  };
+  const waitFirst = (e) => {
+    const link2 = e.target.closest("[data-act=bookingBack], [data-act=openPair], [data-act^=plan-]");
+    if (!link2 || !app.saving) return;
+    e.stopPropagation();
+    form.inert = true;
+    inTurn(() => {
+      form.inert = false;
+      if (dialog.open && form.isConnected) link2.click();
+    });
+  };
+  form.addEventListener("click", waitFirst, true);
+}
+function wireBookingDialog(form, r, p, k, proposal, { left: left2, opened: opened2 }) {
   const memo = $("textarea[name=memo]");
   const cat = $("#cat");
   const transfer = $("input[name=transfer]");
   const both = $("input[name=pairTransfer]");
   const { assignment, cycle } = form.elements;
   memo.onclick = form.onchange;
-  const showCategory = wireCategory(r, proposal, left2, () => {
+  const situation = () => {
     const choices = {
       transfer: transfer.checked,
       assignment: assignment.value,
@@ -17226,7 +17293,8 @@ function wireBookingDialog(r, p, k, proposal, left2) {
       contractId: contractOf.get(r),
       ends: cycle?.value === "0"
     };
-  });
+  };
+  const showCategory = wireCategory(r, proposal, { left: left2, opened: opened2, situation });
   const update = () => {
     showCategory();
     const off = !transfer.checked;
@@ -17270,9 +17338,15 @@ function wireBookingDialog(r, p, k, proposal, left2) {
       window.scrollTo(0, 0);
     };
 }
+function placeNow(r, before2) {
+  const key2 = rowKey(r);
+  const places = (rows2) => [...rows2.keys()].filter((i) => rowKey(rows2[i]) === key2);
+  return places(app.data.rows)[places(before2).indexOf(before2.indexOf(r))];
+}
 function edit(i, back, memo) {
-  const r = app.data.rows[i];
-  if (!r) return;
+  const { rows: rows2 } = app.data;
+  const r = rows2[i];
+  if (!r) return dialog.close();
   const saved2 = r.memo || "";
   memo ??= saved2;
   const c = app.active.find((x) => x.rows.includes(r));
@@ -17281,55 +17355,62 @@ function edit(i, back, memo) {
   const proposal = categoryProposal(r);
   const { chart: chart2 = "", others } = merchantHistory(r);
   const left2 = /* @__PURE__ */ new Set();
-  modal(
+  const opened2 = keepData();
+  const store = choiceSaver({
+    opened: opened2,
+    write: (s) => writeBooking(s, r, k, choicesIn(form), left2),
+    redraw: () => edit(placeNow(r, rows2), back, form.elements.memo.value)
+  });
+  const form = modal(
     t("Transaction"),
     (back ? backLink("bookingBack", back.label) : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + pairRow(p) + contractRow(r, c, k) + memoRow(memo) + '</div><dl class="txBox txFacts">' + bankFacts(r) + (others ? fact(t("History"), others) : "") + "</dl>" + chart2 + moreOptions(r),
-    async (f) => {
-      await saveBooking(i, r, k, f, left2);
-      back?.open(true);
-    }
+    () => store(back?.open)
   );
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open();
-  wireBookingDialog(r, p, k, proposal, left2);
-  if (memo !== saved2) saveButton(dialog.querySelector("form")).hidden = false;
-  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back);
+  saveAtOnce(form, r, () => store(() => showContract(app.data.rows[placeNow(r, rows2)], k)));
+  wireBookingDialog(form, r, p, k, proposal, { left: left2, opened: opened2 });
+  if (memo !== saved2) saveButton(form).hidden = false;
+  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, rows2, back);
   markSeen(r);
 }
-function openPair(r, p, back) {
-  if (back?.row === p) return back.open();
+function openPair(r, p, rows2, back) {
+  if (back?.row && rowKey(back.row) === rowKey(p)) return back.open();
   const form = dialog.querySelector("form");
-  edit(app.data.rows.indexOf(p), {
+  const before2 = app.data;
+  edit(placeNow(p, rows2), {
     label: t("Back to transaction"),
     row: r,
-    open: (saved2) => saved2 ? edit(app.data.rows.indexOf(r), back, form.elements.memo.value) : dialog.replaceChildren(form)
+    open: () => app.data === before2 ? dialog.replaceChildren(form) : edit(placeNow(r, rows2), back, form.elements.memo.value)
   });
 }
 function pendingDialog(index2, back) {
   const r = pendingRows(app.data, app.today)[index2];
-  if (!r) return;
+  if (!r) return dialog.close();
   const contractId2 = contractIdOf(r);
   const proposal = categoryProposal(r);
   const left2 = /* @__PURE__ */ new Set();
   const more = bankData(r);
-  modal(
+  const opened2 = keepData();
+  const store = choiceSaver({
+    opened: opened2,
+    write: (s) => writePending(s, index2, choicesIn(form), left2),
+    redraw() {
+      const now = pendingRows(app.data, app.today).map(holdKey);
+      pendingDialog(now.indexOf(holdKey(r)), back);
+    }
+  });
+  const form = modal(
     t("Pending"),
     (back ? backLink("bookingBack", back.label) : "") + bookingHeader(r) + '<div class="txBox">' + categoryRow(r, proposal) + '</div><dl class="txBox txFacts">' + bankFacts(r) + '</dl><p class="pendingNote">' + icon("clock") + "<span>" + t(
       "The bank has reported this transaction provisionally. Amount and date can still change. Apart from the category, you can edit it once it is booked."
     ) + "</span></p>" + (more && foldedBox("list", t("Bank data"), more)),
-    async (f) => {
-      if (f.cat !== (r.cat || "")) {
-        const cat = passOn(r, f, left2, contractId2, app.contractOf);
-        choosePending(app.data, r, cat, !f.remember);
-      }
-      await save(t("Transaction saved"));
-      back?.open(true);
-    }
+    () => store(back?.open)
   );
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open();
-  awaitChange();
-  const { contractOf } = app;
-  const situation = () => ({ transfer: false, contractId: contractId2, contractOf });
-  const showCategory = wireCategory(r, proposal, left2, situation);
+  saveAtOnce(form, r, () => store(() => {
+  }));
+  const situation = () => ({ transfer: false, contractId: contractId2, contractOf: app.contractOf });
+  const showCategory = wireCategory(r, proposal, { left: left2, opened: opened2, situation });
   $("#cat").onchange = showCategory;
   showCategory();
 }

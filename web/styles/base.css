@@ -331,9 +331,11 @@ option {
   white-space: nowrap;
   transform: translateX(-50%);
 }
-/* A notice stands in the same place, whether a window is open or not. */
+/* A notice stands in the same place, whether a window is open or not. What it covers can still be
+   used. */
 [role='status'],
 .settingsFeedback {
+  pointer-events: none;
   position: fixed;
   bottom: 90px;
   left: 50%;

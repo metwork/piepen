@@ -1,23 +1,18 @@
 // The window of one booking: its category, its contract, its other side and what the bank says.
 import { isTopUp } from '../../shared/contract-groups.mjs'
 import {
-  beginContract,
-  bookingContracts,
-  choosePending,
   counterpart,
-  dropContract,
   looseId,
   otherSide,
   payeeName,
-  paymentContracts,
   pendingRows,
-  setTransfer,
+  rowKey,
   special,
-  withGroupCache,
 } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { budgetDate } from '../../shared/purchases.mjs'
-import { categoryProposal, categoryRow, passOn, wireCategory } from './booking-category.mjs'
+import { categoryProposal, categoryRow, wireCategory } from './booking-category.mjs'
+import { choiceSaver, contractsAfter, writeBooking, writePending } from './booking-changes.mjs'
 import { merchantHistory, wireChart } from './booking-chart.mjs'
 import { itemHeader, longDate, shortPurpose } from './bookings.mjs'
 import { dueState, periods } from './contract-lines.mjs'
@@ -41,8 +36,8 @@ import {
 } from './dom.mjs'
 import { render } from './screens.mjs'
 import { letters, shopTitle } from './shops.mjs'
-import { account, app, contractIdOf } from './state.mjs'
-import { save } from './sync.mjs'
+import { account, app, contractIdOf, holdKey, keepData } from './state.mjs'
+import { inTurn } from './sync.mjs'
 import { clearFilters } from './transactions.mjs'
 import { markSeen } from './unseen.mjs'
 
@@ -245,86 +240,48 @@ function cycleField(c, k) {
     '</label>'
   )
 }
-const sameAssignment = (r, f) => f.assignment === (r.contractId || '')
-// The interval belongs to the contract, so it only changes with an unchanged assignment.
-const newInterval = (r, k, f) =>
-  sameAssignment(r, f) &&
-  f.cycle !== undefined &&
-  f.cycle !== String(app.data.cycles[k] ?? '') &&
-  !app.data.plans[k]?.source
-// Puts assignment and interval into the data or into a copy of it.
-function writeContract(s, item, r, k, f) {
-  if (f.assignment && !f.transfer) item.contractId = f.assignment
-  else delete item.contractId
-  if (!newInterval(r, k, f)) return
-  if (f.cycle === '0')
-    dropContract(
-      s,
-      k,
-      s.rows.filter((x) => app.contractOf.get(x === item ? r : x) === k),
-      app.today,
-    )
-  else if (f.cycle && (contractIdOf(r) || app.active.some((c) => c.id === k)))
-    s.cycles[k] = +f.cycle
-  else if (f.cycle) beginContract(s, k, item, +f.cycle, app.today)
-  else {
-    // Piepen finds the interval itself again. Only the category stays.
-    const { cat } = s.plans[k] || {}
-    delete s.cycles[k]
-    delete s.plans[k]
-    if (cat) s.plans[k] = { cat }
-  }
+// The line of the contract once the choices are saved, because it can be another one then. The link
+// below it still leads to the one the window was opened with, as long as there is one.
+function showContract(r, k) {
+  if (!r) return dialog.close()
+  const c = app.active.find((x) => x.rows.includes(r))
+  $('.txContractBox summary span:nth-child(2)').innerHTML = contractSummary(r, c)
+  const link = $('.txContractFields [data-act^=plan-]')
+  if (!link) return
+  const place = app.active.findIndex((x) => x.id === k)
+  link.dataset.act = 'plan-' + place
+  link.hidden = place < 0
 }
-// The contract of each booking once this one is saved. Payments that become no contract any more
-// keep their category, so they still count as one here.
-function contractsAfter(r, k, { cycle, ...f }) {
-  if (cycle !== '0') f.cycle = cycle
-  const item = { ...r, transfer: !!f.transfer, cat: r.transfer ? '' : r.cat }
-  const moved = item.transfer !== !!r.transfer || !sameAssignment(r, f)
-  if (!moved && !newInterval(r, k, f)) return app.contractOf
-  const { cycles, plans, rows } = app.data
-  const s = { ...app.data, cycles: { ...cycles }, plans: { ...plans } }
-  s.rows = rows.map((x) => (x === r ? item : x))
-  writeContract(s, item, r, k, f)
-  const contractOf = withGroupCache(() =>
-    bookingContracts(s, app.today, paymentContracts(s, app.today)),
-  )
-  return contractOf.set(r, contractOf.get(item))
-}
-function saveBooking(i, r, k, f, left) {
-  const item = { ...r }
-  item.memo = f.memo.trim()
-  if (f.transfer && !r.transfer) f.cat = special.transfer
-  if (!f.transfer && f.cat === special.transfer) f.cat = ''
-  item.cat = f.cat
-  item.noTransfer = !f.transfer && (r.noTransfer || r.transfer || !!f.cat)
-  if (f.cat !== (r.cat || '')) {
-    const contractOf = contractsAfter(r, k, f)
-    item.cat = passOn(r, f, left, contractOf.get(r), contractOf)
-    item.noTraining = !f.remember
-    delete item.noRule
-    delete item.ml
-  }
-  // Both answers are kept. Otherwise Piepen would pair or part the two again on its own.
-  const p = counterpart(app.data, r)
-  if (p && (f.transfer ? !p.transfer : r.transfer))
-    setTransfer(p, f.pairTransfer ? f.transfer : p.transfer)
-  app.data.rows[i] = item
-  writeContract(app.data, item, r, k, f)
-  return save(t('Transaction saved'))
-}
-// Offers saving with the first change. Which others follow is no change by itself.
-function awaitChange() {
-  const form = dialog.querySelector('form')
+// What the window says at the moment it is saved. The button waits for the next change then.
+function choicesIn(form) {
   saveButton(form).hidden = true
-  form.oninput = form.onchange = ({ target }) => {
-    if (!target.closest('.txOthers')) offerSaving(target)
+  return Object.fromEntries(new FormData(form))
+}
+// Each choice in the window of a booking is saved right away. Only the note and the contract wait for
+// the button, which appears with their first change.
+function saveAtOnce(form, r, store) {
+  saveButton(form).hidden = true
+  form.oninput = form.onchange = ({ type, target }) => {
+    if (target.closest('.txMemo, .txContractFields')) return offerSaving(target)
+    // Before another category is chosen, who follows only matters for the button that confirms it.
+    const chosen = form.elements.cat.value !== (r.cat || '')
+    if (type === 'change' && (chosen || !target.closest('.txOthers'))) store()
   }
-  return form
+  // What leads to another window waits until everything is saved.
+  const waitFirst = (e) => {
+    const link = e.target.closest('[data-act=bookingBack], [data-act=openPair], [data-act^=plan-]')
+    if (!link || !app.saving) return
+    e.stopPropagation()
+    form.inert = true
+    inTurn(() => {
+      form.inert = false
+      if (dialog.open && form.isConnected) link.click()
+    })
+  }
+  form.addEventListener('click', waitFirst, true)
 }
 // Keeps all lines in step with the choices while the dialog is open.
-function wireBookingDialog(r, p, k, proposal, left) {
-  const form = awaitChange()
+function wireBookingDialog(form, r, p, k, proposal, { left, opened }) {
   const memo = $('textarea[name=memo]')
   const cat = $('#cat')
   const transfer = $('input[name=transfer]')
@@ -332,7 +289,7 @@ function wireBookingDialog(r, p, k, proposal, left) {
   const { assignment, cycle } = form.elements
   // A click into the note counts as a change, so the window does not jump while somebody types.
   memo.onclick = form.onchange
-  const showCategory = wireCategory(r, proposal, left, () => {
+  const situation = () => {
     const choices = {
       transfer: transfer.checked,
       assignment: assignment.value,
@@ -345,7 +302,8 @@ function wireBookingDialog(r, p, k, proposal, left) {
       contractId: contractOf.get(r),
       ends: cycle?.value === '0',
     }
-  })
+  }
+  const showCategory = wireCategory(r, proposal, { left, opened, situation })
   const update = () => {
     showCategory()
     const off = !transfer.checked
@@ -397,11 +355,19 @@ function wireBookingDialog(r, p, k, proposal, left) {
       window.scrollTo(0, 0)
     }
 }
+// Where a booking stands by now, because saving replaces all of them. "before" are the ones it comes
+// from. Of several that look the same, the second is still the second.
+function placeNow(r, before) {
+  const key = rowKey(r)
+  const places = (rows) => [...rows.keys()].filter((i) => rowKey(rows[i]) === key)
+  return places(app.data.rows)[places(before).indexOf(before.indexOf(r))]
+}
 // With back, the dialog was opened from another one and leads there again, also after saving.
 // The note can differ from the saved one if it was typed before looking at another booking.
 export function edit(i, back, memo) {
-  const r = app.data.rows[i]
-  if (!r) return
+  const { rows } = app.data
+  const r = rows[i]
+  if (!r) return dialog.close()
   const saved = r.memo || ''
   memo ??= saved
   const c = app.active.find((x) => x.rows.includes(r))
@@ -410,8 +376,14 @@ export function edit(i, back, memo) {
   const proposal = categoryProposal(r)
   const { chart = '', others } = merchantHistory(r)
   const left = new Set()
+  const opened = keepData()
+  const store = choiceSaver({
+    opened,
+    write: (s) => writeBooking(s, r, k, choicesIn(form), left),
+    redraw: () => edit(placeNow(r, rows), back, form.elements.memo.value),
+  })
   // First what can be changed, then what the bank says.
-  modal(
+  const form = modal(
     t('Transaction'),
     (back ? backLink('bookingBack', back.label) : '') +
       bookingHeader(r) +
@@ -426,41 +398,49 @@ export function edit(i, back, memo) {
       '</dl>' +
       chart +
       moreOptions(r),
-    async (f) => {
-      await saveBooking(i, r, k, f, left)
-      back?.open(true)
-    },
+    () => store(back?.open),
   )
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open()
-  wireBookingDialog(r, p, k, proposal, left)
-  if (memo !== saved) saveButton(dialog.querySelector('form')).hidden = false
-  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, back)
+  saveAtOnce(form, r, () => store(() => showContract(app.data.rows[placeNow(r, rows)], k)))
+  wireBookingDialog(form, r, p, k, proposal, { left, opened })
+  if (memo !== saved) saveButton(form).hidden = false
+  if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, rows, back)
   markSeen(r)
 }
-// The way back finds this window as it was left. After saving the other side it is built anew,
-// because the choices in it may no longer fit. Only the typed note stays.
-function openPair(r, p, back) {
+// The way back finds this window as it was left. After something was saved for the other side it is
+// built anew, because the choices in it may no longer fit. Only the typed note stays.
+function openPair(r, p, rows, back) {
   // Each side leads to the other one, so they would pile up.
-  if (back?.row === p) return back.open()
+  if (back?.row && rowKey(back.row) === rowKey(p)) return back.open()
   const form = dialog.querySelector('form')
-  edit(app.data.rows.indexOf(p), {
+  const before = app.data
+  edit(placeNow(p, rows), {
     label: t('Back to transaction'),
     row: r,
-    open: (saved) =>
-      saved
-        ? edit(app.data.rows.indexOf(r), back, form.elements.memo.value)
-        : dialog.replaceChildren(form),
+    open: () =>
+      app.data === before
+        ? dialog.replaceChildren(form)
+        : edit(placeNow(r, rows), back, form.elements.memo.value),
   })
 }
 // What the bank has reserved. Everything but the category is only settled once it is booked.
 export function pendingDialog(index, back) {
   const r = pendingRows(app.data, app.today)[index]
-  if (!r) return
+  if (!r) return dialog.close()
   const contractId = contractIdOf(r)
   const proposal = categoryProposal(r)
   const left = new Set()
   const more = bankData(r)
-  modal(
+  const opened = keepData()
+  const store = choiceSaver({
+    opened,
+    write: (s) => writePending(s, index, choicesIn(form), left),
+    redraw() {
+      const now = pendingRows(app.data, app.today).map(holdKey)
+      pendingDialog(now.indexOf(holdKey(r)), back)
+    },
+  })
+  const form = modal(
     t('Pending'),
     (back ? backLink('bookingBack', back.label) : '') +
       bookingHeader(r) +
@@ -476,20 +456,12 @@ export function pendingDialog(index, back) {
       ) +
       '</span></p>' +
       (more && foldedBox('list', t('Bank data'), more)),
-    async (f) => {
-      if (f.cat !== (r.cat || '')) {
-        const cat = passOn(r, f, left, contractId, app.contractOf)
-        choosePending(app.data, r, cat, !f.remember)
-      }
-      await save(t('Transaction saved'))
-      back?.open(true)
-    },
+    () => store(back?.open),
   )
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open()
-  awaitChange()
-  const { contractOf } = app
-  const situation = () => ({ transfer: false, contractId, contractOf })
-  const showCategory = wireCategory(r, proposal, left, situation)
+  saveAtOnce(form, r, () => store(() => {}))
+  const situation = () => ({ transfer: false, contractId, contractOf: app.contractOf })
+  const showCategory = wireCategory(r, proposal, { left, opened, situation })
   $('#cat').onchange = showCategory
   showCategory()
 }

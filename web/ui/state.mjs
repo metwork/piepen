@@ -94,3 +94,18 @@ export function setContracts(active) {
 export const contractIdOf = (r) => app.contractOf.get(r.pending ? holdKey(r) : r)
 export const bookingsOf = (id) => app.data.rows.filter((r) => app.contractOf.get(r) === id)
 export const account = (id) => app.data.accounts.find((a) => a.id === id)
+// For a window that stays open while it saves. It goes on with the data it was opened with: what is
+// passed to the returned function runs with them.
+export function keepData() {
+  const current = () => (({ data, active, contractOf }) => ({ data, active, contractOf }))(app)
+  const kept = current()
+  return (work) => {
+    const now = current()
+    Object.assign(app, kept)
+    try {
+      return work()
+    } finally {
+      Object.assign(app, now)
+    }
+  }
+}

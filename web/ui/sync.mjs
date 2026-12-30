@@ -69,7 +69,6 @@ export async function save(msg, next) {
       const result = await saveMerged()
       app.version = result.version
       app.data.mlStats = result.mlStats
-      if (result.clearModel) for (const r of app.data.rows) delete r.ml
       proceed()
       if (msg) notice(msg + ' · ' + t('Synchronized'))
     } catch (e) {

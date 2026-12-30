@@ -129,6 +129,26 @@ test('Imports, daily runs and five corrections trigger training', () => {
   assert.equal(trainClassifier({ rows: s.rows.slice(0, 3), tags: {} }).stats.ready, false)
 })
 
+test('Guesses stay until the next training replaces them', () => {
+  const s = fixture()
+  installClassifier(s, trainClassifier(s))
+  const guess = () => s.rows.at(-2).ml?.cat
+  const changes = [
+    () => delete s.rows[0].cat,
+    () => (s.shops = [{ id: 'one', name: 'Testladen', words: ['testladen'] }]),
+    () => s.rows.shift(),
+  ]
+  for (const change of changes) {
+    const before = structuredClone(s)
+    change()
+    assert.deepEqual([updateTraining(s, before), guess()], [true, 'Lebensmittel'])
+  }
+  // Without enough examples there is nothing to guess from.
+  for (const r of s.rows) delete r.cat
+  installClassifier(s, trainClassifier(s))
+  assert.equal(guess(), undefined)
+})
+
 test('A concurrent edit discards the obsolete worker snapshot', async () => {
   let version = 1,
     runs = 0

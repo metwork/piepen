@@ -9,6 +9,7 @@ import {
   uiTest,
   withBookings,
   withContracts,
+  windowMessage,
   withPayPal,
   withPurchases,
 } from './ui-app.mjs'
@@ -27,6 +28,7 @@ uiTest(
     text,
     until,
     visible,
+    chosen,
     bankTest,
     bookingTest,
     chooseCategory,
@@ -381,7 +383,7 @@ uiTest(
       assert.equal(await visible(mainDialog), false)
     })
 
-    await bookingTest('a booking can only be saved after a change', async () => {
+    await bookingTest('the button to save only comes with a new note or contract', async () => {
       const reopen = () =>
         page(withBookings + "show(app.data.rows.find((r) => r.name === 'Testladen'))")
       await page(withBookings + "show(booking({ note: 'Kauf' }))")
@@ -389,8 +391,12 @@ uiTest(
       await click('.txBars [data-detail]')
       assert.equal(await visible(saving), false, 'looking around changes nothing')
       assert.equal(await visible('.txPair'), false, 'no transfer, no other side')
-      await click('input[name=transfer]')
+      await chosen('[name=assignment]', 'none')
       assert.equal(await visible(saving), true)
+      // A switch saves right away, and everything else along with it.
+      await click('input[name=transfer]')
+      await until(windowMessage, /^Buchung gespeichert/)
+      assert.deepEqual([await visible(saving), await visible('.txPair')], [false, true])
 
       // The whole line opens the note. The button comes along before anybody types.
       await reopen()
@@ -578,7 +584,6 @@ uiTest(
       const state = async () => [await amount(), await memo(), await text(category)]
       await click('.txMemo > span')
       await keys('Für Lena')
-      await chooseCategory('restaurants')
 
       // Both ways lead back to the window as it was left.
       for (const way of [line, back]) {
@@ -587,15 +592,16 @@ uiTest(
         assert.match(await text(line), /^Gegenbuchung\nGirokonto\n/)
         assert.equal(await text(back), 'Zurück zur Buchung')
         await click(way)
-        assert.deepEqual(await state(), ['-123,00 €', 'Für Lena', 'Restaurants'])
+        assert.deepEqual(await state(), ['-123,00 €', 'Für Lena', 'Umbuchung'])
         assert.deepEqual([await visible(back), await visible(saving)], [false, true])
       }
 
-      // Saving there leads back as well. The choices of this window are gone, the note is not.
+      // Once something is saved there, this window is built anew. Only the note is still typed.
       await click(line)
       await chooseCategory('drogerie')
-      await click(saving)
-      await until('[role=status]', /^Buchung gespeichert/)
+      await until(windowMessage, /^Buchung gespeichert/)
+      assert.deepEqual(await state(), ['+123,00 €', '', 'Drogerie'])
+      await click(back)
       // What was chosen for money received says nothing about the payment.
       assert.deepEqual(await state(), ['-123,00 €', 'Für Lena', 'Sonstiges'])
       assert.equal(await visible(line), false, 'no transfer any more')

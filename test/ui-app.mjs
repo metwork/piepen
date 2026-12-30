@@ -371,6 +371,7 @@ export const mainDialog = 'dialog:not(.catPicker)'
 export const saving = mainDialog + ' form > .primary'
 export const category = '.txCategory .catPick button'
 export const message = '[role=status]'
+export const windowMessage = mainDialog + ' .settingsFeedback'
 // What many tests do with the page.
 const actions = ({ page, click, keys, text }) => {
   const inImport = async () => {

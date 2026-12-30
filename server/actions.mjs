@@ -66,7 +66,6 @@ export function createActions({ program, db, push, banks, secure }) {
       return {
         version: db.version(),
         mlStats: args.state.mlStats,
-        clearModel: db.version() !== args.version + 1 || !args.state.rows.some((r) => r.ml),
       }
     },
     // New bookings stay marked on all devices until one of them has listed them.

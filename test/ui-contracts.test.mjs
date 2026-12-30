@@ -441,11 +441,13 @@ uiTest(
       const titles = await page(
         withContracts +
           `
-        const r = contract('Spotify Premium').rows[0]
+        openRent({ confirmed: true })
+        const r = contract(rent).rows[0]
         booking({ account: 'savings', date: r.date, amount: -r.amount })
-        openContract('Spotify Premium')
+        openContract(rent)
         q('[data-pay="open-' + app.data.rows.indexOf(r) + '"]').click()
         q('[name=transfer]').click()
+        await new Promise((done) => setTimeout(done))
         press('openPair')
         const back = () => {
           const label = q('[data-act=bookingBack]').innerText

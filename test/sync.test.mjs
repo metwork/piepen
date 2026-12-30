@@ -397,6 +397,32 @@ test('A sync goes on from what the bank delivered before, without what the user 
   assert.deepEqual(previousAccount('main'), { rows: [] })
 })
 
+test('A change that crosses a training is stored and trained again', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'fm-db-'))
+  let trainings = 0
+  const db = openStore(dir, secret, undefined, () => trainings++)
+  t.after(() => {
+    db.close()
+    rmSync(dir, { recursive: true })
+  })
+  const value = state()
+  const ml = { cat: 'Lebensmittel', score: 0.7 }
+  value.mlStats = { trainedAt: new Date().toISOString() }
+  value.rows.push({ account: 'main', amount: -250, date: '2026-03-01', name: 'Testladen', ml })
+  assert.equal(db.commit(value, 0, true), true)
+  await null
+  const trained = db.read('finance')
+  trained.rows[0].ml = { cat: 'Restaurants', score: 0.9 }
+  db.publishTraining(trained)
+
+  // The device does not know the new guess yet. Its own one stays until the next training.
+  value.rows[0].memo = 'Test'
+  assert.equal(db.commit(value, 1), true)
+  await null
+  const [r] = db.read('finance').rows
+  assert.deepEqual([r.memo, r.ml, trainings], ['Test', ml, 2])
+})
+
 test('An excluded first import survives SQLite reopen and can be reactivated', async (t) => {
   const { dir, db } = fixture(t)
   const id = 'missing'

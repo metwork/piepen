@@ -74,17 +74,18 @@ export function categoryRow(r, { suggested, confirm }) {
     '<div class="followerList" hidden></div></div></div>'
   )
 }
-// Keeps the line in step with the window, so it always shows what saving leads to. "situation" tells
-// what the other choices there mean: whether this is a transfer, the contract of each booking, that
-// of this one and whether it ends. "left" collects the bookings that do not follow. The returned
-// function shows everything anew.
-export function wireCategory(r, { proposal, confirm }, left, situation) {
+// Keeps the line in step with the window, so it always shows what the choices there lead to.
+// "situation" tells what the others mean: whether this is a transfer, the contract of each booking,
+// that of this one and whether it ends. "left" collects the bookings that do not follow, and "opened"
+// runs something with the data the window was opened with. The returned function shows everything
+// anew.
+export function wireCategory(r, { proposal, confirm }, { left, opened, situation }) {
   const cat = $('#cat')
   const others = $('input[name=remember]')
   const accept = $('[data-act=acceptCategory]')
-  const showFollowers = followerList(r, left)
+  const showFollowers = followerList(r, left, opened)
   let decided = false
-  const update = () => {
+  const show = () => {
     const { transfer, contractOf, contractId, ends } = situation()
     const changed = cat.value !== (r.cat || '') || transfer !== !!r.transfer
     const agreed = !!app.data.plans[contractId]?.cat
@@ -110,6 +111,7 @@ export function wireCategory(r, { proposal, confirm }, left, situation) {
     $('.txOthers span').textContent = followers(r, reach, confirming && !isExample(proposal))
     showFollowers(reached, { later, choice })
   }
+  const update = () => opened(show)
   others.onchange = () => {
     decided = true
     update()
@@ -121,19 +123,20 @@ export function wireCategory(r, { proposal, confirm }, left, situation) {
     }
   return update
 }
-// Hands a new category on to the others. Returns the one that this booking keeps for itself: none if
-// it follows its contract like them, also when that one gets another category later.
-export function passOn(r, { cat, remember }, left, contractId, contractOf) {
+// Hands a new category on to the others, in a copy of the data. Returns the one that this booking
+// keeps for itself: none if it follows its contract like them, also when that one gets another
+// category later.
+export function passOn(s, r, { cat, remember }, left, contractId, contractOf) {
   if (remember) {
     if (left.size)
       for (const x of othersReached(r, cat, contractId, contractOf))
-        if (left.has(x)) leaveOut(x, app.data, contractIdOf(x))
-    spread(app.data, r, cat, contractId)
+        if (left.has(x)) leaveOut(s.rows[app.data.rows.indexOf(x)], s, contractIdOf(x))
+    spread(s, r, cat, contractId)
   }
-  if (cat && cat === app.data.plans[contractId]?.cat) return ''
+  if (cat && cat === s.plans[contractId]?.cat) return ''
   if (app.demo && remember && (!cat || isExample(cat))) {
-    app.data.mlStats ??= {}
-    app.data.mlStats.pending = (app.data.mlStats.pending || 0) + 1
+    s.mlStats ??= {}
+    s.mlStats.pending = (s.mlStats.pending || 0) + 1
   }
   return cat
 }

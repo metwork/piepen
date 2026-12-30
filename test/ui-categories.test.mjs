@@ -313,7 +313,7 @@ uiTest(
     })
 
     await bookingTest('many bookings that follow are listed step by step', async () => {
-      const open = async (count) => {
+      const open = async (count, term) => {
         await page(
           withBookings +
             `
@@ -321,14 +321,14 @@ uiTest(
           for (let i = 0; i <= ${count}; i++) booking({ date: day(app.today, -i), amount: -1000 - 10 * i })
           show(app.data.rows.find((r) => r.name === 'Testladen'))`,
         )
-        await chooseCategory('restaurants')
+        await chooseCategory(term)
         await click('.txReach')
       }
       const shown = () =>
         page(`
         const lines = [...document.querySelector('.followerList').children]
         return [lines.filter((x) => x.matches('label')).length, lines.at(-1).textContent.slice(0, 9)]`)
-      await open(70)
+      await open(70, 'restaurants')
       assert.deepEqual(await shown(), [8, '62 ältere'])
       await click('.follower')
       await click('[data-act=olderFollowers]')
@@ -339,7 +339,7 @@ uiTest(
       assert.equal(await text('.txReach'), '69 weitere und alle künftigen')
       assert.equal(await visible('.follower .stays'), true)
       // A button for the last two would take as much room as they do.
-      await open(10)
+      await open(10, 'drogerie')
       assert.equal((await shown())[0], 10)
       assert.deepEqual(errors, [])
     })
@@ -816,7 +816,7 @@ uiTest(
       assert.deepEqual(shown, {
         first: ['Sonstiges', 'Keine passende Regel gefunden', confirm, false],
         offered: [true, false],
-        chosen: ['Geschenke', '', 'von Testfirma 5678' + reach, true],
+        chosen: ['Geschenke', '', 'von Testfirma 5678' + reach, false],
         saved: [gift, 'Sonstiges?,Geschenke', ['Geschenke']],
         again: ['Geschenke', '', '', false],
         automatic: [other, 'Sonstiges?,Sonstiges?', []],

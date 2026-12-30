@@ -11,6 +11,7 @@ import {
   message,
   saving,
   uiTest,
+  windowMessage,
   withBanks,
   withBookings,
   withContracts,
@@ -315,13 +316,12 @@ uiTest(
 
     const press = (selector) =>
       page('document.querySelector(' + JSON.stringify(selector) + ').click()')
-    // Gives the booking on screen another category and saves it.
+    // Gives the booking on screen another category, which is saved right away.
     const changeCategory = (cat) =>
       page(
         "const cat = document.querySelector('#cat'); cat.value = " +
           JSON.stringify(cat) +
-          "; cat.dispatchEvent(new Event('change', { bubbles: true }));" +
-          "document.querySelector('dialog form').requestSubmit()",
+          "; cat.dispatchEvent(new Event('change', { bubbles: true }))",
       )
     await bookingTest('the statement opens the bookings behind each of its lines', async () => {
       await open('statistics')
@@ -435,7 +435,8 @@ uiTest(
       // A booking with another category is gone from the list, and an empty list closes.
       await press('dialog [data-act^="edit-"]')
       await changeCategory('Geschenke')
-      await until(message, /^Buchung gespeichert/)
+      await until(windowMessage, /^Buchung gespeichert/)
+      await press(back)
       assert.deepEqual(await shown(), [
         food[0],
         now + ' · 2 Buchungen',
@@ -445,6 +446,7 @@ uiTest(
       ])
       await press('dialog [data-act^="hold-"]')
       await changeCategory('Geschenke')
+      await press(back)
       assert.deepEqual(await shown(), [
         food[0],
         now + ' · 1 Buchung',
@@ -455,6 +457,7 @@ uiTest(
       await openLine('Haustiere')
       await press('dialog [data-act^="edit-"]')
       await changeCategory('Geschenke')
+      await press(back)
       assert.equal(await shown(), false)
       assert.deepEqual(await lines(), [
         ...groups,
