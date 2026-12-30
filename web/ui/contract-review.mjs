@@ -1,6 +1,6 @@
 // The page that asks what only a person can tell: whether a recognised contract is one, whether two
 // alike are the same and why a debit did not arrive. The last two have windows of their own.
-import { category, paymentKey } from '../../shared/engine.mjs'
+import { category, confirmContract, paymentKey } from '../../shared/engine.mjs'
 import { decidePair, distinctBillingDays } from '../../shared/forecast.mjs'
 import { ordinal, t } from '../../shared/language.mjs'
 import { itemHeader } from './bookings.mjs'
@@ -33,8 +33,8 @@ function entry(c) {
 }
 export const confirmListed = (index) =>
   answer('confirmListed-' + index, () => {
-    const { id, interval } = contractAt(index)
-    app.data.cycles[id] = interval
+    const c = contractAt(index)
+    confirmContract(app.data, c, c.interval, app.today)
     return save(t('Contract confirmed'))
   })
 export const rejectListed = (index) =>

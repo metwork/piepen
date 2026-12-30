@@ -414,8 +414,9 @@ function savedStarts(s) {
     return base ? [{ id, base, date, amount: +amount, own: !!own }] : []
   })
 }
-export const ownId = (base, r) => base + '|' + r.date + '|' + r.amount + '|own'
-const settled = (s, id) => s.cycles[id] != null || !!s.plans?.[id]
+export const datedId = (base, r) => base + '|' + r.date + '|' + r.amount
+export const ownId = (base, r) => datedId(base, r) + '|own'
+export const settled = (s, id) => s.cycles[id] != null || !!s.plans?.[id]
 const begins = (r, start) => r.date === start.date && r.amount === start.amount
 // The series a saved identifier belongs to: the one that begins with its payment or has it. If the
 // payment was taken out since, the one that begins on the same day of another month with the same
@@ -445,8 +446,11 @@ function savedId(s, starts, series, rows) {
 function partnerSeries(s, today, saved, canonical, manual, rest) {
   if (!rest.length) return []
   const keys = [...new Set(rest.map(cycleKey))]
+  // That a payment service is no contract says nothing about the shops Piepen knows behind it.
+  const isService = (k) => rest.some((r) => cycleKey(r) === k && serviceOf(r.name))
+  const decided = (k) => s.cycles[k] || (s.cycles[k] === 0 && !isService(k))
   const pinned = [...new Set([...keys, canonical])].filter(
-    (k) => !s.plans?.[k]?.source && (s.plans?.[k] || s.cycles[k] != null),
+    (k) => !s.plans?.[k]?.source && (s.plans?.[k] || decided(k)),
   )
   if (pinned.length > 1) return keys.map((k) => [k, rest.filter((r) => cycleKey(r) === k)])
   const base = pinned[0] || canonical
@@ -457,7 +461,7 @@ function partnerSeries(s, today, saved, canonical, manual, rest) {
   const allowed = (list) => (rejected ? list.filter(([id]) => s.cycles[id]) : list)
   const named = pinned.length > 0 && !rejected
   // Preserve user-defined schedules and assignments, including split tracks.
-  if (!s.cycles[base] && !rest.some((r) => s.cycles[base + '|' + r.date + '|' + r.amount])) {
+  if (!s.cycles[base] && !rest.some((r) => s.cycles[datedId(base, r)])) {
     const payments = rest.filter((r) => !isTopUp(r))
     if (!payments.length) return []
     if (payments.length !== rest.length) rest = payments
@@ -485,7 +489,7 @@ function partnerSeries(s, today, saved, canonical, manual, rest) {
       return paid.length > 0 && paid.every((r) => t.slice(0, 2).includes(r))
     })
   const divided = series.map((t) => {
-    let id = savedId(s, starts, series, t) || base + '|' + t[0].date + '|' + t[0].amount
+    let id = savedId(s, starts, series, t) || datedId(base, t[0])
     if (named && !used.has(base) && !isOwn(t)) id = base
     if (used.has(id)) id += '|' + used.size
     used.add(id)

@@ -275,6 +275,100 @@ uiTest(
       assert.deepEqual(errors, [])
     })
 
+    await bookingTest('a suggestion beside contracts is only about its own payments', async () => {
+      await page(
+        withBookings +
+          `
+        Object.assign(app.data, { rows: [], plans: {}, cycles: {} })
+        const pay = (amount, date) => booking({ name: 'Musterwerk', amount, date })
+        for (let i = 0; i < 6; i++) {
+          pay(-10500, month(day(app.today, -2), -i))
+          pay(-2000, month(day(app.today, -12), -i))
+        }
+        pay(-15900, day(app.today, -1))
+        for (const n of [70, 110]) pay(-15500, day(app.today, -n))
+        prepare(app.data)
+        window.before = structuredClone(app.data)`,
+      )
+      const ask = async () => {
+        await page(
+          withBookings +
+            "app.data = structuredClone(window.before); location.hash = 'review'; render()",
+        )
+        assert.deepEqual(await reviewed(), [
+          'Vorschläge: Musterwerk',
+          'Schon eingeplant: Musterwerk, Musterwerk',
+        ])
+      }
+      // Each contract with its name, its amount, whether it is confirmed and how many payments it has.
+      const contracts = () =>
+        page(
+          withBookings +
+            `
+          const list = app.active.map((c) => [c.name, c.amount, c.manual, c.rows.length])
+          return list.sort((a, b) => a[1] - b[1])`,
+        )
+      const others = [-10500, -2000].map((amount) => ['Musterwerk', amount, false, 6])
+      await ask()
+      await click('main [data-act="confirmListed-2"]')
+      await until(message, /^Vertrag bestätigt/)
+      assert.deepEqual(await contracts(), [['Musterwerk', -15900, true, 3], ...others])
+      assert.deepEqual(await reviewed(), ['Schon eingeplant: Musterwerk, Musterwerk'])
+
+      await ask()
+      await click('main [data-act="rejectListed-2"]')
+      await until(message, /^Kein Vertrag/)
+      assert.deepEqual(await contracts(), others)
+      assert.deepEqual(await reviewed(), ['Schon eingeplant: Musterwerk, Musterwerk'])
+
+      // Its window shows what saving leads to, also after a look at one of the bookings.
+      await ask()
+      await click('main [data-act="plan-2"]')
+      const steps = await page(
+        withContracts +
+          `
+        const seen = () => [header()[2], states()[0], q('[name=interval]').value]
+        const steps = [seen()]
+        set('interval', '1')
+        steps.push(seen(), header()[1])
+        q('.contractBookings [data-pay^="open-"]').click()
+        q('dialog [name=memo]').value = 'Notiz'
+        q('dialog form').requestSubmit()
+        while (!q('.contractBookings')) await new Promise((done) => setTimeout(done, 5))
+        steps.push(seen())
+        drop(2)
+        press('rename')
+        set('title', 'Mein Vertrag')
+        steps.push(seen(), header()[0])
+        return steps`,
+      )
+      const next = steps.splice(2, 1)[0]
+      assert.match(next, /^Nächste Zahlung/)
+      const amount = '-159,00\u00a0€'
+      assert.deepEqual(steps, [
+        [amount, { kept: 3 }, '2'],
+        [amount, { kept: 3 }, '1'],
+        [amount, { kept: 3 }, '1'],
+        [amount, { kept: 2, removed: 1 }, '1'],
+        'Mein Vertrag',
+      ])
+      await click('[data-act=confirmPlan]')
+      await until(message, /^Vertrag gespeichert/)
+      assert.deepEqual(await contracts(), [['Mein Vertrag', -15900, true, 2], ...others])
+      const loose = await page(
+        withBookings +
+          'return app.data.rows.filter((r) => r.contractId === "none").map((r) => r.amount)',
+      )
+      assert.deepEqual(loose, [-15500])
+
+      await ask()
+      await click('main [data-act="plan-2"]')
+      await click('[data-act=rejectPlan]')
+      await until(message, /^Kein Vertrag/)
+      assert.deepEqual(await contracts(), others)
+      assert.deepEqual(errors, [])
+    })
+
     await bookingTest('a debit that did not arrive has four answers', async () => {
       await page(
         withBookings +

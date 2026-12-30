@@ -9347,7 +9347,8 @@ function savedStarts(s) {
     return base2 ? [{ id, base: base2, date: date3, amount: +amount, own: !!own }] : [];
   });
 }
-var ownId = (base2, r) => base2 + "|" + r.date + "|" + r.amount + "|own";
+var datedId = (base2, r) => base2 + "|" + r.date + "|" + r.amount;
+var ownId = (base2, r) => datedId(base2, r) + "|own";
 var settled = (s, id) => s.cycles[id] != null || !!s.plans?.[id];
 var begins = (r, start) => r.date === start.date && r.amount === start.amount;
 function seriesOf(s, start, series) {
@@ -9366,8 +9367,10 @@ function savedId(s, starts, series, rows2) {
 function partnerSeries(s, today, saved2, canonical, manual, rest) {
   if (!rest.length) return [];
   const keys = [...new Set(rest.map(cycleKey))];
+  const isService = (k) => rest.some((r) => cycleKey(r) === k && serviceOf(r.name));
+  const decided = (k) => s.cycles[k] || s.cycles[k] === 0 && !isService(k);
   const pinned = [.../* @__PURE__ */ new Set([...keys, canonical])].filter(
-    (k) => !s.plans?.[k]?.source && (s.plans?.[k] || s.cycles[k] != null)
+    (k) => !s.plans?.[k]?.source && (s.plans?.[k] || decided(k))
   );
   if (pinned.length > 1) return keys.map((k) => [k, rest.filter((r) => cycleKey(r) === k)]);
   const base2 = pinned[0] || canonical;
@@ -9376,7 +9379,7 @@ function partnerSeries(s, today, saved2, canonical, manual, rest) {
   if (rejected && !starts.some((x) => s.cycles[x.id])) return [];
   const allowed = (list) => rejected ? list.filter(([id]) => s.cycles[id]) : list;
   const named = pinned.length > 0 && !rejected;
-  if (!s.cycles[base2] && !rest.some((r) => s.cycles[base2 + "|" + r.date + "|" + r.amount])) {
+  if (!s.cycles[base2] && !rest.some((r) => s.cycles[datedId(base2, r)])) {
     const payments2 = rest.filter((r) => !isTopUp(r));
     if (!payments2.length) return [];
     if (payments2.length !== rest.length) rest = payments2;
@@ -9399,7 +9402,7 @@ function partnerSeries(s, today, saved2, canonical, manual, rest) {
     return paid.length > 0 && paid.every((r) => t2.slice(0, 2).includes(r));
   });
   const divided = series.map((t2) => {
-    let id = savedId(s, starts, series, t2) || base2 + "|" + t2[0].date + "|" + t2[0].amount;
+    let id = savedId(s, starts, series, t2) || datedId(base2, t2[0]);
     if (named && !used.has(base2) && !isOwn(t2)) id = base2;
     if (used.has(id)) id += "|" + used.size;
     used.add(id);
@@ -10577,24 +10580,48 @@ function dropContract(s, id, rows2, today) {
   if (!paid.has(id)) s.cycles[id] = 0;
   for (const [partner, r] of paid.has(id) ? paid : []) {
     const others = [...groups.keys()].some((k) => k.startsWith(partner + "|"));
-    s.cycles[others ? partner + "|" + r.date + "|" + r.amount : partner] = 0;
+    const single = datedId(partner, r);
+    s.cycles[others && rowsWith(s, today, single, 0).includes(r) ? single : partner] = 0;
   }
 }
-function looseId(s, r, active) {
+function hasOthers(s, r, active) {
   const base2 = partnerKey(r, s);
-  const own = ownId(base2, r);
   const saved2 = Object.keys({ ...s.cycles, ...s.plans }).some(
     (id) => id.startsWith(base2) && (s.cycles[id] || s.plans[id])
   );
   const running = active.some((c) => c.rows.some((x) => partnerKey(x, s) === base2));
-  const shared = saved2 || running || serviceOf(partnerName(r, s)) || s.cycles[own] === 0;
-  return shared ? own : base2;
+  return saved2 || running || !!serviceOf(partnerName(r, s));
+}
+function looseId(s, r, active) {
+  const base2 = partnerKey(r, s);
+  const own = ownId(base2, r);
+  return s.cycles[own] === 0 || hasOthers(s, r, active) ? own : base2;
+}
+function rowsWith(s, today, id, interval) {
+  const cycles = { ...s.cycles, [id]: interval };
+  return contractGroups({ ...s, cycles }, today).get(id) || [];
 }
 function beginContract(s, id, r, interval, today) {
-  const cycles = { ...s.cycles, [id]: interval };
-  const rows2 = contractGroups({ ...s, cycles }, today).get(id);
-  const alone = !rows2?.includes(r) || isCrowded(rows2);
+  const rows2 = rowsWith(s, today, id, interval);
+  const alone = !rows2.includes(r) || isCrowded(rows2);
   s.cycles[alone ? ownId(partnerKey(r, s), r) : id] = interval;
+}
+function confirmContract(s, { id, rows: rows2 }, interval, today) {
+  const [newest, ...older] = rows2;
+  const goesOn = () => {
+    const held = rowsWith(s, today, id, interval);
+    return held.includes(newest) && !held.some((r) => r.date > newest.date);
+  };
+  if (newest && !s.cycles[id] && !goesOn()) {
+    const plan = s.plans[id];
+    delete s.plans[id];
+    id = ownId(partnerKey(newest, s), newest);
+    if (plan) s.plans[id] = plan;
+    for (const r of older) r.contractId = id;
+    if (rowsWith(s, today, id, interval).length > rows2.length) newest.contractId = id;
+  }
+  s.cycles[id] = interval;
+  return id;
 }
 function leaveAccount(s, account2, today) {
   const rows2 = s.rows.filter((r) => r.account !== account2);
@@ -10719,6 +10746,7 @@ function pastPeriod(starts, today, offset2) {
   const first = starts[0];
   return { start: month(first, index2), end: day(month(first, index2 + 1), -1) };
 }
+var restId = (key2) => key2 + "|rest";
 function irregular(s, today, active) {
   const review2 = [];
   const covered = new Set(active.flatMap((c) => c.rows));
@@ -10732,12 +10760,12 @@ function irregular(s, today, active) {
   for (const r of s.rows) {
     if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer) continue;
     const k = cycleKey(r);
-    if (s.cycles[partnerKey(r, s)] === 0 || s.plans?.[k]?.end || s.cycles[k] === 0 || groups.get(k) === null)
+    if (s.cycles[partnerKey(r, s)] === 0 || s.plans?.[k]?.end || s.cycles[k] === 0 || s.cycles[restId(k)] === 0 || groups.get(k) === null)
       continue;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(r);
   }
-  const possible = review2;
+  const possible = [];
   for (const [id, rows2] of groups) {
     if (!rows2 || rows2.length < 3) continue;
     rows2.sort((a, b) => b.date.localeCompare(a.date));
@@ -10760,7 +10788,21 @@ function irregular(s, today, active) {
       )
     });
   }
-  return possible;
+  const all2 = [...review2, ...possible];
+  const shared = (c) => hasOthers(s, c, [...active, ...all2.filter((x) => x !== c)]);
+  for (const c of review2) {
+    if (c.id !== partnerKey(c, s) || !shared(c)) continue;
+    const [newest] = c.rows;
+    const id = datedId(c.id, newest);
+    if (rowsWith(s, today, id, 0).includes(newest)) c.id = id;
+  }
+  const saved2 = [...contractGroups(s, today)].filter(([id]) => settled(s, id));
+  for (const c of possible) {
+    const mine = saved2.filter(([, rows2]) => rows2.some((r) => c.rows.includes(r))).map(([id]) => id);
+    const free = mine.find((id) => !all2.some((x) => x !== c && x.id === id));
+    if (free || shared(c)) c.id = free || restId(c.id);
+  }
+  return all2;
 }
 
 // shared/forecast.mjs
@@ -15025,8 +15067,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.30-4";
-var fingerprint = "c5e3ccaadd18";
+var version = "2026.12.30-5";
+var fingerprint = "9c517a50671b";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -17571,7 +17613,8 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
     )[0],
     draft: () => ({ removed: [...removed], added: joined(), all: all2 }),
     touches: (r) => removed.has(r) || added.has(r),
-    // Both also take a copy of the data with its rows in the same order.
+    // All of these also take a copy of the data with its rows in the same order.
+    kept: (s) => kept().map((r) => s.rows[app.data.rows.indexOf(r)]),
     release(s) {
       for (const r of left2()) {
         const row = s.rows[app.data.rows.indexOf(r)];
@@ -17849,14 +17892,16 @@ function planForm(c, draft = {}) {
   const bookingList = form.querySelector(".contractBookings");
   const editBookings = (chosen) => bookingEditor(bookingList, c, chosen, { income, current, changed: update, open: openBooking });
   let bookings2 = editBookings(draft);
-  const copy = () => ({
-    ...app.data,
-    plans: { ...app.data.plans },
-    cycles: { ...app.data.cycles },
-    rows: app.data.rows.map(
-      (r) => bookings2.touches(r) || r.contractId && r.contractId === c.id ? { ...r } : r
-    )
-  });
+  const copy = () => {
+    const mine = new Set(c.rows);
+    const touched = (r) => bookings2.touches(r) || mine.has(r) || r.contractId && r.contractId === c.id;
+    return {
+      ...app.data,
+      plans: { ...app.data.plans },
+      cycles: { ...app.data.cycles },
+      rows: app.data.rows.map((r) => touched(r) ? { ...r } : r)
+    };
+  };
   function write(s, f) {
     let { id } = c;
     const own = f.title.trim();
@@ -17883,7 +17928,7 @@ function planForm(c, draft = {}) {
         title: titleBy(newest),
         cat: f.planCat
       };
-      s.cycles[id] = +f.interval;
+      id = confirmContract(s, { id, rows: bookings2.kept(s) }, +f.interval, app.today);
     }
     bookings2.assign(s, id);
     return id;
@@ -18037,8 +18082,8 @@ function entry2(c) {
   return '<div class="reviewEntry">' + contractLine(c) + '<div class="pairActions">' + btn("rejectListed-" + place, t("Not a contract")) + btn("confirmListed-" + place, icon("check") + t("Confirm")) + "</div></div>";
 }
 var confirmListed = (index2) => answer("confirmListed-" + index2, () => {
-  const { id, interval } = contractAt(index2);
-  app.data.cycles[id] = interval;
+  const c = contractAt(index2);
+  confirmContract(app.data, c, c.interval, app.today);
   return save(t("Contract confirmed"));
 });
 var rejectListed = (index2) => answer("rejectListed-" + index2, () => rejectContract(contractAt(index2)));

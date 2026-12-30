@@ -3,6 +3,7 @@ import { contractName, recognitionReason } from '../../shared/contracts.mjs'
 import {
   category,
   cents,
+  confirmContract,
   day,
   dropContract,
   openAccounts,
@@ -366,14 +367,17 @@ export function planForm(c, draft = {}) {
   const editBookings = (chosen) =>
     bookingEditor(bookingList, c, chosen, { income, current, changed: update, open: openBooking })
   let bookings = editBookings(draft)
-  const copy = () => ({
-    ...app.data,
-    plans: { ...app.data.plans },
-    cycles: { ...app.data.cycles },
-    rows: app.data.rows.map((r) =>
-      bookings.touches(r) || (r.contractId && r.contractId === c.id) ? { ...r } : r,
-    ),
-  })
+  const copy = () => {
+    const mine = new Set(c.rows)
+    const touched = (r) =>
+      bookings.touches(r) || mine.has(r) || (r.contractId && r.contractId === c.id)
+    return {
+      ...app.data,
+      plans: { ...app.data.plans },
+      cycles: { ...app.data.cycles },
+      rows: app.data.rows.map((r) => (touched(r) ? { ...r } : r)),
+    }
+  }
   // Puts the choices into the data or into a copy of it and returns the id of the contract.
   function write(s, f) {
     let { id } = c
@@ -404,7 +408,7 @@ export function planForm(c, draft = {}) {
         title: titleBy(newest),
         cat: f.planCat,
       }
-      s.cycles[id] = +f.interval
+      id = confirmContract(s, { id, rows: bookings.kept(s) }, +f.interval, app.today)
     }
     bookings.assign(s, id)
     return id

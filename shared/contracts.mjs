@@ -4,6 +4,7 @@ import { special } from './category-names.mjs'
 import {
   closePrice,
   contractGroups,
+  datedId,
   intervals,
   isCrowded,
   isTopUp,
@@ -12,6 +13,7 @@ import {
   ownId,
   partnerKey,
   partnerName,
+  settled,
   subscription,
   trackRows,
 } from './contract-groups.mjs'
@@ -465,32 +467,62 @@ export function dropContract(s, id, rows, today) {
   delete s.cycles[id]
   if (!paid.has(id)) s.cycles[id] = 0
   // The identifier of a partner stands for all payments to it. Beside other contracts only this
-  // one ends.
+  // one ends, if the date leads back to it. Otherwise those stay that the user confirmed.
   for (const [partner, r] of paid.has(id) ? paid : []) {
     const others = [...groups.keys()].some((k) => k.startsWith(partner + '|'))
-    s.cycles[others ? partner + '|' + r.date + '|' + r.amount : partner] = 0
+    const single = datedId(partner, r)
+    s.cycles[others && rowsWith(s, today, single, 0).includes(r) ? single : partner] = 0
   }
 }
-// The identifier for what the user decides about a payment outside of all contracts. The one of the
-// partner stands for all payments to it. So beside other contracts the payment has its own, and
-// behind a payment service as well.
-export function looseId(s, r, active) {
+// Whether there is more with the partner of a payment outside of all contracts than this one: other
+// contracts, or the shops behind a payment service.
+function hasOthers(s, r, active) {
   const base = partnerKey(r, s)
-  const own = ownId(base, r)
   const saved = Object.keys({ ...s.cycles, ...s.plans }).some(
     (id) => id.startsWith(base) && (s.cycles[id] || s.plans[id]),
   )
   const running = active.some((c) => c.rows.some((x) => partnerKey(x, s) === base))
-  const shared = saved || running || serviceOf(partnerName(r, s)) || s.cycles[own] === 0
-  return shared ? own : base
+  return saved || running || !!serviceOf(partnerName(r, s))
+}
+// The identifier for what the user decides about such a payment. The one of the partner stands for
+// all payments to it. So beside others the payment has its own.
+export function looseId(s, r, active) {
+  const base = partnerKey(r, s)
+  const own = ownId(base, r)
+  return s.cycles[own] === 0 || hasOthers(s, r, active) ? own : base
+}
+// The payments that this decision would be about.
+function rowsWith(s, today, id, interval) {
+  const cycles = { ...s.cycles, [id]: interval }
+  return contractGroups({ ...s, cycles }, today).get(id) || []
 }
 // Makes a payment outside of all contracts one with this interval. All payments to the partner can
 // only be the contract if it holds this one and they keep their distance.
 export function beginContract(s, id, r, interval, today) {
-  const cycles = { ...s.cycles, [id]: interval }
-  const rows = contractGroups({ ...s, cycles }, today).get(id)
-  const alone = !rows?.includes(r) || isCrowded(rows)
+  const rows = rowsWith(s, today, id, interval)
+  const alone = !rows.includes(r) || isCrowded(rows)
   s.cycles[alone ? ownId(partnerKey(r, s), r) : id] = interval
+}
+// Confirms a contract with the payments it shows, newest first, and returns its identifier. If the
+// one it had leads to another newest payment, the contract gets one of its own. That is named after
+// the newest one it shows, because there it goes on. Once confirmed, a contract keeps the one it has.
+export function confirmContract(s, { id, rows }, interval, today) {
+  const [newest, ...older] = rows
+  const goesOn = () => {
+    const held = rowsWith(s, today, id, interval)
+    return held.includes(newest) && !held.some((r) => r.date > newest.date)
+  }
+  if (newest && !s.cycles[id] && !goesOn()) {
+    const plan = s.plans[id]
+    delete s.plans[id]
+    id = ownId(partnerKey(newest, s), newest)
+    if (plan) s.plans[id] = plan
+    for (const r of older) r.contractId = id
+    // Nothing of another contract comes along.
+    if (rowsWith(s, today, id, interval).length > rows.length) newest.contractId = id
+  }
+  s.cycles[id] = interval
+  return id
 }
 // Contracts that go on with another account keep their settings when the first one is removed.
 export function leaveAccount(s, account, today) {
@@ -657,6 +689,8 @@ export function pastPeriod(starts, today, offset) {
   const first = starts[0]
   return { start: month(first, index), end: day(month(first, index + 1), -1) }
 }
+// What is left over beside the contracts with a partner. This identifier only keeps that it is none.
+const restId = (key) => key + '|rest'
 export function irregular(s, today, active) {
   const review = []
   // A rejected track must not come back as a generic merchant suggestion.
@@ -675,13 +709,14 @@ export function irregular(s, today, active) {
       s.cycles[partnerKey(r, s)] === 0 ||
       s.plans?.[k]?.end ||
       s.cycles[k] === 0 ||
+      s.cycles[restId(k)] === 0 ||
       groups.get(k) === null
     )
       continue
     if (!groups.has(k)) groups.set(k, [])
     groups.get(k).push(r)
   }
-  const possible = review
+  const possible = []
   for (const [id, rows] of groups) {
     if (!rows || rows.length < 3) continue
     rows.sort((a, b) => b.date.localeCompare(a.date))
@@ -710,5 +745,22 @@ export function irregular(s, today, active) {
       ),
     })
   }
-  return possible
+  // The identifier of a partner stands for all payments to it, so beside others a suggestion gets
+  // its own. A series is named after its newest payment if that leads back to it. What is left over
+  // keeps the settings that some of its payments already have.
+  const all = [...review, ...possible]
+  const shared = (c) => hasOthers(s, c, [...active, ...all.filter((x) => x !== c)])
+  for (const c of review) {
+    if (c.id !== partnerKey(c, s) || !shared(c)) continue
+    const [newest] = c.rows
+    const id = datedId(c.id, newest)
+    if (rowsWith(s, today, id, 0).includes(newest)) c.id = id
+  }
+  const saved = [...contractGroups(s, today)].filter(([id]) => settled(s, id))
+  for (const c of possible) {
+    const mine = saved.filter(([, rows]) => rows.some((r) => c.rows.includes(r))).map(([id]) => id)
+    const free = mine.find((id) => !all.some((x) => x !== c && x.id === id))
+    if (free || shared(c)) c.id = free || restId(c.id)
+  }
+  return all
 }

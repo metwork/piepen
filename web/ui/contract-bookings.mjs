@@ -238,7 +238,8 @@ export function bookingEditor(box, c, draft, { income, changed, open, current = 
       )[0],
     draft: () => ({ removed: [...removed], added: joined(), all }),
     touches: (r) => removed.has(r) || added.has(r),
-    // Both also take a copy of the data with its rows in the same order.
+    // All of these also take a copy of the data with its rows in the same order.
+    kept: (s) => kept().map((r) => s.rows[app.data.rows.indexOf(r)]),
     release(s) {
       for (const r of left()) {
         const row = s.rows[app.data.rows.indexOf(r)]

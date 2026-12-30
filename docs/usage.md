@@ -217,7 +217,7 @@ A payment between two dates of a contract with another amount, such as a refund 
 
 Two similar purchases in everyday spending categories generally need a subscription indicator. Irregular suggestions enter the forecast only after confirmation.
 
-**Contracts → Review** collects everything Piepen is not sure about. Below each detected contract stands the reason for it, and you answer right there with **Confirm** or **Not a contract**. In the list of contracts, **Not confirmed** marks those that still wait for an answer. The page also asks about three special cases:
+**Contracts → Review** collects everything Piepen is not sure about. Below each detected contract stands the reason for it, and you answer right there with **Confirm** or **Not a contract**. In the list of contracts, **Not confirmed** marks those that still wait for an answer. If there is more than one contract or suggestion with a counterparty, each answer is only about the payments shown there. After **Not a contract** Piepen only asks again if later payments look like a contract. The page also asks about three special cases:
 
 - **Possible duplicates** and **Parallel subscriptions** show two series with the same provider and amount, on different accounts or on two days of the month. Decide whether they are one contract or two. One contract keeps the bookings of both and plans only one of the debits. Two contracts get names of their own.
 - **Payment missing?** names a debit that is at least seven days late, once the bank has sent data since. The contract may be over, the payment may come later, or its amount, day or interval may have changed.

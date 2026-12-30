@@ -55,6 +55,7 @@ export {
 export {
   setContract,
   beginContract,
+  confirmContract,
   bookingContracts,
   dropContract,
   leaveAccount,
