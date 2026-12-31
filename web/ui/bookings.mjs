@@ -1,7 +1,7 @@
 // How bookings are described, in lists as well as in windows about one of them.
 import { categoryInfo, pendingRows } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { budgetDate } from '../../shared/purchases.mjs'
+import { cardDate } from '../../shared/purchases.mjs'
 import { dot, labelText } from './category-look.mjs'
 import { amountTag, btn, date, esc, icon } from './dom.mjs'
 import { bookingBadge, shopLine, shopTitle } from './shops.mjs'
@@ -73,7 +73,7 @@ export function rows(list, showDate = true) {
         note:
           (r.pending ? ' · ' + t('Pending') : '') +
           (app.page === 'transactions' ? ' · ' + esc(account(r.account).name) : ''),
-        day: !showDate ? '' : r.pending ? budgetDate(r) : r.date,
+        day: !showDate ? '' : r.pending ? cardDate(r) : r.date,
       },
     )
   return list.map(row).join('') || '<p>' + t('No matching transactions.') + '</p>'

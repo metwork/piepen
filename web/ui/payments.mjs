@@ -1,7 +1,7 @@
 // Expected payments of contracts: their lines and the window of a single one.
 import { payments, setPaymentExcluded } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { budgetDate } from '../../shared/purchases.mjs'
+import { cardDate } from '../../shared/purchases.mjs'
 import { bookingRow, itemHeader, pendingAction } from './bookings.mjs'
 import { periods } from './contract-lines.mjs'
 import {
@@ -42,7 +42,7 @@ export function paymentRows(items, { weekday = false } = {}) {
   const format = { ...(weekday && { weekday: 'short' }), day: 'numeric', month: 'short' }
   return items
     .map((r) => {
-      const due = r.pending ? budgetDate(r) : r.date
+      const due = r.pending ? cardDate(r) : r.date
       const state = r.pending
         ? t('Pending')
         : r.excluded

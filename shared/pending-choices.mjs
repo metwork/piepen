@@ -3,7 +3,7 @@
 import { distance } from './dates.mjs'
 import { normalizeShop } from './merchants.mjs'
 import { payeeOf } from './payee-in-text.mjs'
-import { budgetDate } from './purchases.mjs'
+import { cardDate } from './purchases.mjs'
 import { withoutVisa } from './rows.mjs'
 
 // One of the names can be cut off.
@@ -20,7 +20,7 @@ function gap(choice, r) {
   if (choice.account !== r.account) return Infinity
   if (choice.bankId && choice.bankId === r.bankId) return -1
   if (!sameShop(choice, r)) return Infinity
-  const late = distance(budgetDate(r), budgetDate(choice))
+  const late = distance(cardDate(r), cardDate(choice))
   if (choice.amount !== r.amount) return late ? Infinity : longest + 1
   if (late && choice.purchaseDate && r.purchaseDate) return Infinity
   return late >= -5 && late <= longest ? Math.abs(late) : Infinity

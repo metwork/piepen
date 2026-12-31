@@ -10,7 +10,7 @@ import {
   special,
 } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { budgetDate } from '../../shared/purchases.mjs'
+import { cardDate } from '../../shared/purchases.mjs'
 import { categoryProposal, categoryRow, wireCategory } from './booking-category.mjs'
 import { choiceSaver, contractsAfter, writeBooking, writePending } from './booking-changes.mjs'
 import { merchantHistory, wireChart } from './booking-chart.mjs'
@@ -51,7 +51,7 @@ function otherDates(r) {
   if (r.purchaseDate && r.purchaseDate !== r.date)
     return fact(t('Purchase date'), longDate(r.purchaseDate))
   if (r.reservedOn && r.reservedOn !== r.date)
-    return fact(t('In the budget'), t('Since {day}', { day: longDate(r.reservedOn) }))
+    return fact(t('Reservation'), t('Since {day}', { day: longDate(r.reservedOn) }))
   return ''
 }
 // A very long purpose starts with its first words. The button shows the rest in place.
@@ -84,7 +84,7 @@ function contractChoices(r, c) {
     assignments[r.contractId] = t('Previous assignment')
   return assignments
 }
-const bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : r.date))
+const bookingHeader = (r) => itemHeader(r, longDate(r.pending ? cardDate(r) : r.date))
 // Who paid whom. The account of the booking is always one of the two.
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r)
