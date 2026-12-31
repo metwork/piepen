@@ -203,7 +203,7 @@ uiTest(
         numbered: [...from, 'An: ' + number],
         card: [...from, 'An: Testladen', 'Kaufdatum: ' + before],
         sameDay: [...from, 'An: Testladen'],
-        reserved: [...from, 'An: Testladen', 'Im Budget: Seit ' + yesterday],
+        reserved: [...from, 'An: Testladen', 'Vormerkung: Seit ' + yesterday],
         pending: [
           ...from,
           'An: Testladen\n' + number,

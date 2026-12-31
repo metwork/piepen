@@ -13,7 +13,7 @@ import { accountIds, archiveFor, contracts, incomePeriod, paymentStart } from '.
 import { t } from './language.mjs'
 import { pendingRows, prepare } from './ledger.mjs'
 import { viaService } from './payment-services.mjs'
-import { bookedUntil, budgetDate } from './purchases.mjs'
+import { bookedUntil } from './purchases.mjs'
 import { unnamed } from './rows.mjs'
 
 function dailyProfile(s, today, recent, fixed, days, active) {
@@ -204,15 +204,12 @@ export function scheduledPayments(
   today,
   end,
   series = paymentContracts(s, today),
-  budgetStart,
   matchOriginalDate = false,
 ) {
   const holds = []
   for (const r of pendingRows(s, today)) {
-    const effective = budgetDate(r)
-    if (budgetStart && (r.purchaseDate || r.reservedOn) && effective < budgetStart) continue
-    const date = effective < today ? today : effective
-    holds.push({ r, date, matchDate: matchOriginalDate ? effective : date })
+    const date = r.date < today ? today : r.date
+    holds.push({ r, date, matchDate: matchOriginalDate ? r.date : date })
   }
   // The day of a reservation and the due date can lie on different sides of the end.
   const last = holds.reduce((a, { date }) => (date > a ? date : a), end)
@@ -334,7 +331,7 @@ export function decidePair(s, keep, other, merge, details) {
 export function missingDebits(s, today) {
   const start = day(today, -45)
   const series = paymentContracts(s, today, start).filter((c) => c.amount < 0 && !c.end)
-  const events = scheduledPayments(s, today, today, series, undefined, true)
+  const events = scheduledPayments(s, today, today, series, true)
   // While the bank sends nothing, nobody knows whether the debit came.
   const heard = new Map((s.accounts || []).map((a) => [a.id, a.transactionsAt]))
   const until = ({ account }) => {
@@ -431,17 +428,11 @@ export function available(s, today) {
   // While the salary is late, the period goes on.
   const end = date > today ? day(date, -1) : bookedUntil(s, today)
   // Everything the bank has booked counts, also for a later day of the period.
-  const booked = s.rows.filter((r) => !r.transfer && budgetDate(r) >= start && budgetDate(r) <= end)
+  const booked = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= end)
   const income = sum(booked.filter((r) => r.amount > 0))
   const spent = 0 - sum(booked.filter((r) => r.amount < 0))
   const days = Math.max(0, distance(date, today))
-  const scheduled = scheduledPayments(
-    s,
-    today,
-    day(date, -1),
-    paymentContracts(s, today, start),
-    start,
-  )
+  const scheduled = scheduledPayments(s, today, day(date, -1), paymentContracts(s, today, start))
   const expected = scheduled.filter((r) => !r.excluded)
   const excluded = scheduled.filter((r) => r.excluded)
   const incoming = sum(expected.filter((r) => r.amount > 0))

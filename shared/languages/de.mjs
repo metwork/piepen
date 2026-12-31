@@ -591,7 +591,6 @@ export default {
   'In Finanzguru, tap your profile at the top right.':
     'Tippe in Finanzguru oben rechts auf dein Profil.',
   'In the background': 'Im Hintergrund',
-  'In the budget': 'Im Budget',
   'in the last 30 days': 'in den letzten 30 Tagen',
   'Include this payment': 'Diesen Termin einplanen',
   'Includes {amount} for contracts still to be charged':
@@ -991,6 +990,7 @@ export default {
   'Repeat password': 'Passwort wiederholen',
   'Required details are missing from a transaction.':
     'Bei einer Buchung fehlen erforderliche Angaben.',
+  Reservation: 'Vormerkung',
   'Reset filters': 'Filter zurücksetzen',
   Restaurants: 'Restaurants',
   'Restore default': 'Standard wiederherstellen',

@@ -5689,7 +5689,6 @@ var init_de = __esm({
       "In detail": "Im Detail",
       "In Finanzguru, tap your profile at the top right.": "Tippe in Finanzguru oben rechts auf dein Profil.",
       "In the background": "Im Hintergrund",
-      "In the budget": "Im Budget",
       "in the last 30 days": "in den letzten 30 Tagen",
       "Include this payment": "Diesen Termin einplanen",
       "Includes {amount} for contracts still to be charged": "Darin {amount} für Verträge, die noch abgebucht werden",
@@ -6049,6 +6048,7 @@ var init_de = __esm({
       "Repeat new password": "Neues Passwort wiederholen",
       "Repeat password": "Passwort wiederholen",
       "Required details are missing from a transaction.": "Bei einer Buchung fehlen erforderliche Angaben.",
+      Reservation: "Vormerkung",
       "Reset filters": "Filter zurücksetzen",
       Restaurants: "Restaurants",
       "Restore default": "Standard wiederherstellen",
@@ -6607,10 +6607,10 @@ function purchaseDate(r, today, transactionDate, cardDetails = false) {
     }
   }
 }
-function budgetDate(r) {
+function cardDate(r) {
   return r.transfer ? r.date : r.purchaseDate || r.reservedOn || r.date;
 }
-var bookedUntil = (s, today) => s.rows.reduce((last, r) => budgetDate(r) > last ? budgetDate(r) : last, today);
+var bookedUntil = (s, today) => s.rows.reduce((last, r) => r.date > last ? r.date : last, today);
 function cardDates(r, today, transactionDate, cardDetails) {
   const purchase = purchaseDate(r, today, transactionDate, cardDetails);
   if (purchase) return { purchaseDate: purchase };
@@ -9667,7 +9667,7 @@ function gap2(choice2, r) {
   if (choice2.account !== r.account) return Infinity;
   if (choice2.bankId && choice2.bankId === r.bankId) return -1;
   if (!sameShop(choice2, r)) return Infinity;
-  const late = distance(budgetDate(r), budgetDate(choice2));
+  const late = distance(cardDate(r), cardDate(choice2));
   if (choice2.amount !== r.amount) return late ? Infinity : longest2 + 1;
   if (late && choice2.purchaseDate && r.purchaseDate) return Infinity;
   return late >= -5 && late <= longest2 ? Math.abs(late) : Infinity;
@@ -10958,13 +10958,11 @@ function settles(s, r, e, change, late) {
   if (!due && change <= 0.5 && Math.abs(late) <= 5) return true;
   return late >= -15 && onlyContract(s, e, name);
 }
-function scheduledPayments(s, today, end, series = paymentContracts(s, today), budgetStart, matchOriginalDate = false) {
+function scheduledPayments(s, today, end, series = paymentContracts(s, today), matchOriginalDate = false) {
   const holds = [];
   for (const r of pendingRows(s, today)) {
-    const effective = budgetDate(r);
-    if (budgetStart && (r.purchaseDate || r.reservedOn) && effective < budgetStart) continue;
-    const date3 = effective < today ? today : effective;
-    holds.push({ r, date: date3, matchDate: matchOriginalDate ? effective : date3 });
+    const date3 = r.date < today ? today : r.date;
+    holds.push({ r, date: date3, matchDate: matchOriginalDate ? r.date : date3 });
   }
   const last = holds.reduce((a, { date: date3 }) => date3 > a ? date3 : a, end);
   const events = payments(s, today, day(last, 15), series);
@@ -11064,7 +11062,7 @@ function decidePair(s, keep, other, merge, details2) {
 function missingDebits(s, today) {
   const start = day(today, -45);
   const series = paymentContracts(s, today, start).filter((c) => c.amount < 0 && !c.end);
-  const events = scheduledPayments(s, today, today, series, void 0, true);
+  const events = scheduledPayments(s, today, today, series, true);
   const heard = new Map((s.accounts || []).map((a) => [a.id, a.transactionsAt]));
   const until = ({ account: account2 }) => {
     const stamp = heard.get(account2);
@@ -11138,17 +11136,11 @@ function available(s, today) {
   if (!period) return null;
   const { start, date: date3 } = period;
   const end = date3 > today ? day(date3, -1) : bookedUntil(s, today);
-  const booked = s.rows.filter((r) => !r.transfer && budgetDate(r) >= start && budgetDate(r) <= end);
+  const booked = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= end);
   const income = sum(booked.filter((r) => r.amount > 0));
   const spent = 0 - sum(booked.filter((r) => r.amount < 0));
   const days = Math.max(0, distance(date3, today));
-  const scheduled = scheduledPayments(
-    s,
-    today,
-    day(date3, -1),
-    paymentContracts(s, today, start),
-    start
-  );
+  const scheduled = scheduledPayments(s, today, day(date3, -1), paymentContracts(s, today, start));
   const expected = scheduled.filter((r) => !r.excluded);
   const excluded = scheduled.filter((r) => r.excluded);
   const incoming = sum(expected.filter((r) => r.amount > 0));
@@ -11307,15 +11299,13 @@ function insightBase(s, today, active) {
   const entry3 = (r, id, pending = false) => {
     const cat = category(r, s, id);
     const contract = byId.get(id);
-    return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: budgetDate(r) };
+    return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: r.date };
   };
   const hold = (r) => entry3(r, r.matchedContract, true);
   const entries = s.rows.filter((r) => !r.transfer && r.amount).map((r) => entry3(r, contractOf.get(r)));
   const open = finder.now?.expected || [];
   const holds = open.filter((r) => r.pending);
   const due = open.filter((r) => !r.pending).map((r) => ({ ...entry3(r, r.id), date: r.date < today ? today : r.date }));
-  const reserved = pendingRows(s, today).filter((r) => r.purchaseDate || r.reservedOn);
-  const held = (offset2) => offset2 ? reserved.filter((r) => within(budgetDate(r), finder.at(offset2))) : holds;
   const history2 = historyStart(s, today);
   const covered = (from) => (p) => distance(from, p.start) <= startTolerance;
   function complete(offset2 = 0, limit = 6) {
@@ -11326,7 +11316,7 @@ function insightBase(s, today, active) {
   }
   const during = (offset2) => {
     const period = finder.at(offset2);
-    return [...entries.filter((e) => within(e.date, period)), ...held(offset2).map(hold)];
+    return [...entries.filter((e) => within(e.date, period)), ...offset2 ? [] : holds.map(hold)];
   };
   const known2 = (offset2) => covered(history2.all)(finder.at(offset2));
   return {
@@ -11338,7 +11328,6 @@ function insightBase(s, today, active) {
     due,
     history: history2,
     known: known2,
-    held,
     during,
     complete,
     main,
@@ -11350,12 +11339,12 @@ function periodStatement(base2, offset2 = 0) {
   const { s, active } = base2;
   const period = base2.at(offset2);
   const now = offset2 ? null : base2.now;
-  const booked = s.rows.filter((r) => within(budgetDate(r), period));
+  const booked = s.rows.filter((r) => within(r.date, period));
   const groups = statementGroups(
     s,
     active,
     booked,
-    now?.expected || base2.held(offset2),
+    now?.expected || [],
     now?.excluded || [],
     base2.contractOf
   );
@@ -15067,8 +15056,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.30-5";
-var fingerprint = "9c517a50671b";
+var version = "2026.12.31";
+var fingerprint = "7f32ac4bc688";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -16003,7 +15992,7 @@ function rows(list, showDate = true) {
       fresh: r.pending ? "" : newDot(r),
       mark: app.active.some((c) => c.rows.includes(r)) ? icon("repeat") : "",
       note: (r.pending ? " · " + t("Pending") : "") + (app.page === "transactions" ? " · " + esc(account(r.account).name) : ""),
-      day: !showDate ? "" : r.pending ? budgetDate(r) : r.date
+      day: !showDate ? "" : r.pending ? cardDate(r) : r.date
     }
   );
   return list.map(row).join("") || "<p>" + t("No matching transactions.") + "</p>";
@@ -16835,7 +16824,7 @@ var contractAt = (index2) => shownContracts()[index2];
 var placeOf = (c) => shownContracts().indexOf(c);
 function dueState(c, { named, format = date2, reserved = app.reserved } = {}) {
   const hold = reserved.get(paymentKey(c));
-  if (hold) return t("Pending") + " · " + format(budgetDate(hold));
+  if (hold) return t("Pending") + " · " + format(cardDate(hold));
   const due = { day: format(c.next) };
   if (app.data.excludedPayments?.includes(paymentKey(c))) return t("Excluded on {day}", due);
   if (c.next < app.today) return t("Overdue since {day}", due);
@@ -17211,7 +17200,7 @@ function otherDates(r) {
   if (r.purchaseDate && r.purchaseDate !== r.date)
     return fact(t("Purchase date"), longDate(r.purchaseDate));
   if (r.reservedOn && r.reservedOn !== r.date)
-    return fact(t("In the budget"), t("Since {day}", { day: longDate(r.reservedOn) }));
+    return fact(t("Reservation"), t("Since {day}", { day: longDate(r.reservedOn) }));
   return "";
 }
 function purposeFact(note) {
@@ -17236,7 +17225,7 @@ function contractChoices(r, c) {
     assignments[r.contractId] = t("Previous assignment");
   return assignments;
 }
-var bookingHeader = (r) => itemHeader(r, longDate(r.pending ? budgetDate(r) : r.date));
+var bookingHeader = (r) => itemHeader(r, longDate(r.pending ? cardDate(r) : r.date));
 function parties(r) {
   const { account: id, name, iban } = otherSide(app.data, r);
   const number3 = iban && "<small>" + grouped(iban) + "</small>";
@@ -18264,7 +18253,7 @@ var expectedRows = (items) => items.map(
 function paymentRows(items, { weekday = false } = {}) {
   const format = { ...weekday && { weekday: "short" }, day: "numeric", month: "short" };
   return items.map((r) => {
-    const due = r.pending ? budgetDate(r) : r.date;
+    const due = r.pending ? cardDate(r) : r.date;
     const state = r.pending ? t("Pending") : r.excluded ? t("Excluded") : r.overdue && t("Overdue");
     return '<div class="paymentItem">' + btn(
       r.pending ? pendingAction(r) : paymentAction(r),

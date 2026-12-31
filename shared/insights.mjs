@@ -6,9 +6,9 @@ import { payeeName } from './contract-groups.mjs'
 import { bookingContracts, contracts, pastPeriod, salaryStarts } from './contracts.mjs'
 import { day, distance, month, sum } from './dates.mjs'
 import { available, statementGroups } from './forecast.mjs'
-import { openAccounts, pendingRows } from './ledger.mjs'
+import { openAccounts } from './ledger.mjs'
 import { serviceOf } from './payment-services.mjs'
-import { bookedUntil, budgetDate } from './purchases.mjs'
+import { bookedUntil } from './purchases.mjs'
 
 // Banks rarely deliver a booking for the very first day of the requested history.
 const startTolerance = 3
@@ -86,7 +86,7 @@ export function insightBase(s, today, active) {
   const entry = (r, id, pending = false) => {
     const cat = category(r, s, id)
     const contract = byId.get(id)
-    return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: budgetDate(r) }
+    return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: r.date }
   }
   const hold = (r) => entry(r, r.matchedContract, true)
   const entries = s.rows
@@ -98,10 +98,6 @@ export function insightBase(s, today, active) {
   const due = open
     .filter((r) => !r.pending)
     .map((r) => ({ ...entry(r, r.id), date: r.date < today ? today : r.date }))
-  // Reservations count in the period of the purchase, also when that one is over.
-  const reserved = pendingRows(s, today).filter((r) => r.purchaseDate || r.reservedOn)
-  const held = (offset) =>
-    offset ? reserved.filter((r) => within(budgetDate(r), finder.at(offset))) : holds
   const history = historyStart(s, today)
   const covered = (from) => (p) => distance(from, p.start) <= startTolerance
   // Complete periods before the given one, newest first.
@@ -117,7 +113,7 @@ export function insightBase(s, today, active) {
   // All entries of one period, reservations included.
   const during = (offset) => {
     const period = finder.at(offset)
-    return [...entries.filter((e) => within(e.date, period)), ...held(offset).map(hold)]
+    return [...entries.filter((e) => within(e.date, period)), ...(offset ? [] : holds.map(hold))]
   }
   // Whether the bookings reach back to the beginning of a period.
   const known = (offset) => covered(history.all)(finder.at(offset))
@@ -130,7 +126,6 @@ export function insightBase(s, today, active) {
     due,
     history,
     known,
-    held,
     during,
     complete,
     main,
@@ -146,12 +141,12 @@ export function periodStatement(base, offset = 0) {
   const { s, active } = base
   const period = base.at(offset)
   const now = offset ? null : base.now
-  const booked = s.rows.filter((r) => within(budgetDate(r), period))
+  const booked = s.rows.filter((r) => within(r.date, period))
   const groups = statementGroups(
     s,
     active,
     booked,
-    now?.expected || base.held(offset),
+    now?.expected || [],
     now?.excluded || [],
     base.contractOf,
   )

@@ -3,7 +3,7 @@ import { categoryName } from '../../shared/category-names.mjs'
 import { recognitionReason } from '../../shared/contracts.mjs'
 import { category, paymentKey } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
-import { budgetDate } from '../../shared/purchases.mjs'
+import { cardDate } from '../../shared/purchases.mjs'
 import { amountTag, btn, date, esc, fmt } from './dom.mjs'
 import { shopLine } from './shops.mjs'
 import { app } from './state.mjs'
@@ -24,7 +24,7 @@ export const placeOf = (c) => shownContracts().indexOf(c)
 // A payment that the bank has reserved is on its way, so it is not overdue.
 export function dueState(c, { named, format = date, reserved = app.reserved } = {}) {
   const hold = reserved.get(paymentKey(c))
-  if (hold) return t('Pending') + ' · ' + format(budgetDate(hold))
+  if (hold) return t('Pending') + ' · ' + format(cardDate(hold))
   const due = { day: format(c.next) }
   if (app.data.excludedPayments?.includes(paymentKey(c))) return t('Excluded on {day}', due)
   if (c.next < app.today) return t('Overdue since {day}', due)

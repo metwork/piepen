@@ -83,7 +83,7 @@ uiTest(
         const small = shown()
         app.data.excludedPayments = [JSON.stringify([id, next])]
         const skipped = shown()
-        // A card payment counts on the day of the purchase, also if the bank books it later.
+        // The reservation still displays the purchase date.
         held({ date: day(app.today, 1), purchaseDate: yesterday.date, amount: -6000 })
         return {
           open, reserved, other, small, skipped, paid: shown(),
