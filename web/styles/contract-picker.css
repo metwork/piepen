@@ -1,0 +1,166 @@
+/* The assignment field and its separate, searchable list. */
+.pick > .txAssignment {
+  min-height: 44px;
+  font-size: 15px;
+  white-space: normal;
+}
+.pick > .txAssignment span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pick > .txAssignment small {
+  margin-left: 0;
+}
+.contractPicker {
+  width: min(490px, 94%);
+  padding: 0;
+  overflow: hidden;
+}
+.contractPicker[open] {
+  display: flex;
+  flex-direction: column;
+}
+.contractPicker > .flex {
+  flex: none;
+  padding: 10px 12px 8px 20px;
+}
+.contractSearch {
+  position: relative;
+  margin: 0 16px 12px;
+}
+.contractSearch svg {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--dim);
+  pointer-events: none;
+}
+.contractSearch input {
+  width: 100%;
+  height: 44px;
+  padding-left: 40px;
+  font-size: 16px;
+  background: var(--soft);
+  border-color: transparent;
+  border-radius: 12px;
+}
+.contractChoices {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--off) transparent;
+  padding: 2px 12px 14px;
+  scroll-padding: 6px;
+}
+.contractChoices h3 {
+  margin: 8px 8px 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.contractChoices p {
+  margin: 18px 8px;
+}
+.contractChoices button:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 50px;
+  height: auto;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 15px;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.contractChoices .choiceBadge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-row: 1 / span 2;
+  color: var(--dim);
+}
+.contractChoices .choiceTitle {
+  grid-column: 2;
+}
+.contractChoices b {
+  grid-column: 3;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.contractChoices small {
+  grid-column: 2 / -1;
+  font-size: 13px;
+}
+.assignmentActions .choiceBadge {
+  width: 30px;
+}
+.assignmentActions button:not(:has(small)) .choiceTitle {
+  grid-row: 1 / span 2;
+}
+.assignmentActions button > svg {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  color: var(--accent);
+}
+.assignmentActions [data-assignment='new'],
+.assignmentActions [data-assignment='new'] .choiceBadge {
+  color: var(--accent);
+}
+.contractChoices button[aria-current] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+}
+.contractChoices > [aria-current] .choiceBadge::after {
+  content: '✓';
+  position: absolute;
+  bottom: -3px;
+  right: -4px;
+  width: 16px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  line-height: 16px;
+  text-align: center;
+  font-size: 11px;
+  background: var(--fill);
+  color: white;
+}
+@media (hover: hover) {
+  .contractChoices button:not([aria-current]):hover {
+    background: var(--soft);
+    color: var(--text);
+  }
+}
+@media (max-width: 440px) {
+  .txContractFields .txRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .txContractFields .pick {
+    grid-column: 1;
+  }
+  .contractChoices button:not([hidden]) {
+    column-gap: 8px;
+    padding-inline: 8px;
+  }
+  .contractChoices > button .choiceTitle {
+    grid-column: 2 / -1;
+  }
+  .contractChoices > button small {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .contractChoices > button b {
+    grid-row: 2;
+  }
+}

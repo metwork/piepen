@@ -23,6 +23,7 @@ uiTest(
     t,
     page,
     click,
+    hover,
     open,
     resize,
     errors,
@@ -212,6 +213,31 @@ uiTest(
         assert.deepEqual(errors, [])
       },
     )
+
+    await bookingTest('hover keeps the colors of losses and gains in the history', async () => {
+      await open('statistics')
+      await page(
+        withBookings +
+          `
+        Object.assign(app.data, { rows: [], plans: {}, cycles: {}, availableUntil: 'month' })
+        booking({ name: 'Sonderkauf', amount: -13754, date: month(app.today, -2, 1) })
+        booking({ name: 'Einnahme', amount: 70497, date: month(app.today, -1, 15) })
+        prepare(app.data)
+        render()`,
+      )
+      const color = (sign) =>
+        page(`
+        const tile = document.querySelector('.monthTrail .${sign}')
+        return [tile.matches(':hover'), getComputedStyle(tile.querySelector('b')).color,
+          getComputedStyle(tile).outlineColor]`)
+      for (const sign of ['negative', 'green']) {
+        await hover('.history h2')
+        const [over, before] = await color(sign)
+        assert.equal(over, false)
+        await hover('.monthTrail .' + sign)
+        assert.deepEqual(await color(sign), [true, before, before])
+      }
+    })
 
     await bookingTest('the history goes back a year at a time to the first booking', async () => {
       await open('statistics')

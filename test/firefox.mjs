@@ -60,6 +60,8 @@ const prefs = [
   'app.update.disabledForTesting", true',
   // Animations run as on GitHub, also where the system does without them.
   'ui.prefersReducedMotion", 0',
+  // Headless Linux may report no pointer. These tests use a fine pointer that can hover.
+  'ui.primaryPointerCapabilities", 6',
   // Otherwise every check for a new version of the app begins a second later.
   'dom.serviceWorkers.update_delay", 0',
 ]
@@ -166,7 +168,9 @@ export async function browser(t, origin) {
     return JSON.parse(result.result.value ?? 'null')
   }
   const settle = () => page('await new Promise((r) => setTimeout(r, 300))')
-  const pointer = async (x, y) => {
+  const pointer = async (x, y, press = true) => {
+    const actions = [{ type: 'pointerMove', x, y }]
+    if (press) actions.push({ type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 })
     await send('input.performActions', {
       context,
       actions: [
@@ -174,17 +178,13 @@ export async function browser(t, origin) {
           type: 'pointer',
           id: 'mouse',
           parameters: { pointerType: 'mouse' },
-          actions: [
-            { type: 'pointerMove', x, y },
-            { type: 'pointerDown', button: 0 },
-            { type: 'pointerUp', button: 0 },
-          ],
+          actions,
         },
       ],
     })
     await settle()
   }
-  const click = async (selector) => {
+  const pointAt = async (selector, press) => {
     // The page may be drawn anew during the wait, so the element is looked up again.
     const box = await page(
       'const find = () => document.querySelector(' +
@@ -195,7 +195,7 @@ export async function browser(t, origin) {
         'return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]',
     )
     assert.ok(box, 'Element not found: ' + selector)
-    await pointer(...box)
+    await pointer(...box, press)
   }
   const keys = async (text) => {
     await send('input.performActions', {
@@ -256,7 +256,8 @@ export async function browser(t, origin) {
   return {
     send,
     page,
-    click,
+    click: (selector) => pointAt(selector, true),
+    hover: (selector) => pointAt(selector, false),
     pointer,
     keys,
     open,

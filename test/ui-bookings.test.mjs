@@ -40,17 +40,12 @@ uiTest(
         await page('return document.querySelector(' + JSON.stringify(mainDialog) + ').open'),
         true,
       )
-      // Firefox does not open a select if its mousedown is cancelled.
-      await page(
-        'window.pressed = 0; document.querySelector("[name=assignment]")' +
-          '.addEventListener("mousedown", (e) => { if (!e.defaultPrevented) window.pressed++ })',
-      )
-      // The assignment sits in the folded line of the contract.
+      // The first click outside closes only the assignment picker.
       await click('.txContractBox summary')
-      // Escape would close the whole dialog. A second click closes the open list.
-      await click('[name=assignment]')
-      await click('[name=assignment]')
-      assert.equal(await page('return window.pressed'), 2)
+      await click('.txAssignment')
+      assert.equal(await visible('.contractPicker[open]'), true)
+      await pointer(10, 10)
+      assert.equal(await visible('.contractPicker[open]'), false)
       assert.equal(
         await page('return document.querySelector(' + JSON.stringify(mainDialog) + ').open'),
         true,

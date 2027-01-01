@@ -3,15 +3,71 @@ import assert from 'node:assert/strict'
 import { mainDialog, saving, uiTest, windowMessage, withBookings } from './ui-app.mjs'
 
 uiTest(
-  'creating a contract from a booking',
-  async ({ bookingTest, page, chosen, click, visible, until, errors }) => {
+  'choosing a contract from a booking',
+  async ({ bookingTest, page, chosen, click, visible, until, errors, resize, typed, keys }) => {
     const bookingPage = (script) => page(withBookings + script)
-    const assignment = '[name=assignment]'
+    const assign = async (value) => {
+      await click('.txAssignment')
+      await click('[data-assignment="' + value + '"]')
+    }
     const cycle = '[name=cycle]'
     const create = async () => {
       await click('.txContractBox summary')
-      await chosen(assignment, 'new')
+      await assign('new')
     }
+
+    await bookingTest('search on a phone only offers contracts that fit this booking', async () => {
+      try {
+        await resize(320, 620)
+        const id = await bookingPage(`
+          const add = (account, amount, title) => setContract(app.data, null, {
+            account, amount, name: title, title, start: day(app.today, 6), interval: 3, cat: '',
+          })
+          add('savings', -4200, 'Testverein Zweitkonto')
+          add('main', 4200, 'Testverein Einnahmen')
+          const id = add('main', -123456, 'Testverein für Sport & gemeinschaftliche Freizeitgestaltung')
+          show(booking({ contractId: 'none' }))
+          return id`)
+        await click('.txContractBox summary')
+        await click('.txAssignment')
+        const current = () =>
+          bookingPage("return q('.contractPicker [aria-current]').dataset.assignment")
+        assert.equal(await current(), 'none')
+        await click('.contractPicker .gear')
+        assert.equal(await visible(saving), false)
+        await click('.txAssignment')
+        await typed('.contractSearch input', 'Kein Treffer')
+        assert.equal(await visible('.contractChoices p'), true)
+        await typed('.contractSearch input', 'TESTVEREIN')
+        const result = await bookingPage(`
+          const list = q('.contractChoices')
+          const rows = [...list.querySelectorAll('button')].filter((el) => el.checkVisibility())
+          return [list.scrollWidth <= list.clientWidth, rows.map((el) => el.dataset.assignment),
+            rows[0].querySelector('small').innerText, rows[0].querySelector('b').innerText]`)
+        assert.deepEqual(result.slice(0, 2), [true, [id]])
+        assert.match(result[2], /^Vierteljährlich · /)
+        assert.match(result[3], /^-1\.234,56\s€$/)
+        await keys('\uE007')
+        assert.equal(await visible('.contractPicker'), false)
+        assert.equal(await visible(saving), true)
+        assert.equal(await visible(cycle), false)
+        assert.equal(
+          await bookingPage("return q('.txContractBox summary span:nth-child(2)').innerText"),
+          'Vierteljährlich',
+        )
+        await click('.txAssignment')
+        assert.equal(await current(), id)
+        await keys('\uE00C')
+        assert.equal(await visible('.contractPicker'), false)
+        await click(saving)
+        assert.equal(
+          await bookingPage("return app.data.rows.find((r) => r.name === 'Testladen').contractId"),
+          id,
+        )
+      } finally {
+        await resize()
+      }
+    })
 
     await bookingTest(
       'a payment previously left out starts a yearly contract in one save',
@@ -22,7 +78,7 @@ uiTest(
         await create()
         const choices = await bookingPage(`
         const cycle = q('#cycle')
-        return [q('#assignment').selectedOptions[0].text, cycle.validity.valueMissing,
+        return [q('.txAssignment').innerText, cycle.validity.valueMissing,
           [...cycle.options].map((o) => o.value)]`)
         assert.deepEqual(choices, ['Neuen Vertrag erstellen', true, ['', '1', '2', '3', '6', '12']])
         await click(saving)
@@ -33,9 +89,10 @@ uiTest(
         const saved = await bookingPage(`
         const r = app.data.rows.find((x) => x.name === 'Testverein')
         show(r)
+        q('.txAssignment').click()
         const c = app.active.find((x) => x.rows.includes(r))
         return [c.name, c.amount, c.account, c.cat, c.interval, c.next === month(r.date, 12),
-          r.contractId || '', q('#cycle').value, !!q('#assignment option[value=new]')]`)
+          r.contractId || '', q('#cycle').value, !!q('[data-assignment=new]')]`)
         assert.deepEqual(saved, [
           'Testverein',
           -6000,
@@ -54,7 +111,7 @@ uiTest(
       await bookingPage('show(booking())')
       await create()
       await chosen(cycle, '3')
-      await chosen(assignment, '')
+      await assign('')
       const restored = await bookingPage(`
         return [q('#cycle').required, q('#cycle').value, !!q('#cycle option[value="0"]')]`)
       assert.deepEqual(restored, [false, '', true])

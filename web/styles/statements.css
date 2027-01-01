@@ -121,15 +121,22 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+/* Keep the sign of the balance visible even when the global button hover applies. */
+.monthTrail .negative {
+  color: var(--negative);
+}
+.monthTrail .green {
+  color: var(--green);
+}
 @media (hover: hover) {
-  .monthTrail button:hover {
-    outline: 1px solid var(--accent);
+  .monthTrail button:enabled:hover {
+    outline: 1px solid currentColor;
   }
 }
 /* The period that the page shows. */
 .monthTrail [aria-current] {
-  border-color: var(--accent);
-  outline: 1px solid var(--accent);
+  border-color: currentColor;
+  outline: 1px solid currentColor;
 }
 .insights .history h3 {
   margin: 18px 0 8px;

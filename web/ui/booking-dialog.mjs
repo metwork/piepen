@@ -22,6 +22,7 @@ import {
 import { merchantHistory, wireChart } from './booking-chart.mjs'
 import { itemHeader, longDate, shortPurpose } from './bookings.mjs'
 import { dueState, periods } from './contract-lines.mjs'
+import { assignmentField, wireAssignment } from './contract-picker.mjs'
 import {
   $,
   backLink,
@@ -76,21 +77,6 @@ function purposeFact(note) {
       btn('wholePurpose', t('… more'), 'link') +
       '</span>',
   )
-}
-// Contracts this booking can be assigned to: same account, same direction, still running.
-function contractChoices(r, c) {
-  const assignments = {
-    '': t('Automatic') + (c && !r.contractId ? ' · ' + shopTitle(c) : ''),
-    none: t('Don’t assign'),
-  }
-  if (!c && !contractIdOf(r) && r.amount && !app.data.refunds?.has(r))
-    assignments[createAssignment] = t('Create new contract')
-  for (const x of app.active)
-    if (x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next)
-      assignments[x.id] = shopTitle(x) + ' · ' + fmt(x.amount) + ' · ' + date(x.next)
-  if (r.contractId && !assignments[r.contractId])
-    assignments[r.contractId] = t('Previous assignment')
-  return assignments
 }
 const bookingHeader = (r) => itemHeader(r, longDate(r.pending ? cardDate(r) : r.date))
 // Who paid whom. The account of the booking is always one of the two.
@@ -193,11 +179,8 @@ function contractRow(r, c, k) {
     contractSummary(r, c) +
     '</span>' +
     icon('down') +
-    '</summary><div class="txContractFields"><label class="txRow"><span>' +
-    t('Assignment') +
-    '</span>' +
-    pick('assignment', contractChoices(r, c), r.contractId || '') +
-    '</label>' +
+    '</summary><div class="txContractFields">' +
+    assignmentField(r) +
     cycleField(c, k) +
     '</div></details>'
   )
@@ -248,21 +231,25 @@ function cycleField(c, k) {
     '</label>'
   )
 }
-// A new contract needs an explicit interval. Switching back restores the original choices.
-function wireNewContract({ assignment, cycle, transfer }) {
-  if (!cycle || ![...assignment.options].some((o) => o.value === createAssignment)) return () => {}
+// A new contract needs an explicit interval. A different existing contract brings its own.
+function wireContractFields({ assignment, cycle, transfer }, r, c) {
+  const showAssignment = wireAssignment(assignment, r, c)
   const summary = $('.txContractBox summary span:nth-child(2)')
-  const original = summary.innerHTML
-  const options = [...cycle.options]
-  const initial = cycle.value
+  const intervalRow = $('.txContractFields > :last-child')
+  const options = cycle && [...cycle.options]
+  const initial = cycle?.value
   const previous = assignment.value
-  cycle.oninvalid = () => {
-    $('.txContractBox').open = true
-  }
+  let original
+  if (cycle)
+    cycle.oninvalid = () => {
+      $('.txContractBox').open = true
+    }
   return () => {
     if (transfer.checked && assignment.value === createAssignment) assignment.value = previous
+    const assigned = showAssignment()
+    const other = assigned && assignment.value !== previous
     const creating = assignment.value === createAssignment
-    if (creating !== cycle.required) {
+    if (cycle && creating !== cycle.required) {
       cycle.required = creating
       if (creating) {
         const selected = cycle.value
@@ -274,11 +261,18 @@ function wireNewContract({ assignment, cycle, transfer }) {
       } else {
         cycle.replaceChildren(...options)
         cycle.value = initial
-        summary.innerHTML = original
       }
     }
+    // Hide the interval editor of the previous contract while previewing another one.
+    intervalRow.hidden = !!other
+    if (creating || other) original ??= summary.innerHTML
     if (creating)
       summary.textContent = [t('New contract'), periods()[cycle.value]].filter(Boolean).join(' · ')
+    else if (other) summary.textContent = periods()[assigned.interval] || shopTitle(assigned)
+    else if (original !== undefined) {
+      summary.innerHTML = original
+      original = undefined
+    }
   }
 }
 // The line of the contract once the choices are saved, because it can be another one then. The link
@@ -315,13 +309,13 @@ function saveAtOnce(form, r, store) {
   waitForSaving(form, '[data-act=bookingBack], [data-act=openPair], [data-act^=plan-]')
 }
 // Keeps all lines in step with the choices while the dialog is open.
-function wireBookingDialog(form, r, p, k, proposal, { left, opened }) {
+function wireBookingDialog(form, r, p, k, proposal, { left, opened, c }) {
   const memo = $('textarea[name=memo]')
   const cat = $('#cat')
   const transfer = $('input[name=transfer]')
   const both = $('input[name=pairTransfer]')
   const { assignment, cycle } = form.elements
-  const showInterval = wireNewContract(form.elements)
+  const showFields = wireContractFields(form.elements, r, c)
   // A click into the note counts as a change, so the window does not jump while somebody types.
   memo.onclick = form.onchange
   const situation = () => {
@@ -340,7 +334,7 @@ function wireBookingDialog(form, r, p, k, proposal, { left, opened }) {
   }
   const showCategory = wireCategory(r, proposal, { left, opened, situation })
   const update = () => {
-    showInterval()
+    showFields()
     showCategory()
     const off = !transfer.checked
     // Transfers belong to no contract.
@@ -438,7 +432,7 @@ export function edit(i, back, memo) {
   )
   if (back) $('[data-act="bookingBack"]').onclick = () => back.open()
   saveAtOnce(form, r, () => store(() => showContract(app.data.rows[placeNow(r, rows)], k)))
-  wireBookingDialog(form, r, p, k, proposal, { left, opened })
+  wireBookingDialog(form, r, p, k, proposal, { left, opened, c })
   if (memo !== saved) saveButton(form).hidden = false
   if (p) $('[data-act="openPair"]').onclick = () => openPair(r, p, rows, back)
   markSeen(r)

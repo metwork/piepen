@@ -254,6 +254,7 @@ export default {
   'As the bank writes it. Piepen recognizes the transactions by it.':
     'So wie bei der Bank. Daran erkennt Piepen die Buchungen.',
   'Asking the bank for more details…': 'Weitere Angaben werden bei der Bank abgefragt …',
+  'Assign contract': 'Vertrag zuordnen',
   'Assign names and categories': 'Namen und Kategorien zuordnen',
   Assignment: 'Zuordnung',
   'at least {n} characters': 'mindestens {n} Zeichen',
@@ -526,6 +527,7 @@ export default {
   'excluded from the sync': 'vom Abruf ausgeschlossen',
   'Excluded from the sync': 'Vom Abruf ausgeschlossen',
   'Excluded on {day}': 'Ausgeschlossen am {day}',
+  'Existing contracts': 'Bestehende Verträge',
   'Expected balance at the end of each day': 'Erwarteter Kontostand am Ende jedes Tages',
   'expected on {day}': 'erwartet am {day}',
   'Expected on {day}': 'Erwartet am {day}',
@@ -1038,6 +1040,7 @@ export default {
   'School & tutoring': 'Schule & Förderung',
   'Search category': 'Kategorie suchen',
   'Search category…': 'Kategorie suchen …',
+  'Search contracts': 'Verträge suchen',
   'Search for transactions to add': 'Buchungen zum Hinzufügen suchen',
   'Search merchant or category': 'Händler oder Kategorie suchen',
   'Search transactions by name, reference, amount or date':
