@@ -129,11 +129,10 @@ export async function planImport(s, file, today) {
     for (const pair of same) pairs.set(...pair)
     a.fresh = a.rows.filter((r) => !same.has(r) && (!first || r.date < first))
   }
-  const own = new Set([...ownerEvidence(s).ids.keys(), ...accounts.map((a) => a.own)])
   const nameOf = partnerNames(s, pairs)
   const booking = (r, account) => {
     const iban = isIban(r.iban) && r.iban
-    const peer = own.has(known.get(iban)) && known.get(iban)
+    const peer = known.get(iban)
     const row = {
       account,
       date: r.date,

@@ -271,6 +271,11 @@
   padding: 9px 0;
   border-top: 1px solid var(--border);
 }
+@media (min-width: 921px) {
+  .pairSide:has(+ b) {
+    grid-column: span 3;
+  }
+}
 .pairSide {
   justify-content: flex-start;
   gap: var(--row-gap);

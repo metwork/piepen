@@ -1865,6 +1865,11 @@ aside {
   padding: 9px 0;
   border-top: 1px solid var(--border);
 }
+@media (min-width: 921px) {
+  .pairSide:has(+ b) {
+    grid-column: span 3;
+  }
+}
 .pairSide {
   justify-content: flex-start;
   gap: var(--row-gap);
@@ -6064,6 +6069,8 @@ var init_de = __esm({
       Salary: "Gehalt",
       "Salary on {day}": "Gehalt am {day}",
       "Salary outstanding": "Gehalt ausstehend",
+      "Refund for the purchase on {date}": "Erstattung für den Einkauf vom {date}",
+      "Confirm only transfers between your own accounts. The other booking may be missing.": "Bestätige nur Umbuchungen zwischen deinen eigenen Konten. Die Gegenbuchung kann fehlen.",
       "Same amount in two of your accounts. Once you confirm it, it no longer counts as income and expense.": "Gleicher Betrag auf zwei deiner Konten. Bestätigst du, zählt er nicht mehr als Einnahme und Ausgabe.",
       "Same amount to the same recipient within three days": "Gleicher Betrag beim selben Empfänger innerhalb von drei Tagen",
       "Same as the device": "Wie das Gerät",
@@ -8863,6 +8870,8 @@ var modelThreshold = 0.85;
 function categoryInfo(r, s, contractId2) {
   if (r.transfer) return { cat: special.transfer, transfer: true };
   if (r.cat) return { cat: r.cat, manual: true };
+  const purchase = s.refunds?.get(r);
+  if (purchase) return { cat: category(purchase, s, purchase.contractId), refund: true };
   const agreed = !r.noRule && s.plans?.[contractId2]?.cat;
   if (agreed) return { cat: agreed, contract: true };
   const learned = learnedCategory(r, s);
@@ -9181,7 +9190,7 @@ function partnerBuckets(s, today, add2) {
     }
   }
   for (const r of s.rows) {
-    if (!r.amount || r.transfer) continue;
+    if (!r.amount || r.transfer || s.refunds?.has(r)) continue;
     if (r.contractId) {
       if (r.contractId !== "none") add2(r.contractId, r);
       continue;
@@ -9708,6 +9717,60 @@ function settleChoices(s, arrived) {
   });
 }
 
+// shared/refunds.mjs
+var returned = /erstattung|retoure|storno|refund|reversal|r(?:ü|ue)ck(?:zahlung|gabe|buchung)/i;
+function reference2(r) {
+  const text = (r.name + " " + (r.note || "")).toLowerCase();
+  return text.match(/\b\d{3}-\d{7}-\d{7}\b/)?.[0] || text.match(
+    /\b(?:bestell(?:ung|nummer|nr)?|order|referenz|reference)(?:\s*(?:id|nr|number))?[\s.:#-]+([\da-z-]{5,})\b/
+  )?.[1];
+}
+function linkRefunds(s, protectedRow2) {
+  const refunds = /* @__PURE__ */ new Map();
+  const purchases = /* @__PURE__ */ new Map();
+  const rows2 = s.rows.filter((r) => r.amount && r.date && !r.transfer).sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);
+  for (const r of rows2) {
+    if (r.amount > 0 && (protectedRow2(r) || r.fileCat || r.noRule)) continue;
+    const name = payee(r, s);
+    if (!name || name === unnamed2) continue;
+    const shop = findShop(r, s);
+    if (shop?.cat === special.savings || r.cat === special.savings || r.fileCat === special.savings)
+      continue;
+    const partner = shop?.id || withoutVisa(merchant({ name }));
+    const key2 = JSON.stringify([r.account, partner]);
+    const ref = reference2(r);
+    if (r.amount < 0) {
+      if (!purchases.has(key2)) purchases.set(key2, []);
+      purchases.get(key2).push({ r, ref, left: -r.amount });
+      continue;
+    }
+    const explicit = returned.test(r.name + " " + (r.note || ""));
+    const matches = [];
+    let hasReference = false;
+    const past = purchases.get(key2) || [];
+    for (let i = past.length - 1; i >= 0; i--) {
+      const item2 = past[i];
+      if (distance(r.date, item2.r.date) > 120) break;
+      if (ref && item2.ref && ref !== item2.ref) continue;
+      const linked = ref && ref === item2.ref;
+      if (linked) hasReference = true;
+      if (item2.left < r.amount) continue;
+      if (!linked) {
+        if (!shop && !isCardPayment(item2.r) && !/\b(?:gmbh|ltd|inc|kg|ug)\b/i.test(item2.r.name))
+          continue;
+        if (!explicit && item2.left !== r.amount) continue;
+      }
+      matches.push({ item: item2, linked });
+    }
+    const candidates = hasReference ? matches.filter((m) => m.linked) : matches;
+    if (candidates.length !== 1) continue;
+    const { item } = candidates[0];
+    item.left -= r.amount;
+    refunds.set(r, item.r);
+  }
+  Object.defineProperty(s, "refunds", { configurable: true, value: refunds });
+}
+
 // shared/migrations.mjs
 var oldLabels = {
   "Essen & Trinken": "Restaurants",
@@ -10118,24 +10181,32 @@ function ownerEvidence(s) {
   const ids = /* @__PURE__ */ new Map();
   for (const a of s.accounts || []) if (a.own) ids.set(a.own, a.id);
   for (const r of s.rows) if (r.own) ids.set(r.own, r.account);
-  const linked = (r) => r.peer && ids.has(r.peer) && ids.get(r.peer) !== r.account;
+  const readable = /* @__PURE__ */ new Map();
+  for (const a of s.accounts || []) if (a.iban && a.own) readable.set(a.iban, a.own);
+  const peer = (r) => r.peer || r.iban && readable.get(r.iban);
+  const linked = (r) => !!peer(r) && peer(r) !== r.own && ids.has(peer(r)) && ids.get(peer(r)) !== r.account;
   for (const r of s.rows)
     if (linked(r) && !r.noTransfer && personKey(r.name)) names2.add(personKey(r.name));
+  const former = new Set(s.formerOwn || []);
+  const known2 = (r) => !!peer(r) && (ids.has(peer(r)) ? linked(r) : former.has(peer(r)) && peer(r) !== r.own);
   const matches = (r) => !r.noTransfer && (linked(r) || names2.has(personKey(r.name)));
-  return { matches, linked, ids, names: names2 };
+  return { matches, linked, known: known2, ids, names: names2, peer };
 }
 function plausiblePair(s, owner) {
   const numbered = new Set(owner.ids.values());
-  const elsewhere = (t2, other) => owner.linked(t2) ? owner.ids.get(t2.peer) !== other.account : t2.peer && numbered.has(other.account) && !owner.matches(t2);
+  const elsewhere = (t2, other) => owner.linked(t2) ? owner.ids.get(owner.peer(t2)) !== other.account : t2.peer && numbered.has(other.account) && !owner.matches(t2);
   const purchase = (t2) => !owner.matches(t2) && (isCardPayment(t2) || ![void 0, special.savings].includes(findShop(t2, s)?.cat));
   return ({ r, p }) => !elsewhere(r, p) && !elsewhere(p, r) && (sameName(r, p) || [r, p].some((t2) => owner.matches(t2) || t2.name === unnamed2) && !purchase(r) && !purchase(p));
 }
 function counterpart(s, r) {
   if (s.mirrors.has(r)) return s.mirrors.get(r);
+  const owner = ownerEvidence(s);
+  if (r.transfer && owner.known(r)) return;
   let best;
   for (const p of s.rows) {
     if (!r.amount || p.account === r.account || p.amount !== -r.amount) continue;
-    if (s.mirrors.has(p) || p.noTransfer && !r.noTransfer) continue;
+    if (s.mirrors.has(p) || p.noTransfer && !r.noTransfer || p.transfer && owner.known(p))
+      continue;
     const gap3 = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
     if (gap3 <= 4 && (!best || gap3 < best.gap)) best = { p, gap: gap3 };
   }
@@ -10151,7 +10222,8 @@ function setTransfer(r, on) {
 var numberOf = (s, hash) => hash && s.rows.find((r) => r.iban && r.peer === hash)?.iban || "";
 var accountNumber = (s, a) => a.iban || numberOf(s, a.own);
 function otherSide(s, r) {
-  const linked = ownerEvidence(s).ids.get(r.peer);
+  const owner = ownerEvidence(s);
+  const linked = owner.ids.get(owner.peer(r));
   return {
     account: linked && linked !== r.account ? linked : s.mirrors.get(r)?.account || "",
     // Without a name from the bank the purpose stands in its place.
@@ -10163,6 +10235,27 @@ var openAccounts = (s) => (s.accounts || []).filter((a) => !a.closed);
 function pendingRows(s, today) {
   const rows2 = openAccounts(s).flatMap((a) => a.pending || []).map((r) => today ? { ...r, ...cardDates(r, today) } : r);
   return withChoices(s, rows2).sort((a, b) => a.date.localeCompare(b.date));
+}
+function rememberOwn(s, id) {
+  const numbers = new Set(s.formerOwn || []);
+  const a = s.accounts.find((a2) => a2.id === id);
+  if (a?.own) {
+    numbers.add(a.own);
+    if (a.iban) {
+      for (const r of s.rows) if (!r.peer && r.iban === a.iban) r.peer = a.own;
+    }
+  }
+  for (const r of s.rows) if (r.account === id && r.own) numbers.add(r.own);
+  if (numbers.size) s.formerOwn = [...numbers];
+}
+function protectedRow(s, r) {
+  return r.noTransfer || r.cat || r.contractId && r.contractId !== "none" || s.cycles?.[cycleKey(r)] > 0;
+}
+function saving(r, s) {
+  return r.fileCat === special.savings || learnedCategory(r, s) === special.savings || /sparplan|sparrate|wertpapierkauf|savings plan/i.test(r.name + " " + (r.note || "")) || findShop(r, s)?.cat === special.savings;
+}
+function ownTransfer(s, r, owner) {
+  return r.amount && owner.known(r) && !protectedRow(s, r) && !saving(r, s);
 }
 function prepare(s) {
   s.accounts ??= [{ id: "main", name: "Girokonto", kind: "Girokonto", balance: s.balance }];
@@ -10194,8 +10287,7 @@ function prepare(s) {
     }
   }
   const owner = ownerEvidence(s);
-  const numbers = new Map(s.accounts.map((a) => [a.id, a.own]));
-  const leadsTo = (r, p) => r.peer && r.peer === (p.own || numbers.get(p.account));
+  const leadsTo = (r, p) => owner.linked(r) && owner.ids.get(owner.peer(r)) === p.account;
   const possible = [], pairs = [], mirrors = /* @__PURE__ */ new Map();
   for (const r of s.rows) {
     if (r.amount >= 0 || r.noTransfer) continue;
@@ -10203,7 +10295,12 @@ function prepare(s) {
       if (p.account === r.account) continue;
       const gap3 = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs;
       if (gap3 > 4) continue;
+      if (owner.known(r) && !leadsTo(r, p) || owner.known(p) && !leadsTo(p, r)) continue;
       if (!r.transfer && !p.transfer && !r.imported && !p.imported) possible.push({ r, p, gap: gap3 });
+      if ([p, r].some(
+        (x) => !x.transfer && (x.cat || owner.known(x) && (protectedRow(s, x) || saving(x, s)))
+      ))
+        continue;
       const linked = leadsTo(r, p) || leadsTo(p, r);
       const hint = /\brevolut\b/i.test(r.name) && /top[ -]?up/i.test(p.name) && s.accounts.some((a) => a.id === p.account && /revolut/i.test(a.name)) || /umbuchung|übertrag|eigenüberweisung|kreditkartenabrechnung|kartenabrechnung|visa abrechnung|internal transfer/i.test(
         [r.name, r.note, p.name, p.note].join(" ")
@@ -10226,11 +10323,26 @@ function prepare(s) {
       for (const item of [r, p]) if (personKey(item.name)) owner.names.add(personKey(item.name));
     }
   }
+  for (const r of s.rows) {
+    if (!r.transfer && ownTransfer(s, r, owner)) r.transfer = true;
+  }
+  linkRefunds(s, (r) => protectedRow(s, r));
   Object.defineProperty(s, "ownerMatch", { configurable: true, value: owner.matches });
   Object.defineProperty(s, "mirrors", { configurable: true, value: mirrors });
+  const suggestions = possible.filter(({ r, p }) => !r.transfer && !p.transfer && !s.refunds.has(p)).filter(plausiblePair(s, owner));
+  const suggested = /* @__PURE__ */ new Set();
+  for (const { r, p } of suggestions) suggested.add(r).add(p);
+  for (const r of s.rows) {
+    if (!r.amount || r.transfer || suggested.has(r) || s.refunds.has(r) || r.imported || !owner.matches(r) || protectedRow(s, r))
+      continue;
+    if (owner.ids.get(owner.peer(r)) === r.account) continue;
+    if (!r.peer && !/umbuchung|übertrag|eigenüberweisung|internal transfer/i.test(r.note || ""))
+      continue;
+    if (!isCardPayment(r) && !saving(r, s)) suggestions.push({ r, gap: 0 });
+  }
   Object.defineProperty(s, "possible", {
     configurable: true,
-    value: possible.filter(({ r, p }) => !mirrors.has(r) && !mirrors.has(p)).filter(plausiblePair(s, owner)).sort((a, b) => b.r.date.localeCompare(a.r.date) || a.gap - b.gap)
+    value: suggestions.sort((a, b) => b.r.date.localeCompare(a.r.date) || a.gap - b.gap)
   });
   return s;
 }
@@ -10252,6 +10364,7 @@ function projected(s, id = "") {
     accounts: [account2],
     home: homeCountry(s),
     ownerMatch: s.ownerMatch,
+    refunds: s.refunds,
     balance: account2.balance,
     rows: s.rows.filter((r) => r.account === id)
   };
@@ -10643,6 +10756,7 @@ function removeAccount(s, id, today) {
       delete s.plans[k];
       delete s.cycles[k];
     }
+  if (!s.accounts.find((a) => a.id === id)?.imported) rememberOwn(s, id);
   leaveAccount(s, id, today);
   s.accounts = s.accounts.filter((a) => a.id !== id);
   s.rows = s.rows.filter((r) => r.account !== id);
@@ -10680,7 +10794,7 @@ function paymentStart(s, today) {
 var samePayday = 10;
 var recentPayday = 62;
 function salaryDeposits(all2, today) {
-  const incoming = all2.rows.filter((r) => r.amount > 0);
+  const incoming = all2.rows.filter((r) => r.amount > 0 && !all2.refunds?.has(r));
   const s = { ...all2, ownerMatch: all2.ownerMatch, rows: incoming };
   const active = contracts(s, today);
   const contractOf = bookingContracts(s, today, active);
@@ -10758,7 +10872,8 @@ function irregular(s, today, active) {
   for (const c of review2) for (const row of c.rows) covered.add(row);
   const groups = new Map(active.map((c) => [c.id, null]));
   for (const r of s.rows) {
-    if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer) continue;
+    if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer || s.refunds?.has(r))
+      continue;
     const k = cycleKey(r);
     if (s.cycles[partnerKey(r, s)] === 0 || s.plans?.[k]?.end || s.cycles[k] === 0 || s.cycles[restId(k)] === 0 || groups.get(k) === null)
       continue;
@@ -10960,9 +11075,15 @@ function settles(s, r, e, change, late) {
 }
 function scheduledPayments(s, today, end, series = paymentContracts(s, today), matchOriginalDate = false) {
   const holds = [];
-  for (const r of pendingRows(s, today)) {
+  const pendingBookings = pendingRows(s, today);
+  const owner = pendingBookings.length && ownerEvidence(s);
+  for (const r of pendingBookings) {
     const date3 = r.date < today ? today : r.date;
-    holds.push({ r, date: date3, matchDate: matchOriginalDate ? r.date : date3 });
+    holds.push({
+      r: ownTransfer(s, r, owner) ? { ...r, transfer: true } : r,
+      date: date3,
+      matchDate: matchOriginalDate ? r.date : date3
+    });
   }
   const last = holds.reduce((a, { date: date3 }) => date3 > a ? date3 : a, end);
   const events = payments(s, today, day(last, 15), series);
@@ -11137,12 +11258,15 @@ function available(s, today) {
   const { start, date: date3 } = period;
   const end = date3 > today ? day(date3, -1) : bookedUntil(s, today);
   const booked = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= end);
-  const income = sum(booked.filter((r) => r.amount > 0));
-  const spent = 0 - sum(booked.filter((r) => r.amount < 0));
+  const income = sum(booked.filter((r) => r.amount > 0 && !s.refunds?.has(r)));
+  const spent = 0 - sum(booked.filter((r) => r.amount < 0 || s.refunds?.has(r)));
   const days = Math.max(0, distance(date3, today));
   const scheduled = scheduledPayments(s, today, day(date3, -1), paymentContracts(s, today, start));
-  const expected = scheduled.filter((r) => !r.excluded);
-  const excluded = scheduled.filter((r) => r.excluded);
+  const expected = [], excluded = [];
+  for (const r of scheduled) {
+    if (r.excluded || r.pending && r.transfer && !r.matchedContract) excluded.push(r);
+    else expected.push(r);
+  }
   const incoming = sum(expected.filter((r) => r.amount > 0));
   const fixed = 0 - sum(expected.filter((r) => r.amount < 0));
   return {
@@ -11216,6 +11340,8 @@ function statementGroups(s, active, posted, expected, excluded, contractOf = /* 
   const isSaving = (cat) => (parentOf(s, cat) || cat) === special.savings;
   function bookedIn(r) {
     if (r.transfer) return groups.ignored;
+    const purchase = s.refunds?.get(r);
+    if (purchase) return bookedIn(purchase);
     if (r.amount > 0) return groups.income;
     const c = fixed.get(r);
     if (isSaving(category(r, s, contractOf.get(r))) || c && isSaving(c.cat)) return groups.savings;
@@ -11228,7 +11354,7 @@ function statementGroups(s, active, posted, expected, excluded, contractOf = /* 
   }
   for (const r of posted) bookedIn(r).booked.push(r);
   for (const r of expected) expectedIn(r)[r.pending ? "pending" : "expected"].push(r);
-  groups.ignored.expected.push(...excluded);
+  for (const r of excluded) groups.ignored[r.pending ? "pending" : "expected"].push(r);
   return groups;
 }
 function freeShare(s, active, v, contractOf) {
@@ -11299,7 +11425,16 @@ function insightBase(s, today, active) {
   const entry3 = (r, id, pending = false) => {
     const cat = category(r, s, id);
     const contract = byId.get(id);
-    return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: r.date };
+    return {
+      r,
+      cat,
+      main: main(cat),
+      contract,
+      pending,
+      amount: r.amount,
+      date: r.date,
+      ...s.refunds?.has(r) && { refund: true }
+    };
   };
   const hold = (r) => entry3(r, r.matchedContract, true);
   const entries = s.rows.filter((r) => !r.transfer && r.amount).map((r) => entry3(r, contractOf.get(r)));
@@ -11371,7 +11506,9 @@ function groupCategories({ s, contractOf, main }, group2) {
     }
   return [...parts2.values()].sort((a, b) => groupTotal(a) - groupTotal(b));
 }
-var isExpense = (e) => e.amount < 0 && e.main !== special.savings;
+var spendingEntry = (e) => e.amount < 0 || e.refund;
+var incomeEntry = (e) => e.amount > 0 && !e.refund;
+var isExpense = (e) => spendingEntry(e) && e.main !== special.savings;
 function expectedPrice(e) {
   const before2 = latest(e.contract.rows.filter((r) => r.date < e.r.date));
   return 0 - (before2?.amount ?? e.amount);
@@ -11444,7 +11581,7 @@ function categoryComparison(base2, offset2 = 0) {
 var inCategory = (e, name) => e.cat === name || e.main === name;
 function categoryTrend(base2, name, offset2 = 0, count2 = 6) {
   const { list } = base2.complete(offset2, count2 - 1);
-  const mine = (e) => e.amount < 0 && inCategory(e, name);
+  const mine = (e) => spendingEntry(e) && inCategory(e, name);
   return [...list.reverse(), base2.at(offset2)].map((p) => {
     const entries = base2.during(p.offset).filter(mine);
     const due = p.offset ? 0 : 0 - sum(base2.due.filter(mine));
@@ -11458,7 +11595,7 @@ function budgetStatus(base2) {
   return Object.entries(base2.s.budgets || {}).map(([name, limit]) => {
     const [{ entries, due, total: spent }] = categoryTrend(base2, name, 0, 1);
     const everyday2 = 0 - sum(entries.filter((e) => !e.contract));
-    const rate = elapsed < 5 ? 0 : everyday2 / elapsed;
+    const rate = elapsed < 5 ? 0 : Math.max(0, everyday2) / elapsed;
     const days = spent <= limit && rate ? Math.floor((limit - spent) / rate) + 1 : Infinity;
     return {
       name,
@@ -11475,8 +11612,8 @@ function savingsHistory(base2, count2 = 12) {
   const { list, uneven } = base2.complete(0, count2);
   const periods2 = list.reverse().map((p) => {
     const items = base2.entries.filter((e) => e.main !== special.savings && within(e.date, p));
-    const income = sum(items.filter((e) => e.amount > 0));
-    const spent = 0 - sum(items.filter((e) => e.amount < 0));
+    const income = sum(items.filter(incomeEntry));
+    const spent = 0 - sum(items.filter(spendingEntry));
     return { ...p, income, spent, kept: income - spent, rate: income ? 1 - spent / income : null };
   });
   const rates = periods2.map((p) => p.rate).filter((rate) => rate !== null);
@@ -11491,7 +11628,7 @@ function monthlyIncome(base2) {
   const typical = (accept) => Math.round(
     median(
       list.map(
-        (p) => sum(base2.entries.filter((e) => e.amount > 0 && accept(e) && within(e.date, p)))
+        (p) => sum(base2.entries.filter((e) => incomeEntry(e) && accept(e) && within(e.date, p)))
       )
     )
   );
@@ -11603,7 +11740,7 @@ function yearReview(base2, year2) {
   const comparable = distance(history2.even, before2.start) <= startTolerance;
   const previous = comparable ? base2.entries.filter((e) => within(e.date, before2)) : [];
   const plain2 = items.filter((e) => e.main !== special.savings);
-  const spending = plain2.filter((e) => e.amount < 0);
+  const spending = plain2.filter(spendingEntry);
   const total = (list, key2) => {
     const map = /* @__PURE__ */ new Map();
     for (const e of list) {
@@ -11629,7 +11766,7 @@ function yearReview(base2, year2) {
     // The first known booking, when the year is not covered from the beginning.
     from: distance(history2.all, start) > startTolerance ? history2.all : null,
     comparable,
-    income: sum(plain2.filter((e) => e.amount > 0)),
+    income: sum(plain2.filter(incomeEntry)),
     spent: 0 - sum(spending),
     previous: 0 - sum(previous.filter(isExpense)),
     saved: 0 - sum(items.filter((e) => e.main === special.savings)),
@@ -14685,7 +14822,7 @@ var excludedLabels = /* @__PURE__ */ new Set([
 ]);
 var isExample = (cat) => !!cat && !excludedLabels.has(cat);
 function trainingLabel(r, s) {
-  if (r.transfer || r.noTraining || !payee(r, s)) return "";
+  if (r.transfer || s.refunds?.has(r) || r.noTraining || !payee(r, s)) return "";
   const cat = r.cat || learnedCategory(r, s);
   return isExample(cat) ? cat : "";
 }
@@ -14851,7 +14988,7 @@ function needsDailyTraining(s, now = Date.now()) {
 function needsReview(r, s, contractId2) {
   if (r.transfer || r.cat || s.mlEnabled === false || bankNotice(r)) return false;
   const info = categoryInfo(r, s, contractId2);
-  if (info.contract || info.learned || info.file || info.model) return false;
+  if (info.refund || info.contract || info.learned || info.file || info.model) return false;
   return !info.match || !!info.suggestion;
 }
 function updateTraining(state, previous, imported = false) {
@@ -15056,8 +15193,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2026.12.31";
-var fingerprint = "7f32ac4bc688";
+var version = "2027.01.01";
+var fingerprint = "b0bf1dcd7ce0";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -16196,8 +16333,9 @@ function side(r) {
   );
 }
 function suggestion({ r, p }, i) {
-  const [from, to] = [r, p].map((x) => esc(account(x.account).name));
-  return '<div class="pair" role="group" aria-label="' + t("From {from} to {to}", { from, to }) + '">' + side(r) + '<span class="pairArrow">' + icon("right") + "</span>" + side(p) + "<b>" + fmt(p.amount) + '</b><div class="pairActions">' + btn("rejectPair-" + i, t("Reject")) + btn("confirmPair-" + i, icon("check") + t("Confirm")) + "</div></div>";
+  const from = esc(account(r.account).name);
+  const to = p && esc(account(p.account).name);
+  return '<div class="pair" role="group" aria-label="' + (p ? t("From {from} to {to}", { from, to }) : from) + '">' + side(r) + (p ? '<span class="pairArrow">' + icon("right") + "</span>" + side(p) : "") + "<b>" + fmt(p ? p.amount : r.amount) + '</b><div class="pairActions">' + btn("rejectPair-" + i, t("Reject")) + btn("confirmPair-" + i, icon("check") + t("Confirm")) + "</div></div>";
 }
 function transferPanel() {
   const { possible } = app.data;
@@ -16205,20 +16343,21 @@ function transferPanel() {
   return '<section class="folds">' + fold2(
     "transfers",
     t("Possible transfers"),
-    "<p>" + t(
+    "<p>" + (possible.some((x) => !x.p) ? t("Confirm only transfers between your own accounts. The other booking may be missing.") : t(
       "Same amount in two of your accounts. Once you confirm it, it no longer counts as income and expense."
-    ) + "</p>" + possible.map(suggestion).join(""),
+    )) + "</p>" + possible.map(suggestion).join(""),
     plural(possible.length, "{n} suggestion", "{n} suggestions")
   ) + "</section>";
 }
 var confirmPair = (i) => answer("confirmPair-" + i, () => {
   const { r, p } = app.data.possible[i];
-  for (const x of [r, p]) setTransfer(x, true);
+  setTransfer(r, true);
+  if (p) setTransfer(p, true);
   return save(t("Transfer confirmed"));
 });
 var rejectPair = (i) => answer("rejectPair-" + i, () => {
   const { r, p } = app.data.possible[i];
-  setTransfer(app.data.ownerMatch(r) ? p : r, false);
+  setTransfer(p && app.data.ownerMatch(r) ? p : r, false);
   return save(t("Suggestion rejected"));
 });
 
@@ -16947,6 +17086,9 @@ function followerList(r, left2, opened2) {
 
 // web/ui/booking-category.mjs
 function categoryHint(r, contractId2) {
+  const purchase = app.data.refunds?.get(r);
+  if (purchase)
+    return t("Refund for the purchase on {date}", { date: esc(longDate(purchase.date)) });
   const info = automaticInfo(r, contractId2);
   if (info.contract) return t("Category of the contract");
   if (info.file) return t("From Finanzguru");
@@ -19149,9 +19291,9 @@ async function planImport(s, file, today) {
   const known2 = await hashes([...rows2.map((r) => r.account), ...rows2.map((r) => r.iban)]);
   const accounts = await Promise.all(
     [...Map.groupBy(rows2, (r) => r.account)].map(async ([number3, list]) => {
-      const own2 = known2.get(number3);
-      const newId = "import-" + (own2 || await sha256(number3)).slice(0, 16);
-      return { number: number3, own: own2, newId, rows: list };
+      const own = known2.get(number3);
+      const newId = "import-" + (own || await sha256(number3)).slice(0, 16);
+      return { number: number3, own, newId, rows: list };
     })
   );
   findAccounts(s, accounts);
@@ -19163,11 +19305,10 @@ async function planImport(s, file, today) {
     for (const pair of same) pairs.set(...pair);
     a.fresh = a.rows.filter((r) => !same.has(r) && (!first || r.date < first));
   }
-  const own = /* @__PURE__ */ new Set([...ownerEvidence(s).ids.keys(), ...accounts.map((a) => a.own)]);
   const nameOf2 = partnerNames(s, pairs);
   const booking = (r, account2) => {
     const iban = isIban(r.iban) && r.iban;
-    const peer = own.has(known2.get(iban)) && known2.get(iban);
+    const peer = known2.get(iban);
     const row = {
       account: account2,
       date: r.date,
@@ -19856,14 +19997,14 @@ function showYear(year2) {
 // web/ui/pictures.mjs
 var pictureField = '<div class="ownPicture"><div></div><input type="file" accept="image/*" hidden><p role="alert"></p></div>';
 function wirePicture(form, image, badge2) {
-  const saving = saveButton(form);
+  const saving2 = saveButton(form);
   const [view, input, alert] = form.querySelector(".ownPicture").children;
   const show = () => {
     view.innerHTML = badge2(image) + btn("choosePicture", image ? t("Change picture") : t("Choose your own picture")) + (image ? btn("removePicture", t("Remove picture"), "link danger") : "");
   };
   const change = (next) => {
     image = next;
-    saving.hidden = false;
+    saving2.hidden = false;
     show();
   };
   view.onclick = ({ target }) => {
@@ -19875,14 +20016,14 @@ function wirePicture(form, image, badge2) {
     const [file] = input.files;
     if (!file) return;
     alert.textContent = "";
-    saving.disabled = true;
+    saving2.disabled = true;
     try {
       change(await iconFrom(file));
     } catch {
       alert.textContent = t("This picture cannot be opened. Use a JPG or PNG file.");
     } finally {
       input.value = "";
-      saving.disabled = false;
+      saving2.disabled = false;
     }
   };
   show();

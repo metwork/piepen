@@ -86,7 +86,16 @@ export function insightBase(s, today, active) {
   const entry = (r, id, pending = false) => {
     const cat = category(r, s, id)
     const contract = byId.get(id)
-    return { r, cat, main: main(cat), contract, pending, amount: r.amount, date: r.date }
+    return {
+      r,
+      cat,
+      main: main(cat),
+      contract,
+      pending,
+      amount: r.amount,
+      date: r.date,
+      ...(s.refunds?.has(r) && { refund: true }),
+    }
   }
   const hold = (r) => entry(r, r.matchedContract, true)
   const entries = s.rows
@@ -176,7 +185,9 @@ export function groupCategories({ s, contractOf, main }, group) {
   return [...parts.values()].sort((a, b) => groupTotal(a) - groupTotal(b))
 }
 
-const isExpense = (e) => e.amount < 0 && e.main !== special.savings
+const spendingEntry = (e) => e.amount < 0 || e.refund
+const incomeEntry = (e) => e.amount > 0 && !e.refund
+const isExpense = (e) => spendingEntry(e) && e.main !== special.savings
 
 // The last payment of the same contract before the given one. A yearly bill is therefore no
 // surprise in the month it is due, but a higher price is.
@@ -265,7 +276,7 @@ const inCategory = (e, name) => e.cat === name || e.main === name
 // The spending of one category per period, oldest first and ending with the given one.
 export function categoryTrend(base, name, offset = 0, count = 6) {
   const { list } = base.complete(offset, count - 1)
-  const mine = (e) => e.amount < 0 && inCategory(e, name)
+  const mine = (e) => spendingEntry(e) && inCategory(e, name)
   return [...list.reverse(), base.at(offset)].map((p) => {
     const entries = base.during(p.offset).filter(mine)
     const due = p.offset ? 0 : 0 - sum(base.due.filter(mine))
@@ -284,7 +295,7 @@ export function budgetStatus(base) {
       const [{ entries, due, total: spent }] = categoryTrend(base, name, 0, 1)
       // A few days say nothing about the pace.
       const everyday = 0 - sum(entries.filter((e) => !e.contract))
-      const rate = elapsed < 5 ? 0 : everyday / elapsed
+      const rate = elapsed < 5 ? 0 : Math.max(0, everyday) / elapsed
       const days = spent <= limit && rate ? Math.floor((limit - spent) / rate) + 1 : Infinity
       return {
         name,
@@ -306,8 +317,8 @@ export function savingsHistory(base, count = 12) {
   const { list, uneven } = base.complete(0, count)
   const periods = list.reverse().map((p) => {
     const items = base.entries.filter((e) => e.main !== special.savings && within(e.date, p))
-    const income = sum(items.filter((e) => e.amount > 0))
-    const spent = 0 - sum(items.filter((e) => e.amount < 0))
+    const income = sum(items.filter(incomeEntry))
+    const spent = 0 - sum(items.filter(spendingEntry))
     return { ...p, income, spent, kept: income - spent, rate: income ? 1 - spent / income : null }
   })
   const rates = periods.map((p) => p.rate).filter((rate) => rate !== null)
@@ -328,7 +339,7 @@ function monthlyIncome(base) {
     Math.round(
       median(
         list.map((p) =>
-          sum(base.entries.filter((e) => e.amount > 0 && accept(e) && within(e.date, p))),
+          sum(base.entries.filter((e) => incomeEntry(e) && accept(e) && within(e.date, p))),
         ),
       ),
     )
@@ -485,7 +496,7 @@ export function yearReview(base, year) {
   const comparable = distance(history.even, before.start) <= startTolerance
   const previous = comparable ? base.entries.filter((e) => within(e.date, before)) : []
   const plain = items.filter((e) => e.main !== special.savings)
-  const spending = plain.filter((e) => e.amount < 0)
+  const spending = plain.filter(spendingEntry)
   const total = (list, key) => {
     const map = new Map()
     for (const e of list) {
@@ -511,7 +522,7 @@ export function yearReview(base, year) {
     // The first known booking, when the year is not covered from the beginning.
     from: distance(history.all, start) > startTolerance ? history.all : null,
     comparable,
-    income: sum(plain.filter((e) => e.amount > 0)),
+    income: sum(plain.filter(incomeEntry)),
     spent: 0 - sum(spending),
     previous: 0 - sum(previous.filter(isExpense)),
     saved: 0 - sum(items.filter((e) => e.main === special.savings)),

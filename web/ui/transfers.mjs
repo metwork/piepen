@@ -29,18 +29,16 @@ function side(r) {
   )
 }
 function suggestion({ r, p }, i) {
-  const [from, to] = [r, p].map((x) => esc(account(x.account).name))
+  const from = esc(account(r.account).name)
+  const to = p && esc(account(p.account).name)
   return (
     '<div class="pair" role="group" aria-label="' +
-    t('From {from} to {to}', { from, to }) +
+    (p ? t('From {from} to {to}', { from, to }) : from) +
     '">' +
     side(r) +
-    '<span class="pairArrow">' +
-    icon('right') +
-    '</span>' +
-    side(p) +
+    (p ? '<span class="pairArrow">' + icon('right') + '</span>' + side(p) : '') +
     '<b>' +
-    fmt(p.amount) +
+    fmt(p ? p.amount : r.amount) +
     '</b><div class="pairActions">' +
     btn('rejectPair-' + i, t('Reject')) +
     btn('confirmPair-' + i, icon('check') + t('Confirm')) +
@@ -56,9 +54,11 @@ export function transferPanel() {
       'transfers',
       t('Possible transfers'),
       '<p>' +
-        t(
-          'Same amount in two of your accounts. Once you confirm it, it no longer counts as income and expense.',
-        ) +
+        (possible.some((x) => !x.p)
+          ? t('Confirm only transfers between your own accounts. The other booking may be missing.')
+          : t(
+              'Same amount in two of your accounts. Once you confirm it, it no longer counts as income and expense.',
+            )) +
         '</p>' +
         possible.map(suggestion).join(''),
       plural(possible.length, '{n} suggestion', '{n} suggestions'),
@@ -70,13 +70,14 @@ export function transferPanel() {
 export const confirmPair = (i) =>
   answer('confirmPair-' + i, () => {
     const { r, p } = app.data.possible[i]
-    for (const x of [r, p]) setTransfer(x, true)
+    setTransfer(r, true)
+    if (p) setTransfer(p, true)
     return save(t('Transfer confirmed'))
   })
 export const rejectPair = (i) =>
   answer('rejectPair-' + i, () => {
     const { r, p } = app.data.possible[i]
     // A side that leads to the owner can still belong to another booking, so only the other one goes.
-    setTransfer(app.data.ownerMatch(r) ? p : r, false)
+    setTransfer(p && app.data.ownerMatch(r) ? p : r, false)
     return save(t('Suggestion rejected'))
   })

@@ -1006,6 +1006,9 @@ export default {
   Salary: 'Gehalt',
   'Salary on {day}': 'Gehalt am {day}',
   'Salary outstanding': 'Gehalt ausstehend',
+  'Refund for the purchase on {date}': 'Erstattung für den Einkauf vom {date}',
+  'Confirm only transfers between your own accounts. The other booking may be missing.':
+    'Bestätige nur Umbuchungen zwischen deinen eigenen Konten. Die Gegenbuchung kann fehlen.',
   'Same amount in two of your accounts. Once you confirm it, it no longer counts as income and expense.':
     'Gleicher Betrag auf zwei deiner Konten. Bestätigst du, zählt er nicht mehr als Einnahme und Ausgabe.',
   'Same amount to the same recipient within three days':

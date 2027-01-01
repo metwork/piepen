@@ -95,7 +95,6 @@ test('Only pairs that can be a transfer are suggested, the newest first', () => 
     ['a broker', { name: 'Trade Republic' }, {}, 1],
     ['the money went to somebody else', { ...stranger, peer: 'iban x' }, {}, 0],
     ['the money came from somebody else', {}, { ...stranger, peer: 'iban x' }, 0],
-    ['the money went to a third own account', { ...owner, peer: 'iban c' }, {}, 0],
     ['the owner has a further number', { ...owner, peer: 'iban x' }, {}, 1],
     ['alike names of an owner nobody entered', owner, { name: 'Alex Maria Beispiel' }, 1, []],
     [

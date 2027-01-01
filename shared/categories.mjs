@@ -279,6 +279,8 @@ const modelThreshold = 0.85
 export function categoryInfo(r, s, contractId) {
   if (r.transfer) return { cat: special.transfer, transfer: true }
   if (r.cat) return { cat: r.cat, manual: true }
+  const purchase = s.refunds?.get(r)
+  if (purchase) return { cat: category(purchase, s, purchase.contractId), refund: true }
   const agreed = !r.noRule && s.plans?.[contractId]?.cat
   if (agreed) return { cat: agreed, contract: true }
   const learned = learnedCategory(r, s)

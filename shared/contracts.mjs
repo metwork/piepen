@@ -28,7 +28,7 @@ import {
   validDate,
 } from './dates.mjs'
 import { ordinal, t } from './language.mjs'
-import { openAccounts, ownerEvidence, pendingRows } from './ledger.mjs'
+import { openAccounts, ownerEvidence, pendingRows, rememberOwn } from './ledger.mjs'
 import { serviceOf } from './payment-services.mjs'
 import { cycleKey } from './rows.mjs'
 
@@ -546,6 +546,7 @@ export function removeAccount(s, id, today) {
       delete s.plans[k]
       delete s.cycles[k]
     }
+  if (!s.accounts.find((a) => a.id === id)?.imported) rememberOwn(s, id)
   leaveAccount(s, id, today)
   s.accounts = s.accounts.filter((a) => a.id !== id)
   s.rows = s.rows.filter((r) => r.account !== id)
@@ -593,7 +594,7 @@ const recentPayday = 62
 // Salary series and every deposit that counts as salary, booked or only reserved.
 function salaryDeposits(all, today) {
   // Debits say nothing about it and are most of the bookings.
-  const incoming = all.rows.filter((r) => r.amount > 0)
+  const incoming = all.rows.filter((r) => r.amount > 0 && !all.refunds?.has(r))
   const s = { ...all, ownerMatch: all.ownerMatch, rows: incoming }
   const active = contracts(s, today)
   const contractOf = bookingContracts(s, today, active)
@@ -703,7 +704,15 @@ export function irregular(s, today, active) {
   for (const c of review) for (const row of c.rows) covered.add(row)
   const groups = new Map(active.map((c) => [c.id, null]))
   for (const r of s.rows) {
-    if (!r.amount || isTopUp(r) || covered.has(r) || r.contractId || r.transfer) continue
+    if (
+      !r.amount ||
+      isTopUp(r) ||
+      covered.has(r) ||
+      r.contractId ||
+      r.transfer ||
+      s.refunds?.has(r)
+    )
+      continue
     const k = cycleKey(r)
     if (
       s.cycles[partnerKey(r, s)] === 0 ||

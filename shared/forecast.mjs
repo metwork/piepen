@@ -11,7 +11,7 @@ import {
 } from './contract-groups.mjs'
 import { accountIds, archiveFor, contracts, incomePeriod, paymentStart } from './contracts.mjs'
 import { t } from './language.mjs'
-import { pendingRows, prepare } from './ledger.mjs'
+import { ownerEvidence, ownTransfer, pendingRows, prepare } from './ledger.mjs'
 import { viaService } from './payment-services.mjs'
 import { bookedUntil } from './purchases.mjs'
 import { unnamed } from './rows.mjs'
@@ -207,9 +207,15 @@ export function scheduledPayments(
   matchOriginalDate = false,
 ) {
   const holds = []
-  for (const r of pendingRows(s, today)) {
+  const pendingBookings = pendingRows(s, today)
+  const owner = pendingBookings.length && ownerEvidence(s)
+  for (const r of pendingBookings) {
     const date = r.date < today ? today : r.date
-    holds.push({ r, date, matchDate: matchOriginalDate ? r.date : date })
+    holds.push({
+      r: ownTransfer(s, r, owner) ? { ...r, transfer: true } : r,
+      date,
+      matchDate: matchOriginalDate ? r.date : date,
+    })
   }
   // The day of a reservation and the due date can lie on different sides of the end.
   const last = holds.reduce((a, { date }) => (date > a ? date : a), end)
@@ -429,12 +435,18 @@ export function available(s, today) {
   const end = date > today ? day(date, -1) : bookedUntil(s, today)
   // Everything the bank has booked counts, also for a later day of the period.
   const booked = s.rows.filter((r) => !r.transfer && r.date >= start && r.date <= end)
-  const income = sum(booked.filter((r) => r.amount > 0))
-  const spent = 0 - sum(booked.filter((r) => r.amount < 0))
+  const income = sum(booked.filter((r) => r.amount > 0 && !s.refunds?.has(r)))
+  const spent = 0 - sum(booked.filter((r) => r.amount < 0 || s.refunds?.has(r)))
   const days = Math.max(0, distance(date, today))
   const scheduled = scheduledPayments(s, today, day(date, -1), paymentContracts(s, today, start))
-  const expected = scheduled.filter((r) => !r.excluded)
-  const excluded = scheduled.filter((r) => r.excluded)
+  // A transfer can affect the balance of a single account while leaving
+  // disposable income unchanged. Only exclude it in the spending statement.
+  const expected = [],
+    excluded = []
+  for (const r of scheduled) {
+    if (r.excluded || (r.pending && r.transfer && !r.matchedContract)) excluded.push(r)
+    else expected.push(r)
+  }
   const incoming = sum(expected.filter((r) => r.amount > 0))
   const fixed = 0 - sum(expected.filter((r) => r.amount < 0))
 
@@ -520,6 +532,8 @@ export function statementGroups(s, active, posted, expected, excluded, contractO
   const isSaving = (cat) => (parentOf(s, cat) || cat) === special.savings
   function bookedIn(r) {
     if (r.transfer) return groups.ignored
+    const purchase = s.refunds?.get(r)
+    if (purchase) return bookedIn(purchase)
     if (r.amount > 0) return groups.income
     const c = fixed.get(r)
     if (isSaving(category(r, s, contractOf.get(r))) || (c && isSaving(c.cat))) return groups.savings
@@ -532,7 +546,7 @@ export function statementGroups(s, active, posted, expected, excluded, contractO
   }
   for (const r of posted) bookedIn(r).booked.push(r)
   for (const r of expected) expectedIn(r)[r.pending ? 'pending' : 'expected'].push(r)
-  groups.ignored.expected.push(...excluded)
+  for (const r of excluded) groups.ignored[r.pending ? 'pending' : 'expected'].push(r)
   return groups
 }
 // How much of the money for everyday spending is still left, from 0 to 1. That money is

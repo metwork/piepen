@@ -1,4 +1,5 @@
 // Normalizes stored data and detects internal transfers between own accounts.
+import { learnedCategory } from './categories.mjs'
 import { special } from './category-names.mjs'
 import { homeCountry } from './countries.mjs'
 import { dayMs } from './dates.mjs'
@@ -6,7 +7,8 @@ import { latin } from './letters.mjs'
 import { findShop } from './merchants.mjs'
 import { settleChoices, withChoices } from './pending-choices.mjs'
 import { cardDates, isCardPayment } from './purchases.mjs'
-import { key, unnamed } from './rows.mjs'
+import { linkRefunds } from './refunds.mjs'
+import { cycleKey, key, unnamed } from './rows.mjs'
 import {
   alignCategories,
   mergeLabels,
@@ -54,11 +56,19 @@ export function ownerEvidence(s) {
   const ids = new Map()
   for (const a of s.accounts || []) if (a.own) ids.set(a.own, a.id)
   for (const r of s.rows) if (r.own) ids.set(r.own, r.account)
-  const linked = (r) => r.peer && ids.has(r.peer) && ids.get(r.peer) !== r.account
+  // Some older imports kept a readable IBAN but no peer hash.
+  const readable = new Map()
+  for (const a of s.accounts || []) if (a.iban && a.own) readable.set(a.iban, a.own)
+  const peer = (r) => r.peer || (r.iban && readable.get(r.iban))
+  const linked = (r) =>
+    !!peer(r) && peer(r) !== r.own && ids.has(peer(r)) && ids.get(peer(r)) !== r.account
   for (const r of s.rows)
     if (linked(r) && !r.noTransfer && personKey(r.name)) names.add(personKey(r.name))
+  const former = new Set(s.formerOwn || [])
+  const known = (r) =>
+    !!peer(r) && (ids.has(peer(r)) ? linked(r) : former.has(peer(r)) && peer(r) !== r.own)
   const matches = (r) => !r.noTransfer && (linked(r) || names.has(personKey(r.name)))
-  return { matches, linked, ids, names }
+  return { matches, linked, known, ids, names, peer }
 }
 // Equal amounts are mostly chance. A pair is worth a question if one side leads to the owner or
 // names nobody, and neither side leads to a merchant or to a third account.
@@ -67,7 +77,7 @@ function plausiblePair(s, owner) {
   // An account can have further numbers, so an unknown one says nothing next to the owner's name.
   const elsewhere = (t, other) =>
     owner.linked(t)
-      ? owner.ids.get(t.peer) !== other.account
+      ? owner.ids.get(owner.peer(t)) !== other.account
       : t.peer && numbered.has(other.account) && !owner.matches(t)
   const purchase = (t) =>
     !owner.matches(t) &&
@@ -83,10 +93,13 @@ function plausiblePair(s, owner) {
 // days apart, that is still free and that the user has not ruled out.
 export function counterpart(s, r) {
   if (s.mirrors.has(r)) return s.mirrors.get(r)
+  const owner = ownerEvidence(s)
+  if (r.transfer && owner.known(r)) return
   let best
   for (const p of s.rows) {
     if (!r.amount || p.account === r.account || p.amount !== -r.amount) continue
-    if (s.mirrors.has(p) || (p.noTransfer && !r.noTransfer)) continue
+    if (s.mirrors.has(p) || (p.noTransfer && !r.noTransfer) || (p.transfer && owner.known(p)))
+      continue
     const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs
     if (gap <= 4 && (!best || gap < best.gap)) best = { p, gap }
   }
@@ -107,7 +120,8 @@ const numberOf = (s, hash) => (hash && s.rows.find((r) => r.iban && r.peer === h
 export const accountNumber = (s, a) => a.iban || numberOf(s, a.own)
 // The side of a booking that is not its own account: another own account or whoever the bank names.
 export function otherSide(s, r) {
-  const linked = ownerEvidence(s).ids.get(r.peer)
+  const owner = ownerEvidence(s)
+  const linked = owner.ids.get(owner.peer(r))
   return {
     account: linked && linked !== r.account ? linked : s.mirrors.get(r)?.account || '',
     // Without a name from the bank the purpose stands in its place.
@@ -124,6 +138,36 @@ export function pendingRows(s, today) {
     .flatMap((a) => a.pending || [])
     .map((r) => (today ? { ...r, ...cardDates(r, today) } : r))
   return withChoices(s, rows).sort((a, b) => a.date.localeCompare(b.date))
+}
+// Preserve only the bank's opaque account identifiers when the account goes away.
+export function rememberOwn(s, id) {
+  const numbers = new Set(s.formerOwn || [])
+  const a = s.accounts.find((a) => a.id === id)
+  if (a?.own) {
+    numbers.add(a.own)
+    if (a.iban) for (const r of s.rows) if (!r.peer && r.iban === a.iban) r.peer = a.own
+  }
+  for (const r of s.rows) if (r.account === id && r.own) numbers.add(r.own)
+  if (numbers.size) s.formerOwn = [...numbers]
+}
+function protectedRow(s, r) {
+  return (
+    r.noTransfer ||
+    r.cat ||
+    (r.contractId && r.contractId !== 'none') ||
+    s.cycles?.[cycleKey(r)] > 0
+  )
+}
+function saving(r, s) {
+  return (
+    r.fileCat === special.savings ||
+    learnedCategory(r, s) === special.savings ||
+    /sparplan|sparrate|wertpapierkauf|savings plan/i.test(r.name + ' ' + (r.note || '')) ||
+    findShop(r, s)?.cat === special.savings
+  )
+}
+export function ownTransfer(s, r, owner) {
+  return r.amount && owner.known(r) && !protectedRow(s, r) && !saving(r, s)
 }
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
@@ -156,8 +200,7 @@ export function prepare(s) {
   }
   const owner = ownerEvidence(s)
   // Imported bookings leave the number of their account to the account.
-  const numbers = new Map(s.accounts.map((a) => [a.id, a.own]))
-  const leadsTo = (r, p) => r.peer && r.peer === (p.own || numbers.get(p.account))
+  const leadsTo = (r, p) => owner.linked(r) && owner.ids.get(owner.peer(r)) === p.account
   const possible = [],
     pairs = [],
     mirrors = new Map()
@@ -167,8 +210,15 @@ export function prepare(s) {
       if (p.account === r.account) continue
       const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs
       if (gap > 4) continue
+      if ((owner.known(r) && !leadsTo(r, p)) || (owner.known(p) && !leadsTo(p, r))) continue
       // For the bookings of a file this question is settled.
       if (!r.transfer && !p.transfer && !r.imported && !p.imported) possible.push({ r, p, gap })
+      if (
+        [p, r].some(
+          (x) => !x.transfer && (x.cat || (owner.known(x) && (protectedRow(s, x) || saving(x, s)))),
+        )
+      )
+        continue
       const linked = leadsTo(r, p) || leadsTo(p, r)
       const hint =
         (/\brevolut\b/i.test(r.name) &&
@@ -203,15 +253,39 @@ export function prepare(s) {
       for (const item of [r, p]) if (personKey(item.name)) owner.names.add(personKey(item.name))
     }
   }
+  // A missing second leg must not turn a verified own account into income or spending.
+  // Keep this separate from pairing so it cannot pull in a random equal amount.
+  for (const r of s.rows) {
+    if (!r.transfer && ownTransfer(s, r, owner)) r.transfer = true
+  }
+  linkRefunds(s, (r) => protectedRow(s, r))
   Object.defineProperty(s, 'ownerMatch', { configurable: true, value: owner.matches })
   // Derived references stay out of JSON and backups.
   Object.defineProperty(s, 'mirrors', { configurable: true, value: mirrors })
+  const suggestions = possible
+    .filter(({ r, p }) => !r.transfer && !p.transfer && !s.refunds.has(p))
+    .filter(plausiblePair(s, owner))
+  const suggested = new Set()
+  for (const { r, p } of suggestions) suggested.add(r).add(p)
+  for (const r of s.rows) {
+    if (
+      !r.amount ||
+      r.transfer ||
+      suggested.has(r) ||
+      s.refunds.has(r) ||
+      r.imported ||
+      !owner.matches(r) ||
+      protectedRow(s, r)
+    )
+      continue
+    if (owner.ids.get(owner.peer(r)) === r.account) continue
+    if (!r.peer && !/umbuchung|übertrag|eigenüberweisung|internal transfer/i.test(r.note || ''))
+      continue
+    if (!isCardPayment(r) && !saving(r, s)) suggestions.push({ r, gap: 0 })
+  }
   Object.defineProperty(s, 'possible', {
     configurable: true,
-    value: possible
-      .filter(({ r, p }) => !mirrors.has(r) && !mirrors.has(p))
-      .filter(plausiblePair(s, owner))
-      .sort((a, b) => b.r.date.localeCompare(a.r.date) || a.gap - b.gap),
+    value: suggestions.sort((a, b) => b.r.date.localeCompare(a.r.date) || a.gap - b.gap),
   })
   return s
 }
@@ -261,6 +335,7 @@ export function applyBank(s, accounts) {
     adopt(s, a)
     const old = s.accounts.find((x) => x.id === a.id)
     if (old?.updated === a.updated && old) continue
+    if (old?.own && a.own && old.own !== a.own) rememberOwn(s, a.id)
     const present = s.rows.filter((r) => r.account === a.id)
     const prior = new Map(present.map((r) => [r.bankId, r]))
     const { rows, ...meta } = a
@@ -303,6 +378,7 @@ export function projected(s, id = '') {
     accounts: [account],
     home: homeCountry(s),
     ownerMatch: s.ownerMatch,
+    refunds: s.refunds,
     balance: account.balance,
     rows: s.rows.filter((r) => r.account === id),
   }

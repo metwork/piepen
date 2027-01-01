@@ -5,7 +5,7 @@ import { isExample, needsReview } from '../../shared/classifier.mjs'
 import { leaveOut, special } from '../../shared/engine.mjs'
 import { locale, t } from '../../shared/language.mjs'
 import { payee } from '../../shared/payees.mjs'
-import { automaticInfo, bookingInfo } from './bookings.mjs'
+import { automaticInfo, bookingInfo, longDate } from './bookings.mjs'
 import { categoryField, setAutomatic } from './category-picker.mjs'
 import { $, btn, dialog, esc, icon, toggle } from './dom.mjs'
 import {
@@ -20,6 +20,9 @@ import { shopTitle } from './shops.mjs'
 import { app, contractIdOf } from './state.mjs'
 
 function categoryHint(r, contractId) {
+  const purchase = app.data.refunds?.get(r)
+  if (purchase)
+    return t('Refund for the purchase on {date}', { date: esc(longDate(purchase.date)) })
   const info = automaticInfo(r, contractId)
   if (info.contract) return t('Category of the contract')
   if (info.file) return t('From Finanzguru')

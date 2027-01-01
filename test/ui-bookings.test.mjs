@@ -62,6 +62,35 @@ uiTest(
       )
     })
 
+    await bookingTest('a possible single transfer can be confirmed or dismissed', async () => {
+      await page(
+        withBookings +
+          `
+        app.data.ownerNames=['Alex Beispiel']
+        for(const amount of [31415, -15264]) booking({name:'Alex Beispiel', amount, peer:'unknown'})
+        prepare(app.data)
+        render()
+      `,
+      )
+      await click('[data-fold=transfers] > summary')
+      assert.equal(await page("return document.querySelectorAll('.pairSide').length"), 2)
+      await click('[data-act="confirmPair-0"]')
+      await sleep(600)
+      await click('[data-act="rejectPair-0"]')
+      assert.deepEqual(
+        await page(
+          withBookings +
+            "return app.data.rows.filter(r=>r.peer==='unknown').map(r=>[r.transfer,r.noTransfer])",
+        ),
+        [
+          [true, false],
+          [false, true],
+        ],
+      )
+      assert.equal(await text('[data-fold=transfers]'), null)
+      await page(withBookings + "app.folds.delete('transfers')")
+    })
+
     await bankTest(
       'a transfer that is suggested can be opened, confirmed and rejected',
       async () => {

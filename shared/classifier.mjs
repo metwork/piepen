@@ -25,7 +25,7 @@ export const isExample = (cat) => !!cat && !excludedLabels.has(cat)
 // Only explicit assignments and user-created merchant rules supply training labels. Without a payee
 // there is nothing to learn from.
 function trainingLabel(r, s) {
-  if (r.transfer || r.noTraining || !payee(r, s)) return ''
+  if (r.transfer || s.refunds?.has(r) || r.noTraining || !payee(r, s)) return ''
   const cat = r.cat || learnedCategory(r, s)
   return isExample(cat) ? cat : ''
 }
@@ -226,7 +226,7 @@ export function needsDailyTraining(s, now = Date.now()) {
 export function needsReview(r, s, contractId) {
   if (r.transfer || r.cat || s.mlEnabled === false || bankNotice(r)) return false
   const info = categoryInfo(r, s, contractId)
-  if (info.contract || info.learned || info.file || info.model) return false
+  if (info.refund || info.contract || info.learned || info.file || info.model) return false
   return !info.match || !!info.suggestion
 }
 

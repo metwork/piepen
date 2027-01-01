@@ -181,7 +181,7 @@ function partnerBuckets(s, today, add) {
     }
   }
   for (const r of s.rows) {
-    if (!r.amount || r.transfer) continue
+    if (!r.amount || r.transfer || s.refunds?.has(r)) continue
     if (r.contractId) {
       if (r.contractId !== 'none') add(r.contractId, r)
       continue
