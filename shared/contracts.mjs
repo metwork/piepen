@@ -286,6 +286,43 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
     recognition: known ? t('Known subscription provider') : '',
   }
 }
+// Whether the bank books on this date what is due on another. Many banks are also closed on
+// Christmas Eve and New Year's Eve.
+function bookedOn(date, due, direction) {
+  const d = bankDay(due, direction)
+  const closed = ['12-24', '12-31'].includes(d.slice(5))
+  return d === date || (closed && bankDay(day(d, direction), direction) === date)
+}
+// The day of the month that explains as many of the latest payments in a row as possible, and
+// whether the bank books before or after the days it is closed. The dates alone do not tell: what is
+// due on the 28th can be booked on the 30th.
+function usualDay([newest, ...older], usual) {
+  const dates = older.slice(0, 5).map((r) => r.date)
+  let best = null,
+    most = 0
+  for (const direction of [usual, -usual])
+    for (let due = newest.date; bookedOn(newest.date, due, direction); due = day(due, -direction)) {
+      const own = Number(due.slice(-2))
+      // The last day of a month also stands for those it does not have.
+      for (let dom = own; dom <= (due === month(due, 0, 31) ? 31 : own); dom++) {
+        const fits = (date) =>
+          [0, -1, 1].some((n) => bookedOn(date, month(date, n, dom), direction))
+        const other = dates.findIndex((date) => !fits(date))
+        if (dates.length && other < 0) return { dom, direction }
+        if (other > most) {
+          most = other
+          best = { dom, direction }
+        }
+      }
+    }
+  return best
+}
+// The planned date after a booking, which can lie in another month than the one it was due in.
+function plannedAfter({ date }, plan, { interval, dom }) {
+  if (plan.source && validDate(plan.start)) return upcoming(plan.start, day(date, 4), interval)
+  const due = [0, -1, 1].map((n) => month(date, n, dom))
+  return month(due.find((d) => Math.abs(distance(d, date)) <= 5) || date, interval, dom)
+}
 // Works out the next due date: the day of month, a usual shift around weekends and the first
 // date after the cutoff. Returns null when the contract has stopped.
 function nextPayment(s, id, rows, plan, rhythm, { today, cutoff, retainFrom, manual }) {
@@ -293,12 +330,25 @@ function nextPayment(s, id, rows, plan, rhythm, { today, cutoff, retainFrom, man
   const last = rows[0] || plan.source
   const dates = rows.slice(0, 2).map((r) => +r.date.slice(-2))
   const scheduled = plan.source && validDate(plan.start)
+  const salary = last.amount > 0 && (plan.cat || category(last, s)) === special.salary
+  // Banks move a payment before or after a non-banking day. Salary usually comes earlier.
+  const usual = salary ? -1 : 1
+  const moves =
+    !scheduled && !plan.dom && rows.slice(0, 6).every((r) => bankDay(r.date, 1) === r.date)
+  const found = moves && usualDay(rows, usual)
   const dom = scheduled
     ? Number(plan.start.slice(-2))
     : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) ||
+      found?.dom ||
       (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates))
-  const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows, today, dom)
-  let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom)
+  const direction = !moves || rows.length < 3 ? 0 : found?.direction || usual
+  const shift = scheduled || plan.dom || moved || found ? 0 : dateBias(s, id, rows, today, dom)
+  const open = rows.length ? plannedAfter(last, plan, { interval, dom }) : null
+  // A debit from the last days before the period that the bank has not booked yet is still to come.
+  // Income from then only counts once it is there.
+  const due = open && retainFrom && last.amount < 0 ? dueDate(open, shift, direction) : null
+  const late = due && due < retainFrom && day(due, 5) >= retainFrom
+  let nominal = scheduled && !late ? upcoming(plan.start, cutoff, interval) : open
   if (scheduled) {
     const latest = rows[0]?.date > today ? rows[0].date : today
     while (nominal <= day(latest, 4)) {
@@ -307,20 +357,9 @@ function nextPayment(s, id, rows, plan, rhythm, { today, cutoff, retainFrom, man
       nominal = following
     }
   }
-  const salary = last.amount > 0 && (plan.cat || category(last, s)) === special.salary
-  // Banks move a payment before or after a non-banking day. Salary usually comes earlier.
-  const direction =
-    scheduled ||
-    plan.dom ||
-    rows.length < 3 ||
-    rows.slice(0, 6).some((r) => bankDay(r.date, 1) !== r.date)
-      ? 0
-      : salary
-        ? -1
-        : 1
   let next = dueDate(nominal, shift, direction)
   if (!manual && day(next, 5) < (retainFrom || today)) return null
-  while (next <= cutoff) {
+  while (next <= cutoff && !late) {
     nominal = month(nominal, interval, dom)
     next = dueDate(nominal, shift, direction)
   }
@@ -649,10 +688,8 @@ export function incomePeriod(s, today) {
   // Automatic series roll forward on the due date. Wait for the actual deposit
   // instead of reserving a second month's expenses when payroll is late.
   if (series) {
-    const plan = s.plans?.[series.id]
-    const due = plan?.source
-      ? upcoming(plan.start, day(last.date, 4), series.interval)
-      : dueDate(month(last.date, series.interval, series.dom), series.shift, series.direction)
+    const nominal = plannedAfter(last, s.plans?.[series.id] || {}, series)
+    const due = dueDate(nominal, series.shift, series.direction)
     if (due < date) date = due
   }
   return until(date)

@@ -10837,14 +10837,50 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
     recognition: known2 ? t("Known subscription provider") : ""
   };
 }
+function bookedOn(date3, due, direction) {
+  const d = bankDay(due, direction);
+  const closed = ["12-24", "12-31"].includes(d.slice(5));
+  return d === date3 || closed && bankDay(day(d, direction), direction) === date3;
+}
+function usualDay([newest, ...older], usual) {
+  const dates = older.slice(0, 5).map((r) => r.date);
+  let best = null, most = 0;
+  for (const direction of [usual, -usual])
+    for (let due = newest.date; bookedOn(newest.date, due, direction); due = day(due, -direction)) {
+      const own = Number(due.slice(-2));
+      for (let dom = own; dom <= (due === month(due, 0, 31) ? 31 : own); dom++) {
+        const fits = (date3) => [0, -1, 1].some((n) => bookedOn(date3, month(date3, n, dom), direction));
+        const other = dates.findIndex((date3) => !fits(date3));
+        if (dates.length && other < 0) return { dom, direction };
+        if (other > most) {
+          most = other;
+          best = { dom, direction };
+        }
+      }
+    }
+  return best;
+}
+function plannedAfter({ date: date3 }, plan, { interval, dom }) {
+  if (plan.source && validDate(plan.start)) return upcoming(plan.start, day(date3, 4), interval);
+  const due = [0, -1, 1].map((n) => month(date3, n, dom));
+  return month(due.find((d) => Math.abs(distance(d, date3)) <= 5) || date3, interval, dom);
+}
 function nextPayment(s, id, rows2, plan, rhythm3, { today, cutoff, retainFrom, manual }) {
   const { interval, moved } = rhythm3;
   const last = rows2[0] || plan.source;
   const dates = rows2.slice(0, 2).map((r) => +r.date.slice(-2));
   const scheduled = plan.source && validDate(plan.start);
-  const dom = scheduled ? Number(plan.start.slice(-2)) : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) || (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates));
-  const shift = scheduled || plan.dom || moved ? 0 : dateBias(s, id, rows2, today, dom);
-  let nominal = scheduled ? upcoming(plan.start, cutoff, interval) : month(last.date, interval, dom);
+  const salary = last.amount > 0 && (plan.cat || category(last, s)) === special.salary;
+  const usual = salary ? -1 : 1;
+  const moves = !scheduled && !plan.dom && rows2.slice(0, 6).every((r) => bankDay(r.date, 1) === r.date);
+  const found = moves && usualDay(rows2, usual);
+  const dom = scheduled ? Number(plan.start.slice(-2)) : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) || found?.dom || (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates));
+  const direction = !moves || rows2.length < 3 ? 0 : found?.direction || usual;
+  const shift = scheduled || plan.dom || moved || found ? 0 : dateBias(s, id, rows2, today, dom);
+  const open = rows2.length ? plannedAfter(last, plan, { interval, dom }) : null;
+  const due = open && retainFrom && last.amount < 0 ? dueDate(open, shift, direction) : null;
+  const late = due && due < retainFrom && day(due, 5) >= retainFrom;
+  let nominal = scheduled && !late ? upcoming(plan.start, cutoff, interval) : open;
   if (scheduled) {
     const latest2 = rows2[0]?.date > today ? rows2[0].date : today;
     while (nominal <= day(latest2, 4)) {
@@ -10853,11 +10889,9 @@ function nextPayment(s, id, rows2, plan, rhythm3, { today, cutoff, retainFrom, m
       nominal = following2;
     }
   }
-  const salary = last.amount > 0 && (plan.cat || category(last, s)) === special.salary;
-  const direction = scheduled || plan.dom || rows2.length < 3 || rows2.slice(0, 6).some((r) => bankDay(r.date, 1) !== r.date) ? 0 : salary ? -1 : 1;
   let next = dueDate(nominal, shift, direction);
   if (!manual && day(next, 5) < (retainFrom || today)) return null;
-  while (next <= cutoff) {
+  while (next <= cutoff && !late) {
     nominal = month(nominal, interval, dom);
     next = dueDate(nominal, shift, direction);
   }
@@ -11119,8 +11153,8 @@ function incomePeriod(s, today) {
   const series = byId.get(salaryRows.get(last) ?? cycleKey(last));
   let date3 = planned || month(last.date, 1);
   if (series) {
-    const plan = s.plans?.[series.id];
-    const due = plan?.source ? upcoming(plan.start, day(last.date, 4), series.interval) : dueDate(month(last.date, series.interval, series.dom), series.shift, series.direction);
+    const nominal = plannedAfter(last, s.plans?.[series.id] || {}, series);
+    const due = dueDate(nominal, series.shift, series.direction);
     if (due < date3) date3 = due;
   }
   return until(date3);
@@ -15483,8 +15517,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.01-4";
-var fingerprint = "343b355cce4e";
+var version = "2027.01.01-5";
+var fingerprint = "9c50dd0c7d21";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
