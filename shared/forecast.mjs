@@ -451,6 +451,8 @@ export function available(s, today) {
   const expected = [],
     excluded = []
   for (const r of scheduled) {
+    // The next salary belongs to the next pay cycle, however late it is.
+    if (r.salary && s.availableUntil !== 'month') continue
     if (r.excluded || (r.pending && r.transfer && !r.matchedContract)) excluded.push(r)
     else expected.push(r)
   }

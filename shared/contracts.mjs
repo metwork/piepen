@@ -642,14 +642,16 @@ export function paymentStart(s, today) {
 const samePayday = 10
 // A salary that only a file knows starts the current period as long as the next one can still come.
 const recentPayday = 62
-// Salary series and every deposit that counts as salary, booked or only reserved.
-function salaryDeposits(all, today) {
+// Salary series and every deposit that counts as salary, booked or only reserved. With retainFrom
+// the series that went on until that day are known as well.
+function salaryDeposits(all, today, retainFrom) {
   // Debits say nothing about it and are most of the bookings.
   const incoming = all.rows.filter((r) => r.amount > 0 && !all.refunds?.has(r))
   const s = { ...all, ownerMatch: all.ownerMatch, rows: incoming }
-  const active = contracts(s, today)
+  const isPay = (c) => c.amount > 0 && category(c, s) === special.salary
+  const active = contracts(s, today, { retainFrom })
   const contractOf = bookingContracts(s, today, active)
-  const salaries = active.filter((c) => c.amount > 0 && category(c, s) === special.salary)
+  const salaries = active.filter(isPay)
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])))
   const byId = new Map(salaries.map((c) => [c.id, c]))
   const employers = salaries.map((c) => {
@@ -670,41 +672,42 @@ function salaryDeposits(all, today) {
   // A reservation is in no contract yet, so its partner has to do.
   const employer = (r) => employers.some(({ name }) => partnerName(r, s) === name)
   const reserved = pendingRows(s).filter((r) => isSalary(r) || (employer(r) && !extra(r)))
-  return { salaries, salaryRows, byId, deposits: incoming.filter(isSalary), reserved }
+  // When each series is due for the first time from a day on.
+  const due = (from) => {
+    const list = contracts(s, today, { retainFrom: from }).filter(isPay)
+    return list.map((c) => c.next)
+  }
+  return { salaries, deposits: incoming.filter(isSalary), reserved, due }
 }
 export function incomePeriod(s, today) {
   if (s.availableUntil === 'month') return { start: month(today, 0, 1), date: month(today, 1, 1) }
-  const { salaries, salaryRows, byId, deposits, reserved } = salaryDeposits(s, today)
+  // After five days a late salary ends its series, but the period still waits for it.
+  const { salaries, deposits, reserved, due } = salaryDeposits(s, today, day(today, -recentPayday))
   // The latest deposit; on the same day the first one listed.
   const last = deposits
     .filter((r) => r.date <= today && (!r.imported || distance(today, r.date) <= recentPayday))
     .reduce((a, r) => (!a || r.date > a.date ? r : a), undefined)
   // A planned payment alone never starts a new period.
   if (!last) return null
-  // The next salary ends the period on its day at the latest, even if it is only reserved. It counts
-  // once it is booked, because that starts the next period.
-  const [hold] = reserved
-    .map((r) => r.date)
-    .filter((d) => distance(d, last.date) > samePayday)
-    .sort()
-  const until = (date) => ({ start: last.date, date: hold < date ? hold : date })
-  const planned = salaries[0]?.next
   // The next salary can be booked already, for a later day.
   const [ahead] = deposits
     .map((r) => r.date)
     .filter((d) => d > today)
     .sort()
-  if (ahead) return until(planned < ahead ? planned : ahead)
-  const series = byId.get(salaryRows.get(last) ?? cycleKey(last))
-  let date = planned || month(last.date, 1)
-  // Automatic series roll forward on the due date. Wait for the actual deposit
-  // instead of reserving a second month's expenses when payroll is late.
-  if (series) {
-    const nominal = plannedAfter(last, s.plans?.[series.id] || {}, series)
-    const due = dueDate(nominal, series.shift, series.direction)
-    if (due < date) date = due
-  }
-  return until(date)
+  // Otherwise the period waits for the next one of the same series, however late it is.
+  const own = salaries.find((c) => c.rows.some((r) => r.date === last.date))
+  const next = own
+    ? dueDate(plannedAfter(last, s.plans?.[own.id] || {}, own), own.shift, own.direction)
+    : month(last.date, 1)
+  // Another series can end it earlier. A late salary from there may not come any more, for example
+  // after a change of the employer. So it only counts for five days, and not beside a booked one.
+  const from = day(today, ahead ? 1 : -5)
+  const others = due(from > last.date ? from : day(last.date, 1))
+  // The next salary ends the period on its day at the latest, even if it is only reserved. It counts
+  // once it is booked, because that starts the next period.
+  const held = reserved.map((r) => r.date).filter((d) => distance(d, last.date) > samePayday)
+  const [date] = [ahead || next, ...others, ...held].sort()
+  return { start: last.date, date }
 }
 // The days the salary periods start, oldest first and ending with the current one.
 // Deposits a few days apart, such as from two employers, start one period. Null

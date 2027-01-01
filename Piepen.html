@@ -11287,12 +11287,13 @@ function paymentStart(s, today) {
 }
 var samePayday = 10;
 var recentPayday = 62;
-function salaryDeposits(all2, today) {
+function salaryDeposits(all2, today, retainFrom) {
   const incoming = all2.rows.filter((r) => r.amount > 0 && !all2.refunds?.has(r));
   const s = { ...all2, ownerMatch: all2.ownerMatch, rows: incoming };
-  const active = contracts(s, today);
+  const isPay = (c) => c.amount > 0 && category(c, s) === special.salary;
+  const active = contracts(s, today, { retainFrom });
   const contractOf = bookingContracts(s, today, active);
-  const salaries = active.filter((c) => c.amount > 0 && category(c, s) === special.salary);
+  const salaries = active.filter(isPay);
   const salaryRows = new Map(salaries.flatMap((c) => c.rows.map((r) => [r, c.id])));
   const byId = new Map(salaries.map((c) => [c.id, c]));
   const employers = salaries.map((c) => {
@@ -11309,26 +11310,25 @@ function salaryDeposits(all2, today) {
   };
   const employer = (r) => employers.some(({ name }) => partnerName(r, s) === name);
   const reserved = pendingRows(s).filter((r) => isSalary(r) || employer(r) && !extra(r));
-  return { salaries, salaryRows, byId, deposits: incoming.filter(isSalary), reserved };
+  const due = (from) => {
+    const list = contracts(s, today, { retainFrom: from }).filter(isPay);
+    return list.map((c) => c.next);
+  };
+  return { salaries, deposits: incoming.filter(isSalary), reserved, due };
 }
 function incomePeriod(s, today) {
   if (s.availableUntil === "month") return { start: month(today, 0, 1), date: month(today, 1, 1) };
-  const { salaries, salaryRows, byId, deposits, reserved } = salaryDeposits(s, today);
+  const { salaries, deposits, reserved, due } = salaryDeposits(s, today, day(today, -recentPayday));
   const last = deposits.filter((r) => r.date <= today && (!r.imported || distance(today, r.date) <= recentPayday)).reduce((a, r) => !a || r.date > a.date ? r : a, void 0);
   if (!last) return null;
-  const [hold] = reserved.map((r) => r.date).filter((d) => distance(d, last.date) > samePayday).sort();
-  const until = (date4) => ({ start: last.date, date: hold < date4 ? hold : date4 });
-  const planned = salaries[0]?.next;
   const [ahead2] = deposits.map((r) => r.date).filter((d) => d > today).sort();
-  if (ahead2) return until(planned < ahead2 ? planned : ahead2);
-  const series = byId.get(salaryRows.get(last) ?? cycleKey(last));
-  let date3 = planned || month(last.date, 1);
-  if (series) {
-    const nominal = plannedAfter(last, s.plans?.[series.id] || {}, series);
-    const due = dueDate(nominal, series.shift, series.direction);
-    if (due < date3) date3 = due;
-  }
-  return until(date3);
+  const own = salaries.find((c) => c.rows.some((r) => r.date === last.date));
+  const next = own ? dueDate(plannedAfter(last, s.plans?.[own.id] || {}, own), own.shift, own.direction) : month(last.date, 1);
+  const from = day(today, ahead2 ? 1 : -5);
+  const others = due(from > last.date ? from : day(last.date, 1));
+  const held = reserved.map((r) => r.date).filter((d) => distance(d, last.date) > samePayday);
+  const [date3] = [ahead2 || next, ...others, ...held].sort();
+  return { start: last.date, date: date3 };
 }
 function salaryStarts(s, today) {
   const current = incomePeriod(s, today);
@@ -11763,6 +11763,7 @@ function available(s, today) {
   const scheduled = scheduledPayments(s, today, day(date3, -1), paymentContracts(s, today, start));
   const expected = [], excluded = [];
   for (const r of scheduled) {
+    if (r.salary && s.availableUntil !== "month") continue;
     if (r.excluded || r.pending && r.transfer && !r.matchedContract) excluded.push(r);
     else expected.push(r);
   }
@@ -15693,8 +15694,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.01-11";
-var fingerprint = "7eeeaff29c1f";
+var version = "2027.01.01-12";
+var fingerprint = "e9c7b12814ad";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
