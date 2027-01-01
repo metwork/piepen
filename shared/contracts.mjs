@@ -28,7 +28,8 @@ import {
   validDate,
 } from './dates.mjs'
 import { ordinal, t } from './language.mjs'
-import { openAccounts, ownerEvidence, pendingRows, rememberOwn, taught } from './ledger.mjs'
+import { openAccounts, ownerEvidence, pendingRows, rememberOwn } from './ledger.mjs'
+import { taught } from './own-payments.mjs'
 import { serviceOf } from './payment-services.mjs'
 import { cycleKey } from './rows.mjs'
 
@@ -455,8 +456,7 @@ export function contracts(
     }
     // Never delete bookings or override an explicitly confirmed schedule. A category that the user
     // chose for the contract or for payments to the partner is an answer as well.
-    const answered =
-      manual || plan.source || plan.cat || last.contractId || (last.amount < 0 && taught(last, s))
+    const answered = manual || plan.source || plan.cat || last.contractId || taught(last, s)
     if (!answered && ownerMatch(last)) {
       ownerReview?.push({
         ...last,

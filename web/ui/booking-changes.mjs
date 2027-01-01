@@ -6,6 +6,7 @@ import {
   choosePending,
   counterpart,
   dropContract,
+  isSaving,
   paymentContracts,
   pendingRows,
   prepare,
@@ -75,6 +76,9 @@ export function contractsAfter(r, k, { cycle, ...f }) {
   )
   return contractOf.set(r, contractOf.get(item))
 }
+// Whether the answer for a booking can go for the other side too. One that was different stays so.
+export const changesAlong = (r, p, transfer) =>
+  !!transfer !== !!r.transfer && !!p.transfer === !!r.transfer
 // Puts the choices for a booking into a copy of the data. "left" are the ones that do not follow.
 export function writeBooking(s, r, k, f, left) {
   const copyOf = (x) => s.rows[app.data.rows.indexOf(x)]
@@ -92,8 +96,8 @@ export function writeBooking(s, r, k, f, left) {
   }
   // Both answers are kept. Otherwise Piepen would pair or part the two again on its own.
   const p = counterpart(app.data, r)
-  if (p && (f.transfer ? !p.transfer : r.transfer))
-    setTransfer(copyOf(p), f.pairTransfer ? f.transfer : p.transfer)
+  if (p && changesAlong(r, p, f.transfer))
+    setTransfer(copyOf(p), f.pairTransfer && !isSaving(f.cat, s) ? f.transfer : p.transfer)
   writeContract(s, item, r, k, f)
 }
 // The same for a payment that the bank has only reserved.

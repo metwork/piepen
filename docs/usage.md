@@ -83,7 +83,7 @@ Select a transaction to open it. The first block holds what you can change: cate
 
 **Reference** leaves out the long reference number that some banks put in front and folds very long texts. The line is missing if nothing readable is left, for example because PayPal did not name the shop. The original stands under **More options**, next to the merchant code and the switch for transfers.
 
-A transfer names the matching transaction on your other account as **Matching transaction** right below the category. Select that line to open it. The link at the top leads back, and a note you have not saved yet is still there. If you turn a transfer into something else or the other way round, the switch **Also for the matching transaction** decides whether the matching transaction changes along.
+A transfer names the matching transaction on your other account as **Matching transaction** right below the category. Select that line to open it. The link at the top leads back, and a note you have not saved yet is still there. If you turn a transfer into something else or the other way round, the switch **Also for the matching transaction** decides whether the matching transaction changes along. With the category **Savings** that one stays a transfer, so nothing counts twice.
 
 The chart adds up what you spent there in each of the last twelve months. For money you received it shows what this counterparty paid you instead. The dashed line is the average since the first month with a payment. For income the current month only counts once something has arrived. Tap a month to see what it consists of, or open all transactions with this counterparty from the link below. Transfers have neither a chart nor a contract.
 
@@ -107,7 +107,14 @@ PayPal collects for many shops and names them in the payment reference, as in â€
 
 A payment that belongs to a contract passes its category to this contract only. Other payments from or to the same person keep theirs. It is the same category that the window of the contract shows. It covers past and future payments, takes priority over a learned rule and stays with the payments when the contract is over or you remove it.
 
-Piepen recognizes a transfer to or from another one of your accounts by its IBAN even if the other booking is missing. It retains the account number hash when you remove a bank account. Manual choices, learned categories, contracts that you confirmed or changed and identified savings plans take precedence. So rent that you pay to a shared account of your own can still count as spending. Check single transactions under **Possible transfers** when Piepen recognizes your name but cannot verify the other account.
+Piepen recognizes a transfer to or from another one of your accounts by its IBAN even if the other booking is missing. It retains the account number hash when you remove a bank account. Such a transfer counts neither as income nor as spending, even if you once chose a category for your own name. These payments to your own accounts do count:
+
+- **Your choice.** You chose the category of this transaction yourself, marked it as no transfer or added it to a contract.
+- **Savings.** It is a savings plan, or a regular payment with the category **Savings**. What you take from a savings account was saved before, so it does not count again, even if you choose this category for it. If the bank reports the account you save on as a **Current account**, change its type under **Accounts**.
+- **A contract that you confirmed.** Other payments to the same account do not count with it.
+- **A regular payment to an account that Piepen does not see.** It needs a category you chose for the payee or its contract. So rent that you pay to a shared account of your own still counts as spending.
+
+Regular means at least three payments of about the same amount at a steady interval. Two with exactly the same amount are enough while the third can still come. The money a counted payment brings to the other account is no income. Money from your own accounts only counts as income if you choose another category than **Savings** for the transaction, mark it as no transfer or confirm a contract for it. The payment from the other account then counts as well if Piepen sees it, because you have no more money than before. Check single transactions under **Possible transfers** when Piepen recognizes your name but cannot verify the other account.
 
 A refund reduces spending in the original category on the date the credit is booked. Piepen looks back up to 120 days on the same account for the same merchant. Partial refunds require a matching reference or refund wording. Ambiguous credits stay separate. You can override an automatic match by assigning the credit a category.
 

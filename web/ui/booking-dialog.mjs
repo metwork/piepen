@@ -2,17 +2,20 @@
 import { isTopUp } from '../../shared/contract-groups.mjs'
 import {
   counterpart,
+  isSaving,
   looseId,
   otherSide,
   payeeName,
   pendingRows,
   rowKey,
   special,
+  staysTransfer,
 } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { cardDate } from '../../shared/purchases.mjs'
 import { categoryProposal, categoryRow, wireCategory } from './booking-category.mjs'
 import {
+  changesAlong,
   choiceSaver,
   contractsAfter,
   createAssignment,
@@ -342,7 +345,9 @@ function wireBookingDialog(form, r, p, k, proposal, { left, opened, c }) {
     // A former transfer still names its other side, because that one would change along.
     $('.txPair').hidden = off && !(r.transfer && p)
     if (!p) return
-    $('.txPair .txToggle').hidden = !off && p.transfer
+    // Money that was saved still arrives as a transfer.
+    $('.txPair .txToggle').hidden =
+      !changesAlong(r, p, transfer.checked) || isSaving(cat.value, app.data)
     $('.txPair .txToggle small').textContent = !both.checked
       ? t('Only this transaction')
       : off
@@ -361,7 +366,7 @@ function wireBookingDialog(form, r, p, k, proposal, { left, opened, c }) {
     $('.txCategory').scrollIntoView({ block: 'nearest' })
   }
   cat.onchange = () => {
-    transfer.checked = cat.value === special.transfer
+    transfer.checked = cat.value === special.transfer || staysTransfer(app.data, r, cat.value)
     update()
   }
   update()

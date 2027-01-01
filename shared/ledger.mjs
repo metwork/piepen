@@ -1,15 +1,21 @@
 // Normalizes stored data and detects internal transfers between own accounts.
-import { learnedCategory } from './categories.mjs'
 import { special } from './category-names.mjs'
-import { contractGroups, partnerName, settled } from './contract-groups.mjs'
 import { homeCountry } from './countries.mjs'
 import { dayMs } from './dates.mjs'
 import { latin } from './letters.mjs'
 import { findShop } from './merchants.mjs'
+import {
+  answered,
+  movesSavings,
+  protectedRow,
+  saves,
+  settleTransfers,
+  taught,
+} from './own-payments.mjs'
 import { settleChoices, withChoices } from './pending-choices.mjs'
 import { cardDates, isCardPayment } from './purchases.mjs'
 import { linkRefunds } from './refunds.mjs'
-import { cycleKey, key, unnamed } from './rows.mjs'
+import { key, unnamed } from './rows.mjs'
 import {
   alignCategories,
   mergeLabels,
@@ -151,47 +157,6 @@ export function rememberOwn(s, id) {
   for (const r of s.rows) if (r.account === id && r.own) numbers.add(r.own)
   if (numbers.size) s.formerOwn = [...numbers]
 }
-function protectedRow(s, r) {
-  return (
-    r.noTransfer ||
-    r.cat ||
-    (r.contractId && r.contractId !== 'none') ||
-    s.cycles?.[cycleKey(r)] > 0
-  )
-}
-function saving(r, s) {
-  return (
-    r.fileCat === special.savings ||
-    learnedCategory(r, s) === special.savings ||
-    /sparplan|sparrate|wertpapierkauf|savings plan/i.test(r.name + ' ' + (r.note || '')) ||
-    findShop(r, s)?.cat === special.savings
-  )
-}
-// Whoever chose a category for a payee has also said that the payments to it are no transfers.
-export function taught(r, s) {
-  const cat = learnedCategory(r, s)
-  return !!cat && cat !== special.transfer
-}
-export function ownTransfer(s, r, owner) {
-  return r.amount && owner.known(r) && !protectedRow(s, r) && !saving(r, s) && !taught(r, s)
-}
-// Those of these payments that belong to a contract the user has confirmed or changed. Its
-// identifier has several forms and can come from another account, so only the grouping tells.
-function agreedPayments(s, list) {
-  if (!list.length || !s.cycles) return new Set()
-  // Grouping everything takes a while, and only these partners matter.
-  const names = new Set(list.map((r) => partnerName(r, s)))
-  const rows = s.rows.filter((r) => r.contractId || names.has(partnerName(r, s)))
-  const latest = rows.reduce((last, r) => (r.date > last ? r.date : last), '')
-  const agreed = new Set()
-  for (const [id, own] of contractGroups({ ...s, rows }, latest)) {
-    const contract = s.mergedContracts?.[id] || id
-    if (s.cycles[contract] === 0 || !settled(s, contract)) continue
-    const { end } = s.plans[contract] || {}
-    for (const r of own) if (!end || r.date <= end) agreed.add(r)
-  }
-  return agreed
-}
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
   s.balance = openAccounts(s).reduce((v, a) => v + a.balance, 0)
@@ -216,7 +181,7 @@ export function prepare(s) {
   for (const r of s.rows) {
     r.account ??= 'main'
     r.transfer = (r.cat || (!r.noTransfer && r.fileCat)) === special.transfer
-    if (r.amount > 0 && !r.noTransfer) {
+    if (r.amount > 0) {
       if (!pos.has(r.amount)) pos.set(r.amount, [])
       pos.get(r.amount).push(r)
     }
@@ -228,21 +193,22 @@ export function prepare(s) {
     pairs = [],
     mirrors = new Map()
   for (const r of s.rows) {
-    if (r.amount >= 0 || r.noTransfer) continue
+    if (r.amount >= 0) continue
     for (const p of pos.get(-r.amount) || []) {
       if (p.account === r.account) continue
       const gap = Math.abs(Date.parse(p.date) - Date.parse(r.date)) / dayMs
       if (gap > 4) continue
       if ((owner.known(r) && !leadsTo(r, p)) || (owner.known(p) && !leadsTo(p, r))) continue
-      // For the bookings of a file this question is settled.
-      if (!r.transfer && !p.transfer && !r.imported && !p.imported) possible.push({ r, p, gap })
-      if (
-        [p, r].some(
-          (x) => !x.transfer && (x.cat || (owner.known(x) && (protectedRow(s, x) || saving(x, s)))),
-        )
-      )
-        continue
+      // If the number of an account shows that they belong together, there is nothing to ask, and no
+      // answer parts the two.
       const linked = leadsTo(r, p) || leadsTo(p, r)
+      if (!linked) {
+        // For the bookings of a file this question is settled.
+        if ([r, p].every((x) => !x.transfer && !x.noTransfer && !x.imported))
+          possible.push({ r, p, gap })
+        const parted = (x) => !x.transfer && (x.cat ? !movesSavings(s, x) : x.noTransfer)
+        if (parted(r) || parted(p)) continue
+      }
       const hint =
         (/\brevolut\b/i.test(r.name) &&
           /top[ -]?up/i.test(p.name) &&
@@ -261,14 +227,19 @@ export function prepare(s) {
         pairs.push({
           r,
           p,
+          linked,
           score: (r.transfer && p.transfer ? 40 : linked ? 20 : hint ? 10 : 5) - gap,
         })
     }
   }
-  for (const { r, p } of pairs.sort((a, b) => b.score - a.score)) {
+  for (const { r, p, linked } of pairs.sort((a, b) => b.score - a.score)) {
     if (mirrors.has(p) || mirrors.has(r)) continue
-    p.transfer = r.transfer = true
     mirrors.set(p, r).set(r, p)
+    const decided = [r, p].filter((x) => linked && !x.transfer && answered(x))
+    // What the number of an account shows is settled below, unless somebody said it already.
+    if (!linked || r.transfer || p.transfer)
+      for (const x of [r, p]) if (!decided.includes(x)) x.transfer = true
+    if (decided.length) continue
     // Only selected transfer pairs supply aliases. Never infer ownership from a surname alone.
     const name = personKey(r.name)
     if (name && name === personKey(p.name)) owner.names.add(name)
@@ -278,15 +249,15 @@ export function prepare(s) {
   }
   // A missing second leg must not turn a verified own account into income or spending.
   // Keep this separate from pairing so it cannot pull in a random equal amount.
-  const single = s.rows.filter((r) => !r.transfer && ownTransfer(s, r, owner))
-  const agreed = agreedPayments(s, single)
-  for (const r of single) if (!agreed.has(r)) r.transfer = true
+  const settled = settleTransfers(s, owner, mirrors)
   linkRefunds(s, (r) => protectedRow(s, r))
-  Object.defineProperty(s, 'ownerMatch', { configurable: true, value: owner.matches })
+  // Whether a booking can be a transfer that nobody has decided about.
+  const open = (r) => owner.matches(r) && !settled.has(r)
+  Object.defineProperty(s, 'ownerMatch', { configurable: true, value: open })
   // Derived references stay out of JSON and backups.
   Object.defineProperty(s, 'mirrors', { configurable: true, value: mirrors })
   const suggestions = possible
-    .filter(({ r, p }) => !r.transfer && !p.transfer && !s.refunds.has(p))
+    .filter(({ r, p }) => ![r, p].some((x) => x.transfer || settled.has(x)) && !s.refunds.has(p))
     .filter(plausiblePair(s, owner))
   const suggested = new Set()
   for (const { r, p } of suggestions) suggested.add(r).add(p)
@@ -297,16 +268,15 @@ export function prepare(s) {
       suggested.has(r) ||
       s.refunds.has(r) ||
       r.imported ||
-      !owner.matches(r) ||
+      !open(r) ||
       protectedRow(s, r) ||
-      agreed.has(r) ||
-      taught(r, s)
+      (r.amount < 0 && taught(r, s))
     )
       continue
     if (owner.ids.get(owner.peer(r)) === r.account) continue
     if (!r.peer && !/umbuchung|übertrag|eigenüberweisung|internal transfer/i.test(r.note || ''))
       continue
-    if (!isCardPayment(r) && !saving(r, s)) suggestions.push({ r, gap: 0 })
+    if (!isCardPayment(r) && !saves(r, s)) suggestions.push({ r, gap: 0 })
   }
   Object.defineProperty(s, 'possible', {
     configurable: true,

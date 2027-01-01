@@ -242,6 +242,55 @@ uiTest(
       })
     })
 
+    await bookingTest('savings leave the other side of a transfer as it is', async () => {
+      const results = await page(
+        withSaved +
+          `
+        for (const a of app.data.accounts) a.own = 'iban ' + a.id
+        let amount = 12300
+        const results = {}
+        const now = () => {
+          const [r, p] = [-amount, amount].map((n) => app.data.rows.find((x) => x.amount === n))
+          return [r.transfer, p.transfer, q('[name=transfer]').checked, visible('.txPair .txToggle')]
+        }
+        const visible = (selector) => !!q(selector)?.checkVisibility()
+        // The bank names the numbers of both accounts, or only the names tell.
+        for (const numbers of [true, false])
+          for (const payment of [true, false]) {
+            amount += 100
+            const name = 'Testkonto ' + amount
+            const own = (account, other) => ({ name, account, ...(numbers && { peer: 'iban ' + other }) })
+            const p = booking({ ...own('savings', 'main'), amount })
+            const r = booking({ ...own('main', 'savings'), amount: -amount })
+            show(payment ? r : p)
+            const steps = [now()]
+            await choice('cat', 'Sparen')
+            steps.push(now())
+            // A note for the other one changes neither of them.
+            q('dialog').close()
+            edit(app.data.rows.findIndex((x) => x.amount === (payment ? amount : -amount)))
+            set('memo', 'Urlaub')
+            q('dialog form').requestSubmit()
+            await turn()
+            while (q('dialog[open]')) await new Promise((done) => setTimeout(done, 20))
+            edit(app.data.rows.findIndex((x) => x.memo === 'Urlaub' && Math.abs(x.amount) === amount))
+            steps.push(now())
+            results[(payment ? 'payment' : 'arrival') + (numbers ? '' : ', by name')] = steps
+            q('dialog').close()
+          }
+        return results`,
+      )
+      const transfer = [true, true, true, false]
+      const payment = [transfer, [false, true, false, false], [false, true, true, false]]
+      const arrival = [transfer, transfer, transfer]
+      assert.deepEqual(results, {
+        payment,
+        arrival,
+        'payment, by name': payment,
+        'arrival, by name': arrival,
+      })
+    })
+
     await bookingTest('a choice takes the note and the contract along', async () => {
       const steps = await page(
         withSaved +
