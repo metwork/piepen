@@ -71,6 +71,21 @@ test('Confirming takes the payments of the suggestion and leaves the other contr
     assert.deepEqual(listed(prepare(JSON.parse(JSON.stringify(s)))), listed(s), name)
   }
 })
+test('A suggestion shows the amount that confirming it plans', () => {
+  const cat = 'Mieteinnahmen'
+  for (const [amounts, planned, more] of [
+    [[-10900, -15500, -15500], -15500],
+    [[-15900, -15500, -15500], -15900],
+    [[10900, 15500, 15500], 10900, { cat }],
+    [[15900, 15500, 15500], 15500, { cat }],
+  ]) {
+    const s = state(odd.map((r, i) => ({ ...r, ...more, amount: amounts[i] })))
+    const [c] = suggested(s)
+    const id = confirm(s, c)
+    const mine = active(s).find((x) => x.id === id)
+    assert.deepEqual([c.amount, mine.amount], [planned, planned], amounts.join(' '))
+  }
+})
 test('Not a contract is only about the payments beside the other contracts', () => {
   for (const [name, saved] of Object.entries(settings)) {
     const s = state([...regular, ...odd], saved)

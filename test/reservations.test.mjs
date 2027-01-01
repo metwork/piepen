@@ -109,6 +109,21 @@ test('Beside other payments to the partner a very different amount is something 
   ])
     assert.equal(expected(state(beside(other), [row(due, -40000)])).length, 1)
 })
+test('After a single lower payment the same amount settles the contract again', () => {
+  const rows = paid(-4000, -10000, -10000, -10000)
+  // Until then the usual amount is planned.
+  assert.deepEqual(expected(state(rows)), [[due, -10000, true]])
+  const other = row('2026-08-03', -700)
+  const second = [8, 7, 6, 5].map((m) => row(`2026-0${m}-24`, -8000))
+  for (const more of [[], [other], second]) {
+    const open = more === second ? [['2026-09-24', -8000, true]] : []
+    for (const amount of [-4000, -5500, -10000]) {
+      const all = [...rows, ...more]
+      assert.deepEqual(expected(state(all, [row(due, amount)])), [[due, amount, true], ...open])
+      likeBooked(all, row(due, amount), due)
+    }
+  }
+})
 test('Only the partner, account, direction and purpose of a contract lead to it', () => {
   const rows = paid(-10000, -10000, -10000).map((r) => ({ ...r, note: 'Strom' }))
   const settled = (more) => expected(state(rows, [{ ...row(due, -10000), ...more }])).length === 1

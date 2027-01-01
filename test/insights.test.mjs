@@ -100,6 +100,30 @@ test('A yearly bill is no surprise, a higher price is', () => {
   const insurance = categoryComparison(b).groups.find((g) => g.name === 'Versicherungen')
   assert.deepEqual([insurance.amount, insurance.usual, insurance.delta], [23000, 20000, 3000])
 })
+test('After a single lower debit the usual price is still the usual one', () => {
+  const cat = 'Versicherungen'
+  const paid = (...amounts) =>
+    amounts.map((n, i) => [
+      month('2026-12-10', i - amounts.length),
+      'Musterversicherung',
+      n,
+      { cat },
+    ])
+  const insurance = (rows, day) => {
+    const { groups } = categoryComparison(base(state([...household(), ...rows]), day))
+    const { amount, due, usual, delta } = groups.find((g) => g.name === cat)
+    return [amount, due, usual, delta]
+  }
+  const rows = paid(-2000, -2000, -2000, -1500)
+  assert.deepEqual(insurance(rows, '2026-12-04'), [2000, 2000, 2000, 0])
+  const booked = (n) => ['2026-12-10', 'Musterversicherung', n, { cat }]
+  assert.deepEqual(insurance([...rows, booked(-2000)]), [2000, 0, 2000, 0])
+  assert.deepEqual(insurance([...rows, booked(-2300)]), [2300, 0, 2000, 300])
+  assert.deepEqual(insurance([...rows, booked(-1500)]), [1500, 0, 2000, -500])
+  // The second one in a row is the new price.
+  const lower = paid(-2000, -2000, -1500, -1500)
+  assert.deepEqual(insurance([...lower, booked(-1500)]), [1500, 0, 1500, 0])
+})
 test('Statement and categories name the same spending in every period', () => {
   const s = state(
     [

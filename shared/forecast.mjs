@@ -198,6 +198,12 @@ function settles(s, r, e, change, late) {
   if (!due && change <= 0.5 && Math.abs(late) <= 5) return true
   return late >= -15 && onlyContract(s, e, name)
 }
+// How far a reservation is from the amount of a contract. Like a booking it is compared with the last
+// payment as well, which after a lower price can be closer than what is planned.
+function amountChange(s, r, { id, amount, rows: [last] }) {
+  const amounts = last && !s.plans?.[id]?.source ? [amount, last.amount] : [amount]
+  return Math.min(...amounts.map((n) => Math.abs(r.amount - n) / Math.abs(n)))
+}
 // Every reservation counts exactly once, like the booking it becomes. The contract payment it
 // settles is not expected any more, even with parallel equal subscriptions.
 export function scheduledPayments(
@@ -224,7 +230,7 @@ export function scheduledPayments(
   const pairs = []
   for (const hold of holds)
     for (const event of events) {
-      const change = Math.abs(hold.r.amount - event.amount) / Math.abs(event.amount)
+      const change = amountChange(s, hold.r, event)
       const late = distance(hold.matchDate, event.date)
       if (!settles(s, { ...hold.r, date: hold.matchDate }, event, change, late)) continue
       // One that is overdue comes before the next one, unless that is due in a few days.

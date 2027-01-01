@@ -211,6 +211,15 @@ export function contractName(last, plan, s) {
     (['Kontoführung', 'Apple Services'].includes(partner) ? partner : last.name)
   )
 }
+// The amount to expect after the payments of a series, newest first: the last one or the middle one
+// of the last three, whichever leaves less money. So a higher price counts at once, and a single
+// lower debit changes nothing, for example when a balance covered a part of the price.
+export function expectedAmount(rows) {
+  const [last, ...before] = rows.slice(0, 3).map((r) => r.amount)
+  if (before.length < 2) return last
+  const [, middle] = [last, ...before].sort((a, b) => a - b)
+  return Math.min(last, middle)
+}
 function salaryEstimate(rows) {
   const values = rows.slice(0, 12).map((r) => r.amount)
   // Up to two higher deposits may include bonuses. Never skip a lower paycheck.
@@ -230,6 +239,9 @@ function salaryEstimate(rows) {
     ? values.sort((a, b) => a - b)[Math.floor(values.length / 2)]
     : values[0]
 }
+// The amount that is planned as long as the user has chosen none.
+const automaticAmount = (rows, cat) =>
+  rows[0].amount > 0 && cat === special.salary ? salaryEstimate(rows) : expectedAmount(rows)
 // Finds the rhythm of a group without a manual schedule. Returns null when the payments are
 // no contract, and reports doubtful candidates for review instead.
 function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
@@ -372,13 +384,10 @@ function describeContract(s, id, rows, plan, rhythm, timing, history) {
   const prev = rows[1]
   const { interval, variable, moved, skipped, recognition } = rhythm
   const cat = plan.cat || category(last, s)
-  const salary = last.amount > 0 && cat === special.salary
   const planned =
     Number.isSafeInteger(plan.amount) && plan.amount > 0
       ? Math.sign(last.amount) * plan.amount
-      : salary && rows.length
-        ? salaryEstimate(rows)
-        : last.amount
+      : automaticAmount(rows.length ? rows : [last], cat)
   return {
     ...last,
     name: plan.title || contractName(last, plan, s),
@@ -811,5 +820,7 @@ export function irregular(s, today, active) {
     const free = mine.find((id) => !all.some((x) => x !== c && x.id === id))
     if (free || shared(c)) c.id = free || restId(c.id)
   }
+  // A suggestion shows the amount that confirming it plans.
+  for (const c of all) c.amount = automaticAmount(c.rows, category(c, s, c.id))
   return all
 }

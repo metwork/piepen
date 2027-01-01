@@ -9524,12 +9524,12 @@ function keeper(rows2, manual, s, today, divide) {
   const confirmed2 = (list) => divide(list).map(([id, own]) => [chosen2(id), own]).filter(([id, own]) => own.length && s.cycles[id] && !s.plans[id]?.source);
   const known2 = manual.length ? confirmed2(rows2) : [];
   if (!known2.length) return () => false;
-  const latest2 = rows2.reduce((last, r) => r.date > last ? r.date : last, today);
+  const latest = rows2.reduce((last, r) => r.date > last ? r.date : last, today);
   const first = known2.map(([, own]) => own.map((r) => r.date).sort()[0]).sort().at(-1);
   const schedules = manual.map(([id, plan]) => ({ ...plan, id, interval: s.cycles[id] })).filter((p) => validDate(p.start) && intervals.includes(p.interval)).filter((p) => !known2.some(([id]) => id === chosen2(p.id))).map((p) => ({
     interval: p.interval,
     source: { ...p.source, date: p.start },
-    dates: plannedDates(p, p.interval, day(latest2, 5)).filter((d) => d > day(first, 5))
+    dates: plannedDates(p, p.interval, day(latest, 5)).filter((d) => d > day(first, 5))
   }));
   const planned = new Set(trackRows(rows2, today, schedules).slice(0, schedules.length).flat());
   const toSchedule = (r) => Math.min(...schedules.map((p) => misfit(r, p.source, p.interval)));
@@ -9830,7 +9830,7 @@ var begun = (r, s) => [cycleKey(r), partnerKey(r, s)].some(
   (base2) => s.cycles?.[datedId(base2, r)] > 0 || s.cycles?.[ownId(base2, r)] > 0
 );
 var dayOf2 = (date3) => Date.parse(date3) / dayMs;
-function regularRows(s, list, n, latest2) {
+function regularRows(s, list, n, latest) {
   const days = list.map((r) => dayOf2(r.date));
   const due = list.map((r) => dayOf2(month(r.date, n)));
   const taken = /* @__PURE__ */ new Set();
@@ -9858,7 +9858,7 @@ function regularRows(s, list, n, latest2) {
     }
     const [one, two2] = series.map((i) => list[i]);
     const counted = (r) => !r.transfer && answered(r);
-    const begins2 = () => begun(one, s) || begun(two2, s) || one.amount === two2.amount && (counted(one) || counted(two2) || n === 1 && due[series[1]] + 5 >= latest2);
+    const begins2 = () => begun(one, s) || begun(two2, s) || one.amount === two2.amount && (counted(one) || counted(two2) || n === 1 && due[series[1]] + 5 >= latest);
     if (series.length < 2 || series.length === 2 && !begins2()) continue;
     for (const i of series) {
       taken.add(i);
@@ -9903,12 +9903,12 @@ function settleTransfers(s, owner, mirrors) {
   const target = (r) => mirrors.get(r)?.account ?? owner.ids.get(owner.peer(r)) ?? owner.peer(r);
   const place = (r) => JSON.stringify([r.account, target(r), r.amount > 0]);
   const sorted = all2.sort((a, b) => a.date.localeCompare(b.date));
-  const latest2 = open.length && dayOf2(latestDate(s.rows));
+  const latest = open.length && dayOf2(latestDate(s.rows));
   const regular = /* @__PURE__ */ new Set();
   for (const list of Map.groupBy(sorted, place).values())
     if (list.some((r) => !r.transfer)) {
       for (const n of intervals)
-        for (const r of regularRows(s, list, n, latest2)) if (!r.transfer) regular.add(r);
+        for (const r of regularRows(s, list, n, latest)) if (!r.transfer) regular.add(r);
     }
   const agreed = agreedContracts(s, open, regular);
   const sure = (r) => s.cycles?.[agreed.get(r)] > 0;
@@ -10915,6 +10915,12 @@ function contractName(last, plan, s) {
   const partner = partnerName(last, s);
   return plan.source?.name || (["Kontoführung", "Apple Services"].includes(partner) ? partner : last.name);
 }
+function expectedAmount(rows2) {
+  const [last, ...before2] = rows2.slice(0, 3).map((r) => r.amount);
+  if (before2.length < 2) return last;
+  const [, middle] = [last, ...before2].sort((a, b) => a - b);
+  return Math.min(last, middle);
+}
 function salaryEstimate(rows2) {
   const values = rows2.slice(0, 12).map((r) => r.amount);
   for (let i = 0; i <= 2 && i + 3 <= values.length; i++) {
@@ -10928,6 +10934,7 @@ function salaryEstimate(rows2) {
   if (count2 >= 3 && count2 >= values.length / 3) return mode;
   return values.length >= 5 ? values.sort((a, b) => a - b)[Math.floor(values.length / 2)] : values[0];
 }
+var automaticAmount = (rows2, cat) => rows2[0].amount > 0 && cat === special.salary ? salaryEstimate(rows2) : expectedAmount(rows2);
 function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
   const [last, prev] = rows2;
   const cat = plan.cat ? "" : category(last, s);
@@ -11017,8 +11024,8 @@ function nextPayment(s, id, rows2, plan, rhythm3, { today, cutoff, retainFrom, m
   const late = due && due < retainFrom && day(due, 5) >= retainFrom;
   let nominal = scheduled && !late ? upcoming(plan.start, cutoff, interval) : open;
   if (scheduled) {
-    const latest2 = rows2[0]?.date > today ? rows2[0].date : today;
-    while (nominal <= day(latest2, 4)) {
+    const latest = rows2[0]?.date > today ? rows2[0].date : today;
+    while (nominal <= day(latest, 4)) {
       const following2 = month(nominal, interval, dom);
       if (!rows2.some((r) => r.date >= day(nominal, -4) && r.date < day(following2, -4))) break;
       nominal = following2;
@@ -11037,8 +11044,7 @@ function describeContract(s, id, rows2, plan, rhythm3, timing, history2) {
   const prev = rows2[1];
   const { interval, variable, moved, skipped, recognition } = rhythm3;
   const cat = plan.cat || category(last, s);
-  const salary = last.amount > 0 && cat === special.salary;
-  const planned = Number.isSafeInteger(plan.amount) && plan.amount > 0 ? Math.sign(last.amount) * plan.amount : salary && rows2.length ? salaryEstimate(rows2) : last.amount;
+  const planned = Number.isSafeInteger(plan.amount) && plan.amount > 0 ? Math.sign(last.amount) * plan.amount : automaticAmount(rows2.length ? rows2 : [last], cat);
   return {
     ...last,
     name: plan.title || contractName(last, plan, s),
@@ -11376,6 +11382,7 @@ function irregular(s, today, active) {
     const free = mine.find((id) => !all2.some((x) => x !== c && x.id === id));
     if (free || shared(c)) c.id = free || restId(c.id);
   }
+  for (const c of all2) c.amount = automaticAmount(c.rows, category(c, s, c.id));
   return all2;
 }
 
@@ -11532,6 +11539,10 @@ function settles(s, r, e, change, late) {
   if (!due && change <= 0.5 && Math.abs(late) <= 5) return true;
   return late >= -15 && onlyContract(s, e, name);
 }
+function amountChange(s, r, { id, amount, rows: [last] }) {
+  const amounts = last && !s.plans?.[id]?.source ? [amount, last.amount] : [amount];
+  return Math.min(...amounts.map((n) => Math.abs(r.amount - n) / Math.abs(n)));
+}
 function scheduledPayments(s, today, end, series = paymentContracts(s, today), matchOriginalDate = false) {
   const holds = [];
   const pendingBookings = pendingRows(s, today);
@@ -11549,7 +11560,7 @@ function scheduledPayments(s, today, end, series = paymentContracts(s, today), m
   const pairs = [];
   for (const hold of holds)
     for (const event of events) {
-      const change = Math.abs(hold.r.amount - event.amount) / Math.abs(event.amount);
+      const change = amountChange(s, hold.r, event);
       const late = distance(hold.matchDate, event.date);
       if (!settles(s, { ...hold.r, date: hold.matchDate }, event, change, late)) continue;
       pairs.push({ hold, event, change, days: late < -5 ? 31 - late : Math.abs(late) });
@@ -11831,7 +11842,6 @@ var median = (values) => {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 var within = (date3, { start, end }) => date3 >= start && date3 <= end;
-var latest = (rows2) => rows2.reduce((a, r) => !a || r.date > a.date ? r : a, null);
 function periodMonths(starts, end) {
   const months2 = [];
   for (const [i, start] of starts.entries()) {
@@ -11969,8 +11979,9 @@ var spendingEntry = (e) => e.amount < 0 || e.refund;
 var incomeEntry = (e) => e.amount > 0 && !e.refund;
 var isExpense = (e) => spendingEntry(e) && e.main !== special.savings;
 function expectedPrice(e) {
-  const before2 = latest(e.contract.rows.filter((r) => r.date < e.r.date));
-  return 0 - (before2?.amount ?? e.amount);
+  const before2 = e.contract.rows.filter((r) => r.date < e.r.date);
+  before2.sort((a, b) => b.date.localeCompare(a.date));
+  return 0 - (before2.length ? expectedAmount(before2) : e.amount);
 }
 function categoryComparison(base2, offset2 = 0) {
   const period = base2.at(offset2);
@@ -15653,8 +15664,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.01-9";
-var fingerprint = "c32ae59621c8";
+var version = "2027.01.01-10";
+var fingerprint = "f0949b390aee";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -18258,8 +18269,8 @@ function bookingEditor(box3, c, draft, { income, changed, open, current = () => 
     const partner = nameOf(partnerRow(now));
     const other = (r) => nameOf(r) !== partner && (serviceOf(r.name) || !belongs(r, now)) && nameOf(r);
     const list = [.../* @__PURE__ */ new Set([...c.rows, ...rows2, ...left2()])].sort(newestFirst);
-    const latest2 = list.filter((r) => !added.has(r)).slice(0, 6);
-    const shown = list.filter((r) => all2 || latest2.includes(r) || added.has(r) || removed.has(r));
+    const latest = list.filter((r) => !added.has(r)).slice(0, 6);
+    const shown = list.filter((r) => all2 || latest.includes(r) || added.has(r) || removed.has(r));
     const mixed = list.some((r) => r.account !== now.account);
     const own = (r) => fresh ? !added.has(r) : c.rows.includes(r);
     const state = (r) => !rows2.includes(r) ? "removed" : own(r) ? "kept" : "added";

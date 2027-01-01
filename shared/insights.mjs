@@ -3,7 +3,13 @@
 import { special } from './category-names.mjs'
 import { category, parentOf } from './categories.mjs'
 import { payeeName } from './contract-groups.mjs'
-import { bookingContracts, contracts, pastPeriod, salaryStarts } from './contracts.mjs'
+import {
+  bookingContracts,
+  contracts,
+  expectedAmount,
+  pastPeriod,
+  salaryStarts,
+} from './contracts.mjs'
 import { day, distance, month, sum } from './dates.mjs'
 import { available, statementGroups } from './forecast.mjs'
 import { openAccounts } from './ledger.mjs'
@@ -19,7 +25,6 @@ const median = (values) => {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 const within = (date, { start, end }) => date >= start && date <= end
-const latest = (rows) => rows.reduce((a, r) => (!a || r.date > a.date ? r : a), null)
 
 // The month each salary period is named after, as its first day: the one most of the period falls
 // in. With a salary in the middle of the month that is either of two, so the names count on there.
@@ -189,11 +194,12 @@ const spendingEntry = (e) => e.amount < 0 || e.refund
 const incomeEntry = (e) => e.amount > 0 && !e.refund
 const isExpense = (e) => spendingEntry(e) && e.main !== special.savings
 
-// The last payment of the same contract before the given one. A yearly bill is therefore no
-// surprise in the month it is due, but a higher price is.
+// The amount to expect after the payments of the same contract before the given one. A yearly bill is
+// therefore no surprise in the month it is due, but a higher price is.
 function expectedPrice(e) {
-  const before = latest(e.contract.rows.filter((r) => r.date < e.r.date))
-  return 0 - (before?.amount ?? e.amount)
+  const before = e.contract.rows.filter((r) => r.date < e.r.date)
+  before.sort((a, b) => b.date.localeCompare(a.date))
+  return 0 - (before.length ? expectedAmount(before) : e.amount)
 }
 
 // Spending per main category in one period against what is usual. "usual" covers the whole

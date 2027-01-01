@@ -121,11 +121,16 @@ test('A regular series can also be short, have gaps or different amounts', () =>
   }).map(([date, amount]) => row(date, 'Jonas Muster', amount))
   assert.deepEqual(next(state(paidTo), '2026-09-20'), [])
 })
-// The next payment, its amount and the number of bookings of a confirmed contract.
+// The next date of the first contract, the amount of its latest payment and how many it has.
+const latest = (s, today) => {
+  const [c] = paymentContracts(s, today)
+  return [c.next, c.rows[0].amount, c.rows.length]
+}
+// The same with one more payment to a confirmed contract.
 const told = (rows, date, amount, today = date) => {
   const { name } = rows[0]
   const cycles = { [name.toLowerCase() + '|' + Math.sign(amount)]: 1 }
-  return next(state([...rows, row(date, name, amount)], { cycles }), today)[0].slice(0, 3)
+  return latest(state([...rows, row(date, name, amount)], { cycles }), today)
 }
 test('At least half of the amount near its date is the payment of the contract', () => {
   const open = ['2026-09-25', -50000, 6]
@@ -201,8 +206,9 @@ test('However small, the debit of a subscription near its date is its payment', 
         const s = state([...rows, small(date)], { cycles })
         for (const today of [date, '2026-10-01']) {
           const [c, more] = paymentContracts(s, today)
-          assert.deepEqual([c.id, c.amount, c.rows.length, more], [id, amount, 7, undefined], date)
-          assert.equal(c.next.slice(0, 7), '2026-10', date)
+          assert.deepEqual([c.id, more], [id, undefined], date)
+          const [next, ...paid] = latest(s, today)
+          assert.deepEqual([next.slice(0, 7), ...paid], ['2026-10', amount, 7], date)
         }
         assert.equal(available(s, date).free, amount, date)
         assert.deepEqual(missingDebits(s, '2026-10-01'), [], date)
@@ -220,7 +226,7 @@ test('Beside something else from the provider or the usual debit a small one is 
       const rows = paid('Spotify', -2000, last, interval)
       const other = debit(before, -500)
       const found = (more, today) =>
-        next(state([...rows, { ...other, ...more }, small], { cycles }), today)[0].slice(1, 3)
+        latest(state([...rows, { ...other, ...more }, small], { cycles }), today).slice(1)
       for (const today of days(small.date, '2026-09-25'))
         onTop([...rows, other], small, today, { cycles })
       assert.deepEqual(found({}, '2026-09-26'), [-900, 7])
