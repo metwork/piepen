@@ -1,6 +1,7 @@
 // Normalizes stored data and detects internal transfers between own accounts.
 import { learnedCategory } from './categories.mjs'
 import { special } from './category-names.mjs'
+import { contractGroups, partnerName, settled } from './contract-groups.mjs'
 import { homeCountry } from './countries.mjs'
 import { dayMs } from './dates.mjs'
 import { latin } from './letters.mjs'
@@ -166,8 +167,30 @@ function saving(r, s) {
     findShop(r, s)?.cat === special.savings
   )
 }
+// Whoever chose a category for a payee has also said that the payments to it are no transfers.
+export function taught(r, s) {
+  const cat = learnedCategory(r, s)
+  return !!cat && cat !== special.transfer
+}
 export function ownTransfer(s, r, owner) {
-  return r.amount && owner.known(r) && !protectedRow(s, r) && !saving(r, s)
+  return r.amount && owner.known(r) && !protectedRow(s, r) && !saving(r, s) && !taught(r, s)
+}
+// Those of these payments that belong to a contract the user has confirmed or changed. Its
+// identifier has several forms and can come from another account, so only the grouping tells.
+function agreedPayments(s, list) {
+  if (!list.length || !s.cycles) return new Set()
+  // Grouping everything takes a while, and only these partners matter.
+  const names = new Set(list.map((r) => partnerName(r, s)))
+  const rows = s.rows.filter((r) => r.contractId || names.has(partnerName(r, s)))
+  const latest = rows.reduce((last, r) => (r.date > last ? r.date : last), '')
+  const agreed = new Set()
+  for (const [id, own] of contractGroups({ ...s, rows }, latest)) {
+    const contract = s.mergedContracts?.[id] || id
+    if (s.cycles[contract] === 0 || !settled(s, contract)) continue
+    const { end } = s.plans[contract] || {}
+    for (const r of own) if (!end || r.date <= end) agreed.add(r)
+  }
+  return agreed
 }
 export function prepare(s) {
   s.accounts ??= [{ id: 'main', name: 'Girokonto', kind: 'Girokonto', balance: s.balance }]
@@ -255,9 +278,9 @@ export function prepare(s) {
   }
   // A missing second leg must not turn a verified own account into income or spending.
   // Keep this separate from pairing so it cannot pull in a random equal amount.
-  for (const r of s.rows) {
-    if (!r.transfer && ownTransfer(s, r, owner)) r.transfer = true
-  }
+  const single = s.rows.filter((r) => !r.transfer && ownTransfer(s, r, owner))
+  const agreed = agreedPayments(s, single)
+  for (const r of single) if (!agreed.has(r)) r.transfer = true
   linkRefunds(s, (r) => protectedRow(s, r))
   Object.defineProperty(s, 'ownerMatch', { configurable: true, value: owner.matches })
   // Derived references stay out of JSON and backups.
@@ -275,7 +298,9 @@ export function prepare(s) {
       s.refunds.has(r) ||
       r.imported ||
       !owner.matches(r) ||
-      protectedRow(s, r)
+      protectedRow(s, r) ||
+      agreed.has(r) ||
+      taught(r, s)
     )
       continue
     if (owner.ids.get(owner.peer(r)) === r.account) continue

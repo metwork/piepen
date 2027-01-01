@@ -10543,8 +10543,26 @@ function protectedRow(s, r) {
 function saving(r, s) {
   return r.fileCat === special.savings || learnedCategory(r, s) === special.savings || /sparplan|sparrate|wertpapierkauf|savings plan/i.test(r.name + " " + (r.note || "")) || findShop(r, s)?.cat === special.savings;
 }
+function taught(r, s) {
+  const cat = learnedCategory(r, s);
+  return !!cat && cat !== special.transfer;
+}
 function ownTransfer(s, r, owner) {
-  return r.amount && owner.known(r) && !protectedRow(s, r) && !saving(r, s);
+  return r.amount && owner.known(r) && !protectedRow(s, r) && !saving(r, s) && !taught(r, s);
+}
+function agreedPayments(s, list) {
+  if (!list.length || !s.cycles) return /* @__PURE__ */ new Set();
+  const names2 = new Set(list.map((r) => partnerName(r, s)));
+  const rows2 = s.rows.filter((r) => r.contractId || names2.has(partnerName(r, s)));
+  const latest2 = rows2.reduce((last, r) => r.date > last ? r.date : last, "");
+  const agreed = /* @__PURE__ */ new Set();
+  for (const [id, own] of contractGroups({ ...s, rows: rows2 }, latest2)) {
+    const contract = s.mergedContracts?.[id] || id;
+    if (s.cycles[contract] === 0 || !settled(s, contract)) continue;
+    const { end } = s.plans[contract] || {};
+    for (const r of own) if (!end || r.date <= end) agreed.add(r);
+  }
+  return agreed;
 }
 function prepare(s) {
   s.accounts ??= [{ id: "main", name: "Girokonto", kind: "Girokonto", balance: s.balance }];
@@ -10612,9 +10630,9 @@ function prepare(s) {
       for (const item of [r, p]) if (personKey(item.name)) owner.names.add(personKey(item.name));
     }
   }
-  for (const r of s.rows) {
-    if (!r.transfer && ownTransfer(s, r, owner)) r.transfer = true;
-  }
+  const single = s.rows.filter((r) => !r.transfer && ownTransfer(s, r, owner));
+  const agreed = agreedPayments(s, single);
+  for (const r of single) if (!agreed.has(r)) r.transfer = true;
   linkRefunds(s, (r) => protectedRow(s, r));
   Object.defineProperty(s, "ownerMatch", { configurable: true, value: owner.matches });
   Object.defineProperty(s, "mirrors", { configurable: true, value: mirrors });
@@ -10622,7 +10640,7 @@ function prepare(s) {
   const suggested = /* @__PURE__ */ new Set();
   for (const { r, p } of suggestions) suggested.add(r).add(p);
   for (const r of s.rows) {
-    if (!r.amount || r.transfer || suggested.has(r) || s.refunds.has(r) || r.imported || !owner.matches(r) || protectedRow(s, r))
+    if (!r.amount || r.transfer || suggested.has(r) || s.refunds.has(r) || r.imported || !owner.matches(r) || protectedRow(s, r) || agreed.has(r) || taught(r, s))
       continue;
     if (owner.ids.get(owner.peer(r)) === r.account) continue;
     if (!r.peer && !/umbuchung|übertrag|eigenüberweisung|internal transfer/i.test(r.note || ""))
@@ -10968,7 +10986,8 @@ function contracts(s, today, {
       if (!includeEnded) continue;
       timing.next = null;
     }
-    if (!manual && !plan.source && !last.contractId && ownerMatch(last)) {
+    const answered2 = manual || plan.source || plan.cat || last.contractId || last.amount < 0 && taught(last, s);
+    if (!answered2 && ownerMatch(last)) {
       ownerReview?.push({
         ...last,
         id,
@@ -15517,8 +15536,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.01-5";
-var fingerprint = "9c50dd0c7d21";
+var version = "2027.01.01-6";
+var fingerprint = "77b3e940ad2c";
 
 // web/ui/update.mjs
 var longestWait = 1e4;

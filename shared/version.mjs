@@ -1,4 +1,4 @@
 // The day of the last change to the program and the fingerprint of its files. scripts/build.mjs
 // renews both. The app gets the fingerprint of the files the server sends, see server/files.mjs.
-export const version = '2027.01.01-5'
-export const fingerprint = '9c50dd0c7d21'
+export const version = '2027.01.01-6'
+export const fingerprint = '77b3e940ad2c'

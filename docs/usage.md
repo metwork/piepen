@@ -107,7 +107,7 @@ PayPal collects for many shops and names them in the payment reference, as in �
 
 A payment that belongs to a contract passes its category to this contract only. Other payments from or to the same person keep theirs. It is the same category that the window of the contract shows. It covers past and future payments, takes priority over a learned rule and stays with the payments when the contract is over or you remove it.
 
-Piepen recognizes a transfer to or from another one of your accounts by its IBAN even if the other booking is missing. It retains the account number hash when you remove a bank account. Manual choices and identified savings plans take precedence. Check single transactions under **Possible transfers** when Piepen recognizes your name but cannot verify the other account.
+Piepen recognizes a transfer to or from another one of your accounts by its IBAN even if the other booking is missing. It retains the account number hash when you remove a bank account. Manual choices, learned categories, contracts that you confirmed or changed and identified savings plans take precedence. So rent that you pay to a shared account of your own can still count as spending. Check single transactions under **Possible transfers** when Piepen recognizes your name but cannot verify the other account.
 
 A refund reduces spending in the original category on the date the credit is booked. Piepen looks back up to 120 days on the same account for the same merchant. Partial refunds require a matching reference or refund wording. Ambiguous credits stay separate. You can override an automatic match by assigning the credit a category.
 
@@ -207,7 +207,7 @@ Each successful live sync replaces the previous reservation snapshot. A stable e
 
 You can choose the category of a reservation before it is booked. The choice is saved right away, outlasts every sync and moves on to the booking, which Piepen recognizes by the account, the shop, the amount and the day. If the bank corrects the amount, as with a fuel pump that reserves more than it books, the shop and the day of the purchase are enough. Everything else can be edited once the payment is booked.
 
-Add other spellings of the account holders' full names under **Settings → Account holders**. Piepen uses linked account identifiers and matched transfers to identify potential own payments. Unconfirmed recurring series matching an owner go to **Contracts → Review** instead of the schedule. Confirm a real contract or reject the suggestion. A name alone cannot exclude an unmatched booking.
+Add other spellings of the account holders' full names under **Settings → Account holders**. Piepen uses linked account identifiers and matched transfers to identify potential own payments. Unconfirmed recurring series matching an owner go to **Contracts → Review** instead of the schedule. Confirm a real contract or reject the suggestion. Payments whose category you chose yourself, such as the rent to a second account holder, are planned without that. A name alone cannot exclude an unmatched booking.
 
 The available amount uses the selected period. It excludes estimated everyday spending, internal transfers and opening balances. The next salary belongs to the next pay cycle. Expand any nonempty subtotal to inspect booked transactions or individual scheduled payments.
 

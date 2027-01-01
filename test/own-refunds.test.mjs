@@ -4,7 +4,10 @@ import {
   available,
   category,
   categoryTrend,
+  confirmContract,
   insightBase,
+  learn,
+  paymentContracts,
   periodStatement,
   prepare,
   removeAccount,
@@ -73,6 +76,78 @@ test('Own deposits, personal choices, savings plans and unrelated parties stay d
   assert.ok(s.possible.some((x) => x.r === s.rows.at(-1) && !x.p))
   setTransfer(s.rows.at(-1), false)
   assert.ok(!prepare(s).possible.some((x) => x.r === s.rows.at(-1)))
+})
+test('What the user decided about a contract or a payee beats the number of an own account', () => {
+  const dates = ['2026-05-04', '2026-06-01', '2026-07-01', '2026-08-03', '2026-09-01']
+  const day = (date, days) => date.slice(0, 8) + String(days).padStart(2, '0')
+  // The rent goes to a shared account that is closed here, and savings go there as well.
+  const rows = (name) => [
+    ...dates.map((date) => row(-90000, { date, name, note: 'Miete', peer: 'iban b' })),
+    ...dates.map((date) => row(-15000, { date: day(date, 17), name, peer: 'iban b' })),
+  ]
+  const saved = (name, decide) => {
+    const closed = ['a', 'b'].map((id) => ({ id, own: 'iban ' + id, balance: 0, name: id }))
+    closed[1].closed = true
+    // The decision is older than the recognition by the number.
+    const before = state(
+      rows(name).map(({ peer, ...r }) => r),
+      { accounts: closed },
+    )
+    const contract = paymentContracts(before, today).find((c) => c.amount === -90000)
+    decide(before, contract)
+    const { tags, cycles, plans } = before
+    return state(rows(name), { accounts: closed, tags, cycles, plans })
+  }
+  const result = (s) => {
+    const kept = s.rows.filter((r) => !r.transfer)
+    return [kept.length, kept.every((r) => r.amount === -90000), available(s, today).spent]
+  }
+  const confirm = (s, c) => confirmContract(s, c, 1, today)
+  const choose = (s, c) => (s.plans[c.id] = { cat: 'Miete' })
+  for (const name of ['Alex Beispiel', 'Hausverwaltung Muster GmbH']) {
+    for (const decide of [confirm, choose]) {
+      const s = saved(name, decide)
+      assert.deepEqual(result(s), [5, true, 90000], name)
+      assert.equal(s.possible.length, 0)
+      // It stays that way, and the next month is planned as well.
+      assert.deepEqual(result(prepare(JSON.parse(JSON.stringify(s)))), [5, true, 90000])
+      assert.equal(available(s, '2026-10-01').fixed, 90000)
+    }
+    // Without a decision, and for what the user rejected or ended, the number counts.
+    const none = (s, c) => (s.cycles[c.id] = 0)
+    const ended = (s, c) => {
+      s.plans[c.id] = { end: '2026-08-31' }
+      s.cycles[c.id] = 1
+    }
+    assert.deepEqual(result(saved(name, () => {})), [0, true, 0])
+    assert.deepEqual(result(saved(name, none)), [0, true, 0])
+    assert.deepEqual(result(saved(name, ended)), [4, true, 0])
+  }
+  const taught = saved('Alex Beispiel', (s) => learn(s, s.rows[0], 'Miete'))
+  assert.equal(available(taught, today).spent, 105000)
+  assert.equal(available(taught, '2026-10-01').fixed, 105000)
+  assert.equal(category(taught.rows[0], taught), 'Miete')
+})
+test('Rent to an account holder stays planned once its category was chosen', () => {
+  const dates = ['2026-07-01', '2026-08-03', '2026-09-01', '2026-10-01']
+  const on = (day, amount, decide) => {
+    const list = dates
+      .filter((date) => date <= day)
+      .map((date) => row(amount, { date, name: 'Kim Muster', note: 'Miete', peer: 'iban x' }))
+    // The window of a booking keeps the answer for this one, and the others follow it.
+    if (decide) Object.assign(list[1], { cat: 'Miete', noTransfer: true })
+    const s = state(list, { ownerNames: ['Kim Muster'] })
+    decide?.(s, list[1])
+    const planned = paymentContracts(prepare(s), day).map((c) => c.next)
+    return [planned, s.possible.length]
+  }
+  const learned = (s, r) => learn(s, r, 'Miete')
+  assert.deepEqual(on('2026-09-15', -90000), [[], 3])
+  // The next booking brings no answer of its own.
+  assert.deepEqual(on('2026-09-15', -90000, learned), [['2026-10-01'], 0])
+  assert.deepEqual(on('2026-10-15', -90000, learned), [['2026-11-02'], 0])
+  // That says nothing about money from the same person.
+  assert.deepEqual(on('2026-09-15', 90000, learned)[0], [])
 })
 test('A bank refresh pairs a later counterpart without counting either side twice', () => {
   const s = state([row(-4200, { peer: 'iban b' })])
