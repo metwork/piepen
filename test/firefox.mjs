@@ -185,13 +185,18 @@ export async function browser(t, origin) {
     await settle()
   }
   const pointAt = async (selector, press) => {
-    // The page may be drawn anew during the wait, so the element is looked up again.
+    // The page may be drawn anew during the wait, so the element is looked up again. A click would
+    // miss it while its window still slides in, which takes longer on a busy computer.
     const box = await page(
       'const find = () => document.querySelector(' +
         JSON.stringify(selector) +
         ');' +
         'if (!find()) return null; find().scrollIntoView({ block: "nearest" });' +
-        'await new Promise((r) => setTimeout(r, 200)); const b = find().getBoundingClientRect();' +
+        'await new Promise((r) => setTimeout(r, 200));' +
+        'const moves = ({ playState, effect }) => playState === "running" &&' +
+        ' effect.getComputedTiming().endTime < Infinity && effect.target.contains(find());' +
+        'await Promise.allSettled(document.getAnimations().filter(moves).map((a) => a.finished));' +
+        'const b = find().getBoundingClientRect();' +
         'return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]',
     )
     assert.ok(box, 'Element not found: ' + selector)
