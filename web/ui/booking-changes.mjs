@@ -1,4 +1,5 @@
 // What the window of a booking changes in the data and how it saves that.
+import { intervals } from '../../shared/contract-groups.mjs'
 import {
   beginContract,
   bookingContracts,
@@ -19,6 +20,8 @@ import { dialog, notice } from './dom.mjs'
 import { app, contractIdOf } from './state.mjs'
 import { inTurn, save } from './sync.mjs'
 
+// Only a choice in the dialog, never the identifier of a saved contract.
+export const createAssignment = 'new'
 const sameAssignment = (r, f) => f.assignment === (r.contractId || '')
 // The interval belongs to the contract, so it only changes with an unchanged assignment.
 const newInterval = (r, k, f) =>
@@ -28,6 +31,13 @@ const newInterval = (r, k, f) =>
   !app.data.plans[k]?.source
 // Puts assignment and interval into a copy of the data, whose rows are in the same order.
 function writeContract(s, item, r, k, f) {
+  if (f.assignment === createAssignment && !f.transfer) {
+    // The preview also runs while the interval is still open.
+    if (!intervals.includes(+f.cycle)) return
+    delete item.contractId
+    beginContract(s, k, item, +f.cycle, app.today)
+    return
+  }
   if (f.assignment && !f.transfer) item.contractId = f.assignment
   else delete item.contractId
   if (!newInterval(r, k, f)) return

@@ -12,7 +12,13 @@ import {
 import { t } from '../../shared/language.mjs'
 import { cardDate } from '../../shared/purchases.mjs'
 import { categoryProposal, categoryRow, wireCategory } from './booking-category.mjs'
-import { choiceSaver, contractsAfter, writeBooking, writePending } from './booking-changes.mjs'
+import {
+  choiceSaver,
+  contractsAfter,
+  createAssignment,
+  writeBooking,
+  writePending,
+} from './booking-changes.mjs'
 import { merchantHistory, wireChart } from './booking-chart.mjs'
 import { itemHeader, longDate, shortPurpose } from './bookings.mjs'
 import { dueState, periods } from './contract-lines.mjs'
@@ -77,6 +83,8 @@ function contractChoices(r, c) {
     '': t('Automatic') + (c && !r.contractId ? ' · ' + shopTitle(c) : ''),
     none: t('Don’t assign'),
   }
+  if (!c && !contractIdOf(r) && r.amount && !app.data.refunds?.has(r))
+    assignments[createAssignment] = t('Create new contract')
   for (const x of app.active)
     if (x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next)
       assignments[x.id] = shopTitle(x) + ' · ' + fmt(x.amount) + ' · ' + date(x.next)
@@ -240,6 +248,39 @@ function cycleField(c, k) {
     '</label>'
   )
 }
+// A new contract needs an explicit interval. Switching back restores the original choices.
+function wireNewContract({ assignment, cycle, transfer }) {
+  if (!cycle || ![...assignment.options].some((o) => o.value === createAssignment)) return () => {}
+  const summary = $('.txContractBox summary span:nth-child(2)')
+  const original = summary.innerHTML
+  const options = [...cycle.options]
+  const initial = cycle.value
+  const previous = assignment.value
+  cycle.oninvalid = () => {
+    $('.txContractBox').open = true
+  }
+  return () => {
+    if (transfer.checked && assignment.value === createAssignment) assignment.value = previous
+    const creating = assignment.value === createAssignment
+    if (creating !== cycle.required) {
+      cycle.required = creating
+      if (creating) {
+        const selected = cycle.value
+        cycle.replaceChildren(
+          new Option(t('Choose interval'), ''),
+          ...options.filter((o) => +o.value > 0),
+        )
+        cycle.value = +selected > 0 ? selected : ''
+      } else {
+        cycle.replaceChildren(...options)
+        cycle.value = initial
+        summary.innerHTML = original
+      }
+    }
+    if (creating)
+      summary.textContent = [t('New contract'), periods()[cycle.value]].filter(Boolean).join(' · ')
+  }
+}
 // The line of the contract once the choices are saved, because it can be another one then. The link
 // below it still leads to the one the window was opened with, as long as there is one.
 function showContract(r, k) {
@@ -262,7 +303,11 @@ function choicesIn(form) {
 function saveAtOnce(form, r, store) {
   saveButton(form).hidden = true
   form.oninput = form.onchange = ({ type, target }) => {
-    if (target.closest('.txMemo, .txContractFields')) return offerSaving(target)
+    if (
+      target.closest('.txMemo, .txContractFields') ||
+      form.elements.assignment?.value === createAssignment
+    )
+      return offerSaving(target)
     // Before another category is chosen, who follows only matters for the button that confirms it.
     const chosen = form.elements.cat.value !== (r.cat || '')
     if (type === 'change' && (chosen || !target.closest('.txOthers'))) store()
@@ -276,6 +321,7 @@ function wireBookingDialog(form, r, p, k, proposal, { left, opened }) {
   const transfer = $('input[name=transfer]')
   const both = $('input[name=pairTransfer]')
   const { assignment, cycle } = form.elements
+  const showInterval = wireNewContract(form.elements)
   // A click into the note counts as a change, so the window does not jump while somebody types.
   memo.onclick = form.onchange
   const situation = () => {
@@ -294,6 +340,7 @@ function wireBookingDialog(form, r, p, k, proposal, { left, opened }) {
   }
   const showCategory = wireCategory(r, proposal, { left, opened, situation })
   const update = () => {
+    showInterval()
     showCategory()
     const off = !transfer.checked
     // Transfers belong to no contract.

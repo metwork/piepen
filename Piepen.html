@@ -5483,6 +5483,7 @@ var init_de = __esm({
       "Choose another file": "Andere Datei wählen",
       "Choose bank": "Bank auswählen",
       "Choose file": "Datei auswählen",
+      "Choose interval": "Turnus wählen",
       "Choose your own picture": "Eigenes Bild auswählen",
       "Chosen accounts": "Gewählte Konten",
       Cinema: "Kino",
@@ -5540,6 +5541,7 @@ var init_de = __esm({
       "Counts toward “Available” and the forecast": "Zählt in „Verfügbar“ und Prognose mit",
       "Create missing accounts as closed ones": "Fehlende Konten als geschlossen anlegen",
       "Create new application": "Neue Anwendung anlegen",
+      "Create new contract": "Neuen Vertrag erstellen",
       "Current account": "Girokonto",
       "Current balance {amount} · Difference to the estimate at that time": "Aktueller Saldo {amount} · Differenz gegenüber der damaligen Schätzung",
       "Current password": "Bisheriges Passwort",
@@ -15193,8 +15195,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.01";
-var fingerprint = "b0bf1dcd7ce0";
+var version = "2027.01.01-2";
+var fingerprint = "1ec89b45bca3";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -17182,9 +17184,16 @@ function passOn(s, r, { cat, remember: remember2 }, left2, contractId2, contract
 }
 
 // web/ui/booking-changes.mjs
+var createAssignment = "new";
 var sameAssignment = (r, f) => f.assignment === (r.contractId || "");
 var newInterval = (r, k, f) => sameAssignment(r, f) && f.cycle !== void 0 && f.cycle !== String(app.data.cycles[k] ?? "") && !app.data.plans[k]?.source;
 function writeContract(s, item, r, k, f) {
+  if (f.assignment === createAssignment && !f.transfer) {
+    if (!intervals.includes(+f.cycle)) return;
+    delete item.contractId;
+    beginContract(s, k, item, +f.cycle, app.today);
+    return;
+  }
   if (f.assignment && !f.transfer) item.contractId = f.assignment;
   else delete item.contractId;
   if (!newInterval(r, k, f)) return;
@@ -17360,6 +17369,8 @@ function contractChoices(r, c) {
     "": t("Automatic") + (c && !r.contractId ? " · " + shopTitle(c) : ""),
     none: t("Don’t assign")
   };
+  if (!c && !contractIdOf(r) && r.amount && !app.data.refunds?.has(r))
+    assignments[createAssignment] = t("Create new contract");
   for (const x of app.active)
     if (x.account === r.account && Math.sign(x.amount) === Math.sign(r.amount) && x.next)
       assignments[x.id] = shopTitle(x) + " · " + fmt(x.amount) + " · " + date2(x.next);
@@ -17434,6 +17445,39 @@ function cycleField(c, k) {
     String(app.data.cycles[k] ?? "")
   ) + "</label>";
 }
+function wireNewContract({ assignment, cycle, transfer }) {
+  if (!cycle || ![...assignment.options].some((o) => o.value === createAssignment)) return () => {
+  };
+  const summary2 = $(".txContractBox summary span:nth-child(2)");
+  const original = summary2.innerHTML;
+  const options2 = [...cycle.options];
+  const initial = cycle.value;
+  const previous = assignment.value;
+  cycle.oninvalid = () => {
+    $(".txContractBox").open = true;
+  };
+  return () => {
+    if (transfer.checked && assignment.value === createAssignment) assignment.value = previous;
+    const creating = assignment.value === createAssignment;
+    if (creating !== cycle.required) {
+      cycle.required = creating;
+      if (creating) {
+        const selected = cycle.value;
+        cycle.replaceChildren(
+          new Option(t("Choose interval"), ""),
+          ...options2.filter((o) => +o.value > 0)
+        );
+        cycle.value = +selected > 0 ? selected : "";
+      } else {
+        cycle.replaceChildren(...options2);
+        cycle.value = initial;
+        summary2.innerHTML = original;
+      }
+    }
+    if (creating)
+      summary2.textContent = [t("New contract"), periods()[cycle.value]].filter(Boolean).join(" · ");
+  };
+}
 function showContract(r, k) {
   if (!r) return dialog.close();
   const c = app.active.find((x) => x.rows.includes(r));
@@ -17451,7 +17495,8 @@ function choicesIn(form) {
 function saveAtOnce(form, r, store) {
   saveButton(form).hidden = true;
   form.oninput = form.onchange = ({ type, target }) => {
-    if (target.closest(".txMemo, .txContractFields")) return offerSaving(target);
+    if (target.closest(".txMemo, .txContractFields") || form.elements.assignment?.value === createAssignment)
+      return offerSaving(target);
     const chosen = form.elements.cat.value !== (r.cat || "");
     if (type === "change" && (chosen || !target.closest(".txOthers"))) store();
   };
@@ -17463,6 +17508,7 @@ function wireBookingDialog(form, r, p, k, proposal, { left: left2, opened: opene
   const transfer = $("input[name=transfer]");
   const both = $("input[name=pairTransfer]");
   const { assignment, cycle } = form.elements;
+  const showInterval = wireNewContract(form.elements);
   memo.onclick = form.onchange;
   const situation = () => {
     const choices = {
@@ -17480,6 +17526,7 @@ function wireBookingDialog(form, r, p, k, proposal, { left: left2, opened: opene
   };
   const showCategory = wireCategory(r, proposal, { left: left2, opened: opened2, situation });
   const update = () => {
+    showInterval();
     showCategory();
     const off = !transfer.checked;
     $(".txContractBox").hidden = !off;

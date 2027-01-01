@@ -364,6 +364,7 @@ export default {
   'Choose another file': 'Andere Datei wählen',
   'Choose bank': 'Bank auswählen',
   'Choose file': 'Datei auswählen',
+  'Choose interval': 'Turnus wählen',
   'Choose your own picture': 'Eigenes Bild auswählen',
   'Chosen accounts': 'Gewählte Konten',
   Cinema: 'Kino',
@@ -424,6 +425,7 @@ export default {
   'Counts toward “Available” and the forecast': 'Zählt in „Verfügbar“ und Prognose mit',
   'Create missing accounts as closed ones': 'Fehlende Konten als geschlossen anlegen',
   'Create new application': 'Neue Anwendung anlegen',
+  'Create new contract': 'Neuen Vertrag erstellen',
   'Current account': 'Girokonto',
   'Current balance {amount} · Difference to the estimate at that time':
     'Aktueller Saldo {amount} · Differenz gegenüber der damaligen Schätzung',
