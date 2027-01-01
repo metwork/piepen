@@ -4,16 +4,18 @@ import {
   budgetStatus,
   categoryComparison,
   coverage,
+  day,
   emergencyFund,
   fixedCosts,
   forecast,
+  month,
   periodStatement,
   savingsHistory,
   sum,
   unusual,
   yearReview,
 } from '../../shared/engine.mjs'
-import { plural, t } from '../../shared/language.mjs'
+import { t } from '../../shared/language.mjs'
 import { dot, labelText, paint } from './category-look.mjs'
 import { sparkline } from './chart.mjs'
 import { $, btn, date, esc, fmt, icon } from './dom.mjs'
@@ -263,6 +265,10 @@ export function extendHistory(back) {
   $('.history > div:last-of-type button').focus({ preventScroll: true })
 }
 
+// The days of a period, unless it is a calendar month, whose name says it all.
+const daysOf = ({ month: name, start, end }) =>
+  start === name && day(end, 1) === month(name, 1, 1) ? '' : date(start) + ' – ' + date(end)
+
 // The statement of one period with every booking behind it.
 export function statementPage() {
   const b = base()
@@ -280,43 +286,35 @@ export function statementPage() {
     '<b>' +
     fmt(amount) +
     '</b></div>'
+  const remarks = [
+    now && !now.days && t('Salary outstanding'),
+    !b.known(offset) && incomplete(b),
+  ].filter(Boolean)
   return (
     (!offset && !now ? missingSalarySection() : '') +
     '<section>' +
-    periodStepper(b) +
-    '<p>' +
-    date(p.start) +
-    ' – ' +
-    date(p.end) +
-    (now && !now.days ? ' · ' + t('Salary outstanding') : '') +
-    (b.known(offset) ? '' : ' · ' + incomplete(b)) +
-    '</p>' +
+    periodStepper(b, daysOf(p)) +
+    (remarks.length ? '<p class="hint">' + remarks.join(' · ') + '</p>' : '') +
     bar(t('Income'), p.income, 'green') +
     bar(t('Spending'), p.spent, 'negative') +
     (p.saved ? bar(t('Saved|money'), p.saved, 'saved') : '') +
-    '<div class="flex net">' +
-    restTitle(p) +
-    '<strong class="' +
+    '<div class="bigValue net"><strong class="' +
     (p.left < 0 ? 'negative' : 'green') +
     '">' +
     fmt(p.left) +
-    '</strong></div>' +
+    '</strong><span>' +
+    (now ? t('available') : t('left over')) +
+    '</span>' +
     (now?.days
-      ? '<p>' +
-        plural(
-          now.days,
-          'Ø {amount} per day · {n} day including today',
-          'Ø {amount} per day · {n} days including today',
-          {
-            amount: fmt(Math.round(now.free / now.days)),
-          },
-        ) +
-        '</p>'
+      ? '<small>' +
+        t('Ø {amount} per day', { amount: fmt(Math.round(now.free / now.days)) }) +
+        '</small>'
       : '') +
-    (now ? btn('settings', t('Change period'), 'link') : '') +
-    '</section><section><h2>' +
+    '</div></section><section><div class="flex partsHead"><h2>' +
     t('In detail') +
     '</h2>' +
+    (now ? btn('settings', t('Change period'), 'link') : '') +
+    '</div>' +
     statementParts(p.groups) +
     '</section>' +
     historySection(b)

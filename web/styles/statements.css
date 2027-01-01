@@ -4,9 +4,10 @@
   isolation: isolate;
   display: flex;
   justify-content: space-between;
-  padding: 12px;
+  padding: 5px 12px;
+  line-height: 20px;
   font-weight: 600;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 .bar i {
   position: absolute;
@@ -19,10 +20,29 @@
 .bar.saved i {
   background: var(--cat-savings);
 }
-.net {
+.insights .hint + .bar {
+  margin-top: 10px;
+}
+/* What is left, with the share of each day at the end of the line, or below it if that is too short. */
+.bigValue.net {
+  gap: 0 8px;
+  margin: 12px 0 0;
+  padding-top: 10px;
   border-top: 1px solid var(--border);
-  padding-top: 12px;
-  font-weight: 600;
+}
+.bigValue.net strong {
+  font-size: 26px;
+}
+.net span {
+  flex: 1 1 auto;
+}
+.net small {
+  font-size: 13px;
+}
+/* As high without the link as with it, so the lines below stay in place from month to month. */
+.partsHead {
+  min-height: 28px;
+  margin-bottom: 9px;
 }
 /* What a period is made of: lines that open a window, the categories of the other spending and
    what stayed empty. */

@@ -171,7 +171,7 @@ uiTest(
           ]) {
             await show("app.monthOffset = 0; app.data.availableUntil = '" + until + "'")
             const now = await shown()
-            assert.match(now.rest, /^Frei verfügbar /)
+            assert.match(now.rest, / frei verfügbar( Ø .+ pro Tag)?$/)
             assert.deepEqual(now.about, ['Was je ' + name + ' übrig war'])
             assert.equal(now.history.length, 6)
             assert.deepEqual(now.chosen, [])
@@ -187,12 +187,15 @@ uiTest(
             for (const place of [6, 5]) {
               await click('.monthTrail button:nth-child(' + place + ')')
               const past = await shown()
-              assert.match(past.rest, /^Übrig /)
+              assert.match(past.rest, / übrig$/)
               assert.deepEqual(past.history, now.history)
               assert.deepEqual(past.chosen, [now.history[place - 1]])
               const [chosen] = past.chosen
               assert.ok(chosen.startsWith(past.period.slice(0, 3)), JSON.stringify(past))
-              assert.ok(chosen.endsWith(past.rest.replace('Übrig', '')), JSON.stringify(past))
+              assert.ok(
+                chosen.endsWith(' ' + past.rest.replace(' übrig', '')),
+                JSON.stringify(past),
+              )
             }
             // Nothing is older than what the demo holds.
             assert.equal(await visible('[data-act^="history-"]'), false)
@@ -213,6 +216,107 @@ uiTest(
         assert.deepEqual(errors, [])
       },
     )
+
+    await bookingTest('the monthly statement sums up its period in a few lines', async () => {
+      await open('statistics')
+      const show = (change) => page(withBookings + change + '\nprepare(app.data)\nrender()')
+      const card = () =>
+        page(`
+        const card = document.querySelector('.calendarNav').closest('section')
+        return [...card.querySelectorAll('.calendarNav b, .hint, .bar, .net, .link')]
+          .map((el) => el.innerText.replace(/\\s+/g, ' '))`)
+      const top = (selector) =>
+        page(
+          'return document.querySelector(' +
+            JSON.stringify(selector) +
+            ').getBoundingClientRect().top',
+        )
+      const list = ':is(.periodLine, .periodEmpty)'
+      const change = 'main [data-act=settings]'
+      try {
+        await resize(600, 900)
+        await show(`
+        app.monthOffset = 0
+        Object.assign(app.data, {
+          rows: [], plans: {}, cycles: {}, excludedPayments: [], availableUntil: 'month',
+        })
+        for (const account of app.data.accounts) delete account.pending
+        booking({ name: 'Gehalt · Studio Muster', amount: 200000 })
+        booking({ name: 'Testladen', cat: 'Bekleidung', amount: -50000 })
+        booking({ name: 'Musterwerk', cat: 'Sparen', amount: -30000 })
+        booking({ name: 'Testarchiv', cat: 'Futter & Tierbedarf', amount: -900, date: month(app.today, -1, 1) })
+        booking({ name: 'Cafe Muster', cat: 'Restaurants', amount: -400, date: month(app.today, -2, 15) })`)
+        const [months, daily] = await page(
+          withBookings +
+            `
+          const { fmt } = await import('/ui/dom.mjs')
+          const days = +day(month(app.today, 1, 1), -1).slice(8) - +app.today.slice(8) + 1
+          const named = (n) => date(month(app.today, n, 1), { month: 'long', year: 'numeric' })
+          return [[named(0), named(-1), named(-2)], fmt(Math.round(120000 / days)).replace(/\\s/, ' ')]`,
+        )
+        // The name of a calendar month says which days it has.
+        assert.deepEqual(await card(), [
+          months[0],
+          'Einnahmen 2.000,00 €',
+          'Ausgaben 500,00 €',
+          'Gespart 300,00 €',
+          '1.200,00 € frei verfügbar Ø ' + daily + ' pro Tag',
+        ])
+        await click(change)
+        assert.equal(await text('dialog h2'), 'Einstellungen')
+        await page("document.querySelector('dialog').close()")
+
+        // On a phone the totals below are in sight without scrolling, and nothing is cut off.
+        await resize(390, 844)
+        assert.ok((await top('.periodBreakdown summary')) + 40 < (await top('nav')))
+        await show('for (const r of app.data.rows) r.amount *= 1000')
+        await resize(320, 640)
+        assert.ok(await page('return document.documentElement.scrollWidth <= innerWidth'))
+        await show('for (const r of app.data.rows) r.amount /= 1000')
+        await resize(600, 900)
+
+        // From month to month the lines below stay where they are.
+        await show("app.data.rows = app.data.rows.filter((r) => r.name !== 'Musterwerk')")
+        const place = await top(list)
+        await click('[data-act="older"]')
+        assert.deepEqual(await card(), [
+          months[1],
+          'Einnahmen 0,00 €',
+          'Ausgaben 9,00 €',
+          '-9,00 € übrig',
+        ])
+        assert.equal(await top(list), place)
+        assert.equal(await visible(change), false)
+        await click('[data-act="older"]')
+        const [, remark] = await card()
+        assert.equal(remark, 'Buchungen erst ab dem 15. ' + months[2].split(' ')[0])
+
+        // A pay cycle names its days below the month. Without the next salary it has no end yet.
+        const cycle = /^\S+ \d{4} \d+\. \S+ – \d+\. \S+$/
+        const salaries = (since) => `
+        app.monthOffset = 0
+        Object.assign(app.data, { rows: [], availableUntil: 'salary' })
+        // From the first of a month on it would be a calendar month.
+        const payday = day(app.today, -${since})
+        const last = payday.endsWith('-01') ? day(payday, 1) : payday
+        for (const n of [0, -1, -2, -3])
+          booking({ name: 'Gehalt · Studio Muster', amount: 200000, date: month(last, n) })`
+        await show(salaries(10))
+        const paid = await card()
+        assert.match(paid[0], cycle)
+        assert.match(paid.at(-1), /^2\.000,00 € frei verfügbar Ø .+ pro Tag$/)
+        assert.equal(paid.length, 4)
+        assert.equal(await top(list), place)
+        await show(salaries(40))
+        const late = await card()
+        assert.match(late[0], cycle)
+        assert.equal(late[1], 'Gehalt ausstehend')
+        assert.match(late.at(-1), / € frei verfügbar$/)
+      } finally {
+        await resize()
+      }
+      assert.deepEqual(errors, [])
+    })
 
     await bookingTest('hover keeps the colors of losses and gains in the history', async () => {
       await open('statistics')

@@ -157,7 +157,7 @@ uiTest(
           before,
           '#statistics',
           "document.querySelector('main .calendarNav b').innerText",
-          RegExp('^' + before + ' \\d{4}$'),
+          RegExp('^' + before + ' \\d{4}(\\n|$)'),
         ],
       ]) {
         await followNews(title)

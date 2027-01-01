@@ -1024,6 +1024,14 @@ dialog .segments {
 .calendarNav button {
   font-size: 22px;
 }
+.calendarNav b {
+  text-align: center;
+}
+.calendarNav small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
 .calendarNav button:disabled {
   opacity: 0.35;
   cursor: default;
@@ -4155,9 +4163,10 @@ dialog .row.acct {
   isolation: isolate;
   display: flex;
   justify-content: space-between;
-  padding: 12px;
+  padding: 5px 12px;
+  line-height: 20px;
   font-weight: 600;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 .bar i {
   position: absolute;
@@ -4170,10 +4179,29 @@ dialog .row.acct {
 .bar.saved i {
   background: var(--cat-savings);
 }
-.net {
+.insights .hint + .bar {
+  margin-top: 10px;
+}
+/* What is left, with the share of each day at the end of the line, or below it if that is too short. */
+.bigValue.net {
+  gap: 0 8px;
+  margin: 12px 0 0;
+  padding-top: 10px;
   border-top: 1px solid var(--border);
-  padding-top: 12px;
-  font-weight: 600;
+}
+.bigValue.net strong {
+  font-size: 26px;
+}
+.net span {
+  flex: 1 1 auto;
+}
+.net small {
+  font-size: 13px;
+}
+/* As high without the link as with it, so the lines below stay in place from month to month. */
+.partsHead {
+  min-height: 28px;
+  margin-bottom: 9px;
 }
 /* What a period is made of: lines that open a window, the categories of the other spending and
    what stayed empty. */
@@ -5673,6 +5701,7 @@ var init_de = __esm({
       "Automatic categorization": "Automatische Zuordnung",
       "Automatic retry": "Automatischer Neuversuch",
       Available: "Frei verfügbar",
+      available: "frei verfügbar",
       "Available until": "Verfügbar bis",
       "Available until payday": "Verfügbar bis zum Gehalt",
       "Available until the end of the month": "Verfügbar bis Monatsende",
@@ -6034,6 +6063,7 @@ var init_de = __esm({
       "Learns from your corrections": "Lernt aus deinen Korrekturen",
       "Left out by you": "Von dir ausgenommen",
       "Left over": "Übrig",
+      "left over": "übrig",
       "Less than": "Niedriger als",
       "Less than {amount}": "Niedriger als {amount}",
       Leisure: "Freizeit",
@@ -6186,8 +6216,7 @@ var init_de = __esm({
       "Notifications were not allowed.": "Benachrichtigungen wurden nicht erlaubt.",
       "Now more expensive": "Teurer geworden",
       numbers: "Zahlen",
-      "Ø {amount} per day · {n} day including today": "Ø {amount} pro Tag · {n} Tag einschließlich heute",
-      "Ø {amount} per day · {n} days including today": "Ø {amount} pro Tag · {n} Tage einschließlich heute",
+      "Ø {amount} per day": "Ø {amount} pro Tag",
       "Ø {amount} since {month}": "Ø {amount} seit {month}",
       "of {amount}": "von {amount}",
       "of your income is usually left over": "der Einnahmen bleiben üblicherweise übrig",
@@ -15239,10 +15268,10 @@ function stepper(title2, before2, after2) {
   const button = ([act, label2, disabled], sign) => '<button type="button" data-act="' + act + '" aria-label="' + label2 + '"' + (disabled ? " disabled" : "") + ">" + sign + "</button>";
   return '<div class="flex calendarNav">' + button(before2, "‹") + "<b>" + title2 + "</b>" + button(after2, "›") + "</div>";
 }
-function periodStepper({ at, history: history2 }) {
+function periodStepper({ at, history: history2 }, note = "") {
   const period = at(app.monthOffset);
   return stepper(
-    periodTitle(period),
+    periodTitle(period) + (note && "<small>" + note + "</small>"),
     ["older", t("Previous period"), period.start <= history2.all],
     ["newer", t("Next period"), !app.monthOffset]
   );
@@ -15664,8 +15693,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.01-10";
-var fingerprint = "f0949b390aee";
+var version = "2027.01.01-11";
+var fingerprint = "7eeeaff29c1f";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -19517,6 +19546,7 @@ function extendHistory(back) {
   $(".history").outerHTML = historySection(base());
   $(".history > div:last-of-type button").focus({ preventScroll: true });
 }
+var daysOf2 = ({ month: name, start, end }) => start === name && day(end, 1) === month(name, 1, 1) ? "" : date2(start) + " – " + date2(end);
 function statementPage() {
   const b = base();
   const offset2 = app.monthOffset;
@@ -19524,14 +19554,11 @@ function statementPage() {
   const { now } = p;
   const whole2 = Math.max(1, p.income, p.spent, p.saved);
   const bar = (label2, amount, style) => '<div class="bar ' + style + '"><i style="width:' + (app.hidden ? 100 : 100 * amount / whole2) + '%"></i>' + label2 + "<b>" + fmt(amount) + "</b></div>";
-  return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b) + "<p>" + date2(p.start) + " – " + date2(p.end) + (now && !now.days ? " · " + t("Salary outstanding") : "") + (b.known(offset2) ? "" : " · " + incomplete(b)) + "</p>" + bar(t("Income"), p.income, "green") + bar(t("Spending"), p.spent, "negative") + (p.saved ? bar(t("Saved|money"), p.saved, "saved") : "") + '<div class="flex net">' + restTitle(p) + '<strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong></div>" + (now?.days ? "<p>" + plural(
-    now.days,
-    "Ø {amount} per day · {n} day including today",
-    "Ø {amount} per day · {n} days including today",
-    {
-      amount: fmt(Math.round(now.free / now.days))
-    }
-  ) + "</p>" : "") + (now ? btn("settings", t("Change period"), "link") : "") + "</section><section><h2>" + t("In detail") + "</h2>" + statementParts(p.groups) + "</section>" + historySection(b);
+  const remarks = [
+    now && !now.days && t("Salary outstanding"),
+    !b.known(offset2) && incomplete(b)
+  ].filter(Boolean);
+  return (!offset2 && !now ? missingSalarySection() : "") + "<section>" + periodStepper(b, daysOf2(p)) + (remarks.length ? '<p class="hint">' + remarks.join(" · ") + "</p>" : "") + bar(t("Income"), p.income, "green") + bar(t("Spending"), p.spent, "negative") + (p.saved ? bar(t("Saved|money"), p.saved, "saved") : "") + '<div class="bigValue net"><strong class="' + (p.left < 0 ? "negative" : "green") + '">' + fmt(p.left) + "</strong><span>" + (now ? t("available") : t("left over")) + "</span>" + (now?.days ? "<small>" + t("Ø {amount} per day", { amount: fmt(Math.round(now.free / now.days)) }) + "</small>" : "") + '</div></section><section><div class="flex partsHead"><h2>' + t("In detail") + "</h2>" + (now ? btn("settings", t("Change period"), "link") : "") + "</div>" + statementParts(p.groups) + "</section>" + historySection(b);
 }
 
 // web/ui/categories.mjs

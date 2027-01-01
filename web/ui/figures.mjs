@@ -89,11 +89,12 @@ export function stepper(title, before, after) {
     '</div>'
   )
 }
-// Moves the evaluations of one period back and forth, as far as there are bookings.
-export function periodStepper({ at, history }) {
+// Moves the evaluations of one period back and forth, as far as there are bookings. A note stands
+// below the name of the period.
+export function periodStepper({ at, history }, note = '') {
   const period = at(app.monthOffset)
   return stepper(
-    periodTitle(period),
+    periodTitle(period) + (note && '<small>' + note + '</small>'),
     ['older', t('Previous period'), period.start <= history.all],
     ['newer', t('Next period'), !app.monthOffset],
   )

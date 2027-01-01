@@ -222,6 +222,14 @@ dialog .segments {
 .calendarNav button {
   font-size: 22px;
 }
+.calendarNav b {
+  text-align: center;
+}
+.calendarNav small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
 .calendarNav button:disabled {
   opacity: 0.35;
   cursor: default;

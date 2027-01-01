@@ -266,6 +266,7 @@ export default {
   'Automatic categorization': 'Automatische Zuordnung',
   'Automatic retry': 'Automatischer Neuversuch',
   Available: 'Frei verfügbar',
+  available: 'frei verfügbar',
   'Available until': 'Verfügbar bis',
   'Available until payday': 'Verfügbar bis zum Gehalt',
   'Available until the end of the month': 'Verfügbar bis Monatsende',
@@ -653,6 +654,7 @@ export default {
   'Learns from your corrections': 'Lernt aus deinen Korrekturen',
   'Left out by you': 'Von dir ausgenommen',
   'Left over': 'Übrig',
+  'left over': 'übrig',
   'Less than': 'Niedriger als',
   'Less than {amount}': 'Niedriger als {amount}',
   Leisure: 'Freizeit',
@@ -812,10 +814,7 @@ export default {
   'Notifications were not allowed.': 'Benachrichtigungen wurden nicht erlaubt.',
   'Now more expensive': 'Teurer geworden',
   numbers: 'Zahlen',
-  'Ø {amount} per day · {n} day including today':
-    'Ø {amount} pro Tag · {n} Tag einschließlich heute',
-  'Ø {amount} per day · {n} days including today':
-    'Ø {amount} pro Tag · {n} Tage einschließlich heute',
+  'Ø {amount} per day': 'Ø {amount} pro Tag',
   'Ø {amount} since {month}': 'Ø {amount} seit {month}',
   'of {amount}': 'von {amount}',
   'of your income is usually left over': 'der Einnahmen bleiben üblicherweise übrig',
