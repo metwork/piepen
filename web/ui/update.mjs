@@ -53,12 +53,31 @@ export async function renew(program, free) {
   return true
 }
 
+// Use the logo already loaded with the page. The worker reports no percentage while installing.
+function updateScreen() {
+  return (
+    '<div class="updateScreen" aria-live="polite">' +
+    '<div class="updateLogo" aria-hidden="true"><img src="' +
+    $('header img').src +
+    '" width="80" height="80" alt="">' +
+    '<svg viewBox="0 0 160 128" width="160" height="128" fill="currentColor">' +
+    '<path d="M126 11 Q127 20 135 21 Q127 22 126 31 Q125 22 117 21 Q125 20 126 11Z"/>' +
+    '<path d="M141 27 Q142 32 146 33 Q142 34 141 39 Q140 34 136 33 Q140 32 141 27Z"/>' +
+    '<path d="M24 79 Q25 86 31 87 Q25 88 24 95 Q23 88 17 87 Q23 86 24 79Z"/>' +
+    '<circle cx="34" cy="104" r="2.1"/></svg></div>' +
+    '<h1 id="updateTitle">' +
+    t('Updating Piepen') +
+    '</h1><div class="updateTrack" role="progressbar" aria-labelledby="updateTitle"></div><p>' +
+    t('The app will open automatically.') +
+    '</p></div>'
+  )
+}
+
 // Before any data is loaded, so an old app never works with a new server. On a slow connection the
 // old one opens after a while, and the regular check goes on from there.
 export async function renewFirst(program) {
   if (!isOther(program) || wanted === program) return false
-  $('main').innerHTML =
-    '<section class="signin"><p>' + t('Loading the new version …') + '</p></section>'
+  $('main').innerHTML = updateScreen()
   let waiting = true
   const limit = new Promise((resolve) => setTimeout(resolve, longestWait, false))
   const renewed = await Promise.race([renew(program, () => waiting), limit])

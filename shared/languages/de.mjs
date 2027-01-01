@@ -666,7 +666,6 @@ export default {
   'Load older transactions': 'Ältere Buchungen nachladen',
   Loan: 'Kredit',
   'Loan account': 'Kreditkonto',
-  'Loading the new version …': 'Neue Version wird geladen …',
   'Local data copied': 'Übernommen',
   'Local model · Score {percent}': 'Lokales Modell · Modellwert {percent}',
   'Lost a device?': 'Gerät verloren?',
@@ -1154,6 +1153,7 @@ export default {
     'Das Konto ist nicht verfügbar oder nicht freigegeben.',
   'The account stays excluded from the bank sync until you activate it again.':
     'Das Konto bleibt vom Bankabruf ausgeschlossen, bis du es wieder aktivierst.',
+  'The app will open automatically.': 'Die App öffnet sich automatisch.',
   'The Application ID is not complete.': 'Die Application ID ist nicht vollständig.',
   'The bank cannot find this account.': 'Die Bank findet dieses Konto nicht.',
   'The bank data could not be saved.': 'Die Bankdaten konnten nicht gespeichert werden.',
@@ -1345,6 +1345,7 @@ export default {
   'Up to 12 syncs per account. The numbers follow the order above.':
     'Bis zu 12 Abrufe pro Konto. Die Nummern entsprechen der Reihenfolge oben.',
   'Upcoming payments': 'Anstehende Zahlungen',
+  'Updating Piepen': 'Piepen wird aktualisiert',
   'Upload the file here.': 'Lade die Datei hier hoch.',
   'Use {amount}': '{amount} übernehmen',
   'Use|amount': 'Übernehmen',

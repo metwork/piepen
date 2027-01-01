@@ -1,0 +1,106 @@
+/* Only while the update is on screen. Replacing the content restores the usual navigation. */
+header:has(+ main > .updateScreen) {
+  display: none;
+}
+main:has(> .updateScreen) {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-block: max(60px, env(safe-area-inset-top)) max(34px, env(safe-area-inset-bottom));
+  overflow: clip;
+}
+.updateScreen {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding-bottom: min(5vh, 48px);
+  isolation: isolate;
+}
+.updateLogo {
+  position: relative;
+  color: #dda127;
+  --glow: #efc24c20;
+  --shade: #0d35341a;
+}
+:root[data-theme='dark'] .updateLogo {
+  color: #ffcb54;
+  --glow: #22967829;
+  --shade: #0004;
+}
+.updateLogo::before {
+  content: '';
+  position: absolute;
+  inset: -94px;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--glow), transparent);
+}
+.updateLogo img {
+  display: block;
+  border-radius: 24%;
+  box-shadow:
+    0 10px 24px -6px var(--shade),
+    0 0 0 1px #ffffff12;
+}
+.updateLogo svg {
+  position: absolute;
+  left: -40px;
+  top: -24px;
+}
+.updateScreen h1 {
+  font-size: clamp(19px, 5.4vw, 23px);
+  line-height: 1.28;
+  letter-spacing: -0.65px;
+  font-weight: 650;
+  margin: 26px 0 0;
+}
+.updateTrack {
+  margin-top: 22px;
+  width: 144px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.updateTrack::before {
+  display: block;
+  content: '';
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  opacity: 0.45;
+}
+/* Reserve space for the hint, but show it only if the update takes a while. */
+.updateScreen p {
+  margin: 20px 0 0;
+  line-height: 1.45;
+  animation: piepen-update-hint 0s 3s backwards;
+}
+@keyframes piepen-update-hint {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+  to {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .updateScreen p {
+    animation-duration: 0.25s;
+  }
+  .updateTrack::before {
+    width: 40%;
+    opacity: 1;
+    animation: piepen-update 1.65s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  }
+  @keyframes piepen-update {
+    from {
+      transform: translateX(-104%);
+    }
+    to {
+      transform: translateX(254%);
+    }
+  }
+}

@@ -51,7 +51,7 @@ reset()
 
 uiTest(
   'updates',
-  async ({ t, send, page, click, open, leave, typed }) => {
+  async ({ t, send, page, click, open, leave, typed, resize, visible }) => {
     // Notes what the pages of the app show. A test can shorten the longest wait for a new version.
     await send('script.addPreloadScript', {
       functionDeclaration: `() => {
@@ -92,7 +92,7 @@ uiTest(
       await sleep(300)
       assert.deepEqual(await look(), expected)
     }
-    const loading = 'Neue Version wird geladen …'
+    const loading = 'Piepen wird aktualisiert'
     const sent = () => server.requests.filter((line) => line.endsWith(' 200'))
     // An open page asks the server every 15 seconds. The tests do that on their own.
     const check = (before = '') =>
@@ -144,10 +144,46 @@ uiTest(
       await shows('2: Übersicht', '2')
     })
 
+    await updateTest('a longer update shows a hint without moving the logo', async () => {
+      let release
+      server.held = { path: '/ui/banks.mjs', until: new Promise((done) => (release = done)) }
+      Object.assign(server, version('2'))
+      const screen = () =>
+        page(`
+          const logo = document.querySelector('.updateLogo img')
+          const hint = document.querySelector('.updateScreen p')
+          return {
+            top: logo.getBoundingClientRect().top,
+            hint: getComputedStyle(hint).visibility === 'visible' ? hint.innerText : '',
+            title: document.querySelector('#updateTitle').innerText,
+            fits: document.documentElement.scrollWidth <= innerWidth,
+          }`)
+      try {
+        await resize(320, 600)
+        await page("localStorage['piepen-theme'] = 'dark'")
+        await visit()
+        const first = await screen()
+        assert.equal(first.title, loading)
+        assert.equal(first.hint, '')
+        assert.equal(first.fits, true)
+        assert.equal(await visible('header'), false)
+        assert.equal(await visible('[data-theme=dark] .updateTrack[role=progressbar]'), true)
+        await waitFor(async () => (await screen()).hint)
+        assert.deepEqual(await screen(), { ...first, hint: 'Die App öffnet sich automatisch.' })
+      } finally {
+        await page("localStorage.removeItem('piepen-theme')")
+        release()
+        await resize()
+      }
+      await shows('1: ' + loading, '2: Übersicht', '2')
+      assert.equal(await visible('header'), true)
+    })
+
     await updateTest('an update that breaks off leaves the version before complete', async () => {
       Object.assign(server, version('2'), { broken: '/ui/banks.mjs' })
       await visit()
       await shows('1: ' + loading, '1: Übersicht', '1')
+      assert.equal(await visible('header'), true)
       server.broken = ''
       await visit()
       await shows('1: ' + loading, '2: Übersicht', '2')
