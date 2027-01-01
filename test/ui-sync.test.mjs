@@ -215,14 +215,19 @@ uiTest(
       const [stored] = await page('return Object.keys(window.server.state.hiddenNews)')
       assert.match(stored, /^double:/)
 
+      // So that a double click gives only one answer, the next one counts half a second later.
+      const answer = async (act) => {
+        await page('await new Promise((done) => setTimeout(done, 500))')
+        await click('.newsLine [data-act^=' + act + ']')
+      }
       // The contract is settled right here, without its window.
       const cycles = () => page('return Object.values(window.server.state.cycles)')
-      await click('.newsLine [data-act^=confirmListed]')
+      await answer('confirmListed')
       assert.deepEqual([await cycles(), await visible('dialog[open]')], [[1], false])
       const [, , next] = await titles()
       assert.equal(next, 'Ungewöhnlich hohe Ausgabe')
       await page(withNews + 'addNews()')
-      await click('.newsLine [data-act^=rejectListed]')
+      await answer('rejectListed')
       assert.deepEqual(await cycles(), [0])
 
       // Without amounts on screen the news name none either.

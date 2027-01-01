@@ -238,9 +238,9 @@ export async function browser(t, origin) {
   const until = async (selector, pattern) => {
     let found
     for (let i = 0; i < 40; i++) {
-      // While the page is loaded anew it cannot answer.
-      found = await text(selector).catch((error) => error.message)
-      if (pattern.test(found)) return found
+      // While the page is loaded anew it cannot answer, and an element that is missing has no text.
+      found = await text(selector).catch((error) => error)
+      if (typeof found === 'string' && pattern.test(found)) return found
       await sleep(100)
     }
     assert.fail(selector + ' shows ' + found + ' instead of ' + pattern)
