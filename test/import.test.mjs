@@ -20,6 +20,7 @@ import {
   setContract,
   unnamed,
 } from '../shared/engine.mjs'
+import { families } from '../shared/categories.mjs'
 import { needsReview, trainingStats, updateTraining } from '../shared/classifier.mjs'
 import { readExport } from '../shared/finanzguru.mjs'
 import {
@@ -1042,6 +1043,46 @@ test('Categories of the file come after the own rules and need no review', async
   found['Studio Muster'].cat = 'Sport'
   assert.equal(categoryInfo(found['Studio Muster'], s).cat, 'Sport')
   assert.equal(trainingStats(s).merchants, examples + 1)
+})
+
+test('Money that goes out is no income, whatever the file says', async () => {
+  const s = state()
+  const at = (name, amount, sub, note) => ({
+    account: giro,
+    date: '2026-01-02',
+    amount,
+    name,
+    main: 'Einnahmen',
+    sub,
+    note,
+  })
+  const id = await add(s, [
+    ...both(),
+    at('Netflix', -1299, 'Sonstige Einnahmen'),
+    at('Testbank', -12, 'Kapitalertraege', 'Kapitalertragsteuer'),
+    at('Alex Beispiel', -2500, 'Mieteinnahmen', 'Danke'),
+    at('Alex Beispiel', 2000, 'Mieteinnahmen', 'Danke'),
+  ])
+  const found = importedRows(s, id).map((r) => [
+    r.amount,
+    categoryInfo(r, s).cat,
+    needsReview(r, s),
+  ])
+  assert.deepEqual(found.sort(), [
+    [-12, 'Steuern & Abgaben', false],
+    [-1299, 'Streaming', false],
+    [-2500, 'Sonstiges', true],
+    [2000, 'Mieteinnahmen', false],
+  ])
+  // That goes for all categories of income, and for no other.
+  const info = (amount, fileCat) =>
+    categoryInfo({ ...booking('main', '2026-01-02', amount, 'Jonas Muster'), fileCat }, s)
+  for (const cat of ['Einnahmen', ...families.Einnahmen]) {
+    assert.deepEqual(info(100, cat), { cat, file: true })
+    assert.deepEqual(info(-100, cat), { cat: 'Sonstiges' })
+  }
+  for (const amount of [100, -100])
+    assert.deepEqual(info(amount, 'Kino'), { cat: 'Kino', file: true })
 })
 
 test('The purpose of an older payment says more than the answer for its partner', async () => {

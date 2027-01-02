@@ -293,6 +293,9 @@ function statedShare(r, s, learned) {
 // direction are another matter, and whatever Piepen recognizes still comes first.
 const general = (r) => '|' + Math.sign(r.amount)
 const modelThreshold = 0.85
+// A file can call money that goes out income, which does not say what it was for.
+const isMistaken = (r) =>
+  r.amount < 0 && (r.fileCat === special.income || incomeRules.includes(r.fileCat))
 // The category chosen for a contract applies to its bookings. Finding contracts needs the
 // categories itself, so the id of the contract is only passed along where it is known.
 export function categoryInfo(r, s, contractId) {
@@ -309,7 +312,8 @@ export function categoryInfo(r, s, contractId) {
   const shop = r.amount < 0 && findShop(r, s)
   const found = shop && { cat: shop.cat, match: shop.name, shop: true }
   if (shop?.edited) return found
-  if (r.fileCat && r.fileCat !== special.transfer) return { cat: r.fileCat, file: true }
+  if (r.fileCat && r.fileCat !== special.transfer && !isMistaken(r))
+    return { cat: r.fileCat, file: true }
   if (found) return goByWording(found, r)
   const code = r.amount < 0 && mccCategory(r.mcc)
   if (code) return goByWording({ cat: code, match: 'MCC ' + r.mcc, mcc: true }, r)

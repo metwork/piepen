@@ -9215,6 +9215,7 @@ function statedShare(r, s, learned) {
 }
 var general = (r) => "|" + Math.sign(r.amount);
 var modelThreshold = 0.85;
+var isMistaken = (r) => r.amount < 0 && (r.fileCat === special.income || incomeRules.includes(r.fileCat));
 function categoryInfo(r, s, contractId2) {
   if (r.transfer) return { cat: special.transfer, transfer: true };
   if (r.cat) return { cat: r.cat, manual: true };
@@ -9229,7 +9230,8 @@ function categoryInfo(r, s, contractId2) {
   const shop = r.amount < 0 && findShop(r, s);
   const found = shop && { cat: shop.cat, match: shop.name, shop: true };
   if (shop?.edited) return found;
-  if (r.fileCat && r.fileCat !== special.transfer) return { cat: r.fileCat, file: true };
+  if (r.fileCat && r.fileCat !== special.transfer && !isMistaken(r))
+    return { cat: r.fileCat, file: true };
   if (found) return goByWording(found, r);
   const code = r.amount < 0 && mccCategory(r.mcc);
   if (code) return goByWording({ cat: code, match: "MCC " + r.mcc, mcc: true }, r);
@@ -15852,8 +15854,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.02-5";
-var fingerprint = "56e825dfb46f";
+var version = "2027.01.02-6";
+var fingerprint = "c4ee9ccf905e";
 
 // web/ui/update.mjs
 var longestWait = 1e4;

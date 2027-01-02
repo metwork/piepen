@@ -75,7 +75,7 @@ Before anything is saved, Piepen shows what the file would add to each account. 
 
 Transactions in other currencies are left out. A split transaction counts once with its full amount. What you have excluded from your available income in Finanzguru becomes a transfer, so it does not count in Piepen either.
 
-Categories come from the file where Piepen has a matching one. Your own rules and contracts take priority, and the automatic categorization does not learn from the file. What stays open waits under **Still to review**. One thing counts more than the rule for a counterparty: the words Miete (rent), Strom (electricity), Gas, Heizung (heating) and Internet in the payment reference. That way the rent and the electricity that you share with the same person stay apart.
+Categories come from the file where Piepen has a matching one. A category of income only counts for money that comes in. Your own rules and contracts take priority, and the automatic categorization does not learn from the file. What stays open waits under **Still to review**. One thing counts more than the rule for a counterparty: the words Miete (rent), Strom (electricity), Gas, Heizung (heating) and Internet in the payment reference. That way the rent and the electricity that you share with the same person stay apart.
 
 Counterparties get the name they have in Piepen, so your contracts continue into the past, and with several years Piepen also finds yearly ones. The file also knows which payments belong to one contract, even if you have paid from another account before. Tags become notes.
 
