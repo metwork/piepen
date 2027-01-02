@@ -2,7 +2,7 @@
 import { month, payeeName, sum } from '../../shared/engine.mjs'
 import { t } from '../../shared/language.mjs'
 import { btn, date, dialog, esc, fmt, scaleMoney } from './dom.mjs'
-import { app } from './state.mjs'
+import { app, isListed } from './state.mjs'
 import { ofPartner } from './transactions.mjs'
 
 // What a month's bar is made of, for example "Dezember: 4,50 € + 4,50 € = 9,00 €".
@@ -91,7 +91,7 @@ export function merchantHistory(r) {
   if (r.transfer) return {}
   const same = ofPartner(payeeName(r, app.data))
   const income = r.amount > 0
-  const matches = app.data.rows.filter((item) => !item.transfer && same(item))
+  const matches = app.data.rows.filter((item) => !item.transfer && isListed(item) && same(item))
   const data = Array.from({ length: 12 }, (_, i) => {
     const d = month(app.today, i - 11, 1)
     const items = matches.filter(

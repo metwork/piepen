@@ -287,7 +287,14 @@ const statements = {
   DE: `
 - Alex Beispiel | ALQUILER DICIEMBRE = Sonstiges
 - VIET NAM RESTAURANT | 4711 = Restaurants
-- Hotel Wasserwerk Muster | 4711 = Urlaub`,
+- Hotel Wasserwerk Muster | 4711 = Urlaub
+- Kapitalertragsteuer aus EUR 80,00 Habenzins per 29.12.2026 KT 1234567 = Steuern & Abgaben
+- SOLIDARITAETSZUSCHLAG AUS EUR 20,00 PER 29.12.2026 = Steuern & Abgaben
+- Testbank | Abgeltungssteuer Festgeld = Steuern & Abgaben
+- Stadtkasse Musterstadt | Zweitwohnungssteuer 2026 = Steuern & Abgaben
+- Hausverwaltung Muster | Wohnungsgeld Dezember = Wohnen
++ Habenzins per 29.12.2026 abzgl. Kapitalertragsteuer = Kapitalerträge
++ Erstattung Kapitalertragsteuer 2026 = Erstattungen`,
 }
 test('Statements of many countries say what a payment is for', () => {
   for (const [country, lines] of Object.entries(statements))

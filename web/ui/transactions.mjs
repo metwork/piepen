@@ -1,6 +1,5 @@
 // The page with all bookings: the list by day, what it shows at the moment and what is new in it.
 import { needsReview } from '../../shared/classifier.mjs'
-import { bankNotice } from '../../shared/contracts.mjs'
 import { day, dayGroups, parentOf, payeeName, pendingRows, sum } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
 import { matchesAmount, matchesSearch } from '../../shared/search.mjs'
@@ -9,7 +8,7 @@ import { bookingCategory, rows } from './bookings.mjs'
 import { btn, date, esc, fmt, icon, signed } from './dom.mjs'
 import { filterBar, filtering, noFilters } from './filter-bar.mjs'
 import { shopTitle } from './shops.mjs'
-import { account, app, contractIdOf, holdKey } from './state.mjs'
+import { account, app, contractIdOf, holdKey, isListed } from './state.mjs'
 import { transferPanel } from './transfers.mjs'
 import { isNew, showList } from './unseen.mjs'
 
@@ -98,7 +97,7 @@ export function filtered() {
   const heldKeys = new Set([...(selected || [])].filter((r) => r.pending).map(holdKey))
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
     (r) =>
-      (app.data.showNotices || !bankNotice(r)) &&
+      isListed(r) &&
       (!app.merchantFilter || ofPartner(app.merchantFilter)(r)) &&
       (!app.reviewOnly || (!r.pending && needsReview(r, app.data, contractIdOf(r)))) &&
       (!app.accountFilter ||

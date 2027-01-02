@@ -1,6 +1,5 @@
 // Learns from the corrections of the user which category a booking gets when no rule knows it.
 import { special } from './category-names.mjs'
-import { bankNotice } from './contracts.mjs'
 import { latin } from './letters.mjs'
 import { findShop } from './merchants.mjs'
 import { paidTo, payee } from './payees.mjs'
@@ -224,7 +223,8 @@ export function needsDailyTraining(s, now = Date.now()) {
   )
 }
 export function needsReview(r, s, contractId) {
-  if (r.transfer || r.cat || s.mlEnabled === false || bankNotice(r)) return false
+  // Without an amount the category makes no difference.
+  if (r.transfer || r.cat || s.mlEnabled === false || !r.amount) return false
   const info = categoryInfo(r, s, contractId)
   if (info.refund || info.contract || info.learned || info.file || info.model) return false
   return !info.match || !!info.suggestion

@@ -209,6 +209,23 @@ test('Other spending is split into its main categories, the largest first', () =
   )
   assert.deepEqual(groupCategories(b, periodStatement(b, -5).groups.other), [])
 })
+test('Bookings and reservations of 0.00 are in no group of the statement', () => {
+  const s = state([
+    ['2026-12-03', 'Kiosk', -500],
+    ['2026-12-04', 'Musterbank', 0],
+    ['2026-12-05', 'Testshop', 0, { transfer: true }],
+  ])
+  const hold = { account: 'main', pending: true, status: 'PDNG', date: '2026-12-16' }
+  s.accounts[0].pending = [
+    { ...hold, name: 'Testshop', amount: 0 },
+    { ...hold, name: 'Bistro', amount: -1250 },
+  ]
+  const { groups } = periodStatement(base(s))
+  const names = Object.values(groups).map(({ booked, pending, expected }) =>
+    [booked, pending, expected].flat().map((r) => r.name),
+  )
+  assert.deepEqual(names, [[], [], [], ['Kiosk', 'Bistro'], []])
+})
 test('A group of the statement can be split by another rule as well', () => {
   const s = state(
     [

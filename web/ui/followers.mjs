@@ -51,8 +51,9 @@ export function spread(s, r, cat, contractId) {
   else if (reach) learn(s, r, cat)
 }
 function withFollowers(r, cat, contractId) {
-  const { tags, plans } = app.data
-  const data = { ...app.data, tags: { __proto__: null, ...tags }, plans: { ...plans } }
+  const { tags, plans, refunds } = app.data
+  // A copy has no links between refunds and purchases, because those are derived.
+  const data = { ...app.data, refunds, tags: { __proto__: null, ...tags }, plans: { ...plans } }
   spread(data, r, cat, contractId)
   return data
 }

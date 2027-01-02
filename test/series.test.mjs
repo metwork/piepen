@@ -219,7 +219,6 @@ test('Overlapping subscriptions stay separate and non-overlapping switches use t
   assert.equal(available(s, today).fixed, 1000)
 })
 
-import { bankNotice } from '../shared/contracts.mjs'
 import {
   duplicateContracts,
   distinctBillingDays,
@@ -227,13 +226,10 @@ import {
   missingDebits,
   setPaymentExcluded,
 } from '../shared/forecast.mjs'
-test('Zero postings cannot create schedules and only informational statements are hidden', () => {
+test('Zero postings cannot create schedules', () => {
   const s = state()
   for (const d of ['08-01', '10-01', '12-01'])
     s.rows.push(row('DKB AG', 0, d, 'Pflichtinformation siehe Anlage'))
-  assert.equal(bankNotice(s.rows[0]), true)
-  assert.equal(bankNotice({ ...s.rows[0], amount: 417 }), false)
-  assert.equal(bankNotice(row('Test', 0, '12-01')), false)
   assert.deepEqual(paymentContracts(s, today), [])
   assert.deepEqual(irregular(s, today, []), [])
   assert.equal(s.rows.length, 3)

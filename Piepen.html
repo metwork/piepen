@@ -2132,17 +2132,20 @@ label.txRow {
 .txRow .catPick svg {
   right: 0;
 }
+/* The word that led to the category stays in one piece. If need be, the button goes below it. */
 .txHint {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   margin-top: -8px;
   padding: 0 0 8px calc(var(--label) + 14px);
 }
 .txHint small {
+  flex: 1 1 0;
+  max-width: 100%;
   font-size: 13px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .txHint .acceptCategory {
   flex: none;
@@ -5582,6 +5585,8 @@ var init_de = __esm({
       "{time}|o’clock": "{time} Uhr",
       "••%": "•• %",
       "€••••": "•••• €",
+      "€0 transactions are shown": "Buchungen mit 0 € werden angezeigt",
+      "€0 transactions hidden": "Buchungen mit 0 € ausgeblendet",
       "1 year": "1 Jahr",
       "1. Create an application": "1. Anwendung anlegen",
       "180 days": "180 Tage",
@@ -5725,8 +5730,6 @@ var init_de = __esm({
       "Bank connections": "Bankverbindungen",
       "Bank data": "Bankdaten",
       "Bank fees": "Bankgebühren",
-      "Bank notices are shown": "Bankhinweise werden angezeigt",
-      "Bank notices hidden": "Bankhinweise ausgeblendet",
       "Bank service not reachable": "Bankdienst nicht erreichbar",
       "Bank sync": "Bankabruf",
       "Bank sync needs Piepen to run on a server. Set it up with node scripts/init.mjs.": "Den Bankabruf gibt es nur im Serverbetrieb. Richte ihn mit node scripts/init.mjs ein.",
@@ -6102,7 +6105,6 @@ var init_de = __esm({
       "Merchant rule removed": "Händlerregel entfernt",
       "Merchant saved": "Händler gespeichert",
       Merchants: "Händler",
-      "Messages without an amount": "Meldungen ohne Betrag",
       "Missing payments": "Ausgebliebene Abbuchungen",
       "Mobile phone": "Mobilfunk",
       "Model suggestion · {category} ({percent})": "Modellvorschlag · {category} ({percent})",
@@ -6436,10 +6438,10 @@ var init_de = __esm({
       "Show all without a category ({n})": "Alle ohne Kategorie anzeigen ({n})",
       "Show all|again": "Alle zeigen",
       "Show amounts": "Beträge anzeigen",
-      "Show bank notices": "Bankhinweise zeigen",
       "Show more transactions ({n})": "Weitere Buchungen anzeigen ({n})",
       "Show new ones only": "Nur neue zeigen",
       "Show older": "Ältere anzeigen",
+      "Show €0 transactions": "Buchungen mit 0 € zeigen",
       "Sign in": "Anmelden",
       "Sign it out above or end all sign-ins, including this one. If the two-factor app was only on that device, set up another one here.": "Melde es oben ab oder beende alle Anmeldungen, auch diese hier. War die Zwei-Faktor-App nur auf diesem Gerät, richte hier eine andere ein.",
       "Sign out": "Abmelden",
@@ -6483,6 +6485,7 @@ var init_de = __esm({
       "Subcategories count as well. Contracts still to be charged are already deducted. From the fifth day on, Piepen estimates the pace from your other spending.": "Unterkategorien zählen mit. Verträge, die noch abgebucht werden, sind schon abgezogen. Das Tempo schätzt Piepen ab dem fünften Tag aus deinen übrigen Ausgaben.",
       "Subcategories count as well. The period follows your setting for “Available”.": "Unterkategorien zählen mit. Der Zeitraum richtet sich nach deiner Einstellung für „Verfügbar“.",
       Successful: "Erfolgreich",
+      "Such as notices of the bank": "Zum Beispiel Hinweise der Bank",
       "Suggestion rejected": "Vorschlag abgelehnt",
       Suggestions: "Vorschläge",
       "Symbol or emoji": "Symbol oder Emoji",
@@ -7788,7 +7791,7 @@ var purposeWords = {
     Miete: "Mietzins, Untermiete, Garagenmiete, Stellplatzmiete",
     Wohnen: "Betriebskosten, Wasserwerk, Wasserwerke, Wasserbetriebe, Wasserversorgung, Abwasser, Müllabfuhr",
     Rundfunkbeitrag: "Serafe, ORF Beitrag, ORF Beitrags Service, GIS Gebühren, Rundfunkgebühren",
-    "Steuern & Abgaben": "Steueramt, Steuerverwaltung, Gemeindeabgaben, Gemeindesteuern, Kirchenbeitrag, Kirchgeld, Kirchensteuer, Steuernachzahlung, Grunderwerbsteuer, Zollamt",
+    "Steuern & Abgaben": "Steueramt, Steuerverwaltung, Gemeindeabgaben, Gemeindesteuer, Gemeindesteuern, Staatssteuer, Staatssteuern, Kantonssteuer, Bundessteuer, Kirchenbeitrag, Kirchgeld, Kirchensteuer, Steuernachzahlung, Steuervorauszahlung, Einkommenssteuer, Grunderwerbsteuer, Grunderwerbssteuer, Grundbesitzabgaben, Zweitwohnungsteuer, Zweitwohnungssteuer, Kfz Steuer, Motorfahrzeugsteuer, Kapitalertragsteuer, Kapitalertragssteuer, KapSt?, KapESt?, KESt?, Abgeltungsteuer, Abgeltungssteuer, Solidaritätszuschlag, SolZ?, Vorabpauschale, Quellensteuer, Verrechnungssteuer, Zollamt",
     "Strom & Gas": "Fernwärme, Netzkosten?",
     Versicherungen: "Gesundheitskasse, Krankenkassenprämie, Krankenkassenprämien"
   },
@@ -9013,7 +9016,7 @@ var rules = {
   Baufinanzierung: /baufinanzierung|immobilienfinanzierung|immobiliendarlehen|immobilienkredit|hypothek|bauspardarlehen|annuitätendarlehen/i,
   Kredit: /ratenkredit|kreditrate|darlehensrate|\bdarlehen\b|tilgungsrate|santander consumer|creditplus|consors finanz|bank11|auxmoney|smava|easycredit|teambank/i,
   Miete: /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung/i,
-  Wohnen: /(?<!(?:pr[eê]t|cr[eé]dito?|mutuo|pr[eé]compte) )immobil|hausverwaltung|wohnungs|nebenkosten|hausgeld/i,
+  Wohnen: /(?<!(?:pr[eê]t|cr[eé]dito?|mutuo|pr[eé]compte) )immobil|hausverwaltung|wohnungs(?!s?teuer)|nebenkosten|hausgeld/i,
   Rundfunkbeitrag: /rundfunk ard|rundfunkbeitrag|beitragsservice/i,
   "Steuern & Abgaben": /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,
   Sparen: /sparplan|sparrate|bausparkasse|bausparvertrag|wertpapier|\betf\b|tagesgeld|festgeld/i,
@@ -10950,11 +10953,6 @@ function upcoming(start, today, interval) {
   const date3 = month(start, offset2);
   return date3 > today ? date3 : month(start, offset2 + interval);
 }
-function bankNotice(r) {
-  return r.amount === 0 && /pflichtinformation|rechnungsabschluss|information zur abrechnung|kontoabschluss|abrechnungszeitraum/i.test(
-    r.name + " " + (r.note || "")
-  );
-}
 function singleGap(rows2, known2) {
   const recent = rows2.slice(0, 6);
   if (recent.length < (known2 ? 3 : 4)) return;
@@ -11680,7 +11678,7 @@ function amountChange(s, r, { id, amount, rows: [last] }) {
 }
 function scheduledPayments(s, today, end, series = paymentContracts(s, today), matchOriginalDate = false) {
   const holds = [];
-  const pendingBookings = pendingRows(s, today);
+  const pendingBookings = pendingRows(s, today).filter((r) => r.amount);
   const owner = pendingBookings.length && ownerEvidence(s);
   for (const r of pendingBookings) {
     const date3 = r.date < today ? today : r.date;
@@ -12079,7 +12077,7 @@ function periodStatement(base2, offset2 = 0) {
   const { s, active } = base2;
   const period = base2.at(offset2);
   const now = offset2 ? null : base2.now;
-  const booked = s.rows.filter((r) => within(r.date, period));
+  const booked = s.rows.filter((r) => r.amount && within(r.date, period));
   const groups = statementGroups(
     s,
     active,
@@ -12680,7 +12678,7 @@ function example() {
 // web/ui/state.mjs
 var storage = localStorage.getItem("finanzmomo-v1") !== null ? "finanzmomo-v1" : "piepen-v1";
 var saved = JSON.parse(localStorage.getItem(storage) || "null");
-var unfolded = () => /* @__PURE__ */ new Set([...Object.keys(byKind()), "savedMoney", "otherSpending"]);
+var unfolded = () => /* @__PURE__ */ new Set([...Object.keys(byKind()), "otherSpending"]);
 var app = {
   today: localDay(),
   saved,
@@ -12762,6 +12760,7 @@ function setContracts(active) {
 var contractIdOf = (r) => app.contractOf.get(r.pending ? holdKey(r) : r);
 var bookingsOf = (id) => app.data.rows.filter((r) => app.contractOf.get(r) === id);
 var account = (id) => app.data.accounts.find((a) => a.id === id);
+var isListed = (r) => !!(r.amount || app.data.showNotices);
 function keepData() {
   const current = () => (({ data, active, contractOf }) => ({ data, active, contractOf }))(app);
   const kept = current();
@@ -15593,7 +15592,7 @@ function needsDailyTraining(s, now = Date.now()) {
   return !!s?.rows.length && s.mlEnabled !== false && (!s.mlStats?.trainedAt || now - Date.parse(s.mlStats.trainedAt) >= 864e5);
 }
 function needsReview(r, s, contractId2) {
-  if (r.transfer || r.cat || s.mlEnabled === false || bankNotice(r)) return false;
+  if (r.transfer || r.cat || s.mlEnabled === false || !r.amount) return false;
   const info = categoryInfo(r, s, contractId2);
   if (info.refund || info.contract || info.learned || info.file || info.model) return false;
   return !info.match || !!info.suggestion;
@@ -15778,7 +15777,7 @@ function newCounts() {
   const counts = {};
   if (app.unseen.size) {
     for (const r of app.data.rows)
-      if (app.unseen.has(bookingKey(r)))
+      if (isListed(r) && app.unseen.has(bookingKey(r)))
         for (const key2 of [r.account, kindKey(account(r.account)), "@all"])
           counts[key2] = (counts[key2] || 0) + 1;
   }
@@ -15800,8 +15799,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.02-2";
-var fingerprint = "62452fb7f770";
+var version = "2027.01.02-3";
+var fingerprint = "7e6f84d1d0fd";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -17018,7 +17017,7 @@ function filtered() {
   const selected = selection ? new Set(selection.find()) : null;
   const heldKeys = new Set([...selected || []].filter((r) => r.pending).map(holdKey));
   const matches = [...pendingRows(app.data, app.today), ...app.data.rows].filter(
-    (r) => (app.data.showNotices || !bankNotice(r)) && (!app.merchantFilter || ofPartner(app.merchantFilter)(r)) && (!app.reviewOnly || !r.pending && needsReview(r, app.data, contractIdOf(r))) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) || r.pending && heldKeys.has(holdKey(r)) : !app.filter || bookingCategory(r) === app.filter || parentOf(app.data, bookingCategory(r)) === app.filter) && (!app.amountFilter || matchesAmount(r.amount, app.amountFilter)) && matchesSearch(r, [shopTitle(r), r.name, r.note || "", r.memo || ""].join(" "), app.query)
+    (r) => isListed(r) && (!app.merchantFilter || ofPartner(app.merchantFilter)(r)) && (!app.reviewOnly || !r.pending && needsReview(r, app.data, contractIdOf(r))) && (!app.accountFilter || r.account === app.accountFilter || app.accountFilter === kindKey(account(r.account))) && (selected ? selected.has(r) || r.pending && heldKeys.has(holdKey(r)) : !app.filter || bookingCategory(r) === app.filter || parentOf(app.data, bookingCategory(r)) === app.filter) && (!app.amountFilter || matchesAmount(r.amount, app.amountFilter)) && matchesSearch(r, [shopTitle(r), r.name, r.note || "", r.memo || ""].join(" "), app.query)
   );
   const narrowed = app.merchantFilter || app.reviewOnly || selected;
   const fresh = narrowed ? [] : matches.filter((r) => !r.pending && isNew(r));
@@ -17352,8 +17351,9 @@ function reservedNote(a, total) {
   if (!["ITBD", "CLBD"].includes(a.balanceType)) return "";
   return total > 0 ? t("Not part of the balance yet") : t("Not deducted from the balance yet");
 }
+var heldBy = (a) => (a.pending || []).filter(isListed);
 function reservations(a) {
-  const held = a.pending || [];
+  const held = heldBy(a);
   if (!held.length) return line(t("Pending"), t("No transactions|pending"));
   const total = sum(held);
   return line(
@@ -17424,7 +17424,7 @@ function closedHint(a) {
   });
 }
 function accountHint(a) {
-  const pending = a.pending?.length;
+  const pending = heldBy(a).length;
   if (a.closed) return closedHint(a);
   if (pending) return plural(pending, "{n} pending transaction", "{n} pending transactions");
   return a.bank ? "" : withoutBank();
@@ -17626,8 +17626,8 @@ function spread(s, r, cat, contractId2) {
   else if (reach) learn(s, r, cat);
 }
 function withFollowers(r, cat, contractId2) {
-  const { tags, plans } = app.data;
-  const data = { ...app.data, tags: { __proto__: null, ...tags }, plans: { ...plans } };
+  const { tags, plans, refunds } = app.data;
+  const data = { ...app.data, refunds, tags: { __proto__: null, ...tags }, plans: { ...plans } };
   spread(data, r, cat, contractId2);
   return data;
 }
@@ -17827,8 +17827,8 @@ function contractsAfter(r, k, { cycle, ...f }) {
   const item = { ...r, transfer: !!f.transfer, cat: r.transfer ? "" : r.cat };
   const moved = item.transfer !== !!r.transfer || !sameAssignment(r, f);
   if (!moved && !newInterval(r, k, f)) return app.contractOf;
-  const { cycles, plans, rows: rows2 } = app.data;
-  const s = { ...app.data, cycles: { ...cycles }, plans: { ...plans } };
+  const { cycles, plans, refunds, rows: rows2 } = app.data;
+  const s = { ...app.data, refunds, cycles: { ...cycles }, plans: { ...plans } };
   s.rows = rows2.map((x) => x === r ? item : x);
   writeContract(s, item, r, k, f);
   const contractOf = withGroupCache(
@@ -17919,7 +17919,7 @@ function merchantHistory(r) {
   if (r.transfer) return {};
   const same = ofPartner(payeeName(r, app.data));
   const income = r.amount > 0;
-  const matches = app.data.rows.filter((item) => !item.transfer && same(item));
+  const matches = app.data.rows.filter((item) => !item.transfer && isListed(item) && same(item));
   const data = Array.from({ length: 12 }, (_, i) => {
     const d = month(app.today, i - 11, 1);
     const items = matches.filter(
@@ -19380,7 +19380,7 @@ var closeNews = (index2) => answer("closeNews-" + index2, () => {
 
 // web/ui/home.mjs
 function reservations2() {
-  const held = pendingRows(app.data, app.today);
+  const held = pendingRows(app.data, app.today).filter(isListed);
   if (!held.length) return "";
   const total = sum(held);
   return '<div class="paymentItem">' + btn(
@@ -19415,7 +19415,11 @@ function overview() {
     "goto-transactions",
     t("Total") + "<b>" + fmt(app.data.balance) + "</b>" + icon("right"),
     "row"
-  ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-accounts", t("Manage accounts"), "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + t("Add account"), "link") : "") + "</div></div><div>" + panel(t("Latest transactions"), "transactions", rows(app.data.rows.slice(0, 5))) + panel(
+  ) + "</section>" : "") + '<div class="manageBar">' + btn("goto-accounts", t("Manage accounts"), "link") + (app.bankReady && app.links.length ? btn("connect", icon("plus") + t("Add account"), "link") : "") + "</div></div><div>" + panel(
+    t("Latest transactions"),
+    "transactions",
+    rows(app.data.rows.filter(isListed).slice(0, 5))
+  ) + panel(
     t("Upcoming payments"),
     "calendar",
     reservations2() + (paymentRows(
@@ -20246,7 +20250,7 @@ function choose({ id, value, checked }) {
     if (id === "availableUntil") app.data.availableUntil = value;
     else if (checked) app.data.showNotices = true;
     else delete app.data.showNotices;
-    const notices = checked ? t("Bank notices are shown") : t("Bank notices hidden");
+    const notices = checked ? t("€0 transactions are shown") : t("€0 transactions hidden");
     return save(
       id === "availableUntil" ? t("Period saved") : notices,
       (failed) => failed && settings()
@@ -20319,7 +20323,11 @@ function settings() {
       // Such as the notice that a new account statement is there.
       switchLine(
         "bankNotices",
-        { symbol: "list", title: t("Show bank notices"), hint: t("Messages without an amount") },
+        {
+          symbol: "list",
+          title: t("Show €0 transactions"),
+          hint: t("Such as notices of the bank")
+        },
         app.data.showNotices
       )
     ) + group(

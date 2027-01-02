@@ -7,9 +7,9 @@ import { example } from './example.mjs'
 export const storage =
   localStorage.getItem('finanzmomo-v1') !== null ? 'finanzmomo-v1' : 'piepen-v1'
 const saved = JSON.parse(localStorage.getItem(storage) || 'null')
-// The account groups and the parts of the statement are open from the start, everything else once
-// somebody unfolds it.
-export const unfolded = () => new Set([...Object.keys(byKind()), 'savedMoney', 'otherSpending'])
+// The account groups and the other spending of the statement are open from the start, everything else
+// once somebody unfolds it.
+export const unfolded = () => new Set([...Object.keys(byKind()), 'otherSpending'])
 // Shared UI state. Local variables of a single view stay in their module.
 export const app = {
   today: localDay(),
@@ -94,6 +94,9 @@ export function setContracts(active) {
 export const contractIdOf = (r) => app.contractOf.get(r.pending ? holdKey(r) : r)
 export const bookingsOf = (id) => app.data.rows.filter((r) => app.contractOf.get(r) === id)
 export const account = (id) => app.data.accounts.find((a) => a.id === id)
+// Notices of the bank and checks of a card come as bookings of 0.00. The lists leave them out unless
+// the user wants to see them.
+export const isListed = (r) => !!(r.amount || app.data.showNotices)
 // For a window that stays open while it saves. It goes on with the data it was opened with: what is
 // passed to the returned function runs with them.
 export function keepData() {

@@ -103,11 +103,13 @@ test('What was chosen for money received says nothing about payments to the same
   learn(s, received, '')
   assert.deepEqual([both(), { ...s.tags }], [['Einnahmen', 'Sonstiges'], {}])
 })
-test('Messages of the bank without an amount need no check', () => {
+test('Bookings without an amount need no check', () => {
   const s = { rows: [], tags: {}, labels: {} }
   const closing = { ...row('Nordbank'), note: 'Rechnungsabschluss zum Quartal' }
-  assert.equal(needsReview({ ...closing, amount: 0 }, s), false)
-  assert.equal(needsReview({ ...row('Xyzzy'), amount: 0 }, s), true)
+  for (const r of [closing, row('Xyzzy')]) {
+    assert.equal(needsReview(r, s), true)
+    assert.equal(needsReview({ ...r, amount: 0 }, s), false)
+  }
 })
 test('Imports, daily runs and five corrections trigger training', () => {
   const s = fixture()

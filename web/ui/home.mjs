@@ -11,12 +11,12 @@ import { base } from './evaluations.mjs'
 import { foldState } from './figures.mjs'
 import { newsPanel } from './news.mjs'
 import { paymentRows } from './payments.mjs'
-import { app } from './state.mjs'
+import { app, isListed } from './state.mjs'
 import { countCircle, newCounts, withCircle } from './unseen.mjs'
 
 // Reservations of the bank take one line, so the next debits stay in sight.
 function reservations() {
-  const held = pendingRows(app.data, app.today)
+  const held = pendingRows(app.data, app.today).filter(isListed)
   if (!held.length) return ''
   const total = sum(held)
   return (
@@ -112,7 +112,11 @@ export function overview() {
       : '') +
     '</div></div>' +
     '<div>' +
-    panel(t('Latest transactions'), 'transactions', rows(app.data.rows.slice(0, 5))) +
+    panel(
+      t('Latest transactions'),
+      'transactions',
+      rows(app.data.rows.filter(isListed).slice(0, 5)),
+    ) +
     panel(
       t('Upcoming payments'),
       'calendar',

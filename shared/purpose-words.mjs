@@ -26,7 +26,7 @@ export const purposeWords = {
       'Betriebskosten, Wasserwerk, Wasserwerke, Wasserbetriebe, Wasserversorgung, Abwasser, Müllabfuhr',
     Rundfunkbeitrag: 'Serafe, ORF Beitrag, ORF Beitrags Service, GIS Gebühren, Rundfunkgebühren',
     'Steuern & Abgaben':
-      'Steueramt, Steuerverwaltung, Gemeindeabgaben, Gemeindesteuern, Kirchenbeitrag, Kirchgeld, Kirchensteuer, Steuernachzahlung, Grunderwerbsteuer, Zollamt',
+      'Steueramt, Steuerverwaltung, Gemeindeabgaben, Gemeindesteuer, Gemeindesteuern, Staatssteuer, Staatssteuern, Kantonssteuer, Bundessteuer, Kirchenbeitrag, Kirchgeld, Kirchensteuer, Steuernachzahlung, Steuervorauszahlung, Einkommenssteuer, Grunderwerbsteuer, Grunderwerbssteuer, Grundbesitzabgaben, Zweitwohnungsteuer, Zweitwohnungssteuer, Kfz Steuer, Motorfahrzeugsteuer, Kapitalertragsteuer, Kapitalertragssteuer, KapSt?, KapESt?, KESt?, Abgeltungsteuer, Abgeltungssteuer, Solidaritätszuschlag, SolZ?, Vorabpauschale, Quellensteuer, Verrechnungssteuer, Zollamt',
     'Strom & Gas': 'Fernwärme, Netzkosten?',
     Versicherungen: 'Gesundheitskasse, Krankenkassenprämie, Krankenkassenprämien',
   },

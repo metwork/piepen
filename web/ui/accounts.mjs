@@ -21,7 +21,7 @@ import {
   saveButton,
   signed,
 } from './dom.mjs'
-import { account, app } from './state.mjs'
+import { account, app, isListed } from './state.mjs'
 import { loadBank, save } from './sync.mjs'
 
 function partLabel(a) {
@@ -44,8 +44,9 @@ function reservedNote(a, total) {
   if (!['ITBD', 'CLBD'].includes(a.balanceType)) return ''
   return total > 0 ? t('Not part of the balance yet') : t('Not deducted from the balance yet')
 }
+const heldBy = (a) => (a.pending || []).filter(isListed)
 function reservations(a) {
-  const held = a.pending || []
+  const held = heldBy(a)
   if (!held.length) return line(t('Pending'), t('No transactions|pending'))
   const total = sum(held)
   return line(
@@ -147,7 +148,7 @@ function closedHint(a) {
   })
 }
 function accountHint(a) {
-  const pending = a.pending?.length
+  const pending = heldBy(a).length
   if (a.closed) return closedHint(a)
   if (pending) return plural(pending, '{n} pending transaction', '{n} pending transactions')
   return a.bank ? '' : withoutBank()

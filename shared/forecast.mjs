@@ -218,7 +218,8 @@ export function scheduledPayments(
   matchOriginalDate = false,
 ) {
   const holds = []
-  const pendingBookings = pendingRows(s, today)
+  // The check of a card reserves nothing.
+  const pendingBookings = pendingRows(s, today).filter((r) => r.amount)
   const owner = pendingBookings.length && ownerEvidence(s)
   for (const r of pendingBookings) {
     const date = r.date < today ? today : r.date

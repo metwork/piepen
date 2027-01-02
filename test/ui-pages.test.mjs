@@ -751,13 +751,10 @@ uiTest(
       ]
       const holiday = 'Urlaubskasse 1 Buchung -50,00 €'
       const savings = ['Musterbank 2 Buchungen -400,00 €', 'Fonds 2 Buchungen -310,00 €', holiday]
-      assert.deepEqual(await lines(), [...before, ...savings, ...after])
-      // They are folded apart from the other spending.
-      const fold = '.periodBreakdown > summary'
-      await click(fold)
-      await page(withBookings + 'render()')
+      // They are folded at first, unlike the other spending, and stay as the user leaves them.
       assert.deepEqual(await lines(), [...before, ...after])
-      await press(fold)
+      await click('.periodBreakdown > summary')
+      await page(withBookings + 'render()')
       assert.deepEqual(await lines(), [...before, ...savings, ...after])
 
       await openLine('Urlaubskasse')

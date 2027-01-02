@@ -7,7 +7,7 @@
 | Contracts    | See recurring income and expenses by frequency, confirm what Piepen has found and check the next 90 days in the calendar.                                                                                        |
 | Insights     | See what came in, what you spent and what is left, month by month. Each topic opens on a page of its own.                                                                                                        |
 
-The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the [language](#language), the income period, transactions left to review, categories, merchants, automatic categorization, the names of the account holders, bank notices without an amount, accounts, the bank sync, sign-in and devices, and notifications. Whatever you choose directly in the list is saved at once. Open data and backup to download a backup, [bring in older transactions from Finanzguru](#older-transactions-from-finanzguru) or export transactions to CSV with an account column.
+The eye icon hides all amounts, and the gear icon opens settings. The color scheme follows the device unless you choose light or dark. Both choices are remembered on each device and are not synchronized. Settings also cover the [language](#language), the income period, transactions left to review, categories, merchants, automatic categorization, the names of the account holders, €0 transactions, accounts, the bank sync, sign-in and devices, and notifications. Whatever you choose directly in the list is saved at once. Open data and backup to download a backup, [bring in older transactions from Finanzguru](#older-transactions-from-finanzguru) or export transactions to CSV with an account column.
 
 ## Language
 
@@ -58,6 +58,8 @@ Opening the transactions of an account clears its circle, **Transactions** clear
 The search field at the top of **Transactions** finds names, references, notes, amounts and dates. If you type several words, all of them have to match. `29` finds every amount between €29.00 and €29.99, `29.50` only that one, and `05/2026` finds the whole month.
 
 **Account**, **Category** and **Amount** next to the search, on a phone below it, narrow the list down. A filter that is on turns green and shows what it is set to, and its cross removes it again. The line below then says how many transactions are left and what they add up to, including pending ones and transfers. An account on its own gets no total, because that would look like its balance. **Reset filters** removes all filters at once and keeps your search.
+
+Transactions of €0, such as notices of the bank or the check of a card, stay out of the lists. Turn on **Settings → Show €0 transactions** to see them.
 
 Under **Amount**, choose **Spending** or **Income** for one direction only. Below that, look for exactly one amount, for everything between two amounts, or for more or less than one amount. **Spending** covers all money that leaves an account, including transfers to your other accounts. Type amounts without a sign. The search and all filters work together.
 
@@ -120,7 +122,7 @@ A refund reduces spending in the original category on the date the credit is boo
 
 Pairing two bookings requires different accounts, equal and opposite amounts, dates at most four days apart and supporting evidence such as a matching IBAN, reference or same-day name. Each entry can belong to at most one pair.
 
-Pairs with weaker evidence appear under **Possible transfers** at the top of **Transactions**. One side has to name you or nobody, or both sides carry a similar name. Pairs that merely share an amount are left out, for example purchases, payments between two strangers and money that went to a third account. Select a side to open its transaction. **Confirm** takes both sides out of income and spending, and **Reject** removes the suggestion for good. Any transaction can also be marked as a transfer by hand.
+Pairs with weaker evidence appear under **Possible transfers** at the top of **Transactions**. One side has to name you or nobody, or both sides carry a similar name. Pairs that merely share an amount are left out, for example purchases, payments between two strangers and money that went to a third account. Select a side to open its transaction. **Confirm** takes both sides out of income and spending, and **Reject** removes the suggestion for good. Any transaction can also be marked as a transfer by hand. That suits money that only passes through, such as an expense your employer pays back or a loan among friends. Mark both what comes in and what goes out, because one side alone would change income or spending.
 
 ## Merchant directory
 

@@ -23,6 +23,7 @@ uiTest(
     errors,
     text,
     visible,
+    resize,
     chosen,
     bookingTest,
     chooseCategory,
@@ -140,6 +141,28 @@ uiTest(
       assert.deepEqual(errors, [])
     })
 
+    await bookingTest('the word that led to a category is not broken on a phone', async () => {
+      await resize(360, 640)
+      try {
+        const found = await page(
+          withBookings +
+            `
+          const word = 'Kapitalertragsteuer'
+          show(booking({ name: word + ' aus EUR 80,00 Habenzins per 29.12.2026' }))
+          const hint = q('#txSource').firstChild
+          const range = document.createRange()
+          range.setStart(hint, hint.data.indexOf(word))
+          range.setEnd(hint, hint.data.indexOf(word) + word.length)
+          return [hint.data, range.getClientRects().length]`,
+        )
+        assert.deepEqual(found, ['Erkannt an „Kapitalertragsteuer“', 1])
+        assert.equal(await visible('.acceptCategory'), true)
+      } finally {
+        await resize()
+      }
+      assert.deepEqual(errors, [])
+    })
+
     await bookingTest('a new category reaches the other bookings unless switched off', async () => {
       const label = 'Auch für andere Buchungen von Testladen\n'
       const others = '.txOthers'
@@ -238,6 +261,25 @@ uiTest(
       await click(saving)
       const saved = await page(withFollowers + 'await closed(); return found()')
       assert.equal(saved, 'Kredit,Kredit,Urlaub,Kredit')
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('the refunds of other shops do not follow a new category', async () => {
+      const seen = await page(
+        withFollowers +
+          `
+        for (const days of [30, 20]) {
+          const note = 'Bestellung 4711' + days
+          booking({ name: 'Zalando', note, date: day(app.today, -days) })
+          booking({ name: 'Zalando', note: 'Erstattung ' + note, amount: 1000, date: day(app.today, 2 - days) })
+        }
+        const r = booking({ amount: -900 })
+        prepare(app.data)
+        show(r)
+        const confirming = state()[2]
+        return [app.data.refunds.size, confirming, choose('cat', 'Drogerie')[2]]`,
+      )
+      assert.deepEqual(seen, [2, '', 'von Testladen\nAlle künftigen'])
       assert.deepEqual(errors, [])
     })
 

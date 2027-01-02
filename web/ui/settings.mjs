@@ -129,7 +129,7 @@ function choose({ id, value, checked }) {
     if (id === 'availableUntil') app.data.availableUntil = value
     else if (checked) app.data.showNotices = true
     else delete app.data.showNotices
-    const notices = checked ? t('Bank notices are shown') : t('Bank notices hidden')
+    const notices = checked ? t('€0 transactions are shown') : t('€0 transactions hidden')
     return save(
       id === 'availableUntil' ? t('Period saved') : notices,
       (failed) => failed && settings(),
@@ -209,7 +209,11 @@ export function settings() {
         // Such as the notice that a new account statement is there.
         switchLine(
           'bankNotices',
-          { symbol: 'list', title: t('Show bank notices'), hint: t('Messages without an amount') },
+          {
+            symbol: 'list',
+            title: t('Show €0 transactions'),
+            hint: t('Such as notices of the bank'),
+          },
           app.data.showNotices,
         ),
       ) +

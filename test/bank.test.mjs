@@ -561,7 +561,7 @@ test('A silent bank holds up neither the other banks nor their stored result', a
   assert.equal(service.status().last.total, 0)
 })
 
-test('A sync reports how many bookings are new, without empty bank notices', async (t) => {
+test('A sync reports how many bookings are new, without those of 0.00', async (t) => {
   const { data } = retryFixture(t)
   data.links.length = 1
   data.links[0].accounts.length = 1
@@ -576,6 +576,7 @@ test('A sync reports how many bookings are new, without empty bank notices', asy
     booking('1', '12.00', 'Markt'),
     booking('2', '0.00', 'Rechnungsabschluss'),
     booking('3', '5.00', 'Kiosk'),
+    booking('5', '0.00', 'Markt'),
   ]
   const service = banking(
     async (path) =>

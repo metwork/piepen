@@ -156,17 +156,20 @@ label.txRow {
 .txRow .catPick svg {
   right: 0;
 }
+/* The word that led to the category stays in one piece. If need be, the button goes below it. */
 .txHint {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   margin-top: -8px;
   padding: 0 0 8px calc(var(--label) + 14px);
 }
 .txHint small {
+  flex: 1 1 0;
+  max-width: 100%;
   font-size: 13px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .txHint .acceptCategory {
   flex: none;

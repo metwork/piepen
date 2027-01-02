@@ -155,7 +155,8 @@ export function periodStatement(base, offset = 0) {
   const { s, active } = base
   const period = base.at(offset)
   const now = offset ? null : base.now
-  const booked = s.rows.filter((r) => within(r.date, period))
+  // A booking of 0.00 is neither income nor spending.
+  const booked = s.rows.filter((r) => r.amount && within(r.date, period))
   const groups = statementGroups(
     s,
     active,

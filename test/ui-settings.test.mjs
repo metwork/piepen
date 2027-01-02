@@ -59,7 +59,7 @@ uiTest(
         'Händler',
         'Automatische Zuordnung / Lernt aus deinen Korrekturen → An',
         'Kontoinhaber / So erkennt Piepen eigene Umbuchungen',
-        'Bankhinweise zeigen / Meldungen ohne Betrag → aus',
+        'Buchungen mit 0\u00a0€ zeigen / Zum Beispiel Hinweise der Bank → aus',
         'Konten → ' + accounts,
         'Bankabruf → Alle 8 Stunden',
         'Anmeldung & Geräte → 2 angemeldet',
@@ -139,7 +139,10 @@ uiTest(
         const { top } = await state()
         assert.ok(top > 50, 'the window is scrolled')
         await click('#bankNotices')
-        await until('dialog .settingsFeedback', /^Bankhinweise werden angezeigt · Synchronisiert$/)
+        await until(
+          'dialog .settingsFeedback',
+          /^Buchungen mit 0.€ werden angezeigt · Synchronisiert$/,
+        )
         assert.deepEqual(await state(), {
           top,
           focus: 'bankNotices',
@@ -156,7 +159,7 @@ uiTest(
         }
         change('#availableUntil', 'value', 'month')
         change('#bankNotices', 'checked', false)`)
-        await until('dialog .settingsFeedback', /^Bankhinweise ausgeblendet · Synchronisiert$/)
+        await until('dialog .settingsFeedback', /^Buchungen mit 0.€ ausgeblendet · Synchronisiert$/)
         const both = { top, focus: 'bankNotices', shown: [false, 'month'], saved: [false, 'month'] }
         assert.deepEqual(await state(), both)
 
@@ -748,24 +751,69 @@ uiTest(
       assert.deepEqual(errors, [])
     })
 
-    await bookingTest('messages of the bank show with their setting', async () => {
-      await page(
+    await bookingTest('bookings of 0.00 show with their setting', async () => {
+      const counts = await page(
         withBookings +
           `
-        booking({ name: 'Testbank', amount: 0, note: 'Pflichtinformation' })
-        prepare(app.data)
-        render()`,
+        const { bookingKey } = await import('/shared/engine.mjs')
+        for (const account of app.data.accounts) delete account.pending
+        for (const extra of [
+          { name: 'Testladen' },
+          { name: 'Testladen', amount: 0 },
+          { name: 'Testbank', amount: 0, note: 'Pflichtinformation', bankId: 'n1' },
+          { name: 'Testkasse', amount: 0, pending: true },
+        ])
+          booking(extra)
+        app.data.accounts.find((a) => a.id === 'main').pending = [app.data.rows.pop()]
+        app.unseen = new Set([bookingKey(app.data.rows.at(-1))])
+        // The number of new bookings on the tab, without the setting and with it.
+        return [false, true, false].map((shown) => {
+          app.data.showNotices = shown
+          render()
+          return q('nav .newCount')?.innerText ?? ''
+        })`,
       )
+      assert.deepEqual(counts, ['', '1', ''])
+      // The ones on the start page and in the list, what an account says about its reservations, and
+      // how many bookings the window of the shop speaks of.
+      const found = () =>
+        page(
+          withBookings +
+            `
+          const empty = (page) => {
+            location.hash = page
+            render()
+            return [...document.querySelectorAll('main .row')]
+              .map((el) => el.innerText.match(/(Testbank|Testladen|Testkasse|vorgemerkt)[^]*\\s0,00/)?.[1])
+              .filter(Boolean)
+              .sort()
+              .join()
+          }
+          const pages = ['overview', 'transactions'].map(empty)
+          empty('accounts')
+          const held = q('main').innerText.match(/.* vorgemerkter Umsatz/)?.[0]
+          show(app.data.rows.find((r) => r.name === 'Testladen' && r.amount))
+          const others = q('dialog').innerText.match(/Einzige Buchung|Alle [0-9]+ Buchungen/)?.[0]
+          q('dialog').close()
+          return [...pages, held ?? '', others]`,
+        )
       const switchNotices = async () => {
         await click('[data-act="settings"]')
         await click('#bankNotices')
         await click('dialog [data-act=close]')
       }
-      assert.doesNotMatch(await text('#results'), /Testbank/)
+      const without = ['', '', '', 'Einzige Buchung']
+      assert.deepEqual(await found(), without)
       await switchNotices()
-      assert.match(await text('#results'), /Testbank/)
+      assert.deepEqual(await found(), [
+        'Testbank,Testladen,vorgemerkt',
+        'Testbank,Testkasse,Testladen',
+        '1 vorgemerkter Umsatz',
+        'Alle 2 Buchungen',
+      ])
       await switchNotices()
-      assert.doesNotMatch(await text('#results'), /Testbank/)
+      assert.deepEqual(await found(), without)
+      assert.deepEqual(errors, [])
     })
   },
 )

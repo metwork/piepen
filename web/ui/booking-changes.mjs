@@ -67,8 +67,8 @@ export function contractsAfter(r, k, { cycle, ...f }) {
   const item = { ...r, transfer: !!f.transfer, cat: r.transfer ? '' : r.cat }
   const moved = item.transfer !== !!r.transfer || !sameAssignment(r, f)
   if (!moved && !newInterval(r, k, f)) return app.contractOf
-  const { cycles, plans, rows } = app.data
-  const s = { ...app.data, cycles: { ...cycles }, plans: { ...plans } }
+  const { cycles, plans, refunds, rows } = app.data
+  const s = { ...app.data, refunds, cycles: { ...cycles }, plans: { ...plans } }
   s.rows = rows.map((x) => (x === r ? item : x))
   writeContract(s, item, r, k, f)
   const contractOf = withGroupCache(() =>

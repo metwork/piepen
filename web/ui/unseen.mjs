@@ -5,7 +5,7 @@ import { plural, t } from '../../shared/language.mjs'
 import { kindKey } from './account-order.mjs'
 import { api } from './api.mjs'
 import { esc } from './dom.mjs'
-import { account, app } from './state.mjs'
+import { account, app, isListed } from './state.mjs'
 
 const seen = new Set() // Seen on this device. An answer still on its way does not bring them back.
 const listed = new Set() // Seen in the open list, where their dots stay until it is left.
@@ -75,7 +75,7 @@ export function newCounts() {
   const counts = {}
   if (app.unseen.size)
     for (const r of app.data.rows)
-      if (app.unseen.has(bookingKey(r)))
+      if (isListed(r) && app.unseen.has(bookingKey(r)))
         for (const key of [r.account, kindKey(account(r.account)), '@all'])
           counts[key] = (counts[key] || 0) + 1
   return counts

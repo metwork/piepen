@@ -1,5 +1,4 @@
 // A run through the bank connections: what is due is fetched, counted and stored.
-import { bankNotice } from '../shared/contracts.mjs'
 import { transactionStamp } from './bank-bookings.mjs'
 import { limited, recordAttempt } from './bank-diagnostics.mjs'
 import { openSession, syncAccount } from './bank-fetch.mjs'
@@ -45,7 +44,8 @@ export function syncRuns(api, store, { stored, times, getRange, closing }) {
       }
       if (fresh) {
         const known = new Set(old.rows.map((r) => r.bankId))
-        const added = fresh.rows.filter((r) => !known.has(r.bankId) && !bankNotice(r))
+        // A notice of the bank without an amount is no news.
+        const added = fresh.rows.filter((r) => !known.has(r.bankId) && r.amount)
         counts.added += added.length
         // The first import brings the whole history. Marking all of it as new helps nobody.
         if (transactionStamp(old)) store.arrived?.(a.id, added)

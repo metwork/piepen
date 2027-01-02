@@ -45,7 +45,7 @@ export const rules = {
     /ratenkredit|kreditrate|darlehensrate|\bdarlehen\b|tilgungsrate|santander consumer|creditplus|consors finanz|bank11|auxmoney|smava|easycredit|teambank/i,
   Miete: /\bmiete\b|monatsmiete|kaltmiete|warmmiete|wohnungsmiete|mietzahlung/i,
   Wohnen:
-    /(?<!(?:pr[eê]t|cr[eé]dito?|mutuo|pr[eé]compte) )immobil|hausverwaltung|wohnungs|nebenkosten|hausgeld/i,
+    /(?<!(?:pr[eê]t|cr[eé]dito?|mutuo|pr[eé]compte) )immobil|hausverwaltung|wohnungs(?!s?teuer)|nebenkosten|hausgeld/i,
   Rundfunkbeitrag: /rundfunk ard|rundfunkbeitrag|beitragsservice/i,
   'Steuern & Abgaben':
     /finanzamt|finanzkasse|steuerkasse|bundeskasse|hauptzollamt|bu(?:ß|ss)geld|(?:kfz-?|kraftfahrzeug|hunde|grund|gewerbe|einkommen)steuer/i,

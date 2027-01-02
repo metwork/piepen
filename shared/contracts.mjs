@@ -81,15 +81,6 @@ function upcoming(start, today, interval) {
   const date = month(start, offset)
   return date > today ? date : month(start, offset + interval)
 }
-// Statements with actual fees or interest are still monetary transactions.
-export function bankNotice(r) {
-  return (
-    r.amount === 0 &&
-    /pflichtinformation|rechnungsabschluss|information zur abrechnung|kontoabschluss|abrechnungszeitraum/i.test(
-      r.name + ' ' + (r.note || ''),
-    )
-  )
-}
 // One missing occurrence is credible only alongside regular single intervals.
 // Month-end payments use the last valid day in shorter months.
 function singleGap(rows, known) {
