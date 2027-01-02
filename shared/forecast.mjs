@@ -3,7 +3,9 @@ import { special } from './category-names.mjs'
 import { day, distance, dueDate, month, sum, dayMs } from './dates.mjs'
 import { category, parentOf } from './categories.mjs'
 import {
+  closePrice,
   fitsSchedule,
+  isPaid,
   partnerName,
   paysSubscription,
   purpose,
@@ -148,40 +150,41 @@ export function payments(s, today, end, series = paymentContracts(s, today)) {
   const events = []
   for (const c of series) {
     let { next, nominal } = c
+    const salary = c.amount > 0 && category(c, s) === special.salary
     while (next && next <= end && (!c.end || next <= c.end)) {
-      const following = month(nominal, c.interval, c.dom)
-      // Manual due dates are anchored to the plan. A late posting settles the
-      // occurrence until the next early-payment window opens.
-      const paid =
-        s.plans?.[c.id]?.source &&
-        c.rows.some((r) => r.date >= day(next, -4) && r.date < day(following, -4))
-      if (!paid)
+      // Manual due dates are anchored to the plan.
+      if (!s.plans?.[c.id]?.source || !isPaid(c.rows, next, c, salary))
         events.push({
           ...c,
           nominal,
           next,
           date: next,
-          salary: c.amount > 0 && category(c, s) === special.salary,
+          salary,
           overdue: next < today,
           excluded: excluded.has(paymentKey(c, next)),
         })
-      nominal = following
+      nominal = month(nominal, c.interval, c.dom)
       next = dueDate(nominal, c.shift, c.direction)
     }
   }
   return events.sort((a, b) => a.date.localeCompare(b.date))
 }
-// Whether a contract holds all payments to its partner, or from them.
-function onlyContract(s, e, name) {
+// Whether a contract holds all payments to its partner, or from them. Beside a salary only those of
+// about its amount count.
+function onlyContract(s, e, name, pay) {
   const own = new Set(e.rows)
   const other = (r) =>
-    !own.has(r) && !r.transfer && r.account === e.account && r.amount * e.amount > 0
+    !own.has(r) &&
+    !r.transfer &&
+    r.account === e.account &&
+    r.amount * e.amount > 0 &&
+    (!pay || closePrice(r, pay))
   return !s.rows.some((r) => other(r) && partnerName(r, s) === name)
 }
 // Whether a reservation can be the payment of a contract. The rules are those for bookings, so
 // nothing changes once it is booked: a few days and up to half of the expected amount do not
 // matter. Without other payments to the partner it can also be more and at a greater distance, and
-// for a subscription less.
+// for a subscription less. A salary of about the usual amount can come early beside a bonus.
 function settles(s, r, e, change, late) {
   const planned = s.plans?.[e.id]?.source
   const source = e.rows[0] || planned || e
@@ -190,13 +193,14 @@ function settles(s, r, e, change, late) {
   const moved = s.accounts?.some((a) => a.closed && a.id === e.account)
   if ((e.account !== r.account && !moved) || r.amount * e.amount <= 0) return false
   if (!name || r.name === unnamed || name !== partnerName(source, s)) return false
-  if (planned) return late >= -4 && fitsSchedule(change, late)
+  const paid = () => late >= -4 || isPaid([r, ...e.rows], e.date, e, e.salary)
+  if (planned) return fitsSchedule(change, Math.abs(late)) && paid()
   if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false
   // While the usual payment can still come, this is something else.
   const due = stillDue(s, e.id, e.rows, r)
   if (due && !paysSubscription(r, due, s)) return false
   if (!due && change <= 0.5 && Math.abs(late) <= 5) return true
-  return late >= -15 && onlyContract(s, e, name)
+  return late >= -15 && onlyContract(s, e, name, e.salary && closePrice(r, source) && r)
 }
 // How far a reservation is from the amount of a contract. Like a booking it is compared with the last
 // payment as well, which after a lower price can be closer than what is planned.

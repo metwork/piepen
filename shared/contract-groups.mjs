@@ -64,11 +64,18 @@ export function purpose(r) {
   )
 }
 const byDate = (a, b) => a.date.localeCompare(b.date)
+const byFirst = ([a], [b]) => byDate(a, b)
 const dayOf = (date) => Date.parse(date) / dayMs
 // How well a payment continues a series, by date and amount. Less is better.
 function trackCost({ rows, due, source }, r, at, now) {
-  const i = due.findIndex((d) => Math.abs(d - at) <= 5)
-  if (i < 0) return Infinity
+  // The nearest date. This runs very often with many payments.
+  let gap = Infinity,
+    i = 0
+  for (let n = 0; n < due.length; n++) {
+    const days = Math.abs(due[n] - at)
+    if (days < gap) [gap, i] = [days, n]
+  }
+  if (gap > 5) return Infinity
   const prev = source || rows.at(-1)
   // While the usual payment can still come, less than half of it is something else.
   if (now <= due[i] + 5 && Math.abs(r.amount) * 2 < Math.abs(prev.amount)) return Infinity
@@ -77,13 +84,13 @@ function trackCost({ rows, due, source }, r, at, now) {
     b = purpose(prev)
   const other = a && b && a !== b
   if (other && diff > sameAmount) return Infinity
-  const skipped = source ? 1 : intervals[i]
-  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + skipped
+  const skipped = source ? 1 : intervals[i % intervals.length]
+  return gap + Math.min(diff * 12, 8) + (other ? 6 : 0) + skipped
 }
 // Sorts the payments of one partner into series. Each continues the one it fits best, unless a
 // payment a few days later fits that one better. Schedules entered by hand compete for the payments
-// on their dates and come first in the result.
-export function trackRows(rows, today, schedules = []) {
+// on their dates and come first in the result. The rule tells which payments are a salary.
+export function trackRows(rows, today, schedules = [], rule = { isPay: () => false }) {
   const tracks = schedules.map(({ source, dates }) => ({ source, rows: [], due: dates.map(dayOf) }))
   const sorted = rows.slice().sort(byDate)
   const days = sorted.map((r) => dayOf(r.date))
@@ -117,11 +124,79 @@ export function trackRows(rows, today, schedules = []) {
     const track = best.track || { rows: [] }
     if (!best.track) tracks.push(track)
     track.rows.push(r)
-    track.due = track.source
-      ? track.due.filter((d) => d > days[i] + 5)
-      : intervals.map((n) => dayOf(month(r.date, n)))
+    if (track.source) track.due = track.due.filter((d) => d > days[i] + 5)
+    else {
+      // A salary that was five days early or late can also go on from its usual day.
+      const prev = rule.isPay(r) && track.rows.at(-2)
+      const step = prev && intervals.find((n) => offset(prev, r, n) === 5)
+      const dates = step ? [month(prev.date, step), r.date] : [r.date]
+      track.due = dates.flatMap((date) => intervals.map((n) => dayOf(month(date, n))))
+    }
   }
-  return tracks.map((t) => withoutFalseStart(t.rows))
+  const series = tracks.map((t) => withoutFalseStart(t.rows))
+  return schedules.length ? series : withShifted(series, today, rule)
+}
+// Three payments are a series, or two with the same amount.
+const recurs = (t) => t.length >= 3 || (t.length === 2 && t[0].amount === t[1].amount)
+// Puts a salary that came up to two weeks early or late once back into the series that misses it.
+// Without that it is in no series, begins another one or stands in one with another amount. Those
+// of about the same amount go first.
+function withShifted(tracks, today, { isPay, isApart }) {
+  const pay = new Set(tracks.flat().filter(isPay))
+  const salaries = tracks.filter((t) => recurs(t) && t.some((r) => pay.has(r)))
+  if (!salaries.length) return tracks
+  const moved = new Map()
+  const odd = (t) =>
+    t.filter((r, i) => i > 1 && closePrice(t[i - 1], t[i - 2]) && !closePrice(r, t[i - 1]))
+  // A bonus can seem to begin a series.
+  const begin = (t) => (t[2] && closePrice(t[1], t[2]) && !closePrice(t[0], t[1]) ? 1 : 0)
+  const partsOf = (t, alike) =>
+    recurs(t) ? [t.slice(begin(t)), ...(alike ? odd(t) : []).map((r) => [r])] : t.map((r) => [r])
+  for (const alike of [true, false])
+    for (const part of tracks.flatMap((t) => partsOf(t, alike)).sort(byFirst)) {
+      const [r] = part
+      if (moved.has(r)) continue
+      // What has another category and amount is something else, such as a bonus.
+      const fits = (x) =>
+        (alike ? closePrice(r, x) : x.amount * 2 >= r.amount) &&
+        (x.amount === r.amount || (pay.has(x) && pay.has(r)))
+      const [best] = salaries
+        .filter((t) => !t.includes(r) && !moved.has(t[0]))
+        .flatMap((t) => shifted(t, t.filter(fits), part, alike, today) || [])
+        .filter((x) => !isApart(x.last, r))
+        .sort((a, b) => a.cost - b.cost)
+      if (!best) continue
+      for (const x of part) moved.set(x, best.track)
+      best.track.splice(0, best.track.length, ...best.rows)
+    }
+  return tracks.map((t) => t.filter((r) => (moved.get(r) || t) === t)).filter((t) => t.length)
+}
+// The series together with a salary that it misses, which can be a single payment or the first one
+// of a later series. Null if it does not go on from what is paid already. While the usual one can
+// still come, another amount is something else.
+function shifted(track, paid, part, alike, today) {
+  const [r, ...others] = part
+  const before = paid.filter((x) => x.date <= r.date).reverse()
+  const next = paid.find((x) => x.date > r.date)
+  const [last] = before
+  if (!last || (next && others.length)) return null
+  if (!before.slice(0, 3).some((x) => r.amount * 2 >= x.amount)) return null
+  const rows = next ? [next, r, ...before] : [r, ...before]
+  const interval = intervals.find(
+    (n) =>
+      (!next || offset(last, next, 2 * n) <= 5) &&
+      (alike || next || today > day(month(last.date, n), 5) || offset(last, r, n) <= 5) &&
+      salaryDay(rows, n),
+  )
+  if (!interval) return null
+  // What came on the usual day instead is something else.
+  const due = month(last.date, interval)
+  const own = track.filter((x) => paid.includes(x) || Math.abs(distance(x.date, due)) > 5)
+  // Exactly the same amount tells most. Else the one which is overdue came late rather than that
+  // another one came early.
+  const late = distance(r.date, due)
+  const cost = (r.amount === last.amount ? 0 : 30) + (late < 0 ? 15 - late : late)
+  return { track, last, cost, rows: [...own, ...part].sort(byDate) }
 }
 // Payments before a steady series with less than half or more than double its amount only
 // happened to fit its dates.
@@ -303,18 +378,17 @@ export function isCrowded(rows) {
   return sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19)
 }
 // Several contracts with one partner, such as two insurance policies, form separate tracks.
-function recurringTracks(rest, canonical, s, generic, today, known) {
+function recurringTracks(rest, canonical, s, generic, today, starts) {
   const cat = category(rest[0], s)
   const canSplit = rest[0].amount > 0 || (!isEveryday(s, cat) && !frequentShops.includes(cat))
   const crowded = isCrowded(rest)
-  const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : []
-  const recurring = tracks.filter(
-    (t) => t.length >= 2 && (t.length >= 3 || t[0].amount === t[1].amount),
-  )
+  const rule = salaryRule(s, [canonical, ...starts.map((x) => x.id)], starts)
+  const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today, [], rule) : []
+  const recurring = tracks.filter(recurs)
   const split =
     (recurring.length >= 2 &&
       (rest[0].amount > 0 ||
-        ((known || recurring.length <= 6) &&
+        ((starts.length || recurring.length <= 6) &&
           recurring.some(
             (t) =>
               t.length >= 3 ||
@@ -335,30 +409,83 @@ function withoutOthers(rest, recurring) {
   if (recurring.length !== 1 || recent.some((r) => !closePrice(r, recent[0]))) return rest
   return rest.filter((r) => track.some((x) => x === r || closePrice(x, r)))
 }
+// Whether a series is a salary, by the category of the contract or of its last payment.
+export const isSalarySeries = (s, id, last) =>
+  last.amount > 0 && (s.plans?.[id]?.cat || category(last, s)) === special.salary
+// For payments with one of these identifiers: which are a salary, and whether the user keeps one
+// apart from an earlier one, by the end of the contract in between or by a decision about another
+// contract that begins with it.
+function salaryRule(s, ids, starts = []) {
+  const plans = ids.flatMap((id) => s.plans?.[id] || [])
+  const chosen = ids.find((id) => s.plans?.[id]?.cat === special.salary)
+  return {
+    isPay: (r) => r.amount > 0 && category(r, s, chosen) === special.salary,
+    isApart: (last, r) =>
+      starts.some((x) => begins(r, x)) ||
+      plans.some((p) => p.end && last.date <= p.end && p.end < r.date),
+  }
+}
+// The day on which the newest payment of a salary was due, null if the payments do not have this
+// interval. One of them can come up to two weeks early or late, for example before Christmas. That
+// takes three regular ones beside it, or two of about the same amount.
+export function salaryDay([last, prev, older, prior], interval, confirmed) {
+  const off = prev && offset(prev, last, interval)
+  if (off <= 4) return last.date
+  if (!older) return null
+  const sure = (r) => confirmed || closePrice(r, older) || offset(prior || r, older, interval) <= 5
+  const before = offset(older, prev, interval)
+  const again = offset(older, last, 2 * interval)
+  // The one before came at another time, and this one on the usual day again.
+  if (before <= 15 && again <= 5 && (before > 4 || again < before))
+    return sure(last) ? last.date : null
+  return before <= 5 && off <= 15 && sure(prev) ? month(prev.date, interval) : null
+}
+// Whether a date of a contract entered by hand is paid: from four days before it until four days
+// before the next one. A salary can come two weeks early if the one before it has come. Of two
+// salaries each goes on with the one of its amount, else with the one at its time of the month.
+export function isPaid(rows, date, { interval, dom }, salary) {
+  const from = day(date, -4)
+  const until = day(month(date, interval, dom), -4)
+  if (rows.some((r) => r.date >= from && r.date < until)) return true
+  if (!salary) return false
+  const first = day(date, -15)
+  const before = month(date, -interval, dom)
+  const older = rows.filter((r) => r.date >= day(before, -20) && r.date < first)
+  return rows.some((r) => {
+    if (r.date < first || r.date >= from) return false
+    const gap = (x, d) => Math.abs(distance(x.date, d))
+    const sameTime = (x) => gap(x, month(r.date, -interval)) < Math.min(gap(x, before), 5)
+    const change = (list) => Math.min(...list.map((x) => Math.abs(x.amount - r.amount)))
+    const usual = older.filter((x) => !sameTime(x))
+    return usual.length ? change(usual) < change(older.filter(sameTime)) : older.length === 1
+  })
+}
 // The months between the payments of a series, newest first, if it is regular: as confirmed or
 // with two equal amounts or three dates.
-function steadyInterval([last, prev, older], confirmed) {
+function steadyInterval(rows, confirmed, salary) {
+  const [last, prev, older] = rows
   if (confirmed || !prev) return confirmed || 0
   // Only look closer at what can fit, there are many payments.
   const gap = monthsBetween(prev.date, last.date)
   const n = intervals.find((n) => Math.abs(n - gap) <= 1 && offset(prev, last, n) <= 5)
-  return n && (prev.amount === last.amount || (older && offset(older, prev, n) <= 5)) ? n : 0
+  if (n && (prev.amount === last.amount || (older && offset(older, prev, n) <= 5))) return n
+  return (salary && intervals.find((n) => salaryDay(rows, n))) || 0
 }
 // Between two dates of a regular series, a payment with another amount is something else, such as
 // a refund. Returns the date at which the usual one is still due then.
 export function stillDue(s, id, rows, r) {
   const [last] = rows
   if (!last || closePrice(r, last)) return null
-  const step = steadyInterval(rows, s.cycles[id])
+  const salary = isSalarySeries(s, id, last)
+  const step = steadyInterval(rows, s.cycles[id], salary)
   if (!step) return null
-  let due = month(last.date, step)
+  const from = (salary && salaryDay(rows, step, s.cycles[id])) || last.date
+  let due = month(from, step)
   // At least half of the amount belongs to a date that is near or has passed. A salary with a
   // bonus can come two weeks early.
-  if (Math.abs(r.amount) * 2 >= Math.abs(last.amount)) {
-    const salary = (s.plans?.[id]?.cat || category(last, s)) === special.salary
-    if (distance(due, r.date) <= (salary ? 15 : 5)) return null
-  }
-  for (let n = 2; r.date > day(due, 5); n++) due = month(last.date, n * step)
+  const near = distance(due, r.date) <= (salary ? 15 : 5)
+  if (near && Math.abs(r.amount) * 2 >= Math.abs(last.amount)) return null
+  for (let n = 2; r.date > day(due, 5); n++) due = month(from, n * step)
   return due
 }
 // Near its date, what the provider of a subscription debits is the payment for it, however small.
@@ -379,7 +506,7 @@ function withoutExtras(s, today, id, rows, assigned = []) {
       const near = (x, days) => Math.abs(distance(x.date, due)) <= days
       const later = sorted.slice(i + 1)
       if (later.some((x) => near(x, closePrice(x, own[0]) ? 15 : 5))) return false
-      const step = steadyInterval(own, s.cycles[id])
+      const step = steadyInterval(own, s.cycles[id], isSalarySeries(s, id, own[0]))
       return near(r, 5) || later.some((x) => offset(r, x, step) <= 5)
     }
     const certain = () =>
@@ -467,9 +594,8 @@ function partnerSeries(s, today, saved, canonical, manual, rest) {
     if (payments.length !== rest.length) rest = payments
   }
   const generic = viaService(merchant(rest[0])) && canonical === cycleKey(rest[0])
-  const known = starts.length > 0
-  const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known)
-  if (generic && !pinned.length && !manual.length && !known) return []
+  const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, starts)
+  if (generic && !pinned.length && !manual.length && !starts.length) return []
   if (!split) rest = withoutOthers(rest, recurring)
   if (!split && !manual.length)
     return allowed([[(!named && single && savedId(s, starts, [single], single)) || base, rest]])
@@ -523,7 +649,7 @@ function ownSeries(s, today, start, list, found, assigned) {
   const free = list.filter(
     (r) => r === first || (fits(r) && !others.has(r) && payeeName(r, s) === shop),
   )
-  const tracks = trackRows(free, today)
+  const tracks = trackRows(free, today, [], salaryRule(s, [start.id]))
   // If the user took out the payment since, the ones like it remain.
   const track = tracks.find((t) => t.includes(first)) || seriesOf(s, start, tracks) || []
   const own = withoutExtras(s, today, start.id, track, assigned)

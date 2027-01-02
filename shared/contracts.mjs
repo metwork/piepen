@@ -7,12 +7,15 @@ import {
   datedId,
   intervals,
   isCrowded,
+  isPaid,
+  isSalarySeries,
   isTopUp,
   mixedShops,
   offset,
   ownId,
   partnerKey,
   partnerName,
+  salaryDay,
   settled,
   subscription,
   trackRows,
@@ -254,8 +257,12 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
       ownerReview?.push({ ...last, id, rows, interval, reviewReason })
   }
   const known = subscription(last, s)
-  const pattern =
-    last.amount < 0 && isEveryday(s, cat) ? cadence(rows.slice(0, 2), false) : cadence(rows, known)
+  const salary = isSalarySeries(s, id, last)
+  const pattern = salary
+    ? { interval: intervals.find((n) => salaryDay(rows, n)) }
+    : last.amount < 0 && isEveryday(s, cat)
+      ? cadence(rows.slice(0, 2), false)
+      : cadence(rows, known)
   const { interval } = pattern
   if (!interval) return null
   const skipped = !!pattern.skipped
@@ -266,7 +273,10 @@ function detectRhythm(rows, s, plan, id, { today, retainFrom, ownerReview }) {
     )
     return null
   }
-  const stable = pattern.stable || (rows[2] && offset(rows[2], prev, interval) <= 6)
+  const stable =
+    pattern.stable ||
+    (rows[2] &&
+      (offset(rows[2], prev, interval) <= 6 || (salary && salaryDay(rows.slice(1), interval))))
   const variable = !closePrice(last, prev)
   const consistent = stable && closePrice(rows[2], prev)
   const plausibleChange =
@@ -330,9 +340,29 @@ function usualDay([newest, ...older], usual) {
     }
   return best
 }
-// The planned date after a booking, which can lie in another month than the one it was due in.
-function plannedAfter({ date }, plan, { interval, dom }) {
-  if (plan.source && validDate(plan.start)) return upcoming(plan.start, day(date, 4), interval)
+// Whether a salary came at its usual time, or the next one went on from there.
+function inRhythm(rows, i, interval, confirmed) {
+  const [next, r, before] = [rows[i - 1], rows[i], rows[i + 1]]
+  const gap = next && offset(r, next, interval)
+  if (before) {
+    const off = offset(before, r, interval)
+    const again = next && offset(before, next, 2 * interval)
+    // The next one fits the one before it better.
+    if (gap > 4 && again < off && again < gap) return false
+    if (off <= 4 || usualDay([r, before], -1)) return true
+    if (again < gap) return false
+  }
+  return gap <= 4 || (salaryDay(rows.slice(i, i + 4), interval, confirmed) || r.date) === r.date
+}
+// The planned date after the last booking, which can lie in another month than the day on which it
+// was due.
+function plannedAfter(rows, plan, { interval, dom, manual, salary }) {
+  const [last] = rows
+  if (plan.source && validDate(plan.start)) {
+    const next = upcoming(plan.start, day(last.date, 4), interval)
+    return isPaid(rows, next, { interval, dom }, salary) ? month(next, interval, dom) : next
+  }
+  const date = (salary && salaryDay(rows, interval, manual)) || last.date
   const due = [0, -1, 1].map((n) => month(date, n, dom))
   return month(due.find((d) => Math.abs(distance(d, date)) <= 5) || date, interval, dom)
 }
@@ -341,35 +371,31 @@ function plannedAfter({ date }, plan, { interval, dom }) {
 function nextPayment(s, id, rows, plan, rhythm, { today, cutoff, retainFrom, manual }) {
   const { interval, moved } = rhythm
   const last = rows[0] || plan.source
-  const dates = rows.slice(0, 2).map((r) => +r.date.slice(-2))
   const scheduled = plan.source && validDate(plan.start)
-  const salary = last.amount > 0 && (plan.cat || category(last, s)) === special.salary
+  const salary = isSalarySeries(s, id, last)
+  // One that came at another time does not show the usual day.
+  const regular = salary ? rows.filter((r, i) => inRhythm(rows, i, interval, manual)) : rows
+  const dates = regular.slice(0, 2).map((r) => +r.date.slice(-2))
   // Banks move a payment before or after a non-banking day. Salary usually comes earlier.
   const usual = salary ? -1 : 1
   const moves =
-    !scheduled && !plan.dom && rows.slice(0, 6).every((r) => bankDay(r.date, 1) === r.date)
-  const found = moves && usualDay(rows, usual)
+    !scheduled && !plan.dom && regular.slice(0, 6).every((r) => bankDay(r.date, 1) === r.date)
+  const found = moves && usualDay(regular, usual)
   const dom = scheduled
     ? Number(plan.start.slice(-2))
     : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) ||
       found?.dom ||
       (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates))
-  const direction = !moves || rows.length < 3 ? 0 : found?.direction || usual
+  const direction = !moves || regular.length < 3 ? 0 : found?.direction || usual
   const shift = scheduled || plan.dom || moved || found ? 0 : dateBias(s, id, rows, today, dom)
-  const open = rows.length ? plannedAfter(last, plan, { interval, dom }) : null
+  const open = rows.length ? plannedAfter(rows, plan, { interval, dom, manual, salary }) : null
   // A debit from the last days before the period that the bank has not booked yet is still to come.
   // Income from then only counts once it is there.
   const due = open && retainFrom && last.amount < 0 ? dueDate(open, shift, direction) : null
   const late = due && due < retainFrom && day(due, 5) >= retainFrom
   let nominal = scheduled && !late ? upcoming(plan.start, cutoff, interval) : open
-  if (scheduled) {
-    const latest = rows[0]?.date > today ? rows[0].date : today
-    while (nominal <= day(latest, 4)) {
-      const following = month(nominal, interval, dom)
-      if (!rows.some((r) => r.date >= day(nominal, -4) && r.date < day(following, -4))) break
-      nominal = following
-    }
-  }
+  while (scheduled && isPaid(rows, nominal, { interval, dom }, salary))
+    nominal = month(nominal, interval, dom)
   let next = dueDate(nominal, shift, direction)
   if (!manual && day(next, 5) < (retainFrom || today)) return null
   while (next <= cutoff && !late) {
@@ -694,10 +720,21 @@ export function incomePeriod(s, today) {
     .map((r) => r.date)
     .filter((d) => d > today)
     .sort()
-  // Otherwise the period waits for the next one of the same series, however late it is.
-  const own = salaries.find((c) => c.rows.some((r) => r.date === last.date))
+  // Otherwise the period waits for the next one of the same series, however late it is. A bonus
+  // some days after the salary belongs to its payday.
+  const isBonusTo = (r) =>
+    r.date < last.date &&
+    distance(last.date, r.date) <= samePayday &&
+    partnerKey(r, s) === partnerKey(last, s)
+  const own =
+    salaries.find((c) => c.rows.some((r) => r.date === last.date)) ||
+    salaries.find((c) => c.rows.some(isBonusTo))
   const next = own
-    ? dueDate(plannedAfter(last, s.plans?.[own.id] || {}, own), own.shift, own.direction)
+    ? dueDate(
+        plannedAfter(own.rows, s.plans?.[own.id] || {}, { ...own, salary: true }),
+        own.shift,
+        own.direction,
+      )
     : month(last.date, 1)
   // Another series can end it earlier. A late salary from there may not come any more, for example
   // after a change of the employer. So it only counts for five days, and not beside a booked one.

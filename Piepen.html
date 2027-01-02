@@ -9412,20 +9412,25 @@ function purpose(r) {
   return text.match(/\b(miete|strom|gas|nebenkosten|kaltmiete|warmmiete)\b/i)?.[0].toLowerCase() || text.match(/mandatereference:\s*([^,\s]+)/i)?.[1] || "";
 }
 var byDate = (a, b) => a.date.localeCompare(b.date);
+var byFirst = ([a], [b]) => byDate(a, b);
 var dayOf = (date3) => Date.parse(date3) / dayMs;
 function trackCost({ rows: rows2, due, source }, r, at, now) {
-  const i = due.findIndex((d) => Math.abs(d - at) <= 5);
-  if (i < 0) return Infinity;
+  let gap3 = Infinity, i = 0;
+  for (let n = 0; n < due.length; n++) {
+    const days = Math.abs(due[n] - at);
+    if (days < gap3) [gap3, i] = [days, n];
+  }
+  if (gap3 > 5) return Infinity;
   const prev = source || rows2.at(-1);
   if (now <= due[i] + 5 && Math.abs(r.amount) * 2 < Math.abs(prev.amount)) return Infinity;
   const diff = Math.abs(r.amount - prev.amount) / Math.abs(prev.amount);
   const a = purpose(r), b = purpose(prev);
   const other = a && b && a !== b;
   if (other && diff > sameAmount) return Infinity;
-  const skipped = source ? 1 : intervals[i];
-  return Math.abs(due[i] - at) + Math.min(diff * 12, 8) + (other ? 6 : 0) + skipped;
+  const skipped = source ? 1 : intervals[i % intervals.length];
+  return gap3 + Math.min(diff * 12, 8) + (other ? 6 : 0) + skipped;
 }
-function trackRows(rows2, today, schedules = []) {
+function trackRows(rows2, today, schedules = [], rule = { isPay: () => false }) {
   const tracks = schedules.map(({ source, dates }) => ({ source, rows: [], due: dates.map(dayOf) }));
   const sorted = rows2.slice().sort(byDate);
   const days = sorted.map((r) => dayOf(r.date));
@@ -9457,9 +9462,55 @@ function trackRows(rows2, today, schedules = []) {
     const track = best.track || { rows: [] };
     if (!best.track) tracks.push(track);
     track.rows.push(r);
-    track.due = track.source ? track.due.filter((d) => d > days[i] + 5) : intervals.map((n) => dayOf(month(r.date, n)));
+    if (track.source) track.due = track.due.filter((d) => d > days[i] + 5);
+    else {
+      const prev = rule.isPay(r) && track.rows.at(-2);
+      const step = prev && intervals.find((n) => offset(prev, r, n) === 5);
+      const dates = step ? [month(prev.date, step), r.date] : [r.date];
+      track.due = dates.flatMap((date3) => intervals.map((n) => dayOf(month(date3, n))));
+    }
   }
-  return tracks.map((t2) => withoutFalseStart(t2.rows));
+  const series = tracks.map((t2) => withoutFalseStart(t2.rows));
+  return schedules.length ? series : withShifted(series, today, rule);
+}
+var recurs = (t2) => t2.length >= 3 || t2.length === 2 && t2[0].amount === t2[1].amount;
+function withShifted(tracks, today, { isPay, isApart }) {
+  const pay = new Set(tracks.flat().filter(isPay));
+  const salaries = tracks.filter((t2) => recurs(t2) && t2.some((r) => pay.has(r)));
+  if (!salaries.length) return tracks;
+  const moved = /* @__PURE__ */ new Map();
+  const odd = (t2) => t2.filter((r, i) => i > 1 && closePrice(t2[i - 1], t2[i - 2]) && !closePrice(r, t2[i - 1]));
+  const begin = (t2) => t2[2] && closePrice(t2[1], t2[2]) && !closePrice(t2[0], t2[1]) ? 1 : 0;
+  const partsOf = (t2, alike) => recurs(t2) ? [t2.slice(begin(t2)), ...(alike ? odd(t2) : []).map((r) => [r])] : t2.map((r) => [r]);
+  for (const alike of [true, false])
+    for (const part of tracks.flatMap((t2) => partsOf(t2, alike)).sort(byFirst)) {
+      const [r] = part;
+      if (moved.has(r)) continue;
+      const fits = (x) => (alike ? closePrice(r, x) : x.amount * 2 >= r.amount) && (x.amount === r.amount || pay.has(x) && pay.has(r));
+      const [best] = salaries.filter((t2) => !t2.includes(r) && !moved.has(t2[0])).flatMap((t2) => shifted(t2, t2.filter(fits), part, alike, today) || []).filter((x) => !isApart(x.last, r)).sort((a, b) => a.cost - b.cost);
+      if (!best) continue;
+      for (const x of part) moved.set(x, best.track);
+      best.track.splice(0, best.track.length, ...best.rows);
+    }
+  return tracks.map((t2) => t2.filter((r) => (moved.get(r) || t2) === t2)).filter((t2) => t2.length);
+}
+function shifted(track, paid, part, alike, today) {
+  const [r, ...others] = part;
+  const before2 = paid.filter((x) => x.date <= r.date).reverse();
+  const next = paid.find((x) => x.date > r.date);
+  const [last] = before2;
+  if (!last || next && others.length) return null;
+  if (!before2.slice(0, 3).some((x) => r.amount * 2 >= x.amount)) return null;
+  const rows2 = next ? [next, r, ...before2] : [r, ...before2];
+  const interval = intervals.find(
+    (n) => (!next || offset(last, next, 2 * n) <= 5) && (alike || next || today > day(month(last.date, n), 5) || offset(last, r, n) <= 5) && salaryDay(rows2, n)
+  );
+  if (!interval) return null;
+  const due = month(last.date, interval);
+  const own = track.filter((x) => paid.includes(x) || Math.abs(distance(x.date, due)) > 5);
+  const late = distance(r.date, due);
+  const cost = (r.amount === last.amount ? 0 : 30) + (late < 0 ? 15 - late : late);
+  return { track, last, cost, rows: [...own, ...part].sort(byDate) };
 }
 function withoutFalseStart(rows2) {
   const steady2 = (r, i) => rows2[i + 2] && closePrice(rows2[i + 1], r) && closePrice(rows2[i + 2], r);
@@ -9594,15 +9645,14 @@ function isCrowded(rows2) {
   const sorted = rows2.slice().sort(byDate);
   return sorted.some((r, i) => i && distance(r.date, sorted[i - 1].date) < 19);
 }
-function recurringTracks(rest, canonical, s, generic, today, known2) {
+function recurringTracks(rest, canonical, s, generic, today, starts) {
   const cat = category(rest[0], s);
   const canSplit = rest[0].amount > 0 || !isEveryday(s, cat) && !frequentShops.includes(cat);
   const crowded = isCrowded(rest);
-  const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today) : [];
-  const recurring = tracks.filter(
-    (t2) => t2.length >= 2 && (t2.length >= 3 || t2[0].amount === t2[1].amount)
-  );
-  const split = recurring.length >= 2 && (rest[0].amount > 0 || (known2 || recurring.length <= 6) && recurring.some(
+  const rule = salaryRule(s, [canonical, ...starts.map((x) => x.id)], starts);
+  const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today, [], rule) : [];
+  const recurring = tracks.filter(recurs);
+  const split = recurring.length >= 2 && (rest[0].amount > 0 || (starts.length || recurring.length <= 6) && recurring.some(
     (t2) => t2.length >= 3 || purpose(t2[0]) || t2[0].amount !== recurring[0][0].amount || canonical !== cycleKey(t2[0])
   )) || recurring.length && (rest[0].amount > 0 || generic);
   const single = crowded ? recurring.length === 1 && recurring[0] : rest.slice().sort(byDate);
@@ -9614,23 +9664,62 @@ function withoutOthers(rest, recurring) {
   if (recurring.length !== 1 || recent.some((r) => !closePrice(r, recent[0]))) return rest;
   return rest.filter((r) => track.some((x) => x === r || closePrice(x, r)));
 }
-function steadyInterval([last, prev, older], confirmed2) {
+var isSalarySeries = (s, id, last) => last.amount > 0 && (s.plans?.[id]?.cat || category(last, s)) === special.salary;
+function salaryRule(s, ids, starts = []) {
+  const plans = ids.flatMap((id) => s.plans?.[id] || []);
+  const chosen2 = ids.find((id) => s.plans?.[id]?.cat === special.salary);
+  return {
+    isPay: (r) => r.amount > 0 && category(r, s, chosen2) === special.salary,
+    isApart: (last, r) => starts.some((x) => begins(r, x)) || plans.some((p) => p.end && last.date <= p.end && p.end < r.date)
+  };
+}
+function salaryDay([last, prev, older, prior], interval, confirmed2) {
+  const off = prev && offset(prev, last, interval);
+  if (off <= 4) return last.date;
+  if (!older) return null;
+  const sure = (r) => confirmed2 || closePrice(r, older) || offset(prior || r, older, interval) <= 5;
+  const before2 = offset(older, prev, interval);
+  const again = offset(older, last, 2 * interval);
+  if (before2 <= 15 && again <= 5 && (before2 > 4 || again < before2))
+    return sure(last) ? last.date : null;
+  return before2 <= 5 && off <= 15 && sure(prev) ? month(prev.date, interval) : null;
+}
+function isPaid(rows2, date3, { interval, dom }, salary) {
+  const from = day(date3, -4);
+  const until = day(month(date3, interval, dom), -4);
+  if (rows2.some((r) => r.date >= from && r.date < until)) return true;
+  if (!salary) return false;
+  const first = day(date3, -15);
+  const before2 = month(date3, -interval, dom);
+  const older = rows2.filter((r) => r.date >= day(before2, -20) && r.date < first);
+  return rows2.some((r) => {
+    if (r.date < first || r.date >= from) return false;
+    const gap3 = (x, d) => Math.abs(distance(x.date, d));
+    const sameTime = (x) => gap3(x, month(r.date, -interval)) < Math.min(gap3(x, before2), 5);
+    const change = (list) => Math.min(...list.map((x) => Math.abs(x.amount - r.amount)));
+    const usual = older.filter((x) => !sameTime(x));
+    return usual.length ? change(usual) < change(older.filter(sameTime)) : older.length === 1;
+  });
+}
+function steadyInterval(rows2, confirmed2, salary) {
+  const [last, prev, older] = rows2;
   if (confirmed2 || !prev) return confirmed2 || 0;
   const gap3 = monthsBetween(prev.date, last.date);
   const n = intervals.find((n2) => Math.abs(n2 - gap3) <= 1 && offset(prev, last, n2) <= 5);
-  return n && (prev.amount === last.amount || older && offset(older, prev, n) <= 5) ? n : 0;
+  if (n && (prev.amount === last.amount || older && offset(older, prev, n) <= 5)) return n;
+  return salary && intervals.find((n2) => salaryDay(rows2, n2)) || 0;
 }
 function stillDue(s, id, rows2, r) {
   const [last] = rows2;
   if (!last || closePrice(r, last)) return null;
-  const step = steadyInterval(rows2, s.cycles[id]);
+  const salary = isSalarySeries(s, id, last);
+  const step = steadyInterval(rows2, s.cycles[id], salary);
   if (!step) return null;
-  let due = month(last.date, step);
-  if (Math.abs(r.amount) * 2 >= Math.abs(last.amount)) {
-    const salary = (s.plans?.[id]?.cat || category(last, s)) === special.salary;
-    if (distance(due, r.date) <= (salary ? 15 : 5)) return null;
-  }
-  for (let n = 2; r.date > day(due, 5); n++) due = month(last.date, n * step);
+  const from = salary && salaryDay(rows2, step, s.cycles[id]) || last.date;
+  let due = month(from, step);
+  const near = distance(due, r.date) <= (salary ? 15 : 5);
+  if (near && Math.abs(r.amount) * 2 >= Math.abs(last.amount)) return null;
+  for (let n = 2; r.date > day(due, 5); n++) due = month(from, n * step);
   return due;
 }
 var paysSubscription = (r, due, s) => Math.abs(distance(r.date, due)) <= 5 && !!subscription(r, s);
@@ -9644,7 +9733,7 @@ function withoutExtras(s, today, id, rows2, assigned = []) {
       const near = (x, days) => Math.abs(distance(x.date, due)) <= days;
       const later = sorted.slice(i + 1);
       if (later.some((x) => near(x, closePrice(x, own[0]) ? 15 : 5))) return false;
-      const step = steadyInterval(own, s.cycles[id]);
+      const step = steadyInterval(own, s.cycles[id], isSalarySeries(s, id, own[0]));
       return near(r, 5) || later.some((x) => offset(r, x, step) <= 5);
     };
     const certain3 = () => paysSubscription(r, due, s) && sorted.slice(0, i).every((x) => own.includes(x) || assigned.includes(x));
@@ -9712,9 +9801,8 @@ function partnerSeries(s, today, saved2, canonical, manual, rest) {
     if (payments2.length !== rest.length) rest = payments2;
   }
   const generic = viaService(merchant(rest[0])) && canonical === cycleKey(rest[0]);
-  const known2 = starts.length > 0;
-  const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, known2);
-  if (generic && !pinned.length && !manual.length && !known2) return [];
+  const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, starts);
+  if (generic && !pinned.length && !manual.length && !starts.length) return [];
   if (!split) rest = withoutOthers(rest, recurring);
   if (!split && !manual.length)
     return allowed([[!named && single && savedId(s, starts, [single], single) || base2, rest]]);
@@ -9754,7 +9842,7 @@ function ownSeries(s, today, start, list, found, assigned) {
   const free = list.filter(
     (r) => r === first || fits(r) && !others.has(r) && payeeName(r, s) === shop
   );
-  const tracks = trackRows(free, today);
+  const tracks = trackRows(free, today, [], salaryRule(s, [start.id]));
   const track = tracks.find((t2) => t2.includes(first)) || seriesOf(s, start, tracks) || [];
   const own = withoutExtras(s, today, start.id, track, assigned);
   return track.filter((r) => r === first || own.includes(r));
@@ -10973,7 +11061,8 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
       ownerReview?.push({ ...last, id, rows: rows2, interval: interval2, reviewReason });
   };
   const known2 = subscription(last, s);
-  const pattern = last.amount < 0 && isEveryday(s, cat) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known2);
+  const salary = isSalarySeries(s, id, last);
+  const pattern = salary ? { interval: intervals.find((n) => salaryDay(rows2, n)) } : last.amount < 0 && isEveryday(s, cat) ? cadence(rows2.slice(0, 2), false) : cadence(rows2, known2);
   const { interval } = pattern;
   if (!interval) return null;
   const skipped = !!pattern.skipped;
@@ -10984,7 +11073,7 @@ function detectRhythm(rows2, s, plan, id, { today, retainFrom, ownerReview }) {
     );
     return null;
   }
-  const stable = pattern.stable || rows2[2] && offset(rows2[2], prev, interval) <= 6;
+  const stable = pattern.stable || rows2[2] && (offset(rows2[2], prev, interval) <= 6 || salary && salaryDay(rows2.slice(1), interval));
   const variable = !closePrice(last, prev);
   const consistent = stable && closePrice(rows2[2], prev);
   const plausibleChange = known2 && !stable && variable && Math.abs(last.amount - prev.amount) <= Math.abs(prev.amount) * 0.35;
@@ -11031,35 +11120,47 @@ function usualDay([newest, ...older], usual) {
     }
   return best;
 }
-function plannedAfter({ date: date3 }, plan, { interval, dom }) {
-  if (plan.source && validDate(plan.start)) return upcoming(plan.start, day(date3, 4), interval);
+function inRhythm(rows2, i, interval, confirmed2) {
+  const [next, r, before2] = [rows2[i - 1], rows2[i], rows2[i + 1]];
+  const gap3 = next && offset(r, next, interval);
+  if (before2) {
+    const off = offset(before2, r, interval);
+    const again = next && offset(before2, next, 2 * interval);
+    if (gap3 > 4 && again < off && again < gap3) return false;
+    if (off <= 4 || usualDay([r, before2], -1)) return true;
+    if (again < gap3) return false;
+  }
+  return gap3 <= 4 || (salaryDay(rows2.slice(i, i + 4), interval, confirmed2) || r.date) === r.date;
+}
+function plannedAfter(rows2, plan, { interval, dom, manual, salary }) {
+  const [last] = rows2;
+  if (plan.source && validDate(plan.start)) {
+    const next = upcoming(plan.start, day(last.date, 4), interval);
+    return isPaid(rows2, next, { interval, dom }, salary) ? month(next, interval, dom) : next;
+  }
+  const date3 = salary && salaryDay(rows2, interval, manual) || last.date;
   const due = [0, -1, 1].map((n) => month(date3, n, dom));
   return month(due.find((d) => Math.abs(distance(d, date3)) <= 5) || date3, interval, dom);
 }
 function nextPayment(s, id, rows2, plan, rhythm3, { today, cutoff, retainFrom, manual }) {
   const { interval, moved } = rhythm3;
   const last = rows2[0] || plan.source;
-  const dates = rows2.slice(0, 2).map((r) => +r.date.slice(-2));
   const scheduled = plan.source && validDate(plan.start);
-  const salary = last.amount > 0 && (plan.cat || category(last, s)) === special.salary;
+  const salary = isSalarySeries(s, id, last);
+  const regular = salary ? rows2.filter((r, i) => inRhythm(rows2, i, interval, manual)) : rows2;
+  const dates = regular.slice(0, 2).map((r) => +r.date.slice(-2));
   const usual = salary ? -1 : 1;
-  const moves = !scheduled && !plan.dom && rows2.slice(0, 6).every((r) => bankDay(r.date, 1) === r.date);
-  const found = moves && usualDay(rows2, usual);
+  const moves = !scheduled && !plan.dom && regular.slice(0, 6).every((r) => bankDay(r.date, 1) === r.date);
+  const found = moves && usualDay(regular, usual);
   const dom = scheduled ? Number(plan.start.slice(-2)) : (Number.isInteger(plan.dom) && plan.dom > 0 && plan.dom <= 31 ? plan.dom : 0) || found?.dom || (moved || Math.abs(dates[0] - dates[1]) > 20 ? dates[0] : Math.max(...dates));
-  const direction = !moves || rows2.length < 3 ? 0 : found?.direction || usual;
+  const direction = !moves || regular.length < 3 ? 0 : found?.direction || usual;
   const shift = scheduled || plan.dom || moved || found ? 0 : dateBias(s, id, rows2, today, dom);
-  const open = rows2.length ? plannedAfter(last, plan, { interval, dom }) : null;
+  const open = rows2.length ? plannedAfter(rows2, plan, { interval, dom, manual, salary }) : null;
   const due = open && retainFrom && last.amount < 0 ? dueDate(open, shift, direction) : null;
   const late = due && due < retainFrom && day(due, 5) >= retainFrom;
   let nominal = scheduled && !late ? upcoming(plan.start, cutoff, interval) : open;
-  if (scheduled) {
-    const latest = rows2[0]?.date > today ? rows2[0].date : today;
-    while (nominal <= day(latest, 4)) {
-      const following2 = month(nominal, interval, dom);
-      if (!rows2.some((r) => r.date >= day(nominal, -4) && r.date < day(following2, -4))) break;
-      nominal = following2;
-    }
-  }
+  while (scheduled && isPaid(rows2, nominal, { interval, dom }, salary))
+    nominal = month(nominal, interval, dom);
   let next = dueDate(nominal, shift, direction);
   if (!manual && day(next, 5) < (retainFrom || today)) return null;
   while (next <= cutoff && !late) {
@@ -11322,8 +11423,13 @@ function incomePeriod(s, today) {
   const last = deposits.filter((r) => r.date <= today && (!r.imported || distance(today, r.date) <= recentPayday)).reduce((a, r) => !a || r.date > a.date ? r : a, void 0);
   if (!last) return null;
   const [ahead2] = deposits.map((r) => r.date).filter((d) => d > today).sort();
-  const own = salaries.find((c) => c.rows.some((r) => r.date === last.date));
-  const next = own ? dueDate(plannedAfter(last, s.plans?.[own.id] || {}, own), own.shift, own.direction) : month(last.date, 1);
+  const isBonusTo = (r) => r.date < last.date && distance(last.date, r.date) <= samePayday && partnerKey(r, s) === partnerKey(last, s);
+  const own = salaries.find((c) => c.rows.some((r) => r.date === last.date)) || salaries.find((c) => c.rows.some(isBonusTo));
+  const next = own ? dueDate(
+    plannedAfter(own.rows, s.plans?.[own.id] || {}, { ...own, salary: true }),
+    own.shift,
+    own.direction
+  ) : month(last.date, 1);
   const from = day(today, ahead2 ? 1 : -5);
   const others = due(from > last.date ? from : day(last.date, 1));
   const held = reserved.map((r) => r.date).filter((d) => distance(d, last.date) > samePayday);
@@ -11530,28 +11636,27 @@ function payments(s, today, end, series = paymentContracts(s, today)) {
   const events = [];
   for (const c of series) {
     let { next, nominal } = c;
+    const salary = c.amount > 0 && category(c, s) === special.salary;
     while (next && next <= end && (!c.end || next <= c.end)) {
-      const following2 = month(nominal, c.interval, c.dom);
-      const paid = s.plans?.[c.id]?.source && c.rows.some((r) => r.date >= day(next, -4) && r.date < day(following2, -4));
-      if (!paid)
+      if (!s.plans?.[c.id]?.source || !isPaid(c.rows, next, c, salary))
         events.push({
           ...c,
           nominal,
           next,
           date: next,
-          salary: c.amount > 0 && category(c, s) === special.salary,
+          salary,
           overdue: next < today,
           excluded: excluded.has(paymentKey(c, next))
         });
-      nominal = following2;
+      nominal = month(nominal, c.interval, c.dom);
       next = dueDate(nominal, c.shift, c.direction);
     }
   }
   return events.sort((a, b) => a.date.localeCompare(b.date));
 }
-function onlyContract(s, e, name) {
+function onlyContract(s, e, name, pay) {
   const own = new Set(e.rows);
-  const other = (r) => !own.has(r) && !r.transfer && r.account === e.account && r.amount * e.amount > 0;
+  const other = (r) => !own.has(r) && !r.transfer && r.account === e.account && r.amount * e.amount > 0 && (!pay || closePrice(r, pay));
   return !s.rows.some((r) => other(r) && partnerName(r, s) === name);
 }
 function settles(s, r, e, change, late) {
@@ -11561,12 +11666,13 @@ function settles(s, r, e, change, late) {
   const moved = s.accounts?.some((a) => a.closed && a.id === e.account);
   if (e.account !== r.account && !moved || r.amount * e.amount <= 0) return false;
   if (!name || r.name === unnamed2 || name !== partnerName(source, s)) return false;
-  if (planned) return late >= -4 && fitsSchedule(change, late);
+  const paid = () => late >= -4 || isPaid([r, ...e.rows], e.date, e, e.salary);
+  if (planned) return fitsSchedule(change, Math.abs(late)) && paid();
   if (purpose(source) && purpose(r) && purpose(source) !== purpose(r)) return false;
   const due = stillDue(s, e.id, e.rows, r);
   if (due && !paysSubscription(r, due, s)) return false;
   if (!due && change <= 0.5 && Math.abs(late) <= 5) return true;
-  return late >= -15 && onlyContract(s, e, name);
+  return late >= -15 && onlyContract(s, e, name, e.salary && closePrice(r, source) && r);
 }
 function amountChange(s, r, { id, amount, rows: [last] }) {
   const amounts = last && !s.plans?.[id]?.source ? [amount, last.amount] : [amount];
@@ -15694,8 +15800,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.01-12";
-var fingerprint = "e9c7b12814ad";
+var version = "2027.01.02";
+var fingerprint = "6cfe577ffa7c";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
