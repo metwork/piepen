@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { categoryInfo, labelNames, parentOf } from '../shared/engine.mjs'
 import { fold, latin } from '../shared/letters.mjs'
 import { findShop } from '../shared/merchants.mjs'
-import { fees, offices, otherMeanings, purposeWords } from '../shared/purpose-words.mjs'
+import { fees, keptBack, offices, otherMeanings, purposeWords } from '../shared/purpose-words.mjs'
 import { spokenIn } from '../shared/shop-words.mjs'
 
 const state = (country) => ({
@@ -92,6 +92,19 @@ test('Offices pay benefits and collect contributions', () => {
   // The purpose says more.
   assert.equal(found('IT', 'INPS', 'Pensione gennaio', 900), 'Rente & Pension')
   assert.equal(found('NL', 'SVB', 'Kinderbijslag', 900), 'Kindergeld')
+})
+test('Taxes that a bank keeps back only count in a debit', () => {
+  for (const item of keptBack.split(', ')) {
+    const [term, codes = 'XX'] = item.split('?')
+    for (const country of codes.split(' '))
+      for (const text of spellings(term))
+        for (const name of ['', 'Testbank']) {
+          assert.equal(found(country, name, text), 'Steuern & Abgaben', text)
+          // What is left of a sale or of interest.
+          assert.equal(found(country, name, 'Verkauf Testfonds ' + text, 900), 'Einnahmen', text)
+          assert.equal(found(country, name, 'Zinsen ' + text, 900), 'Kapitalerträge', text)
+        }
+  }
 })
 test('A fee is one of the bank if nobody else is named', () => {
   for (const word of fees.split(', ')) {
@@ -291,6 +304,8 @@ const statements = {
 - Kapitalertragsteuer aus EUR 80,00 Habenzins per 29.12.2026 KT 1234567 = Steuern & Abgaben
 - SOLIDARITAETSZUSCHLAG AUS EUR 20,00 PER 29.12.2026 = Steuern & Abgaben
 - Testbank | Abgeltungssteuer Festgeld = Steuern & Abgaben
+- Testbank | Kapitalertragsteuer Tagesgeld 1234567 = Steuern & Abgaben
+- Rechnungsabschluss Sollzinsen 5,00 Kapitalertragsteuer 0,02 = Bankgebühren
 - Stadtkasse Musterstadt | Zweitwohnungssteuer 2026 = Steuern & Abgaben
 - Hausverwaltung Muster | Wohnungsgeld Dezember = Wohnen
 + Habenzins per 29.12.2026 abzgl. Kapitalertragsteuer = Kapitalerträge

@@ -149,7 +149,13 @@ const incomeSteps = [
   { cat: 'Staatliche Leistungen', kind: 'offices' },
   ...stepsOf(categoryRules.filter(([cat]) => !spendingOnly.has(cat))),
 ]
-const spendingSteps = [...stepsOf(categoryRules), { cat: 'Steuern & Abgaben', kind: 'offices' }]
+const taxes = 'Steuern & Abgaben'
+const spendingSteps = [
+  ...stepsOf(categoryRules).flatMap((step) =>
+    step.cat === taxes ? [step, { cat: taxes, kind: 'keptBack' }] : step,
+  ),
+  { cat: taxes, kind: 'offices' },
+]
 const automaticMatches = new WeakMap()
 const textOf = (r) => (r.name + ' ' + (r.note || '')).normalize('NFC')
 // Clubs, parties and charities take dues as well as donations. Phone companies charge for mobile

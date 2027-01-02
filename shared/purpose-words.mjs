@@ -26,7 +26,7 @@ export const purposeWords = {
       'Betriebskosten, Wasserwerk, Wasserwerke, Wasserbetriebe, Wasserversorgung, Abwasser, Müllabfuhr',
     Rundfunkbeitrag: 'Serafe, ORF Beitrag, ORF Beitrags Service, GIS Gebühren, Rundfunkgebühren',
     'Steuern & Abgaben':
-      'Steueramt, Steuerverwaltung, Gemeindeabgaben, Gemeindesteuer, Gemeindesteuern, Staatssteuer, Staatssteuern, Kantonssteuer, Bundessteuer, Kirchenbeitrag, Kirchgeld, Kirchensteuer, Steuernachzahlung, Steuervorauszahlung, Einkommenssteuer, Grunderwerbsteuer, Grunderwerbssteuer, Grundbesitzabgaben, Zweitwohnungsteuer, Zweitwohnungssteuer, Kfz Steuer, Motorfahrzeugsteuer, Kapitalertragsteuer, Kapitalertragssteuer, KapSt?, KapESt?, KESt?, Abgeltungsteuer, Abgeltungssteuer, Solidaritätszuschlag, SolZ?, Vorabpauschale, Quellensteuer, Verrechnungssteuer, Zollamt',
+      'Steueramt, Steuerverwaltung, Gemeindeabgaben, Gemeindesteuer, Gemeindesteuern, Staatssteuer, Staatssteuern, Kantonssteuer, Bundessteuer, Kirchenbeitrag, Kirchgeld, Kirchensteuer, Steuernachzahlung, Steuervorauszahlung, Einkommenssteuer, Grunderwerbsteuer, Grunderwerbssteuer, Grundbesitzabgaben, Zweitwohnungsteuer, Zweitwohnungssteuer, Kfz Steuer, Motorfahrzeugsteuer, Zollamt',
     'Strom & Gas': 'Fernwärme, Netzkosten?',
     Versicherungen: 'Gesundheitskasse, Krankenkassenprämie, Krankenkassenprämien',
   },
@@ -631,6 +631,10 @@ export const purposeWords = {
 // name, so that only counts without it.
 export const offices =
   "Österreichische Gesundheitskasse, ÖGK?AT, SVS?AT, BVAEB, Caisse d'Allocations Familiales, CAF?FR, INPS, INSS, Seguridad Social, TGSS, Segurança Social, SVB?NL, UWV, RVA?BE, Ausgleichskasse, Försäkringskassan, Folkpensionsanstalten, Kela?FI, Kansaneläkelaitos, Sotsiaalkindlustusamet, Töötukassa, VSAA, Sociālās Apdrošināšanas Aģentūra, Sodra?LT, Socialinio Draudimo Fondo, ZUS?PL, Zakład Ubezpieczeń Społecznych, ČSSZ, Správa Sociálního Zabezpečení, Sociálna Poisťovňa, Udbetaling Danmark, NAV?NO, Magyar Államkincstár, НОИ?BG, Национален Осигурителен Институт, ΕΦΚΑ?GR, ΟΠΕΚΑ?GR, ΔΥΠΑ"
+// Taxes that a bank keeps back from interest, dividends and sales. A credit that names them is what is
+// left, so they only count in a debit.
+export const keptBack =
+  'Kapitalertragsteuer, Kapitalertragssteuer, KapSt?DE, KapESt?DE, KESt?AT DE, Abgeltungsteuer, Abgeltungssteuer, Solidaritätszuschlag, SolZ?DE, Vorabpauschale, Quellensteuer, Verrechnungssteuer'
 // The first or last word of a fee that the bank takes itself. With anybody on the other side it can be
 // any fee.
 export const fees =

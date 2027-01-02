@@ -1,6 +1,6 @@
 // Finds out what a payment is for by words such as "Loyer" or "Salaris".
 import { fold } from './letters.mjs'
-import { fees, offices, otherMeanings, purposeWords } from './purpose-words.mjs'
+import { fees, keptBack, offices, otherMeanings, purposeWords } from './purpose-words.mjs'
 import { isCardPayment } from './purchases.mjs'
 import { shopWords, spokenIn } from './shop-words.mjs'
 
@@ -60,6 +60,7 @@ for (const [language, kinds] of Object.entries(purposeWords)) {
     for (const item of list.split(', ')) add(kind, item, countries)
 }
 for (const item of offices.split(', ')) add('offices', item)
+for (const item of keptBack.split(', ')) add('keptBack', item)
 for (const item of otherMeanings.split(', ')) add('', item)
 // "Alquiler de Coches" is a kind of shop, not a rent.
 for (const kinds of Object.values(shopWords))
@@ -102,8 +103,9 @@ const unnamed = (r) => r.name === r.note
 const byBank = ({ kind }) => kind === 'Bargeld' || kind === 'Bankgebühren'
 const inName = (text) => find(text).filter((x) => !x.common)
 
-// What the words of a purpose say. Each "kind" is a category or "offices". With "places" it only
-// counts there. The purpose of a card payment is the name of a shop, apart from what the bank does.
+// What the words of a purpose say. Each "kind" is a category, "offices" or "keptBack". With "places"
+// it only counts there. The purpose of a card payment is the name of a shop, apart from what the
+// bank does.
 export function wordsInPurpose(r) {
   const note = (r.note || '').normalize('NFC')
   const found = find(note)
