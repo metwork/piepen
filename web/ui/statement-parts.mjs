@@ -1,5 +1,6 @@
 // The parts of the monthly statement: a line for each of them, and the window with its bookings.
-import { groupCategories, periodStatement, sum } from '../../shared/engine.mjs'
+import { special } from '../../shared/category-names.mjs'
+import { groupCategories, parentOf, periodStatement, sum } from '../../shared/engine.mjs'
 import { plural, t } from '../../shared/language.mjs'
 import { edit, pendingDialog } from './booking-dialog.mjs'
 import { rows } from './bookings.mjs'
@@ -8,7 +9,8 @@ import { $, btn, dialog, esc, fmt, icon, modal } from './dom.mjs'
 import { base } from './evaluations.mjs'
 import { foldState, periodTitle } from './figures.mjs'
 import { expectedRows, paymentDialog } from './payments.mjs'
-import { app } from './state.mjs'
+import { shopTitle } from './shops.mjs'
+import { app, contractIdOf } from './state.mjs'
 
 const all = ({ booked, pending, expected }) => [...expected, ...pending, ...booked]
 const count = (list) => plural(list.length, '{n} transaction', '{n} transactions')
@@ -21,15 +23,23 @@ function partLine(part, content, style) {
   return btn('part-' + (parts.length - 1), content + icon('right'), style)
 }
 
-const categoryLine = ({ name, ...bookings }) =>
-  partLine(
-    {
-      title: esc(labelText(name)),
-      find: () => groupCategories(base(), statement().groups.other).find((c) => c.name === name),
-    },
-    dot(name) +
+// The groups that unfold, each with the name under which the screen remembers it. Savings have no
+// subcategories from the start. So what the user has not put into one stands under its payee.
+const unfolding = { savings: 'savedMoney', other: 'otherSpending' }
+const isOwnSaving = (cat) => parentOf(app.data, cat) === special.savings
+const payee = (r) => shopTitle(app.active.find((c) => c.id === contractIdOf(r)) || r)
+const savedAs = (cat, r) => (isOwnSaving(cat) ? cat : payee(r))
+const split = (id, group = statement().groups[id]) =>
+  groupCategories(base(), group, id === 'savings' ? savedAs : undefined)
+
+function splitLine(id, { name, ...bookings }) {
+  const cat = id === 'other' || isOwnSaving(name) ? name : special.savings
+  const title = esc(name === cat ? labelText(cat) : name)
+  return partLine(
+    { title, find: () => split(id).find((part) => part.name === name) },
+    dot(cat) +
       '<span>' +
-      esc(labelText(name)) +
+      title +
       '<small>' +
       count(all(bookings)) +
       '</small></span><b>' +
@@ -37,13 +47,14 @@ const categoryLine = ({ name, ...bookings }) =>
       '</b>',
     'row compareRow',
   )
+}
 
 function groupLine(id, group) {
   const list = all(group)
   const total = id === 'ignored' ? list.length : fmt(sum(list))
   const line = '<span>' + group.name + '</span><b>' + total + '</b>'
   if (!list.length) return '<div class="periodEmpty">' + line + '</div>'
-  if (id !== 'other')
+  if (!unfolding[id])
     return partLine(
       { title: group.name, ignored: id === 'ignored', find: () => statement().groups[id] },
       line,
@@ -51,12 +62,14 @@ function groupLine(id, group) {
     )
   return (
     '<details class="periodBreakdown"' +
-    foldState('otherSpending') +
+    foldState(unfolding[id]) +
     '><summary>' +
     line +
     icon('down') +
     '</summary>' +
-    groupCategories(base(), group).map(categoryLine).join('') +
+    split(id, group)
+      .map((part) => splitLine(id, part))
+      .join('') +
     '</details>'
   )
 }

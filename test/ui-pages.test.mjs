@@ -268,7 +268,7 @@ uiTest(
 
         // On a phone the totals below are in sight without scrolling, and nothing is cut off.
         await resize(390, 844)
-        assert.ok((await top('.periodBreakdown summary')) + 40 < (await top('nav')))
+        assert.ok((await top('.periodBreakdown:last-of-type summary')) + 40 < (await top('nav')))
         await show('for (const r of app.data.rows) r.amount *= 1000')
         await resize(320, 640)
         assert.ok(await page('return document.documentElement.scrollWidth <= innerWidth'))
@@ -453,6 +453,36 @@ uiTest(
           JSON.stringify(cat) +
           "; cat.dispatchEvent(new Event('change', { bubbles: true }))",
       )
+    // The lines of the statement and the window that one of them opens.
+    const lines = () =>
+      page(`
+      const section = document.querySelector('.periodLine, .periodEmpty').closest('section')
+      return [...section.querySelectorAll('.periodLine, .periodEmpty, summary, .compareRow')]
+        .filter((el) => el.checkVisibility())
+        .map((el) => el.innerText.replace(/\\s+/g, ' '))`)
+    const openLine = (name) =>
+      page(
+        "[...document.querySelectorAll('.periodLine, .compareRow')]" +
+          '.find((el) => el.innerText.includes(' +
+          JSON.stringify(name) +
+          ')).click()',
+      )
+    // The title of the window, what stands below it and its lines, or nothing if it is closed.
+    const shown = () =>
+      page(`
+      const window = document.querySelector('dialog')
+      const parts = (el) =>
+        el.matches('h3')
+          ? el.innerText
+          : [el.querySelector('span:nth-child(2)').firstChild.data, ...['small', 'time', 'b']
+              .map((part) => el.querySelector(part).innerText)].join(' | ')
+      return window.open && [
+        window.querySelector('h2').innerText,
+        window.querySelector('.partNote').innerText,
+        ...[...window.querySelectorAll('.partList > *')].map(parts),
+      ].map((line) => line.replace(/\\s+/g, ' '))`)
+    const back = 'dialog .settingsBack'
+    const close = 'dialog [data-act=close]'
     await bookingTest('the statement opens the bookings behind each of its lines', async () => {
       await open('statistics')
       const [now, before, paid] = await page(
@@ -488,36 +518,6 @@ uiTest(
         const title = (n) => date(month(app.today, n, 1), { month: 'long', year: 'numeric' })
         return [title(0), title(-1), date(month(due, -1))]`,
       )
-      const lines = () =>
-        page(`
-        const section = document.querySelector('.periodLine, .periodEmpty').closest('section')
-        return [...section.querySelectorAll('.periodLine, .periodEmpty, summary, .compareRow')]
-          .filter((el) => el.checkVisibility())
-          .map((el) => el.innerText.replace(/\\s+/g, ' '))`)
-      const openLine = (name) =>
-        page(
-          "[...document.querySelectorAll('.periodLine, .compareRow')]" +
-            '.find((el) => el.innerText.includes(' +
-            JSON.stringify(name) +
-            ')).click()',
-        )
-      // The title of the window, what stands below it and its lines, or nothing if it is closed.
-      const shown = () =>
-        page(`
-        const window = document.querySelector('dialog')
-        const parts = (el) =>
-          el.matches('h3')
-            ? el.innerText
-            : [el.querySelector('span:nth-child(2)').firstChild.data, ...['small', 'time', 'b']
-                .map((part) => el.querySelector(part).innerText)].join(' | ')
-        return window.open && [
-          window.querySelector('h2').innerText,
-          window.querySelector('.partNote').innerText,
-          ...[...window.querySelectorAll('.partList > *')].map(parts),
-        ].map((line) => line.replace(/\\s+/g, ' '))`)
-      const back = 'dialog .settingsBack'
-      const close = 'dialog [data-act=close]'
-
       const groups = ['Einnahmen 2.000,00 €', 'Verträge -15,00 €', 'Sparen & Anlegen 0,00 €']
       const ignored = 'Nicht mitgezählt 2'
       assert.deepEqual(await lines(), [
@@ -713,6 +713,74 @@ uiTest(
       )
       await press(back)
       assert.equal(await shown(), false)
+      assert.deepEqual(errors, [])
+    })
+
+    await bookingTest('savings unfold into the own subcategories and the payees', async () => {
+      await open('statistics')
+      const now = await page(
+        withBookings +
+          `
+        app.monthOffset = 0
+        Object.assign(app.data, {
+          rows: [], excludedPayments: [], availableUntil: 'month',
+          cycles: { 'alex beispiel|-1': 1 }, plans: { 'alex beispiel|-1': { title: 'Urlaubskasse' } },
+        })
+        app.data.labels.Fonds = { parent: 'Sparen' }
+        for (const account of app.data.accounts) delete account.pending
+        for (const [name, cat, amount] of [
+          ['Musterbank', 'Sparen', -15000],
+          ['Musterbank', 'Sparen', -25000],
+          ['Testdepot', 'Fonds', -20000],
+          ['Goldhaus Muster', 'Fonds', -11000],
+          ['Bäckerei Muster', 'Lebensmittel', -1000],
+        ])
+          booking({ name, cat, amount })
+        // A contract goes by the title that the user gave it.
+        for (const n of [0, 1, 2])
+          booking({ name: 'Alex Beispiel', cat: 'Sparen', amount: -5000, date: month(app.today, -n) })
+        prepare(app.data)
+        render()
+        return date(app.today, { month: 'long', year: 'numeric' })`,
+      )
+      const before = ['Einnahmen 0,00 €', 'Verträge 0,00 €', 'Sparen & Anlegen -760,00 €']
+      const after = [
+        'Sonstige Ausgaben -10,00 €',
+        'Essen & Trinken 1 Buchung -10,00 €',
+        'Nicht mitgezählt 0',
+      ]
+      const holiday = 'Urlaubskasse 1 Buchung -50,00 €'
+      const savings = ['Musterbank 2 Buchungen -400,00 €', 'Fonds 2 Buchungen -310,00 €', holiday]
+      assert.deepEqual(await lines(), [...before, ...savings, ...after])
+      // They are folded apart from the other spending.
+      const fold = '.periodBreakdown > summary'
+      await click(fold)
+      await page(withBookings + 'render()')
+      assert.deepEqual(await lines(), [...before, ...after])
+      await press(fold)
+      assert.deepEqual(await lines(), [...before, ...savings, ...after])
+
+      await openLine('Urlaubskasse')
+      assert.deepEqual(await shown(), [
+        'Urlaubskasse',
+        now + ' · 1 Buchung',
+        'Bereits gebucht -50,00 €',
+        'Alex Beispiel | Sparen | Heute | -50,00 €',
+      ])
+      await press(close)
+      // A booking that gets a subcategory moves to its line.
+      await openLine('Musterbank')
+      assert.deepEqual((await shown()).slice(0, 2), ['Musterbank', now + ' · 2 Buchungen'])
+      await press('dialog [data-act^="edit-"]')
+      await changeCategory('Fonds')
+      await until(windowMessage, /^Buchung gespeichert/)
+      await press(back)
+      assert.deepEqual((await shown()).slice(0, 2), ['Musterbank', now + ' · 1 Buchung'])
+      await press(close)
+      const [fonds, bank, ...others] = (await lines()).slice(before.length)
+      assert.match(fonds, /^Fonds 3 Buchungen -(4|5)60,00 €$/)
+      assert.match(bank, /^Musterbank 1 Buchung -(1|2)50,00 €$/)
+      assert.deepEqual(others, [holiday, ...after])
       assert.deepEqual(errors, [])
     })
 

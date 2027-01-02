@@ -178,12 +178,13 @@ export function periodStatement(base, offset = 0) {
   }
 }
 
-// A group of the statement split into its main categories, the largest spending first.
-export function groupCategories({ s, contractOf, main }, group) {
+// A group of the statement split into its main categories, the largest spending first. Another rule
+// can name the part for each payment by its category and the payment itself.
+export function groupCategories({ s, contractOf, main }, group, partOf = main) {
   const parts = new Map()
   for (const state of ['booked', 'pending', 'expected'])
     for (const r of group[state]) {
-      const name = main(category(r, s, r.pending ? r.matchedContract : contractOf.get(r)))
+      const name = partOf(category(r, s, r.pending ? r.matchedContract : contractOf.get(r)), r)
       if (!parts.has(name)) parts.set(name, { name, booked: [], pending: [], expected: [] })
       parts.get(name)[state].push(r)
     }

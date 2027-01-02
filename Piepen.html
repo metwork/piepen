@@ -4203,8 +4203,8 @@ dialog .row.acct {
   min-height: 28px;
   margin-bottom: 9px;
 }
-/* What a period is made of: lines that open a window, the categories of the other spending and
-   what stayed empty. */
+/* What a period is made of: lines that open a window, others that unfold into their parts and what
+   stayed empty. */
 .periodBreakdown summary,
 .periodLine,
 .periodEmpty {
@@ -9652,11 +9652,11 @@ function recurringTracks(rest, canonical, s, generic, today, starts) {
   const rule = salaryRule(s, [canonical, ...starts.map((x) => x.id)], starts);
   const tracks = canSplit && rest.length >= 3 && crowded ? trackRows(rest, today, [], rule) : [];
   const recurring = tracks.filter(recurs);
-  const split = recurring.length >= 2 && (rest[0].amount > 0 || (starts.length || recurring.length <= 6) && recurring.some(
+  const split2 = recurring.length >= 2 && (rest[0].amount > 0 || (starts.length || recurring.length <= 6) && recurring.some(
     (t2) => t2.length >= 3 || purpose(t2[0]) || t2[0].amount !== recurring[0][0].amount || canonical !== cycleKey(t2[0])
   )) || recurring.length && (rest[0].amount > 0 || generic);
   const single = crowded ? recurring.length === 1 && recurring[0] : rest.slice().sort(byDate);
-  return { recurring, split, single };
+  return { recurring, split: split2, single };
 }
 function withoutOthers(rest, recurring) {
   const [track] = recurring;
@@ -9801,12 +9801,12 @@ function partnerSeries(s, today, saved2, canonical, manual, rest) {
     if (payments2.length !== rest.length) rest = payments2;
   }
   const generic = viaService(merchant(rest[0])) && canonical === cycleKey(rest[0]);
-  const { recurring, split, single } = recurringTracks(rest, canonical, s, generic, today, starts);
+  const { recurring, split: split2, single } = recurringTracks(rest, canonical, s, generic, today, starts);
   if (generic && !pinned.length && !manual.length && !starts.length) return [];
-  if (!split) rest = withoutOthers(rest, recurring);
-  if (!split && !manual.length)
+  if (!split2) rest = withoutOthers(rest, recurring);
+  if (!split2 && !manual.length)
     return allowed([[!named && single && savedId(s, starts, [single], single) || base2, rest]]);
-  const series = split ? recurring : [rest.slice().sort(byDate)];
+  const series = split2 ? recurring : [rest.slice().sort(byDate)];
   const used = /* @__PURE__ */ new Set();
   if (named && s.plans?.[base2]?.amount)
     series.sort(
@@ -10507,13 +10507,13 @@ function splitStyles(s) {
   }
 }
 function splitShops(s, rowsOf) {
-  const split = ([id, shop]) => {
+  const split2 = ([id, shop]) => {
     const names2 = { name: [id, shop.name, ...shop.aliases].join(" ") };
     return [id, { ...shop, cat: partOf(shop.cat, rowsOf("shop:" + id), [names2]) }];
   };
   const shops = Object.entries(s.shops || {});
   if (shops.some(([, shop]) => isSplit(shop.cat)))
-    s.shops = Object.fromEntries(shops.map((item) => isSplit(item[1].cat) ? split(item) : item));
+    s.shops = Object.fromEntries(shops.map((item) => isSplit(item[1].cat) ? split2(item) : item));
 }
 function splitRows(s, rowsOf) {
   const added = { Einnahmen: "Mieteinnahmen", Freizeit: "Kino" };
@@ -12101,11 +12101,11 @@ function periodStatement(base2, offset2 = 0) {
     expected: Object.values(counted).some((g) => g.expected.length)
   };
 }
-function groupCategories({ s, contractOf, main }, group2) {
+function groupCategories({ s, contractOf, main }, group2, partOf2 = main) {
   const parts2 = /* @__PURE__ */ new Map();
   for (const state of ["booked", "pending", "expected"])
     for (const r of group2[state]) {
-      const name = main(category(r, s, r.pending ? r.matchedContract : contractOf.get(r)));
+      const name = partOf2(category(r, s, r.pending ? r.matchedContract : contractOf.get(r)), r);
       if (!parts2.has(name)) parts2.set(name, { name, booked: [], pending: [], expected: [] });
       parts2.get(name)[state].push(r);
     }
@@ -12680,7 +12680,7 @@ function example() {
 // web/ui/state.mjs
 var storage = localStorage.getItem("finanzmomo-v1") !== null ? "finanzmomo-v1" : "piepen-v1";
 var saved = JSON.parse(localStorage.getItem(storage) || "null");
-var unfolded = () => /* @__PURE__ */ new Set([...Object.keys(byKind()), "otherSpending"]);
+var unfolded = () => /* @__PURE__ */ new Set([...Object.keys(byKind()), "savedMoney", "otherSpending"]);
 var app = {
   today: localDay(),
   saved,
@@ -15800,8 +15800,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.02";
-var fingerprint = "6cfe577ffa7c";
+var version = "2027.01.02-2";
+var fingerprint = "62452fb7f770";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -18707,7 +18707,7 @@ function planForm(c, draft = {}) {
   const value = { ...saved2, ...draft.values };
   const nameBy = (r) => shopTitle({ ...r, name: contractName(r, plan, app.data) });
   const automatic = fresh ? "" : category(c.rows[0] || source, app.data);
-  const categoryLine2 = choice(
+  const categoryLine = choice(
     t("Category"),
     categoryField("planCat", value.planCat, automaticText(automatic), {
       auto: automatic,
@@ -18720,8 +18720,8 @@ function planForm(c, draft = {}) {
     partnerLine(value, ' placeholder="' + t("As the bank writes it") + '"') + partnerOffers(),
     amountLine(value.planned, money(0)),
     dates
-  ) + box2(accountLine2(value), categoryLine2, bookingLines) : box2(
-    categoryLine2,
+  ) + box2(accountLine2(value), categoryLine, bookingLines) : box2(
+    categoryLine,
     // Left empty it is the automatic amount, which stands in the header.
     amountLine(value.planned, source ? "" : t("Automatic")),
     dates
@@ -19128,7 +19128,7 @@ function paymentRows(items, { weekday = false } = {}) {
   }).join("");
 }
 function paymentDialog(arg, back) {
-  const split = arg.indexOf("-"), index2 = Number(arg.slice(0, split)), due = arg.slice(split + 1);
+  const split2 = arg.indexOf("-"), index2 = Number(arg.slice(0, split2)), due = arg.slice(split2 + 1);
   const c = app.active[index2];
   if (!c) return;
   const event = payments(app.data, app.today, due, [c]).find((r) => r.date === due);
@@ -19492,26 +19492,32 @@ function partLine(part, content2, style) {
   parts.push(part);
   return btn("part-" + (parts.length - 1), content2 + icon("right"), style);
 }
-var categoryLine = ({ name, ...bookings2 }) => partLine(
-  {
-    title: esc(labelText(name)),
-    find: () => groupCategories(base(), statement().groups.other).find((c) => c.name === name)
-  },
-  dot(name) + "<span>" + esc(labelText(name)) + "<small>" + count(all(bookings2)) + "</small></span><b>" + fmt(sum(all(bookings2))) + "</b>",
-  "row compareRow"
-);
+var unfolding = { savings: "savedMoney", other: "otherSpending" };
+var isOwnSaving = (cat) => parentOf(app.data, cat) === special.savings;
+var payee2 = (r) => shopTitle(app.active.find((c) => c.id === contractIdOf(r)) || r);
+var savedAs = (cat, r) => isOwnSaving(cat) ? cat : payee2(r);
+var split = (id, group2 = statement().groups[id]) => groupCategories(base(), group2, id === "savings" ? savedAs : void 0);
+function splitLine(id, { name, ...bookings2 }) {
+  const cat = id === "other" || isOwnSaving(name) ? name : special.savings;
+  const title2 = esc(name === cat ? labelText(cat) : name);
+  return partLine(
+    { title: title2, find: () => split(id).find((part) => part.name === name) },
+    dot(cat) + "<span>" + title2 + "<small>" + count(all(bookings2)) + "</small></span><b>" + fmt(sum(all(bookings2))) + "</b>",
+    "row compareRow"
+  );
+}
 function groupLine(id, group2) {
   const list = all(group2);
   const total = id === "ignored" ? list.length : fmt(sum(list));
   const line4 = "<span>" + group2.name + "</span><b>" + total + "</b>";
   if (!list.length) return '<div class="periodEmpty">' + line4 + "</div>";
-  if (id !== "other")
+  if (!unfolding[id])
     return partLine(
       { title: group2.name, ignored: id === "ignored", find: () => statement().groups[id] },
       line4,
       "periodLine"
     );
-  return '<details class="periodBreakdown"' + foldState("otherSpending") + "><summary>" + line4 + icon("down") + "</summary>" + groupCategories(base(), group2).map(categoryLine).join("") + "</details>";
+  return '<details class="periodBreakdown"' + foldState(unfolding[id]) + "><summary>" + line4 + icon("down") + "</summary>" + split(id, group2).map((part) => splitLine(id, part)).join("") + "</details>";
 }
 function statementParts(groups) {
   parts = [];
@@ -19536,12 +19542,12 @@ function showPart(part, top = 0) {
   dialog.scrollTop = top;
   $(".partList").onclick = (e) => {
     const act = e.target.closest("[data-act]")?.dataset.act || "";
-    const split = act.indexOf("-");
-    const open = openers[act.slice(0, split)];
+    const split2 = act.indexOf("-");
+    const open = openers[act.slice(0, split2)];
     if (!open) return;
     e.stopPropagation();
     const { scrollTop } = dialog;
-    open(act.slice(split + 1), { label: part.title, open: () => showPart(part, scrollTop) });
+    open(act.slice(split2 + 1), { label: part.title, open: () => showPart(part, scrollTop) });
   };
 }
 function openPart(index2) {
@@ -19955,7 +19961,7 @@ function findAccounts(s, list) {
 function partnerNames(s, pairs) {
   const both = [...pairs].map(([r, x]) => ({ r, x, payee: payeeName(x, s) })).sort((a, b) => b.r.date.localeCompare(a.r.date));
   const services = both.filter(({ x }) => serviceOf(x.name));
-  const known2 = both.filter(({ x, payee: payee2 }) => !serviceOf(payee2) && x.name !== unnamed2);
+  const known2 = both.filter(({ x, payee: payee3 }) => !serviceOf(payee3) && x.name !== unnamed2);
   const clues = [
     (r) => r.contract && "contract " + r.contract,
     (r) => "name " + key(r),
@@ -19967,7 +19973,7 @@ function partnerNames(s, pairs) {
   function sameParty(r) {
     for (const [i, { of, groups }] of clues.entries()) {
       const list = of(r) && groups.get(of(r)) || [];
-      const same = list.filter(({ payee: payee2 }) => payee2 === list[0].payee);
+      const same = list.filter(({ payee: payee3 }) => payee3 === list[0].payee);
       if (list.length && (!i || same.length * 4 >= list.length * 3)) return list[0];
     }
   }
@@ -21766,12 +21772,12 @@ var actionsWithArgument = {
 };
 async function runAction(button) {
   const act = button.dataset.act;
-  const split = act.indexOf("-");
-  const name = split < 0 ? act : act.slice(0, split);
-  const table2 = split < 0 ? actions : actionsWithArgument;
+  const split2 = act.indexOf("-");
+  const name = split2 < 0 ? act : act.slice(0, split2);
+  const table2 = split2 < 0 ? actions : actionsWithArgument;
   if (!Object.hasOwn(table2, name)) return;
   try {
-    await table2[name](split < 0 ? button : act.slice(split + 1));
+    await table2[name](split2 < 0 ? button : act.slice(split2 + 1));
   } catch (e) {
     notice(e.message);
   }

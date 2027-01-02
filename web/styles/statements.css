@@ -44,8 +44,8 @@
   min-height: 28px;
   margin-bottom: 9px;
 }
-/* What a period is made of: lines that open a window, the categories of the other spending and
-   what stayed empty. */
+/* What a period is made of: lines that open a window, others that unfold into their parts and what
+   stayed empty. */
 .periodBreakdown summary,
 .periodLine,
 .periodEmpty {

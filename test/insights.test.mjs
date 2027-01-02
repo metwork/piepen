@@ -209,6 +209,34 @@ test('Other spending is split into its main categories, the largest first', () =
   )
   assert.deepEqual(groupCategories(b, periodStatement(b, -5).groups.other), [])
 })
+test('A group of the statement can be split by another rule as well', () => {
+  const s = state(
+    [
+      ['2026-12-03', 'Musterbank', -15000, { cat: 'Sparen' }],
+      ['2026-12-10', 'Testdepot', -20000, { cat: 'Fonds' }],
+      ['2026-12-12', 'Musterbank', -9000, { cat: 'Sparen' }],
+      ['2026-12-14', 'Goldhaus Muster', -3000, { cat: 'Fonds' }],
+    ],
+    { labels: { Fonds: { parent: 'Sparen' } } },
+  )
+  const hold = { account: 'main', name: 'Musterbank', pending: true, status: 'PDNG', cat: 'Sparen' }
+  s.accounts[0].pending = [{ ...hold, date: '2026-12-16', amount: -1000 }]
+  const b = base(s)
+  const { savings } = periodStatement(b).groups
+  const split = (rule) =>
+    groupCategories(b, savings, rule).map((p) => [
+      p.name,
+      ...['booked', 'pending'].map((state) => p[state].map((r) => r.amount / 100).sort()),
+    ])
+  assert.deepEqual(split(), [['Sparen', [-150, -200, -30, -90], [-10]]])
+  assert.deepEqual(
+    split((cat, r) => (cat === 'Fonds' ? cat : r.name)),
+    [
+      ['Musterbank', [-150, -90], [-10]],
+      ['Fonds', [-200, -30], []],
+    ],
+  )
+})
 test('Pay cycles in a row carry the names of consecutive months', () => {
   const cycles = (days) => {
     const rows = days.map((date) => [date, 'Gehalt Studio', 300000])
