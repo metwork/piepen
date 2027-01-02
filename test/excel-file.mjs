@@ -90,14 +90,16 @@ const titles = {
   sub: 'Analyse-Unterkategorie',
   contract: 'Analyse-Vertrags-ID',
   transfer: 'Analyse-Umbuchung',
+  excluded: 'Analyse-Vom frei verfuegbaren Einkommen ausgeschlossen',
   id: 'Buchungs-ID',
   original: 'Referenz-Original-ID',
   tags: 'Tags',
 }
+const usual = { currency: 'EUR', transfer: 'nein', excluded: 'nein' }
 // Days count from 1899-12-30 and amounts are in euros. The latest booking stands first.
 export function finanzguruFile(rows, options) {
   const lines = rows
-    .map((r, i) => ({ currency: 'EUR', transfer: 'nein', id: 'b' + i, title: 'Girokonto', ...r }))
+    .map((r, i) => ({ id: 'b' + i, title: 'Girokonto', ...usual, ...r }))
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((r) => ({
       ...r,

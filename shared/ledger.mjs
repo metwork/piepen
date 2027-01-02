@@ -293,6 +293,7 @@ export const rowKey = (r) =>
 const additions = (r) => ({
   cat: r?.cat,
   fileCat: r?.fileCat,
+  fileContract: r?.fileContract,
   noTransfer: r?.noTransfer,
   noTraining: r?.noTraining,
   noRule: r?.noRule,

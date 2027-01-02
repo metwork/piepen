@@ -1,10 +1,11 @@
 // Built-in categories, their hierarchy and the automatic categorization.
-import { categoryName, special } from './category-names.mjs'
+import { categoryName, regularIncome, special } from './category-names.mjs'
 import { purposeCountries, shopCountry } from './countries.mjs'
 import { t } from './language.mjs'
 import { findShop, mccCategory } from './merchants.mjs'
 import { paidTo } from './payees.mjs'
-import { shopText, viaService } from './payment-services.mjs'
+import { purposeText, serviceOf, shopText, viaService } from './payment-services.mjs'
+import { isCardPayment } from './purchases.mjs'
 import { wordsInName, wordsInPurpose } from './purposes.mjs'
 import { key, merchant, withoutVisa } from './rows.mjs'
 import { shopTypes } from './shop-types.mjs'
@@ -276,6 +277,18 @@ export function learnedCategory(r, s) {
     return ''
   return (r.amount > 0 && ruleFor(to, received, s)) || ruleFor(to, '', s)
 }
+// One person can get the rent as well as a share of the electricity, and the purpose says which. So in
+// older bookings from a file it counts more than the answer for the partner and than the file. Shops,
+// services and employers can have such a word in their name, which says nothing.
+const shares = /\b(?:(miete)\b|(internet)\b|strom(?!ae|b|er|tank)[a-zäöüß]*|(?:gas|heizung)\b)/i
+function statedShare(r, s, learned) {
+  if (!r.fileCat || [learned, r.fileCat].some((cat) => regularIncome.includes(cat))) return
+  const [match, rent, internet] = shares.exec(purposeText(r.note)) || []
+  if (!match || isCardPayment(r) || serviceOf(r.name) || (r.amount < 0 && findShop(r, s))) return
+  const home = internet ? 'Internet & Telefon' : 'Strom & Gas'
+  const cat = rent ? (r.amount > 0 ? 'Mieteinnahmen' : 'Miete') : home
+  return { cat, match, byWording: true }
+}
 // Nothing fits these bookings, and the user agreed with the general category. Payments in the other
 // direction are another matter, and whatever Piepen recognizes still comes first.
 const general = (r) => '|' + Math.sign(r.amount)
@@ -290,6 +303,8 @@ export function categoryInfo(r, s, contractId) {
   const agreed = !r.noRule && s.plans?.[contractId]?.cat
   if (agreed) return { cat: agreed, contract: true }
   const learned = learnedCategory(r, s)
+  const share = statedShare(r, s, learned)
+  if (share) return share
   if (learned) return { cat: learned, learned: true }
   const shop = r.amount < 0 && findShop(r, s)
   const found = shop && { cat: shop.cat, match: shop.name, shop: true }

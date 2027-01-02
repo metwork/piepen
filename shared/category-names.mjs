@@ -13,6 +13,13 @@ export const special = Object.freeze({
   cash: 'Bargeld',
   other: 'Sonstiges',
 })
+// What an employer or an office pays again and again.
+export const regularIncome = [
+  special.salary,
+  'Rente & Pension',
+  'Kindergeld',
+  'Staatliche Leistungen',
+]
 
 // What the built-in categories are called in English. They are stored under their German names and
 // only translated when they are shown, so the language can change at any time.

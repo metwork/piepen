@@ -1043,6 +1043,10 @@ uiTest(
         })
         booking({ name: 'Direktbank', amount: -25000, date: month(start, -1) })
         booking({ name: 'Testladen', amount: -25000, date: month(start, -2), contractId: id })
+        // An older one from a file is out again, but still leads to the contract.
+        const older = booking({
+          name: 'Testladen', amount: -25000, date: month(start, -3), fileContract: id, contractId: 'none',
+        })
         openContract('Bausparen')
         const lines = () =>
           [...document.querySelectorAll('.contractBookings .contractPayment')].map((line) => [
@@ -1052,7 +1056,9 @@ uiTest(
         const before = lines()
         set('partner', 'Musterbank')
         const after = lines()
+        const leads = [older.fileContract === id]
         submit()
+        leads.push(older.fileContract === contract('Bausparen').id)
         const names = (title) => contract(title).rows.map((r) => r.name)
         const rows = names('Bausparen')
         // With the same partner as its contract now, it would come back on its own.
@@ -1078,7 +1084,7 @@ uiTest(
         const left = lines()
         submit()
         const out = kino.map((r) => r.contractId === 'none')
-        return { others, direction, before, after, rows, own, none, left, kino: names('Kino'), out }`,
+        return { others, direction, before, after, leads, rows, own, none, left, kino: names('Kino'), out }`,
       )
       assert.equal(Object.keys(seen.others).length, 8)
       for (const [name, kinds] of Object.entries(seen.others))
@@ -1092,6 +1098,7 @@ uiTest(
         ['removed', 'Wird entfernt'],
         ['kept', 'Testladen'],
       ])
+      assert.deepEqual(seen.leads, [true, true], 'the identifier only changes with saving')
       assert.deepEqual(seen.rows, ['Testladen'])
       assert.deepEqual([seen.own, seen.none], [[['kept', null]], []])
       assert.deepEqual(seen.left, [

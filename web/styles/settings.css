@@ -325,6 +325,9 @@ form:has(.importHead) > .settingsBack {
 .importHead .badge {
   color: var(--accent);
 }
+.accountEnd {
+  white-space: nowrap;
+}
 .importHead + .prefs {
   margin-top: 4px;
 }

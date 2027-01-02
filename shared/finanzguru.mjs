@@ -24,6 +24,7 @@ const columns = {
   sub: 'Analyse-Unterkategorie',
   contract: 'Analyse-Vertrags-ID',
   transfer: 'Analyse-Umbuchung',
+  excluded: 'Analyse-Vom frei verfügbaren Einkommen ausgeschlossen',
   id: 'Buchungs-ID',
   original: 'Referenz-Original-ID',
   tags: 'Tags',
@@ -56,9 +57,12 @@ const names = new Map(
     ...Object.entries(renamed).flatMap(([cat, list]) => list.map((x) => [x, cat])),
   ].map(([name, cat]) => [fold(name), cat]),
 )
-// Without a category that says something, Piepen looks for one itself.
-function categoryOf(r) {
-  if (r.transfer === 'ja') return special.transfer
+// What does not count there: transfers, and what somebody has excluded.
+const isLeftOut = (r) => r.transfer === 'ja' || r.excluded === 'ja'
+// Such a booking does not count here either. Without a category that says something, Piepen looks
+// for one itself.
+function categoryOf(r, parts) {
+  if (r.transfer === 'ja' || parts.every(isLeftOut)) return special.transfer
   const cat = names.get(fold(r.sub)) || names.get(fold(r.main)) || ''
   return cat === special.other ? '' : cat
 }
@@ -92,6 +96,9 @@ export async function readExport(buffer) {
     .filter((r) => validDate(r.date) && r.account && r.amount)
   if (list.length && list[0].date < list.at(-1).date) list.reverse()
   const ids = new Set(list.map((r) => r.id).filter(Boolean))
+  // The whole of a split booking is always excluded there, because its parts count.
+  const parts = Map.groupBy(list, (r) => r.original)
+  const partsOf = (r) => (r.id && parts.get(r.id)) || [r]
   return list
     .filter((r) => !ids.has(r.original))
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -109,6 +116,6 @@ export async function readExport(buffer) {
         contract: r.contract,
         memo: r.tags,
       }
-      return { ...row, cat: depositCategory(categoryOf(r), row) }
+      return { ...row, cat: depositCategory(categoryOf(r, partsOf(r)), row) }
     })
 }

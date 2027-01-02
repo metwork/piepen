@@ -1,6 +1,6 @@
 // Comparisons over several periods: categories, budgets, savings, fixed costs, unusual
 // bookings, the year in review and the emergency fund.
-import { special } from './category-names.mjs'
+import { regularIncome, special } from './category-names.mjs'
 import { category, parentOf } from './categories.mjs'
 import { payeeName } from './contract-groups.mjs'
 import {
@@ -340,7 +340,6 @@ export const monthlyCosts = (active) =>
   )
 
 // Recurring income only. A bonus, a refund or a private sale does not raise it.
-const regularIncome = [special.salary, 'Rente & Pension', 'Kindergeld', 'Staatliche Leistungen']
 function monthlyIncome(base) {
   const { list } = base.complete(0, 6)
   const typical = (accept) =>

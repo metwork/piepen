@@ -36,6 +36,10 @@ import { taught } from './own-payments.mjs'
 import { serviceOf } from './payment-services.mjs'
 import { cycleKey } from './rows.mjs'
 
+// What a file says about older payments follows a contract that gets another identifier.
+function renameInFile(s, from, to) {
+  for (const r of s.rows) if (r.fileContract === from) r.fileContract = to
+}
 export function setContract(s, oldId, { name, account, amount, start, interval, cat, title, end }) {
   name = name.trim()
   if (!name || !s.accounts.some((a) => a.id === account))
@@ -66,8 +70,9 @@ export function setContract(s, oldId, { name, account, amount, start, interval, 
     while (s.plans[base + '#' + n] || s.cycles[base + '#' + n] != null) n++
     id = base + '#' + n
   }
-  if (oldId && oldId !== id) for (const r of s.rows) if (r.contractId === oldId) delete r.contractId
   if (oldId && oldId !== id) {
+    for (const r of s.rows) if (r.contractId === oldId) delete r.contractId
+    renameInFile(s, oldId, id)
     delete s.plans[oldId]
     delete s.cycles[oldId]
   }
@@ -499,12 +504,13 @@ export function contracts(
   return list.sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999'))
 }
 // The payments of a contract among all of its partner. Others are outside of the rhythm and
-// have another amount, unless the user assigned them.
-function steady(rows, today) {
+// have another amount, unless the user or a file assigned them.
+function steady(id, rows, today) {
   const tracks = trackRows(rows, today)
   const enough = Math.min(3, Math.max(...tracks.map((track) => track.length)))
   const regular = tracks.filter((track) => track.length >= enough).flat()
-  return rows.filter((r) => r.contractId || regular.some((x) => x === r || closePrice(x, r)))
+  const assigned = (r) => r.contractId || r.fileContract === id
+  return rows.filter((r) => assigned(r) || regular.some((x) => x === r || closePrice(x, r)))
 }
 // The contract of each booking, by its id. One that stopped or is not recognized any more keeps
 // its bookings if there is a category for it. What comes after its end stands alone again.
@@ -515,7 +521,7 @@ export function bookingContracts(s, today, active) {
   }
   for (const [id, rows] of contractGroups(s, today)) {
     const { cat, end } = s.plans?.[id] || {}
-    if (cat) add(id, steady(rows, today), end)
+    if (cat) add(id, steady(id, rows, today), end)
   }
   for (const c of active) add(c.id, c.rows, c.end)
   return result
@@ -529,7 +535,7 @@ export function dropContract(s, id, rows, today) {
     if (to === id) dropContract(s, from, [], today)
   const groups = contractGroups(s, today)
   // A payment on each account, because the contract can have moved to another one.
-  const own = (groups.get(id) || []).filter((r) => !r.contractId)
+  const own = (groups.get(id) || []).filter((r) => !r.contractId && r.fileContract !== id)
   const paid = new Map(own.map((r) => [partnerKey(r, s), r]))
   delete s.plans[id]
   delete s.cycles[id]
@@ -605,6 +611,7 @@ export function leaveAccount(s, account, today) {
       if (id in saved) saved[to] = saved[id]
       delete saved[id]
     }
+    renameInFile(s, id, to)
   }
 }
 // Removes an account with its bookings and the contracts that were entered for it by hand.

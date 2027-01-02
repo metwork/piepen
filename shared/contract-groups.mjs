@@ -678,7 +678,34 @@ function groupRows(s, today) {
     for (const [id, list] of divide(assignManual(rows, manual, keeps, add)))
       for (const r of list) add(id, r)
   }
-  return joinAccountChanges(groups, s)
+  return addFromFile(joinAccountChanges(groups, s), s)
+}
+// A file can know that older payments belong to a contract although Piepen does not find them on its
+// own. They come last, so they change nothing about what it finds. Without that contract they stay
+// where they are, and also in one that the user has made of older payments or begun with one.
+function addFromFile(groups, s) {
+  // With other payments of the same partner, an unconfirmed contract is named after its first one.
+  // These came later, so it is the contract that began first.
+  const present = (id) =>
+    groups.has(id) ? id : [...groups.keys()].filter((x) => x.startsWith(id + '|')).sort()[0]
+  const moving = new Map()
+  for (const r of s.rows)
+    if (r.fileContract && r.amount && !r.transfer && !r.contractId && !s.refunds?.has(r)) {
+      const id = present(r.fileContract)
+      if (id) moving.set(r, id)
+    }
+  if (!moving.size) return groups
+  for (const [id, rows] of groups) {
+    const older = rows.filter((r) => r.imported)
+    const mine = older.length === rows.length || older.some((r) => id.endsWith(ownId('', r)))
+    const stay = mine && settled(s, id)
+    const rest = stay ? rows : rows.filter((r) => !moving.has(r))
+    for (const r of rest) moving.delete(r)
+    groups.set(id, rest)
+  }
+  for (const [r, id] of moving) groups.get(id).push(r)
+  for (const [id, rows] of groups) if (!rows.length && !settled(s, id)) groups.delete(id)
+  return groups
 }
 // Merchant recognition is supporting evidence, never a schedule on its own.
 const subscriptionCategories = new Set(['Streaming', 'KI-Abos', 'Hosting & Server'])

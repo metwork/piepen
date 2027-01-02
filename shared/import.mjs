@@ -1,11 +1,13 @@
 // Adds older bookings from a file to those of the banks, and takes them back again. The bookings of
 // an import carry its number. They have no id of a bank, so a sync leaves them alone.
+import { bankOf } from './bank-codes.mjs'
 import { special } from './category-names.mjs'
-import { partnerName, payeeName } from './contract-groups.mjs'
-import { removeAccount } from './contracts.mjs'
+import { partnerKey, partnerName, payeeName, withGroupCache } from './contract-groups.mjs'
+import { bookingContracts, removeAccount } from './contracts.mjs'
 import { day, distance } from './dates.mjs'
+import { paymentContracts } from './forecast.mjs'
 import { t } from './language.mjs'
-import { ownerEvidence } from './ledger.mjs'
+import { ownerEvidence, prepare, rowKey } from './ledger.mjs'
 import { paidTo } from './payees.mjs'
 import { serviceOf } from './payment-services.mjs'
 import { cardDates } from './purchases.mjs'
@@ -81,6 +83,16 @@ function partnerNames(s, pairs) {
   }
 }
 
+// Most accounts are only called by their kind in the file, so the bank tells them apart.
+function accountName(title, number) {
+  const bank = bankOf(number)
+  const words = bank.split(/[ -]/).filter((word) => !/^bank$/i.test(word))
+  const named = new RegExp('\\b(?:' + words.join('|') + ')', 'i').test(title)
+  const kind = bank && /^(?:giro|bank)?konto$/i.test(title) ? '' : title
+  const name = [named ? '' : bank, kind].filter(Boolean).join(' ') || t('Account')
+  return name + (isIban(number) ? ' …' + number.slice(-4) : '')
+}
+
 const january = (year) => year + '-01-01'
 // The file often begins with a single account and grows complete later. So it is cut at the start of
 // a year: from the suggested one on it holds at least half as many bookings a month as lately.
@@ -130,6 +142,8 @@ export async function planImport(s, file, today) {
     a.fresh = a.rows.filter((r) => !same.has(r) && (!first || r.date < first))
   }
   const nameOf = partnerNames(s, pairs)
+  // The contract that each booking has in the file, also those that are in Piepen already.
+  const contracts = new Map([...pairs].map(([r, x]) => [rowKey(x), r.contract]))
   const booking = (r, account) => {
     const iban = isIban(r.iban) && r.iban
     const peer = known.get(iban)
@@ -144,6 +158,7 @@ export async function planImport(s, file, today) {
       ...(r.cat && { fileCat: r.cat }),
       ...(r.memo && { memo: r.memo }),
     }
+    contracts.set(rowKey(row), r.contract)
     return { ...row, ...cardDates({ ...row, transfer: r.cat === special.transfer }, today) }
   }
   const adding = accounts.filter((a) => a.fresh.length)
@@ -151,21 +166,21 @@ export async function planImport(s, file, today) {
   return {
     known: pairs.size,
     foreign: file.filter((r) => r.foreign).length,
+    contracts,
     ...(fresh.length && findStart(rows, fresh)),
     accounts: adding.map((a) => {
       const { title, balance } = a.rows[0]
-      const ending = isIban(a.number) ? a.number.slice(-4) : ''
       return {
         id: a.id || a.newId,
         exists: !!a.id,
-        ending,
+        ending: isIban(a.number) ? a.number.slice(-4) : '',
         rows: a.fresh.map((r) => booking(r, a.id || a.newId)),
         // What a missing account starts with. The bank no longer fetches it, so it is closed.
         account: {
           id: a.newId,
           own: a.own,
-          ...(ending && { iban: a.number }),
-          name: (title || t('Account')) + (ending && ' …' + ending),
+          ...(isIban(a.number) && { iban: a.number }),
+          name: accountName(title, a.number),
           kind: /tagesgeld|festgeld|spar(?!kasse|da)/i.test(title) ? 'Sparkonto' : 'Girokonto',
           balance: balance || 0,
           closed: true,
@@ -175,8 +190,39 @@ export async function planImport(s, file, today) {
   }
 }
 
+// The file knows which payments are one contract, also after a change of the account, the partner or
+// the amount. Those that were here before tell which one of Piepen that is, and the payments of this
+// import go on with it, unless the user said that payments to their partner are none.
+function continueContracts(s, id, contracts, today) {
+  const find = () => withGroupCache(() => bookingContracts(s, today, paymentContracts(s, today)))
+  const before = find()
+  const sides = Map.groupBy(s.rows, (r) => {
+    const number = contracts.get(rowKey(r))
+    return number && number + '|' + Math.sign(r.amount)
+  })
+  for (const [side, rows] of sides) {
+    const added = rows.filter((r) => r.imported === id)
+    const found = [rows.filter((r) => r.imported !== id), added]
+      .map((list) => new Set(list.flatMap((r) => before.get(r) || [])))
+      .find((ids) => ids.size)
+    // Of several contracts nothing tells which one goes on.
+    if (!side || found?.size !== 1) continue
+    const [contract] = found
+    for (const r of added)
+      if (before.get(r) !== contract && s.cycles[partnerKey(r, s)] !== 0) r.fileContract = contract
+  }
+  // Piepen must still recognize all contracts that it has found on its own.
+  const after = find()
+  const lost = new Set(
+    [...before].filter(([r, x]) => !r.fileContract && after.get(r) !== x).map(([, x]) => x),
+  )
+  for (const r of s.rows)
+    if (r.imported === id && (lost.has(r.fileContract) || lost.has(before.get(r))))
+      delete r.fileContract
+}
+
 // Adds the bookings of the chosen accounts from a day on and returns the number of the import.
-export function applyImport(s, accounts, from, today) {
+export function applyImport(s, { accounts, contracts }, from, today) {
   const id = String(1 + Math.max(0, ...(s.imports || []).map((x) => +x.id)))
   const added = []
   for (const { exists, account, rows } of accounts) {
@@ -186,6 +232,7 @@ export function applyImport(s, accounts, from, today) {
   }
   s.rows = [...s.rows, ...added].sort((a, b) => b.date.localeCompare(a.date))
   s.imports = [...(s.imports || []), { id, date: today }]
+  continueContracts(prepare(s), id, contracts, today)
   return id
 }
 // The bookings of an import that are still there, and the accounts that hold no others.
@@ -201,6 +248,9 @@ export function undoImport(s, id, today) {
   s.imports = s.imports.filter((x) => x.id !== id)
   if (s.imports.length) return
   delete s.imports
-  // A booking the bank delivered later kept the category of the file.
-  for (const r of s.rows) delete r.fileCat
+  // A booking the bank delivered later kept what the file says about it.
+  for (const r of s.rows) {
+    delete r.fileCat
+    delete r.fileContract
+  }
 }

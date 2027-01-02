@@ -3189,6 +3189,9 @@ form:has(.importHead) > .settingsBack {
 .importHead .badge {
   color: var(--accent);
 }
+.accountEnd {
+  white-space: nowrap;
+}
 .importHead + .prefs {
   margin-top: 4px;
 }
@@ -6749,6 +6752,12 @@ var special = Object.freeze({
   cash: "Bargeld",
   other: "Sonstiges"
 });
+var regularIncome = [
+  special.salary,
+  "Rente & Pension",
+  "Kindergeld",
+  "Staatliche Leistungen"
+];
 var english = {
   Drogerie: "Drugstore",
   Einnahmen: "Income",
@@ -6827,8 +6836,9 @@ var shopNames = [
   /\bihr einkauf bei([^,/]*)/i,
   /^([^/]+)\/.*\/[a-z]{2,3} ?\d\d[.-]\d\d[.-]\d{4}(?: um |T)\d/i
 ];
+var purposeText = (note) => (note || "").replace(/\s+/g, " ").replace(/^.*remittanceinformation: ?/i, "");
 function namedShop(note) {
-  const text = (note || "").replace(/\s+/g, " ").replace(/^.*remittanceinformation: ?/i, "");
+  const text = purposeText(note);
   const names2 = shopNames.map((pattern) => pattern.exec(text)?.[1].trim() || "");
   return names2.find((name) => /[\p{L}\d]/u.test(name)) || "";
 }
@@ -9194,6 +9204,15 @@ function learnedCategory(r, s) {
     return "";
   return r.amount > 0 && ruleFor(to, received, s) || ruleFor(to, "", s);
 }
+var shares = /\b(?:(miete)\b|(internet)\b|strom(?!ae|b|er|tank)[a-zäöüß]*|(?:gas|heizung)\b)/i;
+function statedShare(r, s, learned) {
+  if (!r.fileCat || [learned, r.fileCat].some((cat2) => regularIncome.includes(cat2))) return;
+  const [match, rent, internet] = shares.exec(purposeText(r.note)) || [];
+  if (!match || isCardPayment(r) || serviceOf(r.name) || r.amount < 0 && findShop(r, s)) return;
+  const home = internet ? "Internet & Telefon" : "Strom & Gas";
+  const cat = rent ? r.amount > 0 ? "Mieteinnahmen" : "Miete" : home;
+  return { cat, match, byWording: true };
+}
 var general = (r) => "|" + Math.sign(r.amount);
 var modelThreshold = 0.85;
 function categoryInfo(r, s, contractId2) {
@@ -9204,6 +9223,8 @@ function categoryInfo(r, s, contractId2) {
   const agreed = !r.noRule && s.plans?.[contractId2]?.cat;
   if (agreed) return { cat: agreed, contract: true };
   const learned = learnedCategory(r, s);
+  const share = statedShare(r, s, learned);
+  if (share) return share;
   if (learned) return { cat: learned, learned: true };
   const shop = r.amount < 0 && findShop(r, s);
   const found = shop && { cat: shop.cat, match: shop.name, shop: true };
@@ -9881,7 +9902,28 @@ function groupRows(s, today) {
     for (const [id, list] of divide(assignManual(rows2, manual, keeps, add2)))
       for (const r of list) add2(id, r);
   }
-  return joinAccountChanges(groups, s);
+  return addFromFile(joinAccountChanges(groups, s), s);
+}
+function addFromFile(groups, s) {
+  const present = (id) => groups.has(id) ? id : [...groups.keys()].filter((x) => x.startsWith(id + "|")).sort()[0];
+  const moving = /* @__PURE__ */ new Map();
+  for (const r of s.rows)
+    if (r.fileContract && r.amount && !r.transfer && !r.contractId && !s.refunds?.has(r)) {
+      const id = present(r.fileContract);
+      if (id) moving.set(r, id);
+    }
+  if (!moving.size) return groups;
+  for (const [id, rows2] of groups) {
+    const older = rows2.filter((r) => r.imported);
+    const mine = older.length === rows2.length || older.some((r) => id.endsWith(ownId("", r)));
+    const stay = mine && settled(s, id);
+    const rest = stay ? rows2 : rows2.filter((r) => !moving.has(r));
+    for (const r of rest) moving.delete(r);
+    groups.set(id, rest);
+  }
+  for (const [r, id] of moving) groups.get(id).push(r);
+  for (const [id, rows2] of groups) if (!rows2.length && !settled(s, id)) groups.delete(id);
+  return groups;
 }
 var subscriptionCategories = /* @__PURE__ */ new Set(["Streaming", "KI-Abos", "Hosting & Server"]);
 function subscription(r, s) {
@@ -10923,6 +10965,9 @@ function projected(s, id = "") {
 }
 
 // shared/contracts.mjs
+function renameInFile(s, from, to) {
+  for (const r of s.rows) if (r.fileContract === from) r.fileContract = to;
+}
 function setContract(s, oldId, { name, account: account2, amount, start, interval, cat, title: title2, end }) {
   name = name.trim();
   if (!name || !s.accounts.some((a) => a.id === account2))
@@ -10946,8 +10991,7 @@ function setContract(s, oldId, { name, account: account2, amount, start, interva
   }
   if (oldId && oldId !== id) {
     for (const r of s.rows) if (r.contractId === oldId) delete r.contractId;
-  }
-  if (oldId && oldId !== id) {
+    renameInFile(s, oldId, id);
     delete s.plans[oldId];
     delete s.cycles[oldId];
   }
@@ -11261,11 +11305,12 @@ function contracts(s, today, {
   }
   return list.sort((a, b) => (a.next || "9999").localeCompare(b.next || "9999"));
 }
-function steady(rows2, today) {
+function steady(id, rows2, today) {
   const tracks = trackRows(rows2, today);
   const enough = Math.min(3, Math.max(...tracks.map((track) => track.length)));
   const regular = tracks.filter((track) => track.length >= enough).flat();
-  return rows2.filter((r) => r.contractId || regular.some((x) => x === r || closePrice(x, r)));
+  const assigned = (r) => r.contractId || r.fileContract === id;
+  return rows2.filter((r) => assigned(r) || regular.some((x) => x === r || closePrice(x, r)));
 }
 function bookingContracts(s, today, active) {
   const result2 = /* @__PURE__ */ new Map();
@@ -11274,7 +11319,7 @@ function bookingContracts(s, today, active) {
   };
   for (const [id, rows2] of contractGroups(s, today)) {
     const { cat, end } = s.plans?.[id] || {};
-    if (cat) add2(id, steady(rows2, today), end);
+    if (cat) add2(id, steady(id, rows2, today), end);
   }
   for (const c of active) add2(c.id, c.rows, c.end);
   return result2;
@@ -11287,7 +11332,7 @@ function dropContract(s, id, rows2, today) {
   for (const [from, to] of Object.entries(s.mergedContracts || {}))
     if (to === id) dropContract(s, from, [], today);
   const groups = contractGroups(s, today);
-  const own = (groups.get(id) || []).filter((r) => !r.contractId);
+  const own = (groups.get(id) || []).filter((r) => !r.contractId && r.fileContract !== id);
   const paid = new Map(own.map((r) => [partnerKey(r, s), r]));
   delete s.plans[id];
   delete s.cycles[id];
@@ -11349,6 +11394,7 @@ function leaveAccount(s, account2, today) {
       if (id in saved2) saved2[to] = saved2[id];
       delete saved2[id];
     }
+    renameInFile(s, id, to);
   }
 }
 function removeAccount(s, id, today) {
@@ -12234,7 +12280,6 @@ function savingsHistory(base2, count2 = 12) {
 var monthlyCosts = (active) => Math.round(
   active.filter((c) => c.next && c.amount < 0).reduce((v, c) => v - c.amount / c.interval, 0)
 );
-var regularIncome = [special.salary, "Rente & Pension", "Kindergeld", "Staatliche Leistungen"];
 function monthlyIncome(base2) {
   const { list } = base2.complete(0, 6);
   const typical = (accept) => Math.round(
@@ -15196,18 +15241,18 @@ function bankState(link2) {
 }
 var activeStates = () => app.links.map(bankState).filter((s) => s.kind !== "inactive");
 var isCurrent = (s) => s.kind === "ok" || s.kind === "ending";
-function currentAccounts(banks2) {
-  const accounts = banks2.flatMap(
+function currentAccounts(banks3) {
+  const accounts = banks3.flatMap(
     ({ link: link2, kind }) => link2.accounts.filter(isFetched).map((a) => kind !== "ended" && !a.failed && isFresh(a))
   );
   const current = accounts.filter(Boolean).length;
   if (accounts.length === 1) return current ? t("Account up to date") : t("Account not up to date");
   return current < accounts.length ? t("{n} of {all} accounts up to date", { n: current, all: accounts.length }) : t("All accounts up to date");
 }
-function lastUpdate(banks2) {
+function lastUpdate(banks3) {
   const stamps = (list) => list.map((s) => s.stamp).filter(Number.isFinite);
-  const current = stamps(banks2.filter(isCurrent));
-  const time = current.length ? Math.min(...current) : Math.max(...stamps(banks2));
+  const current = stamps(banks3.filter(isCurrent));
+  const time = current.length ? Math.min(...current) : Math.max(...stamps(banks3));
   return Number.isFinite(time) ? clock(time) : "";
 }
 function dataState() {
@@ -15217,15 +15262,15 @@ function dataState() {
     "dataState " + state2
   );
   if (app.progress) return line4("sync", progressLabel("span") + progressBar(), "running");
-  const banks2 = activeStates();
-  if (!banks2.length) return "";
-  const time = lastUpdate(banks2);
-  const state = time ? currentAccounts(banks2) + " · " + t("As of {time}", { time }) : t("No bank data yet");
-  if (banks2.every(isCurrent)) return line4("check", state);
-  return line4("alert", state + missingBanks(banks2), "behind");
+  const banks3 = activeStates();
+  if (!banks3.length) return "";
+  const time = lastUpdate(banks3);
+  const state = time ? currentAccounts(banks3) + " · " + t("As of {time}", { time }) : t("No bank data yet");
+  if (banks3.every(isCurrent)) return line4("check", state);
+  return line4("alert", state + missingBanks(banks3), "behind");
 }
-function missingBanks(banks2) {
-  const missing = banks2.filter((s) => !isCurrent(s) && !needsAttention(s));
+function missingBanks(banks3) {
+  const missing = banks3.filter((s) => !isCurrent(s) && !needsAttention(s));
   if (!missing.length) return "";
   const names2 = [...new Set(missing.map((s) => s.link.name))];
   const next = Math.min(...missing.map((s) => s.link.nextSync || Infinity));
@@ -15289,12 +15334,12 @@ function bankOverview() {
     return box3(
       progressLabel("strong") + progressBar() + '<ul class="syncRows">' + progressRows() + "</ul>"
     );
-  const banks2 = activeStates();
-  if (!banks2.length) return "";
-  const next = Math.min(...banks2.map((s) => s.link.nextSync || Infinity));
-  const time = lastUpdate(banks2);
+  const banks3 = activeStates();
+  if (!banks3.length) return "";
+  const next = Math.min(...banks3.map((s) => s.link.nextSync || Infinity));
+  const time = lastUpdate(banks3);
   return box3(
-    "<strong>" + currentAccounts(banks2) + "</strong>" + (time ? "<span>" + t("Last sync {time}", { time }) + "</span>" : "") + (Number.isFinite(next) ? "<span>" + t("Next sync {time}", { time: soon(next) }) + "</span>" : "")
+    "<strong>" + currentAccounts(banks3) + "</strong>" + (time ? "<span>" + t("Last sync {time}", { time }) + "</span>" : "") + (Number.isFinite(next) ? "<span>" + t("Next sync {time}", { time: soon(next) }) + "</span>" : "")
   );
 }
 function syncResult({ successful, total, partial, paused, added, broken }, failedOnly) {
@@ -15807,8 +15852,8 @@ function refreshCircles() {
 }
 
 // shared/version.mjs
-var version = "2027.01.02-4";
-var fingerprint = "1e43a09c63f6";
+var version = "2027.01.02-5";
+var fingerprint = "56e825dfb46f";
 
 // web/ui/update.mjs
 var longestWait = 1e4;
@@ -18756,7 +18801,7 @@ function planForm(c, draft = {}) {
   let bookings2 = editBookings(draft);
   const copy = () => {
     const mine = new Set(c.rows);
-    const touched = (r) => bookings2.touches(r) || mine.has(r) || r.contractId && r.contractId === c.id;
+    const touched = (r) => bookings2.touches(r) || mine.has(r) || c.id && [r.contractId, r.fileContract].includes(c.id);
     return {
       ...app.data,
       plans: { ...app.data.plans },
@@ -19870,6 +19915,7 @@ var columns2 = {
   sub: "Analyse-Unterkategorie",
   contract: "Analyse-Vertrags-ID",
   transfer: "Analyse-Umbuchung",
+  excluded: "Analyse-Vom frei verfügbaren Einkommen ausgeschlossen",
   id: "Buchungs-ID",
   original: "Referenz-Original-ID",
   tags: "Tags"
@@ -19899,8 +19945,9 @@ var names = new Map(
     ...Object.entries(renamed).flatMap(([cat, list]) => list.map((x) => [x, cat]))
   ].map(([name, cat]) => [fold3(name), cat])
 );
-function categoryOf(r) {
-  if (r.transfer === "ja") return special.transfer;
+var isLeftOut = (r) => r.transfer === "ja" || r.excluded === "ja";
+function categoryOf(r, parts2) {
+  if (r.transfer === "ja" || parts2.every(isLeftOut)) return special.transfer;
   const cat = names.get(fold3(r.sub)) || names.get(fold3(r.main)) || "";
   return cat === special.other ? "" : cat;
 }
@@ -19928,6 +19975,8 @@ async function readExport(buffer) {
   }).filter((r) => validDate(r.date) && r.account && r.amount);
   if (list.length && list[0].date < list.at(-1).date) list.reverse();
   const ids = new Set(list.map((r) => r.id).filter(Boolean));
+  const parts2 = Map.groupBy(list, (r) => r.original);
+  const partsOf = (r) => r.id && parts2.get(r.id) || [r];
   return list.filter((r) => !ids.has(r.original)).sort((a, b) => b.date.localeCompare(a.date)).map((r) => {
     const row = {
       date: r.date,
@@ -19942,8 +19991,55 @@ async function readExport(buffer) {
       contract: r.contract,
       memo: r.tags
     };
-    return { ...row, cat: depositCategory(categoryOf(r), row) };
+    return { ...row, cat: depositCategory(categoryOf(r, partsOf(r)), row) };
   });
+}
+
+// shared/bank-codes.mjs
+var banks2 = [
+  ["N26", /^10011001/],
+  ["Revolut", /^10010178/],
+  ["Trade Republic", /^10012345/],
+  ["bunq", /^37019000/],
+  ["C24", /^50024024/],
+  ["ING", /^500(?:10517|21000)/],
+  ["DKB", /^120300/],
+  ["comdirect", /^200411/],
+  ["norisbank", /^(?:10077777|76026000)/],
+  ["Consorsbank", /^76030080/],
+  ["Targobank", /^30020900/],
+  // It is called Openbank today.
+  ["Santander", /^(?:31010833|\d{3}33300)/],
+  ["Barclays", /^20130600/],
+  ["Hanseatic Bank", /^20120700/],
+  ["Volkswagen Bank", /^270200/],
+  ["Triodos Bank", /^50031000/],
+  ["UmweltBank", /^76035000/],
+  ["Fidor", /^(?:70022200|50522222)/],
+  ["HypoVereinsbank", /^(?:(?!50120|5022|700205)\d{3}2\d\d[789]|20030000|207300|70012000)/],
+  ["Oldenburgische Landesbank", /^(?:28\d2|26[5-7]2|2562|2912)/],
+  // The online bank 1822direkt belongs to it.
+  ["Frankfurter Sparkasse", /^500502/],
+  ["Hamburger Sparkasse", /^20050550/],
+  ["Berliner Sparkasse", /^10050000/],
+  ["BW-Bank", /^60050101/],
+  ["Postbank", /^(?:\d{3}100|37011000|(?!262714|500704|520712|587712)\d{3}7\d[234])/],
+  [
+    "Sparda-Bank",
+    /^(?!200905)(?:\d{3}905|60090800|20690500|(?:12096|37060)59|33060592|36060591|40060560)/
+  ],
+  ["PSD Bank", /^(?!40090900|75090900)(?:\d{3}909|\d{3}6099[23])/],
+  ["BBBank", /^66090800/],
+  ["GLS Bank", /^430609/],
+  ["apoBank", /^30060601/],
+  ["Commerzbank", /^\d{3}[48]/],
+  ["Sparkasse", /^\d{3}5/],
+  ["Deutsche Bank", /^\d{3}7/],
+  ["Volksbank Raiffeisenbank", /^\d{3}[69]/]
+];
+function bankOf(iban) {
+  const [, code] = /^DE\d\d(\d{8})\d{10}$/.exec(iban) || [];
+  return code && banks2.find(([, pattern]) => pattern.test(code))?.[0] || "";
 }
 
 // shared/import.mjs
@@ -20002,6 +20098,14 @@ function partnerNames(s, pairs) {
     return names2.find((name) => partnerName({ ...r, name }, s) === partner) || names2[0] || r.name;
   };
 }
+function accountName2(title2, number3) {
+  const bank = bankOf(number3);
+  const words3 = bank.split(/[ -]/).filter((word2) => !/^bank$/i.test(word2));
+  const named = new RegExp("\\b(?:" + words3.join("|") + ")", "i").test(title2);
+  const kind = bank && /^(?:giro|bank)?konto$/i.test(title2) ? "" : title2;
+  const name = [named ? "" : bank, kind].filter(Boolean).join(" ") || t("Account");
+  return name + (isIban(number3) ? " …" + number3.slice(-4) : "");
+}
 var january = (year2) => year2 + "-01-01";
 function findStart(rows2, fresh) {
   const { first, last } = daysOf(rows2);
@@ -20045,6 +20149,7 @@ async function planImport(s, file, today) {
     a.fresh = a.rows.filter((r) => !same.has(r) && (!first || r.date < first));
   }
   const nameOf2 = partnerNames(s, pairs);
+  const contracts2 = new Map([...pairs].map(([r, x]) => [rowKey(x), r.contract]));
   const booking = (r, account2) => {
     const iban = isIban(r.iban) && r.iban;
     const peer = known2.get(iban);
@@ -20059,6 +20164,7 @@ async function planImport(s, file, today) {
       ...r.cat && { fileCat: r.cat },
       ...r.memo && { memo: r.memo }
     };
+    contracts2.set(rowKey(row), r.contract);
     return { ...row, ...cardDates({ ...row, transfer: r.cat === special.transfer }, today) };
   };
   const adding = accounts.filter((a) => a.fresh.length);
@@ -20066,21 +20172,21 @@ async function planImport(s, file, today) {
   return {
     known: pairs.size,
     foreign: file.filter((r) => r.foreign).length,
+    contracts: contracts2,
     ...fresh.length && findStart(rows2, fresh),
     accounts: adding.map((a) => {
       const { title: title2, balance } = a.rows[0];
-      const ending2 = isIban(a.number) ? a.number.slice(-4) : "";
       return {
         id: a.id || a.newId,
         exists: !!a.id,
-        ending: ending2,
+        ending: isIban(a.number) ? a.number.slice(-4) : "",
         rows: a.fresh.map((r) => booking(r, a.id || a.newId)),
         // What a missing account starts with. The bank no longer fetches it, so it is closed.
         account: {
           id: a.newId,
           own: a.own,
-          ...ending2 && { iban: a.number },
-          name: (title2 || t("Account")) + (ending2 && " …" + ending2),
+          ...isIban(a.number) && { iban: a.number },
+          name: accountName2(title2, a.number),
           kind: /tagesgeld|festgeld|spar(?!kasse|da)/i.test(title2) ? "Sparkonto" : "Girokonto",
           balance: balance || 0,
           closed: true
@@ -20089,7 +20195,30 @@ async function planImport(s, file, today) {
     })
   };
 }
-function applyImport(s, accounts, from, today) {
+function continueContracts(s, id, contracts2, today) {
+  const find4 = () => withGroupCache(() => bookingContracts(s, today, paymentContracts(s, today)));
+  const before2 = find4();
+  const sides = Map.groupBy(s.rows, (r) => {
+    const number3 = contracts2.get(rowKey(r));
+    return number3 && number3 + "|" + Math.sign(r.amount);
+  });
+  for (const [side2, rows2] of sides) {
+    const added = rows2.filter((r) => r.imported === id);
+    const found = [rows2.filter((r) => r.imported !== id), added].map((list) => new Set(list.flatMap((r) => before2.get(r) || []))).find((ids) => ids.size);
+    if (!side2 || found?.size !== 1) continue;
+    const [contract] = found;
+    for (const r of added)
+      if (before2.get(r) !== contract && s.cycles[partnerKey(r, s)] !== 0) r.fileContract = contract;
+  }
+  const after2 = find4();
+  const lost = new Set(
+    [...before2].filter(([r, x]) => !r.fileContract && after2.get(r) !== x).map(([, x]) => x)
+  );
+  for (const r of s.rows)
+    if (r.imported === id && (lost.has(r.fileContract) || lost.has(before2.get(r))))
+      delete r.fileContract;
+}
+function applyImport(s, { accounts, contracts: contracts2 }, from, today) {
   const id = String(1 + Math.max(0, ...(s.imports || []).map((x) => +x.id)));
   const added = [];
   for (const { exists, account: account2, rows: rows2 } of accounts) {
@@ -20099,6 +20228,7 @@ function applyImport(s, accounts, from, today) {
   }
   s.rows = [...s.rows, ...added].sort((a, b) => b.date.localeCompare(a.date));
   s.imports = [...s.imports || [], { id, date: today }];
+  continueContracts(prepare(s), id, contracts2, today);
   return id;
 }
 var importedRows = (s, id) => s.rows.filter((r) => r.imported === id);
@@ -20112,7 +20242,10 @@ function undoImport(s, id, today) {
   s.imports = s.imports.filter((x) => x.id !== id);
   if (s.imports.length) return;
   delete s.imports;
-  for (const r of s.rows) delete r.fileCat;
+  for (const r of s.rows) {
+    delete r.fileCat;
+    delete r.fileContract;
+  }
 }
 
 // web/ui/notifications.mjs
@@ -20502,6 +20635,7 @@ function startHint({ complete, before: before2 }, from) {
     return from < complete ? t("Before {month} the file has far fewer transactions", month3) : t("Before that the file has far fewer transactions");
   return from < complete ? t("Before {month} the file has only one account", month3) : t("Before that the file has only one account");
 }
+var accountTitle = (name) => esc(name).replace(/…\d+$/, '<span class="accountEnd">$&</span>');
 var otherFile = () => backLink("importPage", t("Choose another file"));
 function preview(plan) {
   const { accounts, known: known2, foreign, start, starts } = plan;
@@ -20530,7 +20664,7 @@ function preview(plan) {
     a.name,
     {
       badge: a.exists && accountBadge(a.id) || badge("accounts"),
-      title: esc(a.exists ? account(a.id).name : a.account.name),
+      title: accountTitle(a.exists ? account(a.id).name : a.account.name),
       hint: " "
     },
     !isUnwanted(a)
@@ -20549,7 +20683,7 @@ function preview(plan) {
     async () => {
       const found = new Set(app.active.flatMap((c) => [c.id, ...c.rows.map(rowKey)]));
       const taken = lines2.filter((a) => form.elements[a.name].checked);
-      const id = applyImport(app.data, taken, from(), app.today);
+      const id = applyImport(app.data, { ...plan, accounts: taken }, from(), app.today);
       await save("", (failed) => failed ? importPage() : result(id, found));
     },
     t("Import")

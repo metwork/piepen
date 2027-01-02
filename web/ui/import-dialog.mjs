@@ -123,6 +123,9 @@ function startHint({ complete, before }, from) {
     : t('Before that the file has only one account')
 }
 
+// The name of a bank can be too long for one line. The last digits of the number stay together.
+const accountTitle = (name) => esc(name).replace(/…\d+$/, '<span class="accountEnd">$&</span>')
+
 // What the file would add. The numbers follow the choices, and nothing happens before the button
 // is pressed.
 const otherFile = () => backLink('importPage', t('Choose another file'))
@@ -162,7 +165,7 @@ function preview(plan) {
       a.name,
       {
         badge: (a.exists && accountBadge(a.id)) || badge('accounts'),
-        title: esc(a.exists ? account(a.id).name : a.account.name),
+        title: accountTitle(a.exists ? account(a.id).name : a.account.name),
         hint: ' ',
       },
       !isUnwanted(a),
@@ -192,7 +195,7 @@ function preview(plan) {
     async () => {
       const found = new Set(app.active.flatMap((c) => [c.id, ...c.rows.map(rowKey)]))
       const taken = lines.filter((a) => form.elements[a.name].checked)
-      const id = applyImport(app.data, taken, from(), app.today)
+      const id = applyImport(app.data, { ...plan, accounts: taken }, from(), app.today)
       // Without an answer from the server the list of the imports says whether it arrived.
       await save('', (failed) => (failed ? importPage() : result(id, found)))
     },

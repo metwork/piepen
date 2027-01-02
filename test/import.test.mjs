@@ -5,13 +5,19 @@ import { createHash } from 'node:crypto'
 import {
   applyBank,
   available,
+  beginContract,
+  bookingContracts,
   categoryInfo,
   contracts,
   day,
+  dropContract,
+  looseId,
   month,
+  paymentContracts,
   prepare,
   removeAccount,
   salaryStarts,
+  setContract,
   unnamed,
 } from '../shared/engine.mjs'
 import { needsReview, trainingStats, updateTraining } from '../shared/classifier.mjs'
@@ -31,9 +37,9 @@ import { excelFile, finanzguruFile } from './excel-file.mjs'
 
 const today = '2026-12-15'
 const [giro, savings, old] = [
-  'DE00123456780000004711',
-  'DE00123456780000004712',
-  'DE00123456780000004700',
+  'DE00123056780000004711',
+  'DE00123056780000004712',
+  'DE00123056780000004700',
 ]
 const card = '0b0c0d0e-0000-4000-8000-000000000001'
 const own = (iban) => createHash('sha256').update(iban).digest('hex')
@@ -100,8 +106,7 @@ const both = () => [
 const plan = async (s, rows) => planImport(s, await read(rows), today)
 // Adds everything the file has to offer and returns the number of the import.
 async function add(s, rows, from = '2000-01-01') {
-  const { accounts } = await plan(s, rows)
-  const id = applyImport(s, accounts, from, today)
+  const id = applyImport(s, await plan(s, rows), from, today)
   prepare(s)
   return id
 }
@@ -113,7 +118,7 @@ const plainCopy = (s) => {
 test('An export of Finanzguru is read with days, cents and texts', async () => {
   const rows = [
     {
-      account: 'de00 1234 5678 0000 0047 11',
+      account: 'de00 1230 5678 0000 0047 11',
       date: '2026-12-03',
       amount: -123456,
       balance: 7,
@@ -268,6 +273,42 @@ test('Categories of Finanzguru get the names of Piepen', async () => {
   assert.equal(transfer.cat, 'Umbuchung')
 })
 
+test('What was excluded in Finanzguru does not count here either', async () => {
+  const at = (amount, extra) => ({ account: giro, date: '2026-01-02', amount, name: 'x', ...extra })
+  const main = { main: 'Lifestyle', sub: 'Shopping' }
+  const rows = [
+    at(-100, main),
+    at(-200, { ...main, excluded: 'ja' }),
+    // Of a split booking the parts count there, so the whole one is always excluded.
+    at(-700, { ...main, excluded: 'ja', id: 'whole' }),
+    at(-300, { original: 'whole' }),
+    at(-400, { original: 'whole', excluded: 'ja' }),
+    at(-900, { ...main, excluded: 'ja', id: 'other' }),
+    at(-500, { original: 'other', transfer: 'ja' }),
+    at(-400, { original: 'other', excluded: 'ja' }),
+  ]
+  assert.deepEqual(
+    (await read(rows)).map((r) => [r.amount, r.cat]),
+    [
+      [-100, 'Shopping'],
+      [-200, 'Umbuchung'],
+      [-700, 'Shopping'],
+      [-900, 'Umbuchung'],
+    ],
+  )
+  const s = state()
+  const id = await add(s, [...both(), ...rows])
+  assert.deepEqual(
+    importedRows(s, id).map((r) => [r.amount, r.transfer]),
+    [
+      [-100, false],
+      [-200, true],
+      [-700, false],
+      [-900, true],
+    ],
+  )
+})
+
 test('An account only gets what is older than the first booking of its bank', async () => {
   const s = state()
   const older = [
@@ -328,7 +369,7 @@ test('Accounts that Piepen does not have are created as closed ones', async () =
     { account: old, date: '2025-02-02', amount: -800, balance: 99, name: 'Testladen' },
     { account: savings, title: 'Tagesgeldkonto', date: '2026-01-02', amount: 700, name: 'Zinsen' },
     { account: card + '2', title: 'Sparkassen-Karte', date: '2026-01-02', amount: -600, name: 'x' },
-    { account: 'DE00123456780000004713', title: '', date: '2026-01-01', amount: -500, name: 'x' },
+    { account: 'DE00123056780000004713', title: '', date: '2026-01-01', amount: -500, name: 'x' },
   ]
   const id = await add(s, [...both(), ...missing])
   const created = s.accounts.slice(2)
@@ -338,7 +379,7 @@ test('Accounts that Piepen does not have are created as closed ones', async () =
       ['Girokonto …4700', old, 'Girokonto', 12345],
       ['Tagesgeldkonto …4712', savings, 'Sparkonto', 0],
       ['Sparkassen-Karte', undefined, 'Girokonto', 0],
-      ['Account …4713', 'DE00123456780000004713', 'Girokonto', 0],
+      ['Account …4713', 'DE00123056780000004713', 'Girokonto', 0],
     ],
   )
   assert.ok(created.every((a) => a.closed && !a.bank))
@@ -360,6 +401,38 @@ test('Accounts that Piepen does not have are created as closed ones', async () =
   assert.deepEqual(
     again.accounts.map((a) => [a.exists, a.id, a.rows.length]),
     [[true, created[2].id, 1]],
+  )
+})
+
+test('An account from a file is called by its bank', async () => {
+  const account = (code, title) => ({
+    account: 'DE00' + code + '0000004711',
+    title,
+    date: '2026-01-02',
+    amount: -100,
+    name: 'Testladen',
+  })
+  const names = async (...rows) => (await plan(state(), rows)).accounts.map((a) => a.account.name)
+  assert.deepEqual(
+    await names(
+      account('50010517', 'Girokonto'),
+      account('20041111', ''),
+      account('50010518', 'Tagesgeld'),
+      account('12030000', 'DKB-Kreditkarte'),
+      account('50050201', 'Sparkassen-Karte'),
+      // Nobody knows this bank.
+      account('12300000', 'Girokonto'),
+      { ...account('', 'Girokonto'), account: card + '2' },
+    ),
+    [
+      'ING …4711',
+      'comdirect …4711',
+      'Tagesgeld …4711',
+      'DKB-Kreditkarte …4711',
+      'Sparkassen-Karte …4711',
+      'Girokonto …4711',
+      'Girokonto',
+    ],
   )
 })
 
@@ -428,7 +501,7 @@ test('The import starts where the file becomes complete', async () => {
   ])
   assert.deepEqual([found.start, found.complete, found.before], ['2024-01-01', '2024-01-01', 1])
   // The suggested start decides what is added.
-  const id = applyImport(s, found.accounts, found.start, today)
+  const id = applyImport(s, found, found.start, today)
   assert.equal(importedRows(s, id).at(-1).date, '2024-01-02')
   assert.equal(importedRows(s, id).length, file.length - both().length - 4)
   // What was left out can still be added.
@@ -436,7 +509,7 @@ test('The import starts where the file becomes complete', async () => {
   assert.deepEqual(rest.starts, ['2021-07-09', '2022-01-01', '2023-01-01'])
   assert.equal(rest.start, '2021-07-09')
   assert.equal(rest.accounts[0].rows.length, 4)
-  assert.equal(applyImport(s, rest.accounts, rest.start, today), '2')
+  assert.equal(applyImport(s, rest, rest.start, today), '2')
   assert.deepEqual((await plan(s, file)).accounts, [])
 })
 
@@ -550,6 +623,316 @@ test('Older payments make yearly contracts visible and lengthen the others', asy
   assert.equal(found[1].next, '2027-10-20')
 })
 
+// A monthly share of the rent at the bank, and older ones on a closed account: later in the month and
+// lower, so Piepen alone would not see that they belong together.
+const series = (last, n, amount, extra) =>
+  Array.from({ length: n }, (_, i) =>
+    booking('main', month(last, -i), amount, 'Jonas Muster', extra),
+  )
+const shares = () => series('2026-12-01', 4, 40000)
+const inFile = (rows, contract) =>
+  rows.map(({ date, amount, name }) => ({ account: giro, date, amount, name, contract }))
+const before = (contract, extra) =>
+  [0, 1, 2, 3, 4, 5].map((i) => ({
+    account: old,
+    date: month('2026-08-15', -i),
+    amount: 38000,
+    name: 'J. Muster',
+    contract,
+    ...extra,
+  }))
+// The contracts with the number of their payments, and the payments that stand alone.
+function overview(s, now = today) {
+  const active = paymentContracts(s, now)
+  const contractOf = bookingContracts(s, now, active)
+  return [
+    active.map((c) => [c.id, c.amount, c.next, c.rows.length]),
+    s.rows.filter((r) => !contractOf.has(r)).map((r) => r.amount),
+  ]
+}
+
+test('Older payments continue the contract that the file puts them in', async () => {
+  // Between the shares there is something else, which the file does not tell apart.
+  const bank = [...shares(), booking('main', '2026-10-17', 1500, 'Jonas Muster')]
+  const s = state(bank)
+  const found = (now) => {
+    const [active, alone] = overview(s, now)
+    return [active.map(([, ...c]) => c), alone]
+  }
+  assert.deepEqual(found(), [[[40000, '2027-01-01', 4]], [1500]])
+  const rows = [
+    ...inFile(bank, 'c1'),
+    ...before('c1'),
+    // This one Piepen finds on its own.
+    { ...before('c1')[0], account: giro, date: '2026-08-01', amount: 40000 },
+    // Money that goes the other way is no payment of this contract, and neither is a transfer.
+    { ...before('c1')[0], amount: -500 },
+    { ...before('c1')[0], amount: 700, transfer: 'ja' },
+    // The file knows nothing about this one.
+    { ...before('')[0], amount: 900 },
+  ]
+  const id = await add(s, rows)
+  assert.deepEqual(found(), [[[40000, '2027-01-01', 11]], [1500, -500, 700, 900]])
+  const marked = s.rows.filter((r) => r.fileContract).map((r) => r.amount)
+  assert.deepEqual(new Set(marked), new Set([38000, 700]))
+  assert.deepEqual((await plan(s, rows)).accounts, [], 'the file has nothing more to give')
+
+  // Later payments go on with it.
+  const main = s.rows.filter((r) => r.bankId)
+  const next = booking('main', '2027-01-01', 40000, 'Jonas Muster')
+  applyBank(s, [delivery('main', [next, ...main], { own: own(giro) })])
+  assert.deepEqual(found('2027-01-02')[0], [[40000, '2027-02-01', 12]])
+  applyBank(s, [delivery('main', main, { own: own(giro), updated: '3' })])
+
+  // The user can take a payment out, or make the older ones a contract of their own.
+  const older = s.rows.filter((r) => r.amount === 38000)
+  older[0].contractId = 'none'
+  assert.equal(found()[0][0][2], 10)
+  delete older[0].contractId
+  const other = older[0].account + ':jonas muster|1'
+  s.cycles[other] = 1
+  assert.deepEqual(Object.fromEntries(found()[0].map(([amount, , n]) => [amount, n])), {
+    40000: 5,
+    38000: 6,
+  })
+  delete s.cycles[other]
+  undoImport(s, id, today)
+  assert.deepEqual(found(), [[[40000, '2027-01-01', 4]], [1500]])
+  assert.equal(JSON.stringify(plainCopy(s)).includes('import'), false)
+})
+
+test('Only payments follow what the file says about a contract', () => {
+  const said = (date, amount, extra) => ({
+    ...booking('visa', date, amount, 'Laden Muster GmbH'),
+    fileContract: 'jonas muster|1',
+    ...extra,
+  })
+  const s = state([
+    ...shares(),
+    said('2026-08-01', 38000),
+    said('2026-07-01', 0),
+    said('2026-06-01', 37000, { cat: 'Umbuchung' }),
+    // A refund belongs to its purchase.
+    booking('visa', '2026-05-02', -6000, 'Laden Muster GmbH'),
+    said('2026-05-04', 6000, { note: 'Erstattung' }),
+  ])
+  assert.deepEqual(
+    [...s.refunds.keys()].map((r) => r.amount),
+    [6000],
+  )
+  // Another contract that waits for its first payment stays as well.
+  const source = { account: 'main', name: 'Lena Muster', amount: -900 }
+  const values = { ...source, start: '2027-01-08', interval: 1, cat: '', title: '' }
+  const waiting = setContract(s, '', values)
+  const [active, alone] = overview(s)
+  assert.deepEqual(
+    active.map((c) => [c[0], c[3]]),
+    [
+      ['jonas muster|1', 5],
+      [waiting, 0],
+    ],
+  )
+  assert.deepEqual(alone, [0, 37000, 6000, -6000])
+})
+
+test('Without a clear contract older payments stand alone', async () => {
+  const alone = before('c1').map((r) => r.amount)
+  // Two contracts of Piepen are one in the file.
+  const second = [0, 1, 2, 3].map((i) =>
+    booking('main', month('2026-12-09', -i), 9000, 'Lena Muster'),
+  )
+  const both = state([...shares(), ...second])
+  await add(both, [...inFile([...shares(), ...second], 'c1'), ...before('c1')])
+  assert.deepEqual(
+    overview(both).map((list) => list.map((x) => x[3] ?? x)),
+    [[4, 4], alone],
+  )
+  // One that stopped only goes on if there is a category for it.
+  for (const [cat, n] of [
+    ['', 10],
+    ['Mieteinnahmen', 0],
+  ]) {
+    const last = [0, 1, 2].map((i) =>
+      booking('main', month('2026-10-01', -i), 40000, 'Jonas Muster'),
+    )
+    const s = state(last, { plans: cat ? { 'jonas muster|1': { cat } } : {} })
+    const extra = { ...before('c1')[0], date: '2026-06-21', amount: 21000 }
+    await add(s, [...inFile(last, 'c1'), ...before('c1'), extra])
+    const [active, alone] = overview(s)
+    assert.deepEqual([active, alone.length], [[], n])
+  }
+  // The same bookings with and without a contract in the file.
+  for (const [contract, n] of [
+    ['c1', 10],
+    ['', 4],
+  ]) {
+    const s = state(shares())
+    await add(s, [...inFile(shares(), contract), ...before(contract, { name: 'Jonas Muster' })])
+    assert.deepEqual(overview(s), [
+      [['jonas muster|1', 40000, '2027-01-01', n]],
+      contract ? [] : alone,
+    ])
+  }
+  // The user said that the payments of this partner on that account are no contract.
+  const no = state(shares(), { cycles: { 'visa:jonas muster|1': 0 } })
+  const visa = before('c1', { account: card, title: 'Kreditkarte' })
+  const known = { account: 'visa', date: '2026-12-02', amount: -100, name: 'Testladen', note: '' }
+  no.rows.push({ ...known, bankId: 'x' })
+  await add(no, [...inFile(shares(), 'c1'), ...visa, { ...known, account: card }])
+  assert.deepEqual(overview(no), [[['jonas muster|1', 40000, '2027-01-01', 4]], [-100, ...alone]])
+  // Nobody has confirmed this contract, and with the older payments it would have no rhythm.
+  const few = [0, 1, 2].map((i) => booking('main', month('2026-12-01', -i), -500, 'Musterverein'))
+  const odd = ['2026-08-20', '2026-06-02', '2026-05-15', '2026-01-04'].map((date) => ({
+    ...before('c1')[0],
+    date,
+    amount: -400,
+  }))
+  const s = state(few)
+  await add(s, [...inFile(few, 'c1'), ...odd])
+  assert.deepEqual(overview(s), [
+    [['musterverein|-1', -500, '2027-01-01', 3]],
+    [-400, -400, -400, -400],
+  ])
+})
+
+test('The file tells apart what one partner pays for', async () => {
+  // Rent, electricity and gas. Before, the share of the electricity was about as low as the one of
+  // the gas is now, so Piepen alone would take the one for the other.
+  const [rent, power, gas] = [41000, 4000, 1000].map((amount) => series('2026-12-08', 6, amount))
+  const older = [
+    ...inFile(series('2026-06-09', 6, 35900), 'c1'),
+    ...inFile(series('2026-06-12', 6, 1800), 'c2'),
+  ]
+  const current = [...inFile(rent, 'c1'), ...inFile(power, 'c2'), ...inFile(gas, 'c3')]
+  const ids = [rent, power, gas].map((rows) => `jonas muster|1|2026-07-08|${rows[0].amount}`)
+  const confirmed = () => ({ cycles: Object.fromEntries(ids.map((id) => [id, 1])) })
+  const counts = (s) => Object.fromEntries(overview(s)[0].map(([id, , , n]) => [id, n]))
+  const s = state([...rent, ...power, ...gas], confirmed())
+  await add(s, [...current, ...older])
+  assert.deepEqual(counts(s), { [ids[0]]: 12, [ids[1]]: 12, [ids[2]]: 6 })
+  const mixed = state([...rent, ...power, ...gas], confirmed())
+  await add(mixed, [...current, ...older.map((r) => ({ ...r, contract: '' }))])
+  assert.deepEqual(counts(mixed), { [ids[0]]: 12, [ids[1]]: 6, [ids[2]]: 12 })
+})
+
+test('An older payment stays in the contract that the user begins with it', () => {
+  // For the file, all payments of this partner are one contract.
+  const older = { imported: '1', fileContract: 'jonas muster|1' }
+  const s = state([
+    ...series('2026-12-09', 6, 4000),
+    ...series('2026-06-01', 4, 40000),
+    ...series('2026-02-01', 6, 38000, older),
+  ])
+  const counts = () => overview(s)[0].map((c) => c[3])
+  assert.deepEqual(counts(), [16])
+  // Beginning with one of the bank says nothing about them.
+  for (const [date, expected] of [
+    ['2026-02-01', [10, 6]],
+    ['2026-06-01', [4, 12]],
+  ]) {
+    s.cycles = {}
+    const r = s.rows.find((x) => x.date === date)
+    beginContract(s, looseId(s, r, contracts(s, today)), r, 1, today)
+    assert.deepEqual(counts(), expected, date)
+  }
+})
+
+test('A file does not break up contracts', async () => {
+  const yearly = (date, amount, contract, extra) => ({
+    account: giro,
+    date,
+    amount,
+    name: 'Testversicherung',
+    contract,
+    ...extra,
+  })
+  const found = (s) => overview(s)[0].map(([, amount, , n]) => [amount, n])
+  // Two contracts with one insurance. Without the payment of last year the yearly one would be none
+  // any more, even if the file counts that payment to the other one.
+  const monthly = [0, 1, 2].map((i) =>
+    booking('main', month('2026-12-01', -i), -1500, 'Testversicherung'),
+  )
+  const fee = booking('main', '2026-11-20', -90000, 'Testversicherung')
+  const two = state([...monthly, fee], { cycles: { 'testversicherung|-1|2026-10-01|-1500': 1 } })
+  await add(two, [
+    ...inFile(monthly, 'c1'),
+    ...inFile([fee], 'c2'),
+    yearly('2025-11-20', -90000, 'c1'),
+  ])
+  assert.deepEqual(found(two), [
+    [-1500, 3],
+    [-90000, 2],
+  ])
+  // The bank no longer delivers anything of this one, and it goes on into the past as well.
+  const gone = state(shares())
+  await add(gone, [
+    ...inFile(shares(), 'c1'),
+    yearly('2026-02-10', -5000, 'c2'),
+    yearly('2025-02-10', -5000, 'c2'),
+    yearly('2024-02-12', -3000, 'c2', { account: old }),
+  ])
+  assert.deepEqual(found(gone), [
+    [40000, 4],
+    [-5000, 3],
+  ])
+})
+
+test('Older payments go along when their contract changes', async () => {
+  const rows = [...inFile(shares(), 'c1'), ...before('c1')]
+  // Nobody has confirmed this one. Other payments of the partner give it another identifier.
+  const open = state(shares())
+  await add(open, rows)
+  const others = ['2026-12-14', '2026-12-10', '2026-11-10', '2026-10-10'].map((date, i) =>
+    booking('main', date, i ? 9000 : 1500, 'Jonas Muster'),
+  )
+  applyBank(open, [delivery('main', [...others, ...shares()], { own: own(giro) })])
+  assert.deepEqual(overview(open), [
+    [
+      ['jonas muster|1|2026-09-01|40000', 40000, '2027-01-01', 10],
+      ['jonas muster|1|2026-10-10|9000', 9000, '2027-01-10', 3],
+    ],
+    [1500],
+  ])
+
+  const lent = () => state(shares(), { cycles: { 'jonas muster|1': 1 } })
+  const s = lent()
+  await add(s, rows)
+  const source = { account: 'main', name: 'Jonas Muster', amount: 40000 }
+  const values = { ...source, start: '2026-09-01', interval: 1, cat: '', title: 'Miete' }
+  const byHand = setContract(s, 'jonas muster|1', values)
+  const renamed = setContract(s, byHand, { ...values, name: 'Lena Muster' })
+  assert.notEqual(renamed, byHand)
+  const { rows: paid } = paymentContracts(s, today).find((c) => c.id === renamed)
+  assert.deepEqual(new Set(paid.map((r) => r.amount)), new Set([38000]))
+
+  // As no contract any more, it takes only its own partner along.
+  const dropped = lent()
+  await add(dropped, rows)
+  dropContract(dropped, 'jonas muster|1', [], today)
+  assert.deepEqual(dropped.cycles, { 'jonas muster|1': 0 })
+
+  // It had moved here from an account that goes away now.
+  const fee = (account, date) => booking(account, date, -1500, 'Musikschule Muster')
+  const moved = state(
+    [
+      ...['2026-12-01', '2026-11-02', '2026-10-01'].map((date) => fee('main', date)),
+      ...['2026-09-01', '2026-08-03', '2026-07-01'].map((date) => fee('visa', date)),
+    ],
+    { cycles: { 'visa:musikschule muster|-1': 1 } },
+  )
+  const first = { ...before('c1')[0], date: '2025-02-15', amount: -900 }
+  await add(moved, [...inFile(moved.rows.slice(0, 3), 'c1'), first])
+  assert.deepEqual(
+    paymentContracts(moved, today).map((c) => [c.id, c.rows.length]),
+    [['visa:musikschule muster|-1', 7]],
+  )
+  removeAccount(moved, 'visa', today)
+  assert.deepEqual(
+    paymentContracts(prepare(moved), today).map((c) => [c.id, c.rows.length]),
+    [['musikschule muster|-1', 4]],
+  )
+})
+
 test('Old salaries lead to the pay periods of the past but do not start the current one', async () => {
   const salary = (date) => ({
     account: giro,
@@ -659,6 +1042,73 @@ test('Categories of the file come after the own rules and need no review', async
   found['Studio Muster'].cat = 'Sport'
   assert.equal(categoryInfo(found['Studio Muster'], s).cat, 'Sport')
   assert.equal(trainingStats(s).merchants, examples + 1)
+})
+
+test('The purpose of an older payment says more than the answer for its partner', async () => {
+  const s = state()
+  Object.assign(s.tags, { 'jonas muster': 'Sport', 'netzwerk muster|+': 'Gehalt' })
+  const words = [
+    ['Miete Januar', 'Mieteinnahmen', 'Miete'],
+    ['Miete Januar', 'Miete', 'Miete', -1],
+    // The first word counts.
+    ['Strom und Internet', 'Strom & Gas', 'Strom'],
+    ['Internet, Strom', 'Internet & Telefon', 'Internet'],
+    ['GAS 2025', 'Strom & Gas', 'GAS'],
+    ['Nachzahlung Heizung', 'Strom & Gas', 'Heizung'],
+    ['Stromrückzahlung', 'Strom & Gas', 'Stromrückzahlung', -1],
+    // What a bank writes before the purpose does not count.
+    ['mandatereference:Strom, creditorid:x, remittanceinformation: Miete', 'Miete', 'Miete', -1],
+  ]
+  const others = ['Abendessen', 'Ausflug Stromberg', 'Gasthaus Muster', 'Mieter', 'Stromtankstelle']
+  const at = (note, sign = 1, extra) => ({
+    account: giro,
+    date: '2026-01-02',
+    amount: 100 * sign,
+    name: 'Jonas Muster',
+    main: 'Freizeit',
+    sub: 'Kino',
+    note,
+    ...extra,
+  })
+  const salary = { main: 'Einnahmen', sub: 'Gehalt' }
+  const exceptions = [
+    // Shops, cards, services and employers can have such a word in their name.
+    [at('Internet', -1, { name: 'Netflix' }), 'Kino'],
+    [at('Kartenzahlung Internet Muster', -1, { name: 'Laden Muster' }), 'Kino'],
+    [at('1234/. Strom Muster, Ihr Einkauf bei Strom Muster', -1, { name: 'PayPal' }), 'Kino'],
+    [at('Strom Muster GmbH 01/2026', 1, { name: 'Testfirma', ...salary }), 'Gehalt'],
+    [at('Strom Muster GmbH 01/2026', 1, { name: 'Netzwerk Muster' }), 'Gehalt'],
+  ]
+  const rows = [
+    ...words.map(([note, , , sign]) => at(note, sign)),
+    ...others.map((note) => at(note)),
+    ...exceptions.map(([r]) => r),
+  ]
+  const id = await add(s, [...both(), ...rows])
+  const found = importedRows(s, id)
+  const info = ({ note, name, amount }, ...rest) =>
+    categoryInfo(
+      found.find((r) => r.note === note && r.name === name && r.amount === amount),
+      s,
+      ...rest,
+    )
+  for (const [note, cat, match, sign] of words)
+    assert.deepEqual(info(at(note, sign)), { cat, match, byWording: true }, note)
+  for (const note of others) assert.equal(info(at(note)).cat, 'Sport', note)
+  for (const [r, cat] of exceptions) assert.equal(info(r).cat, cat, r.name)
+  assert.equal(
+    found.some((r) => needsReview(r, s)),
+    false,
+  )
+
+  // What the user decided about the booking or its contract counts more. Money from the bank follows
+  // the answer as before.
+  const rent = found.find((r) => r.note === 'Miete Januar' && r.amount > 0)
+  s.plans.c1 = { cat: 'Geschenke' }
+  assert.equal(categoryInfo(rent, s, 'c1').cat, 'Geschenke')
+  assert.equal(categoryInfo({ ...rent, cat: 'Bildung' }, s, 'c1').cat, 'Bildung')
+  const { fileCat, imported, ...fresh } = rent
+  assert.equal(categoryInfo(fresh, s).cat, 'Sport')
 })
 
 test('Undoing an import leaves no trace, and a second import stays', async () => {
@@ -773,6 +1223,7 @@ test('What the bank delivers later takes the place of the imported booking', asy
     { account: giro, date: '2026-08-08', amount: -300, name: 'Testladen' },
   ]
   await add(s, [...both(), ...older])
+  s.rows.find((r) => r.amount === -100).fileContract = 'c'
   const studio = s.rows.find((r) => r.amount === -200)
   Object.assign(studio, { cat: 'Sport', memo: 'Kurs', contractId: 'none', noTraining: true })
   const main = known().filter((r) => r.account === 'main')
@@ -798,12 +1249,13 @@ test('What the bank delivers later takes the place of the imported booking', asy
   assert.deepEqual([cat, memo, contractId, noTraining], ['Sport', 'Kurs', 'none', true])
   assert.equal(categoryInfo(rows[1], s).cat, 'Sport')
   for (const [name, , cat] of twins) assert.equal(rows.find((r) => r.name === name).fileCat, cat)
-  // It keeps its category with the next sync, and loses it when the import is undone.
+  // It keeps what the file says with the next sync, and loses it when the import is undone.
   applyBank(s, [delivery('main', longer, { own: own(giro), updated: '3' })])
-  assert.equal(s.rows.find((r) => r.amount === -100).fileCat, 'Sport')
+  const { fileCat, fileContract } = s.rows.find((r) => r.amount === -100)
+  assert.deepEqual([fileCat, fileContract], ['Sport', 'c'])
   undoImport(s, '1', today)
   assert.equal(
-    s.rows.some((r) => r.fileCat || r.imported),
+    s.rows.some((r) => r.fileCat || r.fileContract || r.imported),
     false,
   )
   assert.equal(s.rows.length, 9)

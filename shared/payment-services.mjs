@@ -17,9 +17,12 @@ const shopNames = [
   /\bihr einkauf bei([^,/]*)/i,
   /^([^/]+)\/.*\/[a-z]{2,3} ?\d\d[.-]\d\d[.-]\d{4}(?: um |T)\d/i,
 ]
+// What somebody wrote as the purpose. Some banks put the numbers of a mandate before it.
+export const purposeText = (note) =>
+  (note || '').replace(/\s+/g, ' ').replace(/^.*remittanceinformation: ?/i, '')
 // Some purposes leave out the shop.
 export function namedShop(note) {
-  const text = (note || '').replace(/\s+/g, ' ').replace(/^.*remittanceinformation: ?/i, '')
+  const text = purposeText(note)
   const names = shopNames.map((pattern) => pattern.exec(text)?.[1].trim() || '')
   return names.find((name) => /[\p{L}\d]/u.test(name)) || ''
 }

@@ -370,7 +370,7 @@ export function planForm(c, draft = {}) {
   const copy = () => {
     const mine = new Set(c.rows)
     const touched = (r) =>
-      bookings.touches(r) || mine.has(r) || (r.contractId && r.contractId === c.id)
+      bookings.touches(r) || mine.has(r) || (c.id && [r.contractId, r.fileContract].includes(c.id))
     return {
       ...app.data,
       plans: { ...app.data.plans },

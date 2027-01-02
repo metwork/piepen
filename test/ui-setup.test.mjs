@@ -505,7 +505,7 @@ uiTest(
 
       // The banks know the last two months. An account of the third one was excluded.
       const [giro, card, old, away] = ['4711', '', '4700', '4712'].map(
-        (end) => 'DE0012345678000000' + (end || 'card'),
+        (end) => 'DE0012305678000000' + (end || 'card'),
       )
       const today = await page("return (await import('/ui/state.mjs')).app.today")
       const known = [5, 20, 41, 60].flatMap((n) => [
@@ -657,6 +657,16 @@ uiTest(
         'Girokonto …4700: 3 Buchungen bis November ' + (year - 2),
       ]
       assert.deepEqual(await lines(), [giroLine(complete), cardLine(complete), ...missing])
+      assert.deepEqual(
+        await page(
+          "return [...document.querySelectorAll('dialog .accountEnd')].map((end) => [end.textContent, getComputedStyle(end).whiteSpace])",
+        ),
+        [
+          ['…4712', 'nowrap'],
+          ['…4700', 'nowrap'],
+        ],
+        'the last digits are never torn apart',
+      )
       const total = added(complete, giro, card, old)
       assert.equal(
         await text(header),

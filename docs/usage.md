@@ -70,12 +70,14 @@ Many banks only deliver the last months. If you have used Finanzguru, its export
 Before anything is saved, Piepen shows what the file would add to each account. Turn off an account to leave it out.
 
 - **Add to your accounts** lists the accounts you have in Piepen. They only get what is older than the first transaction from their bank, so nothing counts twice. Piepen recognizes an account by its number. Cards usually have none and are recognized by the transactions that both know.
-- **Create missing accounts as closed ones** lists all others, for example those you have given up. They become closed accounts and stay out of the total, as described under [Accounts](#accounts). If you connect one of them to its bank later, it goes on as the same account. One that you excluded from the bank sync is turned off to begin with.
+- **Create missing accounts as closed ones** lists all others, for example those you have given up. They are called by their bank if Piepen knows it, become closed accounts and stay out of the total, as described under [Accounts](#accounts). If you connect one of them to its bank later, it goes on as the same account. One that you excluded from the bank sync is turned off to begin with.
 - **Import from** suggests the year from which the file is complete. Before that it often knows a single account, so the insights would show too little.
 
-Transactions in other currencies are left out. A split transaction counts once with its full amount.
+Transactions in other currencies are left out. A split transaction counts once with its full amount. What you have excluded from your available income in Finanzguru becomes a transfer, so it does not count in Piepen either.
 
-Categories come from the file where Piepen has a matching one. Your own rules and contracts take priority, and the automatic categorization does not learn from the file. What stays open waits under **Still to review**. Counterparties get the name they have in Piepen, so your contracts continue into the past, and with several years Piepen also finds yearly ones. Tags become notes.
+Categories come from the file where Piepen has a matching one. Your own rules and contracts take priority, and the automatic categorization does not learn from the file. What stays open waits under **Still to review**. One thing counts more than the rule for a counterparty: the words Miete (rent), Strom (electricity), Gas, Heizung (heating) and Internet in the payment reference. That way the rent and the electricity that you share with the same person stay apart.
+
+Counterparties get the name they have in Piepen, so your contracts continue into the past, and with several years Piepen also finds yearly ones. The file also knows which payments belong to one contract, even if you have paid from another account before. Tags become notes.
 
 **Undo** below the file selection takes an import back at any time. This removes its transactions and the accounts it created, including what you have changed about them. If a bank delivers one of these transactions later, that one takes its place and keeps the category, note and contract.
 
